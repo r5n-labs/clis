@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { checkout, input, load, plain, type Query, tree } from "./reference-kit";
+import { checkout, input, load, loadSource, plain, type Query, tree } from "./reference-kit";
 import { transcript } from "./reference-terminal";
 
 type Step = [action: string, subject: string, text?: string];
@@ -152,6 +152,12 @@ export const cliQueries: Record<string, Query> = {
         return `${word} ${JSON.stringify(matches)} ${didYouMean(matches)}`;
       })
       .join("\n");
+  },
+  "command-only": async () => {
+    const { loadReview } = await loadSource("commands/shared.ts");
+    writeFileSync("config.json", JSON.stringify({ version: 1, root: ".", questions: {} }));
+    const globs = (only: string) => loadReview({ config: "config.json", only }).only;
+    return (input(0) as string[]).map((only) => JSON.stringify(globs(only))).join("\n");
   },
   "cli-course": async () => {
     const { exact = false, steps } = input(0) as Course;

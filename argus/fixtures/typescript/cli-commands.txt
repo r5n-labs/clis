@@ -1161,6 +1161,192 @@ out:
 
 err:
 --json can only be provided once
+$ argus ["--bogus","--bogus","run"]
+exit 2
+err:
+Unknown option: --bogus
+Place command options after the command name
+$ argus ["--bogus","--bogus","run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --bogus
+Place command options after the command name
+$ argus ["-x","-x","run"]
+exit 2
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["-x","-x","run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["run","--bogus","--bogus"]
+exit 2
+err:
+--bogus can only be provided once
+$ argus ["run","--bogus","--bogus","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--bogus can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--bogus can only be provided once
+$ argus ["help","report","--all","creat"]
+exit 2
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--all","creat","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: creat",
+    "hint": "Did you mean \"create\"? Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--all=true","creat"]
+exit 2
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--all=true","creat","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: creat",
+    "hint": "Did you mean \"create\"? Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--all=false","creat"]
+exit 2
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--all=false","creat","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: creat",
+    "hint": "Did you mean \"create\"? Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--no-all","creat"]
+exit 2
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--no-all","creat","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: creat",
+    "hint": "Did you mean \"create\"? Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","--all","report","creat"]
+exit 2
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","--all","report","creat","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: creat",
+    "hint": "Did you mean \"create\"? Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: creat
+Did you mean "create"? Run "argus report --help" for usage.
+$ argus ["help","report","--all=maybe","creat"]
+exit 2
+err:
+Invalid value for --all: "maybe"
+Use --all=true or --all=false
+$ argus ["help","report","--all=maybe","creat","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid value for --all: \"maybe\"",
+    "hint": "Use --all=true or --all=false",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid value for --all: "maybe"
+Use --all=true or --all=false
 $ argus ["run","-=a_b"]
 exit 2
 err:

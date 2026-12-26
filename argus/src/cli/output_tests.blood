@@ -1,6 +1,6 @@
 namespace argus
 
-test "cli: a result keeps its exit code beside its document, and one that says nothing writes nothing" {
+test "cli: a result keeps its exit code beside its document, and a document that cannot be written is a failure" {
     provide { std.sys.Stdio.Capture } {
         let done = clikit.Outcome { doc: clikit.str_json("x"), text: "words", code: 3 }
         assert write_result(done, true) == 3
@@ -11,5 +11,8 @@ test "cli: a result keeps its exit code beside its document, and one that says n
         std.sys.Stdio.Capture.clear_stdout()
         assert write_result(told(), false) == 0
         assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+    }
+    provide { std.sys.Stdio.Full } {
+        assert write_result(clikit.Outcome { doc: clikit.str_json("x"), text: "words", code: 3 }, true) == 1
     }
 }

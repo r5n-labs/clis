@@ -130,3 +130,12 @@ test "command: flags that a person ticks anew follow in the order of the answer 
         assert said.contains("\"flag\": [\n          \"drop\",\n          \"keep\",\n          \"okay\"\n        ]")
     }
 }
+
+test "command: argus config names what an empty choice of presets lacks" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps = [runs(["init"]), visits(["config"], [chooses(MAIN_MENU, 1), ["Add presets", clikit.ENTER], ["~ Select at least one preset", clikit.ESCAPE]])]
+        assert blood_course(std.sys.Fs.resolve(t.path())?, steps, false)?.contains("exit 0")
+    }
+}

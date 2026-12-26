@@ -80,3 +80,21 @@ test "command: argus run and argus report say after their arguments that they ar
         assert_same("asked", "$$ argus $words\nexit 1\n$answered\nargus report verify is not part of the Blood Argus yet\nUse the released Argus for reviews and reports", asked)
     }
 }
+
+test "command: the globs of --only are its lines that are not blank, as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("command-only")?
+        let t = std.r#test.TempDir.with_prefix("argus-only")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let texts: Vec<str> = ["src/**", "a\nb", "a\r\nb\r\n", "\n\n a \n\t\n b", "a\r\r\nb", "a\rb", "\u{a0}\nä*", "\r\n x"]
+        let expected = answer(mut r, "globs", t.path(), "command-only", [query_texts(texts)])?
+        let lines: Vec<str> = []
+        let (command, _) = find_command("run", [])?
+        for text in texts {
+            let words = parse_words(["--only", text.clone()], command.options)?
+            lines.push(query_texts(only_globs(Call { command: command.clone(), words, json: false, interactive: false }) ?? []))
+        }
+        assert_same("globs", expected, joined(lines, "\n"))
+        close_recording(r)?
+    }
+}
