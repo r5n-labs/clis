@@ -65,13 +65,17 @@ const BLOOD_COMMANDS = [
   "sh atlas/scripts/launcher-test.sh",
   "sh sisyphus/scripts/launcher-test.sh",
   "sh hydra/scripts/launcher-test.sh",
+  "sh argus/scripts/launcher-test.sh",
   "sh atlas/scripts/build-release.sh",
   "sh sisyphus/scripts/build-release.sh",
   "sh hydra/scripts/build-release.sh",
+  "sh argus/scripts/build-release.sh",
   "sh hydra/scripts/upgrade-test.sh",
+  "sh argus/scripts/upgrade-test.sh",
   "sh atlas/scripts/pack.sh --binaries",
   "sh sisyphus/scripts/pack.sh --binaries",
   "sh hydra/scripts/pack.sh --binaries",
+  "sh argus/scripts/pack.sh --binaries",
 ];
 const bloodJob = ciJobs.blood;
 const bloodSteps = bloodJob?.steps ?? [];
@@ -161,7 +165,7 @@ describe("tools/github/blood/install.sh", () => {
   });
 
   test("no workspace member pins a toolchain or locks packages of its own", () => {
-    expect(MEMBERS).toEqual(["clikit", "atlas", "sisyphus", "argus"]);
+    expect(MEMBERS).toEqual(["clikit", "atlas", "sisyphus", "hydra", "argus"]);
     for (const member of MEMBERS) {
       const manifest = readFileSync(join(REPOSITORY_ROOT, member, "package.blood"), "utf8");
       expect(manifest, member).not.toMatch(PINNED_TOOLCHAIN);
