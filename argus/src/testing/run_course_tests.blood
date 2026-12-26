@@ -55,6 +55,11 @@ priv fn commits() -> RunStep {
     RunStep { action: "commit" }
 }
 
+/// Writes the verdict template of the last review to `path` with `verdict` on everything in it.
+priv fn judges(path: str, verdict: str) -> RunStep {
+    RunStep { action: "judge", subject: path.clone(), text: verdict.clone() }
+}
+
 /// Shows every file below `path` in one line each.
 priv fn states(path: str) -> RunStep {
     RunStep { action: "state", subject: path.clone() }
@@ -85,6 +90,16 @@ priv fn run_course_json(steps: [RunStep]) -> std.json.Value {
 /// after the other, and everything but times is compared. The recording keeps the ids masked. Gives what
 /// Blood did.
 priv fn assert_run_course(mut r: Recording, title: str, steps: [RunStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    compared_course(mut r, title, steps, false)?
+}
+
+/// `assert_run_course` for steps that save reviews: their ids follow from the moment of an answer, so
+/// only what the recording keeps is compared.
+priv fn assert_review_course(mut r: Recording, title: str, steps: [RunStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    compared_course(mut r, title, steps, true)?
+}
+
+priv fn compared_course(mut r: Recording, title: str, steps: [RunStep], masked: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let t = std.r#test.TempDir.with_prefix("argus-run")?
     defer std.r#test.TempDir.close_quiet(move t)
     let home = std.sys.Fs.resolve(t.path())?
@@ -97,8 +112,9 @@ priv fn assert_run_course(mut r: Recording, title: str, steps: [RunStep]) -> str
     }
     let mine = timeless(blood_run_course(root, steps, [.Blood])?)
     if is_live(r) {
-        keep_differing(title, theirs, mine)?
-        assert_same(title, theirs, mine)
+        let (known, own) = if masked { (without_ids(theirs), without_ids(mine)) } else { (theirs.clone(), mine.clone()) }
+        keep_differing(title, known, own)?
+        assert_same(title, known, own)
         r.entries[r.at - 1].1 = without_ids(theirs)
     }
     assert_same(title, without_ids(theirs), without_ids(mine))
@@ -128,6 +144,10 @@ priv fn blood_run_course(root: str, steps: [RunStep], runners: [Runner]) -> str 
             },
             "remove" => if is_directory(path)? { std.sys.Fs.remove_tree(path)? } else { std.sys.Fs.remove(path)? },
             "commit" => provide { Child.Fixed(git_test_vars(root)) } { commit_all(root)? },
+            "judge" => {
+                let template = std.sys.Fs.read_text(std.path.join(root, with_snapshot(".argus/reviews/<snapshot>.verdicts.json", root)))?
+                put(path, template.replace("\"verdict\": \"\"", "\"verdict\": \"${s.text}\"").replace("\"rationale\": \"\"", "\"rationale\": \"Read it\""))?
+            },
             "state" => {
                 lines.push("# ${s.subject}")
                 add_state(root, s.subject, mut lines)?

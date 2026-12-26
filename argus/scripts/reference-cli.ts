@@ -47,6 +47,18 @@ const ERRNO_CAUSE = /\bE[A-Z]+: [^,"]+, \w+(?: '[^']*')?(?: -> '[^']*')?/g;
 const PARSER_CAUSE = /(?<=caused by:[^"\n]*)JSON Parse error: .*|JSON Parse error: (?:[^"\n\\]|\\.)*/g;
 const VERSION: string = JSON.parse(readFileSync(join(checkout, "packages/argus/package.json"), "utf8")).version;
 
+const COMMIT_TIME = "2026-01-01T00:00:00Z";
+const AUTHOR = {
+  GIT_AUTHOR_DATE: COMMIT_TIME,
+  GIT_AUTHOR_EMAIL: "tester@example.invalid",
+  GIT_AUTHOR_NAME: "Tester",
+  GIT_COMMITTER_DATE: COMMIT_TIME,
+  GIT_COMMITTER_EMAIL: "tester@example.invalid",
+  GIT_COMMITTER_NAME: "Tester",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+};
+const BUN_CACHES = [":(exclude)Library", ":(exclude).bun", ":(exclude).cache"];
+
 const keptByBun = (args: string[]) => (args[0] === END_OF_OPTIONS ? [END_OF_OPTIONS, ...args] : args);
 const command = (args: string[], options: string[] = []) => [
   "bun",
@@ -156,7 +168,19 @@ function contents(path: string): string {
   return plain(statSync(path).isDirectory() ? tree(path) : readFileSync(path, "utf8"));
 }
 
+function git(...words: string[]): void {
+  const ran = Bun.spawnSync(["git", ...words], { env: { ...variables(), ...AUTHOR } });
+  if (ran.exitCode !== 0) throw new Error(`git ${words.join(" ")} failed: ${ran.stderr}`);
+}
+
+function commitAll(): void {
+  git("init", "--quiet");
+  git("add", "--force", ".", ...BUN_CACHES);
+  git("commit", "--quiet", "-m", "fixture");
+}
+
 const preparations: Record<string, (path: string, text: string) => Promise<void> | void> = {
+  commit: commitAll,
   date: dated,
   dir: (path) => mkdirSync(path, { recursive: true }),
   link: (path, target) => symlinkSync(located(target), path),
@@ -217,4 +241,4 @@ export const cliQueries: Record<string, Query> = {
   },
 };
 
-export { shown, variables };
+export { commitAll, shown, variables };

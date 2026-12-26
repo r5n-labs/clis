@@ -23,14 +23,7 @@ priv fn has_change_questions(config: Config) -> bool {
     group_index(CHANGES_GROUP) is .Some(at) && !config.questions[at].is_empty()
 }
 
-/// The revision that change questions compare with, as `asked_base` finds it. Fails when the
-/// configuration has change questions and there is none.
-priv fn review_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
-    let base = asked_base(call, loaded, asks)?
-    refuse_missing_base(loaded.config, base)?
-    base
-}
-
+/// Fails when `config` has change questions and there is no revision to compare with.
 priv fn refuse_missing_base(config: Config, base: Option<str>) fails { clikit.Fault } {
     if base.is_none() && has_change_questions(config) { fail clikit.usage_error("Change questions require --base <git-revision>", "Supply a base revision or remove questions.changes from the config") }
 }
@@ -68,4 +61,16 @@ priv fn prepare_review(loaded: LoadedConfig, move store: EvaluationStore, base: 
     let planner = review_planner(store, project, loaded.config, endpoint)?
     let plan = plan_review(mut planner, endpoint, only)?
     PreparedReview { planner, plan }
+}
+
+/// `done` once `lock` is released. A lock that cannot be released fails the command, after the result
+/// that it had, and is one more cause of a failure.
+priv fn given_back(lock: CacheLock, move done: Result<clikit.Outcome, clikit.Fault>, json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, EndSignals } fails { clikit.Fault } {
+    if done is .Err(failure) { fail released_after(lock, failure) }
+    let outcome = done?
+    unlock_cache(lock) catch { e => {
+        let _ = write_result(outcome, json)
+        fail clikit.Fault { reported: true, ..e }
+    } }
+    outcome
 }

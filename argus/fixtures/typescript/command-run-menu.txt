@@ -1,0 +1,36 @@
+=== command-run-menu
+$ argus ["init","--preset","all"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json --base HEAD
+
+$ argus ["-i"]
+exit 0
+Argus v<version>
+Suggested:
+argus run --dry-run --base HEAD Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= run
+? Git base revision for change questions
+› HEAD
+= HEAD
+1 files · 0 targets · 0 checks
+0 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json --base HEAD
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= cancelled
+Goodbye!
+# .argus/cache
+

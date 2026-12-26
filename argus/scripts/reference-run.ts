@@ -3,9 +3,10 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { shown, variables } from "./reference-cli";
+import { commitAll, shown, variables } from "./reference-cli";
 import { checkout, input, inputFile, plain, type Query } from "./reference-kit";
 import { response } from "./reference-planner";
+import { withSnapshot } from "./reference-reviews";
 
 type Rule = {
   has: string;
@@ -19,21 +20,10 @@ type Step = { action: string; subject: string; text: string; words: string[]; va
 
 const CLI_ENTRY = join(checkout, "packages/argus/src/cli.ts");
 const MODEL_URL = "http://127.0.0.1:4010/v1/review";
+const TEMPLATE = ".argus/reviews/<snapshot>.verdicts.json";
 const SUCCESS = 200;
-const BUN_CACHES = [":(exclude)Library", ":(exclude).bun", ":(exclude).cache"];
 const PERMISSION_BITS = 0o777;
 const OCTAL_RADIX = 8;
-const COMMIT_TIME = "2026-01-01T00:00:00Z";
-const AUTHOR = {
-  GIT_AUTHOR_DATE: COMMIT_TIME,
-  GIT_AUTHOR_EMAIL: "tester@example.invalid",
-  GIT_AUTHOR_NAME: "Tester",
-  GIT_COMMITTER_DATE: COMMIT_TIME,
-  GIT_COMMITTER_EMAIL: "tester@example.invalid",
-  GIT_COMMITTER_NAME: "Tester",
-  GIT_CONFIG_GLOBAL: "/dev/null",
-};
-
 const command = (words: string[]) => ["bun", "--no-env-file", "--config=/dev/null", CLI_ENTRY, ...words];
 const checksum = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16);
 
@@ -94,21 +84,17 @@ async function ask({ words, vars, rules }: Step): Promise<string[]> {
   ] as string[];
 }
 
-function git(...words: string[]): void {
-  const ran = Bun.spawnSync(["git", ...words], { env: { ...variables(), ...AUTHOR } });
-  if (ran.exitCode !== 0) throw new Error(`git ${words.join(" ")} failed: ${ran.stderr}`);
-}
-
 const preparations: Record<string, (step: Step) => void> = {
   put: ({ subject, text }) => {
     mkdirSync(dirname(subject), { recursive: true });
     writeFileSync(subject, variablesIn(text));
   },
   remove: ({ subject }) => rmSync(subject, { force: true, recursive: true }),
-  commit: () => {
-    git("init", "--quiet");
-    git("add", "--force", ".", ...BUN_CACHES);
-    git("commit", "--quiet", "-m", "fixture");
+  commit: commitAll,
+  judge: ({ subject, text }) => {
+    const template = readFileSync(withSnapshot(TEMPLATE), "utf8");
+    const judged = template.replaceAll('"verdict": ""', `"verdict": ${JSON.stringify(text)}`);
+    writeFileSync(subject, judged.replaceAll('"rationale": ""', '"rationale": "Read it"'));
   },
 };
 
