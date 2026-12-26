@@ -19,30 +19,6 @@ priv fn files_of(w: Workspace) -> Vec<str> {
     out
 }
 
-test "workspace: glob matching follows Bun's Glob" {
-    assert glob_match("packages/*/package.json", "packages/a/package.json", false)
-    assert !glob_match("packages/*/package.json", "packages/a/b/package.json", false)
-    assert glob_match("packages/**/package.json", "packages/a/b/package.json", false)
-    assert glob_match("packages/**/package.json", "packages/package.json", false)
-    assert !glob_match("src/**", "src", false)
-    assert glob_match("src/**", "src/a", false)
-    assert glob_match("src/**.ts", "src/a.ts", false)
-    assert !glob_match("src/**.ts", "src/a/b.ts", false)
-    assert glob_match("{apps,packages}/*", "apps/web", false)
-    assert glob_match("packages/{a,b{c,d}}", "packages/bd", false)
-    assert glob_match("pkg?/x", "pkg1/x", false)
-    assert glob_match("[ab]*/x", "beta/x", false)
-    assert !glob_match("[!ab]*/x", "beta/x", false)
-    assert glob_match("[a-c]x", "bx", false)
-    assert !glob_match("packages/*", "packages/.hidden", false)
-    assert glob_match("packages/*", "packages/.hidden", true)
-    assert expand_braces("a{b,c}d") == ["abd", "acd"]
-    assert literal_prefix("packages/*/package.json") == "packages"
-    assert could_hold("packages/*/package.json", "packages/a")
-    assert !could_hold("packages/*/package.json", "packages/a/b")
-    assert could_hold("packages/**/package.json", "packages/a/b/c")
-}
-
 test "workspace: includes private packages so stones in all-private monorepos resolve" {
     provide { std.sys.MemFs } {
         put_root("[\"packages/*\"]")?
@@ -240,9 +216,14 @@ test "workspace: trailing slashes, ./ and . name the same directories as Bun rea
         put_pkg("tools", "tools", "")?
         let w = scan_workspace(MEM_ROOT, "", false, [])?
         assert files_of(w) == ["package.json", "packages/app/package.json", "tools/package.json"]
-        put_root("[\".\", \"**\", \"!tools\"]")?
-        let both = scan_workspace(MEM_ROOT, "", false, [])?
-        assert files_of(both) == ["package.json", "packages/app/package.json"]
+        for exclusion in ["!tools", "!./tools", "!tools/", "!/tools", "!././tools//", "!@(tools)/"] {
+            put_root("[\".\", \"**\", \"$exclusion\"]")?
+            assert files_of(scan_workspace(MEM_ROOT, "", false, [])?) == ["package.json", "packages/app/package.json"]
+        }
+        for pattern in ["/tools", "tools/.", ".//tools"] {
+            put_root("[\"$pattern\"]")?
+            assert files_of(scan_workspace(MEM_ROOT, "", false, [])?) == ["tools/package.json"]
+        }
     }
 }
 
@@ -257,6 +238,58 @@ test "workspace: a literal pattern under a directory that cannot be searched fai
         let f = fault_of(try scan_workspace(root, "", false, []))
         chmod("755", "$root/tools")?
         assert f.tag == "WorkspaceUnreadable"
-        assert f.message.starts_with("Could not list tools/cli/package.json: ")
+        assert f.message.starts_with("Could not list tools/cli: ")
+    }
+}
+
+test "workspace: an exclusion with an extended group leaves its packages out" {
+    provide { std.sys.MemFs } {
+        put_pkg("packages/app", "app", "")?
+        put_pkg("packages/skip", "skip", "")?
+        put_pkg("packages/skipped", "skipped", "")?
+        for exclusion in ["!packages/@(skip)", "!./packages/@(skip|gone)", "!packages/?(x)skip", "!packages/+(skip)/package.json"] {
+            put_root("[\"packages/*\", \"$exclusion\"]")?
+            assert scan_workspace(MEM_ROOT, "", false, [])?.names == ["app", "skipped"]
+        }
+        put_root("[\"packages/*\", \"!packages/!(app)\"]")?
+        assert scan_workspace(MEM_ROOT, "", false, [])?.names == ["app"]
+    }
+}
+
+test "workspace: a pattern with an extended group finds its packages" {
+    provide { std.sys.MemFs } {
+        put_pkg("packages/app", "app", "")?
+        put_pkg("packages/lib", "lib", "")?
+        put_pkg("packages/skip", "skip", "")?
+        put_root("[\"packages/!(skip)\"]")?
+        assert scan_workspace(MEM_ROOT, "", false, [])?.names == ["app", "lib"]
+        put_root("[\"@(packages|apps)/@(app|skip)\"]")?
+        assert scan_workspace(MEM_ROOT, "", false, [])?.names == ["app", "skip"]
+    }
+}
+
+test "workspace: plain text in a pattern follows a link, and a package.json may be one" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-scan-followed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put("$root/package.json", "{\"name\":\"r\",\"workspaces\":[\"packages/*\", \"vendor/*\"]}")?
+        put("$root/away/one/package.json", "{\"name\":\"one\"}")?
+        put("$root/away/linked.json", "{\"name\":\"linked\"}")?
+        std.sys.Fs.make_dir_all("$root/packages/linked")?
+        std.sys.Fs.symlink("../../away/linked.json", "$root/packages/linked/package.json")?
+        std.sys.Fs.symlink("away", "$root/vendor")?
+        assert scan_workspace(root, "", false, [])?.names == ["linked", "one"]
+    }
+}
+
+test "workspace: an entry that is not text fails instead of being passed over" {
+    provide { std.sys.MemFs } {
+        put_pkg("packages/old", "old", "")?
+        for workspaces in ["[\"packages/*\", [\"!packages/old\"]]", "{\"packages\": [\"packages/*\", null]}", "[5]"] {
+            put_root(workspaces)?
+            let f = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+            assert f.tag == "InvalidWorkspaces" && f.message == "workspaces in package.json has an entry that is not a string"
+        }
     }
 }

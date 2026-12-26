@@ -58,6 +58,8 @@
 - `release.npmVisibilityTimeout` — seconds to wait after npm publication for each released version to appear on its registry with the integrity of the packed artifact. npm can take minutes, occasionally much longer, to list a new version, so versions still missing after the timeout become report warnings rather than a failed release. `0` (the default) skips the check
 - `dependents` — which manifest sections pull a dependent into a release (`kinds`) and whether dependents are always released or only when their published range no longer admits the new version (`updateInternal`)
 - `ignore` — package names or globs that are never released; they are skipped when selecting packages, never pulled in as dependents, and never traversed through
+  - Globs are those of `Bun.Glob`, here, in the declared build outputs and in the `workspaces` of the root `package.json`: `*` and `?` within a segment, `**` across segments, `[ab]`, `{a,b}`, and the extended groups `@(a|b)` (one of them), `!(a|b)` (none of them), `?(a)`, `*(a)` and `+(a)`
+  - In `workspaces`, a pattern that starts with `!` always leaves packages out, `!(apps)/*` too: write `@(!(apps))/*` for every directory but `apps`. A pattern that finds packages is cut at each `/` first, so a group in it cannot hold one: list `packages/a` and `apps/b` instead of `@(packages/a|apps/b)`
 - `provider` — the git hosting provider of `origin`; see [Self-hosted providers](#self-hosted-providers)
 - `units` — release units that publish one product as several lockstep packages; see [Release units](#release-units)
 - `sisyphusDir` / `stonesPath` — relocate the config directory or stone storage

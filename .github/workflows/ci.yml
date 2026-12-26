@@ -296,6 +296,9 @@ jobs:
           blood check
           blood lint
 
+      - name: Check the licences that the binaries ship
+        run: sh tools/blood/notices.sh --check
+
       - name: Test clikit
         run: sh clikit/scripts/test.sh
 

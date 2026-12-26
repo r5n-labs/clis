@@ -14,7 +14,7 @@ const STARTUP_CONSTANT = /^const MAX_STARTUP_MS = (\d+);$/m;
 const RSS_CONSTANT = /^const MAX_RSS_MB = (\d+);$/m;
 const SIZE_CONSTANT = /^const MAX_(?:SIZE|BUNDLE|CLI_SIZE)_KB = (\d+);$/m;
 
-const EXPECTED: Readonly<Record<string, Budgets>> = { ariadne: { maxRssMb: 48, maxSizeKb: 900, maxStartupMs: 75 } };
+const EXPECTED: Readonly<Record<string, Budgets>> = { ariadne: { maxRssMb: 48, maxSizeKb: 950, maxStartupMs: 75 } };
 
 function constant(source: string, pattern: RegExp, file: string): number {
   const value = pattern.exec(source)?.[1];

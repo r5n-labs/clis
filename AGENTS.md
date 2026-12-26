@@ -70,7 +70,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packagi
 | `.github/workflows/*.yml` `BUN_VERSION` | `1.4.5` (exact: every job installs the same release through `tools/github/setup`, which wraps the pinned `oven-sh/setup-bun`) |
 | Release workflow `NPM_VERSION` | `11.21.3` (latest npm 11), bootstrapped into `$RUNNER_TEMP` |
 | `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` 1.2.20, 1.3.2 (the last release before `--no-env-file`) and `BUN_VERSION`; move the last with `BUN_VERSION` |
-| `workspace.blood` `toolchain` | Blood `0.0.23` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together, then run `blood pkg update` in `sisyphus/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
+| `workspace.blood` `toolchain` | Blood `0.0.23` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together, then run `sh tools/blood/notices.sh`, and `blood pkg update` in `sisyphus/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
 | Everything else | the root `workspaces.catalog`, also of `@r5n/sisyphus` and `@r5n/argus`, the versions that release and review this repository; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
 
 ## Code Style
@@ -141,6 +141,6 @@ This repository tracks work as Ariadne (`ari`) tasks. Work in this loop:
 
 ari is this project's memory: record what you learn with `ari note "<text>"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens or credentials, and record private host names and personal data only with `ari note --local`, which stays in this clone: `.ari/tasks/` and `.ari/knowledge/` are committed.
 Before you ask a person to approve a design, run `ari memory --snapshot`.
-If you are stuck, ask a person with `ari task <id> --block "<question>"` and stop. Only people run `ari approve` and `ari memory --restore`.
+If you are stuck, run `ari task <id> --block "<question>"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop. Only people decide: never run `ari memory --restore`, and start `ari approve` only when the session start says that you may.
 Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.
 <!-- ari:end -->

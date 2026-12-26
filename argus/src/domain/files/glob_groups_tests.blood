@@ -53,36 +53,55 @@ priv fn group_pairs(seed: u64, anywhere: bool) -> Vec<(str, str)> {
     out
 }
 
-test "project: an extended group of a glob matches the paths that Bun.Glob matches" {
+/// Patterns with several stars, and paths where it matters which of them `Bun.Glob` tries again.
+priv fn star_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "*[!a]*{a,b/**}", "*[!a]/{a,b}", "*[!a]/{[ab],c}", "*[!a]/@([ab]*|c)", "****/**/b{a,b/**}", "*[!a]/", "*[!a]", "*b*/a", "*b/a", "**/*b/a", "*b/*{a,b}", "*b*{a,b}", "**/b*{a,b}", "*[!a]*@(a|b)", "*[!a]/@(a|b)", "*[!a]*!(a)", "*[!a]*+(a|b/)", "*b*?(a)", "*b*{*,a}", "*b*{/a,b}", "*b*{[ab],c}", "*[!a]*[!b]/{a,b}/*[!a]/a",
+    ]
+    (patterns, ["b/b/aab/", "b//a", "aaba", "b//", "b/", "bb/", "b/a", "bb/a", "ab/a", "bab/a", "b/b/a", "ba", "bba", "bab", "ab/ba", "ab/bab", "a/b/ba", "b/a/b/a", "bb", "abab", "ab/b/bb/a"])
+}
+
+/// Pairs whose patterns have several stars, mostly before a group, and paths that they nearly match.
+priv fn star_pairs(seed: u64) -> Vec<(str, str)> {
+    let pieces: Vec<str> = ["*", "*", "**", "**/", "/**", "/**/", "****/", "a", "b", "/", "?", "[!a]", "[ab]", "{a,b}", "{a,b/**}", "{,a}", "{/a,b}", "{*a,b}", "{[!a],b}", "@(a|b)", "!(a)", "+(a|b)", "*(a|b/)", "?(b)", "@(ab|*)"]
+    let parts: Vec<str> = ["a", "b", "a", "b", "/", "ab", "/b", "a/"]
+    let d = Dice { state: seed }
+    let out: Vec<(str, str)> = []
+    for _ in 0..GROUP_PAIRS { out.push((thrown(mut d, pieces, 7), thrown(mut d, parts, 7))) }
+    out
+}
+
+/// Compares what this build and `Bun.Glob` say to a table of patterns and paths, and to thrown pairs.
+priv fn assert_groups(mut r: Recording, title: str, dir: str, samples: (Vec<str>, Vec<str>), pairs: [(str, str)]) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    let (patterns, paths) = samples
+    let asked = input_file(dir, object_of([("patterns", texts_json(patterns)), ("paths", texts_json(paths)), ("pairs", pairs_text(pairs))]))?
+    let theirs = answer(mut r, title, dir, "globs", [asked])?.split("\n")
+    assert theirs[patterns.len()].len() == pairs.len()
+    let wrong: u64 = 0
+    for i in 0..patterns.len() {
+        let g = glob_of(patterns[i])
+        for at in 0..paths.len() {
+            if mark(glob_matches(g, paths[at])).byte(0) == theirs[i].byte(at) { continue }
+            wrong += 1
+            std.sys.Stdio.eprintln("${patterns[i]} and '${paths[at]}'")
+        }
+    }
+    for i in 0..pairs.len() {
+        if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) == theirs[patterns.len()].byte(i) { continue }
+        wrong += 1
+        std.sys.Stdio.eprintln("thrown: ${pairs[i].0} and '${pairs[i].1}'")
+    }
+    assert wrong == 0
+    assert std.text.count(theirs[patterns.len()], "1") > GROUP_PAIRS / 40
+}
+
+test "project: a glob with extended groups or several stars matches the paths that Bun.Glob matches" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("argus-glob")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("project-glob-groups")?
-        let (patterns, paths) = group_samples()
-        let pairs = group_pairs(88172645, false)
-        let asked = input_file(t.path(), object_of([("patterns", texts_json(patterns)), ("paths", texts_json(paths)), ("pairs", pairs_text(pairs))]))?
-        let lines: Vec<str> = []
-        for pattern in patterns {
-            let g = glob_of(pattern)
-            let line = ""
-            for path in paths { line.push(mark(glob_matches(g, path))) }
-            lines.push(line)
-        }
-        let marks = ""
-        for pair in pairs { marks.push(mark(glob_matches(glob_of(pair.0), pair.1))) }
-        lines.push(marks.clone())
-        let expected = answer(mut r, "groups", t.path(), "globs", [asked])?
-        let theirs = expected.split("\n")
-        for i in 0..patterns.len() {
-            for at in 0..paths.len() {
-                if theirs[i].byte(at) != lines[i].byte(at) { std.sys.Stdio.eprintln("${patterns[i]} and '${paths[at]}'") }
-            }
-        }
-        for i in 0..pairs.len() {
-            if theirs[patterns.len()].byte(i) != marks.byte(i) { std.sys.Stdio.eprintln("thrown: ${pairs[i].0} and '${pairs[i].1}'") }
-        }
-        assert_same("groups", expected, joined(lines, "\n"))
-        assert std.text.count(marks, "1") > GROUP_PAIRS / 40
+        assert_groups(mut r, "groups", t.path(), group_samples(), group_pairs(88172645, false))?
+        assert_groups(mut r, "stars", t.path(), star_samples(), star_pairs(521288629))?
         close_recording(r)?
     }
 }
@@ -90,9 +109,13 @@ test "project: an extended group of a glob matches the paths that Bun.Glob match
 /// Checks that a walk over `path`, which `pattern` does not match, stays near one step for each part and place.
 priv fn assert_few_steps(pattern: str, path: str) {
     let g = glob_of(pattern)
-    let walk = glob_walk(g, path)
-    assert !(go_on(g, path, mut walk, g.start, 0) is .Matches)
-    assert walk.steps < 4 * g.nodes.len() * path.len()
+    assert !glob_matches(g, path)
+    let head = glob_walk(g, path)
+    let _ = go_on(g, path, mut head, g.head ?? g.start, 0)
+    let whole = glob_walk(g, path)
+    whole.within = g.head.is_some()
+    assert !(go_on(g, path, mut whole, g.start, 0) is .Matches)
+    assert head.steps + whole.steps < 4 * g.nodes.len() * path.len()
 }
 
 test "project: a glob looks at each place of a path a few times at most for each part of the pattern" {
@@ -111,12 +134,16 @@ test "project: while recording, as many more pairs as ARGUS_GLOB_ROUNDS says mat
         let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
         if rounds == 0 || !is_live(r) { return }
         let wrong: u64 = 0
-        for kind in ["plain", "groups", "!(..) in repetitions"] {
+        for kind in ["plain", "groups", "stars", "!(..) in repetitions"] {
             let matching: u64 = 0
             let different: u64 = 0
             for round in 0..rounds {
                 let seed = 7919 * (round + 1)
-                let pairs = if kind == "plain" { glob_pairs(seed) } else { group_pairs(seed, kind != "groups") }
+                let pairs = match kind {
+                    "plain" => glob_pairs(seed),
+                    "stars" => star_pairs(seed),
+                    _ => group_pairs(seed, kind != "groups"),
+                }
                 let asked = input_file(t.path(), object_of([("patterns", texts_json([])), ("paths", texts_json([])), ("pairs", pairs_text(pairs))]))?
                 let theirs = answer(mut r, "$kind $round", t.path(), "globs", [asked])?.trim().clone()
                 assert theirs.len() == pairs.len()
@@ -125,9 +152,9 @@ test "project: while recording, as many more pairs as ARGUS_GLOB_ROUNDS says mat
                     if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) == theirs.byte(i) { continue }
                     different += 1
                     let known = match kind {
-                        "plain" => pairs[i].0.contains("*") && pairs[i].0.contains("{"),
-                        "groups" => false,
-                        _ => pairs[i].0.contains("!("),
+                        "stars" => pairs[i].0.contains("{[!"),
+                        "!(..) in repetitions" => pairs[i].0.contains("!("),
+                        _ => false,
                     }
                     if known { continue }
                     wrong += 1
