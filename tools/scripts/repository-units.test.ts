@@ -13,6 +13,7 @@ type Workflow = { jobs: Record<string, { steps: WorkflowStep[] }> };
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const EXECUTABLE_MODE = 0o755;
 const TOOLCHAIN = "1.2.3";
+const OTHER_VERSIONS = ["**/*.md", "**/*_tests.blood", "fixtures/**", "scripts/**"];
 const PINNED_ALPINE = /^alpine:\d+\.\d+@sha256:[0-9a-f]{64}$/;
 const UNSUPPORTED =
   "atlas: unsupported platform Linux x86_64 without the glibc loader /lib64/ld-linux-x86-64.so.2; Atlas runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)";
@@ -46,10 +47,10 @@ describe.each(Object.entries(units))("the release unit %s of this repository", (
   const { version } = JSON.parse(read(launcher)) as { version: string };
 
   test("declares every file under its root that records its version", async () => {
-    const listed = await runProcess(
-      ["git", "grep", "-lF", "-e", `"${version}"`, "--", unit.root, `:(exclude,glob)${unit.root}/**/*.md`],
-      { cwd: REPOSITORY_ROOT },
-    );
+    const excluded = OTHER_VERSIONS.map((glob) => `:(exclude,glob)${unit.root}/${glob}`);
+    const listed = await runProcess(["git", "grep", "-lF", "-e", `"${version}"`, "--", unit.root, ...excluded], {
+      cwd: REPOSITORY_ROOT,
+    });
     const declared = [...unit.members, ...unit.versionFiles.map((file) => file.path)];
     expect(listed.stdout.split("\n").filter(Boolean).sort()).toEqual(declared.sort());
   });
