@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { approveReason, opensDialogOnly } from "./approve-policy";
 import { commandLines, homeShellProblem } from "./home-guard";
 import type { ProjectFinder } from "./projects";
 import { mentionOf, mentionReason } from "./shell-mentions";
@@ -16,12 +17,12 @@ import { runnerOf, type ShellStep, shellSteps, simpleWords } from "./shell-write
 import type { HookDecision } from "./types";
 import { writeProblems } from "./write-policy";
 
-const APPROVE_REASON =
-  "'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
 const RESTORE_REASON =
   "'ari memory --restore' writes a snapshot's designs back over what a person may have approved; ask a person to run it";
 const SIGNING_REASON =
   "'ari install --signing' chooses whose signatures CI trusts; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'";
+const PRESENCE_REASON =
+  "'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'";
 const UNINSTALL_REASON =
   "'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them";
 const PERSONAL_REASON =
@@ -36,6 +37,7 @@ const MEMORY = "memory";
 const RESTORE_FLAG = "--restore";
 const INSTALL = "install";
 const SIGNING_FLAG = "--signing";
+const PRESENCE_FLAG = "--presence";
 const UNINSTALL = "uninstall";
 const HOOKS = "hooks";
 const SCOPE_FLAG = "--scope";
@@ -74,7 +76,7 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
   const personal = personalReason(commandLines(command));
   if (personal !== null) return { kind: "deny", reason: personal };
   const home = [...new Set([...(await projects.governing(cwd)), ...(await projects.governing(directory))])];
-  const forbidden = forbiddenReason(every);
+  const forbidden = opensDialogOnly(command) ? null : forbiddenReason(every);
   if (forbidden !== null && (home.length > 0 || (await namesProject(projects, command, cwd)))) {
     return { kind: "deny", reason: forbidden };
   }
@@ -93,9 +95,10 @@ export async function shellDecision(projects: ProjectFinder, command: string, cw
 }
 
 function forbiddenReason(commands: readonly ShellCommand[]): string | null {
-  if (commands.some((command) => runsAri(command, APPROVE))) return APPROVE_REASON;
+  if (commands.some((command) => runsAri(command, APPROVE))) return approveReason();
   if (commands.some(restoresSnapshot)) return RESTORE_REASON;
   if (commands.some(setsUpSigning)) return SIGNING_REASON;
+  if (commands.some(changesPresence)) return PRESENCE_REASON;
   const legacy = LEGACY_PEOPLE_ONLY.find(([subcommand, action]) =>
     commands.some((command) => runsAri(command, subcommand, action)),
   );
@@ -111,6 +114,7 @@ function personalReason(commands: readonly ShellCommand[]): string | null {
     (command) => changesHome(command, INSTALL, INSTALL_PREVIEWS) || changesHome(command, UNINSTALL, UNINSTALL_PREVIEWS),
   );
   if (changes) return PERSONAL_REASON;
+  if (commands.some(changesPresence)) return PRESENCE_REASON;
   return commands.some(appliesUpdate) ? UPDATE_REASON : null;
 }
 
@@ -147,6 +151,10 @@ function restoresSnapshot(command: ShellCommand): boolean {
 
 function setsUpSigning(command: ShellCommand): boolean {
   return runsAriWithFlag(command, INSTALL, SIGNING_FLAG);
+}
+
+function changesPresence(command: ShellCommand): boolean {
+  return [INSTALL, UNINSTALL].some((subcommand) => runsAriWithFlag(command, subcommand, PRESENCE_FLAG));
 }
 
 function runsAriWithFlag({ words }: ShellCommand, subcommand: string, flag: string): boolean {

@@ -20,7 +20,7 @@ const PROJECT_KEPT: readonly Kept[] = [
 const USER_KEPT: readonly Kept[] = [
   {
     how: "Delete the directory yourself: rm -r ~/.ari",
-    what: "~/.ari: the trust records and the receipts of anything still installed",
+    what: "~/.ari: the trust records, the permission of 'ari install --presence' and the receipts of anything still installed",
   },
 ];
 
