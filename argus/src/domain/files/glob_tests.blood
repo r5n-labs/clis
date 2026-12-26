@@ -92,6 +92,6 @@ test "project: the context files of a question are wanted, and only included fil
     let s = selection_of(c)
     assert is_accepted(s, "src/a.ts", false) && is_reviewed(s, "src/a.ts")
     assert is_accepted(s, "docs/a.md", false) && !is_reviewed(s, "docs/a.md")
-    assert !is_accepted(s, "tsconfig.json", false) && is_accepted(s, "tsconfig.json", true)
+    assert !is_accepted(s, "project.godot", false) && is_accepted(s, "project.godot", true)
     assert !is_accepted(s, "src/dist/a.ts", true) && !is_reviewed(s, "src/dist/a.ts")
 }

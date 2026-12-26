@@ -32,6 +32,9 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them (`languages/typescript/`) |
 | `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest (`frameworks/test-runners/`) |
 | `domain/formats/` | files that are no programs (`formats/`): plain text, `gettext/` catalogues, `godot_resource/` for scenes, resources and `project.godot` |
+| `domain/project/` | what reads a file (`analysis/AnalysisRegistry.ts`), the files of a project with an index for each language, put together from what was read (`ProjectAssembler.ts`) |
+| `domain/contexts/` | the context of a target for a question (`contexts/ContextBuilder.ts`, `SupportingContext.ts`), that of a change (`ChangeContextBuilder.ts`) |
+| `domain/reviews/` | what single reviews add to a context: the overview of a class that is too large (`reviews/architecture/`) |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
 | `domain/models/` | what a request to a decision model needs: endpoints and their keys (`providers/endpoint.ts`, the clients), the choice of a proxy, request bodies (`systemone/`), the shared schedule (`RequestScheduler.ts`), failures and retries (`retries.ts`), reading an answer |
 | `domain/reports/` | the report on a review plan, its ids and documents (`reports/report-data.ts`, `report-index.ts`), which answers are candidates and their queues (`selection.ts`, `candidates.ts`, `queues.ts`), evidence that contexts share (`SharedEvidence.ts`), a report read from a snapshot (`schema.ts`), the handoff for agents (`ReviewCatalogue.ts`, `llm.ts`), the texts that `run` and `report create` print (`terminal.ts`, `snapshot-summary.ts`), the page of the HTML viewer (`html.ts`) and its generated bundle |
@@ -39,7 +42,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/text.blood`, `domain/code_units.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, text put together from UTF-16 code units, ISO times, the failure of a value that breaks a rule |
 | `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
 | `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`) |
-| `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources (`ProjectScanner.ts`) |
+| `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources, the scan of a project with its changes (`ProjectScanner.ts`) |
 | `services/git/` | git commands, the snapshot and the base commit's files (`git-snapshot.ts`), diffs (`change-diff.ts`), the change set (`ChangeContextBuilder.ts`) |
 | `services/models/` | the client that the environment gives (`create-evaluator.ts`), the loop over running requests, the curl child of a request |
 | `services/reports/` | saving and reading review snapshots, resolving submissions (`ReviewSnapshotStore.ts`), writing the HTML page (`commands/report/shared.ts`) |
@@ -127,9 +130,11 @@ A review reads the project once, and everything later works on what was read. Th
 
 1. `selection_of(config)` parses the globs of the configuration once; pass the `Selection` on.
 2. With `--base`, `capture_git_snapshot(root, base)` comes before any file is read.
-3. `read_sources(root, selection, snapshot, needs_file)` gives the files in the order of the walk. `needs_file` is where a language asks for a file that the configuration does not include: `AnalysisServices.needsFile`, which is `tsconfig.json` and its like. Such a file is configuration and no source: only what `any_glob_matches(selection.wanted, path)` is parsed, and only what `is_reviewed` gives targets.
+3. `read_sources(root, selection, snapshot, needs_file)` gives the files in the order of the walk. `needs_file` is where a framework asks for a file that the configuration does not include, which is `project.godot`: `AnalysisServices.needsFile`. Such a file is configuration and no source: only what `any_glob_matches(selection.wanted, path)` is parsed, and only what `is_reviewed` gives targets.
 4. `read_baseline_sources(root, selection, snapshot, needs_file)` gives the same files of the base commit. One that does not parse is supplied as plain text, with a note that starts with `baseline_label(commit)`.
-5. `changed_files(snapshot, selection, baseline, files, skipped)` compares the two, where `skipped` holds the paths whose syntax was not understood, and `changed_sources(commit, changes)` adds the diffs. Each result is the `source` and `end_line` of the target `changes:<path>`; its other fields are constants in `collectChanges`. Without a snapshot the command fails `Cannot collect changes: scan the project with a Git base revision`.
+5. `changed_files(snapshot, selection, baseline, files, skipped)` compares the two, where `skipped` holds the paths whose syntax was not understood, and `changed_sources(commit, changes)` adds the diffs. Each result is the `source` and `end_line` of the target `changes:<path>`.
+
+`scan_project(loaded, base)` in `scan.blood` makes these calls and gives the `ProjectVersions` that everything after it works on; nothing else reads the files of a review.
 
 - The order of the walk decides the order of targets and reports and, through the context files, fingerprints. It is that of `localeCompare`, so sort names with `sorted_places`, and use `utf16_cmp` only where TypeScript calls `sort()` without a comparison.
 - Open a file of the project only through `read_project_file` or `hash_project_text`. They refuse a path outside the project and a symbolic link, also one that takes the place of the file after the check, and a pipe cannot hold them up.
@@ -138,6 +143,16 @@ A review reads the project once, and everything later works on what was read. Th
 - Many objects go through one `git cat-file --batch` (`read_blobs`). `run_with_input` reads the output while it writes the input; writing first and reading later stops for good once both pipes are full.
 - A diff compares two private copies in a temporary directory of mode 0700, so neither the attributes nor the settings of the project change it. The copies are removed on every path.
 - `find_verification` gives a saved verdict only while every file it names as evidence still has the same hash. `capture_files` gives the hashes that a review snapshot stores.
+
+## Projects and contexts
+
+`scan_project(loaded, base)` gives the project as it is and, with a base revision, as it was, with a target for each file that differs. `review_targets(v)` lists the places of the targets and `build_context(mut b, mut v, at, question, expanded)` makes what a model sees of one, for a `context_question(question, v.current)` that is made once for a run.
+
+- The languages and formats are a closed set. A new one is a member of `SourceKind` in `registry.blood`, and the compiler then names every `match` that has to say something about it: what reads a file, how references are selected, who calls a method. Nothing registers itself, and no other file asks for a language by its name.
+- Every index lives in `ProjectIndexes` for the whole run. Both versions share `ProjectVersions.modules`, and a base file with the text of the current one is taken from there, so it is parsed once; its references still lead to files of its own version.
+- A context goes into the hash that finds a cached answer. Any difference from TypeScript, a note or the order of related files included, asks every question again: run `record.sh "$PWD" -k contexts:` after a change.
+- Go through the targets in their order. What a target rests on is kept until the next one comes (`ContextBuilder.selected` counts), and a context is a value of its own that nobody may change afterwards.
+- `fixtures/context-projects.txt` holds the sample projects, in two versions each; `samples_tests.blood` describes the format. Add a sample for every rule you change. To compare whole projects of this machine as well, name them in a list, `ARGUS_CONTEXT_PROJECTS=<list> sh argus/scripts/record.sh "$PWD" -k contexts:`, where each line is the path of a configuration, a base revision or nothing, the limit of a request and `n` for every n-th target, with tabs between them. Never commit anything of such a project.
 
 ## Reports and snapshots
 
@@ -176,11 +191,11 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model. `model-proxies` alone starts a second Bun that may `fetch`, from addresses of this machine only.
-- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-formats.ts`, `scripts/reference-project.ts`, `scripts/reference-models.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-formats.ts`, `scripts/reference-project.ts`, `scripts/reference-contexts.ts`, `scripts/reference-models.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `source:` for the files of a project by path, `gettext:` and `resource:` for the formats, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `source:` for the files of a project by path, `gettext:` and `resource:` for the formats, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `scan:` for a project in its versions, `contexts:` for what a model sees of a target, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
