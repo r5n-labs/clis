@@ -121,8 +121,36 @@ test "planner: a question whose context another one's follow-up has too is asked
         assert played[1].asked.len() == 1 && item_marks(played[1].after) == "+- matches"
         assert played[2].asked.len() == 1 && item_marks(played[2].after) == "+matches matches"
         assert played[3].asked.is_empty()
+
+        let named = "{\"id\":\"long\",\"type\":\"choice\",\"instructions\":\"${repeated("Check it. ", 300)}\",\"criteria\":{\"matches\":\"Fine\",\"insufficient_context\":\"Missing\"},\"context\":\"references\",\"contextFiles\":[\"deep.gd\"],\"include\":[\"main.gd\"]}"
+        let short = named.replace("\"long\"", "\"short\"").replace(repeated("Check it. ", 300), "Check it").replace("\"references\"", "\"class\"")
+        let game: Vec<(str, str)> = [
+            ("deep.gd", "class_name Deep\nstatic func value():\n    return \"${repeated("x", 2000)}\"\n"),
+            ("main.gd", "class_name Main\nfunc run():\n    return Middle.step()\n"),
+            ("main.tscn", "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"1\"]\n[node name=\"${repeated("n", 1500)}\"]\nscript = ExtResource(\"1\")\n"),
+            ("middle.gd", "class_name Middle\nstatic func step():\n    return Deep.value() + other(1)\nstatic func other(Deep):\n    return Deep.value()\n"),
+        ]
+        let returning: Vec<SessionStep> = []
+        for (questions, follow_ups) in [(named.clone(), 0u64), ("$named,$short", 10)] {
+            returning.push(SessionStep { files: game.clone(), more: "\"questions\":{\"files\":[$questions]}", bytes: 8400, choices: [ASKS_MORE.clone(), ASKS_MORE.clone(), ASKS_MORE.clone()], follow_ups })
+        }
+        let back = play_session(mut r, "a context that was dropped", returning)?
+        assert item_marks(back[0].after) == "+-" && item_marks(back[1].before) == "+- -"
+        let replaced = back[0].before.contexts[back[0].before.items[0].context].0.clone()
+        assert back[1].before.contexts.all { entry => entry.0 != replaced }
+        let short_item = back[1].after.items[1].clone()
+        assert short_item.expanded && back[1].after.contexts[short_item.context].0 == replaced
         close_recording(r)?
     }
+}
+
+test "planner: the same sources at other paths are new evidence" {
+    let shown = ReviewContext { language: "gdscript", path: "a.gd", source: "a", related: [RelatedSource { path: "b.gd", source: "b" }] }
+    let noted = shown.clone()
+    noted.notes = .Some(["A note"])
+    let elsewhere = shown.clone()
+    elsewhere.related[0].path = "c.gd"
+    assert same_evidence(shown, noted) && !same_evidence(shown, elsewhere)
 }
 
 priv const COUNTER: str = "export class Counter {\n  count = 0;\n  increment(): void {\n    this.count += 1;\n  }\n  read(): number {\n    return this.count;\n  }\n}\n"
