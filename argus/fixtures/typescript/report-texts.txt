@@ -56,7 +56,7 @@ Skipped 4 files that Argus cannot parse; fix the syntax or add the file to exclu
   src/B.ts: </script><!-- <script> --> ```` "quoted" \ back	slash   żółć 🦊 & </style>
 
   src/Żaba.ts: Unexpected token at 3:4
-src/b.ts:1  contract: The request would exceed 120000 bytes
+src/b.ts:1  żaba: The request would exceed 120000 bytes
 ---
 12 files · 5 targets · 17 checks
 13 checked · 3 pending · 1 blocked · 7 requests needed · 4 flagged
@@ -75,9 +75,10 @@ Snapshot: report one.json
 Verdicts: /work/verdicts $(echo unexpected).json
 13 checked · 3 pending · 1 blocked
 10 candidates · 1 batches · 5 findings · 4 context · 1 documentation
-contract: 6
-doubt: 2
-members: 2
+alpha: 2
+Beta: 2
+żaba: 3
+zeta: 3
 Skipped 4 files that Argus cannot parse; fix the syntax or add the file to exclude:
   a/last.gd: x
   src/b.ts: Missing )

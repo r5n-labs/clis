@@ -15,11 +15,13 @@ test "report: the texts of a run and of a snapshot are those of TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = std.sys.Fs.resolve(t.path())?
         let r = recording("report-texts")?
+        let renamed = varied_plan()
+        for i in 0..renamed.items.len() { renamed.items[i].question.id = ["zeta", "Beta", "alpha", "żaba"][i % 4].clone() }
         let plain = ReviewPlan { root: PLAN_ROOT, model: "m", file_count: 1, target_count: 0, skipped: [SkippedFile { path: "one.ts", reason: "Unexpected token" }] }
         let empty = ReviewPlan { root: PLAN_ROOT, model: "m", file_count: 0, target_count: 0 }
         let cases: Vec<(str, ReviewPlan, bool, ReportPlace, str)> = [
             ("varied", varied_plan(), false, ReportPlace { config: "/work/.argus/config.json", path: "/work/report.json" }, "/work/verdicts.json"),
-            ("quoted", varied_plan(), true, ReportPlace { config: "/work/it's $(echo unexpected)/config.json", path: "report one.json", base: .Some("release's branch") }, "/work/verdicts $(echo unexpected).json"),
+            ("quoted", renamed, true, ReportPlace { config: "/work/it's $(echo unexpected)/config.json", path: "report one.json", base: .Some("release's branch") }, "/work/verdicts $(echo unexpected).json"),
             ("skipped", plain, false, ReportPlace { config: "żółć.json", path: "", base: .Some("HEAD~1") }, ""),
             ("empty", empty, true, ReportPlace { config: "", path: "p", base: .Some("") }, ""),
         ]
