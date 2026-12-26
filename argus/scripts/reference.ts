@@ -4,6 +4,7 @@ import { type Query, query } from "./reference-kit";
 import { projectQueries } from "./reference-project";
 import { stateQueries } from "./reference-state";
 import { syntaxQueries } from "./reference-syntax";
+import { typescriptQueries } from "./reference-typescript";
 
 const queries: Record<string, Query> = {
   ...configQueries,
@@ -11,6 +12,7 @@ const queries: Record<string, Query> = {
   ...projectQueries,
   ...stateQueries,
   ...syntaxQueries,
+  ...typescriptQueries,
 };
 const answer = queries[query];
 if (!answer) throw new Error(`Unknown query ${query}, expected one of ${Object.keys(queries).join(", ")}`);
