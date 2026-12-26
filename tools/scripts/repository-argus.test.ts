@@ -4,9 +4,16 @@ import { join } from "node:path";
 import { runProcess } from "./test-support";
 
 type Schema = { $id?: string; $ref?: string; properties?: Record<string, unknown> };
+type RootManifest = {
+  devDependencies: Record<string, string>;
+  scripts: Record<string, string>;
+  workspaces: { catalog: Record<string, string> };
+};
 type Job = { steps: { name?: string; run?: string }[] };
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
+const PACKAGE = "@r5n/argus";
+const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
 const DEVELOP = "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/";
 const SCHEMA = "argus/schema.json";
 const FORMER_SCHEMA = "packages/argus/schema.json";
@@ -24,6 +31,18 @@ const read = (path: string) => readFileSync(join(REPOSITORY_ROOT, path), "utf8")
 const readSchema = (path: string) => JSON.parse(read(path)) as Schema;
 const retired = [...read("argus/src/cli/commands.blood").matchAll(RETIRED)].map((match) => match[1] ?? "");
 
+describe("the argus that reviews this repository", () => {
+  test("is the published package at one exact version, not the sources of this checkout", async () => {
+    const root = JSON.parse(read("package.json")) as RootManifest;
+    const pinned = root.workspaces.catalog[PACKAGE] ?? "";
+    expect(pinned).toMatch(EXACT_VERSION);
+    expect(root.devDependencies[PACKAGE]).toBe("catalog:");
+    expect(root.scripts.argus).toBe("argus");
+    const version = await runProcess(["bun", "run", "--silent", "argus", "--version"], { cwd: REPOSITORY_ROOT });
+    expect(version.stdout.trim(), version.stderr).toBe(`Argus ${pinned}`);
+  });
+});
+
 describe("the argus package", () => {
   test("comes from its release unit and from no workspace package", async () => {
     expect(existsSync(join(REPOSITORY_ROOT, "packages/argus/package.json"))).toBe(false);
@@ -33,7 +52,7 @@ describe("the argus package", () => {
     const launcher = JSON.parse(read("argus/npm/argus/package.json")) as { version: string };
     const platforms = /^@r5n\/argus(?!-viewer$)/;
     expect(packages.filter(({ name }) => platforms.test(name))).toMatchObject([
-      { name: "@r5n/argus", version: launcher.version },
+      { name: PACKAGE, version: launcher.version },
     ]);
   });
 });
