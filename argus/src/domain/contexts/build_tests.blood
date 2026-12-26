@@ -38,6 +38,22 @@ test "contexts: every context of the samples is that of TypeScript" {
     }
 }
 
+test "contexts: a change rests on both versions under every limit of a request" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("context-changes")?
+        let home = std.sys.Fs.resolve(t.path())?
+        let changed: Vec<ContextCase> = []
+        for c in provide { Child.Fixed(git_test_vars(home)) } { sample_cases(home)? } {
+            if !c.title.contains("change") { continue }
+            for bytes in REQUEST_LIMITS { changed.push(ContextCase { title: "${c.title}, $bytes bytes", config: c.config.clone(), base: .Some("HEAD"), bytes, detail: .Targets }) }
+        }
+        assert_contexts(mut r, "changes", home, changed)?
+        close_recording(r)?
+    }
+}
+
 /// Whether a file can be at `path` beside `files`: no path is a file and a directory.
 priv fn has_room(files: [(str, str)], path: str) -> bool {
     for (other, _) in files {
