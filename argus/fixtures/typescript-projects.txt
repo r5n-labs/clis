@@ -2215,3 +2215,13 @@ export function pairs(outside: Missing) {
   outside.go("🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊").run("a", 1);
   outside.go("🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊🦊y").run("a", 1);
 }
+--- statements-alone.ts
+(function alone() {
+  return 1;
+});
+
+(class Alone {
+  method() {
+    return 2;
+  }
+});
