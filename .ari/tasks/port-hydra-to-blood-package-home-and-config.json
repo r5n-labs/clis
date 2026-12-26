@@ -1,7 +1,7 @@
 {
   "approvals": [],
   "attempts": 0,
-  "base": "e0e4a66a64b6badd74a64854acb8d2fc382f8d00",
+  "base": "7b8936c7fa711959949727e7ca08c0fd41856f9c",
   "contractHash": "4537583b7832d2a9296c282f9a7d64fdb27a2545ed6d54748a505679b0651607",
   "evidence": [
     {
@@ -52,6 +52,250 @@
       "stage": "design",
       "testHashes": {},
       "treeHash": "98d3f22ae1ea638afe185014e4e62fb0d890a4d9"
+    },
+    {
+      "at": "2026-12-26T10:10:33.531Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "10 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "cd hydra && ~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 150,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh",
+              "durationMs": 1852,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "0dcc9440b8daa425e99bc5188fd618f39c503a5158a1e1fd65de4974caad2b26",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=69 executed=57 passed=69 failed=0 skipped=0 refused=0 cached=12",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k home:",
+              "durationMs": 909,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "home",
+              "ok": true,
+              "outputSha256": "17826c88081e0b2919759d31ff846bc3a8c778968d8472b90320fdbead08f462",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=14 executed=13 passed=14 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k config:",
+              "durationMs": 1609,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "config",
+              "ok": true,
+              "outputSha256": "15f925edf4c51f972aad84934af12e5bf96ba0a50d5a8abbf336aa31a31a772c",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=44 executed=33 passed=44 failed=0 skipped=0 refused=0 cached=11",
+              "timedOut": false
+            },
+            {
+              "command": "test -f hydra/AGENTS.md && grep -q \"workspace.blood\" hydra/AGENTS.md && grep -q \"scripts/test.sh\" hydra/AGENTS.md && grep -q \"packages/hydra\" hydra/AGENTS.md && grep -q \"flock\" hydra/docs/changes-from-ts.md",
+              "durationMs": 34,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 222,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "0249f5ceb1b22d565c2ffc5ce4739ff7fb504207d5b20650acdfc3c95be26793",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1226 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "1 of 1 invariant passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "41 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "229 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "5605dbef9710ec8ee8ace7aab02d9032f9782306"
+    },
+    {
+      "at": "2026-12-26T10:17:00.244Z",
+      "gates": [
+        {
+          "checks": [
+            {
+              "command": "claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config --model opus",
+              "durationMs": 178747,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "review:claude",
+              "ok": true,
+              "outputSha256": "6bc33ba4663065aa63d81652e9e04a02aa94495c2d8dfb77bb1006bfe28366aa",
+              "outputTail": "{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"minor\",\"file\":\"hydra/src/services/config_store.blood\",\"line\":74,\"summary\":\"A save does not always keep the file's mode. `AtomicFile.create(path, mode)` applies the umask, so a group-writable 0664 config.json becomes 0644 under umask 022, where cli-core restores the exact mode with `fchmod`. changes-from-ts.md records this, but the design still says an existing file keeps its permission bits and that they are set before the rename, and hydra/AGENTS.md says the mode survives. Set the mode on the staging file, or correct both texts. No test covers a mode that the umask would clear; the only mode test uses 0600.\"},{\"severity\":\"minor\",\"file\":\"hydra/src/domain/home.blood\",\"line\":80,\"summary\":\"An unset or empty HOME is not handled. TypeScript's `defaultHome` falls back to `os.homedir()`, but `resolve_home` joins whatever `user_home` it is given, so an empty value skips the absolute-path check that the flag and HYDRA_HOME get. The design review already raised this, and neither the code, its doc comment nor changes-from-ts.md settles it. Nothing calls `resolve_home` outside the tests yet, so define the fallback or a fault before the command shell uses it.\"},{\"severity\":\"minor\",\"file\":\"hydra/src/services/config_store.blood\",\"line\":15,\"summary\":\"A config.json that exists but cannot be read (permission denied, for example) gives a detail built by `clikit.describe_io`, which repeats the path: `Cannot read config at <path>: <path>: <reason>`. TypeScript reports Node's error text there. changes-from-ts.md lists only the not-JSON, not-UTF-8 and not-an-object wordings, so this difference is unrecorded although AC-10 asks for every deliberate one. Use the kind's message alone and add a row.\"},{\"severity\":\"minor\",\"file\":\"hydra/src/domain/json_doc.blood\",\"line\":4,\"summary\":\"`jstr`, `jopt` (line 19) and `json_text` (line 131) are local copies of `clikit.str_json`, `clikit.opt_json` and `clikit.pretty`. hydra/AGENTS.md and the design both say to use clikit's JSON helpers instead of local copies. Call the clikit functions.\"},{\"severity\":\"minor\",\"file\":\"hydra/src/cli/exec.blood\",\"line\":6,\"summary\":\"The placeholder entry accepts `-V` for the version, while the released Hydra uses `-v` (packages/core/src/cli/global-args.ts), as does the Blood sisyphus. `hydra -v` therefore exits 2 here, and changes-from-ts.md does not list the difference. Accept `-v`, or record the change with its reason.\"},{\"severity\":\"minor\",\"file\":\".ari/tasks/mark-the-blood-layout-guide-as-the-target.md\",\"line\":1,\"summary\":\"The diff carries two unrelated tasks with unfilled TODO designs, outside this contract's scope list. This one is also obsolete: it asks docs/blood-layout.md to say that `workspace.blood` and `clikit/` do not exist yet, but both are in the tree and atlas no longer has its own pin. Drop it, and commit the file-size task separately.\"},{\"severity\":\"info\",\"file\":\"hydra/src/platform/child.blood\",\"line\":1,\"summary\":\"No production code uses this file in this slice: `child_command` and `run_command` are called only by testing/recording_tests.blood, and `Child.Fixed`, `child_var` and `with_var` have no caller. The design's Scope section does not list the file either. Add it with the slice that starts processes, or name it in the design.\"},{\"severity\":\"info\",\"file\":\"hydra/src/services/homes.blood\",\"line\":68,\"summary\":\"For a config whose `profiles` is a JSON list, `home_counts` reports 0 profiles, while TypeScript's `Object.keys(profiles).length` gives the list's length. This affects only the count shown for another home whose config is already invalid.\"},{\"severity\":\"info\",\"file\":\"workspace.blood\",\"line\":2,\"summary\":\"With `hydra` as a member, CI's Blood job checks and lints it, but no CI step runs `sh hydra/scripts/test.sh`, and the root AGENTS.md does not list the package. docs/blood-layout.md asks for both when a CLI joins. The design defers CI and packaging, so a follow-up task should add them; until then the Hydra tests run only locally and through `ari verify`.\"}]}",
+              "timedOut": false
+            }
+          ],
+          "details": [
+            "minor hydra/src/services/config_store.blood:74: A save does not always keep the file's mode. `AtomicFile.create(path, mode)` applies the umask, so a group-writable 0664 config.json becomes 0644 under umask 022, where cli-core restores the exact mode with `fchmod`. changes-from-ts.md records this, but the design still says an existing file keeps its permission bits and that they are set before the rename, and hydra/AGENTS.md says the mode survives. Set the mode on the staging file, or correct both texts. No test covers a mode that the umask would clear; the only mode test uses 0600.",
+            "minor hydra/src/domain/home.blood:80: An unset or empty HOME is not handled. TypeScript's `defaultHome` falls back to `os.homedir()`, but `resolve_home` joins whatever `user_home` it is given, so an empty value skips the absolute-path check that the flag and HYDRA_HOME get. The design review already raised this, and neither the code, its doc comment nor changes-from-ts.md settles it. Nothing calls `resolve_home` outside the tests yet, so define the fallback or a fault before the command shell uses it.",
+            "minor hydra/src/services/config_store.blood:15: A config.json that exists but cannot be read (permission denied, for example) gives a detail built by `clikit.describe_io`, which repeats the path: `Cannot read config at <path>: <path>: <reason>`. TypeScript reports Node's error text there. changes-from-ts.md lists only the not-JSON, not-UTF-8 and not-an-object wordings, so this difference is unrecorded although AC-10 asks for every deliberate one. Use the kind's message alone and add a row.",
+            "minor hydra/src/domain/json_doc.blood:4: `jstr`, `jopt` (line 19) and `json_text` (line 131) are local copies of `clikit.str_json`, `clikit.opt_json` and `clikit.pretty`. hydra/AGENTS.md and the design both say to use clikit's JSON helpers instead of local copies. Call the clikit functions.",
+            "minor hydra/src/cli/exec.blood:6: The placeholder entry accepts `-V` for the version, while the released Hydra uses `-v` (packages/core/src/cli/global-args.ts), as does the Blood sisyphus. `hydra -v` therefore exits 2 here, and changes-from-ts.md does not list the difference. Accept `-v`, or record the change with its reason.",
+            "minor .ari/tasks/mark-the-blood-layout-guide-as-the-target.md:1: The diff carries two unrelated tasks with unfilled TODO designs, outside this contract's scope list. This one is also obsolete: it asks docs/blood-layout.md to say that `workspace.blood` and `clikit/` do not exist yet, but both are in the tree and atlas no longer has its own pin. Drop it, and commit the file-size task separately.",
+            "info hydra/src/platform/child.blood:1: No production code uses this file in this slice: `child_command` and `run_command` are called only by testing/recording_tests.blood, and `Child.Fixed`, `child_var` and `with_var` have no caller. The design's Scope section does not list the file either. Add it with the slice that starts processes, or name it in the design.",
+            "info hydra/src/services/homes.blood:68: For a config whose `profiles` is a JSON list, `home_counts` reports 0 profiles, while TypeScript's `Object.keys(profiles).length` gives the list's length. This affects only the count shown for another home whose config is already invalid.",
+            "info workspace.blood:2: With `hydra` as a member, CI's Blood job checks and lints it, but no CI step runs `sh hydra/scripts/test.sh`, and the root AGENTS.md does not list the package. docs/blood-layout.md asks for both when a CLI joins. The design defers CI and packaging, so a follow-up task should add them; until then the Hydra tests run only locally and through `ari verify`."
+          ],
+          "gate": "review",
+          "ok": true,
+          "summary": "the review agent claude passed the change"
+        },
+        {
+          "checks": [
+            {
+              "command": "cd hydra && ~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 434,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh",
+              "durationMs": 4119,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "0dcc9440b8daa425e99bc5188fd618f39c503a5158a1e1fd65de4974caad2b26",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=69 executed=57 passed=69 failed=0 skipped=0 refused=0 cached=12",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k home:",
+              "durationMs": 1310,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "home",
+              "ok": true,
+              "outputSha256": "17826c88081e0b2919759d31ff846bc3a8c778968d8472b90320fdbead08f462",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=14 executed=13 passed=14 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k config:",
+              "durationMs": 1659,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "config",
+              "ok": true,
+              "outputSha256": "15f925edf4c51f972aad84934af12e5bf96ba0a50d5a8abbf336aa31a31a772c",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=44 executed=33 passed=44 failed=0 skipped=0 refused=0 cached=11",
+              "timedOut": false
+            },
+            {
+              "command": "test -f hydra/AGENTS.md && grep -q \"workspace.blood\" hydra/AGENTS.md && grep -q \"scripts/test.sh\" hydra/AGENTS.md && grep -q \"packages/hydra\" hydra/AGENTS.md && grep -q \"flock\" hydra/docs/changes-from-ts.md",
+              "durationMs": 20,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 163,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "0249f5ceb1b22d565c2ffc5ce4739ff7fb504207d5b20650acdfc3c95be26793",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1226 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "1 of 1 invariant passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "41 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "229 locked files unchanged"
+        }
+      ],
+      "stage": "review",
+      "testHashes": {},
+      "treeHash": "5605dbef9710ec8ee8ace7aab02d9032f9782306"
     }
   ],
   "gatesHash": "8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122",
@@ -104,18 +348,90 @@
       "detail": "Two decisions for a person. (1) All criteria, checks and invariants pass, but the scope and locked gates fail only because feat/sisyphus-release-unit was merged into this branch after the task started: 884 files outside the scope and 9 locked files under packages/core and packages/hydra came with that merge; this task changed none of them. Do you accept the contract again with feat/sisyphus-release-unit as its new base? (2) AC-10 and the description say that flock replaces the TypeScript lock files. The locks now keep the TypeScript lock-file protocol and also hold a flock on the same file, so that both versions can use one home at the same time. Do you accept that change of the design?",
       "stage": null,
       "type": "blocked"
+    },
+    {
+      "at": "2026-12-26T08:55:45.761Z",
+      "by": null,
+      "detail": "Merged the Blood sisyphus as the new base (contract 4537583b7832d2a9296c282f9a7d64fdb27a2545ed6d54748a505679b0651607, gates 8df452e3eacb7c84eaedfe04a1f297cb4f01dfcbb823373de3783173e1972122, locks 35d8f79493e388ef0908b23dd0a1c9e971ca0592882c8ae768d6427facbcabf8, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, base e0e4a66a64b6badd74a64854acb8d2fc382f8d00 -> 7b8936c7fa711959949727e7ca08c0fd41856f9c)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-26T08:55:47.091Z",
+      "by": null,
+      "detail": "Yes to both: the new base, and TypeScript lock files plus flock",
+      "stage": null,
+      "type": "resolved"
+    },
+    {
+      "at": "2026-12-26T10:10:33.531Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "advanced"
+    },
+    {
+      "at": "2026-12-26T10:17:00.244Z",
+      "by": null,
+      "detail": null,
+      "stage": "review",
+      "type": "done"
     }
   ],
   "id": "port-hydra-to-blood-package-home-and-config",
-  "journalStats": null,
-  "knowledgeUsed": [],
+  "journalStats": {
+    "check": 4,
+    "compact": 6,
+    "context": 6,
+    "done": 3,
+    "edit": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 220968799356141,
+    "session": 6,
+    "shell": 685,
+    "tool": 40
+  },
+  "knowledgeUsed": [
+    "a-contract-scope-glob-such-as",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-sigkills-an-ari",
+    "an-embedded-repository-without-a-commit",
+    "an-interrupt-regression-test-for-ari",
+    "ari-covers-the-run-loop-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "ari-verify-base-full-commit-sha",
+    "bun-resolves-a-relative-preload-in",
+    "clikit-and-workspace-blood-are-landing",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "never-check-out-an-older-commit",
+    "no-source-or-test-file-may",
+    "on-linux-bun-s-realpathsync-throws",
+    "plain-ari-verify-local-mode-the",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "the-agent-shell-hook-refuses-every",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-test-preload-sets-protocol-file",
+    "to-pin-which-commands-ari-verify",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows",
+    "write-printable-non-ascii-characters-such"
+  ],
   "lastFailure": null,
   "lockHashes": {
-    "packages/core/CHANGELOG.md": "6c631ed61e35555d47aa003593473ae89341dfb8a1be05ec9b9d860f12cbf14c",
+    "packages/core/CHANGELOG.md": "1b6302d7d94e33768a07c2af54d26c3d28f262a82173ced17b5472eba35341d3",
     "packages/core/LICENSE": "4c358f05b9668d957be14bc6ddc169cbe260b508abc55e5e79e52df2016ebb45",
     "packages/core/README.md": "e5bb868363e0693f2874f066757041bb8a4d401a5916f5c667d7f530e7839162",
     "packages/core/index.ts": "f2bb18840c6d604a14b9e4cd5e6767318145b0a8d6e1e4b18f9fb3d8c795ac31",
-    "packages/core/package.json": "2602e069bb71dfa55d9e2834453f0b1a13929cb31e8c6f37d02bf9728459118c",
+    "packages/core/package.json": "b8ffa8c4dd0577b00753caa148915418892eb283095015e2319c9bd6d3d2db7a",
     "packages/core/src/cancel.ts": "5858a6c400f27476a3bc9cb406691471ab2d321e9b65fdea558e6731f4d9df77",
     "packages/core/src/cli/command-path.ts": "0c3e8ba8e0929a57e0e55ab9b76db9f04cd3612cd2fa5225282dba27d5b2be03",
     "packages/core/src/cli/define-cli.ts": "160ceefa1651ba86930b15cef22007919521ae83d74ec127bed4a3792f7ec4b3",
@@ -137,7 +453,7 @@
     "packages/core/src/command/index.ts": "998031b15f86e6bc2bdda5380941e021c5b1a1289de60a4f882d40be5f0e61e8",
     "packages/core/src/command/positionals.ts": "a2e42b8489c3a2c8b1f30bc93f560fb0c5e46db4ce7b37c0b36d491bae742178",
     "packages/core/src/command/types.ts": "ffee67874189993815d6d9c06e3b3f53cac184cec377a24623aff88fc39e947d",
-    "packages/core/src/config-manager.ts": "cc74eda01eeecdf75e287aa8e374d359876018e15c78cf24378ddca1e816394c",
+    "packages/core/src/config-manager.ts": "77f022d52dddce78df04ac8ddafb216d920803e4bbc328e05e57bb2cbfc0daf8",
     "packages/core/src/end-of-input.ts": "3b1fd75ab8cad67930d8056fddcc41449d84da0673909ffd7f69d20dd012cc48",
     "packages/core/src/exit.ts": "cc04fe2150dc35226d74dca674e6fd3bf2d06ddbeda7264246f23c228c359a7e",
     "packages/core/src/json-mode.ts": "1e5a01e4242f470c2bb49f11dc78e792bc399e37d224ca90d70371858129f6c7",
@@ -163,12 +479,13 @@
     "packages/core/testing/temp.ts": "57a9909e665d41c3d4813070ab3f5ee9bb084ccc05b52c71382ef0fa94e082c1",
     "packages/core/testing/wait.ts": "c60f86b657d87001db5a10515fea2186dcb387b2ae7832c932a2a5cd2a993939",
     "packages/core/tests/cli.test.ts": "7935e1f9ad844cc900370472a7e21652ca23cfbf2b585d8e8bf7b80000542794",
-    "packages/core/tests/config-manager.test.ts": "48dbcc330cd307245e39d1dcc59f5d559ae3ecd95fb85b77a858500e305a315e",
+    "packages/core/tests/config-manager.test.ts": "28f203b23e85aac36ffe5aa472d0a07807e164e82f0a101c8dc6001ec743c8cc",
     "packages/core/tests/define.test.ts": "269e4733ee9af8a8be7a515267505b24c86116c0fe26b8c30fe2e8bedfe4ead5",
     "packages/core/tests/did-you-mean.test.ts": "89c69a18b69ac11bfa29aae4458af74b874295d29d78533d4681fb4d48e0d12d",
     "packages/core/tests/end-of-input.test.ts": "e1cf836e33371dd0aff36ffdf9ef3a2ff11bd220ede142538778c3c99b806d58",
     "packages/core/tests/exit-after-failure.test.ts": "baa7c97b19ad676a6687acfbd512ed10e0a0b31315e60bf34b916437f57aa758",
     "packages/core/tests/failure.test.ts": "017bd70baacebb7b0b808288b093e0fde07a52b21aa6cdc3f12aaf3c88e8909f",
+    "packages/core/tests/fixtures/config-replacer.ts": "59ad712479898efb6ddf749b7e2bb7759ac160f146c4a2a480e7e16cb6b9294c",
     "packages/core/tests/fixtures/config-writer.ts": "e4f02dd89ea64b8e3a5ec10a4f9e14236c00cb302a204e56b46ba4b95df5766f",
     "packages/core/tests/fixtures/demo-cli.ts": "95e27229d256f07beda40e41fc016a9b54a37a29892a7baea42f6e2a8a7801b0",
     "packages/core/tests/fixtures/failure-then-late-throw.ts": "5d95604b9935588930573ea0bc6caa9ee31c98e1a720d482649f47ecc10b6f08",
@@ -179,7 +496,7 @@
     "packages/core/tests/fixtures/tiers-cli.ts": "db23cd84f7a6ad711d1c4fdcac8e73fa8fceb8e81c8462dab599fa306e071300",
     "packages/core/tests/fixtures/unfinished.ts": "6c656e8c009eec52df3c89708755d94a78ff997102c7de8a7381ee2511e1f32d",
     "packages/core/tests/help.test.ts": "b7972cd673ceb9f5e27f0140ec29eb517c0c3fa993ead3ec1bd757eb6649df56",
-    "packages/core/tests/helpers/demo.ts": "540fed031eeae0c8ef7da6fac43a8d296d082245aed0b48e00d5912861eef384",
+    "packages/core/tests/helpers/demo.ts": "db7c4f3c6fc2864336241fa91623babfa82c16b66b9ec4e18f49055eb6094e8e",
     "packages/core/tests/interactive.test.ts": "6acadac84f63bac33ae19afe35125bfb4ee43271c7e5deb3e552342b8aee8dcc",
     "packages/core/tests/process.test.ts": "ee0741bbb9ecfdc196a5165409732e615c08d1cf26d1c3ca52bb13e08a1f89b4",
     "packages/core/tests/request.test.ts": "c9d423d6bc113db3d003c01bdeb6bfcab4e6ff76443f1943c7f4bf2c82bf9243",
@@ -197,14 +514,14 @@
     "packages/core/tests/util/read-text.test.ts": "137bf0265f21e510afd16a2fb9f10897554d0abffcdb54cba643c86fdc202a91",
     "packages/core/tsconfig.json": "c8c28747b5daadc47173c786392f878a3379c3d6036ee333309018a24eee83e3",
     "packages/hydra/AGENTS.md": "e553702fd63f7956ce9829ec8ed4d7507b67074fc6033bfb6ecc07a718711215",
-    "packages/hydra/CHANGELOG.md": "005304b7010314e46f4fe6ad2b41ef408dee2d5d22647b932fe5d3b55e730934",
+    "packages/hydra/CHANGELOG.md": "bfd90a08021e1fb7eafbfbd8003f021e355a38db6c7012a1a6581dab12ac9671",
     "packages/hydra/LICENSE": "eaf707ee438a831768709efca2f163e57e222dc5032ab2df175617d99db0cd8e",
     "packages/hydra/README.md": "7f6c63748d34e6ab159c8e786b6f302b233c14b634e99146059c01d68205b133",
     "packages/hydra/assets/logo.svg": "286689e29c3971066dc7ec0795e9c40b5016d52b92b00f152d8d426376773e41",
     "packages/hydra/build.ts": "ee5d6fbccd6f66a4cfd3baff3a1574ed3978dbc311f7ab56b4c033b4267b8971",
     "packages/hydra/docs/reference.md": "ea8cccd447cb0884c82dba2d79c290130d566d85d468d605306630cb1af9a5ca",
     "packages/hydra/docs/upgrading.md": "67fd2e56ca570ddc96da436ed3c828913ab762c9db0e1e2563ee1736843fc1f7",
-    "packages/hydra/package.json": "b3f61ea94011a0ca04c98387c5f7818f8545df7c9da8a5f4cfa22428ebf26dbc",
+    "packages/hydra/package.json": "6c2a4f9fa6c663c1ca06a50fc21e1635bd771747d9d86cf425accbb8b566c61c",
     "packages/hydra/schema.json": "66d0e79339dcca81bd3eea08615d0980b72950b46b48395731e18b08ffa5e4c9",
     "packages/hydra/src/alerts/command.ts": "1a9e5c3a191a2ee87d1efa076bee77a0105290a5c87f38fe4cbf5d930031c3d5",
     "packages/hydra/src/alerts/discord.ts": "b1af40f26d7d825d2773426a8003b6eec0fe0e7da1eb10518b8eecb507301fb7",
@@ -268,7 +585,7 @@
     "packages/hydra/src/providers/processes.ts": "b355000300f6893e93e8d3a84bdc927ea07d07e9377b743cff0c8f81b764f6d0",
     "packages/hydra/src/providers/runner-file.ts": "e9db052ab863605b059c966d5752d1d758d1fa246b6688866a6f304835c32f9e",
     "packages/hydra/src/providers/runner-lock.ts": "c979ba706a2e9b7e6df63b23540165ebeee327d3c4bae67cc5f399b722458a0f",
-    "packages/hydra/src/providers/runner-process.ts": "bbe7792befcd4bf8a262b31515730f80068485454032e4d474eae2aa71c51dc8",
+    "packages/hydra/src/providers/runner-process.ts": "8b5374097ce2ad52c17e53cc59474a08a0dc907da892dfaae1930cddd447ffab",
     "packages/hydra/src/providers/runner-version.ts": "7818ec76423dc3d18eec1e8b4b839a3474c325ccc81108f3949b482d73ee07cd",
     "packages/hydra/src/providers/subprocess.ts": "9bc10038d97ce574ca8b43d54fe9ef022c7a14d11759fba0d9a1d677c3694191",
     "packages/hydra/src/providers/types.ts": "b42dd49707617c6676062fc0809bdd9fe499f636e8eb3c14c66a0af95662524d",
@@ -345,10 +662,15 @@
       "at": "2026-12-24T07:51:10.773Z",
       "promoted": true,
       "text": "clikit and workspace.blood are landing on feat/blood-layout now. Poll until that PR is merged into develop, then merge origin/develop here, add this CLI to the workspace members, adapt to the real clikit API and continue the stages."
+    },
+    {
+      "at": "2026-12-26T08:55:47.091Z",
+      "promoted": true,
+      "text": "Yes to both: the new base, and TypeScript lock files plus flock"
     }
   ],
-  "question": "Two decisions for a person. (1) All criteria, checks and invariants pass, but the scope and locked gates fail only because feat/sisyphus-release-unit was merged into this branch after the task started: 884 files outside the scope and 9 locked files under packages/core and packages/hydra came with that merge; this task changed none of them. Do you accept the contract again with feat/sisyphus-release-unit as its new base? (2) AC-10 and the description say that flock replaces the TypeScript lock files. The locks now keep the TypeScript lock-file protocol and also hold a flock on the same file, so that both versions can use one home at the same time. Do you accept that change of the design?",
-  "stage": 1,
+  "question": null,
+  "stage": 2,
   "stageTestHashes": {},
-  "status": "blocked"
+  "status": "done"
 }
