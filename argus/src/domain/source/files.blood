@@ -1,0 +1,30 @@
+namespace argus
+
+/// The parsed files of a project in the order of the walk, `files` of `Project` in
+/// domain/source-target.ts. An index over them keeps places, so no source is copied, and what a
+/// language knows of a file beside its `SourceFile` stays in a list of the language's own.
+priv struct SourceFiles {
+    files: Vec<SourceFile>
+    places: Map<str, u64>
+}
+
+/// `files` with the place of each path. A path that comes twice keeps its first place and its last
+/// file, as in a JavaScript `Map`.
+priv fn source_files(move files: Vec<SourceFile>) -> SourceFiles {
+    let kept: Vec<SourceFile> = []
+    let places: Map<str, u64> = Map.new()
+    for file in move files {
+        if places.lookup(file.path) is .Some(at) {
+            std.mem.replace(mut kept[at], move file)
+            continue
+        }
+        places.insert(file.path.clone(), kept.len())
+        kept.push(move file)
+    }
+    SourceFiles { files: kept, places }
+}
+
+/// The place in `files.files` of the file at `path`.
+priv fn file_place(files: SourceFiles, path: str) -> Option<u64> {
+    files.places.lookup(path)
+}

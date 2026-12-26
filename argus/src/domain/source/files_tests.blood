@@ -1,0 +1,20 @@
+namespace argus
+
+priv fn text_file(path: str, source: str) -> SourceFile {
+    SourceFile { adapter_id: "text", language: "Text", path: path.clone(), source: source.clone() }
+}
+
+test "source: files keep the order they came in and are found by their path" {
+    let files = source_files([text_file("b.gd", "1"), text_file("a/ż.gd", "2"), text_file("a.gd", "3")])
+    assert files.files.len() == 3
+    assert file_place(files, "b.gd") == .Some(0) && file_place(files, "a/ż.gd") == .Some(1) && file_place(files, "a.gd") == .Some(2)
+    assert file_place(files, "a").is_none() && file_place(files, "").is_none()
+    assert files.files[1].source == "2"
+}
+
+test "source: a path that comes twice keeps its first place and its last file" {
+    let files = source_files([text_file("a.gd", "old"), text_file("b.gd", "b"), text_file("a.gd", "new")])
+    assert files.files.len() == 2
+    assert file_place(files, "a.gd") == .Some(0) && file_place(files, "b.gd") == .Some(1)
+    assert files.files[0].source == "new"
+}
