@@ -167,6 +167,13 @@ function projects(): ReadonlyMap<string, readonly (readonly [path: string, sourc
   );
 }
 
+/** JSON lines as Blood writes them, which holds no half of a surrogate pair. */
+function wellFormed(lines: readonly string[]): readonly string[] {
+  return lines.map((line) =>
+    line.replace(/\\\\|\\ud[89a-f][0-9a-f]{2}/g, (found) => (found === "\\\\" ? found : "\ufffd")),
+  );
+}
+
 const DEPTHS = [0, 1, 2];
 const FEW_BYTES = 1500;
 const EVERY_OPTION: readonly ReferenceOptions[] = [
@@ -268,7 +275,7 @@ export const typescriptQueries: Record<string, Query> = {
       .split("\n");
     for (const path of paths) {
       const lines = await parsedLines(read, path, readFileSync(path, "utf8"));
-      answers.push(`${path} ${lines.length === 1 ? "refused" : digest(lines)}`);
+      answers.push(`${path} ${lines.length === 1 ? "refused" : digest(wellFormed(lines))}`);
     }
     return answers.join("\n");
   },

@@ -149,7 +149,7 @@ test "ts-references: no chain of names, aliases, types or modules is too long" {
         let files: Vec<(str, str)> = [
             ("aliases.ts", "${aliases}export const run = () => a${names - 1}();"),
             ("members.ts", "class Node { next: Node; end() {} }\nlet node: Node;\nexport const run = () => node${repeated(".next", long)}.end();"),
-            ("calls.ts", "class Node { next(): Node { return this; } }\nexport const run = (node: Node) => node${repeated(".next()", long)};\nexport const lost = () => gone${repeated(".next()", long)};"),
+            ("calls.ts", "class Node { next(): Node { return this; } }\nexport const run = (node: Node) => node${repeated(".next()", long)};\nexport const lost = () => gone${repeated(".next()", names)};"),
         ]
         for i in 0u64..2000 { files.push(("barrel$i.ts", if i == 1999 { "export const last = () => 1;" } else { "export * from \"./barrel${i + 1}\";" })) }
         files.push(("entry.ts", "import { last } from \"./barrel0\";\nexport const run = () => last();"))

@@ -4,7 +4,8 @@ priv const TS_LABEL_UNITS: u64 = 120
 priv const TS_LABEL_HEAD: u64 = 80
 priv const TS_ELLIPSIS: str = "…"
 priv const TS_LABEL_TAIL: u64 = 39
-priv const TS_LABEL_WINDOW: u64 = 480
+priv const TS_START_WINDOW: u64 = 160
+priv const TS_END_WINDOW: u64 = 64
 priv const TS_WINDOW_FACTOR: u64 = 4
 priv const TS_WIDEST_UNIT: u64 = 3
 priv const TS_UNSETTLED_END: u64 = 2
@@ -50,7 +51,7 @@ priv fn ts_label(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str {
 
 /// The line of `n` without arguments, whole or at least as far as a label can show it.
 priv fn ts_label_start(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str {
-    loop (window: u64 = TS_LABEL_WINDOW) {
+    loop (window: u64 = TS_START_WINDOW) {
         let (text, whole) = ts_forwards(t, lists, n, window)
         let line = ts_one_line(text[..ts_text_end(text)])
         if whole || utf16_len(line) > TS_LABEL_UNITS + TS_UNSETTLED_END { break line }
@@ -60,7 +61,7 @@ priv fn ts_label_start(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str 
 
 /// The end of the line of `n` without arguments, at least as much as a label can show.
 priv fn ts_label_end(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str {
-    loop (window: u64 = TS_LABEL_WINDOW) {
+    loop (window: u64 = TS_END_WINDOW) {
         let (text, whole) = ts_backwards(t, lists, n, window)
         let line = ts_one_line(ts_trimmed_start(text))
         if whole || utf16_len(line) >= TS_LABEL_TAIL { break line }
