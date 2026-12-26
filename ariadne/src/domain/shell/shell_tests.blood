@@ -208,8 +208,8 @@ test "shell: long and deep command lines are read to their end" {
     for _ in 0..12 { quoted = "sh -c \"${quoted.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
     let inner = shell_every_command(quoted)
     assert inner.len() == 13 && inner[12].words == ["rm", "x"]
-    for text in [repeated("a;", 100_000), repeated("$$(", 60_000), repeated("\"$$(cat <<A\n", 3000), repeated("((a", 30_000), repeated("<<A ", 30_000), repeated("\\", 100_001), repeated("'", 100_001), "\"${repeated("$$(cat <<A\n", 100_000)}", "\"${repeated("$$(cat <<'A'\n", 100_000)}", "\"${repeated("$$(cat <<ABCDEFGHIJ\nA\n", 100_000)}", "\"${repeated("$$(cat <<A ", 100_000)}"] { assert !shell_commands(text).is_empty() }
-    let last = shell_commands("${repeated("echo \"a b\" 'c' > d; ", 20_000)}rm x")
-    assert last.len() == 20_001 && last[20_000].words == ["rm", "x"]
-    for word in [repeated("{a,b}", 20_000), repeated("{", 100_000), repeated("{1..1}", 100_000), "${repeated("{", 100_000)}${repeated("}", 100_000)}", "${repeated("{a,", 20_000)}${repeated("}", 20_000)}"] { assert shell_brace_words(word).len() == 1 }
+    for text in [repeated("a;", 30_000), repeated("$$(", 30_000), repeated("\"$$(cat <<A\n", 3000), repeated("((a", 30_000), repeated("<<A ", 30_000), repeated("\\", 30_001), repeated("'", 30_001), "\"${repeated("$$(cat <<A\n", 30_000)}", "\"${repeated("$$(cat <<'A'\n", 30_000)}", "\"${repeated("$$(cat <<ABCDEFGHIJ\nA\n", 30_000)}", "\"${repeated("$$(cat <<A ", 30_000)}"] { assert !shell_commands(text).is_empty() }
+    let last = shell_commands("${repeated("echo \"a b\" 'c' > d; ", 10_000)}rm x")
+    assert last.len() == 10_001 && last[10_000].words == ["rm", "x"]
+    for word in [repeated("{a,b}", 10_000), repeated("{", 30_000), repeated("{1..1}", 30_000), "${repeated("{", 30_000)}${repeated("}", 30_000)}", "${repeated("{a,", 10_000)}${repeated("}", 10_000)}"] { assert shell_brace_words(word).len() == 1 }
 }

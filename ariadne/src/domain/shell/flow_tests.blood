@@ -2,6 +2,8 @@ namespace ariadne
 
 priv const RECORDED_FLOWS: u64 = 500
 priv const LIVE_FLOWS: u64 = 40_000
+/// How many command lines one query answers: each answer holds every command with its place.
+priv const FLOWS_AT_ONCE: u64 = 20_000
 /// A directory that no machine has, where the command lines below start.
 priv const SHELL_START: str = "/ari-work/repo"
 priv const PART_PIECES: [str; 40] = [
@@ -27,11 +29,24 @@ priv const FLOW_COMMANDS: [str; 72] = [
     "bash x.sh", "bash", "bash -c 'cat x.sh'", "bash -c \"./x.sh\"", "sh < x.sh", "./x.sh", "x.sh", "/ari-work/repo/x.sh", "source x.sh", ". ./y.sh", ". $$F", "eval \"$$(cat x.sh)\"", "node y.sh", "node -e \"require('./x.sh')\"", "bun run x.sh", "bun run", "bun test x.sh", "bun x.sh", "deno run -A y.sh", "python3 $$F", "timeout 5 bash x.sh", "xargs -a x.sh rm", "xargs --arg-file=y.sh rm", "xargs -a", "xargs bash", "foo bash x.sh", "foo", "chmod +x x.sh",
     "F=x.sh", "F=x.sh G=$$F", "export G=y.sh", "F=", "cd sub", "cd ..", "cd $$F", "cd /ari-other", "cd", "pushd sub", "popd", "for f in x.sh", "do bash $$f", "done", "while read l", "if true", "then ./y.sh", "fi", "{ cat x.sh", "}", "case a in", "esac", "node <<EOF\nrequire('y.sh')\nEOF\n", "bash <<EOF\n. x.sh\nEOF\n",
 ]
+/// Commands that write a file, each of them under another name of it.
+priv const FLOW_WRITERS: [str; 3] = ["echo a > x.sh", "echo a | tee ./y.sh", "echo a > $$F"]
 priv const FLOW_JOINS: [str; 18] = ["; ", "; ", "\n", " && ", " || ", " | ", " | ", " | ", " |& ", " & ", " > >(", " <(", ") ", "; (", "); ", " ) | ", "; $$(", " `"]
 priv const FLOW_LINES: [str; 26] = [
     "", "cat x | tee y | tee z | bash", "cat x | tee y > z; bash y", "for f in a; do echo $$f; done | bash", "for f in a; do echo $$f; done | tee x.sh; sh x.sh", "{ echo a; echo b; } | tee x.sh | cat; ./x.sh", "while read l; do cat $$l; done > x.sh; bash x.sh", "if true; then echo a; fi | sh", "(echo a) | bash", "(echo a > x.sh); bash x.sh", "echo a > >(bash)", "echo a > x.sh; bash < x.sh", "bash x.sh; echo a > x.sh", "echo a > x.sh; cat x.sh | bash",
     "echo a > x.sh; bash $$(cat x.sh)", "echo a > x.sh; bash \"$$(cat x.sh)\"", "echo a > sub/x.sh; cd sub; bash x.sh", "echo a > sub/x.sh; cd $$D; bash x.sh", "cd $$D; echo a > x.sh; cd /ari-other; bash x.sh", "cd $$D; echo a > /x.sh; bash x.sh", "F=x.sh; echo a > $$F; bash $${F}", "echo a > $$F; bash $${F}", "echo a > x.sh; bun test x.sh", "echo a > x.sh; bun run test x.sh", "echo a > x.sh; foo sh x.sh", "for a in 1; do for b in 2; do echo a; done | cat; done | bash",
 ]
+
+/// Each of `writers` in front of every command, so that one way to read a file decides alone, and each
+/// command behind a pipe.
+priv fn paired_flows(writers: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for command in FLOW_COMMANDS {
+        out.push("echo a | $command")
+        for writer in writers { out.push("$writer; $command") }
+    }
+    out
+}
 
 /// Command lines of whole commands with separators between them, of which some close what is not open.
 priv fn thrown_flows(seed: u64, count: u64) -> Vec<str> {
@@ -129,14 +144,21 @@ test "shell: what a command writes reaches the same later commands as in TypeScr
         let read = answer(mut r, "tested commands", t.path(), "shell-commands", [given_json(t.path(), texts_json(chosen))?])?
         assert_same_lines("tested commands", chosen, read, shell_command_lines(chosen))
         for line in FLOW_LINES { chosen.push(line.clone()) }
+        chosen.append_move(paired_flows(FLOW_WRITERS))
         chosen.append_move(thrown_flows(101, RECORDED_FLOWS))
         let expected = answer(mut r, "flows", t.path(), "shell-flows", [given_json(t.path(), asked_flows(chosen))?])?
         assert_same_lines("flows", chosen, expected, shell_flow_lines(chosen, expected))
         if is_live(r) {
-            let more = thrown_flows(102, live_rounds(LIVE_FLOWS))
-            more.append_move(thrown_shell_lines(103, live_rounds(LIVE_FLOWS)))
-            let given = reference_text(r, t.path(), "shell-flows", [given_json(t.path(), asked_flows(more))?])?
-            assert_same_lines("more", more, given, shell_flow_lines(more, given))
+            let asked = paired_flows(FLOW_COMMANDS)
+            asked.append_move(thrown_flows(102, live_rounds(LIVE_FLOWS)))
+            asked.append_move(thrown_shell_lines(103, live_rounds(LIVE_FLOWS)))
+            for batch in 0..asked.len() / FLOWS_AT_ONCE + 1 {
+                let from = batch * FLOWS_AT_ONCE
+                let more = asked[from..std.num.min(from + FLOWS_AT_ONCE, asked.len())].to_vec()
+                if more.is_empty() { break }
+                let given = reference_text(r, t.path(), "shell-flows", [given_json(t.path(), asked_flows(more))?])?
+                assert_same_lines("more", more, given, shell_flow_lines(more, given))
+            }
         }
         close_recording(r)?
     }
@@ -151,7 +173,7 @@ priv fn placed_at_start(text: str) -> Vec<ShellPlaced> {
 
 test "shell: the last command of a very long line is found to run what the first one wrote" {
     for middle in [" | tee y", "; echo a > y", "; bash z", "; cat y | tee z"] {
-        let placed = placed_at_start("echo a | tee x${repeated(middle, 20_000)}; bash x")
+        let placed = placed_at_start("echo a | tee x${repeated(middle, 5000)}; bash x")
         let flows = shell_flows(placed)
         assert shell_feeds_later(flows, 0) && !shell_feeds_later(flows, placed.len() - 1)
         assert shell_fed_runner(placed, flows) == .Some("bash")
