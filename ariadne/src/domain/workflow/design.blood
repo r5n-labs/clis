@@ -1,0 +1,144 @@
+namespace ariadne
+
+/// What the gate of a design asks for: `DesignRequirements` and the rest of `DesignReading`.
+@derive(std.Eq, std.Show)
+priv struct DesignReading {
+    text: str
+    path: str
+    contract_path: str
+    /// The ids of the criteria of the contract.
+    criteria: Vec<str>
+    sections: Vec<str>
+    /// Whether the design has to name each criterion.
+    traceable: bool
+}
+
+/// What is wrong with a design, how many of the sections it needs are filled and how many criteria it
+/// names.
+@derive(std.Eq, std.Show)
+priv struct DesignReport {
+    problems: Vec<str>
+    filled: u64
+    traced: u64
+}
+
+priv const DESIGN_PLACEHOLDER: str = "TODO(ari): write this section"
+priv const GENERIC_INSTRUCTION: str = "Fill this section."
+priv const SECTION_INSTRUCTIONS: [(str, str); 7] = [
+    ("Context", "What already exists that this design has to respect.\nList the committed knowledge entries you consulted by id, one per line: - <id>: why it matters (find them with ari memory --search <words>). Never cite a local: entry or copy its text; designs are committed."),
+    ("Decision", "The option you chose, and why it beats the others."),
+    ("Options", "Two or more ways to solve the problem, each with what it costs."),
+    ("Problem", "What is wrong or missing, for whom, and what happens today."),
+    ("Risks and open questions", "What could go wrong and what you could not settle; write None if nothing."),
+    ("Scope", "The files and areas the change touches and what it leaves alone; keep it inside the contract's scope."),
+    (ACCEPTANCE_CRITERIA_SECTION, "One line per criterion of the contract, written as - AC-1: what must be true.\nThe ids must be exactly the ids of the contract's criteria."),
+]
+
+/// `designTemplate`: a design with every section to fill in, those that `required` adds at the end.
+priv fn design_template(title: str, required: [str]) -> str {
+    let names = DESIGN_SECTIONS.to_vec()
+    for name in required {
+        if !DESIGN_SECTIONS.any({ known => heading_key(known) == heading_key(name) }) { names.push(name.clone()) }
+    }
+    let sections: Vec<str> = []
+    for name in names { sections.push(section_template(name)) }
+    "# ${js_trimmed(js_collapsed(without_comment_marks(title)))}\n\n${std.text.join(sections, "\n\n")}\n"
+}
+
+/// `designReport`.
+priv fn design_report(reading: DesignReading) -> DesignReport {
+    let found = read_sections(reading.text)
+    let problems: Vec<str> = []
+    if found.unclosed_comment is .Some(line) { problems.push("Close the HTML comment that starts at line $line of ${reading.path} with -->") }
+    let filled: u64 = 0
+    for name in reading.sections {
+        if section_problem(name, found.sections, reading.path) is .Some(problem) { problems.push(problem) } else { filled += 1 }
+    }
+    let traced: u64 = if reading.traceable { trace_criteria(found.sections, reading, mut problems) } else { 0 }
+    DesignReport { problems, filled, traced }
+}
+
+/// `title` without `<!--` and `-->`, which would hide the sections; what is left of it is not read again.
+priv fn without_comment_marks(title: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < title.len() {
+        let rest = title[at..]
+        if rest.starts_with(COMMENT_OPEN) {
+            at += COMMENT_OPEN.len()
+        } else if rest.starts_with(COMMENT_CLOSE) {
+            at += COMMENT_CLOSE.len()
+        } else {
+            let (_, width) = char_at(title, at)
+            out.push(title[at..at + width])
+            at += width
+        }
+    }
+    out
+}
+
+priv fn section_template(name: str) -> str {
+    let instruction = GENERIC_INSTRUCTION.clone()
+    for own in SECTION_INSTRUCTIONS {
+        if own.0 == name { instruction = own.1.clone() }
+    }
+    "## $name\n<!--\n$instruction\n-->\n$DESIGN_PLACEHOLDER"
+}
+
+priv fn section_problem(name: str, sections: [MarkdownSection], path: str) -> Option<str> {
+    let key = heading_key(name)
+    let count: u64 = 0
+    let first: u64 = 0
+    for i in 0..sections.len {
+        if sections[i].key != key { continue }
+        if count == 0 { first = i }
+        count += 1
+    }
+    if count == 0 { return .Some("Add the section '$name' to $path") }
+    if count > 1 { return .Some("The section '$name' appears $count times in $path; keep one and merge the rest") }
+    let body = sections[first].body.clone()
+    if body.contains(DESIGN_PLACEHOLDER) { return .Some("Fill the section '$name' in $path: replace the placeholder '$DESIGN_PLACEHOLDER'") }
+    if is_js_blank(body) { .Some("Fill the section '$name' in $path") } else { .None }
+}
+
+/// `traceability`: compares the criteria that the design lists with those of the contract, adds what is
+/// wrong to `problems`, and gives how many of the contract the design has.
+priv fn trace_criteria(sections: [MarkdownSection], reading: DesignReading, mut problems: Vec<str>) -> u64 {
+    let key = heading_key(ACCEPTANCE_CRITERIA_SECTION)
+    let listed: std.OrderedMap<str, u64> = std.OrderedMap.new()
+    for section in sections {
+        if section.key != key { continue }
+        for line in section.prose {
+            let .Some(id) = criterion_id(line) else { continue }
+            let before: u64 = listed.get_cloned(id) ?? 0
+            listed.insert(id, before + 1)
+        }
+    }
+    let place = "'$ACCEPTANCE_CRITERIA_SECTION' in ${reading.path}"
+    let traced: u64 = 0
+    for id in reading.criteria {
+        if listed.contains(id) { traced += 1 } else { problems.push("Add '- $id: <what must be true>' under $place; the contract has $id") }
+    }
+    for (id, _) in listed.entries() {
+        if !reading.criteria.contains(id) { problems.push("Remove $id from $place, or add it to the criteria of ${reading.contract_path}; the contract lacks $id") }
+    }
+    for (id, count) in listed.entries() {
+        if count > 1 { problems.push("Keep one line for $id under $place; it appears more than once") }
+    }
+    traced
+}
+
+/// The id of the criterion that `line` names: `/^[-*+][ \t]+([^\s:]+):(?=\s|$)/`.
+priv fn criterion_id(line: str) -> Option<str> {
+    if line.is_empty() || !(line.byte(0) == '-' || line.byte(0) == '*' || line.byte(0) == '+') { return .None }
+    let start = blank_end(line, 1)
+    let end = start
+    while end < line.len() {
+        let (c, width) = char_at(line, end)
+        if c == ':' || is_js_space(c) { break }
+        end += width
+    }
+    if start == 1 || end == start || end == line.len() || line.byte(end) != ':' { return .None }
+    let after = end + 1
+    if after < line.len() && !is_js_space(char_at(line, after).0) { .None } else { .Some(line[start..end].clone()) }
+}

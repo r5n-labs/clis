@@ -1,0 +1,220 @@
+namespace ariadne
+
+/// What the choice of the next action depends on.
+priv struct NextInput {
+    active: Option<ActivePointer> = .None
+    tasks: Vec<Task>
+    invalid: Vec<InvalidTask> = []
+    /// The tasks that other working trees hold.
+    claimed: Set<str> = Set.new()
+    /// For a task, the first glob of its `lock` that matches no file.
+    uncovered_locks: Map<str, str> = Map.new()
+    packs: Vec<Pack>
+}
+
+/// Why nobody can work on the stage of a task.
+priv struct StageProblem {
+    message: str
+    hint: str
+}
+
+/// What has to be put right in a task.
+priv struct TaskFix {
+    id: str
+    instruction: str
+}
+
+/// What `task_cmp` compares: how urgent each task is and how many tasks have to come before it.
+priv struct TaskOrder {
+    ranks: Map<str, Priority>
+    depths: Map<str, u64>
+}
+
+/// `nextAction`: the one thing to do next.
+priv fn next_action(input: NextInput) -> NextAction {
+    let tasks = input.tasks.clone()
+    tasks.sort_by { a, b => utf16_cmp(a.contract.id, b.contract.id) }
+    if input.active is .Some(pointer) {
+        for task in tasks {
+            if task.contract.id == pointer.task && is_occupying(task) { return held_action(task, input.packs) }
+        }
+    }
+    let free = tasks.clone().filter({ task => !input.claimed.contains(task.contract.id) })
+    for task in free {
+        if !is_occupying(task) { continue }
+        if (try stage_at(task, input.packs)) is .Ok(stage) { return adopt_action(task, stage) }
+    }
+    let broken = broken_contracts(free, input)
+    let sound = free.clone().filter({ task => !broken.any({ fix => fix.id == task.contract.id }) })
+    let startable = startable_tasks(tasks, sound)
+    if !startable.is_empty() { return start_action(startable[0], input.packs) }
+    if first_fix(tasks, free, input, broken) is .Some(fix) { return fix_action(fix) }
+    if first_draft(tasks) is .Some(draft) { return ready_action(draft) }
+    NextAction { action: .New, task: .None, stage: .None, instruction: "Create a task and write its contract: scope, criteria and checks.", commands: [NEW_TASK_COMMAND.clone()] }
+}
+
+/// Whether a working tree has to hold `task`.
+priv fn is_occupying(task: Task) -> bool {
+    task.record.status is .Active || task.record.status is .Blocked
+}
+
+/// What to do about the task that this working tree holds.
+priv fn held_action(task: Task, packs: [Pack]) -> NextAction {
+    let id = task.contract.id.clone()
+    let stage = stage_at(task, packs) catch { StageProblem { message, hint } => return fix_action(TaskFix { id, instruction: "$message. $hint" }) }
+    if task.record.status is .Blocked {
+        let question = task.record.question.clone() ?? "the task was blocked without a recorded question"
+        return NextAction { action: .Resolve, task: .Some(id.clone()), stage: .Some(stage.name.clone()), instruction: "A person must answer: $question", commands: [answer_command(id, "\"<answer>\"")] }
+    }
+    if is_waiting(task.record, stage.name) { return NextAction { action: .Wait, task: .Some(id.clone()), stage: .Some(stage.name.clone()), instruction: waiting_instruction(id, stage.name), commands: [] } }
+    NextAction { action: .Continue, task: .Some(id.clone()), stage: .Some(stage.name.clone()), instruction: stage_instruction(stage, id), commands: ["ari check", "ari done"] }
+}
+
+priv fn adopt_action(task: Task, stage: Stage) -> NextAction {
+    let status = name_of(TASK_STATUSES, task.record.status)
+    NextAction {
+        action: .Start,
+        task: .Some(task.contract.id.clone()),
+        stage: .Some(stage.name.clone()),
+        instruction: "Task \"${task.contract.title}\" is $status, but no worktree holds it; adopt it here.",
+        commands: [start_command(task.contract.id)],
+    }
+}
+
+priv fn fix_action(fix: TaskFix) -> NextAction {
+    NextAction { action: .Fix, task: .Some(fix.id.clone()), stage: .None, instruction: fix.instruction.clone(), commands: ["ari next"] }
+}
+
+priv fn start_action(task: Task, packs: [Pack]) -> NextAction {
+    let stage: Option<str> = .None
+    if pack_of(task, packs) is .Some(pack) && !pack.stages.is_empty() { stage = .Some(pack.stages[0].name.clone()) }
+    NextAction { action: .Start, task: .Some(task.contract.id.clone()), stage, instruction: "Start \"${task.contract.title}\".", commands: [start_command(task.contract.id)] }
+}
+
+priv fn ready_action(task: Task) -> NextAction {
+    NextAction {
+        action: .Ready,
+        task: .Some(task.contract.id.clone()),
+        stage: .None,
+        instruction: "Complete the contract of \"${task.contract.title}\", then start it; starting marks it ready first.",
+        commands: [start_command(task.contract.id)],
+    }
+}
+
+priv fn pack_of(task: Task, packs: [Pack]) -> Option<Pack> {
+    let .Some(at) = packs.find_index({ pack => pack.name == task.contract.pack }) else { return .None }
+    .Some(packs[at].clone())
+}
+
+/// The stage at which `task` is.
+priv fn stage_at(task: Task, packs: [Pack]) -> Stage fails { StageProblem } {
+    let id = task.contract.id.clone()
+    let .Some(pack) = pack_of(task, packs) else { fail StageProblem { message: "Unknown pack \"${task.contract.pack}\" in task \"$id\"", hint: "Fix the contract's pack" } }
+    if task.record.stage < pack.stages.len() { return pack.stages[task.record.stage].clone() }
+    fail StageProblem {
+        message: "Task \"$id\" is at stage ${task.record.stage}, but pack \"${pack.name}\" has ${pack.stages.len()}",
+        hint: "Restore the stages of pack \"${pack.name}\" in .ari/packs/${pack.name}.yaml",
+    }
+}
+
+/// `brokenContracts`: the ready tasks whose contract can no longer start.
+priv fn broken_contracts(free: [Task], input: NextInput) -> Vec<TaskFix> {
+    let out: Vec<TaskFix> = []
+    for task in free {
+        if !(task.record.status is .Ready) { continue }
+        let id = task.contract.id.clone()
+        let problems = contract_problems(task.contract, input.packs)
+        if input.uncovered_locks.get_view(id) is .Some(glob) { problems.push("lock glob ${js_string(glob)} matches no file that git tracks or would track") }
+        if !problems.is_empty() { out.push(TaskFix { id, instruction: "The contract can no longer start: ${std.text.join(problems, "; ")}. Fix .ari/tasks/$id.md" }) }
+    }
+    out
+}
+
+/// `firstProblem`: of all tasks that nobody can start as they are, the first one by its id.
+priv fn first_fix(tasks: [Task], free: [Task], input: NextInput, broken: [TaskFix]) -> Option<TaskFix> {
+    let found: Vec<TaskFix> = []
+    for own in input.invalid { found.push(TaskFix { id: own.id.clone(), instruction: "${own.problem}. ${own.hint}" }) }
+    for task in free {
+        if !is_occupying(task) { continue }
+        if (try stage_at(task, input.packs)) is .Err(problem) { found.push(TaskFix { id: task.contract.id.clone(), instruction: "${problem.message}. ${problem.hint}" }) }
+    }
+    for fix in broken { found.push(fix.clone()) }
+    found.append_move(dependency_fixes(tasks, free, input.invalid))
+    let best: Option<TaskFix> = .None
+    for fix in found {
+        if !(best is .Some(own) && !(utf16_cmp(fix.id, own.id) is .Less)) { best = .Some(fix.clone()) }
+    }
+    best
+}
+
+/// The ready tasks that depend on a task that does not exist, or on themselves over others.
+priv fn dependency_fixes(tasks: [Task], free: [Task], invalid: [InvalidTask]) -> Vec<TaskFix> {
+    let depends: Map<str, Vec<str>> = Map.new()
+    for task in tasks { depends.insert(task.contract.id.clone(), task.contract.depends.clone()) }
+    let out: Vec<TaskFix> = []
+    for task in free {
+        if !(task.record.status is .Ready) { continue }
+        let id = task.contract.id.clone()
+        if task.contract.depends.find_index({ name => !depends.contains(name) && !invalid.any({ own => own.id == name }) }) is .Some(at) {
+            out.push(TaskFix { id: id.clone(), instruction: "depends names the unknown task \"${task.contract.depends[at]}\". Fix the depends of .ari/tasks/$id.md" })
+            continue
+        }
+        if cycle_through(id, { name => depends.lookup(name) ?? [] }) is .Some(cycle) { out.push(TaskFix { id, instruction: "${cycle_problem(cycle)}. Remove one of these dependencies" }) }
+    }
+    out
+}
+
+/// The most urgent draft.
+priv fn first_draft(tasks: [Task]) -> Option<Task> {
+    let drafts = tasks.to_vec().filter({ task => task.record.status is .Draft })
+    if drafts.is_empty() { return .None }
+    let order = TaskOrder { ranks: effective_priorities(tasks), depths: Map.new() }
+    drafts.sort_by { a, b => task_cmp(order, a, b) }
+    .Some(drafts[0].clone())
+}
+
+/// `startableTasks`: those of `candidates` that are ready and whose dependencies are done, the most urgent
+/// first, then those with the fewest dependencies in a row.
+priv fn startable_tasks(tasks: [Task], candidates: [Task]) -> Vec<Task> {
+    let by_id: Map<str, Task> = Map.new()
+    for task in tasks { by_id.insert(task.contract.id.clone(), task.clone()) }
+    let depths: Map<str, u64> = Map.new()
+    for task in tasks {
+        let visiting: Vec<str> = []
+        let _ = dependency_depth(task.contract.id, by_id, mut depths, mut visiting)
+    }
+    let out: Vec<Task> = []
+    for task in candidates {
+        let done = task.contract.depends.all({ name => by_id.get_view(name) is .Some(other) && other.record.status is .Done })
+        if task.record.status is .Ready && done { out.push(task.clone()) }
+    }
+    let order = TaskOrder { ranks: effective_priorities(tasks), depths }
+    out.sort_by { a, b => task_cmp(order, a, b) }
+    out
+}
+
+/// How many tasks in a row have to come before the task `id`. `visiting` are the ones on the way to it: in
+/// a cycle the way ends there.
+priv fn dependency_depth(id: str, tasks: Map<str, Task>, mut depths: Map<str, u64>, mut visiting: Vec<str>) -> u64 {
+    if depths.lookup(id) is .Some(known) { return known }
+    let .Some(task) = tasks.get_view(id) else { return 0 }
+    if visiting.contains(id) { return 0 }
+    visiting.push(id.clone())
+    let depth: u64 = 0
+    for name in task.contract.depends {
+        let own = dependency_depth(name.clone(), tasks, mut depths, mut visiting) + 1
+        if own > depth { depth = own }
+    }
+    visiting.truncate(visiting.len() - 1)
+    depths.insert(id.clone(), depth)
+    depth
+}
+
+/// The order by urgency, then by depth, then by id.
+priv fn task_cmp(order: TaskOrder, a: Task, b: Task) -> std.Ordering {
+    let (x, y) = (a.contract.id.clone(), b.contract.id.clone())
+    let by_rank = priority_rank(order.ranks.lookup(x) ?? DEFAULT_PRIORITY).cmp(priority_rank(order.ranks.lookup(y) ?? DEFAULT_PRIORITY))
+    if by_rank != .Equal { return by_rank }
+    let by_depth = (order.depths.lookup(x) ?? 0).cmp(order.depths.lookup(y) ?? 0)
+    if by_depth == .Equal { utf16_cmp(x, y) } else { by_depth }
+}

@@ -10,6 +10,7 @@ import { recordQueries } from "./reference-records";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
 import { valueQueries } from "./reference-values";
+import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
 const queries: Record<string, Query> = {
@@ -24,6 +25,7 @@ const queries: Record<string, Query> = {
   ...storeQueries,
   ...textQueries,
   ...valueQueries,
+  ...workflowQueries,
   ...yamlQueries,
 };
 const answer = queries[query];

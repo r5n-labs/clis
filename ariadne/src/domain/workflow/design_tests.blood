@@ -1,0 +1,149 @@
+namespace ariadne
+
+priv const RECORDED_DESIGNS: u64 = 250
+priv const LIVE_DESIGNS: u64 = 40_000
+priv const DESIGN_LINES: [str; 52] = [
+    "## Problem", "## Context", "## Options", "## Decision", "## Acceptance criteria", "## Acceptance criteria", "## Acceptance criteria", "## Scope", "## Risks and open questions", "##   decision   ##  ", "## RISKS  AND OPEN QUESTIONS",
+    "## Rollout", "### Options", "# Title", "Text.", "Text.", "Text.", "", " ", "\t\u{A0}", "TODO(ari): write this section", "Text TODO(ari): write this section", "<!-- TODO(ari): write this section -->", "<!--", "-->", "<!-- note -->",
+    "```", "```md", "~~~", "- AC-1: first", "- AC-1: first", "- AC-2: second", "* AC-2: second", "+ AC-1:", "- AC-3:third", "- AC-9: invented", "-\tAC-8: \u{A0}", "-AC-1: x", "- AC-1 : x", "- see http://example.test", "  - AC-2: nested", "- ż🦊: x",
+    "-  \u{A0}AC-1: x", "- AC-1:\u{A0}x", "- AC-1:\u{2028}", "- : x", "-", "- AC-1", "- a:b: c", "- AC-2:\r", "`<!--` x", "<!-- - AC-2: hidden -->",
+]
+priv const TITLE_PIECES: [str; 16] = ["Add", " ", "\n", "\t", "\u{A0}", "<!--", "-->", "<!-", "-", "->", "<", "!", ">", "ż", "🦊", "# "]
+priv const ASKED_SECTIONS: [str; 12] = ["Problem", "Context", "Options", "Decision", "Acceptance criteria", "Scope", "Risks and open questions", "decision", "rollout", "  SCOPE ", "Open Questions", ""]
+
+/// A design with the seven sections, where the bodies of `changed` stand instead of the usual ones.
+priv fn filled_design(changed: [(str, str)]) -> str {
+    let sections: Vec<str> = []
+    for name in DESIGN_SECTIONS {
+        let body: str = if name == ACCEPTANCE_CRITERIA_SECTION { "- AC-1: first\n- AC-2: second" } else { "Text of $name." }
+        for own in changed {
+            if own.0 == name { body = own.1.clone() }
+        }
+        sections.push("## $name\n$body")
+    }
+    "# Add the thing\n\n${std.text.join(sections, "\n\n")}\n"
+}
+
+priv fn design_reading(text: str) -> DesignReading {
+    DesignReading { text: text.clone(), path: ".ari/designs/x.md", contract_path: ".ari/tasks/x.md", criteria: ["AC-1", "AC-2"], sections: DESIGN_SECTIONS.to_vec(), traceable: true }
+}
+
+priv fn reading_json(reading: DesignReading) -> std.json.Value {
+    members_json([
+        ("text", clikit.str_json(reading.text)), ("path", clikit.str_json(reading.path)), ("contractPath", clikit.str_json(reading.contract_path)), ("criteria", texts_json(reading.criteria)),
+        ("sections", texts_json(reading.sections)), ("traceable", std.json.Value.Bool(reading.traceable)),
+    ])
+}
+
+priv fn report_line(reading: DesignReading) -> str {
+    let report = design_report(reading)
+    compact_json(list_json([count_json(report.filled), count_json(report.traced), texts_json(report.problems)]))
+}
+
+/// The designs that the tests of TypeScript pin.
+priv fn pinned_designs() -> Vec<DesignReading> {
+    let filled = filled_design([])
+    let texts: Vec<str> = [
+        filled,
+        design_template("T", []),
+        filled_design([("Decision", "")]).replace("## Options\nText of Options.\n\n", ""),
+        filled_design([("Problem", "  \n<!-- a note -->\n\t\n<!--\nmore\n-->\n")]),
+        filled_design([("Problem", "Some text.\n$DESIGN_PLACEHOLDER")]),
+        filled_design([("Problem", "<!-- $DESIGN_PLACEHOLDER -->\nThe real text.")]),
+        filled_design([("Decision", "```\nuse a map\n```")]),
+        filled_design([("Decision", "```md\n## Options\n```")]).replace("## Options\nText of Options.\n\n", ""),
+        filled.replace("## Options\n", "### Options\n"),
+        filled.replace("## Decision", "##   decision   ##  ").replace("## Risks and open questions", "## RISKS  AND OPEN QUESTIONS"),
+        filled.replace("\n", "\r\n"),
+        "$filled\n## Decision\nA second decision.\n",
+        filled.replace("## Decision", "<!-- reminder\n## Decision"),
+        filled.replace("## Acceptance criteria\n- AC-1: first\n- AC-2: second\n\n", ""),
+        "",
+    ]
+    for body in [
+        "* AC-2: second\n+ AC-1: first", "- AC-1:\n- AC-2: second", "- AC-2: second\n- AC-9: invented\n- AC-8: also invented", "- AC-1: a\n- AC-1: b\n- AC-2: c",
+        "Intro: not a bullet\n- AC-1: first\n  - detail: nested\n- see http://example.test\n- AC-2: second", "- AC-1: first\n```\n- AC-2: in code\n```\n<!-- - AC-2: in a comment -->",
+        "- AC-9: a\n- AC-9: b\n- AC-1: x\n- AC-1: y",
+    ] { texts.push(filled_design([(ACCEPTANCE_CRITERIA_SECTION, body.clone())])) }
+    let out: Vec<DesignReading> = []
+    for text in texts { out.push(design_reading(text)) }
+    let only_decision = design_reading("## Decision\nDone.\n")
+    only_decision.sections = ["Decision"]
+    only_decision.traceable = false
+    out.push(only_decision)
+    let no_criteria = design_reading(filled_design([(ACCEPTANCE_CRITERIA_SECTION, "None.")]))
+    no_criteria.criteria = []
+    out.push(no_criteria)
+    let untraced = design_reading(filled_design([(ACCEPTANCE_CRITERIA_SECTION, "- AC-9: invented")]))
+    untraced.traceable = false
+    out.push(untraced)
+    out
+}
+
+priv fn thrown_designs(seed: u64, count: u64) -> Vec<DesignReading> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<DesignReading> = []
+    for _ in 0..count {
+        let lines: Vec<str> = []
+        for _ in 0..g.below(24) { lines.push(DESIGN_LINES[g.below(DESIGN_LINES.len)].clone()) }
+        let reading = design_reading(std.text.join(lines, if g.below(8) == 0 { "\r\n" } else { "\n" }))
+        reading.criteria = []
+        for id in ["AC-1", "AC-2", "AC-3", "ż🦊"] {
+            if g.below(2) == 0 { reading.criteria.push(id.clone()) }
+        }
+        reading.sections = []
+        for _ in 0..g.below(5) { reading.sections.push(ASKED_SECTIONS[g.below(ASKED_SECTIONS.len)].clone()) }
+        reading.traceable = g.below(4) > 0
+        out.push(reading)
+    }
+    out
+}
+
+/// Asks the query `design-reports` for `readings` and compares.
+priv fn compare_designs(mut r: Recording, dir: str, title: str, readings: [DesignReading]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    for reading in readings {
+        asked.push(reading_json(reading))
+        own.push(report_line(reading))
+    }
+    compare_lines(mut r, dir, title, "design-reports", asked, own)?
+}
+
+test "design: a report names what TypeScript names in a design" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-design")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("design-reports")?
+        let pinned = pinned_designs()
+        compare_designs(mut r, t.path(), "pinned", pinned)?
+        compare_designs(mut r, t.path(), "thrown", thrown_designs(81, RECORDED_DESIGNS))?
+        compare_designs(mut r, t.path(), LIVE_TITLE, thrown_designs(82, if is_live(r) { live_rounds(LIVE_DESIGNS) } else { 0 }))?
+        close_recording(r)?
+        assert design_report(pinned[0]) == DesignReport { problems: [], filled: 7, traced: 2 }
+        assert design_report(pinned[1]).filled == 0
+    }
+}
+
+test "design: a template holds the sections and instructions of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-template")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("design-templates")?
+        let g = std.rand.seeded(83)
+        let cases: Vec<(str, Vec<str>)> = [("  Add   the\nthing ", []), ("Support <!-- and --> in titles", []), ("T", ["rollout", "Decision", "Open Questions"]), ("<!-<!---->-", []), ("--<!-->", ["Rollout", "rollout"])]
+        for title in thrown_texts(84, 40, TITLE_PIECES, 9) {
+            let required: Vec<str> = []
+            for _ in 0..g.below(3) { required.push(ASKED_SECTIONS[g.below(ASKED_SECTIONS.len)].clone()) }
+            cases.push((title.clone(), required))
+        }
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for (title, required) in cases {
+            asked.push(list_json([clikit.str_json(title), texts_json(required)]))
+            own.push(js_string(design_template(title, required)))
+        }
+        compare_lines(mut r, t.path(), "templates", "design-templates", asked, own)?
+        close_recording(r)?
+    }
+}
