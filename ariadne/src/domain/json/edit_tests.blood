@@ -1,0 +1,158 @@
+namespace ariadne
+
+priv const RECORDED_EDITS: u64 = 160
+priv const LIVE_EDITS: u64 = 20_000
+
+/// The settings files that the TypeScript tests edit, each with the value it gets.
+priv const PINNED_EDITS: [(str, str); 24] = [
+    ("{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"SessionStart\": [{ \"hooks\": [{ \"command\": \"echo mine\", \"type\": \"command\" }] }]\n  }\n}\n", "{\"model\":\"opus\",\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"command\":\"echo mine\",\"type\":\"command\"}]},{\"hooks\":[{\"command\":\"ari\",\"timeout\":30,\"type\":\"command\"}],\"matcher\":\"startup\"}]}}"),
+    ("{\n  \"version\": 1,\n  \"hooks\": {\n    \"sessionStart\": [{ \"command\": \"echo mine\" }]\n  }\n}\n", "{\"version\":1,\"hooks\":{\"sessionStart\":[{\"command\":\"echo mine\"},{\"command\":\"ari\"}],\"stop\":[]}}"),
+    ("{\n  // the team's theme\n  \"theme\": \"GitHub\", // dark\n  \"hooks\": {\n    \"BeforeTool\": [\n      { \"matcher\": \"write_file\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] } // ours\n    ]\n    /* more to come */\n  },\n  \"url\": \"https://example.com/*not-a-comment*/\"\n}\n", "{\"theme\":\"GitHub\",\"hooks\":{\"BeforeTool\":[{\"matcher\":\"write_file\",\"hooks\":[{\"type\":\"command\",\"command\":\"./guard.sh\"}]},{\"hooks\":[]}],\"AfterAgent\":[{\"hooks\":[{\"type\":\"command\"}]}]},\"url\":\"https://example.com/*not-a-comment*/\"}"),
+    ("{\n  // the team's theme\n  \"theme\": \"GitHub\", // dark\n  \"hooks\": {\n    \"BeforeTool\": [\n      { \"matcher\": \"write_file\" } // ours\n    ]\n    /* more to come */\n  }\n}\n", "{\"theme\":\"Ayu\"}"),
+    ("{\n    // my own settings\n    \"model\": \"opus\",\n    \"permissions\": {}\n}\n", "{\"model\":\"opus\",\"permissions\":{\"allow\":[\"Bash\"]},\"autoMemoryEnabled\":false}"),
+    ("{\"model\":\"opus\"}\n", "{\"model\":\"opus\",\"hooks\":{\"Stop\":[{}]}}"),
+    ("{}\n", "{\"hooks\":{}}"),
+    ("{ \"hooks\": {} }", "{}"),
+    ("{\"hooks\":{\"Stop\":[],\"PreToolUse\":[]}}\n", "{\"hooks\":{\"PreToolUse\":[]}}"),
+    ("{\n\t\"version\": 1,\n\t\"hooks\": {\n\t\t\"stop\": [{ \"command\": \"./x\" }]\n\t}\n}\n", "{\"version\":1,\"hooks\":{\"stop\":[{\"command\":\"./x\"},{\"command\":\"ari\"}]}}"),
+    ("{\r\n    \"a\": 1,\r\n    \"b\": [1, 2, 3]\r\n}\r\n", "{\"b\":[1,3],\"a\":1,\"c\":{\"d\":[]}}"),
+    ("{\"a\":1,\"a\":2,\"b\":-0}", "{\"a\":2,\"b\":0}"),
+    ("[1, 2, 3, 4]", "[2,4]"),
+    ("[1, 2]", "{\"a\":1}"),
+    ("{\"a\": 1.0, \"b\": 1e2, \"c\": 1e999}", "{\"a\":1,\"b\":100,\"c\":2}"),
+    ("{\"2\": 1, \"1\": 2}", "{\"1\":2,\"2\":1,\"0\":3}"),
+    (" // only\n{ /* in */ } // after", "{\"a\":1}"),
+    ("{\n            \"a\": 1\n}", "{\"a\":{\"b\":1}}"),
+    ("\"text\"", "{}"),
+    ("{\"a\":1", "{}"),
+    ("", "{}"),
+    ("{\"a\":1,}", "{}"),
+    ("{\"\\u0061\":1}", "{\"a\":2}"),
+    ("{\"é\":\"€😀\" /* 😀 */ }", "{\"é\":\"€\",\"x\":\"\u{2028}\"}"),
+]
+
+priv const EDITED_VALUES: [str; 9] = [
+    "{\"model\":\"opus\",\"hooks\":{\"Stop\":[{\"hooks\":[{\"command\":\"./s\",\"type\":\"command\"}]}],\"PreToolUse\":[]},\"env\":{}}",
+    "{\"a\":[1,2,3,[4,5]],\"b\":{\"c\":null,\"d\":true},\"e\":\"x\"}",
+    "{\"10\":\"ten\",\"9\":[],\"z\":{\"z\":{\"z\":1}}}",
+    "[{\"a\":1},{\"a\":1},{\"b\":[]}]",
+    "[[],[[]],[1,[2]],\"\"]",
+    "{}",
+    "[]",
+    "{\"version\":1,\"hooks\":{\"stop\":[{\"command\":\"./x\"},{\"command\":\"./y\"}]}}",
+    "\"text\"",
+]
+priv const EDIT_POOL: [str; 14] = ["1", "0", "-1.5", "true", "null", "\"\"", "\"é\"", "\"// no comment\"", "[]", "{}", "[1,2]", "{\"a\":1}", "\"a\\\"b\\\\\"", "[{\"command\":\"ari\"}]"]
+priv const EDIT_NAMES: [str; 9] = ["a", "b", "hooks", "model", "0", "11", "é", "/*", "a b"]
+priv const GAPS: [str; 12] = ["", "", "", "", " ", "  ", "\t", " /* c, */ ", "/*}*/", " // d \"e\n", "\n", " /* f\n g */"]
+priv const INDENTS: [str; 5] = ["  ", "    ", "\t", "", "            "]
+
+/// `v` as a person might write it: with the indents of `unit`, line ends of `end`, and now and then a
+/// comment, blanks or a number in another spelling.
+priv fn untidy(mut g: std.rand.Rng, v: std.json.Value, unit: str, end: str, wild: u64, depth: u64) -> str {
+    let on_lines = g.below(4) > 0
+    let decimal = g.below(3) == 0
+    let line = end.clone()
+    for _ in 0..depth { line.push(unit) }
+    let (open, close, items): (str, str, Vec<str>) = match v {
+        .Object { keys, values } => {
+            let items: Vec<str> = []
+            for i in 0..keys.len() {
+                items.push("${js_string(keys[i])}${untidy_gap(mut g, wild)}:${if g.below(5) == 0 { "" } else { " " }}${untidy_gap(mut g, wild)}${untidy(mut g, values[i], unit, end, wild, depth + 1)}")
+            }
+            ("{", "}", items)
+        },
+        .List { items } => {
+            let out: Vec<str> = []
+            for i in 0..items.len() { out.push(untidy(mut g, items[i], unit, end, wild, depth + 1)) }
+            ("[", "]", out)
+        },
+        .Number(n) if decimal && !n.text.contains(".") => return "${n.text}.0",
+        _ => return compact_json(v),
+    }
+    let out = open
+    for i in 0..items.len() {
+        out.push(untidy_gap(mut g, wild))
+        if on_lines { out.push("$line$unit") }
+        out.push("${items[i]}${untidy_gap(mut g, wild)}${if i + 1 < items.len() { "," } else { "" }}")
+    }
+    out.push(untidy_gap(mut g, wild))
+    if on_lines && !items.is_empty() { out.push(line) }
+    "$out$close"
+}
+
+priv fn untidy_gap(mut g: std.rand.Rng, wild: u64) -> str {
+    if g.below(10) < wild { GAPS[g.below(GAPS.len)].clone() } else { "" }
+}
+
+/// `count` pairs of an untidy text and a value near to the one it holds.
+priv fn thrown_edits(seed: u64, count: u64) -> Vec<(str, str)> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out: Vec<(str, str)> = []
+    for i in 0..count {
+        let v = mangled(mut g, parse_js(EDITED_VALUES[i % EDITED_VALUES.len])?, EDIT_POOL, EDIT_NAMES)?
+        let text = untidy(mut g, v, INDENTS[g.below(INDENTS.len)], ["\n", "\n", "\r\n"][g.below(3)], [0u64, 2, 6][g.below(3)], 0)
+        out.push((text, compact_json(mangled(mut g, v, EDIT_POOL, EDIT_NAMES)?)))
+    }
+    out
+}
+
+priv fn assert_same_edits(mut r: Recording, title: str, dir: str, edits: [(str, str)], kept: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.json.Bad } {
+    let asked: Vec<std.json.Value> = []
+    let inputs: Vec<str> = []
+    let given: Vec<str> = []
+    for edit in edits {
+        asked.push(texts_json([edit.0.clone(), edit.1.clone()]))
+        inputs.push("${edit.0} with ${edit.1}")
+        given.push(match (try edit_json(edit.0, parse_js(edit.1)?)) {
+            .Ok(text) => "ok ${js_string(text)}",
+            .Err(_) => "refused",
+        })
+    }
+    let file = given_json(dir, list_json(asked))?
+    let expected = if kept { answer(mut r, title, dir, "json-edits", [file])? } else { reference_text(r, dir, "json-edits", [file])? }
+    assert_same_lines(title, inputs, expected, given)
+}
+
+test "settings: an edit keeps the comments, the order and the layout that TypeScript keeps" {
+    provide { std.sys.Host } {
+        let r = recording("json-edits")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-edits")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_edits(mut r, "pinned", t.path(), PINNED_EDITS, true)?
+        assert_same_edits(mut r, "thrown", t.path(), thrown_edits(11, RECORDED_EDITS)?, true)?
+        if is_live(r) { assert_same_edits(mut r, "more", t.path(), thrown_edits(12, live_rounds(LIVE_EDITS))?, false)? }
+        close_recording(r)?
+    }
+}
+
+priv const COMMENTED_PIECES: [str; 16] = ["\"", "\"", "\\", "\\\"", "/", "/", "*", "/*", "*/", "//", "\n", "\r", "a", " ", "\u{2028}", "\\\n"]
+
+/// `text` with one space for each run of them, since a comment gives way to as many as it has bytes here and
+/// UTF-16 units there.
+priv fn with_single_spaces(text: str) -> str {
+    let out = ""
+    for part in text.split(" ") {
+        if part.is_empty() && out.ends_with(" ") { continue }
+        out.push("$part ")
+    }
+    out
+}
+
+test "settings: comments give way to blanks where TypeScript sees them" {
+    provide { std.sys.Host } {
+        let r = recording("plain-json")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-plain")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for (title, count) in [("thrown", 200u64), ("more", 40_000)] {
+            if title == "more" && !is_live(r) { continue }
+            let texts = thrown_texts(count, count, COMMENTED_PIECES, 14)
+            let given: Vec<str> = []
+            for text in texts { given.push(js_string(with_single_spaces(without_json_comments(text)))) }
+            let file = given_json(t.path(), texts_json(texts))?
+            let expected = if title == "more" { reference_text(r, t.path(), "plain-json", [file])? } else { answer(mut r, title, t.path(), "plain-json", [file])? }
+            assert_same_lines(title, texts, expected, given)
+        }
+        close_recording(r)?
+    }
+}

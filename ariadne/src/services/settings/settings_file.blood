@@ -1,0 +1,79 @@
+namespace ariadne
+
+/// The setting of Claude Code that turns its own memory on and off.
+pub const AUTO_MEMORY_KEY: str = "autoMemoryEnabled"
+priv const MODE_BITS: u32 = 0o7777
+
+/// What an installation does to a file.
+@derive(Copy, Eq)
+pub enum InstallAction { Created, Updated, Unchanged, Removed }
+
+pub const INSTALL_ACTIONS: [(str, InstallAction); 4] = [("created", .Created), ("updated", .Updated), ("unchanged", .Unchanged), ("removed", .Removed)]
+
+/// `settingsText`: the text of the settings file `file` of `root`, or `.None` when there is none.
+priv fn settings_text(root: str, file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(root, file)
+    if !exists_at(path) { return .None }
+    let regular = target_at(path)? is .Some(s) && s.kind is .File
+    if !regular { fail exit_fault("$file is not a regular file", "Replace $file with a regular file, then run the command again") }
+    .Some(read_file(path)?)
+}
+
+/// `parseJsonObject`: the object in `text`, which may hold comments; `file` names it to the user.
+priv fn parse_json_object(file: str, text: str) -> std.json.Value fails { clikit.Fault } {
+    let hint = "Fix $file, then run the command again"
+    let plain = without_json_comments(text)
+    let value = parse_js(plain) catch { e => fail exit_fault("$file is not valid JSON (${e.format_in(std.bytes.of_str(plain))})", hint) }
+    if !(value is .Object { .. }) { fail exit_fault("$file does not hold a JSON object", hint) }
+    value
+}
+
+/// `readJsonObject`.
+priv fn read_json_object(root: str, file: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(text) = settings_text(root, file)? else { return .None }
+    .Some(parse_json_object(file, text)?)
+}
+
+/// The value in the state file `path`, or `.None` when there is none that can be read: `readState`
+/// without the reader, whose failure the caller answers with its fallback too.
+priv fn read_state(path: str) -> Option<std.json.Value> needs { std.sys.Fs } {
+    let read = try read_file(path)
+    let .Ok(text) = read else { return .None }
+    let parsed = try parse_js(text)
+    if parsed is .Ok(value) { .Some(value.clone()) } else { .None }
+}
+
+/// `jsonObjectText`: the text `before` with the value `value`, or a new text.
+priv fn json_object_text(before: Option<str>, value: std.json.Value) -> str fails { clikit.Fault } {
+    let .Some(text) = before else { return "${laid_out(value, JSON_INDENT, "\n")}\n" }
+    edit_json(text, value) catch { e => fail plain_fault("Cannot edit JSON: ${e.format_in(std.bytes.of_str(text))}") }
+}
+
+/// `writeJsonObject`.
+priv fn write_json_object(root: str, file: str, value: std.json.Value) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    write_settings(root, file, json_object_text(settings_text(root, file)?, value)?)?
+}
+
+/// `writeSettings`: gives the settings file `file` the text `next`. Its permissions stay.
+priv fn write_settings(root: str, file: str, next: str) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    let path = join_path(root, file)
+    let action = planned_action(settings_text(root, file)?, next)
+    if action == .Unchanged { return action }
+    let mode: Option<u32> = if target_at(path)? is .Some(s) { .Some(s.mode.to_u32() & MODE_BITS) } else { .None }
+    write_through_links(path, std.bytes.of_str(next), mode)?
+    action
+}
+
+/// `plannedAction`.
+priv fn planned_action(before: Option<str>, next: str) -> InstallAction {
+    let .Some(text) = before else { return .Created }
+    if text == next { .Unchanged } else { .Updated }
+}
+
+/// `writeAtomically` of settings-file.ts: writes the file that `path` leads to and leaves the links on
+/// the way as they are.
+priv fn write_through_links(path: str, bytes: [u8], mode: Option<u32>) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    let target = canonical_path(path)
+    make_dirs(dir_name(target), DIRECTORY_MODE)?
+    write_file_atomically(target, bytes, AtomicWrite { mode })?
+}

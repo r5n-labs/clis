@@ -1,0 +1,426 @@
+=== story
+text files/none.json []
+ok null
+read files/none.json []
+ok null
+write files/deep/er/new.json [{"b":1,"a":{"x":[]}}]
+ok "created"
+write files/deep/er/new.json [{"a":{"x":[]},"b":1}]
+ok "unchanged"
+write files/deep/er/new.json [{"a":{"x":[2]}}]
+ok "updated"
+mode files/deep/er/new.json []
+ok "644"
+put files/team.json ["{\n    // ours\n    \"model\": \"opus\"\n}\n",384]
+ok nothing
+read files/team.json []
+ok {"model":"opus"}
+write files/team.json [{"model":"opus","autoMemoryEnabled":false}]
+ok "updated"
+mode files/team.json []
+ok "600"
+put files/wide.json ["{}",438]
+ok nothing
+write files/wide.json [{"a":1}]
+ok "updated"
+mode files/wide.json []
+ok "666"
+writeText files/wide.json ["no json"]
+ok "updated"
+writeText files/wide.json ["no json"]
+ok "unchanged"
+read files/wide.json []
+refused "files/wide.json is not valid JSON (<reason>)" | "Fix files/wide.json, then run the command again"
+write files/wide.json [{"a":1}]
+refused <no JSON>
+writeText files/wide.json [""]
+ok "updated"
+read files/wide.json []
+refused "files/wide.json is not valid JSON (<reason>)" | "Fix files/wide.json, then run the command again"
+put files/list.json ["[1]",420]
+ok nothing
+read files/list.json []
+refused "files/list.json does not hold a JSON object" | "Fix files/list.json, then run the command again"
+write files/list.json [{"a":1}]
+ok "updated"
+put files/null.json ["null",420]
+ok nothing
+read files/null.json []
+refused "files/null.json does not hold a JSON object" | "Fix files/null.json, then run the command again"
+put files/marked.json ["﻿{}",420]
+ok nothing
+read files/marked.json []
+refused "files/marked.json is not valid JSON (<reason>)" | "Fix files/marked.json, then run the command again"
+makeDirectory files/folder.json []
+ok nothing
+text files/folder.json []
+refused "files/folder.json is not a regular file" | "Replace files/folder.json with a regular file, then run the command again"
+read files/folder.json []
+refused "files/folder.json is not a regular file" | "Replace files/folder.json with a regular file, then run the command again"
+write files/folder.json [{}]
+refused "files/folder.json is not a regular file" | "Replace files/folder.json with a regular file, then run the command again"
+state files/folder.json []
+ok "fallback"
+state files/none.json []
+ok "fallback"
+state files/team.json []
+ok "fallback"
+state files/null.json []
+ok {"value":null}
+state files/list.json []
+ok {"value":{"a":1}}
+state files/marked.json []
+ok "fallback"
+link files/linked.json ["team.json"]
+ok nothing
+write files/linked.json [{"model":"haiku"}]
+ok "updated"
+mode files/linked.json []
+ok "600"
+link files/dangling.json ["later/made.json"]
+ok nothing
+text files/dangling.json []
+ok null
+canonical files/dangling.json []
+ok "<dir>/files/later/made.json"
+write files/dangling.json [{"made":true}]
+ok "created"
+canonical files/dangling.json []
+ok "<dir>/files/later/made.json"
+link files/away ["<root>/files/elsewhere"]
+ok nothing
+canonical files/away/x/../y/z []
+ok "<dir>/files/elsewhere/y/z"
+write files/away/settings.json [{}]
+ok "created"
+canonical files/away/settings.json []
+ok "<dir>/files/elsewhere/settings.json"
+canonical files/not/there/at/all []
+ok "<dir>/files/not/there/at/all"
+canonical files/folder.json []
+ok "<dir>/files/folder.json"
+canonical  []
+ok "<dir>"
+canonical files/team.json/below []
+ok "<dir>/files/team.json/below"
+link files/first ["second"]
+ok nothing
+link files/second ["../files/third"]
+ok nothing
+link files/third ["./gone"]
+ok nothing
+canonical files/first []
+ok "<dir>/files/gone"
+canonical files/first/below []
+ok "<dir>/files/gone/below"
+link files/turn ["turn"]
+ok nothing
+canonical files/turn []
+ok "<dir>/files/turn"
+write files/turn [{}]
+ok "created"
+link files/around ["about"]
+ok nothing
+link files/about ["around"]
+ok nothing
+canonical files/around/x []
+ok "<dir>/files/around/x"
+through files/deep/er/new.json ["text"]
+ok nothing
+mode files/deep/er/new.json []
+ok "644"
+through files/team.json/below ["text"]
+refused "EEXIST: file already exists, mkdir '<dir>/files/team.json'"
+files/about link around
+files/around link about
+files/away link <dir>/files/elsewhere
+files/dangling.json link later/made.json
+files/deep open directory
+files/deep/er open directory
+files/deep/er/new.json open "text"
+files/elsewhere open directory
+files/elsewhere/settings.json open "{}\n"
+files/first link second
+files/folder.json open directory
+files/later open directory
+files/later/made.json open "{\n  \"made\": true\n}\n"
+files/linked.json link team.json
+files/list.json open "{\n  \"a\": 1\n}"
+files/marked.json open "﻿{}"
+files/null.json open "null"
+files/second link ../files/third
+files/team.json private "{\n    // ours\n    \"model\": \"haiku\"\n}\n"
+files/third link ./gone
+files/turn open "{}\n"
+files/wide.json open ""
+=== steps-0
+through files/c/a ["{\n\t\"b\": {}\n}\n"]
+ok nothing
+write files/d/e/f [{"b":0}]
+ok "created"
+through files/c/b ["{}"]
+ok nothing
+write files/a/b [{"b":2}]
+ok "created"
+through files/a/b ["{ \"a\": 1 } // x"]
+ok nothing
+write files/c/b [{"b":2}]
+ok "updated"
+write files/c/b [{"b":0}]
+ok "updated"
+writeText files/c/b ["{"]
+ok "updated"
+write files/a/b [{"b":0}]
+ok "updated"
+canonical files/a/b []
+ok "<dir>/files/a/b"
+write files/d/e/f [{"b":2}]
+ok "updated"
+link files/c/b ["c/a"]
+ok nothing
+canonical files/b []
+ok "<dir>/files/b"
+write files/c/b [{"b":2}]
+refused <no JSON>
+link files/a/b ["a"]
+ok nothing
+writeText files/c/b ["{ \"a\": 1 } // x"]
+ok "updated"
+state files/c []
+ok "fallback"
+writeText files/b ["[]"]
+ok "created"
+state files/c/b []
+ok "fallback"
+through files/c/b ["{\n\t\"b\": {}\n}\n"]
+ok nothing
+state files/d/e/f []
+ok {"value":{"b":2}}
+canonical files/b []
+ok "<dir>/files/b"
+canonical files/c/b []
+ok "<dir>/files/c/b"
+canonical files/c/b []
+ok "<dir>/files/c/b"
+link files/a ["../b"]
+ok nothing
+link files/d ["c"]
+ok nothing
+canonical files/a/b []
+ok "<dir>/files/a/b"
+canonical files/d/e/f []
+ok "<dir>/files/d/e/f"
+canonical files/a/b []
+ok "<dir>/files/a/b"
+write files/c/b [{"b":0}]
+ok "updated"
+files/a open directory
+files/a/b open "{\n  \"b\": 0\n} // x"
+files/b open "[]"
+files/c open directory
+files/c/a open "{\n\t\"b\": {}\n}\n"
+files/c/b open "{\n\t\"b\": 0\n}\n"
+files/d open directory
+files/d/e open directory
+files/d/e/f open "{\n  \"b\": 2\n}\n"
+=== steps-1
+link files/a ["b"]
+ok nothing
+read files/a/b []
+ok null
+canonical files/d []
+ok "<dir>/files/d"
+canonical files/d/e/f []
+ok "<dir>/files/d/e/f"
+writeText files/a/b ["{ \"a\": 1 } // x"]
+ok "created"
+canonical files/a []
+ok "<dir>/files/b"
+write files/d [{"b":0}]
+ok "created"
+write files/b [{"b":1}]
+refused "files/b is not a regular file" | "Replace files/b with a regular file, then run the command again"
+link files/d/e/f ["../b"]
+ok nothing
+link files/d/e/f ["d/e"]
+ok nothing
+put files/c ["{\n\t\"b\": {}\n}\n",438]
+ok nothing
+link files/c/a ["<root>/files/missing/x"]
+ok nothing
+canonical files/b []
+ok "<dir>/files/b"
+read files/d/e/f []
+ok null
+canonical files/c/b []
+ok "<dir>/files/c/b"
+write files/d [{"b":2}]
+ok "updated"
+writeText files/b ["{}"]
+refused "files/b is not a regular file" | "Replace files/b with a regular file, then run the command again"
+link files/c ["c"]
+ok nothing
+write files/a [{"b":2}]
+refused "files/a is not a regular file" | "Replace files/a with a regular file, then run the command again"
+through files/c/b ["{\n\t\"b\": {}\n}\n"]
+refused "EEXIST: file already exists, mkdir '<dir>/files/c'"
+write files/c [{"b":1}]
+ok "updated"
+write files/a/b [{"b":2}]
+ok "updated"
+canonical files/d/e/f []
+ok "<dir>/files/d/e/f"
+put files/d/e/f ["[]",420]
+ok nothing
+writeText files/d/e/f ["{\n\t\"b\": {}\n}\n"]
+refused "ENOTDIR: not a directory, mkdir '<dir>/files/d/e'"
+state files/c []
+ok {"value":{"b":1}}
+link files/c/b ["../c"]
+ok nothing
+link files/a/b ["c"]
+ok nothing
+canonical files/c []
+ok "<dir>/files/c"
+read files/c/b []
+ok null
+files/a link b
+files/b open directory
+files/b/b open "{\n  \"b\": 2\n} // x"
+files/c open "{\n\t\"b\": 1\n}\n"
+files/d open "{\n  \"b\": 2\n}\n"
+=== steps-2
+canonical files/a/b []
+ok "<dir>/files/a/b"
+write files/a [{"b":2}]
+ok "created"
+canonical files/c/b []
+ok "<dir>/files/c/b"
+canonical files/a []
+ok "<dir>/files/a"
+canonical files/c/b []
+ok "<dir>/files/c/b"
+read files/a/b []
+ok null
+write files/c/a [{"b":2}]
+ok "created"
+put files/c ["{\n\t\"b\": {}\n}\n",493]
+ok nothing
+canonical files/d []
+ok "<dir>/files/d"
+state files/a/b []
+ok "fallback"
+canonical files/c []
+ok "<dir>/files/c"
+canonical files/c/a []
+ok "<dir>/files/c/a"
+canonical files/c []
+ok "<dir>/files/c"
+canonical files/c []
+ok "<dir>/files/c"
+put files/b ["{ \"a\": 1 } // x",493]
+ok nothing
+link files/c/b ["c/a"]
+ok nothing
+link files/c/a ["c"]
+ok nothing
+canonical files/b []
+ok "<dir>/files/b"
+write files/d/e/f [{"b":1}]
+ok "created"
+write files/d [{"b":1}]
+refused "files/d is not a regular file" | "Replace files/d with a regular file, then run the command again"
+link files/d ["<root>/files/missing/x"]
+ok nothing
+write files/a/b [{"b":0}]
+refused "EEXIST: file already exists, mkdir '<dir>/files/a'"
+put files/a ["[]",438]
+ok nothing
+state files/c []
+ok "fallback"
+canonical files/c []
+ok "<dir>/files/c"
+state files/d/e/f []
+ok {"value":{"b":1}}
+link files/d/e/f ["a"]
+ok nothing
+write files/b [{"b":2}]
+ok "updated"
+canonical files/a/b []
+ok "<dir>/files/a/b"
+write files/c [{"b":2}]
+refused "files/c is not a regular file" | "Replace files/c with a regular file, then run the command again"
+files/a open "[]"
+files/b open "{\n  \"b\": 2\n} // x"
+files/c open directory
+files/c/a open "{\n  \"b\": 2\n}\n"
+files/c/b link c/a
+files/d open directory
+files/d/e open directory
+files/d/e/f open "{\n  \"b\": 1\n}\n"
+=== steps-3
+write files/d [{"b":2}]
+ok "created"
+write files/d [{"b":0}]
+ok "updated"
+state files/a/b []
+ok "fallback"
+put files/d/e/f ["{}",420]
+ok nothing
+canonical files/c/b []
+ok "<dir>/files/c/b"
+canonical files/d []
+ok "<dir>/files/d"
+writeText files/c/a ["{ \"a\": 1 } // x"]
+ok "created"
+canonical files/c/a []
+ok "<dir>/files/c/a"
+write files/c/b [{"b":2}]
+ok "created"
+put files/c/a ["{}",420]
+ok nothing
+write files/c [{"b":2}]
+refused "files/c is not a regular file" | "Replace files/c with a regular file, then run the command again"
+canonical files/d []
+ok "<dir>/files/d"
+state files/d/e/f []
+ok "fallback"
+state files/c/a []
+ok {"value":{}}
+writeText files/a ["{ \"a\": 1 } // x"]
+ok "created"
+link files/d ["../b"]
+ok nothing
+read files/c/a []
+ok {}
+canonical files/a []
+ok "<dir>/files/a"
+canonical files/b []
+ok "<dir>/files/b"
+link files/c/a ["a"]
+ok nothing
+put files/c/b ["[]",384]
+ok nothing
+write files/d [{"b":1}]
+ok "updated"
+canonical files/c/b []
+ok "<dir>/files/c/b"
+write files/d [{"b":2}]
+ok "updated"
+through files/c ["{\n\t\"b\": {}\n}\n"]
+refused "EISDIR: illegal operation on a directory, rename '<dir>/files/<temporary>' -> '<dir>/files/c'"
+link files/d ["a"]
+ok nothing
+canonical files/c/a []
+ok "<dir>/files/c/a"
+canonical files/c/b []
+ok "<dir>/files/c/b"
+state files/a/b []
+ok "fallback"
+read files/c []
+refused "files/c is not a regular file" | "Replace files/c with a regular file, then run the command again"
+files/a open "{ \"a\": 1 } // x"
+files/c open directory
+files/c/a open "{}"
+files/c/b private "[]"
+files/d open "{\n  \"b\": 2\n}\n"
