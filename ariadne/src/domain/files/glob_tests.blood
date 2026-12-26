@@ -5,14 +5,12 @@ priv const LIVE_GLOBS: u64 = 50_000
 priv const PATHS_PER_GLOB: u64 = 4
 /// The characters in front of the bracket of a group.
 priv const GROUP_KINDS: str = "@?+*!"
-/// Patterns whose stars could take more than Bun gives them.
-priv const STAR_PIECES: [str; 40] = [
-    "a", "b", "/", "*", "*", "**", "**/", "/**/", "/**", "****/", "?", "[!a]", "[ab]", "{a,b}", "{a,b/**}", "{a/b,b}", "{,*}", "{**/,a}", "{/**,[!a]}", "{*a,b}", "{a,**}", "{*/,b}", "{?b,a}", "{[ab]a,b}", "{a[!a]b,ba}", "{a?b,bb}", "{b,{a,b/a}}", "{bab,aab}",
-    "@(a|b)", "@(b/a|ab)", "@(ba|aab)", "+(a|b)", "+(ab|b)", "?(a|b)", "*(b|/a)", "!(a)", "!(b|a*)", "@(a|!(b))", "*(b!(a)|a)", "+(!(b)a|b)",
-]
+/// Pieces of patterns that people write, and of patterns whose stars could take more than Bun gives them.
+priv const COMMON_PIECES: [str; 22] = ["a", "b", "/", "*", "**", "**/", "/**/", "/**", "?", "ż", "a.ts", "*.ts", "[ab]", "[!a]", "[a-c]", ".", ",", "|", "\\*", "\\|", "(", "{a,b/**}"]
+priv const STAR_PIECES: [str; 16] = ["a", "b", "ab", "/", "*", "*", "**", "**/", "/**", "****/", "****/**/", "?", "[!a]", "[ab]", "[!/]", "[b/]"]
 
 /// Patterns that people write and patterns at the edge of each rule.
-priv const GLOB_PATTERNS: [str; 101] = [
+priv const GLOB_PATTERNS: [str; 110] = [
     "**/*.ts", "*.ts", "src/**", "src/**/*", "**", "*", "**/*", "**/node_modules/**", ".git", "dist/**", "a?c", "?", "a/*", "a/**/b", "**/a", "a/", "*/", "",
     "[a-c].ts", "[!a-c].ts", "[^a-c].ts", "[]a]", "[a-]", "[\\]]", "[ż]", "[b-a]", "[", "[a", "a[/]b", "[!]a]",
     "{a,b}.ts", "{a,{b,c}}.ts", "*.{ts,tsx}", "{src,test}/**/*.ts", "{src/**,test/**}", "{**/*.ts,b}", "src/{a,**}/x.ts", "{,a}.ts", "{a,b", "a{}b", "{b,[}]c}", "{a/,b/}**/*.ts",
@@ -20,16 +18,16 @@ priv const GLOB_PATTERNS: [str; 101] = [
     "*[!a]*", "*a/b*", "{,*}**/**/", "{,}*[!a]*", "!(*.test).ts", "**/!(*.test).ts", "src/**/!(*.test|*.d).{ts,tsx}", "!(src)/**", "!(src|test)/**", "src/!(x)/y.ts", "a!(b)c", "!(a)b", "!()", "!(|a)", "!(!(a))", "!(*)",
     "@(a|b)", "@(a|b).ts", "@(src|test)/**/*.ts", "@(a/b|c)/x.ts", "?(a)b", "a?(/x)/b", "+(a|b)", "*(a|b).ts", "*(a)*(b)", "+(ab|c)", "+(*/)a.ts", "@(**/)a.ts", "**@(a)", "@({a,b})", "{a@(,)b,x}", "@([|]|a)", "@(a\\|b)", "a|b", "(a)", "@(a", "@(a|{b)}", "!!(a)",
     "@(ż|🦊)", "!(ż)", "+(🦊)", "a{**,b}/x",
+    "*[!a]*{a,b/**}", "****/**/{b,/c}", "****/**/{b,c/d}", "****/**/{[!a],b}", "*[!a]/{a,b}", "*[!a]/", "****/**/b{a,b}", "{,x}*[!a]/a", "****/**/!(a)b",
 ]
-priv const GLOB_PATHS: [str; 63] = [
+priv const GLOB_PATHS: [str; 71] = [
     "a.ts", "b.ts", "d.ts", "src/a.ts", "src/x/y.ts", "test/a/b.ts", "src", "src/", ".git", ".git/config", "node_modules", "x/node_modules/y/z", "dist/a", "abc", "adc", "ac", "a/c", "ab", "a/b", "a/x/b", "a/x/y/b", "aXb", "aX/b", "a", "a/", "a//b",
     "*.ts", "[", "[a", "{a,b", "]", "-", "./a.ts", "/a", "", "żó.ts", "ż", "ż🦊", "🦊", ".hidden.ts", "a.tsx", "src/x.ts", "a/x.ts", "!a", "a\\", "\n", "}c", "x/a/", "deep/x/a", "a.test.ts", "src/a.test.ts", "src/a.d.ts", "src/z/y.ts", "a/b/x.ts", "c/x.ts", "a|b", "(a)", "@(a", "a}", "b}",
-    "ab/x", "abc/x", "🦊🦊",
+    "ab/x", "abc/x", "🦊🦊", "abaaa/b/bab", "b/b/aab/", "b//a", "b//", "aab", "aaba", "abb//b", "b/bb",
 ]
 
-/// A pattern of at most `most` pieces.
-priv fn thrown_pattern(mut g: std.rand.Rng, most: u64, depth: u64) -> str {
-    let pieces: [str; 22] = ["a", "b", "/", "*", "**", "**/", "/**/", "/**", "?", "ż", "a.ts", "*.ts", "[ab]", "[!a]", "[a-c]", ".", ",", "|", "\\*", "\\|", "(", "{a,b/**}"]
+/// A pattern of at most `most` of `pieces` and groups of them.
+priv fn thrown_pattern(mut g: std.rand.Rng, pieces: [str], most: u64, depth: u64) -> str {
     let out = ""
     for _ in 0..1 + g.below(most) {
         if depth >= 3 || g.below(3) > 0 {
@@ -38,14 +36,14 @@ priv fn thrown_pattern(mut g: std.rand.Rng, most: u64, depth: u64) -> str {
         }
         let kind = g.below(GROUP_KINDS.len())
         let branches: Vec<str> = []
-        for _ in 0..1 + g.below(3) { branches.push(thrown_pattern(mut g, 2, depth + 1)) }
+        for _ in 0..1 + g.below(3) { branches.push(thrown_pattern(mut g, pieces, 2, depth + 1)) }
         out.push(if g.below(4) == 0 { "{${std.text.join(branches, ",")}}" } else { "${GROUP_KINDS[kind..kind + 1]}(${std.text.join(branches, "|")})" })
     }
     out
 }
 
 /// `count` patterns that ari can match, each with `PATHS_PER_GLOB` paths. Every other one is made of
-/// `STAR_PIECES`.
+/// `STAR_PIECES` and has paths of few letters.
 priv fn thrown_globs(seed: u64, count: u64) -> Vec<(str, Vec<str>)> {
     let parts: [str; 15] = ["a", "b", "/", "ż", ".", "ab", "a.ts", "🦊", "/a", "/b", "*", ",", "|", "(", ")"]
     let few: [str; 9] = ["a", "b", "/", "ab", "ba", "/a", "/b", "a/", "aa"]
@@ -53,7 +51,7 @@ priv fn thrown_globs(seed: u64, count: u64) -> Vec<(str, Vec<str>)> {
     let out: Vec<(str, Vec<str>)> = []
     for i in 0..count {
         let paths: Vec<str> = []
-        let pattern = if i % 2 == 0 { thrown(mut g, STAR_PIECES, 6) } else { thrown_pattern(mut g, 4, 0) }
+        let pattern = if i % 2 == 0 { thrown_pattern(mut g, STAR_PIECES, 4, 0) } else { thrown_pattern(mut g, COMMON_PIECES, 4, 0) }
         for _ in 0..PATHS_PER_GLOB { paths.push(if i % 2 == 0 { thrown(mut g, few, 6) } else { thrown(mut g, parts, 5) }) }
         if !is_doubtful(glob_parts(pattern, 0, pattern.len(), true, pattern.len()), false) { out.push((pattern, paths)) }
     }

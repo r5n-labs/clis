@@ -109,7 +109,7 @@ test "value: an id is made of a title as TypeScript makes it" {
         let t = std.r#test.TempDir.with_prefix("ariadne-ids")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("task-ids")?
-        let texts: Vec<str> = ["", "  ", "Fix the login!", "Zażółć gęślą jaźń", "Straße", repeated("a", 64), repeated("a", 65), "${repeated("a", 64)} b", "${repeated("a", 63)} b", "${repeated("ab-", 30)}", "x ${repeated("y", 70)}"]
+        let texts: Vec<str> = ["", "  ", "Fix the login!", "Zażółć gęślą jaźń", "Straße", repeated("a", 64), repeated("a", 65), "${repeated("a", 64)} b", "${repeated("a", 63)} b", "${repeated("ab-", 30)}", "x ${repeated("y", 70)}", "x ${repeated("y", 62)} z", "x ${repeated("y", 63)} z"]
         for text in thrown_texts(5, 300, SLUG_PIECES, 9) { texts.push(text.clone()) }
         let asked: Vec<std.json.Value> = []
         let own: Vec<str> = []

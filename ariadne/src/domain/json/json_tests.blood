@@ -32,6 +32,14 @@ priv fn thrown_documents(seed: u64, count: u64) -> Vec<str> {
     out
 }
 
+/// A JSON string with an escape for every control character.
+priv fn escaped_controls() -> str {
+    let out = "\""
+    for c in 0u32..0x20 { out.push(unicode_escape(c)) }
+    out.push("\"")
+    out
+}
+
 /// What the query `json-texts` writes for the document `text`.
 priv fn json_forms(text: str) -> str fails { std.json.Bad } {
     let v = parse_js(text)?
@@ -52,6 +60,7 @@ test "json: documents are written as TypeScript writes them, with sorted keys an
             r#"[[],{},[[]],[{}],"",null,true,false]"#,
             r#"{"😀":1,"\uff5e":2,"Z":3,"a":4,"10":5,"9":6}"#,
             "\"plain\"",
+            escaped_controls(),
         ]
         for text in thrown_documents(1, 50) { texts.push(text.clone()) }
         let forms: Vec<str> = []

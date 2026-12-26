@@ -246,11 +246,12 @@ priv fn linked_parts(parts: [GlobPart], end: u64, mut nodes: Vec<GlobNode>) -> u
 }
 
 /// Adds the nodes of `parts`, which end with the first group, with anything after them, and gives the
-/// first. Of each branch only the characters at its start count, or the class there.
+/// first. Of each branch only the characters at its start count, or the class there, which goes with the
+/// end of the path as well.
 priv fn linked_head(parts: [GlobPart], mut nodes: Vec<GlobNode>) -> u64 {
     let last = parts.len() - 1
     let .Group { kind, branches } = parts[last] else { return ANYTHING }
-    let node = GlobNode { part: .Group { kind: if kind == '+' { '@' } else { kind }, branches: [] }, next: ANYTHING }
+    let node = GlobNode { part: .Group { kind, branches: [] }, next: ANYTHING }
     for branch in branches {
         let end: u64 = 0
         while end < branch.len() && (branch[end] is .Byte(b) && b != GLOB_SEPARATOR) { end += 1 }
@@ -345,7 +346,8 @@ priv fn walk_part(g: Glob, path: str, mut walk: GlobWalk, at: u64, p: u64) -> Gl
             if b == GLOB_SEPARATOR && rest is .Fails { .StarsSettled } else { rest }
         },
         .AnyChar => if ended || path.byte(p) == GLOB_SEPARATOR { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
-        .Class(class) => if ended || !class_holds(class, path, p) { .Fails } else { go_on(g, path, mut walk, next, next_char(path, p)) },
+        .Class(_) if ended => if next == ANYTHING { .Matches } else { .Fails },
+        .Class(class) => if class_holds(class, path, p) { go_on(g, path, mut walk, next, next_char(path, p)) } else { .Fails },
         .Star => {
             loop (q: u64 = p) {
                 let rest = go_on(g, path, mut walk, next, q)
