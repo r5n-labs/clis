@@ -27,6 +27,12 @@ grammars with. The one for TypeScript adds `export type * from` and `export type
 annotations and auto-accessor fields. The one for Godot resources adds trailing
 commas in arrays and dictionaries, and dots in property paths.
 
+The port began with tree-sitter 0.27.2. The runtime moved to 0.27.3 because the
+two releases recover differently from some syntax errors, and argus names the place
+of the first one; `syntax-errors.txt` in the fixtures pins sources that 0.27.2 reads
+in another way. Keep the runtime on the version of `web-tree-sitter` that the
+recordings come from.
+
 ## White space, letters and digits
 
 The scanners of the TypeScript, TSX and Godot resource grammars call `iswspace`,
