@@ -3,14 +3,60 @@ namespace argus
 priv const VERIFY_USAGE: str = "Use argus report verify <verdicts.json>"
 
 /// `argus report verify`.
-priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, FileMode, clikit.Sys, clikit.Console } fails { clikit.Fault } {
     let file = operand(call, 0)
     if file is .Some(path) && is_js_blank(path) { fail clikit.usage_error("The verdict file needs a path", VERIFY_USAGE) }
     if file.is_none() { refuse_unasked(call, VERIFY_USAGE)? }
     let loaded = open_review(call)?
-    if file is .Some(path) {
-        let _verdicts = read_json(path)?
-        let _base = review_base(call, loaded, clikit.can_ask(call.json))?
+    let path: str = file ?? ask_verdict_file(review_snapshots(loaded))?
+    let verdicts = read_json(path)?
+    let base = asked_base(call, loaded, clikit.can_ask(call.json))?
+    let store = evaluation_store(loaded)
+    let lock = lock_cache(mut store)?
+    let imported = try {
+        let report = fresh_report(call, loaded, FreshReview { store, base })?
+        import_review(loaded, verdicts, move report)?
     }
-    fail unfinished(call)
+    let released = try unlock_cache(lock)
+    if released is .Err(e) {
+        if imported is .Ok(done) { let _ = write_result(done, call.json) }
+        fail clikit.Fault { reported: imported.is_ok(), ..e }
+    }
+    imported?
+}
+
+/// Saves the verdicts in the document `verdicts` on `r`, which was planned from the project as it is.
+priv fn import_review(loaded: LoadedConfig, verdicts: std.json.Value, move r: Report) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, FileMode } fails { clikit.Fault } {
+    let report = move r
+    let saved = saved_verdicts(loaded)?
+    let imported = import_verdicts(saved, resolve_verdicts(review_snapshots(loaded), verdicts)?, report, iso_time(std.sys.Clock.wall()))?
+    join_verdicts(saved, mut report)?
+    let remaining = review_candidates(report, false).len()
+    let uncertain = report.verification_summary.uncertain
+    clikit.Outcome {
+        doc: moved_object([("imported", count_json(imported)), ("remaining", count_json(remaining)), ("uncertain", count_json(uncertain))]),
+        text: "Saved $imported verification verdicts · $remaining candidates remaining · $uncertain uncertain",
+    }
+}
+
+/// The verdict file that the person picks from the templates of `s` or names, `promptVerdictFile` in
+/// commands/verdict-prompt.ts.
+priv fn ask_verdict_file(s: ReviewSnapshots) -> str needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
+    let templates = verdict_templates(s)?
+    let choices: Vec<clikit.Choice> = []
+    for t in templates {
+        let status = if t.progress is .Some((completed, total)) { "$completed/$total completed" } else { "Invalid or incomplete template" }
+        choices.push(clikit.Choice { label: "Modified ${local_time(t.modified)} · $status", hint: std.path.file_name(t.path) ?? "" })
+    }
+    choices.push(clikit.Choice { label: "Enter a file path", hint: "Import verdicts saved elsewhere" })
+    let picked = clikit.ask_select(clikit.Select { message: "Verdict file to import", choices })?
+    if picked < templates.len() { return templates[picked].path.clone() }
+    js_trimmed(clikit.ask_text(clikit.Text { message: "Verdict JSON path", needed: "Enter a file path" })?)
+}
+
+/// `t` in the time zone of this machine as `toLocaleString("en-GB")` writes it, in UTC when the zone is
+/// unknown.
+priv fn local_time(t: std.time.Timestamp) -> str needs { std.sys.Clock } {
+    let offset: i64 = std.sys.Clock.zone_offset(t) ?? 0
+    british_time(std.time.Timestamp { ns: t.ns + offset * NANOS_PER_SECOND.to_i64() })
 }

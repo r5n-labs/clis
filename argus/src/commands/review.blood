@@ -45,12 +45,23 @@ priv fn has_change_questions(config: Config) -> bool {
     group_index(CHANGES_GROUP) is .Some(at) && !config.questions[at].is_empty()
 }
 
-/// The revision that change questions compare with: the one of `--base`, or at a terminal the
-/// person's answer. Fails when the configuration has change questions and there is none.
+/// The revision that change questions compare with, as `asked_base` finds it. Fails when the
+/// configuration has change questions and there is none.
 priv fn review_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
+    let base = asked_base(call, loaded, asks)?
+    refuse_missing_base(loaded.config, base)?
+    base
+}
+
+priv fn refuse_missing_base(config: Config, base: Option<str>) fails { clikit.Fault } {
+    if base.is_none() && has_change_questions(config) { fail clikit.usage_error("Change questions require --base <git-revision>", "Supply a base revision or remove questions.changes from the config") }
+}
+
+/// The revision of `--base`, or the person's answer when there are change questions and `asks` says that
+/// somebody can be asked, `reviewBase` in commands/prompts.ts.
+priv fn asked_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
     let given = text_for(call.words, "base")
-    if given.is_some() || !has_change_questions(loaded.config) { return given }
-    if !asks { fail clikit.usage_error("Change questions require --base <git-revision>", "Supply a base revision or remove questions.changes from the config") }
+    if given.is_some() || !has_change_questions(loaded.config) || !asks { return given }
     let answer = clikit.ask_text(clikit.Text {
         message: "Git base revision for change questions",
         placeholder: "HEAD",
