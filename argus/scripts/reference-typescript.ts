@@ -202,6 +202,12 @@ async function projectOf(files: Files): Promise<{ parsed: readonly SourceFile[];
   return { parsed, context: adapter.createContext(project) };
 }
 
+function selectionLine(context: SourceCapabilities, target: SourceFile["targets"][number], options: ReferenceOptions) {
+  const selection = context.references?.select(target, options);
+  const unresolved = selection?.unresolved?.map((entry) => [entry.path, entry.expressions]) ?? null;
+  return JSON.stringify([selection?.source, [...(selection?.related ?? [])], unresolved, selection?.scope]);
+}
+
 /** What the references of a project give for each target: one option in turn when `sparse`. */
 function* referenceLines({ parsed, context }: Awaited<ReturnType<typeof projectOf>>, sparse: boolean) {
   let turn = 0;
@@ -211,10 +217,7 @@ function* referenceLines({ parsed, context }: Awaited<ReturnType<typeof projectO
       const lines: string[] = [];
       for (const [number, options] of EVERY_OPTION.entries()) {
         if (sparse && number !== turn % EVERY_OPTION.length) continue;
-        const selection = context.references?.select(target, options);
-        const unresolved = selection?.unresolved?.map((entry) => [entry.path, entry.expressions]) ?? null;
-        const related = [...(selection?.related ?? [])];
-        lines.push(`${number} ${JSON.stringify([selection?.source, related, unresolved, selection?.scope])}`);
+        lines.push(`${number} ${selectionLine(context, target, options)}`);
       }
       turn++;
       lines.push(`usages ${JSON.stringify(context.references?.usages(target).map((usage) => usage.id))}`);
@@ -303,6 +306,17 @@ export const typescriptQueries: Record<string, Query> = {
       if (inputs[1] !== undefined && title !== inputs[1]) continue;
       for (const [name, lines] of referenceLines(await projectOf(files), false))
         answers.push(...(inputs[1] === undefined ? [`${title} ${name} ${digest(lines)}`] : [`# ${name}`, ...lines]));
+    }
+    return answers.join("\n");
+  },
+  "typescript-allowances": async () => {
+    const { parsed, context } = await projectOf(input(0) as Files);
+    const answers: string[] = [];
+    for (const target of parsed.flatMap((file) => file.targets)) {
+      const lines: string[] = [];
+      for (let sourceBytes = 0; sourceBytes < Number(inputs[1]); sourceBytes++)
+        lines.push(selectionLine(context, target, { depth: 2, sourceBytes }));
+      answers.push(`${target.id} ${digest(lines)}`);
     }
     return answers.join("\n");
   },

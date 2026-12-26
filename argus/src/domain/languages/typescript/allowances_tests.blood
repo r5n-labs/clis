@@ -1,0 +1,46 @@
+namespace argus
+
+/// The number of byte limits, from none, that each target is selected with.
+priv const TS_LIMITS: u64 = 700
+
+test "ts-references: a selection takes what fits to the byte and shows no part of a file twice" {
+    provide { NativeTrees.Live, TreeSitter, std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("typescript-allowances")?
+        let files: Vec<(str, str)> = [
+            ("a.ts", "import { viaLow, viaTwo } from \"./b\";\nimport { high } from \"./c\";\nimport { one } from \"./d\";\nexport function run() { return [viaLow(), viaTwo(), high(), one()]; }\n"),
+            ("b.ts", "import { low } from \"./c\";\nimport { two } from \"./d\";\nexport function viaLow() { return low(); }\nexport function viaTwo() { return two(); }\n"),
+            ("c.ts", "export function low() { return \"low 🦊\"; }\n/** Is further down. */\nexport function high() { return \"high\"; }\n"),
+            ("d.ts", "export const one = () => \"1\", two = () => \"2\";\n"),
+        ]
+        for width in [54u64, 55, 56, 57] { files.push(("notes$width.ts", unknown_calls(width))) }
+        let texts: Vec<str> = []
+        for (path, source) in files { texts.push("[${js_string(path)},${js_string(source)}]") }
+        let expected = answer(mut r, "every limit", t.path(), "typescript-allowances", ["[${std.text.join(texts, ",")}]", "$TS_LIMITS"])?
+        let parsed = ts_parsed(files)?
+        let p = typescript_project(parsed.modules, Vec.from_fn(parsed.modules.len(), { i => i }), parsed.files)
+        let shown: Vec<str> = []
+        for file in parsed.files.files {
+            for target in file.targets {
+                let lines: Vec<str> = []
+                for limit in 0..TS_LIMITS {
+                    let s = typescript_selection(mut p, parsed.modules, target, ReferenceOptions { depth: .Some(2), source_bytes: .Some(limit) }).get()?
+                    lines.push(ts_selection_line(s))
+                }
+                shown.push("${target.id} ${lines_digest(lines)}")
+            }
+        }
+        assert_same("limits", expected, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// A function with more unknown calls, each of a name of `width` characters, than a list of notes
+/// holds: a hundred notes of 80 bytes fill it to the last one.
+priv fn unknown_calls(width: u64) -> str {
+    let out = "export function lost() {\n"
+    for i in 100u64..202 { out.push("  ${repeated("x", width - 3)}$i();\n") }
+    out.push("}\n")
+    out
+}

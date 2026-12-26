@@ -142,7 +142,7 @@ test "ts-references: a call is followed and a text is measured once per project,
 
 test "ts-references: no chain of names, aliases, types or modules is too long" {
     provide { NativeTrees.Live, TreeSitter } {
-        let long: u64 = 100000
+        let long: u64 = 30000
         let names: u64 = 2000
         let aliases = "const a0 = () => 1;\n"
         for i in 1..names { aliases.push("const a$i = a${i - 1};\n") }

@@ -95,6 +95,17 @@ test "typescript: a file is searched for kinds of nodes once however many declar
     }
 }
 
+test "typescript: the label of a long chain reads as much of it as the label shows" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let s = ts_text("chain.ts", parse_syntax(.TypeScript, "chain.ts", "first${repeated(".next(1)", 5000)}.last(2);")?)
+        let statement = ts_first_named(s.tree, tree_root(s.tree)).get()?
+        let chain = ts_first_named(s.tree, statement).get()?
+        let (start, end) = (ts_label_start(s.tree, s.arguments, chain), ts_label_end(s.tree, s.arguments, chain))
+        assert start.starts_with("first.next(…).next(…)") && start.len() > TS_LABEL_UNITS && start.len() < 1000
+        assert end.ends_with(".next(…).last(…)") && end.len() >= TS_LABEL_TAIL && end.len() < 1000
+    }
+}
+
 test "typescript: a source that nests a hundred thousand levels deep is extracted" {
     provide { NativeTrees.Live, TreeSitter } {
         let deep: u64 = 100000
