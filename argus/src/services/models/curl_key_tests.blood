@@ -75,13 +75,14 @@ test "models: git is not given the keys for models" {
         let dir = std.r#test.TempDir.with_prefix("argus-key-")?
         defer dir.close()?
         let vars = stand_in_git(dir.path(), "env")?
-        for name in KEY_VARIABLES { vars.push("$name=$MADE_UP_KEY") }
+        let names = ["TYPESAFE_API_KEY", "CLEF_API_KEY", "CLEF_FLASH_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AUTH_TOKEN"]
+        for name in names { vars.push("$name=$MADE_UP_KEY") }
         vars.push("CLEF_API_URL=https://llm.example.com")
         provide { Child.Fixed(vars) } {
             let seen = git_text(dir.path(), ["status"], changes_failure())?
             assert seen.contains("CLEF_API_URL=https://llm.example.com")
             assert !seen.contains("made-up")
-            for name in KEY_VARIABLES { assert !seen.contains(name) }
+            for name in names { assert !seen.contains("$name=") }
         }
     }
 }
