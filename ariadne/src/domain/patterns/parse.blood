@@ -1,0 +1,314 @@
+namespace ariadne
+
+priv const DEEPEST_GROUP: u64 = 100
+priv const MOST_REPEATS: u64 = 65535
+priv const PATTERN_FLAGS: str = "dgimsuy"
+
+/// The flags of a pattern that change what it matches.
+@derive(Copy)
+priv struct PatternFlags {
+    global: bool
+    fold: bool
+    lines: bool
+    dot_all: bool
+    whole: bool
+    sticky: bool
+}
+
+/// Reads the source of a pattern. `units` holds its UTF-16 units, or its code points under `u`.
+priv struct PatternReader {
+    source: str
+    units: Vec<u32>
+    flags: PatternFlags
+    at: u64 = 0
+    depth: u64 = 0
+    tree: PatternTree
+    /// The groups and whether any has a name, counted before anything is read: a reference may come
+    /// before its group.
+    group_total: u64 = 0
+    has_names: bool = false
+}
+
+priv fn invalid_pattern(r: PatternReader, why: str) -> PatternRefused {
+    PatternRefused.Invalid { source: r.source.clone(), why: why.clone() }
+}
+
+priv fn untranslated_pattern(r: PatternReader, why: str) -> PatternRefused {
+    PatternRefused.Untranslated { source: r.source.clone(), why: why.clone() }
+}
+
+priv fn read_flags(source: str, flags: str) -> PatternFlags fails { PatternRefused } {
+    for i in 0..flags.len() {
+        let flag = flags.byte(i)
+        for j in i + 1..flags.len() {
+            if flags.byte(j) == flag { fail PatternRefused.Invalid { source: source.clone(), why: "a flag comes twice in \"$flags\"" } }
+        }
+        if flag == 'v' { fail PatternRefused.Untranslated { source: source.clone(), why: "the flag v" } }
+        if !PATTERN_FLAGS.contains(std.text.from_scalar(flag.to_u32())) { fail PatternRefused.Invalid { source: source.clone(), why: "unknown flag in \"$flags\"" } }
+    }
+    PatternFlags {
+        global: flags.contains("g"),
+        fold: flags.contains("i"),
+        lines: flags.contains("m"),
+        dot_all: flags.contains("s"),
+        whole: flags.contains("u"),
+        sticky: flags.contains("y"),
+    }
+}
+
+/// The UTF-16 units of `text`, or its code points when `whole`.
+priv fn pattern_units(text: str, whole: bool) -> Vec<u32> {
+    let out: Vec<u32> = Vec.with_capacity(text.len())
+    for c in text.chars() {
+        let unit: u32 = c
+        if whole || unit < SUPPLEMENTARY {
+            out.push(unit)
+        } else {
+            out.push(first_code_unit(c))
+            out.push(second_code_unit(c))
+        }
+    }
+    out
+}
+
+/// The parts of the pattern `source`.
+priv fn read_pattern(source: str, flags: PatternFlags) -> PatternTree fails { PatternRefused } {
+    let r = PatternReader {
+        source: source.clone(),
+        units: pattern_units(source, flags.whole),
+        flags,
+        tree: PatternTree { nodes: [], spans: [] },
+    }
+    if flags.whole && flags.fold { fail untranslated_pattern(r, "the flags i and u together") }
+    count_groups(mut r)
+    let root = read_choice(mut r)?
+    if r.at < r.units.len() { fail invalid_pattern(r, "a parenthesis that nothing opens") }
+    r.tree.root = root
+    r.tree
+}
+
+/// Counts the groups that the pattern opens.
+priv fn count_groups(mut r: PatternReader) {
+    let in_class = false
+    let i: u64 = 0
+    while i < r.units.len() {
+        let c = r.units[i]
+        i += 1
+        if c == '\\' {
+            i += 1
+        } else if in_class {
+            in_class = c != ']'
+        } else if c == '[' {
+            in_class = true
+        } else if c == '(' {
+            let plain = unit_at(r, i) != '?'
+            let named = !plain && unit_at(r, i + 1) == '<' && unit_at(r, i + 2) != '=' && unit_at(r, i + 2) != '!'
+            if plain || named { r.group_total += 1 }
+            if named { r.has_names = true }
+        }
+    }
+}
+
+/// The unit at `at`, or 0 after the end; no sign of the syntax is 0.
+priv fn unit_at(r: PatternReader, at: u64) -> u32 {
+    if at < r.units.len() { r.units[at] } else { 0 }
+}
+
+/// Passes `text`, which is ASCII, when it comes next.
+priv fn passes(mut r: PatternReader, text: str) -> bool {
+    for i in 0..text.len() {
+        if r.at + i >= r.units.len() || r.units[r.at + i] != text.byte(i).to_u32() { return false }
+    }
+    r.at += text.len()
+    true
+}
+
+/// Adds `node`, which opens the groups after `first`, and returns its place.
+priv fn add_node(mut r: PatternReader, move node: PatternNode, first: u64) -> u64 {
+    r.tree.nodes.push(move node)
+    r.tree.spans.push((first, r.tree.groups))
+    r.tree.nodes.len() - 1
+}
+
+/// Adds one character of `ranges`, with the ones that the flag `i` takes for it.
+priv fn add_chars(mut r: PatternReader, ranges: [u32]) -> u64 {
+    let first = r.tree.groups
+    let closed: Vec<u32> = if r.flags.fold { case_closed(ranges) } else { ranges.to_vec() }
+    add_node(mut r, PatternNode.Chars { ranges: closed }, first)
+}
+
+priv fn read_choice(mut r: PatternReader) -> u64 fails { PatternRefused } {
+    let first = r.tree.groups
+    let arms: Vec<u64> = [read_series(mut r)?]
+    while passes(mut r, "|") { arms.push(read_series(mut r)?) }
+    if arms.len() == 1 { return arms[0] }
+    add_node(mut r, PatternNode.Choice { arms }, first)
+}
+
+priv fn read_series(mut r: PatternReader) -> u64 fails { PatternRefused } {
+    let first = r.tree.groups
+    let items: Vec<u64> = []
+    while r.at < r.units.len() && r.units[r.at] != '|' && r.units[r.at] != ')' {
+        let groups = r.tree.groups
+        let item = read_item(mut r)?
+        items.push(read_repeat(mut r, item, groups)?)
+    }
+    add_node(mut r, PatternNode.Series { items }, first)
+}
+
+/// Reads one part of a series, without what repeats it.
+priv fn read_item(mut r: PatternReader) -> u64 fails { PatternRefused } {
+    let first = r.tree.groups
+    let c = r.units[r.at]
+    r.at += 1
+    match c {
+        '^' => {
+            let start: PatternNode = if r.flags.lines { .LineStart } else { .TextStart }
+            add_node(mut r, move start, first)
+        },
+        '$' => {
+            let end: PatternNode = if r.flags.lines { .LineEnd } else { .TextEnd }
+            add_node(mut r, move end, first)
+        },
+        '(' => read_group(mut r)?,
+        '[' => read_class(mut r)?,
+        '\\' => read_escape(mut r)?,
+        '.' => {
+            let last = last_char(r)
+            let ranges: Vec<u32> = if r.flags.dot_all { [0, last] } else { other_ranges(LINE_END_RANGES, last) }
+            add_node(mut r, PatternNode.Chars { ranges }, first)
+        },
+        '*' | '+' | '?' => fail invalid_pattern(r, "nothing to repeat"),
+        '{' => {
+            let at = r.at
+            let counted = read_count(mut r)?.is_some()
+            r.at = at
+            if counted || r.flags.whole { fail invalid_pattern(r, "nothing to repeat") }
+            add_chars(mut r, [c, c])
+        },
+        '}' | ']' => {
+            if r.flags.whole { fail invalid_pattern(r, "a bracket that nothing opens") }
+            add_chars(mut r, [c, c])
+        },
+        _ => add_chars(mut r, [c, c]),
+    }
+}
+
+/// The highest character that the pattern can name.
+priv fn last_char(r: PatternReader) -> u32 {
+    if r.flags.whole { LAST_CODE_POINT } else { LAST_UNIT }
+}
+
+/// Reads what stands behind an opening parenthesis.
+priv fn read_group(mut r: PatternReader) -> u64 fails { PatternRefused } {
+    let first = r.tree.groups
+    r.depth += 1
+    if r.depth > DEEPEST_GROUP { fail untranslated_pattern(r, "groups nested more than $DEEPEST_GROUP deep") }
+    let look: Option<(bool, bool)> = if passes(mut r, "?=") {
+        .Some((false, false))
+    } else if passes(mut r, "?!") {
+        .Some((false, true))
+    } else if passes(mut r, "?<=") {
+        .Some((true, false))
+    } else if passes(mut r, "?<!") {
+        .Some((true, true))
+    } else {
+        .None
+    }
+    let captures = false
+    let index: u64 = 0
+    if look.is_none() && !passes(mut r, "?:") {
+        captures = true
+        r.tree.groups += 1
+        index = r.tree.groups
+        if unit_at(r, r.at) == '?' {
+            if !passes(mut r, "?<") { fail read_modifier(r) }
+            let name = read_name(mut r)?
+            if r.tree.names.any(|n| n.0 == name) { fail untranslated_pattern(r, "two groups with the name $name") }
+            r.tree.names.push((name, index))
+        }
+    }
+    let body = read_choice(mut r)?
+    if !passes(mut r, ")") { fail invalid_pattern(r, "a group that nothing closes") }
+    r.depth -= 1
+    if look is .Some(kind) {
+        let node = PatternNode.Look { behind: kind.0, negated: kind.1, body }
+        return add_node(mut r, move node, first)
+    }
+    if !captures { return body }
+    add_node(mut r, PatternNode.Group { index, body }, first)
+}
+
+/// The refusal of `(?` with what follows: a group with flags of its own, or nonsense.
+priv fn read_modifier(r: PatternReader) -> PatternRefused {
+    let next = unit_at(r, r.at + 1)
+    let flags = next == 'i' || next == 'm' || next == 's' || next == '-'
+    if flags { untranslated_pattern(r, "a group with flags of its own") } else { invalid_pattern(r, "an unknown kind of group") }
+}
+
+/// Reads the name of a group and the `>` behind it.
+priv fn read_name(mut r: PatternReader) -> str fails { PatternRefused } {
+    let name = ""
+    while r.at < r.units.len() && r.units[r.at] != '>' {
+        let c = r.units[r.at]
+        let digit = c >= '0' && c <= '9'
+        if c >= ASCII_LIMIT || c == '$' || c == '\\' { fail untranslated_pattern(r, "a group name with other signs than ASCII letters, digits and _") }
+        if !in_ranges(WORD_RANGES, c) || (digit && name.is_empty()) { fail invalid_pattern(r, "a group name that is none") }
+        name.push_scalar(c)
+        r.at += 1
+    }
+    if name.is_empty() || !passes(mut r, ">") { fail invalid_pattern(r, "a group name that is none") }
+    name
+}
+
+/// Reads `{n}`, `{n,}` or `{n,m}` behind its opening brace. Gives nothing, and may leave the place
+/// anywhere, when the brace opens no count.
+priv fn read_count(mut r: PatternReader) -> Option<(u64, Option<u64>)> fails { PatternRefused } {
+    let .Some(least) = read_number(mut r)? else { return .None }
+    let most: Option<u64> = .Some(least)
+    if passes(mut r, ",") { most = read_number(mut r)? }
+    if !passes(mut r, "}") { return .None }
+    if most is .Some(limit) {
+        if limit < least { fail invalid_pattern(r, "a count that ends before it starts") }
+    }
+    .Some((least, most))
+}
+
+/// Reads decimal digits.
+priv fn read_number(mut r: PatternReader) -> Option<u64> fails { PatternRefused } {
+    let start = r.at
+    let value: u64 = 0
+    while r.at < r.units.len() && r.units[r.at] >= '0' && r.units[r.at] <= '9' {
+        value = value * 10 + (r.units[r.at] - '0').to_u64()
+        if value > MOST_REPEATS { fail untranslated_pattern(r, "a count above $MOST_REPEATS") }
+        r.at += 1
+    }
+    if r.at == start { .None } else { .Some(value) }
+}
+
+/// Reads what repeats `item`, which opened the groups after `first`, and returns the whole.
+priv fn read_repeat(mut r: PatternReader, item: u64, first: u64) -> u64 fails { PatternRefused } {
+    let start = r.at
+    let count: Option<(u64, Option<u64>)> = if passes(mut r, "*") {
+        .Some((0, .None))
+    } else if passes(mut r, "+") {
+        .Some((1, .None))
+    } else if passes(mut r, "?") {
+        .Some((0, .Some(1)))
+    } else if passes(mut r, "{") {
+        read_count(mut r)?
+    } else {
+        .None
+    }
+    let .Some(times) = count else {
+        r.at = start
+        return item
+    }
+    let lazy = passes(mut r, "?")
+    match r.tree.nodes[item] {
+        .Look { behind, .. } => fail if behind || r.flags.whole { invalid_pattern(r, "nothing to repeat") } else { untranslated_pattern(r, "a repeated lookahead") },
+        .TextStart | .TextEnd | .LineStart | .LineEnd | .WordEdge { .. } => fail invalid_pattern(r, "nothing to repeat"),
+        _ => (),
+    }
+    add_node(mut r, PatternNode.Repeat { body: item, least: times.0, most: times.1, lazy }, first)
+}

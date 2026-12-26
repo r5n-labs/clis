@@ -1,0 +1,192 @@
+namespace ariadne
+
+/// What a backslash names inside or outside a class.
+priv enum Escaped {
+    One { c: u32 }
+    Many { ranges: Vec<u32> }
+}
+
+/// Reads an escape outside a class, behind its backslash.
+priv fn read_escape(mut r: PatternReader) -> u64 fails { PatternRefused } {
+    let first = r.tree.groups
+    let c = unit_at(r, r.at)
+    if c == 'b' || c == 'B' {
+        r.at += 1
+        return add_node(mut r, PatternNode.WordEdge { negated: c == 'B' }, first)
+    }
+    if c == 'k' && r.has_names {
+        r.at += 1
+        if !passes(mut r, "<") { fail invalid_pattern(r, "\\k without a group name") }
+        let name = read_name(mut r)?
+        let .Some(group) = group_named(r, name) else { fail untranslated_pattern(r, "a reference to a group that is not open before it") }
+        return add_node(mut r, PatternNode.Same { group }, first)
+    }
+    if c >= '1' && c <= '9' {
+        let .Some(group) = read_number(mut r)? else { fail invalid_pattern(r, "a reference that is none") }
+        if group <= r.group_total { return add_node(mut r, PatternNode.Same { group }, first) }
+        fail if r.flags.whole { invalid_pattern(r, "a reference to a group that is not there") } else { untranslated_pattern(r, "an octal escape") }
+    }
+    match read_escaped(mut r, false)? {
+        .One(one) => add_chars(mut r, [one, one]),
+        .Many(ranges) => add_chars(mut r, ranges),
+    }
+}
+
+/// The number of the group that has `name` among those read so far.
+priv fn group_named(r: PatternReader, name: str) -> Option<u64> {
+    for n in r.tree.names {
+        if n.0 == name { return .Some(n.1) }
+    }
+    .None
+}
+
+/// Reads an escape that stands for characters, behind its backslash.
+priv fn read_escaped(mut r: PatternReader, in_class: bool) -> Escaped fails { PatternRefused } {
+    if r.at >= r.units.len() { fail invalid_pattern(r, "a backslash at the end") }
+    let c = r.units[r.at]
+    r.at += 1
+    let last = last_char(r)
+    match c {
+        'd' => return .Many(DIGIT_RANGES.to_vec()),
+        'D' => return .Many(other_ranges(DIGIT_RANGES, last)),
+        'w' => return .Many(WORD_RANGES.to_vec()),
+        'W' => return .Many(other_ranges(WORD_RANGES, last)),
+        's' => return .Many(JS_SPACES.to_vec()),
+        'S' => return .Many(other_ranges(JS_SPACES, last)),
+        't' => return .One('\t'),
+        'n' => return .One('\n'),
+        'v' => return .One(0xB),
+        'f' => return .One(0xC),
+        'r' => return .One('\r'),
+        'x' => return .One(read_hex(mut r, 2)?),
+        'u' => return .One(read_code(mut r)?),
+        'c' => return .One(read_control(mut r)?),
+        _ => (),
+    }
+    if in_class && c == 'b' { return .One(0x8) }
+    if c == '0' {
+        let next = unit_at(r, r.at)
+        if next >= '0' && next <= '9' { fail if r.flags.whole { invalid_pattern(r, "an octal escape") } else { untranslated_pattern(r, "an octal escape") } }
+        return .One(0)
+    }
+    if r.flags.whole {
+        if c == 'p' || c == 'P' { return .Many(read_property(mut r, c == 'P')?) }
+        let sign = c < ASCII_LIMIT && "^$$\\.*+?()[]{}|/".contains(std.text.from_scalar(c))
+        if !sign && !(in_class && c == '-') { fail invalid_pattern(r, "an escape of a sign that needs none") }
+        return .One(c)
+    }
+    if (c >= '1' && c <= '9') || c == 'p' || c == 'P' || c == 'k' { fail untranslated_pattern(r, "the escape \\${std.text.from_scalar(c)}") }
+    .One(c)
+}
+
+/// Reads exactly `count` hexadecimal digits.
+priv fn read_hex(mut r: PatternReader, count: u64) -> u32 fails { PatternRefused } {
+    let value: u32 = 0
+    for i in 0..count {
+        let c = unit_at(r, r.at + i)
+        let digit: Option<u8> = if c < ASCII_LIMIT { std.enc.hex_nibble(c.to_u8()) } else { .None }
+        let .Some(d) = digit else { fail if r.flags.whole { invalid_pattern(r, "an escape without its digits") } else { untranslated_pattern(r, "an escape without its digits") } }
+        value = value * 16 + d.to_u32()
+    }
+    r.at += count
+    value
+}
+
+/// Reads what follows `\u`.
+priv fn read_code(mut r: PatternReader) -> u32 fails { PatternRefused } {
+    if !r.flags.whole { return read_hex(mut r, 4)? }
+    let value: u32 = 0
+    if passes(mut r, "{") {
+        let start = r.at
+        while r.at < r.units.len() && r.units[r.at] != '}' {
+            value = value * 16 + read_hex(mut r, 1)?
+            if value > LAST_CODE_POINT { fail invalid_pattern(r, "a code point above 10FFFF") }
+        }
+        if r.at == start || !passes(mut r, "}") { fail invalid_pattern(r, "an escape without its digits") }
+    } else {
+        value = read_hex(mut r, 4)?
+        let leads = value >= HIGH_SURROGATE_BASE && value < LOW_SURROGATE_BASE
+        if leads && unit_at(r, r.at) == '\\' && unit_at(r, r.at + 1) == 'u' && unit_at(r, r.at + 2) != '{' {
+            let at = r.at
+            r.at += 2
+            let trail = read_hex(mut r, 4)?
+            if trail >= LOW_SURROGATE_BASE && trail <= LOW_SURROGATE_BASE + LOW_SURROGATE_BITS {
+                value = SUPPLEMENTARY + ((value - HIGH_SURROGATE_BASE) << 10) + (trail - LOW_SURROGATE_BASE)
+            } else {
+                r.at = at
+            }
+        }
+    }
+    value
+}
+
+/// Reads the letter of a control character, `\cJ`.
+priv fn read_control(mut r: PatternReader) -> u32 fails { PatternRefused } {
+    let c = unit_at(r, r.at)
+    if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) { fail if r.flags.whole { invalid_pattern(r, "\\c without a letter") } else { untranslated_pattern(r, "\\c without a letter") } }
+    r.at += 1
+    c % 32
+}
+
+/// Reads the name of a property in its braces and returns the code points that have it, or with
+/// `negated` the ones that have it not.
+priv fn read_property(mut r: PatternReader, negated: bool) -> Vec<u32> fails { PatternRefused } {
+    let name = ""
+    if passes(mut r, "{") {
+        while r.at < r.units.len() && r.units[r.at] != '}' {
+            name.push_scalar(r.units[r.at])
+            r.at += 1
+        }
+    }
+    if name.is_empty() || !passes(mut r, "}") { fail invalid_pattern(r, "a property without a name") }
+    let .Some(ranges) = class_ranges(name) else { fail untranslated_pattern(r, "the property $name, which the tables of scripts/unicode-tables.ts do not hold") }
+    if negated { other_ranges(ranges, LAST_CODE_POINT) } else { ranges }
+}
+
+/// Reads a class behind its opening bracket.
+priv fn read_class(mut r: PatternReader) -> u64 fails { PatternRefused } {
+    let first = r.tree.groups
+    let negated = passes(mut r, "^")
+    let ranges: Vec<u32> = []
+    while unit_at(r, r.at) != ']' || r.at >= r.units.len() {
+        let from = read_class_part(mut r)?
+        let ranged = unit_at(r, r.at) == '-' && r.at + 1 < r.units.len() && r.units[r.at + 1] != ']'
+        if !ranged {
+            push_escaped(mut ranges, from)
+            continue
+        }
+        r.at += 1
+        let to = read_class_part(mut r)?
+        if from is .One(low) {
+            if to is .One(high) {
+                if low > high { fail invalid_pattern(r, "a range that ends before it starts") }
+                ranges.append_copy([low, high])
+                continue
+            }
+        }
+        if r.flags.whole { fail invalid_pattern(r, "a range between more than characters") }
+        push_escaped(mut ranges, from)
+        ranges.append_copy(['-', '-'])
+        push_escaped(mut ranges, to)
+    }
+    r.at += 1
+    let own = merged_ranges(ranges)
+    let closed: Vec<u32> = if r.flags.fold { case_closed(own) } else { own }
+    let last = last_char(r)
+    add_node(mut r, PatternNode.Chars { ranges: if negated { other_ranges(closed, last) } else { closed } }, first)
+}
+
+priv fn push_escaped(mut ranges: Vec<u32>, part: Escaped) {
+    match part {
+        .One(c) => ranges.append_copy([c, c]),
+        .Many(more) => ranges.append_copy(more),
+    }
+}
+
+/// Reads one character or escape of a class.
+priv fn read_class_part(mut r: PatternReader) -> Escaped fails { PatternRefused } {
+    if r.at >= r.units.len() { fail invalid_pattern(r, "a class that nothing closes") }
+    let c = r.units[r.at]
+    r.at += 1
+    if c == '\\' { read_escaped(mut r, true)? } else { .One(c) }
+}

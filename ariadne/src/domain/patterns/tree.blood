@@ -1,0 +1,38 @@
+namespace ariadne
+
+/// Why a pattern cannot be used.
+priv enum PatternRefused {
+    /// JavaScript refuses it with a `SyntaxError`, too.
+    Invalid { source: str, why: str }
+    /// JavaScript takes it, but this translation could give it another meaning.
+    Untranslated { source: str, why: str }
+}
+
+/// One part of a pattern. The other parts it holds are places in `PatternTree.nodes`, and always
+/// lower ones than its own.
+priv enum PatternNode {
+    /// One character of `ranges`: a UTF-16 unit, or a code point under the flag `u`.
+    Chars { ranges: Vec<u32> }
+    TextStart
+    TextEnd
+    LineStart
+    LineEnd
+    WordEdge { negated: bool }
+    Group { index: u64, body: u64 }
+    Series { items: Vec<u64> }
+    Choice { arms: Vec<u64> }
+    Repeat { body: u64, least: u64, most: Option<u64>, lazy: bool }
+    Look { behind: bool, negated: bool, body: u64 }
+    Same { group: u64 }
+}
+
+/// A pattern taken apart. `spans` holds for each node which groups it opens: the first, and the one
+/// after the last.
+priv struct PatternTree {
+    nodes: Vec<PatternNode>
+    spans: Vec<(u64, u64)>
+    root: u64 = 0
+    /// How many groups there are, without the whole match.
+    groups: u64 = 0
+    names: Vec<(str, u64)> = []
+}

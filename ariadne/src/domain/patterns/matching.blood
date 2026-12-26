@@ -1,0 +1,382 @@
+namespace ariadne
+
+priv const FOUR_BYTES: u64 = 4
+
+/// A regular expression of JavaScript, compiled for Blood's engine. Build it once and pass it on.
+priv struct JsPattern {
+    source: str
+    flags: PatternFlags
+    matcher: regex.PcreMatcher
+    places: Vec<GroupPlace>
+    names: Vec<(str, u64)>
+}
+
+/// Why a search has no answer. It never means that nothing matches.
+@derive(std.Eq, std.Show)
+priv enum PatternStopped {
+    /// The engine gave up after its budget of steps.
+    Budget { source: str }
+    /// JavaScript's match starts or ends inside a character above U+FFFF, where no text of Blood can.
+    HalfCharacter { source: str }
+}
+
+/// What to tell the user when a search has no answer and the caller has none of its own.
+priv fn pattern_fault(e: PatternStopped) -> clikit.Fault {
+    match e {
+        .Budget { source } => clikit.fault("PatternBudget", "The search for /$source/ was given up because it took too many steps", "Shorten the text that ari has to read"),
+        .HalfCharacter { source } => clikit.fault("PatternHalfCharacter", "The search for /$source/ ended inside a character above U+FFFF", ""),
+    }
+}
+
+/// A match: where the whole of it and each group stand, as bytes of the text.
+priv struct JsMatch {
+    spans: Vec<Option<(u64, u64)>>
+}
+
+/// A text as the engine reads it. Without the flag `u`, JavaScript sees a character above U+FFFF as
+/// two UTF-16 units; `text` then holds each of them as a character of its own, `HALF_SHIFT` higher,
+/// and `wide` says where the characters stood that became two.
+priv struct SearchText {
+    text: str
+    wide: Vec<u64>
+}
+
+/// What the engine makes of a pattern whose meaning it would change.
+priv fn try_js_pattern(source: str, flags: str) -> JsPattern fails { PatternRefused } {
+    let read = read_flags(source, flags)?
+    let tree = read_pattern(source, read)?
+    let (written, places) = written_pattern(source, read, tree)?
+    let matcher = regex.compile_pcre(written) catch {
+        regex.Refused { why, .. } => fail PatternRefused.Untranslated { source: source.clone(), why: "the engine refuses it: $why" },
+    }
+    JsPattern { source: source.clone(), flags: read, matcher, places, names: tree.names.clone() }
+}
+
+/// The same for a pattern that stands in the code: one that is refused is a bug and stops the
+/// program. The tests of the patterns say why it is refused.
+priv fn js_pattern(source: str, flags: str) -> JsPattern {
+    let read = try try_js_pattern(source, flags)
+    assert read.is_ok()
+    match read {
+        .Ok(p) => p,
+        .Err(_) => js_pattern(source, flags),
+    }
+}
+
+/// `text` as `p` has to read it.
+priv fn search_text(p: JsPattern, text: str) -> SearchText {
+    split_characters(text, p.flags.whole)
+}
+
+priv fn has_wide_characters(text: str) -> bool {
+    for i in 0..text.len() {
+        if text.byte(i) >= FOUR_BYTE_LEAD { return true }
+    }
+    false
+}
+
+priv fn split_characters(text: str, whole: bool) -> SearchText {
+    if whole || !has_wide_characters(text) { return SearchText { text: text.clone(), wide: [] } }
+    let out = SearchText { text: "", wide: [] }
+    let at: u64 = 0
+    while at < text.len() {
+        let (c, width) = char_at(text, at)
+        if c < SUPPLEMENTARY {
+            out.text.push_scalar(c)
+        } else {
+            out.wide.push(at)
+            out.text.push_scalar(first_code_unit(c) + HALF_SHIFT)
+            out.text.push_scalar(second_code_unit(c) + HALF_SHIFT)
+        }
+        at += width
+    }
+    out
+}
+
+/// Puts the characters of a rewritten text together again. Fails when half of one is left alone.
+priv fn joined_characters(source: str, text: str) -> str fails { PatternStopped } {
+    let out = ""
+    let half: u32 = 0
+    for c in text.chars() {
+        let unit: u32 = if c >= SUPPLEMENTARY { c - HALF_SHIFT } else { 0 }
+        let trails = unit >= LOW_SURROGATE_BASE
+        if (half != 0) != trails { fail PatternStopped.HalfCharacter { source: source.clone() } }
+        if trails {
+            out.push_scalar(SUPPLEMENTARY + ((half - HIGH_SURROGATE_BASE) << 10) + (unit - LOW_SURROGATE_BASE))
+            half = 0
+        } else if unit != 0 {
+            half = unit
+        } else {
+            out.push_scalar(c)
+        }
+    }
+    if half != 0 { fail PatternStopped.HalfCharacter { source: source.clone() } }
+    out
+}
+
+/// The byte of the original text that stands at `at` of the rewritten one, or nothing inside a character.
+priv fn original_place(s: SearchText, at: u64) -> Option<u64> {
+    let low: u64 = 0
+    let high = s.wide.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if s.wide[middle] + FOUR_BYTES * middle < at { low = middle + 1 } else { high = middle }
+    }
+    if low > 0 && at < s.wide[low - 1] + FOUR_BYTES * (low - 1) + 2 * FOUR_BYTES { return .None }
+    .Some(at - FOUR_BYTES * low)
+}
+
+/// The place in the rewritten text of the byte `at` of the original one.
+priv fn rewritten_place(s: SearchText, at: u64) -> u64 {
+    let before: u64 = 0
+    while before < s.wide.len() && s.wide[before] < at { before += 1 }
+    at + FOUR_BYTES * before
+}
+
+/// The next match at or after `from`, with places of the text that the engine reads.
+priv fn next_match(p: JsPattern, s: SearchText, from: u64, mut scratch: regex.PcreScratch) -> Option<JsMatch> fails { PatternStopped } {
+    let found = p.matcher.try_captures_at_scratch(s.text, from, mut scratch) catch {
+        regex.MatchLimitExceeded {} => fail PatternStopped.Budget { source: p.source.clone() },
+    }
+    let .Some(spans) = found else { return .None }
+    let out: Vec<Option<(u64, u64)>> = [engine_span(spans, 0)]
+    for place in p.places[1..] {
+        let span: Option<(u64, u64)> = if place.index == 0 { .None } else { engine_span(spans, place.index) }
+        let .Some(own) = span else {
+            out.push(.None)
+            continue
+        }
+        let current = place.turns.all { turn => match engine_span(spans, turn) { .Some(start) => own.0 >= start.0, .None => false } }
+        out.push(if current { .Some(own) } else { .None })
+    }
+    .Some(JsMatch { spans: out })
+}
+
+priv fn engine_span(spans: [Option<regex.Span>], index: u64) -> Option<(u64, u64)> {
+    match spans[index] {
+        .Some(span) => .Some((span.lo, span.hi)),
+        .None => .None,
+    }
+}
+
+/// `m` with places of the original text.
+priv fn original_match(p: JsPattern, s: SearchText, m: JsMatch) -> JsMatch fails { PatternStopped } {
+    if s.wide.is_empty() { return m.clone() }
+    let spans: Vec<Option<(u64, u64)>> = []
+    for span in m.spans {
+        let .Some(own) = span else {
+            spans.push(.None)
+            continue
+        }
+        let .Some(start) = original_place(s, own.0) else { fail PatternStopped.HalfCharacter { source: p.source.clone() } }
+        let .Some(end) = original_place(s, own.1) else { fail PatternStopped.HalfCharacter { source: p.source.clone() } }
+        spans.push(.Some((start, end)))
+    }
+    JsMatch { spans }
+}
+
+priv fn whole_span(m: JsMatch) -> (u64, u64) {
+    m.spans[0] ?? (0, 0)
+}
+
+/// All matches one after the other, with places of the text that the engine reads. After an empty
+/// match the search goes on one character further.
+priv fn search_all(p: JsPattern, s: SearchText) -> Vec<JsMatch> fails { PatternStopped } {
+    let scratch = p.matcher.scratch()
+    let out: Vec<JsMatch> = []
+    let from: u64 = 0
+    while from <= s.text.len() {
+        let .Some(m) = next_match(p, s, from, mut scratch)? else { break }
+        let (start, end) = whole_span(m)
+        from = if end > start { end } else { after_character(s.text, end) }
+        out.push(m)
+    }
+    out
+}
+
+/// The place after the character at `at`, or one past the end.
+priv fn after_character(text: str, at: u64) -> u64 {
+    if at >= text.len() { text.len() + 1 } else { at + char_at(text, at).1 }
+}
+
+/// `pattern.test(text)`, from the start of the text.
+priv fn js_test(p: JsPattern, text: str) -> bool fails { PatternStopped } {
+    let s = search_text(p, text)
+    p.matcher.try_is_match(s.text) catch {
+        regex.MatchLimitExceeded {} => fail PatternStopped.Budget { source: p.source.clone() },
+    }
+}
+
+/// `pattern.exec(text)` with `lastIndex` at the byte `from`, where a character starts: the first match
+/// that starts there or later, or with the flag `y` the one that starts there.
+priv fn js_match(p: JsPattern, text: str, from: u64) -> Option<JsMatch> fails { PatternStopped } {
+    if from > text.len() { return .None }
+    assert text.is_char_boundary(from)
+    let s = search_text(p, text)
+    let scratch = p.matcher.scratch()
+    let .Some(m) = next_match(p, s, rewritten_place(s, from), mut scratch)? else { return .None }
+    .Some(original_match(p, s, m)?)
+}
+
+/// `[...text.matchAll(pattern)]`, for a pattern with the flag `g`.
+priv fn js_matches(p: JsPattern, text: str) -> Vec<JsMatch> fails { PatternStopped } {
+    let s = search_text(p, text)
+    let out: Vec<JsMatch> = []
+    for m in search_all(p, s)? { out.push(original_match(p, s, m)?) }
+    out
+}
+
+/// The text of the group `index` in `m`, 0 for the whole match, or nothing when it took no part.
+priv fn group_text(m: JsMatch, text: str, index: u64) -> Option<str> {
+    let .Some(span) = m.spans[index] else { return .None }
+    .Some(text[span.0..span.1].clone())
+}
+
+/// The text of the group `name`.
+priv fn named_text(p: JsPattern, m: JsMatch, text: str, name: str) -> Option<str> {
+    for n in p.names {
+        if n.0 == name { return group_text(m, text, n.1) }
+    }
+    .None
+}
+
+/// `text.replace(pattern, template)`: every match with the flag `g`, else the first. `$$`, `$&`,
+/// `$1` and `$<name>` in `template` mean what they mean in JavaScript.
+priv fn js_replaced(p: JsPattern, text: str, template: str) -> str fails { PatternStopped } {
+    let s = search_text(p, text)
+    let with = split_characters(template, p.flags.whole).text
+    let out = ""
+    let at: u64 = 0
+    for m in replaced_matches(p, s)? {
+        let (start, end) = whole_span(m)
+        out.push(s.text[at..start])
+        push_template(mut out, p, m, s.text, with)
+        at = end
+    }
+    out.push(s.text[at..])
+    if p.flags.whole { out } else { joined_characters(p.source, out)? }
+}
+
+priv fn replaced_matches(p: JsPattern, s: SearchText) -> Vec<JsMatch> fails { PatternStopped } {
+    if p.flags.global { return search_all(p, s)? }
+    let scratch = p.matcher.scratch()
+    match next_match(p, s, 0, mut scratch)? {
+        .Some(m) => [m],
+        .None => [],
+    }
+}
+
+/// `text.replace(pattern, replacement)` with a function: `replacement` gets each match, with places
+/// of `text`.
+priv fn js_replaced_by(p: JsPattern, text: str, replacement: JsMatch -> str fails E) -> str fails { PatternStopped, E } {
+    let s = search_text(p, text)
+    let out = ""
+    let at: u64 = 0
+    for m in replaced_matches(p, s)? {
+        let own = original_match(p, s, m)?
+        let (start, end) = whole_span(own)
+        out.push(text[at..start])
+        out.push(replacement(own)?)
+        at = end
+    }
+    out.push(text[at..])
+    out
+}
+
+/// Appends `template` to `out` with what its signs stand for.
+priv fn push_template(mut out: str, p: JsPattern, m: JsMatch, text: str, template: str) {
+    let (start, end) = whole_span(m)
+    let i: u64 = 0
+    while i < template.len() {
+        let next: u8 = if i + 1 < template.len() { template.byte(i + 1) } else { 0 }
+        if template.byte(i) != '$' || next == 0 {
+            let after = i + char_at(template, i).1
+            out.push(template[i..after])
+            i = after
+            continue
+        }
+        i += 2
+        match next {
+            '$' => out.push("$$"),
+            '&' => out.push(text[start..end]),
+            '`' => out.push(text[..start]),
+            '\'' => out.push(text[end..]),
+            '<' => {
+                let close: Option<u64> = if p.names.is_empty() { .None } else { (try template.find_from(">", i)).ok() }
+                if close is .Some(stop) {
+                    out.push(named_text(p, m, text, template[i..stop]) ?? "")
+                    i = stop + 1
+                } else {
+                    out.push("$$<")
+                }
+            },
+            _ => {
+                let (group, digits) = template_group(template, i - 1, m.spans.len() - 1)
+                if group == 0 {
+                    out.push("$$")
+                    i -= 1
+                } else {
+                    out.push(group_text(m, text, group) ?? "")
+                    i += digits - 1
+                }
+            },
+        }
+    }
+}
+
+/// The group that the digits at `at` of a template name and how many of them do: two when there is
+/// such a group, else one. 0 for none.
+priv fn template_group(template: str, at: u64, groups: u64) -> (u64, u64) {
+    let value: u64 = 0
+    let best: (u64, u64) = (0, 0)
+    for i in 0..2 {
+        if at + i >= template.len() { break }
+        let c = template.byte(at + i)
+        if c < '0' || c > '9' { break }
+        value = value * 10 + (c - '0').to_u64()
+        if value > 0 && value <= groups { best = (value, i + 1) }
+    }
+    best
+}
+
+/// `text.split(pattern)`, with the groups of each match between the parts and nothing for a group
+/// that took no part.
+priv fn js_split(p: JsPattern, text: str) -> Vec<Option<str>> fails { PatternStopped } {
+    assert !p.flags.sticky
+    let s = search_text(p, text)
+    let scratch = p.matcher.scratch()
+    let out: Vec<Option<str>> = []
+    let size = s.text.len()
+    if size == 0 {
+        if next_match(p, s, 0, mut scratch)? is .None { out.push(.Some("")) }
+        return out
+    }
+    let part: u64 = 0
+    let from: u64 = 0
+    while from < size {
+        let .Some(m) = next_match(p, s, from, mut scratch)? else { break }
+        let (start, end) = whole_span(m)
+        if start >= size { break }
+        if end == part {
+            from = after_character(s.text, start)
+            continue
+        }
+        out.push(.Some(joined_part(p, s, (part, start))?))
+        for i in 1..m.spans.len() {
+            match m.spans[i] {
+                .Some(own) => out.push(.Some(joined_part(p, s, own)?)),
+                .None => out.push(.None),
+            }
+        }
+        part = end
+        from = end
+    }
+    out.push(.Some(joined_part(p, s, (part, size))?))
+    out
+}
+
+/// The part of the original text that stands at `span` of the rewritten one.
+priv fn joined_part(p: JsPattern, s: SearchText, span: (u64, u64)) -> str fails { PatternStopped } {
+    let text = s.text[span.0..span.1].clone()
+    if s.wide.is_empty() { text } else { joined_characters(p.source, text)? }
+}
