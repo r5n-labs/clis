@@ -4,7 +4,6 @@ namespace argus
 priv struct ProjectParts {
     files: Vec<SourceFile> = []
     kinds: Vec<SourceKind> = []
-    executable: Vec<bool> = []
     included: Vec<bool> = []
     modules: Vec<Option<u64>> = []
     sections: Map<str, Vec<ResourceSection>> = Map.new()
@@ -19,7 +18,7 @@ priv fn current_project(sources: [ProjectFile], selection: Selection, mut module
     for f in sources {
         if !any_glob_matches(selection.wanted, f.path) { continue }
         match try parse_source(f.path, f.version.source.clone()) {
-            .Ok(parsed) => add_parsed_source(mut parts, mut modules, selection, f.version.executable, move parsed),
+            .Ok(parsed) => add_parsed_source(mut parts, mut modules, selection, move parsed),
             .Err(e) => {
                 if e.tag != SYNTAX_ERROR_TAG { fail e }
                 parts.skipped.push(SkippedFile { path: f.path.clone(), reason: e.message.clone() })
@@ -37,7 +36,7 @@ priv fn baseline_project(sources: [ProjectFile], selection: Selection, current: 
         if !any_glob_matches(selection.wanted, f.path) { continue }
         if file_place(current.files, f.path) is .Some(known) {
             if current.files.files[known].source == f.version.source {
-                add_known_source(mut parts, selection, current, known, f.version.executable)
+                add_known_source(mut parts, selection, current, known)
                 continue
             }
         }
@@ -47,12 +46,12 @@ priv fn baseline_project(sources: [ProjectFile], selection: Selection, current: 
                 plain_source(f.path, f.version.source.clone())
             },
         }
-        add_parsed_source(mut parts, mut modules, selection, f.version.executable, move parsed)
+        add_parsed_source(mut parts, mut modules, selection, move parsed)
     }
     built_project(move parts, modules)?
 }
 
-priv fn add_parsed_source(mut parts: ProjectParts, mut modules: Vec<TsModule>, selection: Selection, executable: bool, move parsed: ParsedSource) {
+priv fn add_parsed_source(mut parts: ProjectParts, mut modules: Vec<TsModule>, selection: Selection, move parsed: ParsedSource) {
     let ParsedSource { kind, file, symbols } = move parsed
     let module: Option<u64> = match move symbols {
         .Module(m) => {
@@ -65,20 +64,19 @@ priv fn add_parsed_source(mut parts: ProjectParts, mut modules: Vec<TsModule>, s
         },
         .Bare => .None,
     }
-    add_source(mut parts, selection, executable, kind, module, move file)
+    add_source(mut parts, selection, kind, module, move file)
 }
 
 /// Adds the file at the place `known` of `current`, which another version holds too.
-priv fn add_known_source(mut parts: ProjectParts, selection: Selection, current: Project, known: u64, executable: bool) {
+priv fn add_known_source(mut parts: ProjectParts, selection: Selection, current: Project, known: u64) {
     let file = current.files.files[known].clone()
     if current.kinds[known] == .Resource { parts.sections.insert(file.path.clone(), current.indexes.resources.sections[known].clone()) }
-    add_source(mut parts, selection, executable, current.kinds[known], current.modules[known], move file)
+    add_source(mut parts, selection, current.kinds[known], current.modules[known], move file)
 }
 
-priv fn add_source(mut parts: ProjectParts, selection: Selection, executable: bool, kind: SourceKind, module: Option<u64>, move file: SourceFile) {
+priv fn add_source(mut parts: ProjectParts, selection: Selection, kind: SourceKind, module: Option<u64>, move file: SourceFile) {
     parts.included.push(any_glob_matches(selection.include, file.path))
     parts.kinds.push(kind)
-    parts.executable.push(executable)
     parts.modules.push(module)
     parts.files.push(move file)
 }
@@ -86,7 +84,7 @@ priv fn add_source(mut parts: ProjectParts, selection: Selection, executable: bo
 /// The project of `parts` with its indexes, `build` in ProjectAssembler.ts. Two targets with one id
 /// could not be told apart in the cache, so they are refused.
 priv fn built_project(move parts: ProjectParts, modules: [TsModule]) -> Project fails { clikit.Fault } {
-    let ProjectParts { files, kinds, executable, included, modules: places, sections, notes, skipped } = move parts
+    let ProjectParts { files, kinds, included, modules: places, sections, notes, skipped } = move parts
     let ids: Set<str> = Set.new()
     for file in 0..files.len() {
         if !included[file] { continue }
@@ -104,7 +102,6 @@ priv fn built_project(move parts: ProjectParts, modules: [TsModule]) -> Project 
         indexes: ProjectIndexes { typescript: typescript_project(modules, held, sources), resources },
         files: sources,
         kinds,
-        executable,
         included,
         modules: places,
         notes,

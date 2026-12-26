@@ -71,3 +71,43 @@ test "scan: a file with a NUL is refused, named by a question or included" {
         close_recording(r)?
     }
 }
+
+/// A parser that never gives a tree.
+priv layer TreelessParser: NativeTrees needs { NativeTrees } {
+    fn open(_language: u32, _source: str) -> u64 { 0 }
+    ..
+}
+
+test "scan: a parser that fails for another reason than the syntax ends the scan" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-scan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let files: Vec<(str, str)> = [("a.ts", "export const a = 1;\n")]
+            let config = put_versions(home, "\"include\":[\"*.ts\"]", files, files)?
+            let loaded = load_config(.Some(config))?
+            provide { TreelessParser } {
+                let failure = refused(try scan_project(loaded, .None))
+                assert failure.tag == EXIT_TAG && failure.message == "Cannot parse a.ts"
+            }
+        }
+    }
+}
+
+test "scan: a file that git was told to forget is a deleted one, though it is still there" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-scan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("scan-forgotten")?
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let files: Vec<(str, str)> = [("kept.ts", "export const kept = other;\n"), (".gitignore", "kept.ts\n")]
+            let cases: Vec<ContextCase> = [ContextCase { title: "forgotten", config: put_versions(std.path.join(home, "project"), "\"include\":[\"*.ts\"]", files, files)?, base: .Some("HEAD"), bytes: SAMPLE_REQUEST_BYTES }]
+            let _ = git_in(std.path.join(home, "project"), ["rm", "--quiet", "--cached", "kept.ts"])?
+            let said = case_sections(cases, home) { c => try scan_lines(c) }
+            assert_same("cases", answer(mut r, "cases", home, "scans", [input_file(home, cases_json(cases))?])?, said)
+        }
+        close_recording(r)?
+    }
+}

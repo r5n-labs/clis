@@ -10,10 +10,12 @@ priv fn assert_contexts(mut r: Recording, title: str, home: str, cases: [Context
     let said = provide { Child.Fixed(vars.clone()) } { case_sections(cases, home) { c => try context_lines(c) } }
     let expected = answer(mut r, title, home, "contexts", [input_file(home, cases_json(cases))?])?
     if is_live(r) && said != expected {
-        for c in cases {
-            let whole: Vec<ContextCase> = [ContextCase { title: c.title.clone(), config: c.config.clone(), base: c.base.clone(), bytes: c.bytes, detail: .Contexts, every: c.every }]
-            let mine = provide { Child.Fixed(vars.clone()) } { case_sections(whole, home) { one => try context_lines(one) } }
-            assert_same("$title: ${c.title}", reference_text(r, home, "contexts", [input_file(home, cases_json(whole))?])?, mine)
+        provide { Child.Fixed(vars) } {
+            for c in cases {
+                let whole: Vec<ContextCase> = [ContextCase { title: c.title.clone(), config: c.config.clone(), base: c.base.clone(), bytes: c.bytes, detail: .Contexts, every: c.every }]
+                let mine = case_sections(whole, home) { one => try context_lines(one) }
+                assert_same("$title: ${c.title}", reference_text(r, home, "contexts", [input_file(home, cases_json(whole))?])?, mine)
+            }
         }
     }
     assert_same(title, expected, said)

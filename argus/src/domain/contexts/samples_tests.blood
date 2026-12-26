@@ -167,7 +167,7 @@ priv fn project_lines(p: Project) -> Vec<str> {
     let out: Vec<str> = []
     for i in 0..p.files.files.len() {
         let file = p.files.files[i]
-        out.push(query_texts([file.path.clone(), file.adapter_id.clone(), file.language.clone(), if p.executable[i] { EXECUTABLE_FILE } else { REGULAR_FILE }]))
+        out.push(query_texts([file.path.clone(), file.adapter_id.clone(), file.language.clone()]))
     }
     out
 }

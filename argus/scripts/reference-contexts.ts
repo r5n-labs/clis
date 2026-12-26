@@ -32,10 +32,8 @@ async function sections(run: (entry: Case) => Promise<string[]>): Promise<string
   return plain(out.join("\n"));
 }
 
-function files(project: { files: Map<string, Entry>; fileModes: Map<string, string> }): string[] {
-  return [...project.files].map(([path, file]) =>
-    JSON.stringify([path, file.adapterId, file.language, project.fileModes.get(path)]),
-  );
+function files(project: { files: Map<string, Entry> }): string[] {
+  return [...project.files].map(([path, file]) => JSON.stringify([path, file.adapterId, file.language]));
 }
 
 export const contextQueries: Record<string, Query> = {

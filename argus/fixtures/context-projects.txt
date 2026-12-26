@@ -207,6 +207,66 @@ export function helper(value: number, name: string): number {
 }
 export class Other { static name = "other"; }
 
+=== classes around the allowance of an overview
+{"include":["**/*.ts"]}
+--- edge.ts
+class Edge {
+  small(): string { return "⟨x×1803⟩"; }
+  large(): string { return "⟨l×3000⟩"; }
+}
+
+--- exact.ts
+class Fits {
+  one(): string { return "⟨x×2315⟩"; }
+  two(): string { return ""; }
+}
+class Over {
+  one(): string { return "⟨x×2316⟩"; }
+  two(): string { return ""; }
+}
+class Quoted {
+  one(): string { return "⟨x×2298⟩"; }
+  two(): string { return "\"\"\"\"\"\"\"\"\"\""; }
+}
+
+--- nested.ts
+/** ⟨n×1300⟩ */
+class Outer {
+  static Documented = class {
+    first(): string { return "⟨a×2000⟩"; }
+    second(): number { return 1; }
+  };
+}
+class Bare {
+  static Undocumented = class {
+    first(): string { return "⟨a×2400⟩"; }
+    second(): number { return 1; }
+  };
+}
+
+--- vast.ts
+class Vast {
+  first(): string { return "⟨v×66000⟩"; }
+  second(): string { return "⟨w×40000⟩"; }
+  third(): string { return "⟨y×30000⟩"; }
+}
+
+--- widths.ts
+class Widths {
+  bytes(): string { return "żółwżółwżółwżółwżółwżółwżółwżółw"; }
+  units(): string { return "plain text that has more letters"+""; }
+  even(): number { return 11; }
+  long(): string { return "⟨b×2300⟩"; }
+}
+class Several {
+  same0(): string { return "⟨a×700⟩"; }
+  same1(): string { return "⟨b×700⟩"; }
+  same2(): string { return "⟨c×700⟩"; }
+  same3(): string { return "⟨d×700⟩"; }
+  same4(): string { return "⟨e×700⟩"; }
+}
+class After { outside(): number { return 1; } }
+
 === files that questions name
 {"include": ["src/**"], "questions": {"methods": [{"id": "whole", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "file", "contextFiles": ["src/a.ts", "docs/*.md"]}, {"id": "several", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "references", "contextFiles": ["docs/*.md", "src/b.ts", "docs/guide.md"]}, {"id": "own", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class", "contextFiles": ["src/a.ts"]}, {"id": "plain", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class"}, {"id": "missing", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "target", "contextFiles": ["docs/*.md", "none/**", "never"]}, {"id": "typed", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class", "contextFiles": ["types/*.ts"]}], "files": [{"id": "around", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "file", "contextFiles": ["**/*.ts"]}]}}
 --- src/a.ts
@@ -353,8 +413,15 @@ none = ExtResource("2")
 
 --- base.tres
 [gd_resource type="Resource" format=3]
+[ext_resource type="Resource" path="res://deep/last.tres" id="1"]
 [resource]
 name = "base"
+next = ExtResource("1")
+
+--- deep/last.tres
+[gd_resource type="Resource" format=3]
+[resource]
+name = "last"
 
 <<< ui.pl.po
 msgid "a"
