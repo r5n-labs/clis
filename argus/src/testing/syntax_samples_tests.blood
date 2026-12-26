@@ -1,0 +1,110 @@
+namespace argus
+
+/// A source for the syntax tests.
+priv struct Sample {
+    language: SyntaxLanguage
+    path: str
+    text: str
+}
+
+priv fn ts(path: str, text: str) -> Sample {
+    Sample { language: .TypeScript, path: path.clone(), text: text.clone() }
+}
+
+priv fn tsx(path: str, text: str) -> Sample {
+    Sample { language: .Tsx, path: path.clone(), text: text.clone() }
+}
+
+priv fn gd(path: str, text: str) -> Sample {
+    Sample { language: .GDScript, path: path.clone(), text: text.clone() }
+}
+
+priv fn tres(path: str, text: str) -> Sample {
+    Sample { language: .GodotResource, path: path.clone(), text: text.clone() }
+}
+
+/// `samples` as the queries of `scripts/reference-syntax.ts` take them.
+priv fn samples_json(samples: [Sample]) -> str {
+    let items: Vec<str> = []
+    for s in samples { items.push("[${js_string(language_label(s.language))},${js_string(s.path)},${js_string(s.text)}]") }
+    "[${std.text.join(items, ",")}]"
+}
+
+/// The text of `n` marks as `flags` in `scripts/reference-syntax.ts` writes them.
+priv fn flag_marks(t: SyntaxTree, n: SyntaxNode) -> str {
+    let out = ""
+    if node_is_named(t, n) { out.push("n") }
+    if node_is_missing(t, n) { out.push("m") }
+    if node_has_error(t, n) { out.push("h") }
+    if node_is_error(t, n) { out.push("e") }
+    if node_is_extra(t, n) { out.push("x") }
+    or_dash(out)
+}
+
+priv fn or_dash(text: str) -> str {
+    if text.is_empty() { "-" } else { text.clone() }
+}
+
+/// The places among `children` of `chosen`, some of them in the same order.
+priv fn places_of(children: [SyntaxNode], chosen: [SyntaxNode]) -> str {
+    let out: Vec<str> = []
+    for i in 0..children.len() {
+        if out.len() < chosen.len() && children[i] == chosen[out.len()] { out.push("$i") }
+    }
+    if out.len() == chosen.len() { std.text.join(out, ",") } else { "?" }
+}
+
+/// The place of `n` among `children`, or its offsets when it is none of them.
+priv fn field_place(t: SyntaxTree, children: [SyntaxNode], n: SyntaxNode) -> str {
+    for i in 0..children.len() {
+        if children[i] == n { return "$i" }
+    }
+    "@${node_utf16_start(t, n)}-${node_utf16_end(t, n)}"
+}
+
+/// One line for each node of `t`, `describe` in `scripts/reference-syntax.ts`: what the public
+/// navigation says of it, with offsets and columns in UTF-16 code units.
+priv fn tree_lines(t: SyntaxTree, fields: [str]) -> Vec<str> {
+    let lines: Vec<str> = []
+    let numbers: Map<SyntaxNode, u64> = Map.new()
+    let waiting: Vec<SyntaxNode> = [tree_root(t)]
+    while waiting.len() > 0 {
+        let n = waiting.pop() ?? tree_root(t)
+        let index = lines.len()
+        numbers.insert(n, index)
+        let children = child_nodes(t, n)
+        let held: Vec<str> = []
+        if !children.is_empty() {
+            for i in 0..fields.len() {
+                if child_in_field(t, n, i.to_u32() + 1) is .Some(child) { held.push("${fields[i]}=${field_place(t, children, child)}") }
+            }
+        }
+        let parent: str = match node_parent(t, n) {
+            .Some(p) => "${numbers.lookup(p) ?? 0}",
+            .None => "-1",
+        }
+        let place = "${node_start_row(t, n)}:${node_utf16_start_column(t, n)}-${node_end_row(t, n)}:${node_utf16_end_column(t, n)}"
+        let kind = js_string(node_kind(t, n).to_owned())
+        let field = or_dash(node_field(t, n).to_owned())
+        lines.push("$index $kind ${flag_marks(t, n)} ${node_utf16_start(t, n)}-${node_utf16_end(t, n)} $place $parent $field ${or_dash(places_of(children, named_child_nodes(t, n)))} ${or_dash(std.text.join(held, ","))}")
+        for i in 0..children.len() { waiting.push(children[children.len() - 1 - i]) }
+    }
+    lines
+}
+
+/// The tree of `s`, errors included.
+priv fn sample_tree(s: Sample) -> SyntaxTree needs { NativeTrees } fails { Invalid } {
+    syntax_tree(s.language, s.text.clone())?
+}
+
+/// The names of the fields of the grammar of `t` in the order of their numbers.
+priv fn field_names(t: SyntaxTree) -> Vec<str> {
+    let names: Vec<str> = []
+    for i in 1..t.fields.ends.len() - 1 { names.push(native_name(t.fields, i.to_u16()).to_owned()) }
+    names
+}
+
+/// `lines` counted and hashed, `digest` in `scripts/reference-syntax.ts`.
+priv fn lines_digest(lines: Vec<str>) -> str {
+    "${lines.len()} ${checksum(std.bytes.of_str(std.text.join(lines, "\n")))}"
+}

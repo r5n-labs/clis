@@ -1,0 +1,56 @@
+namespace argus
+
+priv const FIRST_FINAL_STATUS: u64 = 200
+priv const HTTP_PREFIX: str = "HTTP/"
+
+/// The status line and the headers of an answer. Its body starts at the byte `body_at` of what
+/// curl wrote.
+priv struct HttpHead {
+    status: u64
+    retry_after: Option<str> = .None
+    body_at: u64
+}
+
+/// The head of the answer that `bytes` starts with, once all of it has arrived. Answers that only
+/// announce another one, such as `103 Early Hints`, are passed over.
+priv fn http_head(bytes: [u8]) -> Option<HttpHead> {
+    loop (from: u64 = 0) {
+        let end = head_end(bytes, from)
+        let .Some(body_at) = end else { break .None }
+        let lines = std.text.from_utf8_lossy(bytes[from..body_at]).split("\n")
+        let status = status_of(lines[0])
+        if status == 0 { break .None }
+        if status < FIRST_FINAL_STATUS { continue(body_at) }
+        break .Some(HttpHead { status, retry_after: header_value(lines, "retry-after"), body_at })
+    }
+}
+
+/// Where the empty line after the head that starts at `from` ends.
+priv fn head_end(bytes: [u8], from: u64) -> Option<u64> {
+    let line = from
+    for i in from..bytes.len {
+        if bytes[i] != '\n' { continue }
+        if i == line || (i == line + 1 && bytes[line] == '\r') { return .Some(i + 1) }
+        line = i + 1
+    }
+    .None
+}
+
+/// The status in `HTTP/1.1 200 OK`, 0 when `line` is no status line.
+priv fn status_of(line: str) -> u64 {
+    if !line.starts_with(HTTP_PREFIX) { return 0 }
+    let words = line.trim().split(" ")
+    if words.len() < 2 { return 0 }
+    std.num.parse_u64(words[1]) ?? 0
+}
+
+/// The value of the header `name`, which is in lower case. Values of a repeated header are joined
+/// as `Headers.get` joins them.
+priv fn header_value(lines: [str], name: str) -> Option<str> {
+    let found: Vec<str> = []
+    for line in lines {
+        let colon = line.find(":") ?? 0
+        if colon == name.len() && std.text.ascii_lower_str(line[..colon].clone()) == name { found.push(line[colon + 1..].trim().clone()) }
+    }
+    if found.is_empty() { .None } else { .Some(joined(found, ", ")) }
+}

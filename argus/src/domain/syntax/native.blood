@@ -1,0 +1,132 @@
+namespace argus
+
+/// tree-sitter and the four grammars, compiled in from native/.
+pub extern service TreeSitter {
+    fn open(language: u32, source: [u8]) -> u64 = "argus_syntax_open";
+    fn count(handle: u64) -> u32 = "argus_syntax_count";
+    fn nodes(handle: u64, mut rows: [NodeRow]) -> u32 = "argus_syntax_nodes";
+    fn close(handle: u64) -> () = "argus_syntax_close";
+    fn names(language: u32, fields: u32, mut text: [u8], mut ends: [u32]) -> u32 = "argus_syntax_names";
+}
+
+/// The calls that make a syntax tree, as native/syntax.c says what each takes and returns. Only
+/// `parse_syntax` uses them; what it returns needs no service.
+pub service NativeTrees default NativeTrees.Live {
+    fn open(language: u32, source: str) -> u64;
+    fn count(handle: u64) -> u32;
+    fn nodes(handle: u64, mut rows: [NodeRow]) -> u32;
+    fn close(handle: u64) -> ();
+    fn names(language: u32, fields: bool, mut text: [u8], mut ends: [u32]) -> u32;
+}
+
+pub layer NativeTrees.Live: NativeTrees needs { TreeSitter } {
+    fn open(language: u32, source: str) -> u64 { TreeSitter.open(language, std.bytes.of_str(source)) }
+    fn count(handle: u64) -> u32 { TreeSitter.count(handle) }
+    fn nodes(handle: u64, mut rows: [NodeRow]) -> u32 { TreeSitter.nodes(handle, mut rows) }
+    fn close(handle: u64) -> () { TreeSitter.close(handle) }
+    fn names(language: u32, fields: bool, mut text: [u8], mut ends: [u32]) -> u32 {
+        TreeSitter.names(language, if fields { 1 } else { 0 }, mut text, mut ends)
+    }
+}
+
+/// One node of a tree: `NodeRow` in native/syntax.c. Nodes are named by their place in the table;
+/// `parent` and `previous` are `NO_NODE` when there is none, `end_index` is the place after the last
+/// node inside this one, and `lent_low` and `lent_high` are for `lends_field`.
+@repr(C)
+@derive(Copy, Eq)
+pub struct NodeRow {
+    kind: u16 = 0
+    field: u16 = 0
+    flags: u32 = 0
+    parent: u32 = 0
+    previous: u32 = 0
+    end_index: u32 = 0
+    start_byte: u32 = 0
+    end_byte: u32 = 0
+    start_row: u32 = 0
+    start_column: u32 = 0
+    end_row: u32 = 0
+    end_column: u32 = 0
+    lent_low: u32 = 0
+    lent_high: u32 = 0
+}
+
+/// Whether the parent of the node `r` finds its field number `field` also inside that node.
+priv fn lends_field(r: NodeRow, field: u32) -> bool {
+    let bits = if field < 32 { r.lent_low >> field } else { r.lent_high >> (field - 32) }
+    bits & 1 == 1
+}
+
+priv const NO_NODE: u32 = 4294967295
+priv const NAMED: u32 = 1
+priv const MISSING: u32 = 2
+priv const HAS_ERROR: u32 = 4
+priv const IS_ERROR: u32 = 8
+priv const EXTRA: u32 = 16
+
+priv const UNKNOWN_LANGUAGE: u64 = 1
+priv const SOURCE_TOO_LONG: u64 = 2
+priv const LOWEST_HANDLE: u64 = 4096
+
+priv const NAMES_LENGTH: u64 = 16384
+priv const NAMES_CAPACITY: u64 = 1024
+
+/// A tree that tree-sitter holds. The compiler refuses code that drops one without
+/// `close_native`, or that uses one afterwards; only `native_rows` makes one.
+priv linear struct NativeTree {
+    handle: u64
+}
+
+priv fn open_native(language: u32, source: str) -> NativeTree needs { NativeTrees } fails { Invalid } {
+    let handle = NativeTrees.open(language, source)
+    if handle >= LOWEST_HANDLE { return NativeTree { handle } }
+    fail match handle {
+        UNKNOWN_LANGUAGE => invalid("There is no grammar number $language"),
+        SOURCE_TOO_LONG => invalid("The source is longer than tree-sitter can address"),
+        _ => invalid("tree-sitter gave no tree"),
+    }
+}
+
+priv fn close_native(move tree: NativeTree) needs { NativeTrees } {
+    let NativeTree { handle } = move tree
+    NativeTrees.close(handle)
+}
+
+/// Every node of the tree of `source` in document order, a parent before its children. The native
+/// tree is closed when this returns, whatever happened.
+priv fn native_rows(language: u32, source: str) -> Vec<NodeRow> needs { NativeTrees } fails { Invalid } {
+    let tree = open_native(language, source)?
+    let count = NativeTrees.count(tree.handle).to_u64()
+    let rows: Vec<NodeRow> = Vec.filled(count, NodeRow {})
+    let filled: u64 = if count == 0 { 0 } else { NativeTrees.nodes(tree.handle, mut rows).to_u64() }
+    close_native(move tree)
+    if filled == 0 || filled != count { fail invalid("The syntax tree could not be read whole: $filled of $count nodes") }
+    rows
+}
+
+/// The names of the node kinds of a grammar, or of its fields, by number. The last name stands for
+/// every number that the grammar does not have.
+priv struct NativeNames {
+    text: str
+    ends: Vec<u32>
+}
+
+priv fn native_names(language: u32, fields: bool, other: str) -> NativeNames needs { NativeTrees } fails { Invalid } {
+    let bytes: Vec<u8> = Vec.filled(NAMES_LENGTH, 0)
+    let ends: Vec<u32> = Vec.filled(NAMES_CAPACITY, 0)
+    let count = NativeTrees.names(language, fields, mut bytes, mut ends).to_u64()
+    if count == 0 { fail invalid("The names of grammar number $language could not be read") }
+    ends.truncate(count)
+    bytes.truncate(ends[count - 1].to_u64())
+    let text = std.text.from_utf8(bytes) catch { _ => fail invalid("A name of grammar number $language is not UTF-8") }
+    text.push(other)
+    ends.push(text.len().to_u32())
+    NativeNames { text, ends }
+}
+
+/// The name of kind or field number `id`.
+priv fn native_name(names: NativeNames, id: u16) -> view str from { names } {
+    let at = std.num.min(id.to_u64(), names.ends.len() - 1)
+    let start: u64 = if at == 0 { 0 } else { names.ends[at - 1].to_u64() }
+    names.text[start..names.ends[at].to_u64()]
+}

@@ -1,0 +1,148 @@
+namespace argus
+
+priv const PLAN_ROOT: str = "/work/sample project"
+priv const REPORT_TIME: str = "2026-01-02T03:04:05.678Z"
+
+/// A text that JSON, HTML and Markdown each read as something else than text.
+priv fn hostile_text() -> str {
+    "</script><!-- <script> --> ```` \"quoted\" \\ back\tslash\u{1}\u{2028}\u{2029} żółć 🦊 & </style>\n"
+}
+
+priv fn sample_question(id: str, flag: [str]) -> Question {
+    Question {
+        id: id.clone(), instructions: "Does it keep its promise?", criteria: [("problem", "It does not"), ("okay", "It does"), ("insufficient_context", "Cannot tell")],
+        flag: texts_of(flag), include: ["**"], min_confidence: 0.6,
+    }
+}
+
+priv fn sample_target(path: str, name: str, group: str, line: u64) -> SourceTarget {
+    SourceTarget { id: "$group:$path:$name", group: group.clone(), path: path.clone(), owner: "Sample", name: name.clone(), line, end_line: line + 3, source: "func $name()" }
+}
+
+priv fn sample_answer(choice: str, confidence: f64, probabilities: [(str, f64)]) -> Evaluation {
+    let given: Vec<(str, f64)> = []
+    for pair in probabilities { given.push((pair.0.clone(), pair.1)) }
+    Evaluation { answer: Answer { choice: choice.clone(), confidence, probabilities: given }, ..sample_evaluation(HASH_A, HASH_B) }
+}
+
+/// An answer to a question whose choices are members of JavaScript objects, or array indexes.
+priv fn member_answer(choice: str) -> Evaluation {
+    let probabilities: Vec<(str, f64)> = []
+    for name in ["1", "2", "constructor", "toString", "__proto__"] { probabilities.push((name.clone(), if name == choice { 0.6 } else { 0.1 })) }
+    sample_answer(choice, 0.7, probabilities)
+}
+
+priv fn sample_contexts() -> Vec<ReviewContext> {
+    let shared = RelatedSource { path: "src/shared.ts", source: "export const shared = 1;\n" }
+    [
+        ReviewContext {
+            language: "TypeScript", path: "src/a.ts", source: "export function a() {}\n", related: [shared.clone(), RelatedSource { path: "src/z.ts", source: hostile_text() }],
+            unresolved: .Some([Unresolved { path: "src/a.ts", expressions: ["dynamic.call()", "receiver?.value"] }, Unresolved { path: "src/shared.ts", expressions: [] }, Unresolved { path: "src/z.ts", expressions: ["eval(\"x\")"] }]),
+            reference_scope: .Some("direct references"), notes: .Some(["Supporting evidence omitted.", "Zażółć 🦊"]),
+        },
+        ReviewContext { language: "TypeScript", path: "src/b.ts", source: hostile_text(), related: [shared.clone(), RelatedSource { path: "src/copy.ts", source: shared.source.clone() }, RelatedSource { path: "src/shared.ts", source: "" }], notes: .Some([]) },
+        ReviewContext { language: "GDScript", path: "game/player.gd", source: "" },
+        ReviewContext { language: "GDScript", path: "game/player.gd", source: "", related: [shared.clone(), shared.clone()], unresolved: .Some([]) },
+        ReviewContext { language: "Plain", path: "unused.txt", source: "no item asks about this" },
+    ]
+}
+
+/// A plan whose items take every way through the rules of a report: each kind of answer and queue,
+/// waiting and blocked items, contexts and questions that several items share, two places with equal
+/// contexts, and choices that JavaScript objects have as members of their own.
+priv fn varied_plan() -> ReviewPlan {
+    let flagged = sample_question("contract", ["problem"])
+    let doubtful = Question { min_concern_probability: .Some(0.5), criteria: [("problem", "A"), ("worse", "B"), ("okay", "C")], ..sample_question("doubt", ["problem", "worse"]) }
+    let queued = Question { review_queues: .Some([("okay", "context"), ("problem", "documentation")]), ..sample_question("contract", ["problem"]) }
+    let named = Question {
+        criteria: [("1", "One"), ("2", "Two"), ("constructor", "C"), ("toString", "T"), ("__proto__", "P")], review_queues: .Some([("2", "findings"), ("toString", "context")]),
+        ..sample_question("members", ["constructor", "2"])
+    }
+    let plan = ReviewPlan { root: PLAN_ROOT, model: "jev-1.13.0", contexts: sample_contexts(), file_count: 12, target_count: 5 }
+    plan.contexts.push(plan.contexts[0].clone())
+    plan.skipped = [SkippedFile { path: "src/Żaba.ts", reason: "Unexpected token at 3:4" }, SkippedFile { path: "src/b.ts", reason: "Missing )" }, SkippedFile { path: "src/B.ts", reason: hostile_text() }, SkippedFile { path: "a/last.gd", reason: "x" }]
+    plan.targets = [sample_target("src/a.ts", "first", "methods", 3), sample_target("src/b.ts", "żółć", "classes", 1), sample_target("game/player.gd", "_ready", "tests", 40), sample_target("src/b.ts", "File", "files", 1), sample_target("locale/pl.po", "Hello \"you\"", "translations", 9)]
+    let wins = sample_answer("problem", 0.9, [("problem", 0.9), ("okay", 0.1), ("insufficient_context", 0.0)])
+    let items: Vec<(u64, u64, Question, Option<Evaluation>)> = [
+        (0, 0, flagged.clone(), .Some(wins.clone())),
+        (0, 0, flagged.clone(), .Some(sample_answer("okay", 0.7, [("problem", 0.3), ("okay", 0.7), ("insufficient_context", 0.0)]))),
+        (1, 1, flagged.clone(), .Some(sample_answer("problem", 0.5, [("problem", 0.5), ("okay", 0.4), ("insufficient_context", 0.1)]))),
+        (1, 1, flagged.clone(), .Some(sample_answer("insufficient_context", 0.8, [("problem", 0.1), ("okay", 0.1), ("insufficient_context", 0.8)]))),
+        (1, 0, doubtful.clone(), .Some(sample_answer("okay", 0.4, [("problem", 0.3), ("worse", 0.3), ("okay", 0.4)]))),
+        (3, 1, doubtful.clone(), .Some(sample_answer("okay", 0.6, [("problem", 0.1), ("worse", 0.3), ("okay", 0.6)]))),
+        (2, 2, queued.clone(), .Some(wins.clone())),
+        (2, 2, queued.clone(), .Some(sample_answer("okay", 0.95, [("problem", 0.05), ("okay", 0.95), ("insufficient_context", 0.0)]))),
+        (2, 3, queued.clone(), .Some(sample_answer("insufficient_context", 1.0, [("problem", 0.0), ("okay", 0.0), ("insufficient_context", 1.0)]))),
+        (4, 3, named.clone(), .Some(member_answer("constructor"))),
+        (4, 3, named.clone(), .Some(member_answer("toString"))),
+        (4, 2, named.clone(), .Some(member_answer("__proto__"))),
+        (4, 2, named, .Some(member_answer("1"))),
+        (0, 5, doubtful, .None),
+        (3, 1, flagged.clone(), .None),
+        (3, 2, queued, .None),
+        (4, 0, flagged, .None),
+    ]
+    for i in 0..items.len() {
+        let (target, context, question, evaluation) = items[i].clone()
+        plan.items.push(ReviewItem { target, context, instructions: "${question.instructions} (${plan.targets[target].name})", question, input_hash: checksum("input $i"), question_hash: checksum("question $i"), evaluation, expanded: i % 3 == 0 })
+    }
+    let last = plan.items.len()
+    plan.items[last - 4].initial_evaluation = .Some(sample_answer("insufficient_context", 0.9, [("problem", 0.1), ("okay", 0.0), ("insufficient_context", 0.9)]))
+    plan.items[last - 3].initial_evaluation = .Some(wins.clone())
+    plan.items[last - 2].blocked = .Some("The request would exceed 120000 bytes")
+    plan.items[0].initial_evaluation = .Some(wins)
+    plan.items[0].context_note = .Some("Expanded once")
+    plan
+}
+
+/// `plan` as the queries of scripts/reference-reports.ts read it. An item names its context by its
+/// place, so items that share one share it in TypeScript too.
+priv fn plan_text(plan: ReviewPlan) -> str {
+    let contexts: Vec<std.json.Value> = []
+    for c in plan.contexts { contexts.push(report_context_json(c)) }
+    let items: Vec<std.json.Value> = []
+    for item in plan.items {
+        let t = plan.targets[item.target]
+        let target = moved_object([("path", clikit.str_json(t.path)), ("line", count_json(t.line)), ("owner", clikit.str_json(t.owner)), ("name", clikit.str_json(t.name)), ("group", clikit.str_json(t.group))])
+        let o: Vec<(str, std.json.Value)> = [("target", target), ("question", question_json(item.question)), ("instructions", clikit.str_json(item.instructions)), ("context", count_json(item.context)), ("inputHash", clikit.str_json(item.input_hash)), ("questionHash", clikit.str_json(item.question_hash))]
+        if item.evaluation is .Some(e) { o.push(("evaluation", evaluation_json(e))) }
+        if item.initial_evaluation is .Some(e) { o.push(("initialEvaluation", evaluation_json(e))) }
+        if item.blocked is .Some(reason) { o.push(("blocked", clikit.str_json(reason))) }
+        if item.expanded { o.push(("expanded", .Bool { value: true })) }
+        if item.context_note is .Some(note) { o.push(("contextNote", clikit.str_json(note))) }
+        items.push(moved_object(o))
+    }
+    compact_json(moved_object([
+        ("root", clikit.str_json(plan.root)), ("model", clikit.str_json(plan.model)), ("skipped", skipped_json(plan.skipped)), ("contexts", moved_list(contexts)), ("items", moved_list(items)),
+        ("files", count_json(plan.file_count)), ("targets", count_json(plan.target_count)),
+    ]))
+}
+
+/// The whole document of `r`, as `JSON.stringify` writes it.
+priv fn report_text(r: Report) -> str {
+    let out = ""
+    emit_report(r, .Whole, { i => report_context_json(r.contexts[i].1) }) { piece => out.push(piece) }
+    out
+}
+
+priv fn sample_verification(review_id: str, verdict: str) -> Verification {
+    Verification {
+        result: ReviewVerdict { review_id: review_id.clone(), verdict: verdict.clone(), rationale: "Read src/a.ts", evidence: [Evidence { path: "src/a.ts", sha256: HASH_C }] },
+        reviewer: Reviewer { model: "reviewer", prompt_version: "v1" }, verified_at: REPORT_TIME,
+    }
+}
+
+/// The report on `varied_plan()` with a verdict of each kind on its first results.
+priv fn varied_report() -> Report {
+    let r = report_data(varied_plan(), 7, REPORT_TIME)
+    for i in 0..VERDICTS.len() { r.results[i].verification = .Some(sample_verification(r.results[i].review_id, VERDICTS[i])) }
+    r.verification_summary = count_verdicts(r)
+    r
+}
+
+/// The verdicts of `varied_report()` for the TypeScript side, by the place of their result.
+priv fn verdicts_text(r: Report) -> str {
+    let out: Vec<std.json.Value> = []
+    for item in r.results { out.push(if item.verification is .Some(v) { verification_json(v) } else { .Null }) }
+    compact_json(moved_list(out))
+}

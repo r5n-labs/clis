@@ -1,0 +1,172 @@
+namespace argus
+
+/// What a scripted provider does with one attempt: after `ms` milliseconds it gives `result`.
+priv struct WireStep {
+    ms: f64 = 0.0
+    result: WireResult
+}
+
+priv struct ScriptState {
+    /// The answers on their way: when each arrives and what it is. One that is over has no result.
+    due: Vec<(f64, Option<WireResult>)> = []
+    tries: Map<u64, u64>
+    log: Vec<str> = []
+    most_at_once: u64 = 0
+}
+
+/// Lets a test read and add to what happened on a scripted wire.
+priv service WireLog {
+    fn note(text: str);
+    fn lines() -> Vec<str>;
+    /// The most requests that ran at the same time.
+    fn most_at_once() -> u64;
+    /// The requests that nobody has ended.
+    fn open_requests() -> u64;
+}
+
+/// A provider that follows `script`: the steps of the request about the source `<n>` are those at
+/// `n`, one for each attempt, and the last one repeats. Its time is the clock that the test provides,
+/// and waiting moves that clock to the next answer or turn, so nothing sleeps.
+pub layer ModelWire.Scripted(move script: Vec<Vec<WireStep>>): ModelWire, WireLog needs { std.sys.Clock, std.sys.Process } {
+    let state: std.sync.Shared<std.sync.Mutex<ScriptState>> = std.sync.Shared.new_mutex<ScriptState>(ScriptState { tries: Map.new() })
+    fn send(request: ModelRequest) -> WireCall {
+        let place = scripted_place(request.body)
+        let now = request_clock_ms()
+        let number = std.sync.Shared.with_mutex<ScriptState, u64>(state, |mut s: ScriptState| -> u64 {
+            let tried: u64 = s.tries.lookup(place) ?? 0
+            s.tries.insert(place, tried + 1)
+            s.log.push("${js_number(now)} send $place")
+            let step = script[place][std.num.min(tried, script[place].len() - 1)].clone()
+            s.due.push((now + step.ms, .Some(step.result)))
+            s.most_at_once = std.num.max(s.most_at_once, open_in(s))
+            s.due.len() - 1
+        })
+        let call = refused_call("")
+        call.number = number
+        call
+    }
+    fn look(mut call: WireCall) -> Option<WireResult> {
+        let now = request_clock_ms()
+        let number = call.number
+        std.sync.Shared.with_mutex<ScriptState, Option<WireResult>>(state, |mut s: ScriptState| -> Option<WireResult> {
+            if s.due[number].0 > now { .None } else { s.due[number].1.clone() }
+        })
+    }
+    fn hang_up(move call: WireCall) {
+        let number = call.number
+        std.sync.Shared.with_mutex<ScriptState, ()>(state, |mut s: ScriptState| { s.due[number].1 = .None })
+        hang_up_nothing(move call)
+    }
+    fn rest(until_turn: Option<f64>) {
+        let now = request_clock_ms()
+        let next = std.sync.Shared.with_mutex<ScriptState, f64>(state, |mut s: ScriptState| -> f64 {
+            let next: f64 = match until_turn {
+                .Some(ms) => now + ms,
+                .None => std.f64.INFINITY,
+            }
+            for entry in s.due {
+                if entry.1.is_some() { next = std.f64.min(next, entry.0) }
+            }
+            next
+        })
+        assert next.is_finite()
+        std.sys.Clock.sleep(std.time.Duration { ns: ((next - now) * NANOS_PER_MS).to_i64() })
+    }
+    fn note(text: str) {
+        let now = request_clock_ms()
+        std.sync.Shared.with_mutex<ScriptState, ()>(state, |mut s: ScriptState| { s.log.push("${js_number(now)} $text") })
+    }
+    fn lines() -> Vec<str> { std.sync.Shared.with_mutex<ScriptState, Vec<str>>(state, |mut s: ScriptState| -> Vec<str> { s.log.clone() }) }
+    fn most_at_once() -> u64 { std.sync.Shared.with_mutex<ScriptState, u64>(state, |mut s: ScriptState| -> u64 { s.most_at_once }) }
+    fn open_requests() -> u64 { std.sync.Shared.with_mutex<ScriptState, u64>(state, |mut s: ScriptState| -> u64 { open_in(s) }) }
+}
+
+priv fn open_in(s: ScriptState) -> u64 {
+    let open: u64 = 0
+    for entry in s.due {
+        if entry.1.is_some() { open += 1 }
+    }
+    open
+}
+
+/// Ends a call that has no process.
+priv fn hang_up_nothing(move call: WireCall) needs { std.sys.Process } {
+    let WireCall { children, number: _, refusal: _, received: _, head: _, since: _ } = move call
+    let left = std.Vec.into_empty(move children)
+    match move left {
+        .Ok(_) => {},
+        .Err(rest) => {
+            rest.drain_with { move c => std.sys.IoChild.abort(move c) }
+        },
+    }
+}
+
+/// The number of the source that a request is about: the path of its state is that number.
+priv fn scripted_place(body: str) -> u64 {
+    let marker = "\"path\":\""
+    let from = (body.find(marker) ?? 0) + marker.len()
+    let end = body.find_from("\"", from) ?? from
+    std.num.parse_u64(body[from..end]) ?? 0
+}
+
+/// `items` as a JSON array.
+priv fn json_items(items: [std.json.Value]) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in items { out.push(item.clone()) }
+    .List { items: move out }
+}
+
+/// A plan with one question about each of `sources`, whose paths are their numbers.
+priv fn numbered_plan(model: str, sources: [str]) -> ReviewPlan {
+    let contexts: Vec<ReviewContext> = []
+    let items: Vec<ReviewItem> = []
+    for i in 0..sources.len() {
+        contexts.push(ReviewContext { language: "TypeScript", path: "$i", source: sources[i].clone() })
+        items.push(numbered_item(i, i, "Is it?"))
+    }
+    ReviewPlan { root: "/project", model: model.clone(), contexts, items }
+}
+
+/// The question `instructions` about the context at `context`, for the input number `number`.
+priv fn numbered_item(number: u64, context: u64, instructions: str) -> ReviewItem {
+    ReviewItem {
+        target: 0,
+        question: Question { id: "question-$number", instructions: instructions.clone(), criteria: sample_criteria() },
+        instructions: instructions.clone(),
+        context,
+        input_hash: checksum(std.bytes.of_str("input $number")),
+        question_hash: checksum(std.bytes.of_str("question $number")),
+    }
+}
+
+/// A request for every item of `plan`.
+priv fn single_batches(plan: ReviewPlan) -> Vec<RequestBatch> {
+    let out: Vec<RequestBatch> = []
+    for i in 0..plan.items.len() { out.push(RequestBatch { id: "", model: plan.model.clone(), context: plan.items[i].context, items: [i] }) }
+    out
+}
+
+/// The body of an answer that chooses the first of the criteria of each of `count` questions, as
+/// `response` in tests/helpers.ts does.
+priv fn chosen_body(count: u64) -> str {
+    let answers = std.json.object()
+    for i in 0..count { answers.push(payload_question_key(i), answer_json(Answer { choice: "a", confidence: 1.0, probabilities: [("a", 1.0), ("b", 0.0)] })) }
+    compact_json(object_of([("model", clikit.str_json("jev-1.13.0")), ("answers", answers.finish()), ("usage", object_of([("input_tokens", count_json(100)), ("output_tokens", count_json(10))]))]))
+}
+
+/// The answer to a request with one question, after `ms` milliseconds.
+priv fn good_step(ms: f64) -> WireStep {
+    WireStep { ms, result: .Answered { status: 200, retry_after: .None, body: chosen_body(1) } }
+}
+
+/// An answer with the HTTP status `status`, after `ms` milliseconds.
+priv fn status_step(ms: f64, status: u64, retry_after: Option<str> = .None) -> WireStep {
+    WireStep { ms, result: .Answered { status, retry_after: retry_after.clone(), body: "" } }
+}
+
+/// The client of a TypeSafe model with a made-up key.
+priv fn sample_client(retries: u64 = 3) -> ModelClient fails { Invalid } {
+    let client = endpoint_model_client(resolve_model("jev-1.13.0")?, "test-key", "https://typesafe.example/v1")?
+    client.retries = retries
+    client
+}

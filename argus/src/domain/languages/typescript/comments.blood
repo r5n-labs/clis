@@ -1,0 +1,92 @@
+namespace argus
+
+priv fn ts_is_comment(t: SyntaxTree, n: SyntaxNode) -> bool {
+    node_kind(t, n) == "comment"
+}
+
+priv fn ts_is_block_comment(t: SyntaxTree, n: SyntaxNode) -> bool {
+    ts_is_comment(t, n) && node_text(t, n).starts_with("/*")
+}
+
+/// The decorators right before `n`, in order.
+priv fn ts_decorators(t: SyntaxTree, n: SyntaxNode) -> Vec<SyntaxNode> {
+    let out: Vec<SyntaxNode> = []
+    while node_previous_named_sibling(t, if out.is_empty() { n } else { out[out.len() - 1] }) is .Some(before) {
+        if node_kind(t, before) != "decorator" { break }
+        out.push(before)
+    }
+    out.reverse()
+    out
+}
+
+/// The comments that lead to `n`, one text, without one that trails the code before it,
+/// `leadingComments` in comments.ts.
+priv fn ts_leading_comments(t: SyntaxTree, n: SyntaxNode) -> str {
+    let run: Vec<SyntaxNode> = []
+    let at = node_previous_named_sibling(t, n)
+    while at is .Some(before) {
+        if !ts_is_comment(t, before) { break }
+        run.push(before)
+        at = node_previous_named_sibling(t, before)
+    }
+    while at is .Some(before) {
+        if !ts_is_comment(t, before) && node_kind(t, before) != "empty_statement" { break }
+        at = node_previous_named_sibling(t, before)
+    }
+    let texts: Vec<str> = []
+    for comment in run {
+        if ts_trails(t, comment, at, .Some(n)) { break }
+        texts.push(node_text(t, comment).to_owned())
+    }
+    texts.reverse()
+    std.text.join(texts, "\n")
+}
+
+/// The comments on the line on which `n` ends that belong to it, `trailingComments` in comments.ts.
+/// A block comment before more code of that line belongs to the code.
+priv fn ts_trailing_comments(t: SyntaxTree, n: SyntaxNode) -> Vec<SyntaxNode> {
+    let out: Vec<SyntaxNode> = []
+    let row = node_end_row(t, n)
+    let at = node_next_sibling(t, n)
+    let following: Option<Option<SyntaxNode>> = .None
+    while at is .Some(next) {
+        at = node_next_sibling(t, next)
+        match node_kind(t, next) {
+            "," | ";" | "empty_statement" => { continue }
+            "comment" => {}
+            _ => { break }
+        }
+        if node_start_row(t, next) != row { break }
+        if ts_is_block_comment(t, next) {
+            let code: Option<SyntaxNode> = match following {
+                .Some(known) => known,
+                .None => ts_code_after(t, next),
+            }
+            following = .Some(code)
+            if !ts_trails(t, next, .Some(n), code) { break }
+        }
+        out.push(next)
+    }
+    out
+}
+
+/// The first named node after `n` that is no comment.
+priv fn ts_code_after(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    loop (at: Option<SyntaxNode> = node_next_named_sibling(t, n)) {
+        let .Some(next) = at else { break .None }
+        if !ts_is_comment(t, next) { break .Some(next) }
+        continue(node_next_named_sibling(t, next))
+    }
+}
+
+/// Whether `comment` stands on the line on which `previous` ends, and is no block comment right
+/// before `next`.
+priv fn ts_trails(t: SyntaxTree, comment: SyntaxNode, previous: Option<SyntaxNode>, next: Option<SyntaxNode>) -> bool {
+    if next is .Some(n) {
+        if ts_is_block_comment(t, comment) && node_start_row(t, n) == node_end_row(t, comment) { return false }
+    }
+    match previous {
+        .Some(p) => node_end_row(t, p) == node_start_row(t, comment),
+        .None => false,
+    }
+}

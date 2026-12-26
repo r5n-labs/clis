@@ -1,0 +1,37 @@
+=== command-report-questions
+$ argus ["init","--config","naming.json"]
+exit 0
+out:
+Created <dir>/naming.json
+Preview the requests:
+argus run --dry-run --config <dir>/naming.json
+
+$ argus ["init","--config","all.json","--preset","all"]
+exit 0
+out:
+Created <dir>/all.json
+Preview the requests:
+argus run --dry-run --config <dir>/all.json --base HEAD
+
+$ argus ["report","create","--config","all.json"]
+exit 0
+? Git base revision for change questions
+› HEAD
+= cancelled
+$ argus ["report","verify","verdicts.json","--config","all.json"]
+exit 0
+? Git base revision for change questions
+› HEAD
+= cancelled
+$ argus ["report","show","--config","missing.json"]
+exit 1
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","verify","--config","missing.json"]
+exit 1
+Cannot read valid JSON from <dir>/missing.json
+caused by: <system>
+$ argus ["report","verify","broken.json","--config","all.json"]
+exit 1
+Cannot read valid JSON from broken.json
+caused by: <not JSON>

@@ -1,0 +1,129 @@
+namespace argus
+
+priv const HASH_FLUSH_LENGTH: u64 = 65536
+priv const CONTEXT_VERSION: u64 = 1
+priv const LOWER_HEX: str = "0123456789abcdef"
+
+/// SHA-256 states fed by the canonical encoder through a buffer flushed at `HASH_FLUSH_LENGTH`
+/// bytes, with the counters the tests read: how many chunks reached the hashes and the
+/// longest one.
+priv struct Digest {
+    pending: str = ""
+    first: std.crypto.Sha256
+    second: std.crypto.Sha256
+    both: bool = false
+    chunks: u64 = 0
+    longest: u64 = 0
+}
+
+/// The identity of one review context: the hash of the context alone and the hash of the input
+/// that also names the project root and the target.
+priv struct ContextIdentity {
+    context_id: str
+    input_hash: str
+}
+
+priv fn digest_new(both: bool) -> Digest {
+    Digest { first: std.crypto.Sha256.new(), second: std.crypto.Sha256.new(), both }
+}
+
+priv fn digest_flush(mut d: Digest) {
+    if d.pending.is_empty() { return }
+    d.first.update(std.bytes.of_str(d.pending))
+    if d.both { d.second.update(std.bytes.of_str(d.pending)) }
+    d.chunks += 1
+    d.longest = std.num.max(d.longest, d.pending.len())
+    d.pending = ""
+}
+
+priv fn digest_push(mut d: Digest, text: str) {
+    d.pending.push(text)
+    if d.pending.len() >= HASH_FLUSH_LENGTH { digest_flush(mut d) }
+}
+
+/// `bytes` as lower-case hexadecimal.
+priv fn hex_of(bytes: [u8]) -> str {
+    let out = ""
+    for b in bytes {
+        let high = (b >> 4).to_u64()
+        let low = (b & 15).to_u64()
+        out.push(LOWER_HEX[high..high + 1])
+        out.push(LOWER_HEX[low..low + 1])
+    }
+    out
+}
+
+/// Streams `v` into `d` as fingerprints.ts encodes it: `JSON.stringify` spelling with the keys
+/// of every object sorted by UTF-16 code units.
+priv fn digest_canonical(mut d: Digest, v: std.json.Value) {
+    match v {
+        .Null => digest_push(mut d, "null"),
+        .Bool(b) => digest_push(mut d, if b { "true" } else { "false" }),
+        .Number(n) => digest_push(mut d, json_number(js_number_text(n.text))),
+        .Str(s) => digest_push(mut d, js_string(s)),
+        .List { items } => {
+            digest_push(mut d, "[")
+            for i in 0..items.len() {
+                if i > 0 { digest_push(mut d, ",") }
+                digest_canonical(mut d, items[i])
+            }
+            digest_push(mut d, "]")
+        },
+        .Object { .. } => {
+            let members = js_members(v)
+            members.sort_by { a, b => utf16_cmp(a.0, b.0) }
+            if members.is_empty() { return digest_push(mut d, "{}") }
+            for i in 0..members.len() {
+                let head = if i == 0 { "{" } else { "," }
+                digest_push(mut d, "$head${js_string(members[i].0)}:")
+                digest_canonical(mut d, members[i].1)
+            }
+            digest_push(mut d, "}")
+        },
+    }
+}
+
+/// The SHA-256 of `bytes` in lower-case hexadecimal, `checksum` in fingerprints.ts.
+priv fn checksum(bytes: [u8]) -> str {
+    hex_of(std.crypto.sha256(bytes))
+}
+
+/// The fingerprint of `v` and the digest that computed it, for the chunk counters.
+priv fn fingerprint_digest(v: std.json.Value) -> (str, Digest) {
+    let d = digest_new(false)
+    digest_canonical(mut d, v)
+    digest_flush(mut d)
+    let hash = hex_of(d.first.finish())
+    (hash, d)
+}
+
+/// The SHA-256 of the canonical JSON of `v`, `fingerprint` in fingerprints.ts.
+priv fn fingerprint(v: std.json.Value) -> str {
+    fingerprint_digest(v).0
+}
+
+/// The context id and input hash of `context` for `target_id` in `root`, encoding the context
+/// once: `{"input":<context>,"root":<root>,"target":<target id>}` is the input.
+priv fn context_identity(root: str, target_id: str, context: std.json.Value) -> ContextIdentity {
+    let d = digest_new(true)
+    d.second.update(std.bytes.of_str("{\"input\":"))
+    digest_canonical(mut d, context)
+    digest_flush(mut d)
+    d.second.update(std.bytes.of_str(",\"root\":${js_string(root)},\"target\":${js_string(target_id)}}"))
+    ContextIdentity { context_id: hex_of(d.first.finish()), input_hash: hex_of(d.second.finish()) }
+}
+
+/// The cache key of the answers to `q` from `model` at `endpoint`, `questionFingerprint` in
+/// fingerprints.ts: the canonical model id, and the endpoint only when one is set and not empty.
+priv fn question_fingerprint(q: Question, model: str, endpoint: Option<str>) -> str fails { Invalid } {
+    let o = std.json.object()
+    o.push("version", count_json(CONTEXT_VERSION))
+    o.push("model", clikit.str_json(resolve_model(model)?.id))
+    let url = endpoint ?? ""
+    if !url.is_empty() { o.push("endpoint", clikit.str_json(url)) }
+    o.push("type", clikit.str_json("choice"))
+    o.push("instructions", clikit.str_json(q.instructions))
+    o.push("criteria", pairs_json(q.criteria))
+    o.push("context", clikit.str_json(q.context))
+    fingerprint(o.finish())
+}

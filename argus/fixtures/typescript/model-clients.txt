@@ -1,0 +1,93 @@
+=== variables of every model
+null
+["TYPESAFE_API_KEY"]
+["Exit","Set TYPESAFE_API_KEY to a valid API key",""]
+null
+[]
+["TypeSafe","TYPESAFE_API_KEY"]
+"https://api.typesafe.ai/v1/systemone"
+"https://llm.example.com/v1"
+[]
+["TypeSafe","TYPESAFE_API_KEY"]
+"https://llm.example.com/v1"
+"https://llm.example.com/v1"
+[]
+["TypeSafe","TYPESAFE_API_KEY"]
+["Exit","Expected a TypeSafe model",""]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+[]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+null
+[]
+["Exit","Set TYPESAFE_API_KEY to a valid API key",""]
+null
+[]
+["Exit","Set TYPESAFE_API_KEY to a valid API key",""]
+null
+[]
+["TypeSafe","TYPESAFE_API_KEY"]
+["Exit","Expected a TypeSafe model",""]
+null
+["CLOUDFLARE_ACCOUNT_ID","CLOUDFLARE_API_TOKEN"]
+["Exit","Set CLOUDFLARE_ACCOUNT_ID to a valid account ID",""]
+null
+["CLOUDFLARE_API_TOKEN"]
+["Exit","Set CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN) to a valid Workers AI API token",""]
+null
+["CLOUDFLARE_ACCOUNT_ID"]
+["Exit","Set CLOUDFLARE_ACCOUNT_ID to a valid account ID",""]
+null
+[]
+["Exit","Set CLOUDFLARE_ACCOUNT_ID to a valid account ID",""]
+null
+[]
+["Exit","Set CLOUDFLARE_ACCOUNT_ID to a valid account ID",""]
+null
+[]
+["Cloudflare","CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN)"]
+"https://api.cloudflare.com/client/v4/accounts/0123456789ABCDEF0123456789ABCDEF/ai/run/@cf/cloudflare/clef"
+null
+["CLOUDFLARE_API_TOKEN"]
+["Exit","Set CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN) to a valid Workers AI API token",""]
+null
+[]
+["Cloudflare","CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN)"]
+"https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/cloudflare/clef"
+null
+[]
+["Cloudflare","CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN)"]
+["Exit","Expected a Cloudflare model",""]
+null
+[]
+["Exit","Set CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN) to a valid Workers AI API token",""]
+null
+[]
+["Cloudflare","CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN)"]
+"https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/run/@cf/cloudflare/clef-flash"
+"https://llm.example.com/v1"
+["CLEF_API_KEY"]
+["Exit","Set CLEF_API_KEY to a valid API key",""]
+"https://llm.example.com/v1"
+["CLEF_API_KEY"]
+["Exit","Set CLEF_API_KEY to a valid API key",""]
+"https://llm.example.com/v1"
+[]
+["Clef endpoint","CLEF_API_KEY"]
+"https://llm.example.com/v1"
+"https://llm.example.com/v1"
+[]
+["Clef endpoint","CLEF_API_KEY"]
+["Exit","Expected a Clef endpoint model",""]
+"https://llm.example.com/v1"
+[]
+["Clef Flash endpoint","CLEF_FLASH_API_KEY"]
+"https://llm.example.com/v1"
+null
+["CLOUDFLARE_ACCOUNT_ID","CLOUDFLARE_API_TOKEN"]
+["Exit","Set CLOUDFLARE_ACCOUNT_ID to a valid account ID",""]
+["InvalidApiUrl","CLEF_API_URL must use https","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+[]
+["InvalidApiUrl","CLEF_API_URL must use https","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["Exit","Unsupported Cloudflare review model: @cf/meta/llama","Choose clef or clef-flash"]
+["Exit","Unsupported Cloudflare review model: @cf/meta/llama","Choose clef or clef-flash"]
+["Exit","Unsupported Cloudflare review model: @cf/meta/llama","Choose clef or clef-flash"]

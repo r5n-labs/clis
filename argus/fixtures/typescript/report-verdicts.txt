@@ -1,0 +1,145 @@
+=== imports
+4
+0
+0
+["Exit","Review evidence changed or cannot be read: changed.txt",""]
+["Exit","Review evidence changed or cannot be read: latin.txt",""]
+["Exit","Review evidence changed or cannot be read: gone.txt",""]
+["Exit","Review evidence changed or cannot be read: link.txt",""]
+["Exit","Evidence was not captured in this review: new.txt","Export a fresh LLM report before reviewing this file"]
+["Exit","Evidence was not captured in this review: ../outside.txt","Export a fresh LLM report before reviewing this file"]
+["Exit","Evidence was not captured in this review: toString","Export a fresh LLM report before reviewing this file"]
+["Exit","Unknown review ID in snapshot: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",""]
+["Exit","Duplicate review ID",""]
+["Exit","Review snapshot not found","Use the same Argus config that exported the report, or export a fresh report"]
+["Exit","Expected a SHA-256 fingerprint",""]
+1
+["Exit","Review bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb is stale or belongs to another project","Regenerate the LLM handoff before verifying changed evidence"]
+["Exit","Review evidence changed or cannot be read: guide.txt",""]
+["Exit","Review evidence changed or cannot be read: ../outside.txt",""]
+["Exit","Review evidence changed or cannot be read: <dir>/project/guide.txt",""]
+["Exit","verification must be an object",""]
+["Exit","Expected verification version 1",""]
+["Exit","Expected verification version 1",""]
+--- 11926e8537290cd33e6b458e9c2d606350c7b0a4ae24ea7896461d7d066677a9.json 600
+{
+  "verifiedAt": "2026-01-02T03:04:05.678Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "m",
+      "promptVersion": "p"
+    },
+    "verdicts": [
+      {
+        "reviewId": "11926e8537290cd33e6b458e9c2d606350c7b0a4ae24ea7896461d7d066677a9",
+        "verdict": "deferred",
+        "rationale": "Read it: żółć",
+        "evidence": [
+          {
+            "path": "src/a.ts",
+            "sha256": "bb68655b63f79521053a32b8ce421e1b22a48274cb7b3ef7bf8aa5d89cbc2253"
+          },
+          {
+            "path": "10",
+            "sha256": "baa92556471e6bd9637b5ab615f87aca2e95c6d3565f9029cd039ac482ec7a4b"
+          }
+        ]
+      }
+    ]
+  }
+}
+
+--- 14ebcbd4323234e5c966dfc9582410600641824acd9138d83d3590eda58be3f6.json 600
+{
+  "verifiedAt": "2026-01-02T03:04:05.678Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "m",
+      "promptVersion": "p"
+    },
+    "verdicts": [
+      {
+        "reviewId": "14ebcbd4323234e5c966dfc9582410600641824acd9138d83d3590eda58be3f6",
+        "verdict": "confirmed",
+        "rationale": "Read it: żółć",
+        "evidence": [
+          {
+            "path": "guide.txt",
+            "sha256": "c292a6324579c7ca32450d1fb3c434ba578d3517634daaa37c040f9e281df181"
+          }
+        ]
+      }
+    ]
+  }
+}
+
+--- 1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76.json 600
+{
+  "verifiedAt": "2026-01-02T03:04:05.678Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "m",
+      "promptVersion": "p"
+    },
+    "verdicts": [
+      {
+        "reviewId": "1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76",
+        "verdict": "confirmed",
+        "rationale": "r",
+        "evidence": [
+          {
+            "path": "guide.txt",
+            "sha256": "c292a6324579c7ca32450d1fb3c434ba578d3517634daaa37c040f9e281df181"
+          }
+        ]
+      }
+    ]
+  }
+}
+
+--- 70aa6688d9f333a996becea5f7a114abca5cda42a6fddc8c84a10c50aeea1a03.json 600
+{
+  "verifiedAt": "2026-01-02T03:04:05.678Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "m",
+      "promptVersion": "p"
+    },
+    "verdicts": [
+      {
+        "reviewId": "70aa6688d9f333a996becea5f7a114abca5cda42a6fddc8c84a10c50aeea1a03",
+        "verdict": "false_positive",
+        "rationale": "Read it: żółć",
+        "evidence": []
+      }
+    ]
+  }
+}
+
+--- 74256a28f490086b6059d0611f653fe46b286329f94104b03a2192a7e8dd5696.json 600
+{
+  "verifiedAt": "2026-01-02T03:04:05.678Z",
+  "review": {
+    "version": 1,
+    "reviewer": {
+      "model": "m",
+      "promptVersion": "p"
+    },
+    "verdicts": [
+      {
+        "reviewId": "74256a28f490086b6059d0611f653fe46b286329f94104b03a2192a7e8dd5696",
+        "verdict": "uncertain",
+        "rationale": "Read it: żółć",
+        "evidence": []
+      }
+    ]
+  }
+}
+
+[{"reviewId":"14ebcbd4323234e5c966dfc9582410600641824acd9138d83d3590eda58be3f6","verdict":"confirmed","rationale":"Read it: żółć","evidence":[{"path":"guide.txt","sha256":"c292a6324579c7ca32450d1fb3c434ba578d3517634daaa37c040f9e281df181"}],"reviewer":{"model":"m","promptVersion":"p"},"verifiedAt":"2026-01-02T03:04:05.678Z"},null,{"reviewId":"70aa6688d9f333a996becea5f7a114abca5cda42a6fddc8c84a10c50aeea1a03","verdict":"false_positive","rationale":"Read it: żółć","evidence":[],"reviewer":{"model":"m","promptVersion":"p"},"verifiedAt":"2026-01-02T03:04:05.678Z"},{"reviewId":"11926e8537290cd33e6b458e9c2d606350c7b0a4ae24ea7896461d7d066677a9","verdict":"deferred","rationale":"Read it: żółć","evidence":[{"path":"src/a.ts","sha256":"bb68655b63f79521053a32b8ce421e1b22a48274cb7b3ef7bf8aa5d89cbc2253"},{"path":"10","sha256":"baa92556471e6bd9637b5ab615f87aca2e95c6d3565f9029cd039ac482ec7a4b"}],"reviewer":{"model":"m","promptVersion":"p"},"verifiedAt":"2026-01-02T03:04:05.678Z"},{"reviewId":"74256a28f490086b6059d0611f653fe46b286329f94104b03a2192a7e8dd5696","verdict":"uncertain","rationale":"Read it: żółć","evidence":[],"reviewer":{"model":"m","promptVersion":"p"},"verifiedAt":"2026-01-02T03:04:05.678Z"},null,{"reviewId":"1b401927f400e580097f7cb535f38261039765d8b43c7cc66ca0c695f71eab76","verdict":"confirmed","rationale":"r","evidence":[{"path":"guide.txt","sha256":"c292a6324579c7ca32450d1fb3c434ba578d3517634daaa37c040f9e281df181"}],"reviewer":{"model":"m","promptVersion":"p"},"verifiedAt":"2026-01-02T03:04:05.678Z"},null,null,null,null,null,null,null,null,null,null]
+{"confirmed":2,"deferred":1,"falsePositives":1,"uncertain":1,"total":5,"acceptanceRate":0.75}
+7 of 10

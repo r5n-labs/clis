@@ -1,0 +1,93 @@
+namespace argus
+
+priv const TS_HEX_RADIX: u32 = 16
+priv const TS_HEX_ESCAPE_DIGITS: u64 = 2
+priv const TS_UNICODE_ESCAPE_DIGITS: u64 = 4
+priv const TS_LAST_CODE_POINT: u32 = 0x10FFFF
+priv const TS_FIRST_HIGH_HALF: u32 = 0xD800
+priv const TS_FIRST_LOW_HALF: u32 = 0xDC00
+priv const TS_LAST_LOW_HALF: u32 = 0xDFFF
+priv const TS_HALVES: u32 = 0x400
+priv const TS_FIRST_PAIR: u32 = 0x10000
+priv const TS_BACKSLASH: u32 = 92
+
+/// `text` with the escapes of a JavaScript string replaced, as `literal` in syntax.ts replaces them.
+/// Two escaped halves of a surrogate pair that meet are one character. A half on its own, which
+/// UTF-8 cannot hold, is U+FFFD.
+priv fn ts_unescaped(text: str) -> str {
+    if !text.contains("\\") { return text[0..].clone() }
+    let out = ""
+    let high: u32 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let (code, width) = ts_escape(text, at)
+        at += width
+        let .Some(c) = code else { continue }
+        if high != 0 && c >= TS_FIRST_LOW_HALF && c <= TS_LAST_LOW_HALF {
+            out.push_scalar(TS_FIRST_PAIR + (high - TS_FIRST_HIGH_HALF) * TS_HALVES + c - TS_FIRST_LOW_HALF)
+            high = 0
+            continue
+        }
+        if high != 0 { out.push_scalar(high) }
+        high = if c >= TS_FIRST_HIGH_HALF && c < TS_FIRST_LOW_HALF { c } else { 0 }
+        if high == 0 { out.push_scalar(c) }
+    }
+    if high != 0 { out.push_scalar(high) }
+    out
+}
+
+/// The character at `at`, or what the escape there stands for, with its length in bytes. The end of
+/// a line after a backslash stands for nothing. A backslash that starts no escape is itself.
+priv fn ts_escape(text: str, at: u64) -> (Option<u32>, u64) {
+    let (c, width) = char_at(text, at)
+    if c != TS_BACKSLASH || at + 1 == text.len() { return (.Some(c), width) }
+    let same: (Option<u32>, u64) = (.Some(c), width)
+    let (next, next_width) = char_at(text, at + 1)
+    if next == LINE_SEPARATOR || next == PARAGRAPH_SEPARATOR { return same }
+    match text.byte(at + 1) {
+        '\n' => (.None, 2),
+        '\r' => if at + 2 < text.len() && text.byte(at + 2) == '\n' { (.None, 3) } else { same },
+        'n' => (.Some(10), 2),
+        'r' => (.Some(13), 2),
+        't' => (.Some(9), 2),
+        'b' => (.Some(8), 2),
+        'f' => (.Some(12), 2),
+        'v' => (.Some(11), 2),
+        '0' => (.Some(0), 2),
+        'x' => ts_hex(text, at + 2, TS_HEX_ESCAPE_DIGITS) ?? (.Some(next), 2),
+        'u' => ts_unicode(text, at + 2) ?? (.Some(next), 2),
+        _ => (.Some(next), 1 + next_width),
+    }
+}
+
+/// The escape `\u` whose digits, or whose brace, stand at `at`.
+priv fn ts_unicode(text: str, at: u64) -> Option<(Option<u32>, u64)> {
+    if at == text.len() || text.byte(at) != '{' { return ts_hex(text, at, TS_UNICODE_ESCAPE_DIGITS) }
+    let code: u32 = 0
+    let end = at + 1
+    while end < text.len() && ts_hex_digit(text.byte(end)) is .Some(digit) {
+        code = std.num.min(code * TS_HEX_RADIX + digit, TS_LAST_CODE_POINT + 1)
+        end += 1
+    }
+    if end == at + 1 || end == text.len() || text.byte(end) != '}' { return .None }
+    if code > TS_LAST_CODE_POINT { return .Some((.Some(TS_BACKSLASH), 1)) }
+    .Some((.Some(code), end - at + 3))
+}
+
+/// The escape whose `count` digits stand at `at`, two bytes after its backslash.
+priv fn ts_hex(text: str, at: u64, count: u64) -> Option<(Option<u32>, u64)> {
+    if at + count > text.len() { return .None }
+    let code: u32 = 0
+    for i in at..at + count {
+        let .Some(digit) = ts_hex_digit(text.byte(i)) else { return .None }
+        code = code * TS_HEX_RADIX + digit
+    }
+    .Some((.Some(code), 2 + count))
+}
+
+priv fn ts_hex_digit(b: u8) -> Option<u32> {
+    if b >= '0' && b <= '9' { return .Some((b - '0').to_u32()) }
+    if b >= 'a' && b <= 'f' { return .Some((b - 'a').to_u32() + 10) }
+    if b >= 'A' && b <= 'F' { return .Some((b - 'A').to_u32() + 10) }
+    .None
+}

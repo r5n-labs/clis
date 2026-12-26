@@ -1,0 +1,95 @@
+# Changes from the TypeScript Argus
+
+The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps the same features, file formats and messages; this file lists every deliberate difference and why, slice by slice. A difference that is not listed here is a bug.
+
+## Release
+
+| Change | Reason |
+| --- | --- |
+| Version 0.8.0, one native executable per platform instead of a Bun bundle | No Bun requirement; the next minor of the 0.7 line marks the breaking runtime change of a 0.x package. |
+
+## Command line
+
+| Change | Reason |
+| --- | --- |
+| Text is plain: no colours and no frame characters. A failure begins with `error:`, its advice with `hint:`. The words are the same, and so are the streams they go to. | The text reads the same in a log, in a pipe and at a terminal, and one writer serves every Blood CLI. `--json` was and is the form for scripts. |
+| Questions and the menu of `argus -i` are drawn on stderr by `clikit`: the question, its choices with a pointer, one line of keys, and one line that records the answer. The questions, choices, their order and first answers are those of the TypeScript Argus. A question needs stderr to be a terminal as well as stdin and stdout. | Stdout stays the result of the command, and nobody would see a question on a redirected stderr. |
+| An answer that is refused is asked for again below the complaint, with the refused text to correct. The complaint about an empty choice of presets is `Select at least one preset`. | TypeScript drew the complaint into the frame of the question. |
+| Presets that a person picks, and answers that they flag anew, are taken in the order of the list. | TypeScript wrote them to the file in the order in which the person ticked them, which no question shows. The same choice now gives the same file. |
+| A cause that the system or the JSON parser gave, after `caused by:` and in `causes`, is in the words of Blood, such as `<path>: No such file or directory`. | The texts of Node and of its parser belong to a runtime that is gone. The messages, hints, tags and exit codes are unchanged. |
+| `argus -- --help` fails with `Unknown command: --help`. | What follows `--` is no option. TypeScript meant the same, but Bun took the first `--` away before Argus saw it. |
+| Not finished yet: `argus run`, `argus report create` and `argus report verify` fail with `argus <command> is not part of the Blood Argus yet` where they need a plan of the review. | The planner comes with a later slice, which removes this row. |
+
+## Configuration
+
+| Change | Reason |
+| --- | --- |
+| A JSON document that contains an escaped lone surrogate (`"\ud800"`) is refused as invalid JSON. | Blood strings are always valid UTF-8, so the code unit cannot be held; JavaScript would keep it and write it back escaped. Argus configurations never need one. |
+| The cause of `Cannot read valid JSON from <path>` names Blood's parse position instead of JavaScript's `SyntaxError` text. | Blood's JSON parser reports a byte offset; the message, hint and exit code are unchanged. |
+| A configuration file that is not valid UTF-8 fails `Cannot read valid JSON from <path>` with the cause `The file is not UTF-8`. | Node's `readFileSync(path, "utf8")` replaces each invalid byte with U+FFFD and goes on, so a Latin-1 file loads with its text silently changed, and the next edit writes the replacement characters back. Blood strings are always valid UTF-8, and refusing the file keeps the original bytes for a person to convert. |
+| A working directory that cannot be read (removed while Argus starts) fails `Cannot read the working directory` with the operating system's reason. | `process.cwd()` let a raw `ENOENT` escape in the TypeScript loader. |
+| A save whose target disappears after the file was loaded fails `Cannot save configuration: <path>` with the hint `Check file and directory permissions`. | The TypeScript editor let a raw `ENOENT` escape from `realpathSync`; the Blood one reports it like any other failed save. |
+
+## Review state
+
+| Change | Reason |
+| --- | --- |
+| Failures that the TypeScript store let escape as raw Node errors fail with a path and a hint: `Cannot save evaluation`, `Cannot save evaluation journal`, `Cannot read evaluation journal`, `Cannot read evaluation journals` when the journal directory cannot be listed, `Cannot remove evaluation journal`, `Cannot save run report`, `Cannot read run reports`, `Cannot read Argus cache lock`, `Cannot remove Argus cache lock`, and `Cannot create Argus cache lock` when the cache directory cannot be made. Overwriting a stale lock that fails is `CacheLockReplaceFailed`, as opening it already was. | Every failure names its operation, input and cause; a raw error reached the user as an unexpected crash. |
+| A cache entry that is not valid UTF-8 fails `Invalid evaluation cache: <path>`, and a journal that is not valid UTF-8 fails `Invalid evaluation journal: <path>`, each with the hint for a damaged entry. | Node replaces invalid bytes with U+FFFD before parsing, so the TypeScript store could accept an answer whose text no longer matches what was written. A file Argus wrote is always UTF-8, so such bytes mean damage. |
+| A lock owner whose `pid` is zero or negative is never stale. | `kill(pid, 0)` with such a pid probes a process group rather than a process, so the TypeScript Argus could replace a lock because some unrelated group was gone. Argus never writes such an owner. |
+| A `run.lock` or reclaim file whose owner cannot be written, as on a full disk, is removed again before `Cannot create Argus cache lock: <path>` is reported. | The TypeScript store left the empty file behind, and a lock without an owner is never stale, so every later run was refused until a person removed it. |
+| A cached or journalled answer that is not a JSON object is refused with `answer must be an object`. | The validation library of the TypeScript Argus ended in a `TypeError` of its own there. A person sees the same `Invalid evaluation cache` or `Invalid evaluation journal` as before. |
+| When releasing the cache lock after a failure itself fails, that release failure is added to the causes of the first failure. | A `finally` in the TypeScript lock let the release failure replace the failure that mattered. |
+| A run report that cannot be pruned is listed as `<path>: <reason>` with the operating system's description of the failure. | Blood has no Node error message to copy; the path and the reason are both still there. |
+| Not finished yet: the cache lock is not released when SIGINT or SIGTERM ends the process, so `run.lock` stays and the next run on the same host replaces it as stale. | No Blood command holds the lock so far. The slice that adds the first one releases it as the TypeScript Argus does (`argus/AGENTS.md`, State) and removes this row. |
+
+## Project files and git
+
+| Change | Reason |
+| --- | --- |
+| A machine without git, or one where it cannot be started, fails `Cannot resolve the base revision <base>: git could not be run` with the hint `Install git and make sure it is on PATH`. | The TypeScript Argus let the runtime's raw error escape. |
+| A project file or directory that cannot be read for another reason than permission, for example because it was removed during the scan, fails `Cannot read project file: <path>` or `Cannot read project directory: <path>` with the operating system's reason. | A raw `ENOENT` or `EIO` reached the user as an unexpected crash. The tags `UnreadableFile` and `UnreadableDirectory` and their hint about `exclude` still mean missing permission only. |
+| A symbolic link that takes the place of a file between its check and its opening fails `Source escapes project or is a symlink: <path>`. | The TypeScript Argus refused it too, with a raw `ELOOP`. |
+| A verdict that names a pipe as evidence is dropped at once. | The TypeScript Argus opened the pipe and waited until something wrote to it. |
+| A file whose name is not UTF-8 is listed with U+FFFD in the place of the invalid bytes, and fails by that name when the configuration selects it. | Blood strings are always valid UTF-8. The file is not passed over in silence, and one that nothing selects does no harm. |
+| Names that differ in a letter outside the Latin alphabets of Europe, or in a symbol outside ASCII such as an emoji, are sorted by the code of that character, after all others. | `localeCompare` uses the Unicode collation tables, which Blood does not have. ASCII and the accented letters of Europe sort as before, whatever the language of the machine. The order decides where a file stands in a list and in the context of a question, so a question whose context holds two such files can be asked once more instead of being answered from the cache. |
+| A few patterns in which `**` touches a group, such as `{**}**/**/` or `*{**/}`, decide some paths differently from `Bun.Glob`. | `Bun.Glob` treats such patterns in ways that follow from its implementation and from no rule. In 2.4 million random pairs of a pattern and a path 90 differed, and every one was of this kind; ordinary groups such as `{src,test}/**/*.ts` do not. |
+| When several git commands of a snapshot fail, the first in a fixed order is reported. | The TypeScript Argus reported whichever ended first. |
+| When the temporary directory of the diffs cannot be made, filled or removed, the failure names it: `Cannot create a temporary directory in <path>`, `Cannot collect changes: <path> could not be copied for its diff`, `Cannot collect changes: <path> could not be removed`. | Raw Node errors escaped. |
+
+## Model calls
+
+| Change | Reason |
+| --- | --- |
+| Requests go through a `curl` child process, so curl has to be on `PATH`. Without it a review fails `Cannot find curl, which sends the requests to the model` before anything is asked. | Blood's own TLS is young, and a review sends sources and a key. curl is part of macOS and of nearly every Linux image, and it brings the certificates and proxies of the machine. |
+| The certificates that curl trusts decide, with `SSL_CERT_FILE`, `SSL_CERT_DIR` and `CURL_CA_BUNDLE`. `NODE_EXTRA_CA_CERTS` has no effect, and `NODE_TLS_REJECT_UNAUTHORIZED=0` no longer turns the check off. | The first two are variables of a runtime that is gone. Nothing should send a key to a host whose certificate is not checked. |
+| The user agent is `argus/<version>` instead of `Bun/<version>`. | There is no Bun. |
+| An answer of more than 64 MiB is cut off and fails like one that is no JSON. | `fetch` had no limit, so a broken provider could fill the memory. |
+| The reason behind `<provider> request failed or timed out` and `<provider> returned an invalid response` is in Argus's own words. | The TypeScript Argus passed on the text of `fetch`, of the JSON parser or a `TypeError` of its validation library. The messages, hints, tags and exit codes are unchanged, and curl's own text is left out because it can repeat an address with a password. |
+| A key with a character outside visible ASCII fails without a request. | `fetch` refused some of these characters and sent others, which the provider then refused. |
+| `Retry-After` with a date that names no zone is read as UTC. | JavaScript read it in the zone of the machine. HTTP dates are always in UTC. |
+| A SOCKS proxy in `ALL_PROXY` and its like is used. | `fetch` in Bun passed over it without a word and went to the provider directly, which a person who sets a proxy does not expect. curl supports it. |
+| git does not get `TYPESAFE_API_KEY`, `CLEF_API_KEY`, `CLEF_FLASH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN`. | A filter or a pager that a repository configures has no use for the keys. |
+
+## Verification
+
+| Change | Reason |
+| --- | --- |
+| A submission whose rationale is missing or no text is refused with `rationale must be a string`. | The validation library of the TypeScript Argus ended in a `TypeError` of its own there. |
+| Failures to write that the TypeScript store let escape as raw Node errors fail with a path and a hint: `Cannot save review snapshot`, `Cannot save review snapshot index`, `Cannot save latest review snapshot`, `Cannot create verdict template`, `Cannot read verdict templates` and `Cannot save verdict`. | Every failure names its operation, input and cause. |
+| A verdict template that could not be written to the end, as on a full disk, is removed again. | An existing template is never overwritten, so the TypeScript Argus would have kept half a template for good. |
+| A snapshot whose hash is right but whose report has a member of the wrong type is refused with a message such as `Expected a string` or `Expected a whole number`; a line or a count must be a whole number. | Only a snapshot that somebody made by hand gets this far. The validation library of the TypeScript Argus ended in a `TypeError` of its own there, and it accepted `1.5` as a line. |
+
+## Syntax
+
+| Change | Reason |
+| --- | --- |
+| A source of more than 2 GiB fails `Cannot parse <path>`, with the cause `The source is longer than tree-sitter can address`. | tree-sitter counts bytes in 32 bits. The TypeScript Argus cannot hold such a file in a string and ends in a raw error of the runtime while it reads the file. |
+| `syntax not understood` can name another place in a file with a syntax error, usually one nearer to it. The same files are refused. | tree-sitter weighs the ways out of an error by the bytes they skip. The TypeScript Argus hands it UTF-16, in which every character of ASCII takes two; the same C sources give either place for either encoding. |
+
+## TypeScript
+
+| Change | Reason |
+| --- | --- |
+| Half of a surrogate pair that a string writes as an escape without its other half, such as `"\uD83E"`, is U+FFFD in the strings and names of a target. | Blood strings are always valid UTF-8. The source of the target is unchanged, because the escape itself is ASCII; a test with such a title is asked about once more. |
+| A source that nests tens of thousands of levels deep, or a chain of that many names, is reviewed like any other. | The TypeScript Argus ended in `RangeError: Maximum call stack size exceeded` there. |

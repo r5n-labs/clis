@@ -1,0 +1,13 @@
+namespace argus
+
+/// The text of a file at one moment, and whether its owner may run it.
+priv struct FileVersion {
+    source: str
+    executable: bool = false
+}
+
+/// A file with its path in the project.
+priv struct ProjectFile {
+    path: str
+    version: FileVersion
+}

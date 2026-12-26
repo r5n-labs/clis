@@ -1,0 +1,211 @@
+namespace argus
+
+priv const TYPESCRIPT_SAMPLE: str = r#"/** Żółw 🦊 */
+@sealed() export default class Żółw<T extends object> extends Base implements A, B {
+  private static readonly 'na me': Map<string, T[]> = new Map(); // ślad 🦊
+  constructor(private x?: number, ...rest: unknown[]) { super(x ?? 0); }
+  get value(): T | undefined { return this.items?.[0]?.value!; }
+}
+import type { Node as N } from "./ż";
+export * from "./b";
+const f = async <U,>({ a, b: [c] = [] }: P): Promise<void> => { await g(`🦊${a}é`, /x+/g); };
+"#
+
+priv const TSX_SAMPLE: str = """
+export const Lis = ({ id }: Props) => (
+  <Box key={id} {...rest} title="🦊">
+    zażółć {/* note */} <br /> &amp;
+  </Box>
+);
+"""
+
+priv const GDSCRIPT_SAMPLE: str = r#"@tool
+class_name Lis extends Node2D
+## Dok 🦊
+signal hit(damage: int)
+enum State { IDLE, RUN = 2 }
+@export var name_: String = "zażółć 🦊" # ślad
+const PATH := preload("res://a.tscn")
+
+func _ready() -> void:
+	if name_ == "🦊" and not $Child/Node.visible:
+		for i in range(3):
+			print(i, %Name)
+	else:
+		await hit
+	match 1:
+		_: pass
+
+class Inner:
+	var f = func(x): return x * 2
+"#
+
+priv const RESOURCE_SAMPLE: str = """
+[gd_scene load_steps=2 format=3 uid="uid://żółw"]
+
+[ext_resource type="Script" path="res://🦊.gd" id="1_a"]
+
+[node name="Główny 🦊" type="Node2D" groups=["a", "b"]]
+; uwaga
+script = ExtResource("1_a")
+position = Vector2(1.5, -2)
+metadata/x = { "k": &"n", 1: [null, true] }
+"""
+
+/// Sources whose trees are recorded node by node.
+priv fn recorded_samples() -> Vec<Sample> {
+    [
+        ts("sample.ts", TYPESCRIPT_SAMPLE),
+        tsx("sample.tsx", TSX_SAMPLE),
+        gd("sample.gd", GDSCRIPT_SAMPLE),
+        tres("sample.tscn", RESOURCE_SAMPLE),
+        ts("typeof.ts", "let a: typeof x.y.z;\nlet b: typeof P.q<R>;\nlet c: typeof ż[0].d;\nlet d: typeof import(\"a\");\n"),
+        ts("missing.ts", "// 🦊\nfunction f() {\n  return 1;"),
+        ts("error.ts", "const ż = 1; export const = ;\nlet 🦊 y = 2;\n"),
+        tres("error.tres", "[resource]\na = 1\nb = [1, 2\n"),
+        gd("error.gd", "func ż(\n\tpass\n"),
+    ]
+}
+
+/// Sources at the edges of what a file can hold, recorded as the digest of their nodes.
+priv fn edge_samples() -> Vec<Sample> {
+    let bom = "\u{FEFF}"
+    let foxes = repeated("🦊", 6000)
+    let out: Vec<Sample> = []
+    for language in [SyntaxLanguage.TypeScript, SyntaxLanguage.Tsx, SyntaxLanguage.GDScript, SyntaxLanguage.GodotResource] {
+        let label = language_label(language)
+        for edge in [("empty", ""), ("blank", " \n\t\r\n "), ("bom", bom.clone()), ("newline", "\n"), ("nul", "\0"), ("ctrl-z", "\u{1A}")] {
+            out.push(Sample { language, path: "$label ${edge.0}", text: edge.1.clone() })
+        }
+    }
+    out.push(ts("bom", "${bom}export const a = \"ż\";\n"))
+    out.push(ts("bom inside", "const a = 1;${bom}const b = 2;\n"))
+    out.push(ts("crlf", TYPESCRIPT_SAMPLE.replace("\n", "\r\n")))
+    out.push(gd("crlf", GDSCRIPT_SAMPLE.replace("\n", "\r\n")))
+    out.push(tres("crlf", RESOURCE_SAMPLE.replace("\n", "\r\n")))
+    out.push(ts("nul inside", "const a = 1;\0const b = 2;\n// \0 x\n"))
+    out.push(gd("nul inside", "var a = 1\nvar b = \"\0\"\n"))
+    out.push(ts("long pairs, even", "/* $foxes */ const a = \"$foxes\";"))
+    out.push(ts("long pairs, odd", "/*  $foxes */ const a = \"$foxes\";"))
+    out.push(ts("deep parentheses", "x = ${repeated("(", 300)}1${repeated(")", 300)};"))
+    out.push(tsx("deep elements", "x = ${repeated("<a>", 200)}${repeated("</a>", 200)};"))
+    out.push(tres("deep arrays", "[resource]\na = ${repeated("[", 300)}${repeated("]", 300)}\n"))
+    out.push(gd("deep indents", "func f():\n${indented_ifs(60)}"))
+    out
+}
+
+/// `depth` nested `if` statements of GDScript, one level of tabs each.
+priv fn indented_ifs(depth: u64) -> str {
+    let out = ""
+    for level in 1..=depth { out.push("${repeated("\t", level)}if a:\n") }
+    out.push("${repeated("\t", depth + 1)}pass\n")
+    out
+}
+
+test "syntax: every node of a tree is what web-tree-sitter gives, in UTF-16 code units" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("syntax-trees")?
+        let samples = recorded_samples()
+        let shown: Vec<str> = []
+        for s in samples {
+            let tree = sample_tree(s)?
+            shown.push("# ${s.path}\n${std.text.join(tree_lines(tree, field_names(tree)), "\n")}")
+        }
+        assert_same("trees", answer(mut r, "trees", t.path(), "syntax-trees", [samples_json(samples)])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "syntax: empty, blank, odd and deep sources give the trees of web-tree-sitter" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("syntax-edges")?
+        let samples = edge_samples()
+        let shown: Vec<str> = []
+        for s in samples {
+            let tree = sample_tree(s)?
+            shown.push("${s.path} ${lines_digest(tree_lines(tree, field_names(tree)))}")
+        }
+        assert_same("edges", answer(mut r, "edges", t.path(), "syntax-digests", [samples_json(samples)])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// The entry of `nodes` at `at`, none before the first or after the last.
+priv fn entry_at(nodes: [SyntaxNode], at: i64) -> Option<SyntaxNode> {
+    if at < 0 || at >= nodes.len().to_i64() { .None } else { .Some(nodes[at.to_u64()]) }
+}
+
+test "syntax: siblings, parents and first children agree with the lists of children" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for s in recorded_samples() {
+            let t = sample_tree(s)?
+            let root = tree_root(t)
+            assert node_parent(t, root).is_none() && node_next_sibling(t, root).is_none() && node_previous_sibling(t, root).is_none()
+            assert node_next_named_sibling(t, root).is_none() && node_previous_named_sibling(t, root).is_none()
+            for i in 0..tree_len(t) {
+                let n = SyntaxNode { index: i.to_u32() }
+                let children = child_nodes(t, n)
+                assert node_first_child(t, n) == entry_at(children, 0)
+                let named: Vec<SyntaxNode> = []
+                for c in 0..children.len() {
+                    let child = children[c]
+                    let at = c.to_i64()
+                    assert node_parent(t, child) == .Some(n) && node_is_within(t, child, n) && !node_is_within(t, n, child)
+                    assert node_next_sibling(t, child) == entry_at(children, at + 1) && node_previous_sibling(t, child) == entry_at(children, at - 1)
+                    assert node_previous_named_sibling(t, child) == entry_at(named, named.len().to_i64() - 1)
+                    if node_is_named(t, child) {
+                        if !named.is_empty() { assert node_next_named_sibling(t, named[named.len() - 1]) == .Some(child) }
+                        named.push(child)
+                    }
+                }
+                assert named == named_child_nodes(t, n)
+                if !named.is_empty() { assert node_next_named_sibling(t, named[named.len() - 1]).is_none() }
+            }
+        }
+    }
+}
+
+test "syntax: a field is found by its name, and a grammar without that field finds nothing" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let t = parse_syntax(.TypeScript, "a.ts", "function żółw(a) { return a; }")?
+        let declaration = named_child_nodes(t, tree_root(t))[0]
+        let .Some(name) = child_by_field(t, declaration, "name") else { fail clikit.fault("Test", "no name", "") }
+        assert node_text(t, name) == "żółw" && node_field(t, name) == "name" && node_parent(t, name) == .Some(declaration)
+        assert child_by_field(t, declaration, "return_type").is_none() && child_by_field(t, declaration, "nothing").is_none() && child_by_field(t, declaration, "").is_none()
+        assert child_by_field(t, name, "name").is_none()
+        let godot = parse_syntax(.GodotResource, "a.tres", "[a]\n")?
+        assert child_by_field(godot, tree_root(godot), "name").is_none()
+    }
+}
+
+/// The language that a list of files calls `label`.
+priv fn language_named(label: str) -> SyntaxLanguage {
+    match label {
+        "TypeScript" => .TypeScript,
+        "TSX" => .Tsx,
+        "GDScript" => .GDScript,
+        _ => .GodotResource,
+    }
+}
+
+test "syntax: while recording, the files of ARGUS_SYNTAX_CORPUS give the trees of web-tree-sitter" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let list: str = std.sys.Env.var("ARGUS_SYNTAX_CORPUS") ?? ""
+        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
+        if list.is_empty() || !is_live(r) { return }
+        let shown: Vec<str> = []
+        for line in std.sys.Fs.read_text(list)?.trim_end().split("\n") {
+            let tab = line.find("\t")?
+            let path = line[tab + 1..].clone()
+            let tree = syntax_tree(language_named(line[..tab]), std.sys.Fs.read_text(path)?)?
+            shown.push("$path ${lines_digest(tree_lines(tree, field_names(tree)))}")
+        }
+        assert_same("files", answer(mut r, "files", t.path(), "syntax-files", [list])?, std.text.join(shown, "\n"))
+    }
+}

@@ -1,0 +1,182 @@
+# Argus (Blood) - Agent Guidelines
+
+Argus written in Blood: one package, namespace `argus`, built to one native executable. It replaces [`packages/argus`](../packages/argus/AGENTS.md) once it ships; until then the TypeScript package stays the released Argus and is not changed for the port. The root [AGENTS.md](../AGENTS.md) and [docs/blood-layout.md](../docs/blood-layout.md) still apply; this guide covers what is particular to Argus. Every deliberate difference from the TypeScript Argus is listed in [docs/changes-from-ts.md](docs/changes-from-ts.md), and a difference that is not listed there is a bug.
+
+## Toolchain
+
+| Task | Command |
+|------|---------|
+| Fetch the locked packages, once per checkout | `~/.blood/bin/blood pkg fetch` |
+| Type check, then lint (must report no findings) | `~/.blood/bin/blood check`, `~/.blood/bin/blood lint` |
+| Run every test | `sh argus/scripts/test.sh` |
+| Run one area | `sh argus/scripts/test.sh -k state:` |
+| Record what TypeScript gives | `sh argus/scripts/record.sh "$PWD"` |
+
+- The workspace pins the toolchain in `workspace.blood`. `package.blood` depends on `clikit` by path, with `allow_ffi`, and compiles the C sources of `native/` into every program of the package, so a build needs clang.
+- `scripts/test.sh` builds `.build/argus` and `.build/lock-racer`, and runs the tests with `ARGUS_BIN` naming the first, so always run tests through the script. Set `BLOOD` to use another compiler path.
+- `.blood/` and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
+
+## Layout
+
+Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/blood-layout.md). Every `foo_tests.blood` sits beside `foo.blood`. The names in brackets are the TypeScript files that a file follows.
+
+| Path | Holds |
+|------|-------|
+| `main.blood`, `cli/` | the entry point, the version and the command line: `cli/commands.blood` is the table of every command, option and removed path |
+| `commands/` | what the commands do (`commands/`): `init.blood`, `config/` with its menu and questions, `review.blood` with the arguments of `run` and of every command that plans, `report/` with a file for each `argus report` command, `unfinished.blood` |
+| `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members |
+| `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` is generated from `packages/argus/src/presets/*.json` |
+| `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
+| `domain/source/` | targets and parsed files (`domain/source-target.ts`), the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
+| `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
+| `domain/languages/literals.blood` | the methods whose strings hold a literal, for every language (`analysis/literal-index.ts`) |
+| `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them (`languages/typescript/`) |
+| `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest (`frameworks/test-runners/`) |
+| `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
+| `domain/models/` | what a request to a decision model needs: endpoints and their keys (`providers/endpoint.ts`, the clients), the choice of a proxy, request bodies (`systemone/`), the shared schedule (`RequestScheduler.ts`), failures and retries (`retries.ts`), reading an answer |
+| `domain/reports/` | the report on a review plan, its ids and documents (`reports/report-data.ts`, `report-index.ts`), which answers are candidates and their queues (`selection.ts`, `candidates.ts`, `queues.ts`), evidence that contexts share (`SharedEvidence.ts`), a report read from a snapshot (`schema.ts`), the handoff for agents (`ReviewCatalogue.ts`, `llm.ts`), the texts that `run` and `report create` print (`terminal.ts`, `snapshot-summary.ts`), the page of the HTML viewer (`html.ts`) and its generated bundle |
+| `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`), the identity and the index of a snapshot (`snapshot-index.ts`) |
+| `domain/text.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, ISO times, the failure of a value that breaks a rule |
+| `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
+| `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`), the state that the help looks at (`help/state.ts`) |
+| `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources (`ProjectScanner.ts`) |
+| `services/git/` | git commands, the snapshot and the base commit's files (`git-snapshot.ts`), diffs (`change-diff.ts`), the change set (`ChangeContextBuilder.ts`) |
+| `services/models/` | the client that the environment gives (`create-evaluator.ts`), the loop over running requests, the curl child of a request |
+| `services/reports/` | saving and reading review snapshots, resolving submissions (`ReviewSnapshotStore.ts`), writing the HTML page (`commands/report/shared.ts`) |
+| `services/verification/` | the hashes a review snapshot keeps and the verdict templates (`ReviewSnapshotStore.ts`), saved verdicts (`VerificationStore.ts`) |
+| `services/fault.blood` | failures as `clikit.Fault` |
+| `platform/` | `child.blood`, the processes Argus starts; `file_mode.blood`, permission bits of an open file |
+| `testing/` | shared test helpers, the recordings, and the program of the lock races |
+| `native/` (beside `src/`) | tree-sitter's C runtime, the generated grammars and `syntax.c`, the calls between them and Blood; see [native/README.md](native/README.md) |
+| `docs/changes-from-ts.md` | every difference from the TypeScript Argus |
+
+Rules live in `domain/`, which reads at most; files, locks and processes live in `services/` and `platform/`.
+
+`testing/lock_racer.blood` is the only file with a namespace of its own, `argus.lock_racer`: Blood builds a second program only from a `pub fn main` in another namespace. It calls `argus.race_lock` and nothing else, and no package ships it.
+
+## Command line
+
+- `cli/commands.blood` holds every text that help shows. Help, the menu of `argus -i`, `--help --json` and the parser all read that table, so a new option needs one line there and nothing else.
+- `run_command_line` in `cli/exec.blood` finds and parses a command, and `dispatch` calls its function, which gets a `Call` and returns a `clikit.Outcome` or fails. Text and document are written in one place, `write_result`, and failures in `report_failure`.
+- `argus run`, in `commands/review.blood`, checks its arguments and then fails with `unfinished(call)`, and so does `fresh_report` in `commands/report/fresh_report.blood`, the one call with which `argus report create` and `argus report verify` plan a review. Whoever ports the plan replaces both lines and deletes `unfinished.blood`, `assert_unfinished` and the tests that use it.
+- `list`, `show` and `export` read what `create` saved and plan nothing: `list` reads the index of a snapshot, the others the snapshot. Only `create` and `export --html` make a verdict template, and one that is there is never written again.
+- `report verify` asks for the base, takes the cache lock, and only then refuses a missing base, plans and saves: `asked_base` asks and `refuse_missing_base` refuses. `save_review` and `import_review` hold what comes after the plan. `given_back` ends a command that holds the lock.
+- Questions go through `clikit` and are drawn on stderr. `ask_checked` asks again with the refused answer in place. A cancelled question is a `quiet` failure that ends the command with exit 0; the menu of `argus config` must pass it on.
+- `cli/suggest.blood` holds the rules behind "Suggested" in the global help and in `argus -i`; `read_review_state` in `services/state/review_state.blood` reads what they need. Every global help page waits for both: local files only, none of more than 2 MiB, no program, no write. What is damaged counts as not there, and a project that cannot be read gets no suggestion. A reason names a variable, never its value.
+- A course in `testing/shell_tests.blood` runs the same steps with both programs and compares exit code, streams and files; stdout counts with its empty lines and blanks, stderr without them and without the marks of a failure. At a terminal, `visits`, it also compares each question with its choices. After a difference both texts lie whole in `.build/differing/`.
+- Saved reviews in a course come from `testing/saved_reviews_tests.blood`. `saves` makes one of a sample plan whose project is `/`, so its ids are the same in every directory. `replans` runs a command around a sample plan: TypeScript gets it in the place of its planner (`scripts/reference-plan.ts`), and Blood runs what follows the plan. Look at each new recording once: both programs also agree when a sample is refused.
+
+## State
+
+- Configurations, the evaluation cache, journals, run reports and `run.lock` are shared with the TypeScript Argus: both read what either writes, and either excludes the other while it holds the lock.
+- Fingerprints are byte-identical: canonical JSON with keys in UTF-16 order, strings escaped and numbers spelled as JavaScript does, hashed with SHA-256. A changed digest orphans every cached answer.
+- Documents keep JavaScript's member order (array-index keys first, a repeated key's last value at its first position), so a saved configuration matches the TypeScript editor's output byte for byte.
+- Every state file goes through `services/state/files.blood`: written beside its target and renamed over it, directories 0700, files 0600. `write_compact` hands a document to its file in pieces of about one MiB; never build the text of a run report as one string.
+- One parse of a configuration reads each bundled question at most once. Pass the `Bundled` of the operation on instead of making another; `Bundled.parses` counts the reads and the tests bound it.
+- `run.lock` is overwritten in place, never moved, and only under `run.lock.reclaim`. Whoever changes `run_lock.blood` runs `record.sh "$PWD" -k state:`, whose races mix Blood with TypeScript processes.
+- For the model-runner slice: the TypeScript Argus releases `run.lock` on SIGINT and SIGTERM, and the Blood one must too before a command holds the lock (`run` and `report verify` do). `EvaluationStore.lock` registers both handlers before the lock file exists, and removes them when the lock is released or refused. A signal deletes the lock, only if it still names this process's owner, and then the process sends itself the same signal: it ends by that signal (143 for SIGTERM in a shell) and prints nothing of its own. Nothing handles SIGHUP, so that and SIGKILL leave the lock, which the next run replaces as stale. Three tests in `packages/argus/tests/services/cache-lock.test.ts` pin this: "signal handlers are registered before the lock exists", "a held lock refuses a second holder in the same process and the refusal leaves no signal handlers behind" and "a terminating signal releases the cache lock".
+
+## Syntax
+
+This API is what the TypeScript and GDScript extractors are written against. It is frozen: a slice that needs more adds its own function in its own folder, or proposes the change as a task of its own.
+
+`parse_syntax(language, path, move source)` gives a `SyntaxTree`, or fails `SyntaxNotUnderstood` with the place of the first error, as `read` in `TreeSitterParser.ts` does. A tree that it gives has no error and no missing node. It needs the service `NativeTrees`: `main` writes `needs { NativeTrees }`, a test writes `provide { std.sys.Host, NativeTrees.Live, TreeSitter }`. Nothing after it does: a tree is a plain value that owns its source and a table of its nodes, so an extractor is a pure function over it and may keep it as long as it likes.
+
+| web-tree-sitter | Here |
+|-----------------|------|
+| `tree.rootNode` | `tree_root(t)` |
+| `node.type`, `node.text` | `node_kind(t, n)`, `node_text(t, n)` |
+| `node.id`, `a.id === b.id` | the `SyntaxNode` itself, `a == b`; it can be the key of a map |
+| `node.parent`, `node.nextSibling`, `node.previousSibling`, `node.nextNamedSibling`, `node.previousNamedSibling` | `node_parent(t, n)`, `node_next_sibling(t, n)`, `node_previous_sibling(t, n)`, `node_next_named_sibling(t, n)`, `node_previous_named_sibling(t, n)`, each an `Option` |
+| `node.children`, `node.namedChildren` | `child_nodes(t, n)`, `named_child_nodes(t, n)` |
+| `node.childForFieldName("name")` | `child_by_field(t, n, "name")`, an `Option` |
+| `node.startIndex`, `node.endIndex` | `node_utf16_start(t, n)`, `node_utf16_end(t, n)`; `node_start(t, n)`, `node_end(t, n)` are bytes |
+| `node.startPosition.row`, `node.endPosition.row` | `node_start_row(t, n)`, `node_end_row(t, n)` |
+| `nodePosition(node)`, `textPosition(..)`, `syntaxNotUnderstood(..)` | `node_position(t, n)`, `text_position(..)`, `syntax_not_understood(..)` |
+| `nodeGroups(root, groups)`, `group.entries`, `group.within(node)` | `find_groups(mut t, groups)`, `grouped_nodes(g, name)`, `grouped_within(g, t, name, n)` |
+| `siblingIndex()` | not needed: a sibling costs one look into the table |
+
+- These are free `priv fn`s of the one namespace, as everywhere in this repository: a private method cannot be called from another file, and `blood lint` refuses a public function that only tests reach.
+- Ask for a field with `child_by_field`, never by comparing `node_field(t, child)`. The two differ as they do in tree-sitter: in `typeof a.b.c` the field `property` of `a.b.c` is `b`, and the fingerprints of the TypeScript Argus rest on that answer.
+- `node_kind`, `node_text` and `node_field` lend a `view str` of the tree. Compare and slice it as it is, and write `.to_owned()` where a value or a function keeps it; the compiler says `view_escapes` where that is missing.
+- Bytes are for slicing `t.source` and for ordering. TypeScript counted UTF-16 code units, and its numbers are part of unit ids (`import:<startIndex>`, `export:<startIndex>`), of messages and of limits in characters: write `node_utf16_start`, `node_position`, `utf16_len`, `utf16_prefix` and `utf16_suffix` there. The last two never split a character; where JavaScript's `slice` cuts a surrogate pair, `expression-label.ts` drops the half that is left, which gives the same text. Test such code with a source that is not ASCII.
+- Search a file once with `find_groups(mut t, [("calls", ["call_expression"]), ..])` and ask the result about each declaration with `grouped_within`. `t.searches` counts the searches; the scaling tests of an extractor assert that it does not grow with the declarations. A node means nothing in another tree.
+- A source can nest a hundred thousand levels deep. Walk with a loop and a list of nodes, or over `find_groups`: a recursive function overflows the stack.
+- The sources in `native/` are third-party code: never edit them; `native/README.md` says how to change a patch or a version. `syntax.c` is ours and treats its input as hostile: it refuses a handle that is no tree, a table that is too small and a source over 2 GiB. `NativeTree` in `native.blood` is linear, so the compiler refuses code that forgets to close a tree or uses one afterwards.
+- Whoever changes `native/`, `native.blood` or `tree.blood` compares real files too: `ARGUS_SYNTAX_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k syntax:`, where each line of the list is a language (`TypeScript`, `TSX`, `GDScript` or `Godot resource`), a tab and an absolute path. Every node of every file, each of its fields included, must be the one that web-tree-sitter gives.
+
+## TypeScript
+
+- `parse_typescript(path, move source)` gives the `SourceFile` with its targets and the `TsModule` with its symbols, or fails `SyntaxNotUnderstood`; `is_typescript_path(path)` says which files it takes. Both values are plain and hold no tree. `symbols.blood` describes the module: scopes, bindings, units, expressions and uses are lists that refer to each other by place.
+- `typescript_project(modules, places, files)` is the index over the files of a project: `modules` is a list of `TsModule`s, `places` says which of them the project holds, in the order of its `SourceFiles`. Hand the same `modules` and `files` to every call. The working tree and the base of a change can share one list, so parse a file that is the same in both once.
+- On that index, `typescript_selection(mut p, modules, target, options)` gives the source of a target with what it rests on, `typescript_usages(mut p, modules, files, target)` the places of the methods that call it, and `typescript_declarations(p, modules, path)` what a file declares outside its functions. Literal usages come from `literal_index(files.files, { file => file.adapter_id == TYPESCRIPT_ID })`. A path that is no file of the project gives none.
+- Keep one index for a whole run: it follows each use and measures each text once, however many targets are selected (`p.followed`, `p.measured` and `p.probed` count that, and the tests hold them).
+- A name is followed by `ts_follow`, step by step with a list of what waits. Never make it recursive: chains of aliases, types and modules can be as long as a source makes them.
+- A test runner is known through `test_call_role`, a fixed set for bun:test, vitest and jest, so nothing is handed to the extraction.
+- `fixtures/typescript-projects.txt` holds the samples: a line `=== <title>` for each project and `--- <path>` for each file. `scripts/reference-typescript.ts` parses them with TypeScript, `shown_tests.blood` writes the same text from Blood. Add a sample for every rule you change and record again.
+- Whoever changes the extraction compares real files too: `ARGUS_TYPESCRIPT_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k typescript:`, where each line of the list is an absolute path. `ARGUS_TYPESCRIPT_SHOW=<directory>` keeps what Blood gave for each file. Whoever changes the references compares a whole project with `ARGUS_TYPESCRIPT_PROJECT=<root>` beside it, a list of paths below that root and `-k ts-references:`; `ARGUS_TYPESCRIPT_TARGETS=<count>` says above how many targets each takes one set of options in turn. Never copy a file of another project into the samples.
+
+## Project files and git
+
+A review reads the project once, and everything later works on what was read. The order of the calls is the order of `ProjectScanner.scan` and `collectChanges`:
+
+1. `selection_of(config)` parses the globs of the configuration once; pass the `Selection` on.
+2. With `--base`, `capture_git_snapshot(root, base)` comes before any file is read.
+3. `read_sources(root, selection, snapshot, needs_file)` gives the files in the order of the walk. `needs_file` is where a language asks for a file that the configuration does not include: `AnalysisServices.needsFile`, which is `tsconfig.json` and its like. Such a file is configuration and no source: only what `any_glob_matches(selection.wanted, path)` is parsed, and only what `is_reviewed` gives targets.
+4. `read_baseline_sources(root, selection, snapshot, needs_file)` gives the same files of the base commit. One that does not parse is supplied as plain text, with a note that starts with `baseline_label(commit)`.
+5. `changed_files(snapshot, selection, baseline, files, skipped)` compares the two, where `skipped` holds the paths whose syntax was not understood, and `changed_sources(commit, changes)` adds the diffs. Each result is the `source` and `end_line` of the target `changes:<path>`; its other fields are constants in `collectChanges`. Without a snapshot the command fails `Cannot collect changes: scan the project with a Git base revision`.
+
+- The order of the walk decides the order of targets and reports and, through the context files, fingerprints. It is that of `localeCompare`, so sort names with `sorted_places`, and use `utf16_cmp` only where TypeScript calls `sort()` without a comparison.
+- Open a file of the project only through `read_project_file` or `hash_project_text`. They refuse a path outside the project and a symbolic link, also one that takes the place of the file after the check, and a pipe cannot hold them up.
+- Only `UnreadableDirectory` and `UnreadableFile` mean missing permission, and their hint offers `exclude`. Never skip a file for another failure: a review that leaves a file out without saying so is worse than none.
+- Run git through `git_text` or `git_command`, which keep git from taking optional locks and from asking for a password. Give `git_text` the failure that tells the user what was wanted. Ask for `-z` output and split it with `nul_fields`; names can hold spaces, tabs and line ends.
+- Many objects go through one `git cat-file --batch` (`read_blobs`). `run_with_input` reads the output while it writes the input; writing first and reading later stops for good once both pipes are full.
+- A diff compares two private copies in a temporary directory of mode 0700, so neither the attributes nor the settings of the project change it. The copies are removed on every path.
+- `find_verification` gives a saved verdict only while every file it names as evidence still has the same hash. `capture_files` gives the hashes that a review snapshot stores.
+
+## Reports and snapshots
+
+`report_data(move plan, requests, iso_time(now))` makes the report of a plan. `argus report create` then calls `join_verdicts`, `save_snapshot` with the files that `capture_files` gave before the plan was made, and `save_verdict_template`; `run` only joins the verdicts. `argus report verify` calls `resolve_verdicts` and `import_verdicts`, `list` calls `read_snapshot_index`, and everything that shows a saved review calls `read_snapshot` and `attach_verdict_template`.
+
+- A review id, a context id and a snapshot id are fingerprints, and a snapshot is refused when its content does not give its hash. Any change of a document in `report_json.blood` or `review_snapshots.blood` therefore loses every saved verdict and snapshot; `record.sh "$PWD" -k snapshot:` has to agree first.
+- A report owns its contexts, and its results name them by their place. Never copy a context to look at it, never make one value or one string of a whole report: `emit_report` and `report_hash` go through the contexts and the results one at a time.
+- `PlanIds.hashed`, `SharedEvidence.hashed` and `RestoredReport.hashed` count fingerprints. The tests bound them: each context, question and piece of evidence once.
+- `handoff_batches` gives the parts of a handoff and `handoff_part_text` writes one. The length of a bundle is the sum of its members, so a new member of `handoff_bundle` has to be counted there too; the tests compare the sum with the written length, and `HandoffBatches.measured` bounds the work.
+- `report_keys` knows the two orders of members that TypeScript has, for a report it made and for one it read.
+
+## Model calls
+
+`model_client(model, retries)` reads the environment once and fails before anything is asked. `open_calls(client)` starts a queue, `ask_model(mut calls, place, plan, batch)` puts a request into it, and `next_call_event(mut calls)` waits for the next thing that happens: a retry, an answer or a failure, each with the `place` that the caller gave. `end_calls` hangs up whatever still runs; the compiler refuses code that forgets it.
+
+- One loop in one thread looks after all requests. Whoever handles an event is not interrupted by another request, so the schedule, the receipts and the cache need no lock. Never add a thread for a request.
+- Each attempt is a `curl` process in a process group of its own, started through `/bin/sh` by `curl.blood`. Blood's own TLS is not used.
+- The key and the body reach curl on standard input: the script puts the settings, the key among them, into a shell variable that is not exported, and pipes it to `curl --config -`. Never put a key into an argument, a variable, a file, a message or a debug text, and never pass on what curl prints as an error, which may repeat an address with a password. `curl_key_tests.blood` looks for a made-up key in all of these places.
+- A child gets the variables it needs and no others: curl those of `CURL_VARIABLES`, git everything but `KEY_VARIABLES`. A new variable that holds a key goes into that list.
+- Redirects are refused, so a key never goes to another host, and nothing turns the check of certificates off.
+- A test of the loop runs under `ModelWire.Scripted` and `std.sys.Clock.Test`, so no time passes. A test of curl itself plays a server of this machine with `testing/loopback_tests.blood`. Neither ever names a real provider.
+
+## HTML viewer
+
+`write_html_report` writes a page that shows a report in a browser with no file beside it. The React sources stay TypeScript in `viewer/`, the private workspace package `@r5n/argus-viewer`; their bundle is `src/domain/reports/viewer_assets.blood`, a generated Blood source, so building argus needs no Bun.
+
+- After any change below `viewer/src`, to `viewer/bundle.ts` or to the version of a bundled package, bundle again with the Bun release that CI pins: `<path of bun 1.4.5>/bun argus/viewer/bundle.ts`. Another release gives other bytes, so the script refuses it. Never edit the generated file.
+- `bun test argus/viewer` fails under every Bun release when the digest of the inputs or of the content does not fit, and with the pinned release it bundles again and compares the bytes, which CI does on macOS and Linux. Move `VIEWER_BUN_VERSION` in `viewer/viewer-source.ts` with `BUN_VERSION` in CI, and bundle again.
+- A page is text from foreign projects inside HTML. Report text goes through `inline_json` only, the policy allows the one script with the nonce of the page and no request, and `tests/page.test.ts` reads recorded pages with an HTML parser. Keep all three.
+- `packages/argus` keeps its own viewer until the switch, and `tests/until-switch.test.ts` fails when the two differ in more than their imports. The switch deletes that test.
+
+## Recordings
+
+Expected documents, messages, hints and files come from the TypeScript Argus, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
+
+- `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
+- `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
+- A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model. `model-proxies` alone starts a second Bun that may `fetch`, from addresses of this machine only.
+- `scripts/reference-cli.ts` (with `reference-terminal.ts`, which reads a screen), `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-project.ts`, `scripts/reference-models.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+
+## Tests
+
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for help, words, the menu and what the program refuses before a command runs, `command:` for what the commands do, `report-command:` for what `argus report` does with a saved review, `suggest:` for what the help suggests, `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
+- A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
+- Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
+- To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
+- Pin every bug fix with a test that fails without it.

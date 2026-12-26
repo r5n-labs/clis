@@ -1,0 +1,80 @@
+namespace argus
+
+priv const MAX_SUGGESTIONS: u64 = 3
+priv const NO_CONFIG_REASON: str = "No .argus/config.json here or in a parent directory (or pass --config <path> to each command)"
+priv const LIVE_LOCK_REASON: str = "Another argus process (a run or a verdict import) holds cache/run.lock"
+priv const RECLAIMED_LOCK_REASON: str = "Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running)"
+
+/// The commands that fit the project of the working directory, for the help page and the menu,
+/// `argusSuggestions` in help/suggestions.ts. Every global help page waits for this, so it reads local
+/// files only and starts no program. Nothing is suggested for a project that cannot be read.
+priv fn suggest_for() -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } {
+    let .Ok(cwd) = try clikit.Sys.cwd() else { return [] }
+    let .Some(path) = find_config(cwd) else { return [Suggestion { command: "$PROGRAM init", reason: NO_CONFIG_REASON.clone() }] }
+    let .Ok(found) = try project_suggestions(path) else { return [] }
+    let out: Vec<Suggestion> = []
+    for item in found {
+        if out.len() == MAX_SUGGESTIONS { break }
+        let command = clikit.sanitise(item.command, false)
+        if !out.any(|known| known.command == command) { out.push(Suggestion { command, reason: clikit.sanitise(item.reason, false) }) }
+    }
+    out
+}
+
+/// Everything that fits the project with the configuration at `path`, the most urgent first.
+priv fn project_suggestions(path: str) -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } fails { clikit.Fault } {
+    let config = load_config(.Some(path.clone()))?.config
+    let state = read_review_state(parent_dir(path))
+    match state.lock {
+        .Live => return [while_locked(config, state, LIVE_LOCK_REASON)],
+        .Reclaiming => return [while_locked(config, state, RECLAIMED_LOCK_REASON)],
+        _ => (),
+    }
+    let missing = missing_model_credentials(config.model)?
+    let needs_ = if missing.is_empty() { "" } else { "; argus run needs ${joined(missing, " and ")}" }
+    let run = suggested_command(config, ["run"])
+    let dry_run = suggested_command(config, ["run", "--dry-run"])
+    let out: Vec<Suggestion> = []
+    if endpoint_variable_to_fix(config.model)? is .Some(variable) {
+        out.push(Suggestion { command: dry_run.clone(), reason: "Fix or unset $variable" })
+    }
+    if state.has_journals || state.lock == .Stale {
+        out.push(Suggestion { command: run.clone(), reason: "An earlier run was interrupted; run restores its saved answers and resumes$needs_" })
+    }
+    if !state.has_evaluations { out.push(Suggestion { command: dry_run, reason: "Nothing evaluated yet; preview the requests$needs_" }) }
+    if state.pending > 0 { out.push(Suggestion { command: run, reason: "${state.pending} checks were still pending after the last run$needs_" }) }
+    if state.blocked > 0 {
+        out.push(Suggestion { command: "$PROGRAM config set maxRequestBytes <n>", reason: "${state.blocked} checks were blocked by the request limit; raise it or narrow contextFiles" })
+    }
+    if state.filled_template is .Some(template) {
+        out.push(Suggestion { command: shell_command([PROGRAM.clone(), "report", "verify", template.clone()]), reason: "Filled verdicts are waiting to be imported" })
+    }
+    if state.has_open_candidates { out.push(Suggestion { command: "$PROGRAM report export 1", reason: "The latest snapshot has open candidates" }) }
+    if state.has_evaluations && !state.has_snapshot {
+        out.push(Suggestion { command: suggested_command(config, ["report", "create"]), reason: "Answers are cached but no snapshot exists" })
+    }
+    out
+}
+
+/// What can be done while `reason` keeps a run from starting.
+priv fn while_locked(config: Config, state: ReviewState, reason: str) -> Suggestion {
+    if state.has_snapshot { return Suggestion { command: "$PROGRAM report list", reason: "$reason; read the latest snapshot meanwhile" } }
+    Suggestion { command: suggested_command(config, ["run", "--dry-run"]), reason: "$reason; a dry run takes no lock" }
+}
+
+/// The command `argus <words>`, with a base when `config` has change questions.
+priv fn suggested_command(config: Config, words: [str]) -> str {
+    let all = with_more([PROGRAM.clone()], words)
+    if has_change_questions(config) { all.append_cloned(["--base", "HEAD"]) }
+    shell_command(all)
+}
+
+/// The variable whose value is no endpoint that `model` can be asked at.
+priv fn endpoint_variable_to_fix(model: str) -> Option<str> needs { std.sys.Env } fails { clikit.Fault } {
+    let checked = try model_endpoint_identity(model)
+    if checked is .Err(f) {
+        if f.tag != INVALID_URL_TAG { fail f.clone() }
+        return .Some(known_model(model)?.url_variable)
+    }
+    .None
+}

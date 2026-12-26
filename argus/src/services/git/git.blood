@@ -1,0 +1,44 @@
+namespace argus
+
+/// Git must not take a lock that another process waits for, and must not ask for a password.
+priv const GIT_VARS: [(str, str); 2] = [("GIT_OPTIONAL_LOCKS", "0"), ("GIT_TERMINAL_PROMPT", "0")]
+
+/// The exit code of a git command that found differences, or no value for a setting.
+priv const GIT_DIFFERENCES: i64 = 1
+
+/// What a failing git command means to the user.
+priv struct GitFailure {
+    message: str
+    hint: str
+}
+
+priv fn changes_failure() -> GitFailure {
+    GitFailure { message: "Cannot collect changes", hint: "Check that the project is inside a Git repository and that git works there" }
+}
+
+/// The command `git <args>` in `cwd`.
+priv fn git_command(cwd: str, args: [str]) -> std.sys.Command needs { std.sys.Fs, std.sys.Env, Child } {
+    child_command("git", args, cwd, .Some(child_env_with(GIT_VARS)))
+}
+
+/// The standard output of `git <args>` in `cwd`, `git` in git-snapshot.ts: a failure names the
+/// command, its exit code and what git said.
+priv fn git_text(cwd: str, args: [str], failure: GitFailure) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let ran = run_command(git_command(cwd, args)) catch { e => fail unstarted_git(failure, e) }
+    git_output(ran, args, 0, failure)?
+}
+
+/// The output of a finished `git <args>`, which may also end with the exit code `accepted`.
+priv fn git_output(ran: Ran, args: [str], accepted: i64, failure: GitFailure) -> str fails { clikit.Fault } {
+    if ran.code != 0 && ran.code != accepted { fail git_fault(args, ran.code, ran.stderr, failure) }
+    ran.stdout.clone()
+}
+
+priv fn git_fault(args: [str], code: i64, stderr: str, failure: GitFailure) -> clikit.Fault {
+    let said = js_trimmed(stderr)
+    fault_because("${failure.message}: git ${joined(args, " ")} exited with $code", failure.hint, if said.is_empty() { "git printed no error" } else { said })
+}
+
+priv fn unstarted_git(failure: GitFailure, e: std.sys.IoError) -> clikit.Fault {
+    io_fault("${failure.message}: git could not be run", "Install git and make sure it is on PATH", e)
+}

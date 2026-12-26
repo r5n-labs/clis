@@ -1,0 +1,7 @@
+namespace argus.lock_racer
+
+/// One process of the lock race tests. It is a program of its own beside `argus`, which
+/// `scripts/test.sh` builds and no package ships; a program needs a namespace of its own.
+pub fn main() -> u8 {
+    provide { std.sys.Host, argus.FileMode.Live } { argus.race_lock(std.os.args()) }
+}

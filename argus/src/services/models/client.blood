@@ -1,0 +1,59 @@
+namespace argus
+
+/// The value of the first of the variables `names` that is set to more than white space, trimmed.
+priv fn first_model_variable(names: [str]) -> str needs { std.sys.Env } {
+    for name in names {
+        let value: str = js_trimmed(std.sys.Env.var(name) ?? "")
+        if !value.is_empty() { return value }
+    }
+    ""
+}
+
+priv fn known_model(model: str) -> ReviewModel fails { clikit.Fault } {
+    resolve_model(model) catch { e => fail fault_of(e) }
+}
+
+/// The endpoint that the environment sets for `model`, as it is part of the identity of every
+/// answer: `endpointIdentity` in providers/create-evaluator.ts. `.None` means the default.
+priv fn model_endpoint_identity(model: str) -> Option<str> needs { std.sys.Env } fails { clikit.Fault } {
+    let known = known_model(model)?
+    model_endpoint(known.url_variable, first_model_variable([known.url_variable.clone()]), known.default_url)?
+}
+
+/// The variables that have to be set before `model` can be asked, `missingCredentials` in
+/// providers/create-evaluator.ts.
+priv fn missing_model_credentials(model: str) -> Vec<str> needs { std.sys.Env } fails { clikit.Fault } {
+    let known = known_model(model)?
+    let own_endpoint = known.provider is .TypeSafe || !first_model_variable([known.url_variable.clone()]).is_empty()
+    let missing: Vec<str> = []
+    if own_endpoint {
+        if first_model_variable([known.key_variable.clone()]).is_empty() { missing.push(known.key_variable.clone()) }
+        return missing
+    }
+    if first_model_variable(["CLOUDFLARE_ACCOUNT_ID"]).is_empty() { missing.push("CLOUDFLARE_ACCOUNT_ID") }
+    if first_model_variable(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AUTH_TOKEN"]).is_empty() { missing.push("CLOUDFLARE_API_TOKEN") }
+    missing
+}
+
+/// The client that asks `model` with the endpoint and the credentials of the environment, repeating
+/// a failed request up to `retries` times, `createEvaluator` in providers/create-evaluator.ts.
+priv fn model_client(model: str, retries: u64 = 3) -> ModelClient needs { std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
+    let known = known_model(model)?
+    let endpoint = model_endpoint_identity(model)?
+    let made = try chosen_model_client(known, endpoint)
+    let client = match made {
+        .Ok(c) => c,
+        .Err(e) => fail fault_of(e),
+    }
+    if retries > MAX_RETRIES { fail fault("--retries must be an integer between 0 and $MAX_RETRIES", "") }
+    if !is_installed("curl") { fail fault("Cannot find curl, which sends the requests to the model", "Install curl and make sure it is on PATH") }
+    client.retries = retries
+    client
+}
+
+priv fn chosen_model_client(known: ReviewModel, endpoint: Option<str>) -> ModelClient needs { std.sys.Env } fails { Invalid } {
+    let key = first_model_variable([known.key_variable.clone()])
+    if endpoint is .Some(url) { return endpoint_model_client(known, key, url)? }
+    if known.default_url is .Some(url) { return endpoint_model_client(known, key, url)? }
+    cloudflare_model_client(known, first_model_variable(["CLOUDFLARE_ACCOUNT_ID"]), first_model_variable(["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AUTH_TOKEN"]))?
+}

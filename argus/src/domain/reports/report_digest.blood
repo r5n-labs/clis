@@ -1,0 +1,51 @@
+namespace argus
+
+/// Streams an object with the keys `keys` into `d` in canonical order; `value` streams the member at
+/// a place of `keys`.
+priv fn digest_object(mut d: Digest, keys: [str], value: (mut Digest, u64) -> ()) {
+    let order = Vec.from_fn(keys.len()) { i => i }
+    order.sort_by { a, b => utf16_cmp(keys[a], keys[b]) }
+    if keys.is_empty() { return digest_push(mut d, "{}") }
+    for i in 0..order.len() {
+        let head = if i == 0 { "{" } else { "," }
+        digest_push(mut d, "$head${js_string(keys[order[i]])}:")
+        value(mut d, order[i])
+    }
+    digest_push(mut d, "}")
+}
+
+/// The hash that a snapshot keeps of its report, `snapshotReportHash` in ReviewSnapshotStore.ts: the
+/// members `keys` without the verdict file, the time and the snapshot's own id. The results and the
+/// contexts, whose ids are `context_ids`, are made one at a time.
+priv fn report_hash(keys: [str], context_ids: [str], results: u64, context: u64 -> std.json.Value, result: u64 -> std.json.Value, member_of: str -> std.json.Value) -> str {
+    let hashed: Vec<str> = ["generatedAt", "snapshotId"]
+    for key in keys {
+        if key != "generatedAt" && key != "snapshotId" && key != "verdictFile" { hashed.push(key.clone()) }
+    }
+    let d = digest_new(false)
+    digest_object(mut d, hashed) { d, at =>
+        match hashed[at] {
+            "generatedAt" => digest_push(mut d, "\"\""),
+            "snapshotId" => digest_push(mut d, "null"),
+            "contexts" => digest_object(mut d, context_ids) { d, i => digest_canonical(mut d, context(i)) },
+            "results" => {
+                digest_push(mut d, "[")
+                for i in 0..results {
+                    if i > 0 { digest_push(mut d, ",") }
+                    digest_canonical(mut d, result(i))
+                }
+                digest_push(mut d, "]")
+            },
+            _ => digest_canonical(mut d, member_of(hashed[at])),
+        }
+    }
+    digest_flush(mut d)
+    hex_of(d.first.finish())
+}
+
+/// `snapshotReportHash` of the report `r`.
+priv fn snapshot_report_hash(r: Report) -> str {
+    let ids: Vec<str> = []
+    for c in r.contexts { ids.push(c.0.clone()) }
+    report_hash(report_keys(r), ids, r.results.len(), { i => report_context_json(r.contexts[i].1) }, { i => result_json(r, r.results[i], .Whole) }, { key => report_member(r, key) })
+}

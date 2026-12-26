@@ -1,0 +1,211 @@
+=== suggest-state
+? .
+[{"command":"argus init","reason":"No .argus/config.json here or in a parent directory (or pass --config <path> to each command)"}]
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+? below/deep
+[{"command":"argus init","reason":"No .argus/config.json here or in a parent directory (or pass --config <path> to each command)"}]
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+? .
+[{"command":"argus init","reason":"No .argus/config.json here or in a parent directory (or pass --config <path> to each command)"}]
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+? .
+[{"command":"argus init","reason":"No .argus/config.json here or in a parent directory (or pass --config <path> to each command)"}]
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+? .
+[]
+? .
+[]
+? .
+[]
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? below/deep
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? below/deep
+[]
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus run","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus run","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus run","reason":"9 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"9 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run                             9 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  9 checks were blocked by the request limit; raise it or narrow contextFiles
+  argus report create                   Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus run","reason":"2 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run            2 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+  argus report create                   Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+  argus report create                   Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus run","reason":"1 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run            1 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus run","reason":"3 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"4 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run                             3 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  4 checks were blocked by the request limit; raise it or narrow contextFiles
+  argus report create                   Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus config set maxRequestBytes <n>","reason":"9007199254740991 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus config set maxRequestBytes <n>  9007199254740991 checks were blocked by the request limit; raise it or narrow contextFiles
+  argus report create                   Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run            5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+$ argus ["init","--preset","all"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json --base HEAD
+
+? .
+[{"command":"argus run --dry-run --base HEAD","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run --base HEAD  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? .
+[{"command":"argus report create --base HEAD","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create --base HEAD  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report create --base HEAD","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run --base HEAD                 An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+  argus report create --base HEAD       Answers are cached but no snapshot exists
+
+$ argus ["-i"]
+exit 0
+Argus v<version>
+Suggested:
+argus run --base HEAD An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+argus config set maxRequestBytes <n> 1 checks were blocked by the request limit; raise it or narrow contextFiles
+argus report create --base HEAD Answers are cached but no snapshot exists
+? What would you like to do?
+› run (Evaluate the checks missing from the cache, or preview them with --dry-run)
+report
+More commands
+Exit
+= cancelled
+Goodbye!

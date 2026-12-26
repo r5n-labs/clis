@@ -1,0 +1,160 @@
+namespace argus
+
+priv const MIN_CHOICES: u64 = 2
+priv const QUESTION_KEYS: [str; 12] = ["id", "type", "instructions", "criteria", "context", "contextFiles", "include", "hasComments", "flag", "minConfidence", "minConcernProbability", "reviewQueues"]
+priv const CONFIG_KEYS: [str; 11] = ["$$schema", "version", "root", "model", "include", "exclude", "maxQuestions", "maxRequestBytes", "keepRunReports", "keepRequestPayloads", "questions"]
+
+/// `v`, or `fallback` when `v` is absent, as an array of non-empty strings.
+priv fn strings_or(v: Option<std.json.Value>, fallback: [str]) -> Vec<str> fails { Invalid } {
+    if v.is_none() { return texts_of(fallback) }
+    strings_value(v)?
+}
+
+priv fn texts_of(items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items { out.push(item.clone()) }
+    out
+}
+
+/// `v` as a run report limit, `runReportLimit` in validation.ts.
+priv fn run_report_limit(v: Option<std.json.Value>) -> u64 fails { Invalid } {
+    let message = "keepRunReports must be an integer between $MIN_KEEP_RUN_REPORTS and $MAX_KEEP_RUN_REPORTS"
+    let .Some(x) = number_of(v) else { fail invalid(message) }
+    if !is_safe_integer(x) || x < MIN_KEEP_RUN_REPORTS.to_f64() || x > MAX_KEEP_RUN_REPORTS.to_f64() { fail invalid(message) }
+    x.to_u64()
+}
+
+/// `v` as a review queue, `parseReviewQueue` in validation.ts.
+priv fn review_queue(v: std.json.Value) -> str fails { Invalid } {
+    if v is .Str(s) && has_text(REVIEW_QUEUES, s) { return s.clone() }
+    fail Invalid { message: "Unknown review queue: ${js_display(v)}", hint: "Choose ${joined(REVIEW_QUEUES, ", ")}" }
+}
+
+priv fn criteria_of(v: Option<std.json.Value>) -> Vec<(str, str)> fails { Invalid } {
+    let out: Vec<(str, str)> = []
+    for m in record_of(v, "criteria")? {
+        let key = text_value(.Some(clikit.str_json(m.0)))?
+        out.push((key, text_value(.Some(m.1.clone()))?))
+    }
+    out
+}
+
+priv fn context_of(v: Option<std.json.Value>) -> str fails { Invalid } {
+    let .Some(value) = v else { return "class" }
+    if value is .Str(s) && has_text(CONTEXT_MODES, s) { return s.clone() }
+    fail invalid("Unknown context mode: ${js_display(value)}")
+}
+
+priv fn queues_of(v: std.json.Value) -> Vec<(str, str)> fails { Invalid } {
+    let out: Vec<(str, str)> = []
+    for m in record_of(.Some(v.clone()), "review queues")? { out.push((m.0.clone(), review_queue(m.1)?)) }
+    out
+}
+
+/// Whether `pairs` has the key `key`.
+priv fn has_key(pairs: [(str, str)], key: str) -> bool {
+    for pair in pairs {
+        if pair.0 == key { return true }
+    }
+    false
+}
+
+/// One question, `parseQuestion` in validation.ts: the rules apply in the TypeScript order, so
+/// the first broken one is reported.
+priv fn parse_question(v: Option<std.json.Value>) -> Question fails { Invalid } {
+    let raw = closed(v, "question", QUESTION_KEYS)?
+    let id = text_value(member(raw, "id")) catch { e => fail labelled_invalid("id", e) }
+    let kind = member(raw, "type")
+    if !(kind is .Some(.Str("choice"))) { fail invalid("Question type must be choice") }
+    let instructions = text_value(member(raw, "instructions")) catch { e => fail labelled_invalid("instructions", e) }
+    let criteria = criteria_of(member(raw, "criteria")) catch { e => fail labelled_invalid("criteria", e) }
+    let context = context_of(member(raw, "context")) catch { e => fail labelled_invalid("context", e) }
+    let context_files = strings_or(member(raw, "contextFiles"), []) catch { e => fail labelled_invalid("contextFiles", e) }
+    let include = strings_or(member(raw, "include"), ["**"]) catch { e => fail labelled_invalid("include", e) }
+    let has_comments: bool = if member(raw, "hasComments") is .Some(h) { flag_value(.Some(h)) catch { e => fail labelled_invalid("hasComments", e) } } else { false }
+    let flag = strings_or(member(raw, "flag"), []) catch { e => fail labelled_invalid("flag", e) }
+    let min_confidence: f64 = if member(raw, "minConfidence") is .Some(m) { probability(.Some(m)) catch { e => fail labelled_invalid("minConfidence", e) } } else { 0.0 }
+    let min_concern: Option<f64> = if member(raw, "minConcernProbability") is .Some(m) { .Some(probability(.Some(m)) catch { e => fail labelled_invalid("minConcernProbability", e) }) } else { .None }
+    let queues: Option<Vec<(str, str)>> = if member(raw, "reviewQueues") is .Some(q) { .Some(queues_of(q) catch { e => fail labelled_invalid("reviewQueues", e) }) } else { .None }
+    if queues is .Some(list) {
+        for entry in list {
+            if !has_key(criteria, entry.0) { fail invalid("Unknown review queue choice ${entry.0} in $id") }
+        }
+    }
+    if criteria.len() < MIN_CHOICES { fail invalid("Question $id needs at least two choices") }
+    for choice in flag {
+        if !has_key(criteria, choice) { fail invalid("Unknown flagged choice $choice in $id") }
+    }
+    Question {
+        id, instructions, criteria, context, context_files, include, has_comments, flag, min_confidence,
+        min_concern_probability: min_concern, review_queues: queues,
+    }
+}
+
+priv fn setting_text(raw: [(str, std.json.Value)], key: str, fallback: Option<str>) -> str fails { Invalid } {
+    let v: Option<std.json.Value> = match member(raw, key) {
+        .Some(found) => .Some(found),
+        .None => match fallback {
+            .Some(text) => .Some(clikit.str_json(text)),
+            .None => .None,
+        },
+    }
+    text_value(v) catch { e => fail labelled_invalid(key, e) }
+}
+
+priv fn setting_count(raw: [(str, std.json.Value)], key: str, fallback: u64) -> u64 fails { Invalid } {
+    let .Some(v) = member(raw, key) else { return fallback }
+    positive_integer(.Some(v)) catch { e => fail labelled_invalid(key, e) }
+}
+
+priv fn group_questions(mut b: Bundled, questions: [(str, std.json.Value)], group: str) -> Vec<Question> fails { Invalid } {
+    let entries: std.json.Value = member(questions, group) ?? .List { items: std.buf.new<std.json.Value>() }
+    let .List { items } = entries else { fail invalid("questions.$group must be an array") }
+    let out: Vec<Question> = []
+    for i in 0..items.len() {
+        let parsed = parse_question(.Some(items[i].clone())) catch { e => fail labelled_invalid("questions.$group[$i]", e) }
+        out.push(with_review_queues(mut b, upgrade_bundled_question(mut b, parsed)?)?)
+    }
+    for i in 0..out.len() {
+        for j in 0..i {
+            if out[i].id == out[j].id { fail invalid("Duplicate question ID in $group") }
+        }
+    }
+    out
+}
+
+/// A configuration document, `parseConfig` in validation.ts.
+priv fn parse_config(v: std.json.Value) -> Config fails { Invalid } {
+    let b = Bundled {}
+    parse_config_with(mut b, v)?
+}
+
+/// `parse_config` with the bundled questions `b`, which a caller that parses more than once keeps.
+priv fn parse_config_with(mut b: Bundled, v: std.json.Value) -> Config fails { Invalid } {
+    let raw = closed(.Some(v.clone()), "config", CONFIG_KEYS)?
+    let questions = closed(member(raw, "questions"), "questions", GROUPS)?
+    if member(raw, "$$schema") is .Some(schema) { let _ = text_value(.Some(schema))? }
+    if number_of(member(raw, "version")) != .Some(CONFIG_VERSION.to_f64()) { fail invalid("Expected config version $CONFIG_VERSION") }
+    let root = setting_text(raw, "root", .None)?
+    let model_name = setting_text(raw, "model", .Some(DEFAULT_MODEL))?
+    let model = resolve_model(model_name) catch { e => fail labelled_invalid("model", e) }
+    let include = strings_or(member(raw, "include"), DEFAULT_INCLUDE) catch { e => fail labelled_invalid("include", e) }
+    let exclude = strings_or(member(raw, "exclude"), DEFAULT_EXCLUDE) catch { e => fail labelled_invalid("exclude", e) }
+    let max_questions = setting_count(raw, "maxQuestions", DEFAULT_MAX_QUESTIONS)?
+    let max_request_bytes = setting_count(raw, "maxRequestBytes", DEFAULT_MAX_REQUEST_BYTES)?
+    let keep_run_reports: u64 = if member(raw, "keepRunReports") is .Some(k) { run_report_limit(.Some(k))? } else { DEFAULT_KEEP_RUN_REPORTS }
+    let keep_payloads: bool = if member(raw, "keepRequestPayloads") is .Some(k) { flag_value(.Some(k)) catch { e => fail labelled_invalid("keepRequestPayloads", e) } } else { false }
+    let groups: Vec<Vec<Question>> = []
+    for group in GROUPS { groups.push(group_questions(mut b, questions, group)?) }
+    for list in groups {
+        for q in list {
+            if !within(model.max_choices, q.criteria.len()) {
+                fail invalid("Question ${q.id} exceeds ${model.id}'s limit of ${model.max_choices ?? 0} choices")
+            }
+        }
+    }
+    Config {
+        root, model: model.id, include, exclude, max_questions, max_request_bytes,
+        keep_run_reports, keep_request_payloads: keep_payloads, questions: groups,
+    }
+}

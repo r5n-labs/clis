@@ -1,0 +1,199 @@
+namespace argus
+
+/// What a node says about the units around it, `UseFact` in source-facts.ts. `shared` is the use
+/// that every unit around the node has in common.
+priv struct TsFact {
+    expression: u64
+    label: Option<str>
+    shared: Option<u64> = .None
+}
+
+/// The facts of a file as they are read: each node once, however many units hold it.
+priv struct TsFacts {
+    list: Vec<TsFact> = []
+    places: Vec<u32>
+    names: Map<SyntaxNode, TsNamed>
+    shared: Map<(u64, u64), u64>
+    unit_of_use: Vec<u64> = []
+}
+
+/// The children of a node that declare a name instead of using it.
+@derive(Copy)
+priv struct TsNamed {
+    name: Option<SyntaxNode>
+    pattern: Option<SyntaxNode>
+    parameter: Option<SyntaxNode>
+}
+
+priv const TS_NOT_READ: u32 = 0
+priv const TS_NO_FACT: u32 = 1
+priv const TS_FIRST_FACT: u32 = 2
+
+priv fn ts_facts(t: SyntaxTree) -> TsFacts {
+    TsFacts { places: Vec.filled(tree_len(t), TS_NOT_READ), names: Map.new(), shared: Map.new() }
+}
+
+priv fn ts_is_identifier(kind: str) -> bool {
+    kind == "identifier" || kind == "type_identifier"
+}
+
+/// Whether a use of the kind `kind` that leads nowhere is reported.
+priv fn ts_is_reported(kind: str) -> bool {
+    match kind {
+        "call_expression" | "new_expression" | "member_expression" | "subscript_expression" => true,
+        _ => false,
+    }
+}
+
+/// Whether the identifier `n` declares a name: it is the name, the pattern or the parameter of
+/// `parent`.
+priv fn ts_declares(mut facts: TsFacts, s: TsText, n: SyntaxNode, parent: SyntaxNode) -> bool {
+    let named: TsNamed = match facts.names.lookup(parent) {
+        .Some(known) => known,
+        .None => {
+            let found = TsNamed {
+                name: child_in_field(s.tree, parent, s.fields.name),
+                pattern: child_in_field(s.tree, parent, s.fields.pattern),
+                parameter: child_in_field(s.tree, parent, s.fields.parameter),
+            }
+            facts.names.insert(parent, found)
+            found
+        }
+    }
+    named.name == .Some(n) || named.pattern == .Some(n) || named.parameter == .Some(n)
+}
+
+/// The place of the fact of `n`, none for a node that declares a name or stands in an import,
+/// `readUse` in source-facts.ts.
+priv fn ts_fact(mut x: TsExtraction, s: TsText, n: SyntaxNode) -> Option<u64> {
+    let noted = x.facts.places[n.index.to_u64()]
+    if noted == TS_NO_FACT { return .None }
+    if noted != TS_NOT_READ { return .Some((noted - TS_FIRST_FACT).to_u64()) }
+    let kind = node_kind(s.tree, n)
+    if node_parent(s.tree, n) is .Some(parent) {
+        if ts_is_identifier(kind) && ts_declares(mut x.facts, s, n, parent) || node_kind(s.tree, parent) == "import_statement" {
+            x.facts.places[n.index.to_u64()] = TS_NO_FACT
+            return .None
+        }
+    }
+    let expression = if kind == "shorthand_property_identifier" { ts_name(mut x.reader, node_text(s.tree, n)) } else { ts_read(mut x.reader, s.tree, s.fields, .Some(n)) }
+    let label: Option<str> = if ts_is_reported(kind) { .Some(ts_label(s.tree, s.arguments, n)) } else { .None }
+    x.facts.list.push(TsFact { expression, label })
+    x.facts.places[n.index.to_u64()] = x.facts.list.len().to_u32() - 1 + TS_FIRST_FACT
+    .Some(x.facts.list.len() - 1)
+}
+
+priv fn ts_add_use(mut x: TsExtraction, move use: TsUse) -> u64 {
+    x.module.uses.push(move use)
+    x.facts.unit_of_use.push(0)
+    x.module.uses.len() - 1
+}
+
+/// The use that the fact number `fact` of `n` is for a unit in `fallback`, `use` in
+/// TypeScriptExtractor.ts. A name is one use per scope. A node that was not visited, as the
+/// annotation of a function's variable, takes the scope of the unit that asks.
+priv fn ts_use(mut x: TsExtraction, n: SyntaxNode, fact: u64, fallback: u64) -> u64 {
+    if x.facts.list[fact].shared is .Some(known) { return known }
+    let expression = x.facts.list[fact].expression
+    let unresolved = x.facts.list[fact].label.clone()
+    let .Some(scope) = ts_scope_of(x, n) else { return ts_add_use(mut x, TsUse { expression, scope: fallback, unresolved }) }
+    let is_name = unresolved.is_none()
+    let named: Option<u64> = if is_name { x.facts.shared.lookup((scope, expression)) } else { .None }
+    let use: u64 = match named {
+        .Some(known) => known,
+        .None => ts_add_use(mut x, TsUse { expression, scope, unresolved }),
+    }
+    if is_name { x.facts.shared.insert((scope, expression), use) }
+    x.facts.list[fact].shared = .Some(use)
+    use
+}
+
+/// The uses in `nodes`, each once, for the unit number `unit`, which stands in `scope`.
+priv fn ts_uses(mut x: TsExtraction, s: TsText, nodes: [SyntaxNode], unit: u64, scope: u64) -> Vec<u64> {
+    let uses: Vec<u64> = []
+    for n in nodes {
+        for entry in grouped_within(s.groups, s.tree, "uses", n) {
+            let .Some(fact) = ts_fact(mut x, s, entry) else { continue }
+            let use = ts_use(mut x, entry, fact, scope)
+            if x.facts.unit_of_use[use] == unit + 1 { continue }
+            x.facts.unit_of_use[use] = unit + 1
+            uses.push(use)
+        }
+    }
+    uses
+}
+
+/// Collects the uses of every unit but the imports.
+priv fn ts_collect_uses(mut x: TsExtraction, s: TsText) {
+    for unit in 0..x.nodes.len() {
+        if x.module.units[unit].kind == .Import { continue }
+        let nodes: Vec<SyntaxNode> = x.decorators.lookup(unit) ?? []
+        nodes.push(x.nodes[unit])
+        let scope = x.module.units[unit].scope
+        x.module.units[unit].uses = ts_uses(mut x, s, nodes, unit, scope)
+    }
+}
+
+/// Marks what the file assigns to, `markAssignments` in TypeScriptExtractor.ts: the bindings of a
+/// name, every member of the name that is assigned through a receiver, and every member of all after
+/// an assignment through a computed name.
+priv fn ts_mark_assignments(mut x: TsExtraction, s: TsText) {
+    let members: Option<Map<str, Vec<u64>>> = .None
+    let all_marked = false
+    for assignment in grouped_nodes(s.groups, "assignments") {
+        let .Some(target) = ts_child_in_either(s.tree, assignment, s.fields.left, s.fields.argument) else { continue }
+        let scope = ts_scope_of(x, assignment) ?? 0
+        let waiting: Vec<SyntaxNode> = [target]
+        while waiting.try_pop() is .Some(n) {
+            let kind = node_kind(s.tree, n)
+            let read = ts_read(mut x.reader, s.tree, s.fields, .Some(n))
+            match x.reader.expressions[read] {
+                .Name { name, .. } => {
+                    ts_mark(mut x.module, ts_lookup(x.module, scope, name, false))
+                    continue
+                }
+                .Member { name, .. } => {
+                    if members.is_none() { members = .Some(ts_member_bindings(x.module)) }
+                    if !all_marked && members is .Some(known) { ts_mark(mut x.module, known.lookup(name) ?? []) }
+                    continue
+                }
+                _ => {}
+            }
+            match kind {
+                "subscript_expression" => {
+                    if members.is_none() { members = .Some(ts_member_bindings(x.module)) }
+                    if !all_marked && members is .Some(known) {
+                        for bindings in known.values_view() { ts_mark(mut x.module, bindings) }
+                    }
+                    all_marked = true
+                }
+                "assignment_pattern" | "object_assignment_pattern" => {
+                    if child_in_field(s.tree, n, s.fields.left) is .Some(inner) { waiting.push(inner) }
+                }
+                "pair_pattern" => {
+                    if child_in_field(s.tree, n, s.fields.value) is .Some(inner) { waiting.push(inner) }
+                }
+                "shorthand_property_identifier_pattern" => ts_mark(mut x.module, ts_lookup(x.module, scope, node_text(s.tree, n), false)),
+                "object_pattern" | "array_pattern" | "rest_pattern" | "parenthesized_expression" | "non_null_expression" => waiting.append_move(named_child_nodes(s.tree, n)),
+                _ => {}
+            }
+        }
+    }
+}
+
+priv fn ts_mark(mut m: TsModule, bindings: [u64]) {
+    for binding in bindings { m.bindings[binding].reassigned = true }
+}
+
+/// The bindings in the members of all units, by name.
+priv fn ts_member_bindings(m: TsModule) -> Map<str, Vec<u64>> {
+    let members: Map<str, Vec<u64>> = Map.new()
+    for unit in m.units {
+        let .Some(scope) = unit.members else { continue }
+        let table = m.scopes[scope].names
+        for name in m.tables[table].keys_view() {
+            for binding in m.tables[table].lookup(name) ?? [] { members.push_entry(name.clone(), binding) }
+        }
+    }
+    members
+}

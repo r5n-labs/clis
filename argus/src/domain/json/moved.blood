@@ -1,0 +1,65 @@
+namespace argus
+
+/// The object holding `pairs` in their order. Unlike `object_of` it takes the values over, so a
+/// document that nests deep holds one copy of its texts.
+priv fn moved_object(move pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let o = std.json.object()
+    for pair in move pairs {
+        let (key, value) = move pair
+        o.keys.push(move key)
+        o.values.push(move value)
+    }
+    o.finish()
+}
+
+/// The array holding `items`, which it takes over.
+priv fn moved_list(move items: Vec<std.json.Value>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in move items { out.push(move item) }
+    .List { items: move out }
+}
+
+/// The members of `v` taken out of it, empty when `v` is no object. `v` is in JavaScript's shape.
+priv fn moved_members(move v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    match move v {
+        .Object { keys, values } => {
+            while keys.len() > 0 { out.push((std.buf.pop(mut keys), std.buf.pop(mut values))) }
+            out.reverse()
+        },
+        _ => {},
+    }
+    out
+}
+
+/// The value of `key` taken out of `members`, which keep `null` in its place.
+priv fn taken(mut members: Vec<(str, std.json.Value)>, key: str) -> Option<std.json.Value> {
+    for i in 0..members.len() {
+        if members[i].0 == key { return .Some(std.mem.replace(mut members[i].1, .Null)) }
+    }
+    .None
+}
+
+/// The members of `v`, which must be an object, like `record_of`, but taken out of it.
+priv fn moved_record(move v: Option<std.json.Value>, label: str) -> Vec<(str, std.json.Value)> fails { Invalid } {
+    match move v {
+        .Some(value) => {
+            if !(value is .Object { .. }) { fail invalid("$label must be an object") }
+            moved_members(move value)
+        },
+        .None => fail invalid("$label must be an object"),
+    }
+}
+
+/// The items of `v` taken out of it, or `message` when it is no array.
+priv fn moved_items(move v: Option<std.json.Value>, message: str) -> Vec<std.json.Value> fails { Invalid } {
+    match move v {
+        .Some(.List { items }) => {
+            let out: Vec<std.json.Value> = []
+            while items.len() > 0 { out.push(std.buf.pop(mut items)) }
+            out.reverse()
+            out
+        },
+        _ => fail invalid(message),
+    }
+}

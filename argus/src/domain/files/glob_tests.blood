@@ -1,0 +1,97 @@
+namespace argus
+
+priv const GLOB_PAIRS: u64 = 12000
+
+priv fn glob_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "**/*.ts", "*.ts", "src/**", "src/**/*", "**", "*", "**/*", "**/node_modules/**", ".git", "**/.git/**", "dist/**", "a?c", "?", "a/*", "a/**/b", "**/a", "a/", "*/", "",
+        "[a-c].ts", "[!a-c].ts", "[^a-c].ts", "[]a]", "[a-]", "[\\]]", "[ż]", "[b-a]", "[", "[a", "a[/]b", "[!]a]",
+        "{a,b}.ts", "{a,{b,c}}.ts", "*.{ts,tsx}", "{src,test}/**/*.ts", "{src/**,test/**}", "{**/*.ts,b}", "src/{a,**}/x.ts", "{**}/x.ts", "{,a}.ts", "{a,b", "a{}b", "{b,[}]c}", "{a/,b/}**/*.ts",
+        "!*.ts", "!!a.ts", "\\*.ts", "\\!a", "a\\", "\\n", "ż?.ts", "ż*", "a**b", "**.ts", "***", "**/**", "a/**/**/b", "./a.ts", "/a", "a//b", "**/x/*",
+    ]
+    let paths: Vec<str> = [
+        "a.ts", "b.ts", "d.ts", "src/a.ts", "src/x/y.ts", "test/a/b.ts", "src", "src/", ".git", ".git/config", "x/.git/y", "node_modules", "node_modules/", "x/node_modules/y/z", "dist/a",
+        "abc", "a/c", "ab", "a/b", "a/x/b", "a/x/y/b", "aXb", "aX/b", "a", "a/", "a//b", "*.ts", "[", "[a", "{a,b", "]", "-", "./a.ts", "/a", "", "żó.ts", "ż", "ż🦊", "🦊", ".hidden.ts", "a.tsx",
+        "src/b/c/x.ts", "src/x.ts", "x.ts", "a/x.ts", "!a", "a\\", "\n", "}c", "x/a/", "deep/x/a",
+    ]
+    (patterns, paths)
+}
+
+/// Pairs of a pattern and a path thrown together from what people write.
+priv fn glob_pairs() -> Vec<(str, str)> {
+    let pieces: Vec<str> = ["a", "b", "/", "*", "**", "**/", "/**/", "/**", "?", "ż", ".", "a.ts", "*.ts", "[ab]", "[!a]", "[a-c]", "{a,b}", "{a,b/**}", "{a/b,ż}", ",", "\\*"]
+    let parts: Vec<str> = ["a", "b", "/", "ż", ".", "ab", "a.ts", "🦊", "/a", "/b", "*", ","]
+    let d = Dice { state: 2463534242 }
+    let out: Vec<(str, str)> = []
+    for _ in 0..GLOB_PAIRS { out.push((thrown(mut d, pieces, 6), thrown(mut d, parts, 6))) }
+    out
+}
+
+priv fn pairs_text(pairs: [(str, str)]) -> std.json.Value {
+    let items = std.buf.new<std.json.Value>()
+    for pair in pairs { items.push(texts_json([pair.0.clone(), pair.1.clone()])) }
+    .List { items: move items }
+}
+
+priv fn mark(answer: bool) -> str {
+    if answer { "1" } else { "0" }
+}
+
+test "project: a glob matches the paths that Bun.Glob matches" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-glob")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("project-globs")?
+        let (patterns, paths) = glob_samples()
+        let pairs = glob_pairs()
+        let asked = input_file(t.path(), object_of([("patterns", texts_json(patterns)), ("paths", texts_json(paths)), ("pairs", pairs_text(pairs))]))?
+        let lines: Vec<str> = []
+        for pattern in patterns {
+            let g = glob_of(pattern)
+            let line = ""
+            for path in paths { line.push(mark(glob_matches(g, path))) }
+            lines.push(line)
+        }
+        let thrown_marks = ""
+        for pair in pairs { thrown_marks.push(mark(glob_matches(glob_of(pair.0), pair.1))) }
+        lines.push(thrown_marks.clone())
+        let expected = answer(mut r, "globs", t.path(), "globs", [asked])?
+        let theirs = expected.split("\n")
+        for i in 0..patterns.len() { if theirs[i] != lines[i] { std.sys.Stdio.eprintln("the pattern ${patterns[i]}") } }
+        assert_same("globs", expected, std.text.join(lines, "\n"))
+        assert std.text.count(thrown_marks, "1") > GLOB_PAIRS / 40
+
+        let relative: Vec<str> = []
+        for path in paths { if !path.starts_with("/") { relative.push(path.clone()) } }
+        let excluded: Vec<Vec<str>> = [DEFAULT_EXCLUDE.to_vec(), ["dist/**"], ["src"], ["src/"], ["**/x"], ["*.ts", "a"], [], ["!src/**"]]
+        let held: Vec<std.json.Value> = []
+        let marks: Vec<str> = []
+        for exclude in excluded {
+            held.push(texts_json(exclude))
+            let globs = globs_of(exclude)
+            let row = ""
+            for path in relative { row.push(mark(is_excluded(globs, path))) }
+            marks.push(row)
+        }
+        let lists = std.buf.new<std.json.Value>()
+        for v in held { lists.push(v.clone()) }
+        assert_same("exclusions", answer(mut r, "exclusions", t.path(), "exclusions", [compact_json(.List { items: move lists }), query_texts(relative)])?, std.text.join(marks, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "project: a glob with many groups is matched without following every combination" {
+    let g = glob_of(repeated("{a,b}", 40))
+    assert glob_matches(g, repeated("b", 40)) && glob_matches(g, repeated("a", 40))
+    assert !glob_matches(g, repeated("a", 41)) && !glob_matches(g, "c${repeated("a", 39)}")
+    assert glob_matches(glob_of("${repeated("*a", 12)}*"), repeated("a", 400))
+}
+
+test "project: the context files of a question are wanted, and only included files are reviewed" {
+    let c = parse_config(parse_js(r#"{"version":1,"root":".","include":["src/**/*.ts"],"exclude":["**/dist/**"],"questions":{"methods":[{"id":"q","type":"choice","instructions":"i","criteria":{"a":"A","b":"B"},"contextFiles":["docs/*.md"]}]}}"#)?)?
+    let s = selection_of(c)
+    assert is_accepted(s, "src/a.ts", false) && is_reviewed(s, "src/a.ts")
+    assert is_accepted(s, "docs/a.md", false) && !is_reviewed(s, "docs/a.md")
+    assert !is_accepted(s, "tsconfig.json", false) && is_accepted(s, "tsconfig.json", true)
+    assert !is_accepted(s, "src/dist/a.ts", true) && !is_reviewed(s, "src/dist/a.ts")
+}

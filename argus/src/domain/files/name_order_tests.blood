@@ -1,0 +1,26 @@
+namespace argus
+
+test "project: names are sorted as localeCompare sorts them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-names")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("project-names")?
+        let pieces: Vec<str> = ["a", "A", "b", "B", "z", "Z", "ż", "Ż", "ź", "ł", "Ł", "l", "o", "ó", "ö", "é", "e", "n", "ñ", "ss", "ß", "æ", "ae", "0", "1", "2", "9", "10", "-", "_", ".", " ", "(", ")", "[", "$$", "@", "+", "~", "#", "&", ",", "\t", "\u{1}"]
+        let d = Dice { state: 88172645 }
+        let known: Set<str> = Set.new()
+        let names: Vec<str> = ["index.ts", "Index.ts", "index.test.ts", "index-a.ts", "index_a.ts", "indexA.ts", "file10.ts", "file2.ts", "żółw.ts", "zebra.ts", "ζ.ts", "я.ts", "a\u{301}.ts", "ab.ts"]
+        for _ in 0..600 { names.push(thrown(mut d, pieces, 5)) }
+        let once: Vec<str> = []
+        for name in names { if known.insert(name.replace("\u{1}", "")) { once.push(name.clone()) } }
+        let sorted: Vec<str> = []
+        for place in sorted_places(once) { sorted.push(js_string(once[place])) }
+        let asked = input_file(t.path(), texts_json(once))?
+        let expected = answer(mut r, "names", t.path(), "names", [asked])?
+        let theirs: Vec<str> = []
+        if parse_js(expected)? is .List { items } {
+            for i in 0..items.len() { if items[i] is .Str(name) { theirs.push(js_string(name)) } }
+        }
+        assert_same("names", std.text.join(theirs, "\n"), std.text.join(sorted, "\n"))
+        close_recording(r)?
+    }
+}

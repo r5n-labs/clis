@@ -1,0 +1,271 @@
+=== suggest-endpoints
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+
+? . {"TYPESAFE_API_KEY":""}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_KEY":"  "}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"TYPESAFE_API_URL":""}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_URL":"","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"TYPESAFE_API_URL":" "}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_URL":" ","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? . {"TYPESAFE_API_URL":"https://api.example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_URL":"https://api.example.invalid/v1","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"TYPESAFE_API_URL":"http://127.0.0.1:9/v1"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_URL":"http://127.0.0.1:9/v1","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"TYPESAFE_API_URL":"http://api.example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? . {"TYPESAFE_API_URL":"http://api.example.invalid/v1","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? . {"TYPESAFE_API_URL":"https://user:hidden-password@example.invalid/"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? . {"TYPESAFE_API_URL":"https://user:hidden-password@example.invalid/","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? . {"TYPESAFE_API_URL":"nonsense hidden-password"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? . {"TYPESAFE_API_URL":"nonsense hidden-password","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+$ argus ["config","set","model","clef"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN
+
+? . {"CLOUDFLARE_ACCOUNT_ID":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_API_TOKEN"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_API_TOKEN
+
+? . {"CLOUDFLARE_API_TOKEN":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID
+
+? . {"CLOUDFLARE_ACCOUNT_ID":"suggestion-fixture-secret","CLOUDFLARE_AUTH_TOKEN":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"CLEF_API_URL":"https://api.example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLEF_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLEF_API_KEY
+
+? . {"CLEF_API_URL":"https://api.example.invalid/v1","CLEF_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"CLEF_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Fix or unset CLEF_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset CLEF_API_URL
+
+$ argus ["config","set","model","clef-flash"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN
+
+? . {"CLOUDFLARE_ACCOUNT_ID":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_API_TOKEN"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_API_TOKEN
+
+? . {"CLOUDFLARE_API_TOKEN":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLOUDFLARE_ACCOUNT_ID
+
+? . {"CLOUDFLARE_ACCOUNT_ID":"suggestion-fixture-secret","CLOUDFLARE_AUTH_TOKEN":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"CLEF_FLASH_API_URL":"https://api.example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs CLEF_FLASH_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs CLEF_FLASH_API_KEY
+
+? . {"CLEF_FLASH_API_URL":"https://api.example.invalid/v1","CLEF_FLASH_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"CLEF_FLASH_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Fix or unset CLEF_FLASH_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset CLEF_FLASH_API_URL
+
+$ argus ["config","set","model","jev-custom"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+
+? .
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"CLOUDFLARE_ACCOUNT_ID":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"CLOUDFLARE_API_TOKEN":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"CLOUDFLARE_ACCOUNT_ID":"suggestion-fixture-secret","CLOUDFLARE_AUTH_TOKEN":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_URL":"https://api.example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+
+? . {"TYPESAFE_API_URL":"https://api.example.invalid/v1","TYPESAFE_API_KEY":"suggestion-fixture-secret"}
+[{"command":"argus run --dry-run","reason":"Nothing evaluated yet; preview the requests"}]
+Suggested:
+  argus run --dry-run  Nothing evaluated yet; preview the requests
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+
+? .
+[{"command":"argus run","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus report create  Answers are cached but no snapshot exists
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run","reason":"Fix or unset TYPESAFE_API_URL"},{"command":"argus run","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run --dry-run  Fix or unset TYPESAFE_API_URL
+  argus run            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus report create  Answers are cached but no snapshot exists
+
+$ argus ["init","--preset","all"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json --base HEAD
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run --base HEAD","reason":"Fix or unset TYPESAFE_API_URL"},{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus report create --base HEAD","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus run --dry-run --base HEAD  Fix or unset TYPESAFE_API_URL
+  argus run --base HEAD            An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus report create --base HEAD  Answers are cached but no snapshot exists
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run --base HEAD","reason":"Fix or unset TYPESAFE_API_URL"},{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run --dry-run --base HEAD       Fix or unset TYPESAFE_API_URL
+  argus run --base HEAD                 An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? . {"TYPESAFE_API_URL":"ftp://user:hidden-password@example.invalid/v1"}
+[{"command":"argus run --dry-run --base HEAD","reason":"Fix or unset TYPESAFE_API_URL"},{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run --dry-run --base HEAD       Fix or unset TYPESAFE_API_URL
+  argus run --base HEAD                 An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run --base HEAD","reason":"An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY"},{"command":"argus run --dry-run --base HEAD","reason":"Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run --base HEAD                 An earlier run was interrupted; run restores its saved answers and resumes; argus run needs TYPESAFE_API_KEY
+  argus run --dry-run --base HEAD       Nothing evaluated yet; preview the requests; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+

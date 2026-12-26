@@ -1,0 +1,72 @@
+namespace argus
+
+priv const CONFIG_VERSION: u64 = 1
+priv const DEFAULT_MODEL: str = "jev-1.13.0"
+priv const DEFAULT_MAX_QUESTIONS: u64 = 32
+priv const DEFAULT_MAX_REQUEST_BYTES: u64 = 100000
+priv const DEFAULT_KEEP_RUN_REPORTS: u64 = 20
+priv const MIN_KEEP_RUN_REPORTS: u64 = 1
+priv const MAX_KEEP_RUN_REPORTS: u64 = 1000
+priv const CONTEXT_MODES: [str; 4] = ["target", "class", "references", "file"]
+priv const REVIEW_QUEUES: [str; 3] = ["findings", "context", "documentation"]
+priv const GROUPS: [str; 7] = ["methods", "classes", "files", "tests", "resources", "translations", "changes"]
+priv const SETTINGS: [str; 8] = ["root", "model", "include", "exclude", "maxQuestions", "maxRequestBytes", "keepRunReports", "keepRequestPayloads"]
+priv const DEFAULT_EXCLUDE: [str; 6] = ["**/.git/**", "**/.godot/**", "**/.argus/**", "**/addons/**", "**/node_modules/**", "**/dist/**"]
+priv const DEFAULT_INCLUDE: [str; 8] = ["**/*.gd", "**/*.tres", "**/*.tscn", "**/*.po", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"]
+
+/// A validated configuration, `ArgusConfig` in config/types.ts. `questions[i]` holds the
+/// questions of `GROUPS[i]`.
+priv struct Config {
+    root: str
+    model: str
+    include: Vec<str>
+    exclude: Vec<str>
+    max_questions: u64
+    max_request_bytes: u64
+    keep_run_reports: u64
+    keep_request_payloads: bool
+    questions: Vec<Vec<Question>>
+}
+
+/// A configuration with the file it came from, `LoadedConfig` in config/types.ts.
+priv struct LoadedConfig {
+    config: Config
+    path: str
+    root: str
+    state_dir: str
+}
+
+/// The index of the question group `name` in `GROUPS`.
+priv fn group_index(name: str) -> Option<u64> {
+    for i in 0..GROUPS.len() {
+        if GROUPS[i] == name { return .Some(i) }
+    }
+    .None
+}
+
+/// The `questions` object of `groups`, every group present in `GROUPS` order.
+priv fn questions_json(groups: [Vec<Question>]) -> std.json.Value {
+    let o = std.json.object()
+    for i in 0..GROUPS.len() {
+        let items = std.buf.new<std.json.Value>()
+        for q in groups[i] { items.push(question_json(q)) }
+        o.push(GROUPS[i], .List { items: move items })
+    }
+    o.finish()
+}
+
+/// `c` as `JSON.stringify` writes the effective TypeScript configuration, in its key order.
+priv fn config_json(c: Config) -> std.json.Value {
+    let o = std.json.object()
+    o.push("version", count_json(CONFIG_VERSION))
+    o.push("root", clikit.str_json(c.root))
+    o.push("model", clikit.str_json(c.model))
+    o.push("include", texts_json(c.include))
+    o.push("exclude", texts_json(c.exclude))
+    o.push("maxQuestions", count_json(c.max_questions))
+    o.push("maxRequestBytes", count_json(c.max_request_bytes))
+    o.push("keepRunReports", count_json(c.keep_run_reports))
+    o.push("keepRequestPayloads", .Bool { value: c.keep_request_payloads })
+    o.push("questions", questions_json(c.questions))
+    o.finish()
+}

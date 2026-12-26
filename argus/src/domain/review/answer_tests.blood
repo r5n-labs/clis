@@ -1,0 +1,55 @@
+namespace argus
+
+/// What the validation library of TypeScript says when a value is not of the right type at all.
+priv const UNTYPED_REFUSAL: str = "bad banditype"
+
+/// Asserts that Blood gave `lines` where TypeScript gave `expected`; where TypeScript only fails
+/// inside its validation library, Blood must refuse with a message of its own.
+priv fn assert_same_refusals(title: str, expected: str, lines: Vec<str>) needs { std.sys.Stdio } {
+    let theirs = expected.split("\n")
+    assert theirs.len() == lines.len()
+    for i in 0..lines.len() {
+        if theirs[i].contains(UNTYPED_REFUSAL) {
+            assert lines[i].starts_with("[\"Exit\",")
+            continue
+        }
+        assert_same("$title ${i + 1}", theirs[i], lines[i])
+    }
+}
+
+test "state: answers are accepted and refused as the TypeScript response schema does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-answers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("answers")?
+        let cases: Vec<str> = ["null", "[]", r#"{"choice":"a"}"#]
+        for fields in [
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}"#,
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"b":0.1,"a":0.9},"extra":1"#,
+            r#""type":"scale","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}"#,
+            r#""type":"choice","choice":"","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}"#,
+            r#""type":"choice","choice":"a","confidence":1.5,"probabilities":{"a":0.9,"b":0.1}"#,
+            r#""type":"choice","choice":"a","confidence":"0.5","probabilities":{"a":0.9,"b":0.1}"#,
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":[]"#,
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":"x"}"#,
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"c":0.1}"#,
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":1}"#,
+            r#""type":"choice","choice":"b","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}"#,
+            r#""type":"choice","choice":"b","confidence":0.9,"probabilities":{"a":0.5,"b":0.4995}"#,
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.2}"#,
+            r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.11}"#,
+            r#""type":"choice","choice":"c","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}"#,
+        ] { cases.push("{$fields}") }
+        let expected = answer(mut r, "answers", t.path(), "answers", [query_texts(cases), r#"{"a":"A","b":"B"}"#])?
+        let lines: Vec<str> = []
+        for text in cases {
+            let parsed = try parse_answer(.Some(parse_js(text)?), .Some(sample_criteria()))
+            lines.push(match parsed {
+                .Ok(a) => compact_json(answer_json(a)),
+                .Err(e) => failure_line(fault_of(e), t.path()),
+            })
+        }
+        assert_same_refusals("answers", expected, lines)
+        close_recording(r)?
+    }
+}

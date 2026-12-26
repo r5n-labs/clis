@@ -1,0 +1,80 @@
+namespace argus
+
+/// The nodes of a tree that belong to some named groups of kinds, found in one search.
+pub struct NodeGroups {
+    priv names: Vec<str>
+    priv nodes: Vec<Vec<SyntaxNode>>
+}
+
+/// Every node of the tree whose kind is in one of `groups`, each a name and its kinds. A kind that
+/// two groups name belongs to the later one. Search a file once and ask the result about each
+/// declaration with `within`: a search per declaration makes a large file quadratic, which
+/// `t.searches` shows.
+priv fn find_groups(mut t: SyntaxTree, groups: [(str, Vec<str>)]) -> NodeGroups {
+    t.searches += 1
+    let names: Vec<str> = []
+    let nodes: Vec<Vec<SyntaxNode>> = []
+    for group in groups {
+        names.push(group.0.clone())
+        nodes.push([])
+    }
+    let owners = kind_owners(t, groups)
+    for i in 0..t.rows.len() {
+        let r = t.rows[i]
+        let owner = owners[std.num.min(r.kind.to_u64(), owners.len() - 1)]
+        if owner < groups.len() { nodes[owner].push(SyntaxNode { index: i.to_u32() }) }
+    }
+    NodeGroups { names, nodes }
+}
+
+/// The place in `groups` of the last one that names `kind`, or their number when none does.
+priv fn owner_of(groups: [(str, Vec<str>)], kind: str) -> u64 {
+    let owner = groups.len()
+    for i in 0..groups.len() {
+        if has_text(groups[i].1, kind) { owner = i }
+    }
+    owner
+}
+
+/// `owner_of` for the kind with each number.
+priv fn kind_owners(t: SyntaxTree, groups: [(str, Vec<str>)]) -> Vec<u64> {
+    let owners: Vec<u64> = []
+    for i in 0..t.kinds.ends.len() { owners.push(owner_of(groups, native_name(t.kinds, i.to_u16()))) }
+    owners
+}
+
+/// The place of the group `name`, or the number of groups, which no index accepts: a name that was
+/// not searched for is a mistake in the program and stops it.
+priv fn NodeGroups.place(g: NodeGroups, name: str) -> u64 {
+    for i in 0..g.names.len() {
+        if g.names[i] == name { return i }
+    }
+    g.names.len()
+}
+
+/// The nodes of the group `name`, one that was searched for, in document order.
+priv fn grouped_nodes(g: NodeGroups, name: str) -> [SyntaxNode] from { g } {
+    g.nodes[g.place(name)][0..]
+}
+
+/// The nodes of the group `name` that start inside `n`, itself included, `within` in node-index.ts:
+/// found by bisection, in document order.
+priv fn grouped_within(g: NodeGroups, t: SyntaxTree, name: str, n: SyntaxNode) -> [SyntaxNode] from { g } {
+    let place = g.place(name)
+    let (start, end) = (node_start(t, n), node_end(t, n))
+    let count = g.nodes[place].len()
+    let first = first_from(g.nodes[place], t, start)
+    while first < count && node_start(t, g.nodes[place][first]) == start && node_end(t, g.nodes[place][first]) > end { first += 1 }
+    let last = std.num.max(first, first_from(g.nodes[place], t, end))
+    g.nodes[place][first..last]
+}
+
+/// The place of the first of `nodes`, which are in document order, that starts at `at` or later.
+priv fn first_from(nodes: [SyntaxNode], t: SyntaxTree, at: u64) -> u64 {
+    loop (low: u64 = 0, high: u64 = nodes.len()) {
+        if low >= high { break low }
+        let middle = low + (high - low) / 2
+        if node_start(t, nodes[middle]) < at { continue(middle + 1, high) }
+        continue(low, middle)
+    }
+}

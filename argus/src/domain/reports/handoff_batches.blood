@@ -1,0 +1,147 @@
+namespace argus
+
+priv const HANDOFF_PART_BYTES: u64 = 120000
+priv const HANDOFF_RESERVE_BYTES: u64 = 6000
+priv const HANDOFF_VERSION: u64 = 2
+priv const EVIDENCE_FORMAT: str = "Context sourceId and related evidenceId fields reference the evidence dictionary. Each fragment contains the exact saved path and source. Reuse identical evidence IDs across checks and batches."
+/// How deep the members of a handoff lie: its lists and dictionaries, and the verdicts inside the
+/// template.
+priv const HANDOFF_LIST_DEPTH: u64 = 1
+priv const HANDOFF_VERDICT_DEPTH: u64 = 2
+
+/// The checks of one handoff, as places in the results of the report, and how long its bundle is.
+priv struct HandoffBatch {
+    results: Vec<u64> = []
+    bytes: u64 = 0
+}
+
+/// The parts of a handoff. `measured` counts the documents whose length was taken.
+priv struct HandoffBatches {
+    batches: Vec<HandoffBatch> = []
+    measured: u64 = 0
+}
+
+/// One question, context or piece of evidence of the report: its length as a member of its
+/// dictionary once that is known, and the last batch, counted from one, that holds it.
+@derive(Copy)
+priv struct HandoffMember {
+    bytes: Option<u64> = .None
+    batch: u64 = 0
+}
+
+/// What the measured members of a handoff are, so that each is measured once in all batches.
+priv struct HandoffSizes {
+    questions: Vec<HandoffMember>
+    contexts: Vec<HandoffMember>
+    evidence: Vec<HandoffMember>
+    measured: u64 = 0
+}
+
+priv fn unmeasured(count: u64) -> Vec<HandoffMember> {
+    let out: Vec<HandoffMember> = []
+    for _ in 0..count { out.push(HandoffMember {}) }
+    out
+}
+
+/// What the member adds to the batch: nothing when it is there already. `measure` gives its length.
+priv fn member_growth(mut m: HandoffMember, batch: u64, mut measured: u64, measure: () -> u64) -> u64 {
+    if m.batch == batch { return 0 }
+    m.batch = batch
+    if m.bytes is .Some(known) { return known }
+    let bytes = measure()
+    measured += 1
+    m.bytes = .Some(bytes)
+    bytes
+}
+
+/// How many bytes the bundle of `batch` grows by when it takes the result at the place `at`.
+priv fn check_growth(c: ReviewCatalogue, at: u64, batch: u64, mut sizes: HandoffSizes) -> u64 {
+    let r = c.report
+    let item = r.results[at]
+    let bytes = member_growth(mut sizes.questions[item.definition], batch, mut sizes.measured) {
+        pretty_member_bytes(r.questions[item.definition].0, HANDOFF_LIST_DEPTH) + pretty_bytes(question_json(r.questions[item.definition].1), HANDOFF_LIST_DEPTH + 1)
+    }
+    if sizes.contexts[item.context].batch == batch { return bytes }
+    bytes += member_growth(mut sizes.contexts[item.context], batch, mut sizes.measured) {
+        pretty_member_bytes(r.contexts[item.context].0, HANDOFF_LIST_DEPTH) + pretty_bytes(shared_context_json(r.contexts, c.shared, item.context), HANDOFF_LIST_DEPTH + 1)
+    }
+    bytes += evidence_growth(c, c.shared.sources[item.context], batch, mut sizes)
+    for place in c.shared.related[item.context] { bytes += evidence_growth(c, place, batch, mut sizes) }
+    bytes
+}
+
+priv fn evidence_growth(c: ReviewCatalogue, place: u64, batch: u64, mut sizes: HandoffSizes) -> u64 {
+    let f = c.shared.fragments[place]
+    member_growth(mut sizes.evidence[place], batch, mut sizes.measured) {
+        pretty_member_bytes(f.id, HANDOFF_LIST_DEPTH) + pretty_bytes(fragment_json(c.report.contexts, f), HANDOFF_LIST_DEPTH + 1)
+    }
+}
+
+/// The candidates of `queue` in parts whose bundles stay below the limit of a part, `batches` in
+/// reports/ReviewCatalogue.ts. A check that is too long on its own is a part of its own. TypeScript
+/// writes the whole bundle again for every candidate; here the length of a bundle is the sum of its
+/// members, each measured once.
+priv fn handoff_batches(c: ReviewCatalogue, queue: Option<str>) -> HandoffBatches fails { Invalid } {
+    let out = HandoffBatches {}
+    let candidates = catalogue_candidates(c, queue)
+    if candidates.is_empty() { return out }
+    let frame = pretty_bytes(handoff_bundle(c, [])?, 0) + filled_lists_bytes()
+    let sizes = HandoffSizes { questions: unmeasured(c.report.questions.len()), contexts: unmeasured(c.report.contexts.len()), evidence: unmeasured(c.shared.fragments.len()) }
+    let current = HandoffBatch { bytes: frame }
+    for at in candidates {
+        let check = pretty_entry_bytes(HANDOFF_LIST_DEPTH) + pretty_bytes(result_json(c.report, c.report.results[at], .Whole), HANDOFF_LIST_DEPTH + 1)
+        check += pretty_entry_bytes(HANDOFF_VERDICT_DEPTH) + pretty_bytes(open_verdict_json(c.report.results[at].review_id), HANDOFF_VERDICT_DEPTH + 1)
+        sizes.measured += 1
+        let grown = current.bytes + check + check_growth(c, at, out.batches.len() + 1, mut sizes)
+        if current.results.len() > 0 && grown > HANDOFF_PART_BYTES - HANDOFF_RESERVE_BYTES {
+            out.batches.push(std.mem.replace(mut current, HandoffBatch {}))
+            grown = frame + check + check_growth(c, at, out.batches.len() + 1, mut sizes)
+        }
+        current.bytes = grown
+        current.results.push(at)
+    }
+    out.batches.push(current)
+    out.measured = sizes.measured
+    out
+}
+
+/// What the three dictionaries and the two lists of a bundle take more when they hold something.
+priv fn filled_lists_bytes() -> u64 {
+    let list = pretty_brackets_bytes(1, HANDOFF_LIST_DEPTH) - pretty_brackets_bytes(0, HANDOFF_LIST_DEPTH)
+    let verdicts = pretty_brackets_bytes(1, HANDOFF_VERDICT_DEPTH) - pretty_brackets_bytes(0, HANDOFF_VERDICT_DEPTH)
+    list * 4 + verdicts
+}
+
+/// What a reviewer gets about the results at the places `results`, `bundle` in
+/// reports/ReviewCatalogue.ts.
+priv fn handoff_bundle(c: ReviewCatalogue, results: [u64]) -> std.json.Value fails { Invalid } {
+    let r = c.report
+    let snapshot_id = catalogue_snapshot_id(c)?
+    let checks: Vec<std.json.Value> = []
+    let ids: Vec<str> = []
+    let questions: Vec<(str, std.json.Value)> = []
+    let contexts: Vec<(str, std.json.Value)> = []
+    let evidence: Vec<(str, std.json.Value)> = []
+    let seen_questions: Set<u64> = Set.new()
+    let seen_contexts: Set<u64> = Set.new()
+    let seen_evidence: Set<u64> = Set.new()
+    for at in results {
+        let item = r.results[at]
+        checks.push(result_json(r, item, .Whole))
+        ids.push(item.review_id.clone())
+        if seen_questions.insert(item.definition) { questions.push((r.questions[item.definition].0.clone(), question_json(r.questions[item.definition].1))) }
+        if !seen_contexts.insert(item.context) { continue }
+        contexts.push((r.contexts[item.context].0.clone(), shared_context_json(r.contexts, c.shared, item.context)))
+        let places: Vec<u64> = [c.shared.sources[item.context]]
+        for place in c.shared.related[item.context] { places.push(place) }
+        for place in places {
+            let f = c.shared.fragments[place]
+            if seen_evidence.insert(place) { evidence.push((f.id.clone(), fragment_json(r.contexts, f))) }
+        }
+    }
+    moved_object([
+        ("version", count_json(HANDOFF_VERSION)), ("reviewProtocol", clikit.str_json(REVIEW_PROTOCOL)), ("snapshotId", clikit.str_json(snapshot_id)),
+        ("project", clikit.str_json(r.root)), ("model", clikit.str_json(r.model)), ("checks", moved_list(checks)), ("verdictTemplate", verdict_template(snapshot_id, ids)),
+        ("questions", moved_object(questions)), ("contexts", moved_object(contexts)), ("evidence", moved_object(evidence)), ("evidenceFormat", clikit.str_json(EVIDENCE_FORMAT)),
+    ])
+}

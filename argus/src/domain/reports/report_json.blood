@@ -1,0 +1,206 @@
+namespace argus
+
+priv fn text_or_null(text: Option<str>) -> std.json.Value {
+    if text is .Some(t) { clikit.str_json(t) } else { .Null }
+}
+
+priv fn number_or_null(x: Option<f64>) -> std.json.Value {
+    if x is .Some(n) { number_json(n) } else { .Null }
+}
+
+priv fn evaluation_or_null(evaluation: Option<Evaluation>) -> std.json.Value {
+    if evaluation is .Some(e) { evaluation_json(e) } else { .Null }
+}
+
+priv fn unresolved_json(gaps: [Unresolved]) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for gap in gaps { items.push(moved_object([("path", clikit.str_json(gap.path)), ("expressions", texts_json(gap.expressions))])) }
+    moved_list(items)
+}
+
+/// The members of `c` that hold no source, in the order of `ReviewContext`.
+priv fn push_context_notes(mut members: Vec<(str, std.json.Value)>, c: ReviewContext) {
+    if c.unresolved is .Some(gaps) { members.push(("unresolved", unresolved_json(gaps))) }
+    if c.reference_scope is .Some(scope) { members.push(("referenceScope", clikit.str_json(scope))) }
+    if c.notes is .Some(notes) { members.push(("notes", texts_json(notes))) }
+}
+
+/// `c` as `JSON.stringify` writes the TypeScript context.
+priv fn report_context_json(c: ReviewContext) -> std.json.Value {
+    let related: Vec<std.json.Value> = []
+    for r in c.related { related.push(moved_object([("path", clikit.str_json(r.path)), ("source", clikit.str_json(r.source))])) }
+    let members: Vec<(str, std.json.Value)> = [("language", clikit.str_json(c.language)), ("path", clikit.str_json(c.path)), ("source", clikit.str_json(c.source)), ("related", moved_list(related))]
+    push_context_notes(mut members, c)
+    moved_object(members)
+}
+
+/// How much of a result a document shows of its context: all of it, nothing because the document
+/// keeps it with the contexts (`compactContextReviews`), or the notes and how many expressions are
+/// unresolved (`reportIndex`).
+@derive(Copy, Eq)
+priv enum ContextDetail {
+    Whole
+    Omitted
+    Counted
+}
+
+priv fn context_review_json(r: Report, item: ReportResult, detail: ContextDetail) -> std.json.Value {
+    let c = r.contexts[item.context].1
+    let members: Vec<(str, std.json.Value)> = [("expanded", .Bool { value: item.expanded }), ("note", text_or_null(item.note))]
+    let gaps: Vec<Unresolved> = c.unresolved ?? []
+    let notes: Vec<str> = c.notes ?? []
+    match detail {
+        .Whole => {
+            members.push(("unresolved", unresolved_json(gaps)))
+            members.push(("notes", texts_json(notes)))
+        },
+        .Counted => {
+            let count: u64 = 0
+            for gap in gaps { count += gap.expressions.len() }
+            members.push(("notes", texts_json(notes)))
+            members.push(("unresolvedCount", count_json(count)))
+        },
+        .Omitted => {},
+    }
+    moved_object(members)
+}
+
+/// The result `item` of `r` as `JSON.stringify` writes it. TypeScript leaves what it shortens to the
+/// end, and an index has no instructions.
+priv fn result_json(r: Report, item: ReportResult, detail: ContextDetail) -> std.json.Value {
+    let whole = detail == .Whole
+    let o: Vec<(str, std.json.Value)> = [("reviewId", clikit.str_json(item.review_id)), ("definitionId", clikit.str_json(r.questions[item.definition].0))]
+    if detail != .Counted { o.push(("instructions", clikit.str_json(item.instructions))) }
+    o.push(("verification", if item.verification is .Some(v) { verification_json(v) } else { .Null }))
+    o.push(("path", clikit.str_json(item.path)))
+    o.push(("line", count_json(item.line)))
+    o.push(("target", clikit.str_json(item.target)))
+    o.push(("group", clikit.str_json(item.group)))
+    o.push(("question", clikit.str_json(item.question)))
+    o.push(("inputHash", clikit.str_json(item.input_hash)))
+    o.push(("questionHash", clikit.str_json(item.question_hash)))
+    o.push(("contextId", clikit.str_json(r.contexts[item.context].0)))
+    o.push(("status", clikit.str_json(item.status)))
+    o.push(("reason", text_or_null(item.reason)))
+    if whole { o.push(("contextReview", context_review_json(r, item, detail))) }
+    o.push(("flagged", .Bool { value: item.flagged }))
+    o.push(("concernProbability", number_json(item.concern_probability)))
+    o.push(("selectionReason", text_or_null(item.selection_reason)))
+    o.push(("evaluation", evaluation_or_null(item.evaluation)))
+    o.push(("initialEvaluation", evaluation_or_null(item.initial_evaluation)))
+    if !whole { o.push(("contextReview", context_review_json(r, item, detail))) }
+    moved_object(o)
+}
+
+/// The members of a report's document, in the order in which TypeScript has them.
+priv fn report_keys(r: Report) -> Vec<str> {
+    let keys: Vec<str> = ["formatVersion", "snapshotId"]
+    let has_file = r.verdict_file.is_some()
+    if has_file && r.verdict_file_saved { keys.push("verdictFile") }
+    if !r.restored { keys.push("verificationSummary") }
+    for key in ["root", "model", "generatedAt"] { keys.push(key.clone()) }
+    if r.restored { keys.push("verificationSummary") }
+    for key in ["summary", "skipped", "results", "contexts", "questions"] { keys.push(key.clone()) }
+    if has_file && !r.verdict_file_saved { keys.push("verdictFile") }
+    keys
+}
+
+/// The member `key` of the document of `r`, one of `report_keys` other than `results` and
+/// `contexts`, which are too large to be one value.
+priv fn report_member(r: Report, key: str) -> std.json.Value {
+    match key {
+        "formatVersion" => count_json(REPORT_FORMAT_VERSION),
+        "snapshotId" => text_or_null(r.snapshot_id),
+        "verdictFile" => text_or_null(r.verdict_file),
+        "root" => clikit.str_json(r.root),
+        "model" => clikit.str_json(r.model),
+        "generatedAt" => clikit.str_json(r.generated_at),
+        "verificationSummary" => verification_summary_json(r.verification_summary),
+        "summary" => report_summary_json(r.summary),
+        "skipped" => skipped_json(r.skipped),
+        "questions" => {
+            let members: Vec<(str, std.json.Value)> = []
+            for q in r.questions { members.push((q.0.clone(), question_json(q.1))) }
+            moved_object(members)
+        },
+        _ => .Null,
+    }
+}
+
+priv fn skipped_json(files: [SkippedFile]) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for file in files { items.push(pairs_json([("path", file.path.clone()), ("reason", file.reason.clone())])) }
+    moved_list(items)
+}
+
+priv fn verification_summary_json(s: VerificationSummary) -> std.json.Value {
+    let o = std.json.object()
+    o.push("confirmed", count_json(s.confirmed))
+    o.push("deferred", count_json(s.deferred))
+    o.push("falsePositives", count_json(s.false_positives))
+    o.push("uncertain", count_json(s.uncertain))
+    o.push("total", count_json(s.total))
+    o.push("acceptanceRate", number_or_null(s.acceptance_rate))
+    o.finish()
+}
+
+priv fn report_summary_json(s: ReportSummary) -> std.json.Value {
+    let o = std.json.object()
+    o.push("files", count_json(s.files))
+    o.push("targets", count_json(s.targets))
+    o.push("questions", count_json(s.questions))
+    o.push("checked", count_json(s.checked))
+    o.push("pending", count_json(s.pending))
+    o.push("blocked", count_json(s.blocked))
+    o.push("flagged", count_json(s.flagged))
+    o.push("requests", count_json(s.requests))
+    o.finish()
+}
+
+/// The document of `r` without sources, `reportIndex` in reports/report-index.ts: what
+/// `argus run --json` and `argus report create --json` print before they add a path.
+priv fn report_index_json(r: Report) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = []
+    for key in report_keys(r) {
+        if key != "results" && key != "contexts" && key != "questions" { members.push((key.clone(), report_member(r, key))) }
+    }
+    let results: Vec<std.json.Value> = []
+    for item in r.results { results.push(result_json(r, item, .Counted)) }
+    members.push(("results", moved_list(results)))
+    moved_object(members)
+}
+
+/// Hands the document of `r` to `emit` piece by piece as `JSON.stringify` writes it: a report holds
+/// the sources of everything it asked about, so its text can be longer than one string should be.
+/// `context` makes the document of the context at a place.
+priv fn emit_report(r: Report, detail: ContextDetail, context: u64 -> std.json.Value, emit: view str -> () fails E) fails E {
+    let keys = report_keys(r)
+    for at in 0..keys.len() {
+        let key = keys[at]
+        emit(if at == 0 { "{" } else { "," })?
+        emit_js_string(key, emit)?
+        emit(":")?
+        match key {
+            "results" => {
+                emit("[")?
+                for i in 0..r.results.len() {
+                    if i > 0 { emit(",")? }
+                    emit_compact(result_json(r, r.results[i], detail), emit)?
+                }
+                emit("]")?
+            },
+            "contexts" => {
+                emit("{")?
+                for i in 0..r.contexts.len() {
+                    if i > 0 { emit(",")? }
+                    emit_js_string(r.contexts[i].0, emit)?
+                    emit(":")?
+                    emit_compact(context(i), emit)?
+                }
+                emit("}")?
+            },
+            _ => emit_compact(report_member(r, key), emit)?,
+        }
+    }
+    emit("}")?
+}

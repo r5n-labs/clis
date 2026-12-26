@@ -1,0 +1,57 @@
+namespace argus
+
+priv const NO_CANDIDATES: str = "No unverified review candidates in this selection."
+
+/// The number of a handoff part that `text` spells in decimal digits.
+priv fn part_number(text: str) -> u64 fails { clikit.Fault } {
+    let x: f64 = js_to_number(text) ?? 0.0
+    if digits_from(text, 0) != text.len() || !is_safe_integer(x) || x < 1.0 {
+        fail clikit.usage_error("Part number must be a positive integer", "Use argus report export <number>, or --html <path>")
+    }
+    x.to_u64()
+}
+
+/// `argus report export`.
+priv fn run_report_export(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Random, clikit.Sys } fails { clikit.Fault } {
+    if has_flag(call, "html") { return export_page(call)? }
+    let wanted: Option<u64> = if operand(call, 0) is .Some(target) { .Some(part_number(target)?) } else { .None }
+    let queue = selected_queue(call)?
+    let SavedReview { report, .. } = open_snapshot(call, candidate_template(call))?
+    export_parts(review_catalogue(move report, has_flag(call, "includeVerified")), wanted, queue, call.json) catch { e => fail fault_of(e) }
+}
+
+/// The part `wanted` of the candidates in `queue`, or every part.
+priv fn export_parts(c: ReviewCatalogue, wanted: Option<u64>, queue: Option<str>, json: bool) -> clikit.Outcome fails { Invalid } {
+    let batches = handoff_batches(c, queue)?.batches
+    let numbers: Vec<u64> = []
+    if wanted is .Some(number) {
+        numbers.push(number)
+    } else {
+        for i in 0..batches.len() { numbers.push(i + 1) }
+    }
+    let texts: Vec<str> = []
+    for number in numbers { texts.push(handoff_part(c, batches, number)?) }
+    if !json { return clikit.Outcome { doc: .Null, text: if texts.is_empty() { NO_CANDIDATES } else { joined(texts, "\n\n") } } }
+    let parts: Vec<std.json.Value> = []
+    for i in 0..texts.len() { parts.push(moved_object([("number", count_json(numbers[i])), ("text", clikit.str_json(texts[i]))])) }
+    clikit.Outcome { doc: moved_object([("snapshotId", text_or_null(c.report.snapshot_id)), ("batches", count_json(batches.len())), ("parts", moved_list(parts))]), text: "" }
+}
+
+/// `argus report export --html`, `exportViewer` in commands/report/export.ts.
+priv fn export_page(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Random, clikit.Sys } fails { clikit.Fault } {
+    if text_for(call.words, "queue").is_some() || has_flag(call, "includeVerified") {
+        fail clikit.usage_error("--html writes every check and takes neither --queue nor --include-verified", "Filter checks inside the viewer instead")
+    }
+    let review = open_snapshot(call, .AllChecks)?
+    let template = save_verdict_template(review.snapshots, mut review.report, .AllChecks)?
+    if !call.json { tell_template(template) }
+    let target: str = operand(call, 0) ?? ""
+    let path = if target.is_empty() { html_report_path(review.loaded.state_dir, std.sys.Clock.wall()) } else { absolute(target)? }
+    let _ = write_html_report(review.report, path)?
+    clikit.Outcome { doc: pairs_json([("path", path.clone()), ("verdictFile", template)]), text: "Report: $path" }
+}
+
+/// Says on stderr where the verdicts can be filled in.
+priv fn tell_template(path: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("Verdict template: $path")
+}

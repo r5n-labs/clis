@@ -1,0 +1,53 @@
+namespace argus
+
+priv fn proxy_case(url: str, vars: [(str, str)]) -> (str, Vec<(str, str)>) {
+    (url.clone(), vars.to_vec())
+}
+
+/// Bun was asked for these addresses of this machine with a proxy on this machine; the recording
+/// says whether it went there.
+test "models: a request takes a proxy in the cases in which fetch takes it" {
+    provide { std.sys.Host } {
+        let r = recording("model-proxies")?
+        let dir = std.r#test.TempDir.with_prefix("argus-models-")?
+        defer dir.close()?
+        let ip = "http://127.0.0.1:1/v1"
+        let name = "http://api.example.localhost:1/v1"
+        let secure = "https://api.example.localhost:1/v1"
+        let proxy = "http://<address>"
+        let cases: Vec<(str, Vec<(str, str)>)> = [proxy_case(ip, []), proxy_case(secure, [])]
+        for variable in ["http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"] {
+            for url in [ip.clone(), secure.clone()] { cases.push(proxy_case(url, [(variable.clone(), proxy.clone())])) }
+        }
+        cases.push(proxy_case(ip, [("http_proxy", ""), ("HTTP_PROXY", proxy.clone())]))
+        cases.push(proxy_case(ip, [("http_proxy", "\"\""), ("HTTP_PROXY", proxy.clone())]))
+        cases.push(proxy_case(ip, [("http_proxy", "''"), ("ALL_PROXY", proxy.clone())]))
+        cases.push(proxy_case(ip, [("http_proxy", "\"\""), ("ALL_PROXY", proxy.clone())]))
+        cases.push(proxy_case(ip, [("http_proxy", ""), ("ALL_PROXY", proxy.clone())]))
+        cases.push(proxy_case(ip, [("all_proxy", ""), ("ALL_PROXY", proxy.clone())]))
+        cases.push(proxy_case(ip, [("http_proxy", "<address>")]))
+        cases.push(proxy_case(ip, [("http_proxy", proxy.clone()), ("no_proxy", ""), ("NO_PROXY", "*")]))
+        cases.push(proxy_case(ip, [("http_proxy", proxy.clone()), ("no_proxy", "other"), ("NO_PROXY", "*")]))
+        for exempt in ["*", " * ", "127.0.0.1", "127.0.0.1:1", "127.0.0.1:2", "other, 127.0.0.1", "other 127.0.0.1", ",,", "0.0.1", ".0.0.1", "*.0.0.1", "127.0.0.0/8", "127.0.0.2/32", "127.0.0.1/32", "128.0.0.0/8", "0.0.0.0/0", "localhost", "[::1]"] {
+            cases.push(proxy_case(ip, [("http_proxy", proxy.clone()), ("no_proxy", exempt.clone())]))
+        }
+        for exempt in ["api.example.localhost", ".api.example.localhost", "example.localhost", ".example.localhost", "*.example.localhost", "*.api.example.localhost", "xample.localhost", "API.Example.LOCALHOST", "example.localhost:1", "example.localhost:443", ".example.localhost:1", "example.localhost.", "localhost", "example", "api.example.localhost.other", "127.0.0.0/8", "."] {
+            for url in [name.clone(), secure.clone()] {
+                let variable = if url == name { "http_proxy" } else { "https_proxy" }
+                cases.push(proxy_case(url, [(variable, proxy.clone()), ("NO_PROXY", exempt.clone())]))
+            }
+        }
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for c in cases {
+            input.push(json_items([clikit.str_json(c.0), pairs_json(c.1)]))
+            let vars: Vec<str> = []
+            for pair in c.1 { vars.push("${pair.0}=${pair.1}") }
+            let route = if request_proxy(std.url.parse(c.0)?, vars).is_some() { "proxy" } else { "direct" }
+            lines.push("$route ${c.0} ${compact_json(pairs_json(c.1))}")
+        }
+        let expected = answer(mut r, "addresses and variables", dir.path(), "model-proxies", [compact_json(json_items(input))])?
+        assert_same("proxies", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}

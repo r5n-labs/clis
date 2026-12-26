@@ -1,0 +1,97 @@
+namespace argus
+
+priv const BASELINE_HINT: str = "Check that the base revision is complete in this clone"
+priv const SHORT_COMMIT_LENGTH: u64 = 12
+priv const EXECUTABLE_FILE: str = "100755"
+priv const REGULAR_FILE: str = "100644"
+
+/// A file of the base commit before its text is read.
+priv struct BaselineEntry {
+    path: str
+    id: str
+    executable: bool
+}
+
+/// The files of the base commit that `selection` or a language wants, in git's order, as
+/// `baselineProject` in ChangeContextBuilder.ts reads them before it parses them.
+priv fn read_baseline_sources(root: str, selection: Selection, snapshot: GitSnapshot, needs_file: str -> bool) -> Vec<ProjectFile> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let wanted: Vec<BaselineEntry> = []
+    for e in baseline_entries(root, snapshot)? {
+        if is_accepted(selection, e.path, needs_file(e.path)) { wanted.push(e.clone()) }
+    }
+    let files = read_baseline(root, wanted)?
+    for f in files { check_text(f.path, f.version.source)? }
+    files
+}
+
+/// The files of the commit of `snapshot` that lie in the project.
+priv fn baseline_entries(root: str, snapshot: GitSnapshot) -> Vec<BaselineEntry> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let out: Vec<BaselineEntry> = []
+    for record in nul_fields(git_text(root, ["ls-tree", "-r", "-z", "--full-tree", snapshot.commit.clone()], changes_failure())?) {
+        let .Some(tab) = place_in(record, "\t") else { continue }
+        let head: str = record[..tab].clone()
+        let fields = head.split(" ")
+        let path: str = record[tab + 1..].clone()
+        if fields.len() != 3 || (fields[0] != REGULAR_FILE && fields[0] != EXECUTABLE_FILE) || !path.starts_with(snapshot.prefix) { continue }
+        out.push(BaselineEntry { path: path[snapshot.prefix.len()..].clone(), id: fields[2].clone(), executable: fields[0] == EXECUTABLE_FILE })
+    }
+    out
+}
+
+/// What messages call the base commit.
+priv fn baseline_label(commit: str) -> str {
+    "baseline ${commit[..std.num.min(commit.len(), SHORT_COMMIT_LENGTH)]}"
+}
+
+/// The texts of `entries`, in their order, read by one git process.
+priv fn read_baseline(root: str, entries: [BaselineEntry]) -> Vec<ProjectFile> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let ids: Vec<str> = []
+    let known: Set<str> = Set.new()
+    for e in entries {
+        if known.insert(e.id.clone()) { ids.push(e.id.clone()) }
+    }
+    let texts = read_blobs(root, ids)?
+    let out: Vec<ProjectFile> = []
+    for e in entries { out.push(ProjectFile { path: e.path.clone(), version: FileVersion { source: texts.lookup(e.id) ?? "", executable: e.executable } }) }
+    out
+}
+
+/// The text of each blob in `ids`, `readBlobs` in git-snapshot.ts; bytes that are not UTF-8 become
+/// U+FFFD.
+priv fn read_blobs(root: str, ids: [str]) -> Map<str, str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let blobs: Map<str, str> = Map.new()
+    if ids.len() == 0 { return blobs }
+    let args: Vec<str> = ["cat-file", "--batch"]
+    let failure = GitFailure { message: "Cannot read baseline files", hint: BASELINE_HINT }
+    let ran = run_with_input(git_command(root, args), "${joined(ids, "\n")}\n") catch { e => fail unstarted_git(failure, e) }
+    if ran.code != 0 { fail git_fault(args, ran.code, ran.stderr, failure) }
+    let output = ran.stdout.view_of()
+    let at: u64 = 0
+    for id in ids {
+        let .Some(size) = blob_size(output, at, id) else { fail fault("Cannot read baseline blob $id", BASELINE_HINT) }
+        let start = line_end(output, at) + 1
+        blobs.insert(id.clone(), std.text.from_utf8_lossy(output[start..start + size]))
+        at = start + size + 1
+    }
+    blobs
+}
+
+/// The size in the header `<id> blob <size>` at `at`, none when another header or no whole blob is
+/// there.
+priv fn blob_size(output: [u8], at: u64, id: str) -> Option<u64> {
+    let end = line_end(output, at)
+    if end >= output.len() { return .None }
+    let header = std.text.from_utf8_lossy(output[at..end])
+    let prefix = "$id blob "
+    if !header.starts_with(prefix) { return .None }
+    let size: u64 = std.num.parse_u64(header[prefix.len()..]) ?? std.u64.MAX
+    if size > output.len() - end - 1 { .None } else { .Some(size) }
+}
+
+/// The place of the first line end of `output` from `at`, its length when there is none.
+priv fn line_end(output: [u8], at: u64) -> u64 {
+    loop (i: u64 = at) {
+        if i >= output.len() || output[i] == '\n' { break i }
+        continue(i + 1)
+    }
+}

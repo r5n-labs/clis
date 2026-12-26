@@ -1,0 +1,114 @@
+namespace argus
+
+/// A unit of a project in selections, `UnitRecord` in reference-graph.ts. `selection` is the number
+/// of the last selection that holds it, `depth` and `full` say how; the rest is worked out once.
+priv struct TsRecord {
+    module: u64
+    unit: u64
+    selection: u64 = 0
+    depth: u64 = 0
+    full: bool = false
+    links: Option<Vec<TsLink>> = .None
+    outside: Option<u64> = .None
+    omitted: Option<u64> = .None
+    source_bytes: Option<u64> = .None
+    contract_bytes: Option<u64> = .None
+}
+
+/// Where a use leads: to the unit of a record, or to a note that it leads nowhere.
+@derive(Copy, Eq, Hash)
+priv enum TsLink {
+    Unit(u64)
+    Note(u64)
+}
+
+/// A line of a report about what was not followed, `Note` in reference-graph.ts.
+priv struct TsNote {
+    message: str
+    bytes: u64
+    selection: u64 = 0
+}
+
+/// Where the uses of a unit lead, each place once, `steps` in reference-graph.ts. They are followed
+/// once per project, however many selections hold the unit.
+priv fn ts_links(mut p: TsProject, modules: [TsModule], record: u64) -> Vec<TsLink> {
+    if p.records[record].links is .Some(known) { return known.clone() }
+    let m = p.records[record].module
+    let links: Set<TsLink> = Set.new()
+    for use in modules[m].units[p.records[record].unit].uses {
+        let answer = ts_answer(mut p, modules, m, ts_followed(modules[m], use), modules[m].uses[use].scope)
+        for included in ts_taken(mut p, answer, record + 1) { links.insert(.Unit(included)) }
+        if modules[m].uses[use].unresolved is .Some(text) {
+            if p.answers[answer].resolved.is_none() { links.insert(.Note(ts_note(mut p, m, "Unresolved expression: $text"))) }
+        }
+    }
+    let out = links.items()
+    p.records[record].links = .Some(out.clone())
+    out
+}
+
+/// The expression that a use follows: of a call, what is called.
+priv fn ts_followed(m: TsModule, use: u64) -> u64 {
+    match m.expressions[m.uses[use].expression] {
+        .Call { callee } => callee,
+        _ => m.uses[use].expression,
+    }
+}
+
+/// The place of the note `message` of the module `m`.
+priv fn ts_note(mut p: TsProject, m: u64, move message: str) -> u64 {
+    if p.note_places[m].lookup(message) is .Some(known) { return known }
+    p.notes.push(TsNote { message: message.clone(), bytes: json_bytes(message) })
+    let place = p.notes.len() - 1
+    p.note_places[m].insert(move message, place)
+    place
+}
+
+/// The note that a unit is further away than a selection may go.
+priv fn ts_outside_note(mut p: TsProject, modules: [TsModule], record: u64) -> u64 {
+    if p.records[record].outside is .Some(known) { return known }
+    let note = ts_unit_note(mut p, modules, record, "Dependency outside selected reference depth")
+    p.records[record].outside = .Some(note)
+    note
+}
+
+/// The note that the text of a unit was too long for a selection.
+priv fn ts_omitted_note(mut p: TsProject, modules: [TsModule], record: u64) -> u64 {
+    if p.records[record].omitted is .Some(known) { return known }
+    let note = ts_unit_note(mut p, modules, record, "Omitted by context allowance")
+    p.records[record].omitted = .Some(note)
+    note
+}
+
+priv fn ts_unit_note(mut p: TsProject, modules: [TsModule], record: u64, what: str) -> u64 {
+    let m = p.records[record].module
+    ts_note(mut p, m, "$what: ${modules[m].path}:${modules[m].units[p.records[record].unit].name}")
+}
+
+/// The text of a unit with its documentation, `source` in reference-graph.ts: the whole of it, or
+/// for a class that is not `full` its heading and its fields.
+priv fn ts_record_source(p: TsProject, modules: [TsModule], record: u64, full: bool) -> str {
+    let m = p.records[record].module
+    let unit = p.records[record].unit
+    let parts: Vec<str> = []
+    if !modules[m].units[unit].documentation.is_empty() { parts.push(modules[m].units[unit].documentation.clone()) }
+    if full {
+        parts.push(ts_unit_source(modules[m], unit).to_owned())
+        return std.text.join(parts, "\n")
+    }
+    parts.push("Class declaration (method implementations selected separately):\n${ts_unit_header(modules[m], unit)}")
+    if modules[m].units[unit].members is .Some(members) {
+        for inner in p.declarations.lookup((m, members)) ?? [] { parts.push(ts_unit_source(modules[m], inner).to_owned()) }
+    }
+    std.text.join(parts, "\n")
+}
+
+/// The length of `ts_record_source` as JSON, measured once.
+priv fn ts_record_bytes(mut p: TsProject, modules: [TsModule], record: u64, full: bool) -> u64 {
+    let known = if full { p.records[record].source_bytes } else { p.records[record].contract_bytes }
+    if known is .Some(bytes) { return bytes }
+    p.measured += 1
+    let bytes = json_bytes(ts_record_source(p, modules, record, full))
+    if full { p.records[record].source_bytes = .Some(bytes) } else { p.records[record].contract_bytes = .Some(bytes) }
+    bytes
+}

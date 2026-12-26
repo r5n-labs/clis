@@ -1,0 +1,93 @@
+namespace argus
+
+priv const PENDING_DIRECTORY: str = "pending"
+
+/// One journal of a batch: its path and the evaluations it holds as written.
+priv struct Journal {
+    path: str
+    evaluations: Vec<std.json.Value>
+}
+
+/// Writes a batch: first its journal `pending/<uuid>.json`, then every entry, then removes the
+/// journal, so a run that stops half-way leaves the journal for the next one.
+priv fn save_batch(store: EvaluationStore, evaluations: [Evaluation]) needs { std.sys.Fs, FileMode, std.sys.Random } fails { clikit.Fault } {
+    if evaluations.is_empty() { return }
+    let id = std.Uuid.v4() catch { _ => fail fault("Cannot name an evaluation journal", "") }
+    let path = std.path.join(std.path.join(store.directory, PENDING_DIRECTORY), "${id.text()}.json")
+    let items = std.buf.new<std.json.Value>()
+    for e in evaluations { items.push(evaluation_json(e)) }
+    let hint = "Check permissions and free space in the cache directory"
+    write_pretty(path, .List { items: move items }) catch { err => fail io_fault("Cannot save evaluation journal: $path", hint, err) }
+    for e in evaluations { save_evaluation(store, e)? }
+    std.sys.Fs.remove(path) catch { err => fail io_fault("Cannot remove evaluation journal: $path", hint, err) }
+}
+
+/// The journals under `pending/` in name order. A journal that disappears while it is read is
+/// skipped; one that cannot be read or holds anything but valid evaluations fails.
+priv fn journals(store: EvaluationStore) -> Vec<Journal> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<Journal> = []
+    let directory = std.path.join(store.directory, PENDING_DIRECTORY)
+    if !(std.sys.Fs.exists(directory) ?? false) { return out }
+    let entries = std.sys.Fs.list(directory) catch { e => fail io_fault("Cannot read evaluation journals: $directory", "Check permissions on the cache directory", e) }
+    let names: Vec<str> = []
+    for entry in entries {
+        if entry.name.ends_with(".json") { names.push(entry.name.clone()) }
+    }
+    names.sort_by { a, b => utf16_cmp(a, b) }
+    for name in names {
+        let path = std.path.join(directory, name)
+        let .Some(text) = read_journal(path)? else { continue }
+        let evaluations = journal_entries(store, text) catch { _ => fail fault("Invalid evaluation journal: $path", DAMAGED_HINT) }
+        out.push(Journal { path, evaluations })
+    }
+    out
+}
+
+/// The text of the journal at `path`, `.None` when it disappeared before it could be read.
+priv fn read_journal(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let text = std.sys.Fs.read_text(path) catch {
+        std.Malformed { .. } => fail fault("Invalid evaluation journal: $path", DAMAGED_HINT),
+        e => {
+            if e.kind is .NotFound { return .None }
+            fail io_fault("Cannot read evaluation journal: $path", "Check permissions on the cache directory", e)
+        },
+    }
+    .Some(text)
+}
+
+priv fn journal_entries(store: EvaluationStore, text: str) -> Vec<std.json.Value> fails { Invalid } {
+    let doc = parse_js(text) catch { _ => fail invalid("not JSON") }
+    let .List { items } = doc else { fail invalid("not an array") }
+    let out: Vec<std.json.Value> = []
+    for i in 0..items.len() {
+        let e = parse_evaluation(items[i], .None)?
+        let _ = evaluation_path_of(store, e) catch { _ => fail invalid("fingerprint") }
+        out.push(items[i].clone())
+    }
+    out
+}
+
+/// Makes every journalled evaluation visible to `find_evaluation` before it is restored.
+priv fn recover_journals(mut store: EvaluationStore) needs { std.sys.Fs } fails { clikit.Fault } {
+    store.recovered = Map.new()
+    for journal in journals(store)? {
+        for raw in journal.evaluations {
+            let e = parse_evaluation(raw, .None) catch { _ => fail fault("Invalid evaluation journal: ${journal.path}", DAMAGED_HINT) }
+            store.recovered.insert(evaluation_path_of(store, e)?, raw.clone())
+        }
+    }
+}
+
+/// Writes every journalled evaluation whose entry is missing and removes the journals, as a run
+/// does once it holds the cache lock.
+priv fn restore_pending(mut store: EvaluationStore) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    for journal in journals(store)? {
+        for raw in journal.evaluations {
+            let e = parse_evaluation(raw, .None) catch { _ => fail fault("Invalid evaluation journal: ${journal.path}", DAMAGED_HINT) }
+            let path = evaluation_path_of(store, e)?
+            if !(std.sys.Fs.exists(path) ?? false) { save_evaluation(store, e)? }
+        }
+        std.sys.Fs.remove(journal.path) catch { err => fail io_fault("Cannot remove evaluation journal: ${journal.path}", "Check permissions on the cache directory", err) }
+    }
+    store.recovered = Map.new()
+}

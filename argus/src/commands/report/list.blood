@@ -1,0 +1,23 @@
+namespace argus
+
+priv const PAGE_SIZE: u64 = 50
+
+/// `argus report list`. It reads the index of the snapshot, never the snapshot.
+priv fn run_report_list(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let page = whole_option(call, "page", 1.0, NO_LIMIT, "a positive integer")?
+    let queue = selected_queue(call)?
+    let index = read_snapshot_index(review_snapshots(open_saved(call)?), text_for(call.words, "snapshot"))?
+    let settled = has_flag(call, "includeVerified")
+    let found = index.candidates.filter { e => (settled || !is_settled(e.verification)) && (queue.is_none() || queue == .Some(e.queue.clone())) }
+    let pages = std.num.max(1, (found.len() + PAGE_SIZE - 1) / PAGE_SIZE)
+    if page > pages { fail fault("There are $pages pages", "") }
+    let shown = found[(page - 1) * PAGE_SIZE..std.num.min(page * PAGE_SIZE, found.len())].to_vec()
+    let lines: Vec<str> = ["Snapshot: ${index.snapshot_id}", "${found.len()} candidates · page $page/$pages"]
+    let entries: Vec<std.json.Value> = []
+    for e in shown {
+        lines.push("${e.review_id}  [${e.queue}] ${e.path}:${e.line}  ${e.target} · ${e.question}: ${e.answer}")
+        entries.push(candidate_entry_json(e))
+    }
+    let doc = moved_object([("snapshotId", clikit.str_json(index.snapshot_id)), ("page", count_json(page)), ("pages", count_json(pages)), ("total", count_json(found.len())), ("entries", moved_list(entries))])
+    clikit.Outcome { doc, text: joined(lines, "\n") }
+}

@@ -1,0 +1,56 @@
+namespace argus
+
+@timeout(ms: 600000)
+test "command: argus init writes the configuration of TypeScript and names the next command" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            runs(["init"]), shows(".argus"), runs(["init"]), runs(["init", "--json"]), shows(".argus"),
+            runs(["init", "--json", "--config", "json/config.json"]), shows("json"),
+            runs(["init", "--preset", "all", "--config", "all/config.json"]), runs(["init", "--preset", "all", "--config", "all-json/config.json", "--json"]), shows("all"), shows("all-json"),
+            makes_dir("game/src"), runs(["init", "--root", "game", "--config", "game-review/config.json"]), shows("game-review"),
+            runs(["init", "--root", "game/src", "--config", "game/config.json"]), runs(["init", "--root", "game", "--config", "game/same.json"]), runs(["init", "--root", ".", "--config", "game/src/deep/er/config.json"]), shows("game"),
+            runs(["init", "--root", "<dir>/game/", "--config", "<dir>/game/../absolute.json"]), shows("absolute.json"),
+            runs(["init", "--root", "game//src/./..", "--config", "./a//b/../plain.json"]), shows("a"),
+            runs(["init", "--config", "reviewer's state $$(false)/config.json"]), runs(["init", "--config", "sp ace/größe & \"so\".json", "--json"]), shows("reviewer's state $$(false)"), shows("sp ace"),
+            links("linked", "game"), runs(["init", "--root", "linked", "--config", "linked/link.json"]), shows("game/link.json"),
+            runs(["init", "--config=-dash.json"]), shows("-dash.json"),
+        ]
+        assert_course("command-init", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus init refuses what TypeScript refuses and leaves nothing behind" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [puts("plain", "not a directory"), puts("taken/config.json", "mine"), makes_dir("taken/directory"), links("taken/loose.json", "nowhere"), makes_dir("locked")]
+        steps.push(sets_mode("locked", "500"))
+        let refused: Vec<Vec<str>> = [
+            ["--preset", "nope"], ["--preset", ""], ["--preset", "ALL"], ["--no-preset"], ["--preset", " all"],
+            ["--config", ""], ["--config", "  "], ["--config", "\t"], ["--no-config"], ["--root", ""], ["--root", " "], ["--no-root"], ["--root", "", "--config", ""], ["--preset", "nope", "--root", ""], ["--preset", "nope", "--root", "missing"],
+            ["--root", "missing"], ["--root", "<dir>/missing/deep"], ["--root", "plain"], ["--root", "plain/below"], ["--root", "missing", "--config", "taken/config.json"],
+            ["--config", "plain/config.json"], ["--config", "plain/state/config.json"], ["--config", "taken/config.json"], ["--config", "taken/directory"], ["--config", "taken/directory/"], ["--config", "taken/loose.json"], ["--config", "."],
+            ["--config", "locked/config.json"], ["--config", "locked/state/config.json"], ["../other"], ["--force"],
+        ]
+        for words in refused {
+            steps.push(runs(with_more(["init"], words)))
+            steps.push(runs(with_more(["init", "--json"], words)))
+        }
+        steps.append_cloned([sets_mode("locked", "700"), shows("locked"), shows("taken/config.json"), shows("plain"), shows(".argus"), shows("taken/nowhere"), shows("missing")])
+        assert_course("command-init-refusals", steps, false)?
+    }
+}
+
+test "command: the way from a configuration to its root is that of path.relative" {
+    provide { std.sys.Host } {
+        let r = recording("command-relative")?
+        let pairs: Vec<str> = ["/ /", "/ /a", "/a /", "/a/b /a/b", "/a/b /a/c", "/a/b /c/b", "/a/b/c /a", "/a /a/b/c", "/ab /a", "/a/b/c /x"]
+        let expected = answer(mut r, "paths", "/", "command-relative", [query_texts(pairs)])?
+        let lines: Vec<str> = []
+        for pair in pairs {
+            let places = pair.split(" ")
+            lines.push(compact_json(clikit.str_json(relative_path(places[0], places[1]))))
+        }
+        assert_same("paths", expected, joined(lines, "\n"))
+        close_recording(r)?
+    }
+}

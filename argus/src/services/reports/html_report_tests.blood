@@ -1,0 +1,126 @@
+namespace argus
+
+/// The names and modes below `dir`, and one hash of all of it without the bundled viewer, so a new
+/// bundle needs no new recording.
+priv fn tree_summary(dir: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = tree_text(dir)?
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        if line.starts_with("--- ") { out.push(line.clone()) }
+    }
+    let script = VIEWER_SCRIPT.replace("</script", "<\\/script")
+    let left = text.replace(script, "").replace(VIEWER_STYLE, "")
+    assert left.len() + 2 * (script.len() + VIEWER_STYLE.len()) == text.len()
+    out.push(checksum(std.bytes.of_str(left)))
+    joined(out, "\n")
+}
+
+/// The report on `varied_plan()` for a project whose name is `root`.
+priv fn report_named(root: str) -> Report {
+    let plan = varied_plan()
+    plan.root = root.clone()
+    let r = report_data(plan, 7, REPORT_TIME)
+    for i in 0..VERDICTS.len() { r.results[i].verification = .Some(sample_verification(r.results[i].review_id, VERDICTS[i])) }
+    r.verification_summary = count_verdicts(r)
+    r
+}
+
+priv const HOSTILE_ROOT: str = "</script><img src=x onerror=\"alert(1)\">\u{2028}\u{2029}<!--<script>&amp;"
+
+test "viewer: the page is that of TypeScript, and foreign text in it stays data" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-page")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let plan = varied_plan()
+        plan.root = HOSTILE_ROOT
+        let report = report_named(HOSTILE_ROOT)
+        put(std.path.join(dir, "plan"), plan_text(plan))?
+        let r = recording("report-html")?
+        for case in [("page", "/* script */"), ("hostile", "\"</script><!--</SCRIPT>$&\"")] {
+            let style = case.1.replace("script", "style")
+            let page = ""
+            emit_viewer_page(report, "a-nonce", case.1, style) { piece => page.push(piece) }
+            assert_same(case.0, answer(mut r, case.0, dir, "viewer-page", ["plan", verdicts_text(report), "a-nonce", case.1, style])?, page)
+            assert page.split("</script>").len() == 3 && page.split("</style>").len() == 2 && !page.contains("<img") && !page.contains("\u{2028}")
+        }
+        close_recording(r)?
+    }
+}
+
+test "viewer: a new page is private, is written once, and is made of the bundled viewer" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-html")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let report = varied_report()
+        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
+        put(std.path.join(dir, "script"), VIEWER_SCRIPT)?
+        put(std.path.join(dir, "style"), VIEWER_STYLE)?
+        let default_path = html_report_path("/state", std.time.parse_rfc3339(REPORT_TIME)?)
+        assert default_path == "/state/reports/2026-01-02T03-04-05.678Z.html"
+        let paths: [str; 5] = ["pages/reports/2026-01-02T03-04-05.678Z.html", "pages/a/b/żółć page.html", "pages/a/b/żółć page.html", "pages/a", "pages/a/b/żółć page.html/c.html"]
+        let shown: Vec<str> = []
+        for path in paths {
+            let written = provide { std.sys.Random.Fixed } { try write_html_report(report, std.path.join(dir, path)) }
+            shown.push(match written {
+                .Ok(_) => js_string("<dir>/$path"),
+                .Err(f) => failure_line(f, dir),
+            })
+        }
+        shown.push(tree_summary(std.path.join(dir, "pages"))?)
+        let nonce = provide { std.sys.Random.Fixed } { std.Uuid.v4()? }
+        let r = recording("report-html-files")?
+        assert_same("files", answer(mut r, "files", dir, "viewer-files", ["plan", verdicts_text(report), "$nonce", "script", "style", "typescript"])?, joined(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "viewer: every page has a nonce of its own, in its policy and on its script" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-nonce")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let nonces: Vec<str> = []
+        for name in ["one.html", "two.html"] {
+            let path = std.path.join(t.path(), name)
+            let _ = write_html_report(varied_report(), path)?
+            let page = std.sys.Fs.read_text(path)?
+            let from = page.find("'nonce-")? + "'nonce-".len()
+            let nonce: str = page[from..from + 36].clone()
+            assert page.contains("script-src 'nonce-$nonce';") && page.contains("<script nonce=\"$nonce\">")
+            nonces.push(nonce)
+        }
+        assert nonces[0] != nonces[1]
+    }
+}
+
+test "viewer: a directory that cannot be written is named with its cause" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-locked")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let locked = std.path.join(t.path(), "locked")
+        std.sys.Fs.make_dir_all(locked)?
+        change_mode(locked, 0o500)?
+        let path = std.path.join(locked, "viewer.html")
+        let failed = refused(try write_html_report(varied_report(), path))
+        change_mode(locked, 0o700)?
+        assert failed.message == "Cannot create report: $path" && failed.hint == HTML_REPORT_HINT && failed.causes.len() == 1
+    }
+}
+
+test "viewer: a long page reaches its file whole and in pieces" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-long")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let plan = varied_plan()
+        for i in 0..4 { plan.contexts[i].source = "<$i żółć>\n".repeat(80000) }
+        let r = report_data(plan, 7, REPORT_TIME)
+        let path = std.path.join(t.path(), "long.html")
+        let count = provide { std.sys.Random.Fixed } { write_html_report(r, path)? }
+        let nonce = provide { std.sys.Random.Fixed } { std.Uuid.v4()? }
+        let page = ""
+        emit_viewer_page(r, "$nonce", VIEWER_SCRIPT, VIEWER_STYLE) { piece => page.push(piece) }
+        assert std.sys.Fs.read_text(path)? == page
+        assert count.writes > 3 && count.longest < page.len() / 3
+    }
+}

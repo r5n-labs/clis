@@ -1,0 +1,54 @@
+namespace argus
+
+/// What a call of a test runner declares, `TestRole` in languages/typescript/testing.ts.
+@derive(Copy, Eq)
+priv enum TestCallRole {
+    Test
+    Suite
+    Fixture
+}
+
+/// What the call `name` declares by the conventions of bun:test, vitest and jest, `classify` in
+/// frameworks/test-runners/TestRunnerConvention.ts. `module` is where the name is imported from. A
+/// name without any meaning in the file, `unbound`, is one of jest's globals in a test file.
+priv fn test_call_role(path: str, module: Option<str>, name: str, modifiers: [str], unbound: bool) -> Option<TestCallRole> {
+    let imported: bool = match module {
+        .Some(from) => is_test_runner(from),
+        .None => false,
+    }
+    if !imported && !(unbound && is_test_path(path)) { return .None }
+    for modifier in modifiers {
+        if !is_test_modifier(modifier) { return .None }
+    }
+    match name {
+        "test" | "it" => .Some(.Test),
+        "describe" | "suite" => .Some(.Suite),
+        "beforeAll" | "beforeEach" | "afterEach" | "afterAll" => .Some(.Fixture),
+        _ => .None,
+    }
+}
+
+priv fn is_test_runner(module: str) -> bool {
+    match module {
+        "bun:test" | "vitest" | "@jest/globals" => true,
+        _ => false,
+    }
+}
+
+/// Whether `name` changes how a test runs and not what it is, as `only` in `test.only`.
+priv fn is_test_modifier(name: str) -> bool {
+    match name {
+        "each" | "only" | "skip" | "todo" | "concurrent" | "sequential" | "fails" | "skipIf" | "runIf" => true,
+        _ => false,
+    }
+}
+
+/// Whether jest takes the file `path` for a test file: `a.test.ts`, `a.spec.mtsx`, `__tests__/a.ts`.
+priv fn is_test_path(path: str) -> bool {
+    if path.starts_with("__tests__/") || path.contains("/__tests__/") { return true }
+    let stem = if path.ends_with("x") { path[..path.len() - 1] } else { path[0..] }
+    if !stem.ends_with("ts") { return false }
+    let bare = stem[..stem.len() - 2]
+    let name = if bare.ends_with("c") || bare.ends_with("m") { bare[..bare.len() - 1] } else { bare }
+    name.ends_with(".test.") || name.ends_with(".spec.")
+}

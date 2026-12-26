@@ -1,0 +1,103 @@
+namespace argus
+
+priv const BASE_QUESTION: str = "Git base revision for change questions"
+
+/// A project with the configuration `naming.json`, and `all.json` whose change questions need a base.
+priv fn review_project() -> Vec<ShellStep> {
+    [
+        runs(["init", "--config", "naming.json"]), runs(["init", "--config", "all.json", "--preset", "all"]), puts("verdicts.json", "{\"version\":1,\"verdicts\":[]}"), puts("broken.json", "{"),
+        puts("other.json", "{\"version\":1,\"root\":\".\",\"include\":[1],\"questions\":{}}"), puts("lost.json", "{\"version\":1,\"root\":\"gone\",\"questions\":{}}"), puts("odd.json", "{\"version\":1,\"root\":\".\",\"questions\":{\"methods\":[{\"id\":\"a\",\"type\":\"choice\",\"instructions\":\"x\",\"criteria\":{\"a\":\"b\",\"c\":\"d\"},\"minConfidence\":2}]}}"),
+    ]
+}
+
+/// `command` with each configuration that cannot be used, and in a directory without one.
+priv fn configured_cases(command: str) -> Vec<Vec<str>> {
+    let cases: Vec<Vec<str>> = []
+    for more in [["--config", ""], ["--config", "  "], ["--config", "missing.json"], ["--config", "broken.json"], ["--config", "other.json"], ["--config", "lost.json"], ["--config", "odd.json"]] {
+        cases.push(with_more(command.split(" "), more))
+    }
+    cases.append_cloned([command.split(" "), "$command --no-config".split(" ")])
+    cases
+}
+
+/// `command`, which plans a review, with every way to leave its base and its files out.
+priv fn planned_cases(command: str) -> Vec<Vec<str>> {
+    let cases: Vec<Vec<str>> = []
+    for more in [["--only", ""], ["--only", " \n "], ["--base", ""], ["--base", "  "]] { cases.push(with_more(with_more(command.split(" "), ["--config", "all.json"]), more)) }
+    for more in ["--no-only", "--no-base", "--config=all.json", "--config=missing.json"] { cases.push(with_more(command.split(" "), [more.clone()])) }
+    cases
+}
+
+@timeout(ms: 600000)
+test "command: argus run refuses the arguments that TypeScript refuses before a review is planned" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = review_project()
+        let cases: Vec<Vec<str>> = []
+        for command in ["run", "run --dry-run"] {
+            cases.append_cloned(configured_cases(command))
+        }
+        for command in ["run", "run --dry-run"] { cases.append_cloned(planned_cases(command)) }
+        cases.append_cloned([
+            ["run", "--limit", "x", "--config", "missing.json"], ["run", "--limit=-1", "--follow-up-limit=-1", "--concurrency", "0", "--retries", "99"], ["run", "--retries=-1", "--concurrency", "33"], ["run", "--concurrency", "0", "--config", ""], ["run", "--follow-up-limit", "1.5", "--config", "missing.json"],
+        ])
+        for taken in ["run --concurrency 1", "run --concurrency 32", "run --retries 0", "run --retries 10", "run --retries 11", "run --limit 0", "run --limit 9007199254740991", "run --limit 9007199254740992", "run --limit 1e2", "run --limit 0x10", "run --limit 5.0", "run --limit .5", "run --limit=-0", "run --follow-up-limit 0", "run --follow-up-limit 9007199254740991"] {
+            cases.push("$taken --config missing.json".split(" "))
+        }
+        for words in cases { steps.append_cloned([runs(words), runs(with_more(words, ["--json"]))]) }
+        steps.append_cloned([shows("reports"), shows("runs")])
+        assert_course("command-run", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: at a terminal argus run asks for the base of the change questions as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = review_project()
+        for command in ["run", "run --dry-run"] {
+            steps.push(visits(with_more(command.split(" "), ["--config", "all.json"]), [[BASE_QUESTION, clikit.ESCAPE]]))
+        }
+        steps.append_cloned([
+            visits(["run", "--dry-run", "--config", "all.json"], [[BASE_QUESTION, " ", clikit.ENTER], ["~ Enter the revision to compare against", clikit.ESCAPE]]),
+            visits(["run", "--dry-run", "--config", "all.json", "--json"], []),
+        ])
+        assert_course("command-run-questions", steps, false)?
+    }
+}
+
+test "command: argus run says after its arguments that it is not part of the Blood Argus yet" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } { assert_unfinished("run --config all.json --base HEAD", "run")? }
+}
+
+/// Runs `words` in `review_project()`: it leaves every file as it is and says that `command` is not
+/// ported, in both forms.
+priv fn assert_unfinished(words: str, command: str) needs { std.sys.Host, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("argus-unfinished")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let root = std.sys.Fs.resolve(t.path())?
+    let _ = blood_course(root, review_project(), false)?
+    let before = tree_text(root)?
+    let said = "argus $command is not part of the Blood Argus yet\nUse the released Argus for reviews and reports"
+    assert blood_course(root, [runs_line(words)], false)? == "$$ argus ${query_texts(words.split(" "))}\nexit 1\nerr:\n$said"
+    let ran = run_command(child_command(built_argus()?, "$words --json".split(" "), root, .Some(shell_vars(root))))?
+    let error = member(js_members(course_value(ran.stdout)?), "error") ?? .Null
+    assert ran.code == 1 && js_display(member(js_members(error), "message") ?? .Null) == said.split("\n")[0]
+    assert tree_text(root)? == before
+}
+
+test "command: the globs of --only are its lines that are not blank, as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("command-only")?
+        let t = std.r#test.TempDir.with_prefix("argus-only")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let texts: Vec<str> = ["src/**", "a\nb", "a\r\nb\r\n", "\n\n a \n\t\n b", "a\r\r\nb", "a\rb", "\u{a0}\nä*", "\r\n x"]
+        let expected = answer(mut r, "globs", t.path(), "command-only", [query_texts(texts)])?
+        let lines: Vec<str> = []
+        let (command, _) = find_command("run", [])?
+        for text in texts {
+            let words = parse_words(["--only", text.clone()], command.options)?
+            lines.push(query_texts(only_globs(Call { command: command.clone(), words, json: false, interactive: false }) ?? []))
+        }
+        assert_same("globs", expected, joined(lines, "\n"))
+        close_recording(r)?
+    }
+}

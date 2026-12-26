@@ -1,0 +1,135 @@
+namespace argus
+
+priv const LOCK_PATH: str = ".argus/cache/run.lock"
+priv const GONE_OWNER: str = "{\"pid\":4194305,\"host\":\"<host>\",\"token\":\"gone\"}"
+priv const LIVE_OWNER: str = "{\"pid\":<pid>,\"host\":\"<host>\",\"token\":\"live\"}"
+priv const SNAPSHOT_ID: str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+/// Shows the suggestions in the directory of the course.
+priv fn suggests() -> ShellStep {
+    suggests_in(".", [])
+}
+
+/// Writes the run report with the name `name` and the summary `summary`.
+priv fn reports_run(name: str, summary: str) -> ShellStep {
+    puts(".argus/reports/$name", "{\"summary\":$summary}")
+}
+
+/// Writes the index of the snapshot, whose candidates have the verifications `verdicts`, each in JSON.
+priv fn indexes(verdicts: [str]) -> ShellStep {
+    let entries: Vec<str> = []
+    for verdict in verdicts {
+        entries.push("{\"reviewId\":\"$SNAPSHOT_ID\",\"queue\":\"findings\",\"path\":\"a.ts\",\"line\":1,\"target\":\"f\",\"question\":\"q\",\"answer\":\"x\",\"confidence\":0.9,\"verification\":$verdict}")
+    }
+    puts(".argus/reviews/$SNAPSHOT_ID.index.json", "{\"version\":1,\"snapshotId\":\"$SNAPSHOT_ID\",\"root\":\"<dir>\",\"protocol\":\"argus-handoff-v1\",\"candidates\":[${joined(entries, ",")}]}")
+}
+
+/// Writes the verdict template of the snapshot with one entry.
+priv fn fills_template(verdict: str, rationale: str) -> ShellStep {
+    puts(".argus/reviews/$SNAPSHOT_ID.verdicts.json", "{\"version\":2,\"snapshotId\":\"$SNAPSHOT_ID\",\"reviewer\":{\"model\":\"m\",\"promptVersion\":\"argus-handoff-v1\"},\"verdicts\":[{\"reviewId\":\"$SNAPSHOT_ID\",\"verdict\":\"$verdict\",\"rationale\":\"$rationale\",\"evidence\":[]}]}")
+}
+
+priv fn saves_latest() -> ShellStep {
+    puts(".argus/reviews/latest.json", "{\"snapshotId\":\"$SNAPSHOT_ID\"}")
+}
+
+@timeout(ms: 600000)
+test "suggest: a project without answers, with an interrupted run or with a run report gets the commands of TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let newest = "2026-01-03T00-00-00.000Z.json"
+        let steps: Vec<ShellStep> = [
+            makes_dir("below/deep"), makes_dir("src"), suggests(), suggests_in("below/deep", []), makes_dir(".argus"), suggests(), links(".argus/config.json", "nowhere"), suggests(), removes(".argus"),
+            puts(".argus/config.json", "{ not json"), suggests(), puts(".argus/config.json", "{\"version\":1,\"root\":\"gone\",\"questions\":{}}"), suggests(), puts(".argus/config.json", "{\"version\":1,\"root\":\"..\",\"model\":\"\",\"questions\":{}}"), suggests(), removes(".argus"),
+            runs(["init"]), suggests(), suggests_in("below/deep", []), puts("below/.argus/config.json", "{}"), suggests_in("below/deep", []), removes("below/.argus"),
+            makes_dir(".argus/cache/pending"), suggests(), puts(".argus/cache/pending/note.txt", ""), suggests(), puts(".argus/cache/pending/a.json", "x"), suggests(), makes_dir(".argus/cache/evaluations"), suggests(), removes(".argus/cache/pending"), puts(".argus/cache/pending", "no directory"), suggests(), removes(".argus/cache/pending"),
+            reports_run("2026-01-01T00-00-00.000Z.json", "{\"pending\":9,\"blocked\":9}"), suggests(), reports_run("2026-01-02T00-00-00.000Z.json", "{\"pending\":2,\"blocked\":0}"), suggests(), reports_run(newest, "{\"pending\":0,\"blocked\":1}"), suggests(),
+            reports_run("2026-01-04.json", "{\"pending\":7}"), reports_run("latest.json", "{\"pending\":7}"), reports_run("2026-01-05T00-00-00.000Z.json.tmp", "{\"pending\":7}"), suggests(),
+        ]
+        for summary in ["{\"pending\":1,\"blocked\":0}", "{\"pending\":3,\"blocked\":4}", "{\"pending\":\"3\",\"blocked\":true}", "{\"pending\":1.5,\"blocked\":-1}", "{\"pending\":1e300,\"blocked\":9007199254740991}", "{}", "null", "[]", "3"] { steps.append_cloned([reports_run(newest, summary), suggests()]) }
+        steps.append_cloned([
+            puts(".argus/reports/$newest", "[]"), suggests(), puts(".argus/reports/$newest", "{"), suggests(), removes(".argus/reports/$newest"), makes_dir(".argus/reports/$newest"), suggests(), removes(".argus/reports/$newest"),
+            reports_run(newest, "{\"pending\":5}"), pads(".argus/reports/$newest", 2097152), suggests(), pads(".argus/reports/$newest", 2097153), suggests(),
+            removes(".argus"), runs(["init", "--preset", "all"]), suggests(), makes_dir(".argus/cache/evaluations"), suggests(), reports_run(newest, "{\"pending\":5,\"blocked\":1}"), puts(".argus/cache/pending/a.json", "x"), suggests(), visits(["-i"], [["What would you like to do?", clikit.ESCAPE]]),
+        ])
+        assert_course("suggest-state", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "suggest: a lock that a run holds, left or is replacing gives the suggestions of TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let guard = "$LOCK_PATH.reclaim"
+        let steps: Vec<ShellStep> = [runs(["init"]), puts(LOCK_PATH, LIVE_OWNER), suggests()]
+        for owner in [GONE_OWNER, "", "{", "[]", "{\"pid\":4194305,\"host\":\"elsewhere.example\"}", "{\"pid\":\"4194305\",\"host\":\"<host>\"}", "{\"pid\":4194305}", "{\"pid\":1.5,\"host\":\"<host>\"}"] { steps.append_cloned([puts(LOCK_PATH, owner), suggests()]) }
+        steps.append_cloned([removes(LOCK_PATH), makes_dir(LOCK_PATH), suggests(), removes(LOCK_PATH), links(LOCK_PATH, "nowhere"), suggests(), removes(LOCK_PATH), puts(guard, LIVE_OWNER), suggests(), puts(LOCK_PATH, GONE_OWNER)])
+        for owner in [LIVE_OWNER, "", GONE_OWNER] { steps.append_cloned([puts(guard, owner), suggests()]) }
+        for owner in [LIVE_OWNER, GONE_OWNER] { steps.append_cloned([puts("$guard.reclaim", owner), suggests()]) }
+        steps.append_cloned([saves_latest(), suggests(), puts(LOCK_PATH, LIVE_OWNER), suggests(), removes(".argus/reviews"), removes(".argus/config.json"), runs(["init", "--preset", "all"]), suggests(), removes(LOCK_PATH), removes(guard), suggests()])
+        assert_course("suggest-lock", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "suggest: saved snapshots, their open candidates and filled templates give the suggestions of TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let index = ".argus/reviews/$SNAPSHOT_ID.index.json"
+        let template = ".argus/reviews/$SNAPSHOT_ID.verdicts.json"
+        let steps: Vec<ShellStep> = [runs(["init"]), makes_dir(".argus/cache/evaluations"), indexes(["null"]), suggests(), saves_latest(), suggests()]
+        let saved: Vec<Vec<str>> = [["\"uncertain\""], ["\"confirmed\""], ["\"confirmed\"", "\"rejected\"", "null"], ["\"rejected\"", "\"confirmed\""], ["\"nonsense\""], ["null", "3"], []]
+        for verdicts in saved { steps.append_cloned([indexes(verdicts), suggests()]) }
+        steps.append_cloned([puts(index, "{\"candidates\":[{\"verification\":null}]}"), suggests(), indexes(["null"]), pads(index, 2097153), suggests(), indexes(["null"]), pads(index, 2097152), suggests()])
+        for filled in [("", ""), ("confirmed", "It returns a constant."), ("uncertain", "Who knows."), ("confirmed", ""), ("", "Only a reason."), ("nonsense", "x")] { steps.append_cloned([fills_template(filled.0, filled.1), suggests()]) }
+        steps.append_cloned([fills_template("rejected", "x"), pads(template, 2097153), suggests(), fills_template("rejected", "x"), reports_run("2026-01-03T00-00-00.000Z.json", "{\"pending\":5,\"blocked\":1}"), suggests(), removes(index), suggests()])
+        for latest in ["{\"snapshotId\":\"${SNAPSHOT_ID.upper()}\"}", "{\"snapshotId\":\"../$SNAPSHOT_ID\"}", "{\"snapshotId\":7}", "{}", "[]", "", "null"] { steps.append_cloned([puts(".argus/reviews/latest.json", latest), suggests()]) }
+        steps.append_cloned([removes(".argus/reviews/latest.json"), makes_dir(".argus/reviews/latest.json"), suggests()])
+        for odd in ["it's a \\\"project\\\" $$(x)", "red\u{1b}[31m\ntwo\tlines"] {
+            steps.append_cloned([puts("$odd/.argus/config.json", "{\"version\":1,\"root\":\"..\",\"questions\":{}}"), makes_dir("$odd/.argus/cache/evaluations"), puts("$odd/.argus/reviews/latest.json", "{\"snapshotId\":\"$SNAPSHOT_ID\"}"), puts("$odd/$template", "{\"version\":2,\"snapshotId\":\"$SNAPSHOT_ID\",\"verdicts\":[{\"reviewId\":\"$SNAPSHOT_ID\",\"verdict\":\"confirmed\",\"rationale\":\"r\",\"evidence\":[]}]}"), suggests_in(odd, [])])
+        }
+        assert_course("suggest-reviews", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "suggest: missing keys and an endpoint that cannot be used are named as in TypeScript, and never their values" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let secret = "suggestion-fixture-secret"
+        let bad = "ftp://user:hidden-password@example.invalid/v1"
+        let steps: Vec<ShellStep> = [runs(["init"])]
+        for value in ["", "  ", secret.clone()] { steps.push(suggests_in(".", [("TYPESAFE_API_KEY", value.clone())])) }
+        for value in ["", " ", bad.clone(), "https://api.example.invalid/v1", "http://127.0.0.1:9/v1", "http://api.example.invalid/v1", "https://user:hidden-password@example.invalid/", "nonsense hidden-password"] {
+            steps.append_cloned([suggests_in(".", [("TYPESAFE_API_URL", value.clone())]), suggests_in(".", [("TYPESAFE_API_URL", value.clone()), ("TYPESAFE_API_KEY", secret.clone())])])
+        }
+        for model in ["clef", "clef-flash", "jev-custom"] {
+            let prefix = if model == "clef" { "CLEF" } else if model == "clef-flash" { "CLEF_FLASH" } else { "TYPESAFE" }
+            steps.append_cloned([
+                runs(["config", "set", "model", model.clone()]), suggests(), suggests_in(".", [("CLOUDFLARE_ACCOUNT_ID", secret.clone())]), suggests_in(".", [("CLOUDFLARE_API_TOKEN", secret.clone())]), suggests_in(".", [("CLOUDFLARE_ACCOUNT_ID", secret.clone()), ("CLOUDFLARE_AUTH_TOKEN", secret.clone())]),
+                suggests_in(".", [("${prefix}_API_URL", "https://api.example.invalid/v1")]), suggests_in(".", [("${prefix}_API_URL", "https://api.example.invalid/v1"), ("${prefix}_API_KEY", secret.clone())]), suggests_in(".", [("${prefix}_API_URL", bad.clone())]),
+            ])
+        }
+        steps.append_cloned([makes_dir(".argus/cache/evaluations"), puts(".argus/cache/pending/a.json", "x"), suggests(), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())]), removes(".argus/config.json"), runs(["init", "--preset", "all"]), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())])])
+        let everything: Vec<ShellStep> = [reports_run("2026-01-03T00-00-00.000Z.json", "{\"pending\":5,\"blocked\":1}"), saves_latest(), indexes(["null"]), fills_template("confirmed", "It returns a constant."), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())]), removes(".argus/cache/evaluations"), suggests_in(".", [("TYPESAFE_API_URL", bad.clone())]), suggests()]
+        steps.append_cloned(everything)
+        assert_course("suggest-endpoints", steps, false)?
+        let t = std.r#test.TempDir.with_prefix("argus-secrets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for line in blood_course(std.sys.Fs.resolve(t.path())?, steps, false)?.split("\n") {
+            assert line.starts_with("? ") || !(line.contains(secret) || line.contains("hidden-password"))
+        }
+    }
+}
+
+test "suggest: the help starts no program, writes nothing and says the same twice" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-quiet")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let steps: Vec<ShellStep> = [runs(["init", "--preset", "all"]), puts(LOCK_PATH, GONE_OWNER), saves_latest(), indexes(["null"]), fills_template("confirmed", "It returns a constant.")]
+        for program in ["git", "curl", "sh", "ps", "hostname"] { steps.append_cloned([puts("programs/$program", "#!/bin/sh\necho $program >> '<dir>/started'\n"), sets_mode("programs/$program", "755")]) }
+        let _ = blood_course(root, steps, false)?
+        let before = tree_text(root)?
+        let once = blood_course(root, [suggests_in(".", [("PATH", "<dir>/programs")])], false)?
+        assert once.contains("argus run --base HEAD") && once.contains("argus report verify")
+        assert blood_course(root, [suggests_in(".", [("PATH", "<dir>/programs")])], false)? == once
+        assert tree_text(root)? == before
+    }
+}

@@ -1,0 +1,892 @@
+=== command-questions-settings
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= root
+? Project root (relative to the config file)
+› ..
+= ../project
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= root
+? Project root (relative to the config file)
+› ../project
+= ../projectx
+Project root must be an existing directory: <dir>/projectx
+Use a root relative to the configuration file
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= root
+? Project root (relative to the config file)
+› ../project
+= cancelled
+# .argus/config.json
+{
+  "version": 1,
+  "root": "../project",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= model
+? Review model (jev-1.13.0, clef or clef-flash)
+› jev-1.13.0
+! Expected a non-empty string
+= clef
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "../project",
+  "model": "clef",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= include
+? include file patterns — select an entry to remove it
+› **/*.gd
+**/*.tres
+**/*.tscn
+**/*.po
+**/*.ts
+**/*.tsx
+**/*.mts
+**/*.cts
+Add entry
+Done
+= **/*.gd
+? include file patterns — select an entry to remove it
+› **/*.tres
+**/*.tscn
+**/*.po
+**/*.ts
+**/*.tsx
+**/*.mts
+**/*.cts
+Add entry
+Done
+= Add entry
+? Entry
+›
+= src/**
+? include file patterns — select an entry to remove it
+› **/*.tres
+**/*.tscn
+**/*.po
+**/*.ts
+**/*.tsx
+**/*.mts
+**/*.cts
+src/**
+Add entry
+Done
+= Add entry
+? Entry
+›
+= src/**
+? include file patterns — select an entry to remove it
+› **/*.tres
+**/*.tscn
+**/*.po
+**/*.ts
+**/*.tsx
+**/*.mts
+**/*.cts
+src/**
+Add entry
+Done
+= Done
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "../project",
+  "model": "clef",
+  "include": [
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts",
+    "src/**"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= exclude
+? exclude file patterns — select an entry to remove it
+› **/.git/**
+**/.godot/**
+**/.argus/**
+**/addons/**
+**/node_modules/**
+**/dist/**
+Add entry
+Done
+= Add entry
+? Entry
+›
+! Expected a non-empty string
+= gen/**
+? exclude file patterns — select an entry to remove it
+› **/.git/**
+**/.godot/**
+**/.argus/**
+**/addons/**
+**/node_modules/**
+**/dist/**
+gen/**
+Add entry
+Done
+= Done
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "../project",
+  "model": "clef",
+  "include": [
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts",
+    "src/**"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "gen/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= maxQuestions
+? maxQuestions
+› 32
+! Expected a positive integer
+! Expected a positive integer
+! Expected a non-empty string
+= 0x10
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= maxRequestBytes
+? maxRequestBytes
+› 100000
+= 100000
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= keepRunReports
+? keepRunReports
+› 20
+! keepRunReports must be an integer between 1 and 1000
+= 100
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= keepRequestPayloads
+? Keep raw request payloads after answers are saved?
+Yes
+› No
+= Yes
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "../project",
+  "model": "clef",
+  "include": [
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts",
+    "src/**"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "gen/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 100,
+  "keepRequestPayloads": true,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= keepRequestPayloads
+? Keep raw request payloads after answers are saved?
+› Yes
+No
+= Yes
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+$ argus ["config"]
+exit 0
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Edit settings
+? Setting
+› root
+model
+include
+exclude
+maxQuestions
+maxRequestBytes
+keepRunReports
+keepRequestPayloads
+= keepRequestPayloads
+? Keep raw request payloads after answers are saved?
+› Yes
+No
+= No
+Saved <dir>/.argus/config.json
+? Argus configuration
+› Show configuration
+Add presets
+Add question
+Edit question
+Remove question
+Edit settings
+Done
+= Done
+# .argus/config.json
+{
+  "version": 1,
+  "root": "../project",
+  "model": "clef",
+  "include": [
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts",
+    "src/**"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "gen/**"
+  ],
+  "maxQuestions": 16,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 100,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+

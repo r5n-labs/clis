@@ -1,0 +1,74 @@
+namespace argus
+
+priv const SKIP_WORKTREE_TAG: u8 = 'S'
+priv const SNAPSHOT_COMMANDS: u64 = 5
+
+/// What git says of a project against a base commit, `GitSnapshot` in domain/source-target.ts. All
+/// paths are relative to the project; `prefix` is where the project lies in its repository.
+priv struct GitSnapshot {
+    commit: str
+    prefix: str
+    changed: Vec<str>
+    tracked: Map<str, str>
+    untracked: Vec<str>
+    skip_worktree: Set<str>
+    honour_file_mode: bool
+}
+
+/// Asks git for the state of the project at `root` against the revision `base`,
+/// `captureGitSnapshot` in git-snapshot.ts.
+priv fn capture_git_snapshot(root: str, base: str) -> GitSnapshot needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let commit = js_trimmed(git_text(root, ["rev-parse", "--verify", "--end-of-options", "$base^{commit}"], GitFailure {
+        message: "Cannot resolve the base revision $base",
+        hint: "Pass --base a commit, branch or tag that exists in this repository, for example --base HEAD",
+    })?)
+    let asked: Vec<Vec<str>> = [
+        ["rev-parse", "--show-prefix"],
+        ["ls-files", "--stage", "-t", "-z"],
+        ["ls-files", "--others", "--exclude-standard", "-z"],
+        ["config", "--bool", "--get", "core.filemode"],
+        ["diff", "--relative", "--no-renames", "--no-ext-diff", "--no-textconv", "--name-only", "-z", commit.clone(), "--", "."],
+    ]
+    let commands: Vec<std.sys.Command> = []
+    for args in asked { commands.push(git_command(root, args)) }
+    let failure = changes_failure()
+    let ran = run_commands(commands, SNAPSHOT_COMMANDS) catch { e => fail unstarted_git(failure, e) }
+    let said: Vec<str> = []
+    for i in 0..ran.len() { said.push(git_output(ran[i], asked[i], if i == 3 { GIT_DIFFERENCES } else { 0 }, failure)?) }
+    let (tracked, skip_worktree) = index_entries(said[1])
+    GitSnapshot {
+        commit,
+        prefix: if said[0].ends_with("\n") { said[0][..said[0].len() - 1].clone() } else { said[0].clone() },
+        changed: nul_fields(said[4]),
+        tracked,
+        untracked: nul_fields(said[2]),
+        skip_worktree,
+        honour_file_mode: js_trimmed(said[3]) != "false",
+    }
+}
+
+/// The parts of `text` between NUL characters that are not empty.
+priv fn nul_fields(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in text.split("\0") {
+        if !part.is_empty() { out.push(part.clone()) }
+    }
+    out
+}
+
+/// The mode of each path that `git ls-files --stage -t -z` lists, and the paths that a sparse
+/// checkout leaves out. A record is `<tag> <mode> <id> <stage>`, a tab and the path.
+priv fn index_entries(listing: str) -> (Map<str, str>, Set<str>) {
+    let modes: Map<str, str> = Map.new()
+    let skipped: Set<str> = Set.new()
+    for record in nul_fields(listing) {
+        let .Some(tab) = place_in(record, "\t") else { continue }
+        let head: str = record[..tab].clone()
+        let fields = head.split(" ")
+        if fields.len() != 4 { continue }
+        let path: str = record[tab + 1..].clone()
+        if record.byte(0) == SKIP_WORKTREE_TAG { skipped.insert(path.clone()) }
+        modes.insert(path, fields[1].clone())
+    }
+    (modes, skipped)
+}

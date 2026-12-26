@@ -1,0 +1,43 @@
+namespace argus
+
+/// A project of the samples: its title, and the path and text of each file.
+priv struct TsSample {
+    title: str
+    files: Vec<(str, str)>
+}
+
+/// The path of the TypeScript samples: a line `=== <title>` for each project, in it a line
+/// `--- <path>` for each file, then its text and one line end. A project whose title is that of a
+/// test file of the TypeScript Argus holds what that file tests.
+priv fn ts_samples_path() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    "${package_root()?}/fixtures/typescript-projects.txt"
+}
+
+priv fn ts_samples(path: str) -> Vec<TsSample> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out: Vec<TsSample> = []
+    for (title, body) in recorded_entries(std.sys.Fs.read_text(path)?) {
+        let files: Vec<(str, str)> = []
+        let name = ""
+        let lines: Vec<str> = []
+        for line in body.split("\n") {
+            if !line.starts_with("--- ") {
+                lines.push(line.clone())
+                continue
+            }
+            if !name.is_empty() { files.push((name, std.text.join(lines, "\n"))) }
+            name = line[4..].clone()
+            lines = []
+        }
+        files.push((name, std.text.join(lines, "\n")))
+        out.push(TsSample { title: title.clone(), files })
+    }
+    out
+}
+
+/// The files of the project `title`.
+priv fn ts_sample(path: str, title: str) -> Vec<(str, str)> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    for project in ts_samples(path)? {
+        if project.title == title { return project.files.clone() }
+    }
+    []
+}

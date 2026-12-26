@@ -1,0 +1,41 @@
+namespace argus
+
+priv fn text_answer(c: ReviewCatalogue, place: ReportPlace) -> str {
+    let summary = try snapshot_summary_text(c, place)
+    let last = match summary {
+        .Ok(text) => text,
+        .Err(e) => refusal_line(e),
+    }
+    joined([dry_run_text(c.report), run_summary_text(c.report, place), last], "\n---\n")
+}
+
+test "report: the texts of a run and of a snapshot are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-texts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let r = recording("report-texts")?
+        let renamed = varied_plan()
+        for i in 0..renamed.items.len() { renamed.items[i].question.id = ["zeta", "Beta", "alpha", "żaba"][i % 4].clone() }
+        let plain = ReviewPlan { root: PLAN_ROOT, model: "m", file_count: 1, target_count: 0, skipped: [SkippedFile { path: "one.ts", reason: "Unexpected token" }] }
+        let empty = ReviewPlan { root: PLAN_ROOT, model: "m", file_count: 0, target_count: 0 }
+        let cases: Vec<(str, ReviewPlan, bool, ReportPlace, str)> = [
+            ("varied", varied_plan(), false, ReportPlace { config: "/work/.argus/config.json", path: "/work/report.json" }, "/work/verdicts.json"),
+            ("quoted", renamed, true, ReportPlace { config: "/work/it's $(echo unexpected)/config.json", path: "report one.json", base: .Some("release's branch") }, "/work/verdicts $(echo unexpected).json"),
+            ("skipped", plain, false, ReportPlace { config: "żółć.json", path: "", base: .Some("HEAD~1") }, ""),
+            ("empty", empty, true, ReportPlace { config: "", path: "p", base: .Some("") }, ""),
+        ]
+        for case in cases {
+            let text = plan_text(case.1)
+            put(std.path.join(dir, "plan"), text)?
+            let report = report_data(case.1.clone(), 7, REPORT_TIME)
+            if !case.4.is_empty() { report.verdict_file = .Some(case.4.clone()) }
+            let place = case.3.clone()
+            let expected = answer(mut r, case.0, dir, "report-texts", ["plan", HASH_C, "${case.2}", case.4, place.config.clone(), place.path.clone(), place.base.clone() ?? ""])?
+            assert_same(case.0, expected, text_answer(saved_catalogue(report, case.2), place))
+        }
+        let words: Vec<str> = ["", "a", "a b", "it's", "''", "-x=1:/._", "é", "a\n", "$(x)", "~", "A9Z"]
+        assert_same("words", answer(mut r, "words", dir, "shell-command", [compact_json(texts_json(words))])?, shell_command(words))
+        close_recording(r)?
+    }
+}

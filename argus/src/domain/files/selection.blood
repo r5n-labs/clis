@@ -1,0 +1,42 @@
+namespace argus
+
+/// Which files of a project count: `include` gives the reviewed ones, `wanted` those and the context
+/// files of the questions, and `exclude` takes files and whole directories away from both.
+priv struct Selection {
+    include: Vec<Glob>
+    wanted: Vec<Glob>
+    exclude: Vec<Glob>
+}
+
+priv fn selection_of(c: Config) -> Selection {
+    let wanted = globs_of(c.include)
+    for group in c.questions {
+        for q in group { wanted.append_move(globs_of(q.context_files)) }
+    }
+    Selection { include: globs_of(c.include), wanted, exclude: globs_of(c.exclude) }
+}
+
+/// Whether `exclude` names `path` itself, as a file or as a directory.
+priv fn names_path(exclude: [Glob], path: str) -> bool {
+    any_glob_matches(exclude, path) || any_glob_matches(exclude, "$path/")
+}
+
+/// Whether `exclude` names `path` or a directory above it, `isExcluded` in project-files.ts.
+priv fn is_excluded(exclude: [Glob], path: str) -> bool {
+    let whole: str = if path.ends_with("/") { path[..path.len() - 1].clone() } else { path.clone() }
+    for i in 0..whole.len() {
+        if whole.byte(i) == '/' && i > 0 && names_path(exclude, whole[..i].clone()) { return true }
+    }
+    names_path(exclude, whole)
+}
+
+/// Whether the project needs `path`, `ProjectAssembler.accepts`. `needed` says whether a language
+/// asks for the file whatever the configuration includes, as TypeScript does for `tsconfig.json`.
+priv fn is_accepted(s: Selection, path: str, needed: bool) -> bool {
+    (needed || any_glob_matches(s.wanted, path)) && !is_excluded(s.exclude, path)
+}
+
+/// Whether `path` is one of the reviewed files.
+priv fn is_reviewed(s: Selection, path: str) -> bool {
+    any_glob_matches(s.include, path) && !is_excluded(s.exclude, path)
+}

@@ -1,0 +1,77 @@
+namespace argus
+
+/// A source that contexts show, each once: the source of the context at the place `context`, or the
+/// one at the place `related` among its related sources.
+priv struct EvidenceFragment {
+    id: str
+    context: u64
+    related: Option<u64>
+}
+
+/// The evidence of a report's contexts without repetition, `SharedEvidence` in
+/// reports/SharedEvidence.ts. `sources` and `related` give for every context the fragments of its
+/// own and its related sources. `hashed` counts the fingerprints that this took.
+priv struct SharedEvidence {
+    fragments: Vec<EvidenceFragment> = []
+    sources: Vec<u64> = []
+    related: Vec<Vec<u64>> = []
+    hashed: u64 = 0
+}
+
+priv fn fragment_path(contexts: [(str, ReviewContext)], f: EvidenceFragment) -> view str {
+    if f.related is .Some(at) { contexts[f.context].1.related[at].path } else { contexts[f.context].1.path }
+}
+
+priv fn fragment_source(contexts: [(str, ReviewContext)], f: EvidenceFragment) -> view str {
+    if f.related is .Some(at) { contexts[f.context].1.related[at].source } else { contexts[f.context].1.source }
+}
+
+priv fn fragment_json(contexts: [(str, ReviewContext)], f: EvidenceFragment) -> std.json.Value {
+    pairs_json([("path", fragment_path(contexts, f).to_owned()), ("source", fragment_source(contexts, f).to_owned())])
+}
+
+priv fn share_evidence(contexts: [(str, ReviewContext)]) -> SharedEvidence {
+    let shared = SharedEvidence {}
+    let known: Map<u64, Vec<u64>> = Map.new()
+    for i in 0..contexts.len() {
+        shared.sources.push(shared_place(contexts, EvidenceFragment { id: "", context: i, related: .None }, mut shared, mut known))
+        let places: Vec<u64> = []
+        for j in 0..contexts[i].1.related.len() {
+            places.push(shared_place(contexts, EvidenceFragment { id: "", context: i, related: .Some(j) }, mut shared, mut known))
+        }
+        shared.related.push(places)
+    }
+    shared
+}
+
+/// The place in `shared.fragments` of a fragment with the path and the source of `f`, which is added
+/// when it is new. `known` finds the fragments by a cheap hash, so an old one is only compared.
+priv fn shared_place(contexts: [(str, ReviewContext)], move f: EvidenceFragment, mut shared: SharedEvidence, mut known: Map<u64, Vec<u64>>) -> u64 {
+    let path = fragment_path(contexts, f)
+    let source = fragment_source(contexts, f)
+    let key = std.hash.xxh64(source, std.hash.xxh64(path, 0))
+    let places: Vec<u64> = known.lookup(key) ?? []
+    for at in places {
+        if fragment_path(contexts, shared.fragments[at]) == path && fragment_source(contexts, shared.fragments[at]) == source { return at }
+    }
+    let at = shared.fragments.len()
+    shared.hashed += 1
+    shared.fragments.push(EvidenceFragment { id: fingerprint(fragment_json(contexts, f)), ..f })
+    places.push(at)
+    known.insert(key, places)
+    at
+}
+
+/// The context at the place `i` with ids in the place of its sources.
+priv fn shared_context_json(contexts: [(str, ReviewContext)], shared: SharedEvidence, i: u64) -> std.json.Value {
+    let c = contexts[i].1
+    let members: Vec<(str, std.json.Value)> = [("language", clikit.str_json(c.language)), ("path", clikit.str_json(c.path))]
+    push_context_notes(mut members, c)
+    members.push(("sourceId", clikit.str_json(shared.fragments[shared.sources[i]].id)))
+    let related: Vec<std.json.Value> = []
+    for j in 0..c.related.len() {
+        related.push(pairs_json([("path", c.related[j].path.clone()), ("evidenceId", shared.fragments[shared.related[i][j]].id.clone())]))
+    }
+    members.push(("related", moved_list(related)))
+    moved_object(members)
+}

@@ -1,0 +1,90 @@
+namespace argus
+
+priv const UTF16_STRIDE: u64 = 512
+priv const CONTINUATION_MASK: u8 = 0xC0
+priv const CONTINUATION: u8 = 0x80
+priv const FOUR_BYTE_LEAD: u8 = 0xF0
+
+/// How many UTF-16 code units come before a byte of one text, which JavaScript calls its index.
+/// `before[i]` counts those before byte `i * UTF16_STRIDE`; it is empty for an ASCII text, where the
+/// two counts are one.
+priv struct Utf16Index {
+    before: Vec<u64>
+}
+
+/// The code units that the byte `b` starts: none inside a character, two for a surrogate pair.
+priv fn units_of_byte(b: u8) -> u64 {
+    if b & CONTINUATION_MASK == CONTINUATION { 0 } else if b >= FOUR_BYTE_LEAD { 2 } else { 1 }
+}
+
+/// The length of `text` in UTF-16 code units, `text.length` in JavaScript.
+priv fn utf16_len(text: str) -> u64 {
+    let units: u64 = 0
+    for i in 0..text.len() { units += units_of_byte(text.byte(i)) }
+    units
+}
+
+/// As much of the start of `text` as has at most `limit` UTF-16 code units, whole characters only.
+priv fn utf16_prefix(text: str, limit: u64) -> view str {
+    loop (at: u64 = 0, units: u64 = 0) {
+        if at >= text.len() { break text[0..at] }
+        let next = units + units_of_byte(text.byte(at))
+        if next > limit { break text[0..at] }
+        continue(at + 1, next)
+    }
+}
+
+/// As much of the end of `text` as has at most `limit` UTF-16 code units, whole characters only.
+priv fn utf16_suffix(text: str, limit: u64) -> view str {
+    loop (at: u64 = text.len(), start: u64 = text.len(), units: u64 = 0) {
+        if at == 0 { break text[start..] }
+        let own = units_of_byte(text.byte(at - 1))
+        if units + own > limit { break text[start..] }
+        continue(at - 1, if own == 0 { start } else { at - 1 }, units + own)
+    }
+}
+
+priv fn utf16_index(text: str) -> Utf16Index {
+    let before: Vec<u64> = []
+    let units: u64 = 0
+    for i in 0..text.len() {
+        if i % UTF16_STRIDE == 0 { before.push(units) }
+        units += units_of_byte(text.byte(i))
+    }
+    if units == text.len() { Utf16Index { before: [] } } else { Utf16Index { before } }
+}
+
+/// The number of UTF-16 code units of `text` before the byte `at`, by the index of `text`.
+priv fn utf16_offset(index: Utf16Index, text: str, at: u64) -> u64 {
+    if index.before.is_empty() { return at }
+    let stride = std.num.min(at / UTF16_STRIDE, index.before.len() - 1)
+    let units = index.before[stride]
+    for i in stride * UTF16_STRIDE..at { units += units_of_byte(text.byte(i)) }
+    units
+}
+
+/// The index in UTF-16 code units at which `n` starts, `startIndex` in web-tree-sitter.
+priv fn node_utf16_start(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    utf16_offset(t.units, t.source, node_start(t, n))
+}
+
+/// The index in UTF-16 code units after `n`, `endIndex` in web-tree-sitter.
+priv fn node_utf16_end(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    utf16_offset(t.units, t.source, node_end(t, n))
+}
+
+/// The column in UTF-16 code units, counted from 0, at which `n` starts, `startPosition.column` in
+/// web-tree-sitter.
+priv fn node_utf16_start_column(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    let r = node_row(t, n)
+    let start = r.start_byte.to_u64()
+    node_utf16_start(t, n) - utf16_offset(t.units, t.source, start - r.start_column.to_u64())
+}
+
+/// The column in UTF-16 code units, counted from 0, after `n`, `endPosition.column` in
+/// web-tree-sitter.
+priv fn node_utf16_end_column(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    let r = node_row(t, n)
+    let end = r.end_byte.to_u64()
+    node_utf16_end(t, n) - utf16_offset(t.units, t.source, end - r.end_column.to_u64())
+}

@@ -1,0 +1,142 @@
+namespace argus
+
+/// One verdict of a submission; `evidence` is JSON.
+priv fn submitted(review_id: str, verdict: str, evidence: str) -> str {
+    let rationale = if verdict.is_empty() { "" } else { "Read it: żółć" }
+    "{\"reviewId\":\"$review_id\",\"verdict\":\"$verdict\",\"rationale\":\"$rationale\",\"evidence\":$evidence}"
+}
+
+priv fn submission_text(snapshot_id: str, verdicts: [str]) -> str {
+    "{\"version\":2,\"snapshotId\":\"$snapshot_id\",\"reviewer\":{\"model\":\"m\",\"promptVersion\":\"p\"},\"verdicts\":[${joined(verdicts, ",")}]}"
+}
+
+/// How many verdicts of `text` were imported, or why none was, as the `report-imports` query says it.
+priv fn import_answer(s: ReviewSnapshots, v: SavedVerdicts, text: str, r: Report, dir: str) -> str needs { std.sys.Fs, FileMode } {
+    let imported = try import_text_file(s, v, text, r)
+    match imported {
+        .Ok(count) => "$count",
+        .Err(f) => failure_line(f, dir),
+    }
+}
+
+priv fn import_text_file(s: ReviewSnapshots, v: SavedVerdicts, text: str, r: Report) -> u64 needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let doc = parse_js(text) catch { std.json.Bad { .. } => fail fault("no JSON", "") }
+    import_verdicts(v, resolve_verdicts(s, doc)?, r, REPORT_TIME)?
+}
+
+test "snapshot: verdicts are imported, refused and joined as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let project = std.path.join(dir, "project")
+        for name in ["guide.txt", "src/a.ts", "changed.txt", "10"] { put(std.path.join(project, name), "text of $name\n")? }
+        std.sys.Fs.write(std.path.join(project, "latin.txt"), b"caf\xe9")?
+        std.sys.Fs.symlink("guide.txt", std.path.join(project, "link.txt"))?
+        put(std.path.join(dir, "outside.txt"), "outside\n")?
+        let root = project_root(project)?
+        let files: Vec<(str, str)> = [("gone.txt", HASH_A), ("link.txt", HASH_A)]
+        for name in ["10", "changed.txt", "guide.txt", "latin.txt", "src/a.ts"] { files.push((name.clone(), hash_project_text(root, name)? ?? "")) }
+        let guide = files[4].1.clone()
+        let report = report_data(varied_plan(), 7, REPORT_TIME)
+        let state = snapshots_in(std.path.join(dir, "blood"))
+        save_snapshot(state, mut report, files)?
+        put(std.path.join(project, "changed.txt"), "another text\n")?
+        std.sys.Fs.write(std.path.join(project, "latin.txt"), b"caf\xf1")?
+        let id: str = report.snapshot_id.clone() ?? ""
+        let ids: Vec<str> = []
+        for item in report.results { ids.push(item.review_id.clone()) }
+        let one = verdict_text(ids[6], "[{\"path\":\"guide.txt\",\"sha256\":\"$guide\"}]")
+        let texts: Vec<str> = [
+            submission_text(id, [submitted(ids[0], "confirmed", "[\"guide.txt\"]"), submitted(ids[1], "", "[]"), submitted(ids[2], "false_positive", "[]"), submitted(ids[3], "deferred", "[\"src/a.ts\",\"10\"]"), submitted(ids[4], "uncertain", "[]")]),
+            submission_text(id, []), submission_text(id, [submitted(ids[0], "", "[]")]),
+            submission_text(id, [submitted(ids[5], "confirmed", "[]"), submitted(ids[7], "confirmed", "[\"changed.txt\"]")]), submission_text(id, [submitted(ids[5], "confirmed", "[\"latin.txt\"]")]), submission_text(id, [submitted(ids[5], "confirmed", "[\"gone.txt\"]")]), submission_text(id, [submitted(ids[5], "confirmed", "[\"link.txt\"]")]),
+            submission_text(id, [submitted(ids[5], "confirmed", "[\"new.txt\"]")]), submission_text(id, [submitted(ids[5], "confirmed", "[\"../outside.txt\"]")]), submission_text(id, [submitted(ids[5], "confirmed", "[\"toString\"]")]), submission_text(id, [submitted(HASH_A, "", "[]")]),
+            submission_text(id, [submitted(ids[5], "confirmed", "[]"), submitted(ids[5], "confirmed", "[]")]), submission_text(HASH_B, []), submission_text("x", []),
+            import_text("[$one]"), import_text("[$one,${verdict_text(HASH_B, "[]")}]"), import_text("[${one.replace(guide, HASH_A)}]"), import_text("[${one.replace("\"guide.txt\"", "\"../outside.txt\"")}]"), import_text("[${one.replace("\"guide.txt\"", js_string(std.path.join(project, "guide.txt")))}]"),
+            "[]", "{}", "{\"version\":3}",
+        ]
+        put(std.path.join(dir, "texts"), query_texts(texts))?
+        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
+        let r = recording("report-verdicts")?
+        let expected = answer(mut r, "imports", dir, "report-imports", ["plan", "typescript", "project", "texts", compact_json(pairs_json(files))])?
+        let saved = SavedVerdicts { project: root, directory: std.path.join(dir, "blood/verifications") }
+        let shown: Vec<str> = []
+        for text in texts { shown.push(import_answer(state, saved, text, report, dir)) }
+        shown.push(tree_text(saved.directory)?)
+        join_verdicts(saved, mut report)?
+        shown.push(verdicts_text(report))
+        shown.push(compact_json(verification_summary_json(report.verification_summary)))
+        shown.push("${review_candidates(report, false).len()} of ${review_candidates(report, true).len()}")
+        put(std.path.join(project, "guide.txt"), "changed later\n")?
+        join_verdicts(saved, mut report)?
+        assert report.results[0].verification.is_none() && report.results[2].verification.is_some()
+        assert_same("imports", expected, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "snapshot: verdict templates are made once, kept, and listed newest first" {
+    provide { std.sys.Host, FileMode.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-templates")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let r = recording("report-templates")?
+        let report = varied_report()
+        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
+        let s = snapshots_in(std.path.join(dir, "blood"))
+        assert verdict_templates(s)?.is_empty()
+        assert refused(try save_verdict_template(s, mut report, .Candidates)).message == "Save the review snapshot before creating a verdict template"
+        attach_verdict_template(s, mut report, .Candidates)?
+        assert report.verdict_file.is_none()
+        save_snapshot(s, mut report, sample_files())?
+        attach_verdict_template(s, mut report, .Candidates)?
+        assert report.verdict_file.is_none()
+        let expected = answer(mut r, "templates", dir, "report-templates", ["plan", verdicts_text(report), SAMPLE_FILES, "typescript"])?
+        let paths: Vec<str> = []
+        for selection in [TemplateSelection.Candidates, TemplateSelection.AllCandidates, TemplateSelection.AllChecks] { paths.push(save_verdict_template(s, mut report, selection)?) }
+        assert_same("templates", expected, "${report_text(report).replace("$dir/blood", "<dir>/typescript")}\n${tree_text(s.directory)?}")
+
+        put(paths[0], "kept")?
+        assert save_verdict_template(s, mut report, .Candidates)? == paths[0]
+        assert std.sys.Fs.read_text(paths[0])? == "kept"
+        report.verdict_file = .None
+        attach_verdict_template(s, mut report, .AllChecks)?
+        assert report.verdict_file == .Some(paths[2].clone())
+
+        let filled = std.sys.Fs.read_text(paths[2])?
+        put(paths[2], filled.replace("\"verdict\": \"\",\n      \"rationale\": \"\"", "\"verdict\": \"deferred\",\n      \"rationale\": \"later\""))?
+        put(paths[1], filled.replace("\"verdicts\": [", "\"verdicts\": [\n    {\"reviewId\":\"$HASH_A\",\"verdict\":\"confirmed\",\"rationale\":\"r\",\"evidence\":[]},"))?
+        for name in ["B.verdicts.json", "a.verdicts.json", "verdicts.json", "d.verdicts.json.bak", "e.verdicts.JSON"] { put(std.path.join(s.directory, name), filled)? }
+        put(std.path.join(s.directory, "c.report-verdicts.json"), "{}")?
+        std.sys.Fs.make_dir_all(std.path.join(s.directory, "directory.verdicts.json"))?
+        std.sys.Fs.symlink("a.verdicts.json", std.path.join(s.directory, "link.verdicts.json"))?
+        for name in ["a", "B"] { paths.push(std.path.join(s.directory, "$name.verdicts.json")) }
+        paths.push(std.path.join(s.directory, "c.report-verdicts.json"))
+        let seconds: [str; 6] = ["01", "03", "02", "02", "02", "09"]
+        for i in 0..seconds.len() {
+            let ran = run_command(child_command("/usr/bin/touch", ["-t", "202601010000.${seconds[i]}", paths[i].clone()], dir, .Some(["TZ=UTC0"])))?
+            assert ran.code == 0
+        }
+        let listed: Vec<std.json.Value> = []
+        for file in verdict_templates(s)? {
+            let progress: std.json.Value = if file.progress is .Some(p) { moved_object([("completed", count_json(p.0)), ("total", count_json(p.1))]) } else { .Null }
+            listed.push(moved_object([("path", clikit.str_json(file.path)), ("modified", count_json(file.modified.ns.to_u64() / NANOS_PER_MILLI)), ("progress", progress)]))
+        }
+        assert_same("listed", answer(mut r, "listed", dir, "report-template-list", ["blood"])?, compact_json(moved_list(listed)).replace(dir, "<dir>"))
+        close_recording(r)?
+    }
+}
+
+test "snapshot: a file that somebody else made first is kept" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-first")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "template.json")
+        assert create_private_file(path, "first", fault("Cannot create", ""))?
+        assert !create_private_file(path, "second", fault("Cannot create", ""))?
+        assert std.sys.Fs.read_text(path)? == "first"
+        let below = refused(try create_private_file(std.path.join(path, "x"), "", fault("Cannot create", "")))
+        assert below.message == "Cannot create" && below.causes.len() == 1
+    }
+}

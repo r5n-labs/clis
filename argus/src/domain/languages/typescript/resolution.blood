@@ -1,0 +1,324 @@
+namespace argus
+
+/// What an expression leads to: a unit, by the place of its record, or a whole module.
+@derive(Copy, Eq)
+priv enum TsResolved {
+    Unit(u64)
+    Module(u64)
+}
+
+/// What an expression of a module leads to, with the records of the units passed on the way:
+/// `included`, after those of the answer `before`, which is that of the expression inside. `taker`
+/// is who has taken them last.
+priv struct TsAnswer {
+    resolved: Option<TsResolved>
+    before: Option<u64>
+    included: Vec<u64>
+    taker: u64 = 0
+}
+
+/// What has been passed on the way and leads nowhere a second time, `seen` in SymbolResolver.ts.
+@derive(Eq, Hash)
+priv enum TsPassed {
+    Unit(u64)
+    Binding { module: u64, binding: u64 }
+    Export { module: u64, name: str }
+}
+
+/// The next step on the way: a question, or the answer to the last one.
+priv enum TsStep {
+    Read { module: u64, expression: u64, scope: u64 }
+    Member { receiver: TsResolved, name: str }
+    Bindings { module: u64, bindings: Vec<u64> }
+    Exported { module: u64, name: str }
+    Resume { purpose: TsPurpose, resolved: Option<TsResolved> }
+    Answer(Option<TsResolved>)
+}
+
+/// What an answer is waited for: the receiver of a member, what is called, a constructor on the way
+/// to its class, a base, a member of a base, a name behind the star export number `star`.
+priv enum TsPurpose {
+    Receiver { name: str }
+    Callee { is_new: bool }
+    Constructor(TsResolved)
+    Base { record: u64, base: u64, name: str }
+    Inherited { record: u64, base: u64, name: str }
+    Star { module: u64, star: u64, name: str, found: Vec<TsResolved> }
+}
+
+/// The way of one question, `SymbolResolver` with a list in the place of the stack, so no chain of
+/// names in a project is too long. A purpose stands with how much had been passed when it was put
+/// there.
+priv struct TsWay {
+    waiting: Vec<(TsPurpose, u64)> = []
+    passed: Vec<TsPassed> = []
+    known: Set<TsPassed>
+    included: Vec<u64> = []
+}
+
+priv const TS_CONSTRUCTOR: str = "constructor"
+priv const TS_EXPORT_EQUALS: str = "export="
+priv const TS_DEFAULT: str = "default"
+priv const TS_EVERYTHING: str = "*"
+
+/// The place of the answer for an expression of the module `m` in `scope`, `resolveUse` in
+/// SymbolResolver.ts. The links of a chain share their answers: `a.b.c` starts from what `a.b`
+/// leads to.
+priv fn ts_answer(mut p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64) -> u64 {
+    let links: Vec<u64> = []
+    let answer = loop (at: u64 = expression) {
+        if p.answer_places[m].lookup((scope, at)) is .Some(known) { break known }
+        if ts_purpose(modules[m].expressions[at]) is .Some((_, inner)) {
+            links.push(at)
+            continue(inner)
+        }
+        break ts_keep_answer(mut p, modules, m, at, scope, .None, .Read { module: m, expression: at, scope })
+    }
+    while links.try_pop() is .Some(link) {
+        let .Some((purpose, _)) = ts_purpose(modules[m].expressions[link]) else { continue }
+        let resolved = p.answers[answer].resolved
+        answer = ts_keep_answer(mut p, modules, m, link, scope, .Some(answer), .Resume { purpose: purpose.clone(), resolved })
+    }
+    answer
+}
+
+priv fn ts_keep_answer(mut p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64, before: Option<u64>, move first: TsStep) -> u64 {
+    let (resolved, included) = ts_follow(mut p, modules, move first)
+    p.answers.push(TsAnswer { resolved, before, included })
+    let place = p.answers.len() - 1
+    p.answer_places[m].insert((scope, expression), place)
+    place
+}
+
+/// The records that the answer holds and `taker` has not taken yet, in the order of the way.
+priv fn ts_taken(mut p: TsProject, answer: u64, taker: u64) -> Vec<u64> {
+    let parts: Vec<u64> = []
+    loop (at: Option<u64> = .Some(answer)) {
+        let .Some(a) = at else { break }
+        if p.answers[a].taker == taker { break }
+        p.answers[a].taker = taker
+        parts.push(a)
+        continue(p.answers[a].before)
+    }
+    let out: Vec<u64> = []
+    while parts.try_pop() is .Some(a) { out.append_cloned(p.answers[a].included) }
+    out
+}
+
+/// What the inner expression of `e` is read for, with that expression.
+priv fn ts_purpose(e: TsExpression) -> Option<(TsPurpose, u64)> {
+    match e {
+        .Member { receiver, name } => .Some((.Receiver { name: name.clone() }, receiver)),
+        .Call { callee } => .Some((.Callee { is_new: false }, callee)),
+        .New { callee } => .Some((.Callee { is_new: true }, callee)),
+        _ => .None,
+    }
+}
+
+/// Goes the way from `first` to its end: what it leads to, and the units on the way.
+priv fn ts_follow(mut p: TsProject, modules: [TsModule], move first: TsStep) -> (Option<TsResolved>, Vec<u64>) {
+    p.followed += 1
+    let way = TsWay { known: Set.new() }
+    let step = move first
+    loop {
+        step = match step {
+            .Read { module, expression, scope } => ts_step_read(mut way, p, modules, module, expression, scope),
+            .Member { receiver, name } => ts_step_member(mut way, p, modules, receiver, name),
+            .Bindings { module, bindings } => ts_step_bindings(mut way, mut p, modules, module, bindings),
+            .Exported { module, name } => ts_step_exported(mut way, mut p, modules, module, name),
+            .Resume { purpose, resolved } => ts_step_resume(mut way, mut p, modules, purpose, resolved),
+            .Answer(resolved) => {
+                let .Some((purpose, depth)) = way.waiting.try_pop() else { return (resolved, way.included) }
+                ts_forget(mut way, depth)
+                .Resume { purpose, resolved }
+            }
+        }
+    }
+}
+
+/// Notes `passed`, and says whether it is new on this way.
+priv fn ts_pass(mut way: TsWay, passed: TsPassed) -> bool {
+    if !way.known.insert(passed.clone()) { return false }
+    way.passed.push(passed.clone())
+    true
+}
+
+/// Forgets what was passed after the first `depth`.
+priv fn ts_forget(mut way: TsWay, depth: u64) {
+    while way.passed.len() > depth {
+        if way.passed.try_pop() is .Some(last) { way.known.remove(last) }
+    }
+}
+
+priv fn ts_wait(mut way: TsWay, move purpose: TsPurpose) {
+    let depth = way.passed.len()
+    way.waiting.push((move purpose, depth))
+}
+
+/// `resolve` in SymbolResolver.ts, with the way through `this` and `super` of `resolveName`.
+priv fn ts_step_read(mut way: TsWay, p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64) -> TsStep {
+    if ts_purpose(modules[m].expressions[expression]) is .Some((purpose, inner)) {
+        ts_wait(mut way, purpose.clone())
+        return .Read { module: m, expression: inner, scope }
+    }
+    let (name, in_type): (str, bool) = match modules[m].expressions[expression] {
+        .Name { name, in_type } => (name.clone(), in_type),
+        _ => return .Answer(.None),
+    }
+    if name != "this" && name != "super" { return .Bindings { module: m, bindings: ts_lookup(modules[m], scope, name, in_type) } }
+    loop (at: Option<u64> = .Some(scope)) {
+        let .Some(here) = at else { break }
+        if modules[m].scopes[here].this_boundary { return .Bindings { module: m, bindings: modules[m].tables[modules[m].scopes[here].names].lookup(name) ?? [] } }
+        if modules[m].scopes[here].this_owner is .Some(owner) {
+            if name == "this" { return .Answer(.Some(.Unit(ts_record(p, m, owner)))) }
+            if modules[m].units[owner].bases.is_empty() { return .Answer(.None) }
+            return .Read { module: m, expression: modules[m].units[owner].bases[0], scope: modules[m].units[owner].scope }
+        }
+        continue(modules[m].scopes[here].parent)
+    }
+    .Bindings { module: m, bindings: ts_lookup(modules[m], scope, name, false) }
+}
+
+/// `member` in SymbolResolver.ts.
+priv fn ts_step_member(mut way: TsWay, p: TsProject, modules: [TsModule], receiver: TsResolved, name: str) -> TsStep {
+    let record: u64 = match receiver {
+        .Module(m) => return .Exported { module: m, name: name[0..].clone() },
+        .Unit(r) => r,
+    }
+    if !ts_pass(mut way, .Unit(record)) { return .Answer(.None) }
+    let m = p.records[record].module
+    if modules[m].units[p.records[record].unit].members is .Some(members) {
+        let own: Vec<u64> = []
+        for binding in modules[m].tables[modules[m].scopes[members].names].lookup(name) ?? [] {
+            if modules[m].bindings[binding].member { own.push(binding) }
+        }
+        if !own.is_empty() { return .Bindings { module: m, bindings: own } }
+    }
+    ts_from_base(mut way, p, modules, record, 0, name)
+}
+
+/// Asks the base number `base` of a class for its member `name`.
+priv fn ts_from_base(mut way: TsWay, p: TsProject, modules: [TsModule], record: u64, base: u64, name: str) -> TsStep {
+    let m = p.records[record].module
+    let unit = p.records[record].unit
+    if base == modules[m].units[unit].bases.len() { return .Answer(.None) }
+    ts_wait(mut way, .Base { record, base, name: name[0..].clone() })
+    .Read { module: m, expression: modules[m].units[unit].bases[base], scope: modules[m].units[unit].scope }
+}
+
+/// `bindings` in SymbolResolver.ts: a name leads on when it has one meaning, or one implementation
+/// with its overload signatures.
+priv fn ts_step_bindings(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u64, bindings: [u64]) -> TsStep {
+    let implementation: Option<u64> = .None
+    let implementations: u64 = 0
+    let signatures: u64 = 0
+    for binding in bindings {
+        if modules[m].bindings[binding].overload_signature { signatures += 1 }
+        let .Some(unit) = modules[m].bindings[binding].unit else { continue }
+        way.included.push(ts_record(p, m, unit))
+        if modules[m].units[unit].kind != .Function { continue }
+        implementation = .Some(binding)
+        implementations += 1
+    }
+    let is_overloaded = implementations == 1 && signatures + 1 == bindings.len()
+    let single: Option<u64> = if is_overloaded { implementation } else if bindings.len() == 1 { .Some(bindings[0]) } else { .None }
+    let .Some(binding) = single else { return .Answer(.None) }
+    if !ts_pass(mut way, .Binding { module: m, binding }) { return .Answer(.None) }
+    let b = modules[m].bindings[binding].clone()
+    if b.reassigned && b.annotation.is_none() { return .Answer(.None) }
+    if b.imported is .Some((from, name)) {
+        let .Some(dependency) = ts_module_at(mut p, modules, m, from) else { return .Answer(.None) }
+        return .Exported { module: dependency, name: name.clone() }
+    }
+    let scope = b.evaluation_scope ?? b.scope
+    if b.annotation is .Some(expression) { return .Read { module: m, expression, scope } }
+    if b.unit is .Some(unit) {
+        let kind = modules[m].units[unit].kind
+        if kind == .Function || kind == .Class || modules[m].units[unit].members.is_some() || b.value.is_none() { return .Answer(.Some(.Unit(ts_record(p, m, unit)))) }
+    }
+    let .Some(expression) = b.value else { return .Answer(.None) }
+    .Read { module: m, expression, scope }
+}
+
+/// `exported` in SymbolResolver.ts.
+priv fn ts_step_exported(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u64, name: str) -> TsStep {
+    if name == TS_EVERYTHING { return .Answer(.Some(.Module(m))) }
+    if !ts_pass(mut way, .Export { module: m, name: name[0..].clone() }) { return .Answer(.None) }
+    let entries: Vec<u64> = p.exports[m].lookup(name) ?? []
+    if entries.len() > 1 { return .Answer(.None) }
+    if entries.is_empty() {
+        if name == TS_EXPORT_EQUALS { return .Answer(.Some(.Module(m))) }
+        if name == TS_DEFAULT { return .Answer(.None) }
+        return ts_from_star(mut way, mut p, modules, m, 0, name, [])
+    }
+    let entry = modules[m].exports[entries[0]].clone()
+    if entry.unit is .Some(unit) { way.included.push(ts_record(p, m, unit)) }
+    if entry.from is .Some(from) {
+        let .Some(dependency) = ts_module_at(mut p, modules, m, from) else { return .Answer(.None) }
+        return .Exported { module: dependency, name: entry.imported ?? name[0..].clone() }
+    }
+    if entry.local is .Some(local) { return .Bindings { module: m, bindings: ts_lookup(modules[m], 0, local, false) } }
+    match entry.unit {
+        .Some(unit) => .Answer(.Some(.Unit(ts_record(p, m, unit)))),
+        .None => .Answer(.None),
+    }
+}
+
+/// Asks what the star exports from the number `star` on hold under `name`. Those before it gave
+/// `found`. The name leads on when all that is found is the same.
+priv fn ts_from_star(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u64, star: u64, name: str, found: Vec<TsResolved>) -> TsStep {
+    for i in star..modules[m].stars.len() {
+        let .Some(dependency) = ts_module_at(mut p, modules, m, modules[m].stars[i].0) else { continue }
+        ts_wait(mut way, .Star { module: m, star: i, name: name[0..].clone(), found: found.clone() })
+        return .Exported { module: dependency, name: name[0..].clone() }
+    }
+    if found.is_empty() { return .Answer(.None) }
+    for other in found {
+        if other != found[0] { return .Answer(.None) }
+    }
+    .Answer(.Some(found[0]))
+}
+
+/// What follows from the answer `resolved` to a question that was asked for `purpose`.
+priv fn ts_step_resume(mut way: TsWay, mut p: TsProject, modules: [TsModule], purpose: TsPurpose, resolved: Option<TsResolved>) -> TsStep {
+    match purpose {
+        .Receiver { name } => match resolved {
+            .Some(receiver) => .Member { receiver, name: name.clone() },
+            .None => .Answer(.None),
+        },
+        .Callee { is_new } => ts_called(mut way, p, modules, is_new, resolved),
+        .Constructor(class) => .Answer(.Some(class)),
+        .Base { record, base, name } => {
+            let .Some(receiver) = resolved else { return ts_from_base(mut way, p, modules, record, base + 1, name) }
+            ts_wait(mut way, .Inherited { record, base, name: name.clone() })
+            .Member { receiver, name: name.clone() }
+        }
+        .Inherited { record, base, name } => if resolved.is_some() { .Answer(resolved) } else { ts_from_base(mut way, p, modules, record, base + 1, name) },
+        .Star { module, star, name, found } => {
+            let known = found.clone()
+            if resolved is .Some(answer) {
+                way.included.push(ts_record(p, module, modules[module].stars[star].1))
+                known.push(answer)
+            }
+            ts_from_star(mut way, mut p, modules, module, star + 1, name, known)
+        }
+    }
+}
+
+/// What a call of `callee` gives: the class after `new`, with its constructor on the way, or what
+/// the return type of a function names.
+priv fn ts_called(mut way: TsWay, p: TsProject, modules: [TsModule], is_new: bool, callee: Option<TsResolved>) -> TsStep {
+    let .Some(called) = callee else { return .Answer(.None) }
+    let record: u64 = match called {
+        .Module(_) => return .Answer(.None),
+        .Unit(r) => r,
+    }
+    let m = p.records[record].module
+    let unit = p.records[record].unit
+    if is_new && modules[m].units[unit].kind == .Class {
+        ts_wait(mut way, .Constructor(called))
+        return .Member { receiver: called, name: TS_CONSTRUCTOR }
+    }
+    let .Some(expression) = modules[m].units[unit].return_type else { return .Answer(.None) }
+    .Read { module: m, expression, scope: modules[m].units[unit].return_scope ?? modules[m].units[unit].scope }
+}

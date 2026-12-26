@@ -1,0 +1,153 @@
+=== URLs of a model with a default endpoint and of one without
+null
+null
+"https://llm.example.com/v1/systemone"
+"https://llm.example.com/v1/systemone"
+"https://llm.example.com/"
+"https://llm.example.com/b//c/%7e"
+"https://llm.example.com:8443/v1/"
+"https://llm.example.com/"
+"https://llm.example.com/v1"
+"https://llm.example.com/v1"
+"https://llm.example.com/v1"
+"https://xn--bcher-kva.example/v1"
+"https://xn--bcher-kva.example/%C3%BC"
+"https://xn--r8jz45g.xn--zckzah/"
+"https://a_b.example/"
+"https://a.example./v1"
+"http://127.0.0.1:8080/v1"
+"http://127.8.9.10/v1"
+"http://127.0.0.1/v1"
+"http://127.0.0.1/v1"
+"http://127.0.0.1/"
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+"http://localhost:8080/"
+"http://localhost/"
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+"http://[::1]:8080/v1"
+"http://[::1]/"
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+"https://v1/"
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain whitespace or control characters","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must be an absolute URL","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+"https://example.com/v1"
+["InvalidApiUrl","TYPESAFE_API_URL must use https","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must use https","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a username or password","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+"https://typesafe.example/@user"
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a fragment","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a fragment","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a query string","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a query string","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain a fragment","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain whitespace or control characters","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain whitespace or control characters","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain whitespace or control characters","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+"https://typesafe.example/%E2%80%8B"
+["InvalidApiUrl","TYPESAFE_API_URL must not contain whitespace or control characters","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain whitespace or control characters","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+["InvalidApiUrl","TYPESAFE_API_URL must not contain whitespace or control characters","Set TYPESAFE_API_URL to an https URL such as https://typesafe.example/v1/systemone, or unset it to use the default endpoint"]
+null
+null
+"https://api.typesafe.ai/v1/systemone/"
+null
+"https://typesafe.example/%7Ba%7D|%22b%60'"
+null
+null
+"https://llm.example.com/v1/systemone"
+"https://llm.example.com/v1/systemone"
+"https://llm.example.com/"
+"https://llm.example.com/b//c/%7e"
+"https://llm.example.com:8443/v1/"
+"https://llm.example.com/"
+"https://llm.example.com/v1"
+"https://llm.example.com/v1"
+"https://llm.example.com/v1"
+"https://xn--bcher-kva.example/v1"
+"https://xn--bcher-kva.example/%C3%BC"
+"https://xn--r8jz45g.xn--zckzah/"
+"https://a_b.example/"
+"https://a.example./v1"
+"http://127.0.0.1:8080/v1"
+"http://127.8.9.10/v1"
+"http://127.0.0.1/v1"
+"http://127.0.0.1/v1"
+"http://127.0.0.1/"
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+"http://localhost:8080/"
+"http://localhost/"
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+"http://[::1]:8080/v1"
+"http://[::1]/"
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+"https://v1/"
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https unless it targets localhost, 127.0.0.0/8 or ::1","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain whitespace or control characters","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must be an absolute URL","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+"https://example.com/v1"
+["InvalidApiUrl","CLEF_API_URL must use https","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must use https","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a username or password","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a username or password","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a username or password","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a username or password","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a username or password","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a username or password","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a username or password","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+"https://typesafe.example/@user"
+["InvalidApiUrl","CLEF_API_URL must not contain a fragment","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a fragment","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a query string","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a query string","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain a fragment","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain whitespace or control characters","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain whitespace or control characters","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain whitespace or control characters","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+"https://typesafe.example/%E2%80%8B"
+["InvalidApiUrl","CLEF_API_URL must not contain whitespace or control characters","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain whitespace or control characters","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+["InvalidApiUrl","CLEF_API_URL must not contain whitespace or control characters","Set CLEF_API_URL to an https URL such as https://clef.example/v1/systemone, or unset it to send the model to Cloudflare Workers AI"]
+"https://api.typesafe.ai/v1/systemone"
+"https://api.typesafe.ai/v1/systemone"
+"https://api.typesafe.ai/v1/systemone/"
+"https://api.typesafe.ai/v1/systemone"
+"https://typesafe.example/%7Ba%7D|%22b%60'"

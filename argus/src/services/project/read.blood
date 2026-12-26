@@ -1,0 +1,109 @@
+namespace argus
+
+priv const UNREADABLE_FILE_TAG: str = "UnreadableFile"
+priv const OWNER_EXECUTABLE: u16 = 0o100
+priv const BINARY_SNIFF_BYTES: u64 = 8192
+priv const HASH_CHUNK_BYTES: u64 = 1048576
+
+/// The directory of a project, as it was named and with every link resolved.
+priv struct ProjectRoot {
+    path: str
+    real: str
+}
+
+priv fn project_root(path: str) -> ProjectRoot needs { std.sys.Fs } fails { clikit.Fault } {
+    let real = std.sys.Fs.resolve(path) catch { e => fail unreadable_directory("", e) }
+    ProjectRoot { path: path.clone(), real }
+}
+
+/// Reads the file at `path` in the project, `readProjectFile` in project-files.ts; bytes that are
+/// not UTF-8 become U+FFFD.
+priv fn read_project_file(root: ProjectRoot, path: str) -> FileVersion needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd = open_project_file(root, path)?
+    let read = try read_version(fd)
+    std.sys.Fs.close_quiet(move fd)
+    match read {
+        .Ok(version) => version,
+        .Err(e) => fail unreadable_file(path, e),
+    }
+}
+
+/// The SHA-256 of the file at `path` in the project, none for a binary one, `hashProjectText` in
+/// project-files.ts.
+priv fn hash_project_text(root: ProjectRoot, path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd = open_project_file(root, path)?
+    let hashed = try hash_text(fd)
+    std.sys.Fs.close_quiet(move fd)
+    match hashed {
+        .Ok(hash) => hash,
+        .Err(e) => fail unreadable_file(path, e),
+    }
+}
+
+/// Opens the file at `path`. It must lie inside the project and be no symbolic link, and the system
+/// refuses a link that takes its place after that was checked.
+priv fn open_project_file(root: ProjectRoot, path: str) -> std.os.Fd from {} needs { std.sys.Fs } fails { clikit.Fault } {
+    let absolute = resolve_against(root.path, path)
+    let resolved = std.sys.Fs.resolve(absolute) catch { e => fail unreadable_file(path, e) }
+    let found = std.sys.Fs.stat(absolute) catch { e => fail unreadable_file(path, e) }
+    if !is_inside(root.real, resolved) || found.kind is .Symlink { fail escaping_file(path) }
+    std.sys.Fs.open(absolute, .ReadNonBlockNoFollow) catch {
+        e => {
+            if e.kind == std.sys.io_of(std.os.ELOOP, "").kind { fail escaping_file(path) }
+            fail unreadable_file(path, e)
+        },
+    }
+}
+
+priv fn escaping_file(path: str) -> clikit.Fault {
+    fault("Source escapes project or is a symlink: $path", "")
+}
+
+priv fn unreadable_file(path: str, e: std.sys.IoError) -> clikit.Fault {
+    unreadable(UNREADABLE_FILE_TAG, "Cannot read project file: $path", path, e)
+}
+
+/// Whether the resolved `path` is `directory` or lies below it.
+priv fn is_inside(directory: str, path: str) -> bool {
+    let prefix: str = if directory.ends_with("/") { directory.clone() } else { "$directory/" }
+    path == directory || path.starts_with(prefix)
+}
+
+priv fn read_version(fd: std.os.Fd) -> FileVersion needs { std.sys.Fs } fails { std.sys.IoError } {
+    let stat = regular_file(fd)?
+    let bytes = std.bytes.Bytes.new()
+    while std.sys.Fs.read_some(fd, mut bytes)? > 0 {}
+    FileVersion { source: std.text.from_utf8_lossy(bytes.view_of()), executable: stat.mode & OWNER_EXECUTABLE != 0 }
+}
+
+/// The metadata of `fd`, which must be a file: a directory or a pipe has no text.
+priv fn regular_file(fd: std.os.Fd) -> std.sys.Stat needs { std.sys.Fs } fails { std.sys.IoError } {
+    let stat = std.sys.Fs.stat_fd(fd)?
+    if stat.kind is .Dir { fail std.sys.io(.IsDir, "") }
+    if !(stat.kind is .File) { fail std.sys.io(.Invalid, "") }
+    stat
+}
+
+priv fn hash_text(fd: std.os.Fd) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let _ = regular_file(fd)?
+    let chunk = std.bytes.Bytes.new()
+    let at = std.sys.Fs.read_at(fd, 0, BINARY_SNIFF_BYTES, mut chunk)?
+    if holds_nul(chunk.view_of()) { return .None }
+    let hash = std.crypto.Sha256.new()
+    hash.update(chunk.view_of())
+    while at >= BINARY_SNIFF_BYTES {
+        chunk.clear()
+        let count = std.sys.Fs.read_at(fd, at, HASH_CHUNK_BYTES, mut chunk)?
+        if count == 0 { break }
+        hash.update(chunk.view_of())
+        at += count
+    }
+    .Some(hex_of(hash.finish()))
+}
+
+priv fn holds_nul(bytes: [u8]) -> bool {
+    for b in bytes {
+        if b == 0 { return true }
+    }
+    false
+}

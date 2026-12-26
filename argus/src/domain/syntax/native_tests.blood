@@ -1,0 +1,119 @@
+namespace argus
+
+/// How a `NativeTrees.Faulty` misbehaves.
+@derive(Copy, Eq)
+priv enum TreeFault {
+    None
+    NoTree
+    NoNodes
+    TooFew
+    Short
+    NoNames
+    BadNames
+}
+
+priv fn count_one(counter: Atomic<u64>) {
+    let _ = counter.fetch_add(1, .SeqCst)
+}
+
+/// The real trees, counting how many are made and closed, with one fault on the way; `status` is
+/// what `open` returns instead of a tree.
+priv layer NativeTrees.Faulty(made: view Atomic<u64>, closed: view Atomic<u64>, fault: TreeFault, status: u64): NativeTrees needs { NativeTrees } {
+    fn open(language: u32, source: str) -> u64 {
+        if fault == .NoTree { return status }
+        count_one(made)
+        NativeTrees.open(language, source)
+    }
+    fn count(handle: u64) -> u32 {
+        let real = NativeTrees.count(handle)
+        match fault {
+            .NoNodes => 0,
+            .TooFew => real - 1,
+            _ => real,
+        }
+    }
+    fn nodes(handle: u64, mut rows: [NodeRow]) -> u32 {
+        let real = NativeTrees.nodes(handle, mut rows)
+        if fault == .Short { real - 1 } else { real }
+    }
+    fn close(handle: u64) -> () {
+        count_one(closed)
+        NativeTrees.close(handle)
+    }
+    fn names(language: u32, fields: bool, mut text: [u8], mut ends: [u32]) -> u32 {
+        let real = NativeTrees.names(language, fields, mut text, mut ends)
+        if fault == .BadNames { text[0] = 255 }
+        if fault == .NoNames { 0 } else { real }
+    }
+}
+
+/// The failure of parsing `source` with `fault`, and how many trees were made and closed.
+priv fn faulty_parse(source: str, fault: TreeFault, status: u64 = 0) -> (clikit.Fault, u64, u64) needs { NativeTrees } {
+    let made: Atomic<u64> = Atomic.new(0)
+    let closed: Atomic<u64> = Atomic.new(0)
+    let failure = provide { NativeTrees.Faulty(made, closed, fault, status) } { refused(try { let _ = parse_syntax(.TypeScript, "a.ts", source.clone())? }) }
+    (failure, made.load(.SeqCst), closed.load(.SeqCst))
+}
+
+test "syntax: every native tree is closed once, also when the source is refused" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let (fine, made, closed) = faulty_parse("const a = 1;", .None)
+        assert fine.tag == "OK" && made == 1 && closed == 1
+        let (broken, made_broken, closed_broken) = faulty_parse("export const = ;", .None)
+        assert broken.tag == SYNTAX_ERROR_TAG && made_broken == 1 && closed_broken == 1
+    }
+}
+
+test "syntax: a tree that cannot be read whole is refused, and closed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for c in [
+            (TreeFault.NoNodes, "The syntax tree could not be read whole: 0 of 0 nodes"),
+            (TreeFault.TooFew, "The syntax tree could not be read whole: 0 of 7 nodes"),
+            (TreeFault.Short, "The syntax tree could not be read whole: 7 of 8 nodes"),
+            (TreeFault.NoNames, "The names of grammar number 0 could not be read"),
+            (TreeFault.BadNames, "A name of grammar number 0 is not UTF-8"),
+        ] {
+            let (failure, made, closed) = faulty_parse("const a = 1;", c.0)
+            assert failure.tag == EXIT_TAG && failure.message == "Cannot parse a.ts" && failure.causes == [c.1]
+            assert made == 1 && closed == 1
+        }
+    }
+}
+
+test "syntax: a source that gives no tree is refused, and nothing is closed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for c in [
+            (0u64, "tree-sitter gave no tree"),
+            (1, "There is no grammar number 0"),
+            (2, "The source is longer than tree-sitter can address"),
+            (3, "tree-sitter gave no tree"),
+            (4095, "tree-sitter gave no tree"),
+        ] {
+            let (failure, _, closed) = faulty_parse("const a = 1;", .NoTree, c.0)
+            assert failure.message == "Cannot parse a.ts" && failure.causes == [c.1] && closed == 0
+        }
+    }
+}
+
+test "syntax: the foreign calls refuse an unknown grammar, a handle that is no tree and a table that is too small" {
+    provide { NativeTrees.Live, TreeSitter } {
+        assert NativeTrees.open(4, "a") == UNKNOWN_LANGUAGE
+        let rows: Vec<NodeRow> = Vec.filled(8, NodeRow {})
+        for handle in [0u64, 1, 2, 3] {
+            assert NativeTrees.count(handle) == 0 && NativeTrees.nodes(handle, mut rows) == 0
+            NativeTrees.close(handle)
+        }
+        let tree = NativeTrees.open(0, "const a = 1;")
+        let small: Vec<NodeRow> = Vec.filled(7, NodeRow {})
+        assert NativeTrees.count(tree) == 8 && NativeTrees.nodes(tree, mut small) == 0 && NativeTrees.nodes(tree, mut rows) == 8
+        NativeTrees.close(tree)
+        let text: Vec<u8> = Vec.filled(NAMES_LENGTH, 0)
+        let ends: Vec<u32> = Vec.filled(NAMES_CAPACITY, 0)
+        let little: Vec<u8> = Vec.filled(100, 0)
+        let few: Vec<u32> = Vec.filled(100, 0)
+        assert NativeTrees.names(4, false, mut text, mut ends) == 0
+        assert NativeTrees.names(0, false, mut little, mut ends) == 0
+        assert NativeTrees.names(0, false, mut text, mut few) == 0
+        for language in 0u32..4 { assert NativeTrees.names(language, false, mut text, mut ends) > 0 }
+    }
+}

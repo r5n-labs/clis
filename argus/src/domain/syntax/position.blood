@@ -1,0 +1,42 @@
+namespace argus
+
+/// The `_tag` of a source that Argus cannot read, `SYNTAX_ERROR_TAG` in syntax-error.ts.
+priv const SYNTAX_ERROR_TAG: str = "SyntaxNotUnderstood"
+
+priv const SYNTAX_HINT: str = "Fix the invalid syntax, or exclude the file; Argus will not silently omit evidence"
+
+/// A place in a source as messages name it, both counted from 1, the column in UTF-16 code units.
+@derive(Copy, Eq)
+pub struct SourcePosition {
+    pub line: u64
+    pub column: Option<u64> = .None
+}
+
+/// Where `n` starts, `nodePosition` in syntax-error.ts.
+priv fn node_position(t: SyntaxTree, n: SyntaxNode) -> SourcePosition {
+    SourcePosition { line: node_start_row(t, n) + 1, column: .Some(node_utf16_start_column(t, n) + 1) }
+}
+
+/// The first character of `text`, the line with the number `row` counted from 0, that is no white
+/// space, or the end of the line, `textPosition` in syntax-error.ts.
+priv fn text_position(row: u64, text: str) -> SourcePosition {
+    let column: u64 = 1
+    let at: u64 = 0
+    while at < text.len() {
+        let (c, width) = char_at(text, at)
+        if !is_js_space(c) { break }
+        column += 1
+        at += width
+    }
+    SourcePosition { line: row + 1, column: .Some(column) }
+}
+
+/// The failure of a source that cannot be read as what it should be, `syntaxNotUnderstood` in
+/// syntax-error.ts. Without a `hint` it is the one that suits every format.
+priv fn syntax_not_understood(message: str, path: str, position: SourcePosition, hint: Option<str> = .None) -> clikit.Fault {
+    let place = match position.column {
+        .Some(column) => "${position.line}:$column",
+        .None => "${position.line}",
+    }
+    clikit.fault(SYNTAX_ERROR_TAG, "$message: $path:$place", hint ?? SYNTAX_HINT)
+}

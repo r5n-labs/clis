@@ -1,0 +1,147 @@
+namespace argus
+
+/// `std.sys.Fs` whose listings hold one more name that is not UTF-8.
+priv layer OddName: std.sys.Fs needs { std.sys.Fs } {
+    fn list_lossless(dir: str) -> std.os.DirListing fails { std.sys.IoError } {
+        let entries = std.sys.Fs.list(dir)?
+        std.os.DirListing { entries, invalid: [[0x62, 0xFF]] }
+    }
+    ..
+}
+
+/// `std.sys.Fs` on which a link takes the place of a file between the check and the opening.
+priv layer LateLink(path: str, target: str): std.sys.Fs needs { std.sys.Fs } {
+    fn open(p: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } {
+        if p == path {
+            std.sys.Fs.remove(path)?
+            std.sys.Fs.symlink(target, path)?
+        }
+        std.sys.Fs.open(p, how)?
+    }
+    ..
+}
+
+priv fn walked(root: str, exclude: [str]) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    let walk = project_walk(root, globs_of(exclude))
+    let paths: Vec<str> = []
+    while next_project_path(mut walk)? is .Some(path) { paths.push(path) }
+    texts_json(paths)
+}
+
+priv fn read_outcome(root: ProjectRoot, path: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    let v = read_project_file(root, path)?
+    pairs_json([("source", v.source.clone()), ("mode", if v.executable { EXECUTABLE_FILE } else { REGULAR_FILE })])
+}
+
+priv fn hash_outcome(root: ProjectRoot, path: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    match hash_project_text(root, path)? {
+        .Some(hash) => clikit.str_json(hash),
+        .None => .Null,
+    }
+}
+
+test "project: the walk and the reading of files are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-project")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("project-files")?
+        let root = std.path.join(t.path(), "project")
+        for path in ["b.ts", "Zebra.ts", "_x.ts", "[y].ts", "a.ts", "a-b/x.ts", "a/z.ts", "a/deep/y.ts", "ab.ts", ".hidden/x", ".env.example", "node_modules/m/i.js", "p/node_modules/m/i.js", "p/dist/o.js", "p/distribution/o.js", "żółw/ś.ts", "żółw/s.ts", "file10", "file9", " lead\ning/x"] { put(std.path.join(root, path), "// $path\n")? }
+        put(std.path.join(t.path(), "outside.ts"), "outside\n")?
+        put(std.path.join(t.path(), "project-two/x.ts"), "beside\n")?
+        std.sys.Fs.symlink("a.ts", std.path.join(root, "link.ts"))?
+        std.sys.Fs.symlink("a", std.path.join(root, "linked"))?
+        std.sys.Fs.symlink("../outside.ts", std.path.join(root, "escape.ts"))?
+        std.sys.Fs.symlink("..", std.path.join(root, "up"))?
+        std.sys.Fs.symlink("gone", std.path.join(root, "broken.ts"))?
+        assert run_command(child_command("mkfifo", [std.path.join(root, "pipe")], "", .None))?.code == 0
+
+        let excludes: Vec<Vec<str>> = [[], DEFAULT_EXCLUDE.to_vec(), ["a"], ["a/"], ["a/**"], ["**/*.ts"], ["{a,żółw}/**", ".*"]]
+        let lists = std.buf.new<std.json.Value>()
+        let walks: Vec<str> = []
+        for exclude in excludes {
+            lists.push(texts_json(exclude))
+            walks.push(said(try walked(root, exclude), t.path()))
+        }
+        assert_same("walks", answer(mut r, "walks", t.path(), "project-paths", [root.clone(), compact_json(.List { items: move lists })])?, std.text.join(walks, "\n"))
+
+        let sources: Vec<(str, str)> = [("empty", ""), ("crlf", "a\r\nb"), ("bom", "\u{FEFF}a"), ("nul", "a\0b"), ("late-nul", "${repeated("x", BINARY_SNIFF_BYTES)}\0"), ("last-nul", "${repeated("x", BINARY_SNIFF_BYTES - 1)}\0"), ("sniffed", repeated("y", BINARY_SNIFF_BYTES))]
+        for s in sources { put(std.path.join(root, s.0), s.1)? }
+        std.sys.Fs.write(std.path.join(root, "latin"), [0x7A, 0xF3, 0xB3, 0x20, 0xE2, 0x82, 0x20, 0xC0, 0xAF, 0xED, 0xA0, 0x80, 0x0A])?
+        change_mode(std.path.join(root, "a.ts"), 0o744)?
+        change_mode(std.path.join(root, "b.ts"), 0o611)?
+        let asked: Vec<str> = ["a.ts", "b.ts", "a/deep/y.ts", "./a.ts", "a/../a.ts", "link.ts", "linked/z.ts", "escape.ts", "up/outside.ts", "../outside.ts", "../project-two/x.ts", "../project/a.ts"]
+        for s in sources { asked.push(s.0.clone()) }
+        asked.push("latin")
+        let project = project_root(root)?
+        let read: Vec<str> = []
+        for path in asked { read.push(said(try read_outcome(project, path), t.path())) }
+        for path in asked { read.push(said(try hash_outcome(project, path), t.path())) }
+        assert_same("reads", answer(mut r, "reads", t.path(), "project-files", [root.clone(), query_texts(asked)])?, std.text.join(read, "\n"))
+
+        change_mode(std.path.join(root, "a.ts"), 0)?
+        change_mode(std.path.join(root, "ab.ts"), 0)?
+        change_mode(std.path.join(root, "p"), 0)?
+        let denied = "${said(try walked(root, []), t.path())}"
+        let closed_reads: Vec<str> = [said(try read_outcome(project, "a.ts"), t.path()), said(try read_outcome(project, "ab.ts"), t.path()), said(try hash_outcome(project, "a.ts"), t.path()), said(try hash_outcome(project, "ab.ts"), t.path())]
+        let their_walk = try answer(mut r, "denied walk", t.path(), "project-paths", [root.clone(), "[[]]"])
+        let their_reads = try answer(mut r, "denied reads", t.path(), "project-files", [root.clone(), query_texts(["a.ts", "ab.ts"])])
+        assert run_command(child_command("chmod", ["755", std.path.join(root, "p")], "", .None))?.code == 0
+        assert_same("denied walk", their_walk?, denied)
+        assert_same("denied reads", their_reads?, std.text.join(closed_reads, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "project: a link that takes the place of a checked file is not followed" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-project")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let outside = std.path.join(t.path(), "outside.ts")
+        let path = std.path.join(t.path(), "project/a.ts")
+        put(outside, "outside\n")?
+        put(path, "inside\n")?
+        let project = project_root(std.path.join(t.path(), "project"))?
+        assert read_project_file(project, "a.ts")?.source == "inside\n"
+        let fault = provide { LateLink(path, outside) } { refused(try read_project_file(project, "a.ts")) }
+        assert fault.message == "Source escapes project or is a symlink: a.ts"
+    }
+}
+
+test "project: a file that is gone, a directory and a name that is not UTF-8 fail by name instead of being passed over" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-project")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        put(std.path.join(t.path(), "a/x.ts"), "")?
+        let project = project_root(t.path())?
+        assert refused(try read_project_file(project, "gone.ts")).message == "Cannot read project file: gone.ts"
+        assert refused(try hash_project_text(project, "a")).message == "Cannot read project file: a"
+        provide { OddName } {
+            let walk = project_walk(t.path(), globs_of(["a"]))
+            assert next_project_path(mut walk)? == .Some("b\u{FFFD}")
+            assert next_project_path(mut walk)?.is_none()
+        }
+        assert refused(try walked(std.path.join(t.path(), "none"), [])).message == "Cannot read project directory: ."
+    }
+}
+
+test "project: only selected text is read, with the mode that git recorded where it does not honour file modes" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-project")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for path in ["a.ts", "b.ts", "c.md", "tool.json"] { put(std.path.join(t.path(), path), "$path\n")? }
+        change_mode(std.path.join(t.path(), "a.ts"), 0o755)?
+        put(std.path.join(t.path(), "asset.bin"), "\0")?
+        let selection = Selection { include: globs_of(["*.ts"]), wanted: globs_of(["*.ts"]), exclude: [] }
+        let modes: Map<str, str> = Map.new()
+        modes.insert("b.ts", "100755")
+        let git = GitSnapshot { commit: "", prefix: "", changed: [], tracked: modes, untracked: [], skip_worktree: Set.new(), honour_file_mode: false }
+        let found = read_sources(t.path(), selection, .None, |p: str| -> bool { p == "tool.json" })?
+        assert found.len() == 3 && found[0].path == "a.ts" && found[1].path == "b.ts" && found[2].path == "tool.json"
+        assert found[0].version.executable && !found[1].version.executable
+        let recorded = read_sources(t.path(), selection, .Some(git), |_p: str| -> bool { false })?
+        assert recorded.len() == 2 && !recorded[0].version.executable && recorded[1].version.executable
+        let binary = refused(try read_sources(t.path(), Selection { include: [], wanted: globs_of(["*.bin"]), exclude: [] }, .None, |_p: str| -> bool { false }))
+        assert binary.message == "Selected file is binary: asset.bin"
+    }
+}

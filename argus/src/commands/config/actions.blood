@@ -1,0 +1,96 @@
+namespace argus
+
+priv const QUESTION_FILE_HINT: str = "Pass --file <json-path> to 'argus config question'"
+priv const BASE_NOTE: str = "Change checks require --base <revision> on run, run --dry-run and report create (for example --base HEAD)"
+
+/// The configuration that a command edits, read anew for each action. `asks` says whether a person
+/// can be asked for what is left out.
+priv fn edited_config(call: Call) -> ConfigEditor needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    refuse_blank_options(call, ["config", "file"])?
+    open_editor(text_for(call.words, "config"))?
+}
+
+priv fn say_saved(e: ConfigEditor) needs { std.sys.Stdio } {
+    say("Saved ${e.path}")
+}
+
+/// Adds the presets `names`, or those that a person picks.
+priv fn act_add_presets(mut e: ConfigEditor, names: [str], asks: bool) needs { std.sys.Fs, std.sys.Stdio, clikit.Console, FileMode } fails { clikit.Fault } {
+    let selected = if names.is_empty() { pick_presets(mut e, asks)? } else { names.to_vec() }
+    let changed = add_presets(mut e, selected)?
+    if changed { say_saved(e) } else { say("Selected presets are already configured") }
+    if selected.any(|name| name == CHANGES_GROUP || name == "all") { say(BASE_NOTE) }
+}
+
+priv fn pick_presets(mut e: ConfigEditor, asks: bool) -> Vec<str> needs { clikit.Console } fails { clikit.Fault } {
+    require_prompt(asks, "Name the presets: argus config preset <names...>")?
+    let choices: Vec<clikit.Choice> = []
+    for entry in preset_questions(mut e.bundled, PRESET_NAMES) catch { err => fail fault_of(err) } {
+        choices.push(clikit.Choice { label: PRESET_NAMES[choices.len()].clone(), hint: "${entry.group}: ${entry.question.id}" })
+    }
+    let picked: Vec<str> = []
+    for i in clikit.ask_many(clikit.SelectMany { message: "Add presets", choices, needed: "Select at least one preset" })? { picked.push(PRESET_NAMES[i].clone()) }
+    picked
+}
+
+/// Adds the question in `file` to `group`, or the one that a person writes.
+priv fn act_add_question(mut e: ConfigEditor, group: Option<str>, file: Option<str>, asks: bool) needs { std.sys.Fs, std.sys.Stdio, clikit.Console, FileMode } fails { clikit.Fault } {
+    let target = question_group(group, asks)?
+    if file is .Some(path) {
+        add_question(mut e, target, read_json(path)?, file)?
+    } else {
+        require_prompt(asks, QUESTION_FILE_HINT)?
+        add_question(mut e, target, question_json(ask_question(.None)?), .None)?
+    }
+    say_saved(e)
+}
+
+/// Patches a question with `file`, or lets a person edit it.
+priv fn act_edit_question(mut e: ConfigEditor, group: Option<str>, id: Option<str>, file: Option<str>, asks: bool) needs { std.sys.Fs, std.sys.Stdio, clikit.Console, FileMode } fails { clikit.Fault } {
+    let target = question_group(group, asks)?
+    let question = question_in(mut e, target, id, asks)?
+    if file is .Some(path) {
+        edit_question(mut e, target, question.id, read_json(path)?, file)?
+    } else {
+        require_prompt(asks, QUESTION_FILE_HINT)?
+        let edited = ask_question(.Some(question.clone()))?
+        replace_question(mut e, target, question.id, question_json(edited), .None)?
+    }
+    say_saved(e)
+}
+
+/// Removes a question; one that a person picked only after a yes.
+priv fn act_remove_question(mut e: ConfigEditor, group: Option<str>, id: Option<str>, asks: bool) needs { std.sys.Fs, std.sys.Stdio, clikit.Console, FileMode } fails { clikit.Fault } {
+    let target = question_group(group, asks)?
+    let question = question_in(mut e, target, id, asks)?
+    if id.is_none() {
+        let agreed = clikit.ask_confirm(clikit.Confirm { message: "Remove $target/${question.id}? Cached answers will be kept.", initial: false })?
+        if !agreed { return }
+    }
+    remove_question(mut e, target, question.id)?
+    say_saved(e)
+}
+
+/// The question group `name`, or the one that a person picks.
+priv fn question_group(name: Option<str>, asks: bool) -> str needs { clikit.Console } fails { clikit.Fault } {
+    if name is .Some(group) {
+        if group_index(group).is_none() { fail fault("Unknown question group: $group", "Choose ${joined(GROUPS, ", ")}") }
+        return group.clone()
+    }
+    require_prompt(asks, "Name the group: argus config question <group> [id]")?
+    GROUPS[ask_name("Question group", GROUPS, "")?].clone()
+}
+
+/// The question `id` of `group`, or the one that a person picks.
+priv fn question_in(mut e: ConfigEditor, group: str, id: Option<str>, asks: bool) -> Question needs { clikit.Console } fails { clikit.Fault } {
+    if id is .Some(name) { return editor_question(mut e, group, name)? }
+    let questions: Vec<Question> = match group_index(group) {
+        .Some(at) => editor_config(mut e)?.questions[at].clone(),
+        .None => [],
+    }
+    if questions.is_empty() { fail fault("No questions configured in $group", "") }
+    require_prompt(asks, "Name the question: argus config question <group> <id>")?
+    let choices: Vec<clikit.Choice> = []
+    for question in questions { choices.push(clikit.Choice { label: question.id.clone(), hint: question.instructions.clone() }) }
+    questions[clikit.ask_select(clikit.Select { message: "Question", choices })?].clone()
+}

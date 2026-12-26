@@ -1,0 +1,86 @@
+namespace argus
+
+priv const ARGUS_DIR: str = ".argus"
+priv const CONFIG_FILE: str = "config.json"
+priv const LOAD_ROOT_HINT: str = "Set root in the config to an existing directory, relative to the config file"
+
+/// A configuration document as it was read, `ConfigDocument` in config/loader.ts: `document`
+/// is in JavaScript's shape.
+priv struct ConfigDocument {
+    path: str
+    source: str
+    document: std.json.Value
+    config: Config
+}
+
+/// `path` made absolute against the working directory and normalised, as Node's `resolve`.
+priv fn absolute(path: str) -> str needs { clikit.Sys } fails { clikit.Fault } {
+    if path.starts_with("/") { return std.path.normalize(path) }
+    let cwd = clikit.Sys.cwd() catch { e => fail io_fault("Cannot read the working directory", "", e) }
+    std.path.normalize(std.path.join(cwd, path))
+}
+
+/// `path` resolved against `base` and normalised, as Node's `resolve(base, path)`.
+priv fn resolve_against(base: str, path: str) -> str {
+    if path.starts_with("/") { std.path.normalize(path) } else { std.path.normalize(std.path.join(base, path)) }
+}
+
+/// Whether `path` names something, following symbolic links, as `existsSync` does.
+priv fn exists_following(path: str) -> bool needs { std.sys.Fs } {
+    let found = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))
+    found.is_ok()
+}
+
+/// Whether `path` names a directory, following symbolic links.
+priv fn is_directory(path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let st = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?
+    st.kind is .Dir
+}
+
+/// The nearest `.argus/config.json` in `start` or a directory above it, `findConfig` in
+/// config/loader.ts.
+priv fn find_config(start: str) -> Option<str> needs { std.sys.Fs } {
+    loop (current: str = std.path.normalize(start)) {
+        let path = std.path.join(std.path.join(current, ARGUS_DIR), CONFIG_FILE)
+        if exists_following(path) { break .Some(path) }
+        let parent = parent_dir(current)
+        if parent == current || current.is_empty() { break .None }
+        continue(parent)
+    }
+}
+
+/// The configuration file `config_path` names, or the one found from the working directory.
+priv fn config_file(config_path: Option<str>) -> str needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    if config_path is .Some(given) { return absolute(given)? }
+    let .Some(found) = find_config(absolute(".")?) else { fail fault("No Argus config found", "Run 'argus init' or pass --config <path>") }
+    found
+}
+
+/// Reads and validates the configuration at `config_path`, or the one found from the working
+/// directory, `loadConfigDocument` in config/loader.ts.
+priv fn load_config_document(config_path: Option<str>) -> ConfigDocument needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let path = config_file(config_path)?
+    let source = json_text(path)?
+    let document = parse_js(source) catch { e => fail fault_because("Cannot read valid JSON from $path", "", e.format_in(std.bytes.of_str(source))) }
+    let parsed = try {
+        let _ = record_of(.Some(document.clone()), "config")?
+        parse_config(document)?
+    }
+    let config = match parsed {
+        .Ok(c) => c,
+        .Err(e) => fail fault_because("Invalid Argus config: $path", "Fix the field named below", e.message),
+    }
+    ConfigDocument { path, source, document, config }
+}
+
+/// The configuration with its project root and state directory, `loadConfig` in
+/// config/loader.ts.
+priv fn load_config(config_path: Option<str>) -> LoadedConfig needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let doc = load_config_document(config_path)?
+    let resolved = resolve_against(parent_dir(doc.path), doc.config.root)
+    if !exists_following(resolved) { fail fault_because("Project root does not exist: $resolved", LOAD_ROOT_HINT, "No such file or directory: $resolved") }
+    let root = std.sys.Fs.resolve(resolved) catch { e => fail io_fault("Project root does not exist: $resolved", LOAD_ROOT_HINT, e) }
+    let directory: bool = is_directory(root) ?? false
+    if !directory { fail fault("Project root is not a directory: $root", LOAD_ROOT_HINT) }
+    LoadedConfig { config: doc.config.clone(), path: doc.path.clone(), root, state_dir: parent_dir(doc.path) }
+}

@@ -1,0 +1,40 @@
+namespace argus
+
+/// A saved review as a command reads it, `openSnapshot` in commands/report/shared.ts.
+priv struct SavedReview {
+    loaded: LoadedConfig
+    snapshots: ReviewSnapshots
+    report: Report
+}
+
+/// The configuration of a command that reads a saved snapshot.
+priv fn open_saved(call: Call) -> LoadedConfig needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    refuse_blank_options(call, ["config", "snapshot"])?
+    load_config(text_for(call.words, "config"))?
+}
+
+/// The snapshot that `--snapshot` names, or the latest one, with its verdict template for `selection`
+/// when that was made already.
+priv fn open_snapshot(call: Call, selection: TemplateSelection) -> SavedReview needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let loaded = open_saved(call)?
+    let snapshots = review_snapshots(loaded)
+    let report = read_snapshot(snapshots, text_for(call.words, "snapshot"))?
+    attach_verdict_template(snapshots, mut report, selection)?
+    SavedReview { loaded, snapshots, report }
+}
+
+/// The template that holds the candidates which the call asks for.
+priv fn candidate_template(call: Call) -> TemplateSelection {
+    if has_flag(call, "includeVerified") { .AllCandidates } else { .Candidates }
+}
+
+/// The queue that `--queue` names.
+priv fn selected_queue(call: Call) -> Option<str> fails { clikit.Fault } {
+    let .Some(name) = text_for(call.words, "queue") else { return .None }
+    .Some(review_queue(clikit.str_json(name)) catch { e => fail fault_of(e) })
+}
+
+/// Fails with `usage` when the argument that a command needs was left out where nobody can be asked.
+priv fn refuse_unasked(call: Call, usage: str) fails { clikit.Fault } {
+    if !call.interactive { fail clikit.usage_error(usage, "Supply the required input or run this command in a terminal") }
+}

@@ -1,0 +1,51 @@
+namespace argus
+
+@timeout(ms: 600000)
+test "command: argus report refuses the arguments that TypeScript refuses before it reads a snapshot or plans" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = review_project()
+        let cases: Vec<Vec<str>> = []
+        for command in ["report create", "report list", "report show abc", "report export", "report export --html", "report verify verdicts.json"] {
+            cases.append_cloned(configured_cases(command))
+        }
+        cases.append_cloned(planned_cases("report create"))
+        cases.append_cloned([
+            ["report", "list", "--page", "0", "--queue", "nope", "--snapshot", ""], ["report", "list", "--queue", "nope", "--snapshot", ""], ["report", "list", "--queue", "", "--config", "naming.json"], ["report", "list", "--queue", "Findings"], ["report", "list", "--config", "naming.json", "--snapshot", " "], ["report", "list", "--no-snapshot"],
+            ["report", "show"], ["report", "show", ""], ["report", "show", "--config", "missing.json"], ["report", "show", "abc", "--snapshot", ""],
+            ["report", "export", "0"], ["report", "export", "x"], ["report", "export", "1.5"], ["report", "export", "+1"], ["report", "export", " 1"], ["report", "export", "1 "], ["report", "export", "1e3"], ["report", "export", "-1"], ["report", "export", "00"], ["report", "export", "９"], ["report", "export", "9007199254740992"], ["report", "export", ""], ["report", "export", "0", "--queue", "nope"], ["report", "export", "1", "--queue", "nope"],
+            ["report", "export", "--html", "--queue", "findings"], ["report", "export", "--html", "--queue", "nope"], ["report", "export", "--html", "--include-verified"], ["report", "export", "--html", "out.html", "--queue", ""], ["report", "export", "--html", "--no-include-verified", "--snapshot", ""], ["report", "export", "--include-verified", "--snapshot", " "],
+            ["report", "verify"], ["report", "verify", "--config", "missing.json"], ["report", "verify", ""], ["report", "verify", "  "], ["report", "verify", "missing.json", "--config", "naming.json"], ["report", "verify", "broken.json", "--config", "naming.json"], ["report", "verify", "broken.json", "--config", "all.json"], ["report", "verify", "verdicts.json", "--config", "all.json"], ["report", "verify", "missing.json", "--config", "all.json", "--base", " "],
+        ])
+        for taken in ["report list --page 1", "report list --page 9007199254740992", "report list --queue findings", "report export 1", "report export 9007199254740991", "report export 01", "report export --html --no-include-verified"] {
+            cases.push("$taken --config missing.json".split(" "))
+        }
+        for words in cases { steps.append_cloned([runs(words), runs(with_more(words, ["--json"]))]) }
+        steps.append_cloned([shows("reports"), shows("reviews")])
+        assert_course("command-report", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: at a terminal argus report asks for the base of the change questions as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = review_project()
+        for command in ["report create", "report verify verdicts.json"] {
+            steps.push(visits(with_more(command.split(" "), ["--config", "all.json"]), [[BASE_QUESTION, clikit.ESCAPE]]))
+        }
+        steps.append_cloned([visits(["report", "show", "--config", "missing.json"], []), visits(["report", "verify", "--config", "missing.json"], []), visits(["report", "verify", "broken.json", "--config", "all.json"], [])])
+        assert_course("command-report-questions", steps, false)?
+    }
+}
+
+test "command: argus report create and verify say where the plan is needed that it is not part of the Blood Argus yet" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        assert_unfinished("report create --base HEAD --config all.json", "report create")?
+        let t = std.r#test.TempDir.with_prefix("argus-asked")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let _ = blood_course(root, review_project(), false)?
+        let words = ["report", "verify", "verdicts.json", "--config", "all.json"]
+        let asked = blood_course(root, [visits(words, [[BASE_QUESTION, " HEAD ", clikit.ENTER]]), shows("cache")], false)?
+        assert_same("asked", "$$ argus ${query_texts(words)}\nexit 1\n? $BASE_QUESTION\n› HEAD\n=  HEAD\nargus report verify is not part of the Blood Argus yet\nUse the released Argus for reviews and reports\n# cache\n", asked)
+    }
+}

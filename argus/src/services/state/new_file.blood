@@ -1,0 +1,39 @@
+namespace argus
+
+/// Opens a new file at `path`, as `writeFileSync(path, text, { flag: "wx", mode })` does. None when a
+/// file is there already, which stays as it is; any other failure is `failure` with its cause.
+priv fn open_new_file(path: str, mode: u32, failure: clikit.Fault) -> Option<std.os.Fd> needs { std.sys.Fs } fails { clikit.Fault } {
+    let opened = try std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, mode)
+    match move opened {
+        .Ok(fd) => .Some(fd),
+        .Err(e) => {
+            if e.kind is .Exists { return .None }
+            fail io_fault(failure.message, failure.hint, e)
+        },
+    }
+}
+
+/// Closes the file that `open_new_file` opened. When `written` says that writing it failed the file is
+/// removed, because the next try would take it for finished.
+priv fn finish_new_file(path: str, move fd: std.os.Fd, move written: Result<(), std.sys.IoError>, failure: clikit.Fault) needs { std.sys.Fs } fails { clikit.Fault } {
+    let closed = try std.sys.Fs.close(move fd)
+    if written is .Ok(_) && closed is .Ok(_) { return }
+    let failed = failure.clone()
+    if written is .Err(e) { failed.causes.push(clikit.describe_io(e)) }
+    if closed is .Err(e) { failed.causes.push(clikit.describe_io(e)) }
+    std.sys.Fs.remove(path) catch { kept => failed.causes.push("The unfinished file could not be removed: ${clikit.describe_io(kept)}") }
+    fail failed
+}
+
+/// Writes `text` to a new file at `path`. Gives false when a file is there already.
+priv fn create_file(path: str, text: str, mode: u32, failure: clikit.Fault) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(fd) = open_new_file(path, mode, failure)? else { return false }
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(text))
+    finish_new_file(path, move fd, move written, failure)?
+    true
+}
+
+/// Writes `text` to a new file at `path` with mode 0600; see `create_file`.
+priv fn create_private_file(path: str, text: str, failure: clikit.Fault) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    create_file(path, text, clikit.PRIVATE_MODE, failure)?
+}

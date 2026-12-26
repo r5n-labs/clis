@@ -36,11 +36,12 @@ pub struct Select {
     pub initial: u64 = 0
 }
 
-/// Asks `message` for any number of `choices`; `needed` is the complaint about choosing none,
-/// and choosing none is accepted when it is empty.
+/// Asks `message` for any number of `choices`, the ones at `ticked` ticked at first; `needed` is
+/// the complaint about choosing none, and choosing none is accepted when it is empty.
 pub struct SelectMany {
     pub message: str
     pub choices: Vec<Choice>
+    pub ticked: Vec<u64> = []
     pub needed: str = ""
 }
 
@@ -79,7 +80,7 @@ pub fn ask_select(q: Select) -> u64 needs { Console } fails { Fault } {
 pub fn ask_many(q: SelectMany) -> Vec<u64> needs { Console } fails { Fault } {
     reject_no_choices(q.message, q.choices)?
     let ticked: Vec<bool> = []
-    for _ in q.choices { ticked.push(false) }
+    for i in 0..q.choices.len() { ticked.push(q.ticked.contains(i)) }
     let list = ListState { count: q.choices.len(), many: true, ticked, needed: q.needed.clone() }
     let a = Asked { message: q.message.clone(), keys: MANY_KEYS, choices: q.choices.clone(), list }
     converse(mut a)?

@@ -1,0 +1,163 @@
+namespace argus
+
+priv const VERDICT_QUESTION: str = "Verdict file to import"
+priv const PATH_QUESTION: str = "Verdict JSON path"
+priv const CANDIDATE_QUESTION: str = "Review candidate"
+priv const REPORT_LEVEL: str = "report:"
+priv const CHANGES_AT_ROOT: str = "{\"version\":1,\"root\":\"/\",\"questions\":{\"changes\":[{\"id\":\"a\",\"type\":\"choice\",\"instructions\":\"x\",\"criteria\":{\"a\":\"b\",\"c\":\"d\"}}]}}"
+
+/// The verdicts of `submitted`, for the review of `sample_review("varied", ..)` at each place.
+priv fn submission_of(verdicts: [(u64, str, str)]) -> str {
+    let report = sample_review("varied", "/")
+    let items: Vec<str> = []
+    for v in verdicts {
+        items.push("{\"reviewId\":\"${report.results[v.0].review_id}\",\"verdict\":\"${v.1}\",\"rationale\":\"${if v.1.is_empty() { "" } else { "Read it" }}\",\"evidence\":[${v.2}]}")
+    }
+    "{\"version\":2,\"snapshotId\":\"<snapshot>\",\"verdicts\":[${joined(items, ",")}]}"
+}
+
+/// `text` with a name for each id that follows from where the project is.
+priv fn with_named_reviews(text: str) -> str {
+    let out = text.clone()
+    let names: u64 = 0
+    for mark in ["/reviews/", "\"snapshotId\": \"", "\"snapshotId\":\"", "\"reportHash\":\""] {
+        for piece in text.split(mark)[1..] {
+            if piece.len() < HASH_LENGTH || !is_cache_hash(piece[..HASH_LENGTH]) || !out.contains(piece[..HASH_LENGTH]) { continue }
+            names += 1
+            out = out.replace(piece[..HASH_LENGTH], "<id $names>")
+        }
+    }
+    out
+}
+
+@timeout(ms: 600000)
+test "report-command: at a terminal argus report show and verify offer what TypeScript offers" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps: Vec<ShellStep> = [puts(".argus/config.json", CHANGES_AT_ROOT), visits(["report", "verify"], [[VERDICT_QUESTION, clikit.ESCAPE]]), saves("varied", [])]
+        steps.append_cloned([visits(["report", "show"], [chooses(CANDIDATE_QUESTION, 2)]), visits(["report", "show"], [[CANDIDATE_QUESTION, clikit.ESCAPE]]), visits(["report", "show", "--json"], [])])
+        for name in ["settled", "calm"] { steps.append_cloned([saves(name, []), visits(["report", "show"], [])]) }
+        steps.append_cloned([visits(["report", "show", "--snapshot", "x"], []), saves("varied", [.Candidates, .AllCandidates, .AllChecks])])
+        let reviews = ".argus/reviews"
+        steps.append_cloned([puts("$reviews/<snapshot>.all-verdicts.json", submission_of([(0, "confirmed", ""), (1, "", ""), (2, "uncertain", "")])), puts("$reviews/old.verdicts.json", "{"), puts("$reviews/other.verdicts.json", "{\"version\":2}"), puts("$reviews/notes.json", "{}"), makes_dir("$reviews/dir.verdicts.json")])
+        steps.append_cloned([dates("$reviews/<snapshot>.verdicts.json", "2026-01-02T03:04:05.678Z"), dates("$reviews/<snapshot>.all-verdicts.json", "2026-07-08T21:10:11.999Z"), dates("$reviews/<snapshot>.report-verdicts.json", "2025-12-31T23:59:59.000Z"), dates("$reviews/old.verdicts.json", "2026-01-02T03:04:05.678Z"), dates("$reviews/other.verdicts.json", "1999-11-30T04:59:59.000Z")])
+        steps.append_cloned([
+            visits(["report", "verify"], [[VERDICT_QUESTION, clikit.ENTER], [BASE_QUESTION, clikit.ESCAPE]]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, 2)]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, clikit.ENTER], ["~ Enter a file path", " missing.json ", clikit.ENTER]]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, "  ", clikit.ENTER], ["~ Enter a file path", clikit.ESCAPE]]),
+            visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, clikit.ESCAPE]]),
+            puts("mine.json", "{}"), visits(["report", "verify"], [chooses(VERDICT_QUESTION, -1), [PATH_QUESTION, " mine.json ", clikit.ENTER], [BASE_QUESTION, clikit.ESCAPE]]),
+            visits(["report", "verify", "--json"], []),
+        ])
+        assert_course("command-report-pickers", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "report-command: the menu of argus -i works on a saved review and keeps its place as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            puts_portable_config(), saves("varied", [.Candidates]), dates(".argus/reviews/<snapshot>.verdicts.json", "2026-01-02T03:04:05.678Z"),
+            visits(["-i"], [
+                chooses(FIRST_LEVEL, 1), chooses(REPORT_LEVEL, 2), [CANDIDATE_QUESTION, clikit.ESCAPE], chooses(REPORT_LEVEL, 0), chooses(CANDIDATE_QUESTION, 1),
+                chooses(REPORT_LEVEL, 1), chooses(REPORT_LEVEL, 1), [VERDICT_QUESTION, clikit.ESCAPE], chooses(REPORT_LEVEL, -3), [REPORT_LEVEL, clikit.ESCAPE], [FIRST_LEVEL, clikit.ESCAPE],
+            ]),
+            saves("calm", []), visits(["-i"], [chooses(FIRST_LEVEL, 1), chooses(REPORT_LEVEL, 2), chooses(REPORT_LEVEL, 1), [REPORT_LEVEL, clikit.ESCAPE], [FIRST_LEVEL, clikit.ESCAPE]]),
+            puts(".argus/config.json", CHANGES_AT_ROOT), visits(["-i"], [chooses(FIRST_LEVEL, 1), chooses(REPORT_LEVEL, 0), [BASE_QUESTION, clikit.ESCAPE], [REPORT_LEVEL, clikit.ESCAPE], [FIRST_LEVEL, clikit.ESCAPE]]),
+        ]
+        assert_course("command-report-menu", steps, false)?
+    }
+}
+
+@timeout(ms: 600000)
+test "report-command: argus report verify takes the cache lock before it plans, and gives it back, as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let verify = "report verify verdicts.json --config all.json"
+        let steps = review_project()
+        steps.append_cloned(runs_both([verify.clone()]))
+        steps.push(shows("cache"))
+        for owner in ["{\"pid\":<pid>,\"host\":\"<host>\",\"started\":\"x\",\"token\":\"t\"}", "not a lock", "{\"pid\":2147483646,\"host\":\"another host\"}", "{\"pid\":2147483646,\"host\":\"<host>\",\"started\":\"x\",\"token\":\"t\"}"] {
+            for more in ["", " --json", " --base HEAD"] {
+                if more == " --base HEAD" && owner.contains("2147483646,\"host\":\"<host>\"") { continue }
+                steps.append_cloned([puts("cache/run.lock", owner), runs_line("$verify$more")])
+            }
+            steps.push(removes("cache"))
+        }
+        steps.append_cloned([runs_line("report create --config all.json"), shows("cache"), shows("reviews")])
+        assert_course("command-report-lock", steps, false)?
+    }
+}
+
+/// Imports `submission` with the command `verify`, while the project has the sample plan `name`.
+priv fn imports(verify: [str], submission: str, name: str) -> Vec<ShellStep> {
+    [puts("verdicts.json", submission), replans(verify, name), shows(".argus/verifications")]
+}
+
+@timeout(ms: 600000)
+test "report-command: around the same plan argus report create and verify save and say what TypeScript does" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let config = ["--config", "<dir>/.argus/config.json"]
+        let create: Vec<str> = with_more(["report", "create"], config)
+        let verify: Vec<str> = with_more(["report", "verify", "<dir>/verdicts.json"], config)
+        let steps: Vec<ShellStep> = [puts_planned_config(), puts("project/src/a.ts", "export const a = 1;\n"), puts("project/src/b.ts", "export const b = 2;\n"), puts("project/data.bin", "\u{0}")]
+        steps.append_cloned([replans(create, "varied"), shows(".argus/reviews"), replans(with_more(create, ["--json"]), "varied"), replans(with_more(create, ["--include-verified", "--base", "HEAD~1"]), "varied"), shows(".argus/reviews/<snapshot>.all-verdicts.json")])
+        steps.append_cloned(imports(verify, submission_of([(0, "confirmed", "\"src/a.ts\""), (3, "uncertain", ""), (5, "uncertain", ""), (4, "false_positive", "\"src/a.ts\",\"src/b.ts\""), (6, "", "")]), "varied"))
+        steps.append_cloned([replans(with_more(verify, ["--json"]), "varied"), runs_line("report list --include-verified"), removes(".argus/reviews/latest.json"), replans(create, "varied"), runs_line("report list"), runs_line("report list --include-verified --json")])
+        for refused_one in [submission_of([(0, "confirmed", "\"src/c.ts\"")]), submission_of([(0, "confirmed", "\"data.bin\"")]), submission_of([(0, "wrong", "")]), submission_of([(0, "confirmed", ""), (0, "confirmed", "")]), "{\"version\":2,\"snapshotId\":\"$HASH_A\",\"verdicts\":[]}", "{\"version\":2,\"snapshotId\":\"<snapshot>\",\"verdicts\":[{\"reviewId\":\"$HASH_B\",\"verdict\":\"\",\"rationale\":\"\",\"evidence\":[]}]}", "{\"version\":3}", "[]"] {
+            steps.append_cloned([puts("verdicts.json", refused_one), replans(verify, "varied")])
+        }
+        steps.append_cloned(imports(verify, submission_of([(0, "deferred", ""), (1, "confirmed", "")]), "changed"))
+        steps.append_cloned([puts("verdicts.json", submission_of([(1, "confirmed", "\"src/b.ts\"")])), puts("project/src/b.ts", "export const b = 3;\n"), replans(verify, "varied"), replans(with_more(verify, ["--json"]), "varied"), removes("project/src/a.ts")])
+        steps.append_cloned(imports(verify, submission_of([(1, "confirmed", "")]), "varied"))
+        steps.append_cloned([removes(".argus/reviews"), replans(create, "calm"), shows(".argus/reviews"), replans(create, "settled"), replans(create, "long")])
+        assert_course_as("command-report-planned", steps, false) { text => with_named_reviews(text) }?
+    }
+}
+
+test "report-command: a state directory that cannot be written is named with the reason, and nothing is left behind" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-unwritable")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let reviews = ".argus/reviews"
+        let state_hint = "Check permissions and free space in the state directory\ncaused by: <system>"
+        let template = "$reviews/${sample_id("calm")}.report-verdicts.json"
+        let page = "report export --html page.html"
+        let told = "Cannot create verdict template: <dir>/$template\n$state_hint"
+        let shown = blood_course(root, [puts_portable_config(), saves("calm", []), sets_mode(reviews, "500"), runs_line(page), sets_mode(reviews, "700"), shows(template), shows("page.html")], false)?
+        assert_same("page", "$$ argus ${query_texts(page.split(" "))}\nexit 1\nerr:\n$told\n# $template\nnothing\n# page.html\nnothing", shown)
+
+        let verify = "report verify verdicts.json --config all.json"
+        let steps = review_project()
+        steps.push(puts("cache", "a file"))
+        let _ = blood_course(root, steps, false)?
+        let locked = blood_course(root, [runs_line(verify), shows("cache")], false)?
+        assert_same("lock", "$$ argus ${query_texts(verify.split(" "))}\nexit 1\nerr:\nCannot create Argus cache lock: <dir>/cache/run.lock\nCheck permissions and free space in the cache directory\ncaused by: <system>\ncaused by: Cannot read Argus cache lock: <dir>/cache/run.lock\n# cache\na file", locked)
+    }
+}
+
+test "report-command: a lock that cannot be given back is the failure after a result, and a cause after a failure" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-release")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: std.sys.Fs.resolve(t.path())? }
+        provide { std.sys.Stdio.Capture } {
+            let done = clikit.Outcome { doc: count_json(3), text: "Saved" }
+            let free = try given_back(lock_cache(mut store)?, move .Ok(done.clone()), false)
+            assert free is .Ok(kept) && kept.text == "Saved"
+            assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+
+            let lock = lock_cache(mut store)?
+            std.sys.Fs.remove(lock.path)?
+            std.sys.Fs.make_dir_all(lock.path)?
+            for json in [false, true] {
+                let late = try given_back(lock, move .Ok(done.clone()), json)
+                assert late is .Err(e) && e.reported && e.message == "Cannot read Argus cache lock: ${lock.path}"
+            }
+            assert std.sys.Stdio.Capture.stdout_text()? == "Saved\n3\n"
+            let refused = try given_back(lock, move .Err(fault("No plan", "")), true)
+            assert refused is .Err(e) && !e.reported && e.message == "No plan" && e.causes == ["Cannot read Argus cache lock: ${lock.path}"]
+            assert std.sys.Stdio.Capture.stdout_text()? == "Saved\n3\n"
+        }
+    }
+}

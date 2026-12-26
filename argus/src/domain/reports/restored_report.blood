@@ -1,0 +1,135 @@
+namespace argus
+
+/// The report of a snapshot as it was read, before its hash is checked: the evidence is back in the
+/// contexts, `restoreEvidence` and `restoreContextReviews` in reports/SharedEvidence.ts. `members`
+/// are the others, `null` where these two were. `hashed` counts the fingerprints that this took.
+priv struct RestoredReport {
+    members: Vec<(str, std.json.Value)>
+    contexts: Vec<(str, std.json.Value)>
+    results: Vec<std.json.Value>
+    hashed: u64 = 0
+}
+
+/// The evidence of a snapshot, of which a fragment is checked when it is first used.
+priv struct SavedEvidence {
+    ids: Map<str, u64>
+    values: Vec<std.json.Value>
+    checked: Vec<Option<(str, str)>>
+    hashed: u64 = 0
+}
+
+priv fn restore_report(move report: Option<std.json.Value>, move evidence: Option<std.json.Value>) -> RestoredReport fails { Invalid } {
+    let members = moved_record(move report, "snapshot report")?
+    let hashed: u64 = 0
+    let contexts: Vec<(str, std.json.Value)> = match move evidence {
+        .Some(fragments) => {
+            let saved = saved_evidence(moved_record(.Some(move fragments), "snapshot evidence")?)
+            let restored: Vec<(str, std.json.Value)> = []
+            for entry in moved_record(taken(mut members, "contexts"), "snapshot contexts")? {
+                restored.push((entry.0.clone(), restored_context(mut saved, entry.1.clone())?))
+            }
+            hashed = saved.hashed
+            restored
+        },
+        .None => moved_record(taken(mut members, "contexts"), "snapshot contexts")?,
+    }
+    let places: Map<str, u64> = Map.new()
+    for i in 0..contexts.len() { places.insert(contexts[i].0.clone(), i) }
+    let results: Vec<std.json.Value> = []
+    for item in moved_items(taken(mut members, "results"), "Invalid snapshot results")? {
+        results.push(restored_result(places, contexts, item)?)
+    }
+    RestoredReport { members, contexts, results, hashed }
+}
+
+priv fn saved_evidence(move members: Vec<(str, std.json.Value)>) -> SavedEvidence {
+    let saved = SavedEvidence { ids: Map.new(), values: [], checked: [] }
+    for i in 0..members.len() {
+        saved.ids.insert(members[i].0.clone(), i)
+        saved.values.push(std.mem.replace(mut members[i].1, .Null))
+        saved.checked.push(.None)
+    }
+    saved
+}
+
+/// The source that the evidence `id` gives for `path`.
+priv fn evidence_source(mut saved: SavedEvidence, id: Option<std.json.Value>, path: Option<std.json.Value>) -> str fails { Invalid } {
+    let key = text_value(id)?
+    let .Some(at) = saved.ids.lookup(key) else { fail invalid("Missing snapshot evidence: $key") }
+    if saved.checked[at].is_none() {
+        let members = record_of(.Some(std.mem.replace(mut saved.values[at], .Null)), "snapshot evidence")?
+        let own_path = text_value(member(members, "path"))?
+        let .Some(.Str(source)) = member(members, "source") else { fail invalid("Invalid snapshot evidence: $key") }
+        saved.hashed += 1
+        if fingerprint(pairs_json([("path", own_path.clone()), ("source", source.clone())])) != key { fail invalid("Invalid snapshot evidence: $key") }
+        saved.checked[at] = .Some((own_path, source.clone()))
+    }
+    let .Some(found) = saved.checked[at] else { fail invalid("Invalid snapshot evidence: $key") }
+    if path is .Some(.Str(wanted)) && wanted == found.0 { return found.1.clone() }
+    fail invalid("Invalid snapshot evidence: $key")
+}
+
+/// The context `v` of a snapshot with its sources in the place of their ids.
+priv fn restored_context(mut saved: SavedEvidence, move v: std.json.Value) -> std.json.Value fails { Invalid } {
+    let members = moved_record(.Some(move v), "context")?
+    let related = moved_items(taken(mut members, "related"), "Invalid related context")?
+    let out: Vec<(str, std.json.Value)> = []
+    let source = evidence_source(mut saved, member(members, "sourceId"), member(members, "path"))?
+    for m in members {
+        if m.0 != "sourceId" && m.0 != "related" && m.0 != "source" { out.push(m.clone()) }
+    }
+    out.push(("source", clikit.str_json(source)))
+    let sources: Vec<std.json.Value> = []
+    for item in related {
+        let entry: Vec<(str, std.json.Value)> = []
+        let given = moved_record(.Some(item.clone()), "related context")?
+        let text = evidence_source(mut saved, member(given, "evidenceId"), member(given, "path"))?
+        for m in given {
+            if m.0 != "evidenceId" && m.0 != "source" { entry.push(m.clone()) }
+        }
+        entry.push(("source", clikit.str_json(text)))
+        sources.push(moved_object(entry))
+    }
+    out.push(("related", moved_list(sources)))
+    moved_object(out)
+}
+
+/// The result `v` of a snapshot with what its context leaves unresolved, and the notes of its context.
+priv fn restored_result(places: Map<str, u64>, contexts: [(str, std.json.Value)], v: std.json.Value) -> std.json.Value fails { Invalid } {
+    let members = record_of(.Some(v.clone()), "snapshot result")?
+    let .Some(place) = places.lookup(text_value(member(members, "contextId"))?) else { return v.clone() }
+    let context = context_details(contexts[place].1)?
+    let review: Vec<(str, std.json.Value)> = []
+    for m in record_of(member(members, "contextReview"), "context review")? {
+        if m.0 != "unresolved" && m.0 != "notes" { review.push(m.clone()) }
+    }
+    for key in ["unresolved", "notes"] {
+        let given: std.json.Value = member(context, key) ?? .Null
+        review.push((key.clone(), if given is .Null { moved_list([]) } else { given }))
+    }
+    let out: Vec<(str, std.json.Value)> = []
+    for m in members {
+        if m.0 != "contextReview" { out.push(m.clone()) }
+    }
+    out.push(("contextReview", moved_object(review)))
+    moved_object(out)
+}
+
+/// The members `unresolved` and `notes` of the context `v`, without a copy of its sources.
+priv fn context_details(v: std.json.Value) -> Vec<(str, std.json.Value)> fails { Invalid } {
+    let .Object { keys, values } = v else { fail invalid("context must be an object") }
+    let out: Vec<(str, std.json.Value)> = []
+    for i in 0..keys.len() {
+        if keys[i] == "unresolved" || keys[i] == "notes" { out.push((keys[i].clone(), values[i].clone())) }
+    }
+    out
+}
+
+/// `snapshotReportHash` of a report that was read.
+priv fn restored_report_hash(r: RestoredReport) -> str {
+    let keys: Vec<str> = []
+    for m in r.members { keys.push(m.0.clone()) }
+    let ids: Vec<str> = []
+    for c in r.contexts { ids.push(c.0.clone()) }
+    report_hash(keys, ids, r.results.len(), { i => r.contexts[i].1.clone() }, { i => r.results[i].clone() }, { key => member(r.members, key) ?? .Null })
+}

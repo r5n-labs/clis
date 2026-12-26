@@ -22,7 +22,8 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
   docs/  npm/  scripts/    release notes, npm packages and launcher, build/test/pack scripts
-  fixtures/                files that tests read, such as recorded output (sisyphus and hydra)
+  fixtures/                files that tests read, such as recorded output (sisyphus, hydra and argus)
+  native/                  C that is compiled in, with its origins and checksums (argus)
   src/
     main.blood             <cli>.main: provides the live services and calls exec
     cli/                   argument spec, help, routing (exec and dispatch), suggestions
@@ -43,7 +44,7 @@ The folders named above exist from their first file: atlas's `services/` and `pl
 
 ```blood
 Workspace {
-    members: ["clikit", "atlas", "sisyphus", "hydra"]
+    members: ["clikit", "atlas", "sisyphus", "hydra", "argus"]
     toolchain: "0.0.23"
 }
 ```
@@ -73,6 +74,7 @@ Package {
 - Give a workspace dependency `source: .Path { path: "../<member>" }`. Blood also finds a member by name alone, but the path says where it is.
 - A package whose code wires std's extern services (`std.sys.FsSys`, `std.sys.ProcSys`) needs `ffi: Ffi {}`, library or not; `clikit` does, for `Sys.Live`.
 - A CLI's `Dep` on `clikit` needs `allow_ffi: true`. Without it Blood treats the dependency as a package without FFI and refuses every definition that reaches `Sys.Live`, the `clikit` tests included.
+- C that a CLI calls sits in `native/`, listed under `common: Link { c_sources, include_dirs }` of its `Ffi`, and `symbols` names what an `extern service` may bind. Vendored C keeps upstream's relative layout, has a README with the origin, revision and SHA-256 of every file, and is marked `linguist-generated` in the root `.gitattributes`. Put a Blood service before the `extern service`, because a layer cannot replace foreign calls and tests need to.
 - One of Blood's own packages is `Dep { name: "regex", source: .Blood }`, as in sisyphus.
 - Add a child `package.blood` only at a capability or FFI boundary, never to group files.
 
@@ -80,7 +82,7 @@ Package {
 
 - One namespace per package, named for it: every file under `atlas/src/` starts with `namespace atlas` and every file under `clikit/src/` with `namespace clikit`, whatever folder it is in. Folders organise files; they do not change names.
 - Sibling files of one package and namespace call each other's `priv` free functions by short name, across folders. A `priv` method stays in its file.
-- A child namespace (`namespace atlas.cli`) cannot see the parent's `priv` items, nor the parent its children's, so it forces `pub` on everything shared. Use none, in a CLI or in `clikit`.
+- A child namespace (`namespace atlas.cli`) cannot see the parent's `priv` items, nor the parent its children's, so it forces `pub` on everything shared. Use none, in a CLI or in `clikit`. The one exception is a second program that only tests start, such as argus's `testing/lock_racer.blood`: Blood builds a program from a `pub fn main` alone, and a namespace holds one `main`. Give that file a namespace of its own with nothing but the `main` in it.
 - Across packages only `pub` is visible, always qualified: `clikit.Fault`, `clikit.report_outcome(o, json)`. Blood has no imports or aliases.
 - Mark every item `pub` or `priv`; bare items are public today.
 

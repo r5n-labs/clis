@@ -1,0 +1,135 @@
+namespace argus
+
+/// The ASCII characters before the digits, in the order `localeCompare` puts them.
+priv const MARKS_ORDER: str = "\t\n\u{B}\u{C}\r _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$$"
+
+/// The Latin letters with their accents: each group starts with the plain letter, and holds small
+/// and capital letters in turn, in the order `localeCompare` puts the accents.
+priv const ACCENT_GROUPS: [str; 19] = [
+    "aAáÁàÀăĂâÂåÅäÄãÃąĄāĀ",
+    "cCćĆĉĈčČċĊçÇ",
+    "dDďĎđĐðÐ",
+    "eEéÉèÈĕĔêÊěĚëËėĖęĘēĒ",
+    "gGğĞĝĜġĠģĢ",
+    "hHĥĤħĦ",
+    "iIíÍìÌĭĬîÎïÏĩĨįĮīĪ",
+    "jJĵĴ",
+    "kKķĶ",
+    "lLĺĹľĽļĻłŁŀĿ",
+    "nNńŃňŇñÑņŅ",
+    "oOóÓòÒŏŎôÔöÖőŐõÕøØōŌ",
+    "rRŕŔřŘŗŖ",
+    "sSśŚŝŜšŠşŞ",
+    "tTťŤţŢ",
+    "uUúÚùÙŭŬûÛůŮüÜűŰũŨųŲūŪ",
+    "wWŵŴ",
+    "yYýÝŷŶÿŸ",
+    "zZźŹžŽżŻ",
+]
+/// The letters that count as two: the letter itself, then the two.
+priv const DOUBLE_LETTERS: [str; 5] = ["æae", "ÆAE", "œoe", "ŒOE", "ßss"]
+priv const OTHER_RANK: u32 = 1000
+priv const FIRST_COMBINING: u32 = 0x300
+priv const LAST_COMBINING: u32 = 0x36F
+priv const COMBINING_ACCENT: u32 = 100
+
+/// One letter or mark of a name: `rank` decides first over the whole name, then `accent`, then
+/// `capital`.
+@derive(Copy)
+priv struct NameUnit {
+    rank: u32
+    accent: u32 = 0
+    capital: u32 = 0
+}
+
+/// What a name is sorted by.
+priv struct NameKey {
+    units: Vec<NameUnit>
+}
+
+/// The key that sorts names as `localeCompare` does in English. Characters outside ASCII and the
+/// European Latin letters come last, in the order of their codes.
+priv fn name_key(name: str) -> NameKey {
+    let units: Vec<NameUnit> = []
+    let at: u64 = 0
+    while at < name.len() {
+        let (c, width) = char_at(name, at)
+        at += width
+        if c >= FIRST_COMBINING && c <= LAST_COMBINING && units.len() > 0 {
+            let last = units.len() - 1
+            units[last].accent = units[last].accent * COMBINING_ACCENT + COMBINING_ACCENT + (c - FIRST_COMBINING)
+            continue
+        }
+        push_units(mut units, name[at - width..at].clone(), c)
+    }
+    NameKey { units }
+}
+
+priv fn push_units(mut units: Vec<NameUnit>, letter: str, c: u32) {
+    if c < 128 {
+        ascii_unit(mut units, letter, c)
+        return
+    }
+    for double in DOUBLE_LETTERS {
+        if double.starts_with(letter) {
+            for i in letter.len()..double.len() { ascii_unit(mut units, double[i..i + 1].clone(), double.byte(i).to_u32()) }
+            units[units.len() - 1].accent = 1
+            return
+        }
+    }
+    for group in ACCENT_GROUPS {
+        if place_in(group, letter) is .Some(found) {
+            let place = std.text.char_count(group[..found]).to_u32()
+            units.push(NameUnit { rank: letter_rank(group.byte(0).to_u32()), accent: place / 2, capital: place % 2 })
+            return
+        }
+    }
+    units.push(NameUnit { rank: OTHER_RANK + c })
+}
+
+priv fn place_in(text: str, piece: str) -> Option<u64> {
+    let found = try text.find(piece)
+    found.ok()
+}
+
+priv fn letter_rank(small: u32) -> u32 {
+    MARKS_ORDER.len().to_u32() + 1 + small
+}
+
+/// Appends an ASCII character. `localeCompare` does not see control characters.
+priv fn ascii_unit(mut units: Vec<NameUnit>, letter: str, c: u32) {
+    if place_in(MARKS_ORDER, letter) is .Some(place) {
+        units.push(NameUnit { rank: place.to_u32() })
+        return
+    }
+    let b = letter.byte(0)
+    if std.text.is_ascii_alpha(b) { units.push(NameUnit { rank: letter_rank(c | 32), capital: if c & 32 == 0 { 1 } else { 0 } }) }
+    if std.text.is_ascii_digit(b) { units.push(NameUnit { rank: letter_rank(c) }) }
+}
+
+priv fn compare_keys(a: NameKey, b: NameKey) -> std.Ordering {
+    let shared = std.num.min(a.units.len(), b.units.len())
+    for i in 0..shared {
+        if a.units[i].rank != b.units[i].rank { return a.units[i].rank.cmp(b.units[i].rank) }
+    }
+    if a.units.len() != b.units.len() { return a.units.len().cmp(b.units.len()) }
+    for i in 0..shared {
+        if a.units[i].accent != b.units[i].accent { return a.units[i].accent.cmp(b.units[i].accent) }
+    }
+    for i in 0..shared {
+        if a.units[i].capital != b.units[i].capital { return a.units[i].capital.cmp(b.units[i].capital) }
+    }
+    .Equal
+}
+
+/// The places of `names` in their sorted order, equal names in the order they came.
+priv fn sorted_places(names: [str]) -> Vec<u64> {
+    let keys: Vec<NameKey> = []
+    let places: Vec<u64> = []
+    for i in 0..names.len() {
+        keys.push(name_key(names[i]))
+        places.push(i)
+    }
+    places.sort_by { a, b => compare_keys(keys[a], keys[b]) }
+    places
+}

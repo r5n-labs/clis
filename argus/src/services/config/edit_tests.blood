@@ -1,0 +1,104 @@
+namespace argus
+
+priv const PLAIN_CONFIG: str = r#"{"version":1,"root":"..","questions":{"methods":[]},"maxQuestions":5}"#
+priv const QUESTION_Q: str = r#"{"id":"q","type":"choice","instructions":"Is it clear?","criteria":{"yes":"Clear","no":"Unclear"},"flag":["no"],"minConcernProbability":0.25}"#
+
+/// Makes the edit `step`, an object as the `config-edits` query of the reference takes it, and
+/// returns what `outcome` there says about it.
+priv fn edit_step(mut e: ConfigEditor, step: std.json.Value, dir: str) -> str needs { std.sys.Fs, FileMode } {
+    let run = clikit.str_at(step, "run")
+    let (group, id) = (clikit.str_at(step, "group"), clikit.str_at(step, "id"))
+    let members = js_members(step)
+    let value: std.json.Value = member(members, "value") ?? .Null
+    let source: Option<str> = if member(members, "source") is .Some(.Str(s)) { .Some(s.clone()) } else { .None }
+    let done = try {
+        match run {
+            "addPresets" => if add_presets(mut e, clikit.strings_at(step, "names"))? { "true" } else { "false" },
+            "addQuestion" => { add_question(mut e, group, value, source)?; "null" },
+            "removeQuestion" => { remove_question(mut e, group, id)?; "null" },
+            "set" => { set_setting(mut e, id, value)?; "null" },
+            "editQuestion" => { edit_question(mut e, group, id, value, source)?; "null" },
+            _ => { replace_question(mut e, group, id, value, source)?; "null" },
+        }
+    }
+    match done {
+        .Ok(said) => said.clone(),
+        .Err(f) => failure_line(f, dir),
+    }
+}
+
+test "config: a course of edits answers and writes what the TypeScript editor does" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let project = std.sys.Fs.resolve(t.path())?
+        let steps: Vec<str> = [
+            "{\"run\":\"addQuestion\",\"group\":\"methods\",\"value\":$QUESTION_Q}",
+            "{\"run\":\"addQuestion\",\"group\":\"methods\",\"value\":$QUESTION_Q,\"source\":\"q.json\"}",
+            r#"{"run":"addQuestion","group":"tests","value":{"id":"broken"},"source":"broken.json"}"#,
+            r#"{"run":"addQuestion","group":"tests","value":{"id":"broken"}}"#,
+            r#"{"run":"addQuestion","group":"tests","value":null}"#,
+            r#"{"run":"editQuestion","group":"methods","id":"q","value":{"minConfidence":0.5,"minConcernProbability":null}}"#,
+            r#"{"run":"editQuestion","group":"methods","id":"q","value":{"flag":null},"source":"patch.json"}"#,
+            r#"{"run":"editQuestion","group":"methods","id":"q","value":[],"source":"patch.json"}"#,
+            r#"{"run":"editQuestion","group":"methods","id":"missing","value":{}}"#,
+            r#"{"run":"editQuestion","group":"methods","id":"q","value":{"reviewQueues":{"no":"context"},"criteria":{"no":"No","2":"Two"}}}"#,
+            r#"{"run":"set","id":"maxQuestions","value":7}"#,
+            r#"{"run":"set","id":"maxQuestions","value":"7"}"#,
+            r#"{"run":"set","id":"model","value":"clef"}"#,
+            r#"{"run":"set","id":"root","value":"missing"}"#,
+            r#"{"run":"set","id":"include","value":["src/**","żółć/**"]}"#,
+            r#"{"run":"addPresets","names":["naming"]}"#,
+            r#"{"run":"addPresets","names":["naming"]}"#,
+            r#"{"run":"addPresets","names":["nope"]}"#,
+            r#"{"run":"editQuestion","group":"methods","id":"naming-accuracy","value":{"minConfidence":0.75}}"#,
+            r#"{"run":"addPresets","names":["architecture","naming"]}"#,
+            r#"{"run":"addPresets","names":["all"]}"#,
+            r#"{"run":"replaceQuestion","group":"methods","id":"q","value":{"id":"renamed","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}}"#,
+            r#"{"run":"replaceQuestion","group":"methods","id":"q","value":{"id":"q"}}"#,
+            r#"{"run":"replaceQuestion","group":"methods","id":"renamed","value":{"id":"renamed"},"source":"r.json"}"#,
+            r#"{"run":"replaceQuestion","group":"methods","id":"renamed","value":{"id":"naming-accuracy","type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}}"#,
+            r#"{"run":"removeQuestion","group":"methods","id":"missing"}"#,
+            r#"{"run":"removeQuestion","group":"methods","id":"naming-accuracy"}"#,
+        ]
+        let list = "[${std.text.join(steps, ",")}]"
+        let r = recording("config-edits")?
+        let expected = answer(mut r, "edits", project, "config-edits", [js_string(PLAIN_CONFIG), list])?
+        let path = std.path.join(project, ".argus/config.json")
+        put(path, PLAIN_CONFIG)?
+        let editor = open_editor(.Some(path.clone()))?
+        let lines = ""
+        for text in steps {
+            let step = parse_js(text)?
+            editor.bundled = Bundled {}
+            lines.push("${clikit.str_at(step, "run")} ${edit_step(mut editor, step, project)}\n${std.sys.Fs.read_text(path)?}")
+            assert editor.bundled.parses <= BUNDLED_TEXT_COUNT
+        }
+        assert_same("edits", expected, lines)
+        close_recording(r)?
+    }
+}
+
+test "config: an edit is refused when the file moved on, and goes through a link with the file's own mode" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let project = std.sys.Fs.resolve(t.path())?
+        let real = std.path.join(project, "real.json")
+        write_text(real, PLAIN_CONFIG, 0o664)?
+        let path = std.path.join(project, ".argus/config.json")
+        std.sys.Fs.make_dir_all(std.path.join(project, ".argus"))?
+        std.sys.Fs.symlink(real, path)?
+        let editor = open_editor(.Some(path.clone()))?
+        set_setting(mut editor, "keepRunReports", count_json(3))?
+        assert std.sys.Fs.stat(path)?.kind is .Symlink
+        assert clikit.mode_bits(real)? == 0o664
+        assert std.sys.Fs.read_text(real)?.contains("\"keepRunReports\": 3")
+        put(real, PLAIN_CONFIG)?
+        let moved = refused(try set_setting(mut editor, "maxQuestions", count_json(9)))
+        assert moved.message == "Configuration changed while editing"
+        assert moved.hint == "Run the command again to load the latest configuration"
+        assert std.sys.Fs.read_text(real)? == PLAIN_CONFIG
+        assert names_in(project)? == [".argus", "real.json"]
+    }
+}

@@ -1,0 +1,39 @@
+namespace argus
+
+/// The length in UTF-8 of `v`, already in JavaScript's shape, as `push_pretty` writes it at nesting
+/// `depth`. Nothing is built.
+priv fn pretty_bytes(v: std.json.Value, depth: u64) -> u64 {
+    match v {
+        .Null => 4,
+        .Bool(b) => if b { 4 } else { 5 },
+        .Number(n) => json_number(n.text).len(),
+        .Str(s) => json_bytes(s),
+        .List { items } => {
+            let bytes: u64 = 0
+            for i in 0..items.len() { bytes += pretty_entry_bytes(depth) + pretty_bytes(items[i], depth + 1) }
+            pretty_brackets_bytes(items.len(), depth) + bytes
+        },
+        .Object { keys, values } => {
+            let bytes: u64 = 0
+            for i in 0..keys.len() { bytes += pretty_member_bytes(keys[i], depth) + pretty_bytes(values[i], depth + 1) }
+            pretty_brackets_bytes(keys.len(), depth) + bytes
+        },
+    }
+}
+
+/// What a list or an object of `count` entries at `depth` takes beside its entries: the brackets, the
+/// last line end with its indent, and one comma less than `pretty_entry_bytes` counts.
+priv fn pretty_brackets_bytes(count: u64, depth: u64) -> u64 {
+    if count == 0 { 2 } else { 2 + depth * PRETTY_INDENT.len() }
+}
+
+/// What stands before an entry of a list at `depth`: a line end, the indent, and a comma after the
+/// entry before.
+priv fn pretty_entry_bytes(depth: u64) -> u64 {
+    2 + (depth + 1) * PRETTY_INDENT.len()
+}
+
+/// What stands before the value of the member `key` of an object at `depth`.
+priv fn pretty_member_bytes(key: str, depth: u64) -> u64 {
+    pretty_entry_bytes(depth) + json_bytes(key) + 2
+}

@@ -1,0 +1,127 @@
+namespace argus
+
+/// What a command gets from the shell.
+priv struct Call {
+    command: CommandSpec
+    words: Words
+    json: bool
+    /// Whether it asks for what the command line leaves out.
+    interactive: bool
+}
+
+/// Whether the flag `name` of the call is on.
+priv fn has_flag(call: Call, name: str) -> bool {
+    is_on(call.words, name)
+}
+
+/// The text given for the option `name`, or its default.
+priv fn text_option_of(call: Call, name: str) -> Option<str> {
+    if text_for(call.words, name) is .Some(text) { return .Some(text) }
+    let .Some(option) = option_spelled(call.command.options, name) else { return .None }
+    if option.default.is_empty() { .None } else { .Some(option.default) }
+}
+
+/// The number given for the option `name`, or its default.
+priv fn number_option_of(call: Call, name: str) -> f64 {
+    let .Some(option) = option_spelled(call.command.options, name) else { return 0.0 }
+    number_for(call.words, option) ?? 0.0
+}
+
+/// The operand at `at`.
+priv fn operand(call: Call, at: u64) -> Option<str> {
+    if at < call.words.operands.len() { .Some(call.words.operands[at].clone()) } else { .None }
+}
+
+/// Runs Argus on the command-line words `args` and returns the exit code.
+priv fn exec(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } {
+    let ran = try route(args)
+    match ran {
+        .Ok(code) => code,
+        .Err(f) => report_failure(f, asks_for_json(args)),
+    }
+}
+
+/// Runs the request `words`.
+priv fn route(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+    let opening = open_words(words, global_options(), shared_options())?
+    let json = is_on(opening.flags, "json")
+    let help = is_on(opening.flags, "help")
+    let version = is_on(opening.flags, "version")
+    let menu = is_on(opening.flags, "interactive")
+    let .Some(name) = opening.command else {
+        if menu && !help && !version { return run_menu(json)? }
+        if version && !help { return clikit.write_stdout(if json { pretty_json(version_document()) } else { "$NAME $VERSION\n" }) }
+        return show_root_help(json, false)
+    }
+    if menu || version {
+        let misplaced = if menu { "--interactive" } else { "--version" }
+        fail clikit.usage_error("$misplaced cannot be combined with a command", "Run \"$PROGRAM $misplaced\" on its own.")
+    }
+    if name == HELP_COMMAND {
+        let asked = help_request(opening.rest)?
+        if asked.words.is_empty() { return show_root_help(json, asked.all) }
+        refuse_retired(asked.words)?
+        let (command, _) = find_command(asked.words[0], asked.words[1..].to_vec())?
+        return show_command_help(command, json, asked.all)
+    }
+    refuse_retired(with_more([name.clone()], leading_words(opening.rest)))?
+    let (command, left) = find_command(name, opening.rest)?
+    if help { return show_command_help(command, json, false) }
+    let done = run_command_line(command, left, json)?
+    write_result(done, json)
+}
+
+priv fn refuse_retired(words: [str]) fails { clikit.Fault } {
+    let info = argus_info()
+    if clikit.retired_match(info, words) is .Some(r) { fail clikit.retired_fault(info, r) }
+}
+
+priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys } {
+    let suggestions = suggest_for()
+    clikit.write_stdout(if json { pretty_json(root_document(suggestions)) } else { "${root_help(suggestions, all)}\n" })
+}
+
+priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio } {
+    clikit.write_stdout(if json { pretty_json(command_document(command)) } else { "${command_help(command, all)}\n" })
+}
+
+/// Parses the `words` of `command` and runs it.
+priv fn run_command_line(command: CommandSpec, words: [str], json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+    let hint = "Run \"$PROGRAM ${command.path} --help\" for usage."
+    let options: Vec<OptionSpec> = with_more(command.options, shared_options())
+    let read = parse_words(words, options)?
+    refuse_unknown(read, if command.json { options } else { with_more(command.options, [help_option()]) }, hint)?
+    if json && !command.json { fail clikit.usage_error("$PROGRAM ${command.path} does not support --json", hint) }
+    let takes = command.positionals.len()
+    let variadic = command.positionals.any(|p| p.variadic)
+    if !variadic && read.operands.len() > takes { fail clikit.usage_error("Unexpected argument: ${read.operands[takes]}", hint) }
+    if !command.runs { return clikit.Outcome { doc: .Null, text: command_help(command, false) } }
+    refuse_missing(command, read, hint)?
+    let interactive = command.prompts && read.operands.is_empty() && clikit.can_ask(json)
+    dispatch(Call { command: command.clone(), words: read, json, interactive })?
+}
+
+/// Fails when an argument that `command` needs is absent or empty.
+priv fn refuse_missing(command: CommandSpec, words: Words, hint: str) fails { clikit.Fault } {
+    for i in 0..command.positionals.len() {
+        let p = command.positionals[i].clone()
+        let absent = i >= words.operands.len() || words.operands[i].is_empty()
+        if p.required && absent { fail clikit.usage_error("Missing required argument: <${p.name}>", hint) }
+    }
+}
+
+priv fn dispatch(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+    match call.command.path {
+        "run" => run_review(call)?,
+        "report create" => run_report_create(call)?,
+        "report list" => run_report_list(call)?,
+        "report show" => run_report_show(call)?,
+        "report export" => run_report_export(call)?,
+        "report verify" => run_report_verify(call)?,
+        "init" => run_init(call)?,
+        "config preset" => run_config_preset(call)?,
+        "config question" => run_config_question(call)?,
+        "config set" => run_config_set(call)?,
+        _ => run_config(call)?,
+    }
+}

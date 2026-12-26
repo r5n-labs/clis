@@ -1,0 +1,168 @@
+=== command-config
+$ argus ["config","set","maxQuestions","7","--config","nested/alias/linked.json"]
+exit 0
+out:
+Saved <dir>/nested/alias/linked.json
+
+$ argus ["config","--config","nested/alias/linked.json"]
+exit 0
+out:
+{
+  "version": 1,
+  "root": "../project",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 7,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+# state
+--- config.json 640
+{
+  "version": 1,
+  "root": "../project",
+  "questions": {},
+  "maxQuestions": 7
+}
+
+# nested/alias/linked.json
+-> <dir>/state/config.json
+$ argus ["config","preset","architecture","--config","nested/alias/linked.json"]
+exit 0
+out:
+Saved <dir>/nested/alias/linked.json
+
+# state
+--- config.json 640
+{
+  "version": 1,
+  "root": "../project",
+  "questions": {
+    "methods": [],
+    "classes": [
+      {
+        "id": "architecture-ownership",
+        "type": "choice",
+        "instructions": "Does this class place behaviour with the component responsible for it? Infer ownership from the supplied contracts, collaborators and project rules. Coordinating collaborators and delegating implementation can be legitimate responsibilities. Prefer cohesive responsibilities, composition and explicit contracts; identify concrete misplaced behaviour rather than imposing a particular framework or application architecture. Treat omitted implementations as missing evidence, not as ownership violations.",
+        "criteria": {
+          "cohesive": "Responsibilities belong to this class or it coordinates its collaborators.",
+          "misplaced_behaviour": "Concrete domain behaviour is implemented by a coordinator or unrelated owner.",
+          "insufficient_context": "The ownership contract or collaborating components are missing."
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misplaced_behaviour"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context"
+        }
+      }
+    ],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7
+}
+
+$ argus ["config","set","maxQuestions","7","--config","loose.json"]
+exit 1
+err:
+Cannot read valid JSON from <dir>/loose.json
+caused by: <system>
+$ argus ["config","--config","loose.json","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Cannot read valid JSON from <dir>/loose.json",
+    "exitCode": 1,
+    "causes": [
+      "<system>"
+    ]
+  }
+}
+
+err:
+Cannot read valid JSON from <dir>/loose.json
+caused by: <system>
+$ argus ["config","set","maxQuestions","7","--config","moved/config.json"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/gone
+Use a root relative to the configuration file
+caused by: <system>
+$ argus ["config","set","root","../missing","--config","moved/config.json"]
+exit 1
+err:
+Project root must be an existing directory: <dir>/missing
+Use a root relative to the configuration file
+caused by: <system>
+# moved
+--- config.json 644
+{"version":1,"root":"../gone","questions":{}}
+$ argus ["config","set","root","../project","--config","moved/config.json"]
+exit 0
+out:
+Saved <dir>/moved/config.json
+
+# moved
+--- config.json 644
+{
+  "version": 1,
+  "root": "../project",
+  "questions": {}
+}
+
+$ argus ["config","set","maxQuestions","7","--config","locked/config.json"]
+exit 1
+err:
+Cannot save configuration: <dir>/locked/config.json
+Check file and directory permissions
+caused by: <system>
+$ argus ["config","preset","naming","--config","locked/config.json"]
+exit 1
+err:
+Cannot save configuration: <dir>/locked/config.json
+Check file and directory permissions
+caused by: <system>
+# locked
+--- config.json 644
+{"version":1,"root":"..","questions":{}}

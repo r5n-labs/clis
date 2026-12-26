@@ -1,0 +1,101 @@
+namespace argus
+
+/// A question text that Argus bundles: the current presets, the two broad presets they replaced,
+/// and the version-1 texts that are upgraded.
+@derive(Copy, Eq, Hash)
+priv enum BundledText {
+    Naming
+    Architecture
+    Translations
+    Changes
+    CommentContradictions
+    ContractExplanations
+    TestMeaningfulness
+    TestPromises
+    Comments
+    Tests
+    NamingV1
+    ArchitectureV1
+    TranslationsV1
+    CommentsV1
+}
+
+/// The number of `BundledText`s, the most that one `Bundled` ever parses.
+priv const BUNDLED_TEXT_COUNT: u64 = 14
+
+/// The version-1 texts and the texts that replace them, in the order TypeScript tries them.
+priv const UPGRADES: [(BundledText, BundledText); 4] = [(.NamingV1, .Naming), (.ArchitectureV1, .Architecture), (.TranslationsV1, .Translations), (.CommentsV1, .Comments)]
+
+/// The texts whose review queues a question without its own takes over, in the order TypeScript
+/// tries them.
+priv const QUEUED_TEXTS: [BundledText; 10] = [.Naming, .Architecture, .Translations, .Changes, .CommentContradictions, .ContractExplanations, .TestMeaningfulness, .TestPromises, .Comments, .Tests]
+
+/// The bundled questions that were needed so far. Each text is parsed when it is first asked for,
+/// so one value shared by all the questions of a configuration parses it once; `parses` counts
+/// those parses for the tests.
+priv struct Bundled {
+    known: Map<BundledText, Question> = Map.new()
+    parses: u64 = 0
+}
+
+priv fn bundled_json(text: BundledText) -> str {
+    match text {
+        .Naming => PRESET_NAMING,
+        .Architecture => PRESET_ARCHITECTURE,
+        .Translations => PRESET_TRANSLATIONS,
+        .Changes => PRESET_CHANGES,
+        .CommentContradictions => PRESET_COMMENT_CONTRADICTIONS,
+        .ContractExplanations => PRESET_CONTRACT_EXPLANATIONS,
+        .TestMeaningfulness => PRESET_TEST_MEANINGFULNESS,
+        .TestPromises => PRESET_TEST_PROMISES,
+        .Comments => PRESET_COMMENTS,
+        .Tests => PRESET_TESTS,
+        .NamingV1 => PRESET_NAMING_V1,
+        .ArchitectureV1 => PRESET_ARCHITECTURE_V1,
+        .TranslationsV1 => PRESET_TRANSLATIONS_V1,
+        .CommentsV1 => PRESET_COMMENTS_V1,
+    }
+}
+
+/// The question in the bundled text `text`.
+priv fn bundled_question(mut b: Bundled, text: BundledText) -> Question fails { Invalid } {
+    if b.known.get_cloned(text) is .Some(q) { return q }
+    let v = parse_js(bundled_json(text)) catch { _ => fail invalid("Invalid bundled question") }
+    let q = parse_question(.Some(v))?
+    b.parses += 1
+    b.known.insert(text, q.clone())
+    q
+}
+
+/// `question` with the current bundled text when it is an unmodified version-1 bundled
+/// question, `upgradeBundledQuestion` in presets/upgrades.ts.
+priv fn upgrade_bundled_question(mut b: Bundled, question: Question) -> Question fails { Invalid } {
+    for pair in UPGRADES {
+        let previous = bundled_question(mut b, pair.0)?
+        if question.id != previous.id || question.instructions != previous.instructions || question.context != previous.context { continue }
+        if question.has_comments != previous.has_comments || !same_pairs(question.criteria, previous.criteria) { continue }
+        let current = bundled_question(mut b, pair.1)?
+        let flag: Vec<str> = if question.flag == previous.flag { current.flag.clone() } else { question.flag.clone() }
+        return Question {
+            instructions: current.instructions.clone(),
+            criteria: current.criteria.clone(),
+            has_comments: current.has_comments,
+            flag,
+            ..question.clone()
+        }
+    }
+    question.clone()
+}
+
+/// `question` with the review queues of the bundled question it matches when it names none,
+/// `withReviewQueues` in presets/review-queues.ts.
+priv fn with_review_queues(mut b: Bundled, question: Question) -> Question fails { Invalid } {
+    if question.review_queues.is_some() { return question.clone() }
+    for text in QUEUED_TEXTS {
+        let preset = bundled_question(mut b, text)?
+        if preset.id != question.id || preset.instructions != question.instructions || !same_pairs(preset.criteria, question.criteria) { continue }
+        let queues: Vec<(str, str)> = preset.review_queues ?? []
+        return Question { review_queues: .Some(queues), ..question.clone() }
+    }
+    question.clone()
+}

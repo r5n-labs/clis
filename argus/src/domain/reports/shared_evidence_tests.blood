@@ -1,0 +1,37 @@
+namespace argus
+
+/// `count` contexts that all show the same three related sources.
+priv fn sharing_contexts(count: u64) -> Vec<(str, ReviewContext)> {
+    let related: Vec<RelatedSource> = []
+    for name in ["x", "y", "z"] { related.push(RelatedSource { path: "$name.ts", source: "export const $name = 1;" }) }
+    let out: Vec<(str, ReviewContext)> = []
+    for i in 0..count { out.push(("context $i", ReviewContext { language: "TypeScript", path: "$i.ts", source: "own $i", related: related.clone() })) }
+    out
+}
+
+/// `contexts` as a snapshot holds them with `shared`, and the evidence, before anything is written.
+priv fn shared_report(contexts: [(str, ReviewContext)], shared: SharedEvidence) -> (std.json.Value, std.json.Value) {
+    let compact: Vec<(str, std.json.Value)> = []
+    for i in 0..contexts.len() { compact.push((contexts[i].0.clone(), shared_context_json(contexts, shared, i))) }
+    let fragments: Vec<(str, std.json.Value)> = []
+    for f in shared.fragments { fragments.push((f.id.clone(), fragment_json(contexts, f))) }
+    (moved_object([("contexts", moved_object(compact)), ("results", moved_list([]))]), moved_object(fragments))
+}
+
+test "report: evidence that contexts share is fingerprinted once when it is saved and once when it is read" {
+    for count in [1u64, 3, 40] {
+        let contexts = sharing_contexts(count)
+        let shared = share_evidence(contexts)
+        assert shared.fragments.len() == count + 3 && shared.hashed == count + 3
+        let (report, evidence) = shared_report(contexts, shared)
+        let restored = restore_report(.Some(report), .Some(evidence))?
+        assert restored.hashed == count + 3
+        for i in 0..count { assert compact_json(js_value(restored.contexts[i].1)).len() == compact_json(report_context_json(contexts[i].1)).len() }
+    }
+}
+
+test "report: evidence belongs to its path as well as to its text" {
+    let contexts: Vec<(str, ReviewContext)> = [("a", ReviewContext { language: "Plain", path: "a", source: "same", related: [RelatedSource { path: "b", source: "same" }, RelatedSource { path: "a", source: "same" }, RelatedSource { path: "a", source: "other" }] })]
+    let shared = share_evidence(contexts)
+    assert shared.sources == [0] && shared.related == [[1, 0, 2]]
+}

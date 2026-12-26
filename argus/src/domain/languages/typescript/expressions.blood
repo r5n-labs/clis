@@ -1,0 +1,132 @@
+namespace argus
+
+/// The expressions of a module as they are read, `ExpressionReader` in syntax.ts. A node is read
+/// once, and each name is one expression, apart from the same name where a type stands.
+priv struct TsReader {
+    expressions: Vec<TsExpression>
+    known: Map<SyntaxNode, u64>
+    names: Map<str, u64>
+    types: Map<str, u64>
+}
+
+/// What a node is to its expression: the whole of it, nothing of its own around the inner node, or
+/// a member or a call of that.
+priv enum TsForm {
+    Whole(u64)
+    Around(Option<SyntaxNode>)
+    Member { receiver: SyntaxNode, name: str }
+    Call(Option<SyntaxNode>)
+    New(Option<SyntaxNode>)
+}
+
+priv const TS_UNKNOWN: u64 = 0
+
+priv fn ts_reader() -> TsReader {
+    TsReader { expressions: [.Unknown], known: Map.new(), names: Map.new(), types: Map.new() }
+}
+
+/// The expression of the name `name`.
+priv fn ts_name(mut r: TsReader, name: str) -> u64 {
+    if r.names.lookup(name) is .Some(known) { return known }
+    r.expressions.push(.Name { name: name[0..].clone(), in_type: false })
+    let place = r.expressions.len() - 1
+    r.names.insert(name[0..].clone(), place)
+    place
+}
+
+/// The expression of the name `name` where a type stands.
+priv fn ts_type_name(mut r: TsReader, name: str) -> u64 {
+    if r.types.lookup(name) is .Some(known) { return known }
+    r.expressions.push(.Name { name: name[0..].clone(), in_type: true })
+    let place = r.expressions.len() - 1
+    r.types.insert(name[0..].clone(), place)
+    place
+}
+
+/// The expression that the node stands for, `Unknown` for one that no name can lead to.
+priv fn ts_read(mut r: TsReader, t: SyntaxTree, f: TsFields, node: Option<SyntaxNode>) -> u64 {
+    let outer: Vec<(SyntaxNode, TsForm)> = []
+    let read = loop (at: Option<SyntaxNode> = node) {
+        let .Some(n) = at else { break TS_UNKNOWN }
+        if r.known.lookup(n) is .Some(known) { break known }
+        let form = ts_form(mut r, t, f, n)
+        let inner: Option<SyntaxNode> = match form {
+            .Whole(e) => {
+                r.known.insert(n, e)
+                break e
+            }
+            .Around(inner) => inner,
+            .Member { receiver, .. } => .Some(receiver),
+            .Call(callee) => callee,
+            .New(callee) => callee,
+        }
+        outer.push((n, move form))
+        continue(inner)
+    }
+    while outer.try_pop() is .Some((n, form)) {
+        let made: Option<TsExpression> = match form {
+            .Member { name, .. } => .Some(.Member { receiver: read, name }),
+            .Call(_) => .Some(.Call(read)),
+            .New(_) => .Some(.New(read)),
+            _ => .None,
+        }
+        if made is .Some(e) {
+            r.expressions.push(move e)
+            read = r.expressions.len() - 1
+        }
+        r.known.insert(n, read)
+    }
+    read
+}
+
+/// What `n` is to its expression, `interpret` in syntax.ts.
+priv fn ts_form(mut r: TsReader, t: SyntaxTree, f: TsFields, n: SyntaxNode) -> TsForm {
+    match node_kind(t, n) {
+        "identifier" | "this" | "super" => .Whole(ts_name(mut r, node_text(t, n))),
+        "type_identifier" => .Whole(ts_type_name(mut r, node_text(t, n))),
+        "member_expression" | "nested_type_identifier" => {
+            let .Some(receiver) = ts_child_in_either(t, n, f.object, f.module) else { return .Whole(TS_UNKNOWN) }
+            let .Some(name) = ts_child_in_either(t, n, f.property, f.name) else { return .Whole(TS_UNKNOWN) }
+            .Member { receiver, name: node_text(t, name).to_owned() }
+        }
+        "subscript_expression" => {
+            let .Some(name) = ts_literal(t, child_in_field(t, n, f.index)) else { return .Whole(TS_UNKNOWN) }
+            let .Some(receiver) = child_in_field(t, n, f.object) else { return .Whole(TS_UNKNOWN) }
+            .Member { receiver, name }
+        }
+        "call_expression" => .Call(ts_child_in_either(t, n, f.function, f.constructor)),
+        "new_expression" => .New(ts_child_in_either(t, n, f.function, f.constructor)),
+        "type_annotation" | "parenthesized_expression" | "non_null_expression" | "await_expression" | "parenthesized_type" | "satisfies_expression" => .Around(ts_first_named(t, n)),
+        "as_expression" => .Around(ts_last_named(t, n)),
+        "type_assertion" => {
+            let .Some(arguments) = ts_first_named(t, n) else { return .Whole(TS_UNKNOWN) }
+            .Around(ts_first_named(t, arguments))
+        }
+        "generic_type" => .Around(child_in_field(t, n, f.name)),
+        _ => .Whole(TS_UNKNOWN),
+    }
+}
+
+/// The names that a pattern binds, in order, `patternNames` in syntax.ts.
+priv fn ts_pattern_names(t: SyntaxTree, f: TsFields, pattern: Option<SyntaxNode>) -> Vec<str> {
+    let names: Vec<str> = []
+    let .Some(whole) = pattern else { return names }
+    let waiting: Vec<SyntaxNode> = [whole]
+    while waiting.try_pop() is .Some(n) {
+        let inner: Option<SyntaxNode> = match node_kind(t, n) {
+            "identifier" | "shorthand_property_identifier_pattern" => {
+                names.push(node_text(t, n).to_owned())
+                continue
+            }
+            "pair_pattern" => child_in_field(t, n, f.value),
+            "assignment_pattern" | "object_assignment_pattern" => child_in_field(t, n, f.left),
+            _ => {
+                let children = named_child_nodes(t, n)
+                for i in 0..children.len() { waiting.push(children[children.len() - 1 - i]) }
+                continue
+            }
+        }
+        if inner is .Some(value) { waiting.push(value) }
+    }
+    names
+}

@@ -1,0 +1,44 @@
+=== command-run-questions
+$ argus ["init","--config","naming.json"]
+exit 0
+out:
+Created <dir>/naming.json
+Preview the requests:
+argus run --dry-run --config <dir>/naming.json
+
+$ argus ["init","--config","all.json","--preset","all"]
+exit 0
+out:
+Created <dir>/all.json
+Preview the requests:
+argus run --dry-run --config <dir>/all.json --base HEAD
+
+$ argus ["run","--config","all.json"]
+exit 0
+? Git base revision for change questions
+› HEAD
+= cancelled
+$ argus ["run","--dry-run","--config","all.json"]
+exit 0
+? Git base revision for change questions
+› HEAD
+= cancelled
+$ argus ["run","--dry-run","--config","all.json"]
+exit 0
+? Git base revision for change questions
+› HEAD
+! Enter the revision to compare against
+= cancelled
+$ argus ["run","--dry-run","--config","all.json","--json"]
+exit 2
+Change questions require --base <git-revision>
+Supply a base revision or remove questions.changes from the config
+{
+"error": {
+"_tag": "UsageError",
+"message": "Change questions require --base <git-revision>",
+"hint": "Supply a base revision or remove questions.changes from the config",
+"exitCode": 2,
+"causes": []
+}
+}

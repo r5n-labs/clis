@@ -1,0 +1,2113 @@
+=== command-questions-fields
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+
+$ argus ["config","question","methods","--file","custom.json"]
+exit 0
+out:
+Saved <dir>/.argus/config.json
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "keep",
+          "drop"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "findings",
+          "drop": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Instructions
+? Instructions
+› Check this contract
+= Check this contract again
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "keep",
+          "drop"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "findings",
+          "drop": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Code context
+? Code context
+target
+› class
+references
+file
+= references
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "keep",
+          "drop"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "findings",
+          "drop": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Additional context file patterns
+? Additional context file patterns — select an entry to remove it
+› Add entry
+Done
+= Add entry
+? Entry
+›
+= docs/**
+? Additional context file patterns — select an entry to remove it
+› docs/**
+Add entry
+Done
+= Done
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "keep",
+          "drop"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "findings",
+          "drop": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Target file patterns
+? Target file patterns — select an entry to remove it
+› **
+Add entry
+Done
+= **
+? Target file patterns — select an entry to remove it
+› Add entry
+Done
+= Add entry
+? Entry
+›
+= src/**
+? Target file patterns — select an entry to remove it
+› src/**
+Add entry
+Done
+= src/**
+? Target file patterns — select an entry to remove it
+› Add entry
+Done
+= Add entry
+? Entry
+›
+= lib/**
+? Target file patterns — select an entry to remove it
+› lib/**
+Add entry
+Done
+= Done
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "keep",
+          "drop"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "findings",
+          "drop": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Only targets with comments
+? Only targets with comments
+Yes
+› No
+= Yes
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Only targets with comments
+? Only targets with comments
+› Yes
+No
+= Yes
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "keep",
+          "drop"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "findings",
+          "drop": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Flagged answers
+? Flagged answers
+[x] keep (Retained concern)
+[x] drop (Removed concern)
+[ ] okay
+= drop
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Flagged answers
+? Flagged answers
+[ ] keep (Retained concern)
+[x] drop (Removed concern)
+[ ] okay
+= none
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Flagged answers
+? Flagged answers
+[ ] keep (Retained concern)
+[ ] drop
+[ ] okay
+= okay
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "findings",
+          "drop": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Review queue for each answer
+? Review queue for keep
+› findings
+context
+documentation
+= context
+? Review queue for drop
+findings
+› context
+documentation
+= context
+? Review queue for okay
+› findings
+context
+documentation
+= documentation
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "context",
+          "drop": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Combined concern probability threshold
+? Select ambiguous candidates using combined concern probability?
+Yes
+› No
+= No
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Combined concern probability threshold
+? Select ambiguous candidates using combined concern probability?
+Yes
+› No
+= Yes
+? Combined concern probability (0–1)
+› 0.5
+= 0.5
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0,
+        "minConcernProbability": 0.5,
+        "reviewQueues": {
+          "keep": "context",
+          "drop": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Combined concern probability threshold
+? Select ambiguous candidates using combined concern probability?
+› Yes
+No
+= Yes
+? Combined concern probability (0–1)
+› 0.5
+! Expected a probability between 0 and 1
+! Expected a probability between 0 and 1
+= .25
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0,
+        "minConcernProbability": 0.25,
+        "reviewQueues": {
+          "keep": "context",
+          "drop": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Combined concern probability threshold
+? Select ambiguous candidates using combined concern probability?
+› Yes
+No
+= No
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "keep": "context",
+          "drop": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Minimum reporting confidence
+? Minimum reporting confidence (0–1)
+› 0
+= 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Minimum reporting confidence
+? Minimum reporting confidence (0–1)
+› 0
+= 0.8
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0.8,
+        "reviewQueues": {
+          "keep": "context",
+          "drop": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Answer choices
+? Answer choices
+› keep (Retained concern)
+drop
+okay
+Add choice
+Done
+= drop
+? drop
+› Edit description
+Remove choice
+Back
+= Edit description
+? Description
+› Removed concern
+= Removed concern!
+? Answer choices
+› keep (Retained concern)
+drop
+okay
+Add choice
+Done
+= drop
+? drop
+› Edit description
+Remove choice
+Back
+= Back
+? Answer choices
+› keep (Retained concern)
+drop
+okay
+Add choice
+Done
+= Done
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern!",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0.8,
+        "reviewQueues": {
+          "keep": "context",
+          "drop": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Flagged answers
+? Flagged answers
+[ ] keep (Retained concern)
+[ ] drop
+[x] okay (Established)
+= drop, okay
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "drop": "Removed concern!",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay",
+          "drop"
+        ],
+        "minConfidence": 0.8,
+        "reviewQueues": {
+          "keep": "context",
+          "drop": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+
+$ argus ["config","question","methods","custom"]
+exit 0
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Answer choices
+? Answer choices
+› keep (Retained concern)
+drop
+okay
+Add choice
+Done
+= drop
+? drop
+› Edit description
+Remove choice
+Back
+= Remove choice
+? Answer choices
+› keep (Retained concern)
+okay
+Add choice
+Done
+= Done
+? Question: custom
+› Question ID
+Instructions
+Answer choices
+Code context
+Additional context file patterns
+Target file patterns
+Only targets with comments
+Flagged answers
+Review queue for each answer
+Combined concern probability threshold
+Minimum reporting confidence
+Save question
+= Save question
+Saved <dir>/.argus/config.json
+# .argus/config.json
+{
+  "version": 1,
+  "root": "..",
+  "model": "jev-1.13.0",
+  "include": [
+    "**/*.gd",
+    "**/*.tres",
+    "**/*.tscn",
+    "**/*.po",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts"
+  ],
+  "exclude": [
+    "**/.git/**",
+    "**/.godot/**",
+    "**/.argus/**",
+    "**/addons/**",
+    "**/node_modules/**",
+    "**/dist/**"
+  ],
+  "maxQuestions": 32,
+  "maxRequestBytes": 100000,
+  "keepRunReports": 20,
+  "keepRequestPayloads": false,
+  "questions": {
+    "methods": [
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      },
+      {
+        "id": "custom",
+        "type": "choice",
+        "instructions": "Check this contract again",
+        "criteria": {
+          "keep": "Retained concern",
+          "okay": "Established"
+        },
+        "context": "references",
+        "contextFiles": [
+          "docs/**"
+        ],
+        "include": [
+          "lib/**"
+        ],
+        "hasComments": true,
+        "flag": [
+          "okay"
+        ],
+        "minConfidence": 0.8,
+        "reviewQueues": {
+          "keep": "context",
+          "okay": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  }
+}
+

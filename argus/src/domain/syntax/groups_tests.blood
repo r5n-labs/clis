@@ -1,0 +1,75 @@
+namespace argus
+
+priv const GROUPED: str = r#"// żółw 🦊
+export const value = call(first, second.third(), `text 🦊 ${nested(inner)}`); // trailing
+function outer(input: string) {
+  // inside
+  return input ? call(input) : new Thing(() => call(call(input)));
+}
+;;call();
+"#
+
+priv fn sample_groups() -> Vec<(str, Vec<str>)> {
+    [
+        ("comments", ["comment"]),
+        ("calls", ["call_expression", "new_expression"]),
+        ("names", ["identifier", "type_identifier", "property_identifier"]),
+        ("strings", ["template_string"]),
+        ("marks", [";", "empty_statement", "string"]),
+        ("statements", ["program", "expression_statement"]),
+    ]
+}
+
+priv fn groups_json(groups: [(str, Vec<str>)]) -> str {
+    let items: Vec<str> = []
+    for g in groups { items.push("${js_string(g.0)}:${query_texts(g.1)}") }
+    "{${std.text.join(items, ",")}}"
+}
+
+test "syntax: one search gives the nodes of each group inside every node, as TypeScript finds them" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let dir = std.r#test.TempDir.with_prefix("argus-syntax")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let r = recording("syntax-groups")?
+        let sample = ts("groups.ts", GROUPED)
+        let groups = sample_groups()
+        let t = parse_syntax(sample.language, sample.path, sample.text.clone())?
+        let found = find_groups(mut t, groups)
+        let shown: Vec<str> = []
+        for i in 0..tree_len(t) {
+            let n = SyntaxNode { index: i.to_u32() }
+            let parts: Vec<str> = []
+            for g in groups {
+                let places: Vec<str> = []
+                for m in grouped_within(found, t, g.0, n) { places.push("${node_utf16_start(t, m)}-${node_utf16_end(t, m)}") }
+                parts.push("${g.0}=${std.text.join(places, ",")}")
+            }
+            shown.push(std.text.join(parts, " "))
+        }
+        let one = samples_json([sample])
+        assert_same("groups", answer(mut r, "groups", dir.path(), "syntax-groups", [one[1..one.len() - 1].clone(), groups_json(groups)])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+        assert t.searches == 1
+    }
+}
+
+test "syntax: a kind that two groups name belongs to the later one, and errors can be searched for" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let t = sample_tree(ts("a.ts", "let 🦊 y = f(x);"))?
+        let found = find_groups(mut t, [("names", ["identifier"]), ("errors", ["ERROR"]), ("later", ["identifier"]), ("none", [])])
+        assert grouped_nodes(found, "names").len() == 0 && grouped_nodes(found, "none").len() == 0
+        assert grouped_nodes(found, "later").len() == 4
+        assert grouped_nodes(found, "errors").len() == 1 && node_text(t, grouped_nodes(found, "errors")[0]) == "y"
+    }
+}
+
+test "syntax: a thousand declarations are asked about after one search" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = ""
+        for i in 0..1000 { source.push("function f$i(a: string) { return a ? call$i(a) : other(a); }\n") }
+        let t = parse_syntax(.TypeScript, "many.ts", source)?
+        let found = find_groups(mut t, [("calls", ["call_expression"])])
+        for declaration in named_child_nodes(t, tree_root(t)) { assert grouped_within(found, t, "calls", declaration).len() == 2 }
+        assert t.searches == 1
+    }
+}

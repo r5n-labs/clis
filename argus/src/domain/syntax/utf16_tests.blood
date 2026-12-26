@@ -1,0 +1,23 @@
+namespace argus
+
+test "syntax: offsets count UTF-16 code units at every byte of a text of any width" {
+    let mixed = repeated("aż€🦊", 400)
+    for text in ["", "plain ascii", repeated("ascii ", 300), "🦊", mixed.clone()] {
+        let index = utf16_index(text)
+        assert index.before.is_empty() == (utf16_len(text) == text.len())
+        let units: u64 = 0
+        for at in 0..text.len() {
+            assert utf16_offset(index, text, at) == units
+            units += units_of_byte(text.byte(at))
+        }
+        assert utf16_offset(index, text, text.len()) == units && units == utf16_len(text)
+    }
+    assert utf16_len(mixed) == 400 * 5
+}
+
+test "syntax: a text is cut at a number of UTF-16 code units without splitting a character" {
+    let text = "aż€🦊b"
+    for c in [(0u64, "", ""), (1, "a", "b"), (2, "aż", "b"), (3, "aż€", "🦊b"), (4, "aż€", "€🦊b"), (5, "aż€🦊", "ż€🦊b"), (6, text.clone(), text.clone()), (9, text.clone(), text.clone())] {
+        assert utf16_prefix(text, c.0) == c.1 && utf16_suffix(text, c.0) == c.2
+    }
+}

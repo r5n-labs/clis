@@ -1,0 +1,279 @@
+namespace argus
+
+priv const SEPARATOR: u8 = 47
+priv const ESCAPE: u8 = 92
+
+/// One part of a glob pattern.
+priv enum GlobPart {
+    Byte(u8),
+    AnyChar,
+    /// The inside of `[..]`.
+    Class(str),
+    Star,
+    /// `**` as a whole segment, with its separator when `more` follows. With only a `*` after it
+    /// (`named`) it needs a segment to go on with. At the end of a branch the separator stands
+    /// `outside`, after the group.
+    Globstar { more: bool, named: bool, outside: bool },
+    Group(Vec<Vec<GlobPart>>),
+}
+
+/// A glob pattern as `Bun.Glob` reads it, parsed once for many paths: `*` and `?` stay in one
+/// segment, `**` as a whole segment spans any number of them, `[..]` is a class, `{a,b}` offers
+/// alternatives, `\` takes the next character as it is, and each `!` at the start turns the answer
+/// round. A name that starts with a dot is like any other.
+priv struct Glob {
+    negated: bool
+    parts: Vec<GlobPart>
+}
+
+priv fn glob_of(pattern: str) -> Glob {
+    let start: u64 = 0
+    while start < pattern.len() && pattern.byte(start) == '!' { start += 1 }
+    Glob { negated: start % 2 == 1, parts: glob_parts(pattern, start, pattern.len(), true, pattern.len()) }
+}
+
+priv fn globs_of(patterns: [str]) -> Vec<Glob> {
+    let out: Vec<Glob> = []
+    for p in patterns { out.push(glob_of(p)) }
+    out
+}
+
+/// Whether `path` matches `g`, `Bun.Glob.match`. A branch of a group is followed only when `path`
+/// matches everything before it.
+priv fn glob_matches(g: Glob, path: str) -> bool {
+    if first_group(g.parts).is_none() { return parts_match(g.parts, path) != g.negated }
+    let waiting: Vec<Vec<GlobPart>> = [g.parts.clone()]
+    while waiting.len() > 0 {
+        let parts = waiting.pop() ?? []
+        if !parts_match(parts, path) { continue }
+        let .Some(at) = first_group(parts) else { return !g.negated }
+        let .Group(branches) = parts[at] else { break }
+        for branch in branches {
+            let whole: Vec<GlobPart> = parts[..at].to_vec()
+            whole.append_move(branch.clone())
+            let separated = branch.len() > 0 && branch[branch.len() - 1] is .Globstar { outside: true, .. }
+            whole.append_move(parts[if separated { at + 2 } else { at + 1 }..].to_vec())
+            waiting.push(whole)
+        }
+    }
+    g.negated
+}
+
+/// Whether `path` matches one of `globs`, `matches` in project-files.ts.
+priv fn any_glob_matches(globs: [Glob], path: str) -> bool {
+    for g in globs {
+        if glob_matches(g, path) { return true }
+    }
+    false
+}
+
+priv fn first_group(parts: [GlobPart]) -> Option<u64> {
+    for i in 0..parts.len() {
+        if parts[i] is .Group(_) { return .Some(i) }
+    }
+    .None
+}
+
+/// The parts of `pattern[start..end]`, which is the pattern itself or one branch of a group. A group
+/// or class that does not end is text. `fresh` says whether a segment starts at `start`, and after
+/// `end` the pattern goes on at `beyond`.
+priv fn glob_parts(pattern: str, start: u64, end: u64, fresh: bool, beyond: u64) -> Vec<GlobPart> {
+    let out: Vec<GlobPart> = []
+    let at = start
+    while at < end {
+        let b = pattern.byte(at)
+        let opens = if at == start { fresh } else { pattern.byte(at - 1) == SEPARATOR }
+        if b == '[' && class_end(pattern, at) is .Some(after) {
+            out.push(.Class(pattern[at + 1..after - 1].clone()))
+            at = after
+            continue
+        }
+        if b == '{' && group_marks(pattern, at) is .Some(marks) {
+            let branches: Vec<Vec<GlobPart>> = []
+            let after = marks[marks.len() - 1] + 1
+            for i in 1..marks.len() {
+                branches.push(glob_parts(pattern, marks[i - 1] + 1, marks[i], opens, if after < end { after } else { beyond }))
+            }
+            out.push(.Group(branches))
+            at = after
+            continue
+        }
+        if b == '*' {
+            let doubled = at + 1 < end && pattern.byte(at + 1) == '*'
+            let after = if doubled { last_globstar(pattern, at) + 2 } else { at + 1 }
+            let next = if after < end { after } else { beyond }
+            let more = next < pattern.len()
+            if doubled && (opens || after > at + 2 || (at == start && after < end)) && (!more || pattern.byte(next) == SEPARATOR) {
+                let outside = more && after == end
+                out.push(.Globstar { more, named: !outside && pattern[next..] == "/*", outside })
+                at = if more && !outside { after + 1 } else { after }
+                continue
+            }
+            out.push(.Star)
+            at = after
+            continue
+        }
+        if b == ESCAPE && at + 1 < end {
+            out.push(.Byte(escaped(pattern.byte(at + 1))))
+            at += 2
+            continue
+        }
+        out.push(if b == '?' { .AnyChar } else { .Byte(b) })
+        at += 1
+    }
+    out
+}
+
+/// What `\` and `b` stand for.
+priv fn escaped(b: u8) -> u8 {
+    match b {
+        'b' => 8,
+        't' => 9,
+        'n' => 10,
+        'r' => 13,
+        _ => b,
+    }
+}
+
+/// The places of the `{`, the commas and the `}` of the group that starts at `open`, none when it
+/// does not end.
+priv fn group_marks(pattern: str, open: u64) -> Option<Vec<u64>> {
+    let marks: Vec<u64> = [open]
+    let depth: u64 = 1
+    let at = open + 1
+    while at < pattern.len() {
+        let b = pattern.byte(at)
+        if b == '[' && class_end(pattern, at) is .Some(after) {
+            at = after
+            continue
+        }
+        if b == '{' { depth += 1 }
+        if b == '}' { depth -= 1 }
+        if depth == 0 || (b == ',' && depth == 1) { marks.push(at) }
+        if depth == 0 { return .Some(marks) }
+        at += if b == ESCAPE { 2 } else { 1 }
+    }
+    .None
+}
+
+/// The place after the class that starts at `open`, none when it does not end.
+priv fn class_end(pattern: str, open: u64) -> Option<u64> {
+    let first = after_negation(pattern, open + 1)
+    let at = first
+    while at < pattern.len() {
+        let b = pattern.byte(at)
+        if b == ']' && at > first { return .Some(at + 1) }
+        at += if b == ESCAPE { 2 } else { 1 }
+    }
+    .None
+}
+
+priv fn after_negation(pattern: str, at: u64) -> u64 {
+    if at < pattern.len() && (pattern.byte(at) == '!' || pattern.byte(at) == '^') { at + 1 } else { at }
+}
+
+/// The place of the last `**` of the segments `**/**/..` that start at `at`.
+priv fn last_globstar(pattern: str, at: u64) -> u64 {
+    loop (last: u64 = at) {
+        let next = last + 3
+        let follows = next + 2 <= pattern.len() && pattern.byte(last + 2) == SEPARATOR && pattern.byte(next) == '*' && pattern.byte(next + 1) == '*'
+        if follows && (next + 2 == pattern.len() || pattern.byte(next + 2) == SEPARATOR) { continue(next) }
+        break last
+    }
+}
+
+/// Where to go on when a star has to take more: its part, and the place in the path to try next. 0
+/// is no star, since a star has always taken something by then.
+@derive(Copy)
+priv struct GlobRetry {
+    part: u64 = 0
+    path_at: u64 = 0
+}
+
+/// Whether `path` matches `parts`, up to the first group when they hold one.
+priv fn parts_match(parts: [GlobPart], path: str) -> bool {
+    let at: u64 = 0
+    let p: u64 = 0
+    let star = GlobRetry {}
+    let globstar = GlobRetry {}
+    while at < parts.len() || p < path.len() {
+        let ended = p >= path.len()
+        let taken: Option<u64> = if at >= parts.len() { .None } else {
+            match parts[at] {
+                .Globstar { more, named, .. } => {
+                    star = GlobRetry { part: at, path_at: if ended { p + 1 } else { after_segment(path, p, more) } }
+                    if !ended { globstar = star }
+                    if ended && named { .None } else { .Some(p) }
+                },
+                .Star => {
+                    star = GlobRetry { part: at, path_at: next_char(path, p) }
+                    if !ended && path.byte(p) == SEPARATOR { star = globstar }
+                    .Some(p)
+                },
+                .AnyChar => if ended || path.byte(p) == SEPARATOR { .None } else { .Some(next_char(path, p)) },
+                .Class(class) => if ended || !class_holds(class, path, p) { .None } else { .Some(next_char(path, p)) },
+                .Byte(b) => {
+                    if ended || path.byte(p) != b { .None } else {
+                        if b == SEPARATOR { star = globstar }
+                        .Some(p + 1)
+                    }
+                },
+                .Group(_) => return true,
+            }
+        }
+        if taken is .Some(next) {
+            at += 1
+            p = next
+            continue
+        }
+        if star.path_at == 0 || star.path_at > path.len() { return false }
+        at = star.part
+        p = star.path_at
+    }
+    true
+}
+
+/// The place after the segment of `path` that holds `p`, with its separator. A last segment ends at
+/// the end of the path, or one past it when `more` of the pattern has to match.
+priv fn after_segment(path: str, p: u64, more: bool) -> u64 {
+    let end = p
+    while end < path.len() && path.byte(end) != SEPARATOR { end += 1 }
+    if more || end < path.len() { end + 1 } else { end }
+}
+
+/// The place after the character of `text` at `at`, one past the end after the last.
+priv fn next_char(text: str, at: u64) -> u64 {
+    let next = at + 1
+    while next < text.len() && text.byte(next) & 0xC0 == 0x80 { next += 1 }
+    next
+}
+
+/// Whether the class with the inside `class` holds the character of `path` at `p`.
+priv fn class_holds(class: str, path: str, p: u64) -> bool {
+    let c: u32 = std.text.decode_char(path, p).c
+    let start = after_negation(class, 0)
+    let held = false
+    let at = start
+    while at < class.len() {
+        let (low, after_low) = class_char(class, at)
+        at = after_low
+        let high = low
+        if at + 1 < class.len() && class.byte(at) == '-' {
+            let (last, after_high) = class_char(class, at + 1)
+            high = last
+            at = after_high
+        }
+        if c >= low && c <= high { held = true }
+    }
+    held == (start == 0)
+}
+
+/// The character of a class at `at`, an escaped one without its `\`, and the place after it.
+priv fn class_char(class: str, at: u64) -> (u32, u64) {
+    if class.byte(at) == ESCAPE && at + 1 < class.len() {
+        let c: u32 = std.text.decode_char(class, at + 1).c
+        return (if c < 128 { escaped(c.to_u8()).to_u32() } else { c }, next_char(class, at + 1))
+    }
+    let c: u32 = std.text.decode_char(class, at).c
+    (c, next_char(class, at))
+}

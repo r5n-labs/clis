@@ -1,0 +1,3236 @@
+=== cli-options
+$ argus ["--nope"]
+exit 2
+err:
+Unknown option: --nope
+Place command options after the command name
+$ argus ["--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Place command options after the command name
+$ argus ["--hlep"]
+exit 2
+err:
+Unknown option: --hlep
+Did you mean "--help"? Place command options after the command name
+$ argus ["--hlep","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --hlep",
+    "hint": "Did you mean \"--help\"? Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --hlep
+Did you mean "--help"? Place command options after the command name
+$ argus ["--versoin"]
+exit 2
+err:
+Unknown option: --versoin
+Did you mean "--version"? Place command options after the command name
+$ argus ["--versoin","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --versoin",
+    "hint": "Did you mean \"--version\"? Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --versoin
+Did you mean "--version"? Place command options after the command name
+$ argus ["-x"]
+exit 2
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["-x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["-xh"]
+exit 2
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["-xh","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["-hx"]
+exit 2
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["-hx","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -x
+Place command options after the command name
+$ argus ["run","--nope"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus run --help" for usage.
+$ argus ["run","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus run --help" for usage.
+$ argus ["run","--dryrun"]
+exit 2
+err:
+Unknown option: --dryrun
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--dryrun","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --dryrun",
+    "hint": "Did you mean \"--dry-run\"? Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --dryrun
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--dry"]
+exit 2
+err:
+Unknown option: --dry
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--dry","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --dry",
+    "hint": "Did you mean \"--dry-run\"? Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --dry
+Did you mean "--dry-run"? Run "argus run --help" for usage.
+$ argus ["run","--limt","3"]
+exit 2
+err:
+Unknown option: --limt
+Did you mean "--limit"? Run "argus run --help" for usage.
+$ argus ["run","--limt","3","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --limt",
+    "hint": "Did you mean \"--limit\"? Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --limt
+Did you mean "--limit"? Run "argus run --help" for usage.
+$ argus ["run","--lim=3"]
+exit 2
+err:
+Unknown option: --lim
+Did you mean "--limit"? Run "argus run --help" for usage.
+$ argus ["run","--lim=3","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --lim",
+    "hint": "Did you mean \"--limit\"? Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --lim
+Did you mean "--limit"? Run "argus run --help" for usage.
+$ argus ["run","-x"]
+exit 2
+err:
+Unknown option: -x
+Run "argus run --help" for usage.
+$ argus ["run","-x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -x
+Run "argus run --help" for usage.
+$ argus ["run","-xh"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["run","-xh","--json"]
+exit 0
+out:
+{
+  "name": "run",
+  "path": "argus run",
+  "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Path to config.json (otherwise discovered upwards)"
+    },
+    {
+      "name": "base",
+      "flag": "--base",
+      "type": "string",
+      "description": "Git revision to compare with the working tree for change questions"
+    },
+    {
+      "name": "only",
+      "flag": "--only",
+      "type": "string",
+      "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "type": "boolean",
+      "default": false,
+      "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+    },
+    {
+      "name": "limit",
+      "flag": "--limit",
+      "type": "number",
+      "default": 0,
+      "description": "Maximum requests this run (0 means unlimited)"
+    },
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Maximum simultaneous requests (1–32)"
+    },
+    {
+      "name": "retries",
+      "flag": "--retries",
+      "type": "number",
+      "default": 3,
+      "description": "Retries per failed request (0–10)"
+    },
+    {
+      "name": "followUpLimit",
+      "flag": "--follow-up-limit",
+      "type": "number",
+      "default": 10,
+      "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+    }
+  ],
+  "examples": [
+    "argus run --dry-run",
+    "argus run --dry-run --base HEAD --json",
+    "argus run --limit 5",
+    "argus run --only 'src/**' --limit 5 --json"
+  ],
+  "commands": []
+}
+
+$ argus ["run","-n"]
+exit 2
+err:
+Unknown option: -n
+Run "argus run --help" for usage.
+$ argus ["run","-n","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -n",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -n
+Run "argus run --help" for usage.
+$ argus ["run","--größe","1"]
+exit 2
+err:
+Unknown option: --größe
+Run "argus run --help" for usage.
+$ argus ["run","--größe","1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --größe",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --größe
+Run "argus run --help" for usage.
+$ argus ["run","--nope","--dry-run"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus run --help" for usage.
+$ argus ["run","--nope","--dry-run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus run --help" for usage.
+$ argus ["report","--nope"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus report --help" for usage.
+$ argus ["report","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus report --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus report --help" for usage.
+$ argus ["report","list","--pag","2"]
+exit 2
+err:
+Unknown option: --pag
+Did you mean "--page"? Run "argus report list --help" for usage.
+$ argus ["report","list","--pag","2","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --pag",
+    "hint": "Did you mean \"--page\"? Run \"argus report list --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --pag
+Did you mean "--page"? Run "argus report list --help" for usage.
+$ argus ["report","create","--includeverified"]
+exit 2
+err:
+Unknown option: --includeverified
+Did you mean "--include-verified"? Run "argus report create --help" for usage.
+$ argus ["report","create","--includeverified","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --includeverified",
+    "hint": "Did you mean \"--include-verified\"? Run \"argus report create --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --includeverified
+Did you mean "--include-verified"? Run "argus report create --help" for usage.
+$ argus ["config","--file","x"]
+exit 2
+err:
+Unknown option: --file
+Run "argus config --help" for usage.
+$ argus ["config","--file","x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --file",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --file
+Run "argus config --help" for usage.
+$ argus ["config","set","--confg","x","key","value"]
+exit 2
+err:
+Unknown option: --confg
+Did you mean "--config"? Run "argus config set --help" for usage.
+$ argus ["config","set","--confg","x","key","value","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --confg",
+    "hint": "Did you mean \"--config\"? Run \"argus config set --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --confg
+Did you mean "--config"? Run "argus config set --help" for usage.
+$ argus ["config","preset","--jso","naming"]
+exit 2
+err:
+Unknown option: --jso
+Run "argus config preset --help" for usage.
+$ argus ["config","preset","--jso","naming","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --jso",
+    "hint": "Run \"argus config preset --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --jso
+Run "argus config preset --help" for usage.
+$ argus ["init","--presets","all"]
+exit 2
+err:
+Unknown option: --presets
+Did you mean "--preset"? Run "argus init --help" for usage.
+$ argus ["init","--presets","all","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --presets",
+    "hint": "Did you mean \"--preset\"? Run \"argus init --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --presets
+Did you mean "--preset"? Run "argus init --help" for usage.
+$ argus ["help","--nope"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus help [command]" for usage.
+$ argus ["help","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus help [command]" for usage.
+$ argus ["help","run","--nope"]
+exit 2
+err:
+Unknown option: --nope
+Run "argus help [command]" for usage.
+$ argus ["help","run","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --nope",
+    "hint": "Run \"argus help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --nope
+Run "argus help [command]" for usage.
+$ argus ["help","--al"]
+exit 2
+err:
+Unknown option: --al
+Did you mean "--all"? Run "argus help [command]" for usage.
+$ argus ["help","--al","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --al",
+    "hint": "Did you mean \"--all\"? Run \"argus help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --al
+Did you mean "--all"? Run "argus help [command]" for usage.
+$ argus ["---x"]
+exit 2
+err:
+Unknown option: ---x
+Place command options after the command name
+$ argus ["---x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: ---x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: ---x
+Place command options after the command name
+$ argus ["run","---x"]
+exit 2
+err:
+Unknown option: ---x
+Run "argus run --help" for usage.
+$ argus ["run","---x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: ---x",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: ---x
+Run "argus run --help" for usage.
+$ argus ["-no-x"]
+exit 2
+err:
+Unknown option: -no-x
+Place command options after the command name
+$ argus ["-no-x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -no-x",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -no-x
+Place command options after the command name
+$ argus ["run","-no-x"]
+exit 2
+err:
+Unknown option: -no-x
+Run "argus run --help" for usage.
+$ argus ["run","-no-x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -no-x",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -no-x
+Run "argus run --help" for usage.
+$ argus ["-_"]
+exit 2
+err:
+Unknown option: -_
+Place command options after the command name
+$ argus ["-_","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -_",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -_
+Place command options after the command name
+$ argus ["run","-_"]
+exit 2
+err:
+Unknown option: -_
+Run "argus run --help" for usage.
+$ argus ["run","-_","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -_",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -_
+Run "argus run --help" for usage.
+$ argus ["run","-a_b"]
+exit 2
+err:
+Unknown option: -a_b
+Run "argus run --help" for usage.
+$ argus ["run","-a_b","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -a_b",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -a_b
+Run "argus run --help" for usage.
+$ argus ["run","--=x"]
+exit 2
+err:
+Unknown option: --=x
+Run "argus run --help" for usage.
+$ argus ["run","--=x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --=x",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --=x
+Run "argus run --help" for usage.
+$ argus ["run","-=x"]
+exit 2
+err:
+Unknown option: -=
+Run "argus run --help" for usage.
+$ argus ["run","-=x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -=",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -=
+Run "argus run --help" for usage.
+$ argus ["run","--no-"]
+exit 2
+err:
+Unknown option: --no-
+Run "argus run --help" for usage.
+$ argus ["run","--no-","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --no-",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --no-
+Run "argus run --help" for usage.
+$ argus ["run","--x=1=2"]
+exit 2
+err:
+Unknown option: --x
+Run "argus run --help" for usage.
+$ argus ["run","--x=1=2","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --x",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --x
+Run "argus run --help" for usage.
+$ argus ["run","--no-nope"]
+exit 2
+err:
+Unknown option: --no-nope
+Run "argus run --help" for usage.
+$ argus ["run","--no-nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --no-nope",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --no-nope
+Run "argus run --help" for usage.
+$ argus ["run","--no-nope=1"]
+exit 2
+err:
+Unknown option: --no-nope
+Run "argus run --help" for usage.
+$ argus ["run","--no-nope=1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --no-nope",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --no-nope
+Run "argus run --help" for usage.
+$ argus ["-h","-h"]
+exit 2
+err:
+--help can only be provided once
+$ argus ["-h","-h","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--help can only be provided once
+$ argus ["--json","-j"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["--json","-j","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["-hh"]
+exit 2
+err:
+--help can only be provided once
+$ argus ["-hh","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--help can only be provided once
+$ argus ["run","--limit","1","--limit","2"]
+exit 2
+err:
+--limit can only be provided once
+$ argus ["run","--limit","1","--limit","2","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit can only be provided once
+$ argus ["run","--dry-run","--dryRun"]
+exit 2
+err:
+--dry-run can only be provided once
+$ argus ["run","--dry-run","--dryRun","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--dry-run can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--dry-run can only be provided once
+$ argus ["run","--dry-run","--no-dry-run"]
+exit 2
+err:
+--dry-run can only be provided once
+$ argus ["run","--dry-run","--no-dry-run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--dry-run can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--dry-run can only be provided once
+$ argus ["run","--no-help","--help"]
+exit 2
+err:
+--help can only be provided once
+$ argus ["run","--no-help","--help","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--help can only be provided once
+$ argus ["run","--nope","--nope"]
+exit 2
+err:
+--nope can only be provided once
+$ argus ["run","--nope","--nope","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--nope can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--nope can only be provided once
+$ argus ["run","-xx"]
+exit 2
+err:
+-x can only be provided once
+$ argus ["run","-xx","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "-x can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+-x can only be provided once
+$ argus ["run","--config","a","--config=b"]
+exit 2
+err:
+--config can only be provided once
+$ argus ["run","--config","a","--config=b","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config can only be provided once
+$ argus ["run","--config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config="]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config=","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","--dry-run"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--config","--dry-run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--no-config"]
+exit 2
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--no-config","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--config needs a value",
+    "hint": "Use --config=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--config needs a value
+Use --config=<value>
+$ argus ["run","--limit"]
+exit 2
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--limit","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit needs a value",
+    "hint": "Use --limit=<number>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--limit="]
+exit 2
+err:
+Invalid number for --limit: ""
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --limit: \"\"",
+    "hint": "Use --limit=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --limit: ""
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit","-"]
+exit 2
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--limit","-","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit needs a value",
+    "hint": "Use --limit=<number>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--limit","--dry-run"]
+exit 2
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--limit","--dry-run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit needs a value",
+    "hint": "Use --limit=<number>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--no-limit"]
+exit 2
+err:
+Invalid number for --limit: "false"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--no-limit","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --limit: \"false\"",
+    "hint": "Use --limit=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --limit: "false"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--dry-run=maybe"]
+exit 2
+err:
+Invalid value for --dry-run: "maybe"
+Use --dry-run=true or --dry-run=false
+$ argus ["run","--dry-run=maybe","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid value for --dry-run: \"maybe\"",
+    "hint": "Use --dry-run=true or --dry-run=false",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid value for --dry-run: "maybe"
+Use --dry-run=true or --dry-run=false
+$ argus ["run","--dry-run="]
+exit 2
+err:
+Invalid value for --dry-run: ""
+Use --dry-run=true or --dry-run=false
+$ argus ["run","--dry-run=","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid value for --dry-run: \"\"",
+    "hint": "Use --dry-run=true or --dry-run=false",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid value for --dry-run: ""
+Use --dry-run=true or --dry-run=false
+$ argus ["--help=maybe"]
+exit 2
+err:
+Invalid value for --help: "maybe"
+Use --help=true or --help=false
+$ argus ["--help=maybe","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid value for --help: \"maybe\"",
+    "hint": "Use --help=true or --help=false",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid value for --help: "maybe"
+Use --help=true or --help=false
+$ argus ["--version=1"]
+exit 2
+err:
+Invalid value for --version: "1"
+Use --version=true or --version=false
+$ argus ["--version=1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid value for --version: \"1\"",
+    "hint": "Use --version=true or --version=false",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid value for --version: "1"
+Use --version=true or --version=false
+$ argus ["--json=maybe"]
+exit 2
+err:
+Invalid value for --json: "maybe"
+Use --json=true or --json=false
+$ argus ["--json=maybe","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--json can only be provided once
+$ argus ["report","list","--queue"]
+exit 2
+err:
+--queue needs a value
+Use --queue=<value>
+$ argus ["report","list","--queue","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--queue needs a value",
+    "hint": "Use --queue=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--queue needs a value
+Use --queue=<value>
+$ argus ["report","list","--no-queue"]
+exit 2
+err:
+--queue needs a value
+Use --queue=<value>
+$ argus ["report","list","--no-queue","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--queue needs a value",
+    "hint": "Use --queue=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--queue needs a value
+Use --queue=<value>
+$ argus ["report","show","--snapshot=","x"]
+exit 2
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["report","show","--snapshot=","x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--snapshot needs a value",
+    "hint": "Use --snapshot=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--snapshot needs a value
+Use --snapshot=<value>
+$ argus ["init","--root"]
+exit 2
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--root","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--root needs a value",
+    "hint": "Use --root=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--root needs a value
+Use --root=<value>
+$ argus ["init","--preset="]
+exit 2
+err:
+--preset needs a value
+Use --preset=<value>
+$ argus ["init","--preset=","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--preset needs a value",
+    "hint": "Use --preset=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--preset needs a value
+Use --preset=<value>
+$ argus ["config","question","methods","--file"]
+exit 2
+err:
+--file needs a value
+Use --file=<value>
+$ argus ["config","question","methods","--file","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--file needs a value",
+    "hint": "Use --file=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--file needs a value
+Use --file=<value>
+$ argus ["run","--limit","x"]
+exit 2
+err:
+Invalid number for --limit: "x"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit","x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --limit: \"x\"",
+    "hint": "Use --limit=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --limit: "x"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=1x"]
+exit 2
+err:
+Invalid number for --limit: "1x"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=1x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --limit: \"1x\"",
+    "hint": "Use --limit=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --limit: "1x"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=-1"]
+exit 2
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=-1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit","-1"]
+exit 2
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--limit","-1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit needs a value",
+    "hint": "Use --limit=<number>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit needs a value
+Use --limit=<number>
+$ argus ["run","--limit=1.5"]
+exit 2
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=1.5","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=1e400"]
+exit 2
+err:
+Invalid number for --limit: "1e400"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=1e400","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --limit: \"1e400\"",
+    "hint": "Use --limit=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --limit: "1e400"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=NaN"]
+exit 2
+err:
+Invalid number for --limit: "NaN"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=NaN","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --limit: \"NaN\"",
+    "hint": "Use --limit=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --limit: "NaN"
+Use --limit=<number> with a finite numeric value
+$ argus ["run","--limit=9007199254740992"]
+exit 2
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=9007199254740992","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=0x10"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=0x10","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=1e3"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=1e3","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=.5e1"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=.5e1","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=-0"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=-0","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--concurrency=0"]
+exit 2
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency=0","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--concurrency must be an integer between 1 and 32",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency=33"]
+exit 2
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency=33","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--concurrency must be an integer between 1 and 32",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency=1.5"]
+exit 2
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency=1.5","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--concurrency must be an integer between 1 and 32",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--concurrency must be an integer between 1 and 32
+$ argus ["run","--concurrency=32"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--concurrency=32","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--retries=-1"]
+exit 2
+err:
+--retries must be an integer between 0 and 10
+$ argus ["run","--retries=-1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--retries must be an integer between 0 and 10",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--retries must be an integer between 0 and 10
+$ argus ["run","--retries=11"]
+exit 2
+err:
+--retries must be an integer between 0 and 10
+$ argus ["run","--retries=11","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--retries must be an integer between 0 and 10",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--retries must be an integer between 0 and 10
+$ argus ["run","--retries=10"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--retries=10","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--follow-up-limit=-1"]
+exit 2
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["run","--follow-up-limit=-1","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--follow-up-limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["run","--followUpLimit=2.5"]
+exit 2
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["run","--followUpLimit=2.5","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--follow-up-limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["run","--followUpLimit=0"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--followUpLimit=0","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--limit=-1","--retries=11"]
+exit 2
+err:
+--limit must be a non-negative integer
+$ argus ["run","--limit=-1","--retries=11","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--limit must be a non-negative integer
+$ argus ["run","--follow-up-limit=-1","--concurrency=0"]
+exit 2
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["run","--follow-up-limit=-1","--concurrency=0","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--follow-up-limit must be a non-negative integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--follow-up-limit must be a non-negative integer
+$ argus ["report","list","--page=0"]
+exit 2
+err:
+--page must be a positive integer
+$ argus ["report","list","--page=0","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--page must be a positive integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--page must be a positive integer
+$ argus ["report","list","--page=1.5"]
+exit 2
+err:
+--page must be a positive integer
+$ argus ["report","list","--page=1.5","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--page must be a positive integer",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--page must be a positive integer
+$ argus ["report","list","--page=x"]
+exit 2
+err:
+Invalid number for --page: "x"
+Use --page=<number> with a finite numeric value
+$ argus ["report","list","--page=x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid number for --page: \"x\"",
+    "hint": "Use --page=<number> with a finite numeric value",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Invalid number for --page: "x"
+Use --page=<number> with a finite numeric value
+$ argus ["report","list","--page","2"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","list","--page","2","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["-i"]
+exit 2
+err:
+Interactive mode requires a terminal
+Pass a command and its arguments to run non-interactively
+$ argus ["-i","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Interactive mode cannot be combined with --json",
+    "hint": "Pass a command and its arguments instead",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Interactive mode cannot be combined with --json
+Pass a command and its arguments instead
+$ argus ["--interactive"]
+exit 2
+err:
+Interactive mode requires a terminal
+Pass a command and its arguments to run non-interactively
+$ argus ["--interactive","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Interactive mode cannot be combined with --json",
+    "hint": "Pass a command and its arguments instead",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Interactive mode cannot be combined with --json
+Pass a command and its arguments instead
+$ argus ["-ih"]
+exit 0
+out:
+Argus v<version>
+Incremental, syntax-aware code reviews with decision models
+
+Suggested:
+  argus init  No .argus/config.json here or in a parent directory (or pass --config <path> to each command)
+
+Usage:
+  argus [command] [options]
+
+Commands:
+  run     Evaluate the checks missing from the cache, or preview them with --dry-run
+  report  Create review snapshots, read them, export their handoff and import verdicts
+
+More commands:
+  init    Create an Argus project config
+  config  Print the effective configuration, or edit it from a menu in a terminal
+
+Options:
+  -h, --help         Show help
+  -i, --interactive  Open interactive mode
+  -v, --version      Show version
+  -j, --json         Write one JSON document to stdout
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+Run argus <command> --help for command details.
+
+$ argus ["-ih","--json"]
+exit 0
+out:
+{
+  "name": "Argus",
+  "bin": "argus",
+  "version": "<version>",
+  "description": "Incremental, syntax-aware code reviews with decision models",
+  "suggestions": [
+    {
+      "command": "argus init",
+      "reason": "No .argus/config.json here or in a parent directory (or pass --config <path> to each command)"
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "run",
+      "path": "argus run",
+      "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+      "tier": "primary",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Path to config.json (otherwise discovered upwards)"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "Git revision to compare with the working tree for change questions"
+        },
+        {
+          "name": "only",
+          "flag": "--only",
+          "type": "string",
+          "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "type": "boolean",
+          "default": false,
+          "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+        },
+        {
+          "name": "limit",
+          "flag": "--limit",
+          "type": "number",
+          "default": 0,
+          "description": "Maximum requests this run (0 means unlimited)"
+        },
+        {
+          "name": "concurrency",
+          "flag": "--concurrency",
+          "type": "number",
+          "default": 8,
+          "description": "Maximum simultaneous requests (1–32)"
+        },
+        {
+          "name": "retries",
+          "flag": "--retries",
+          "type": "number",
+          "default": 3,
+          "description": "Retries per failed request (0–10)"
+        },
+        {
+          "name": "followUpLimit",
+          "flag": "--follow-up-limit",
+          "type": "number",
+          "default": 10,
+          "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+        }
+      ],
+      "examples": [
+        "argus run --dry-run",
+        "argus run --dry-run --base HEAD --json",
+        "argus run --limit 5",
+        "argus run --only 'src/**' --limit 5 --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "report",
+      "path": "argus report",
+      "description": "Create review snapshots, read them, export their handoff and import verdicts",
+      "tier": "primary",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [],
+      "commands": [
+        {
+          "name": "create",
+          "path": "argus report create",
+          "description": "Create or refresh the review snapshot and candidate verdict template",
+          "tier": "primary",
+          "json": true,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to config.json (otherwise discovered upwards)"
+            },
+            {
+              "name": "base",
+              "flag": "--base",
+              "type": "string",
+              "description": "Git revision to compare with the working tree for change questions"
+            },
+            {
+              "name": "only",
+              "flag": "--only",
+              "type": "string",
+              "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+            },
+            {
+              "name": "includeVerified",
+              "flag": "--include-verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Also put previously settled candidates in the verdict template that report export reads"
+            }
+          ],
+          "examples": [
+            "argus report create",
+            "argus report create --base HEAD --json",
+            "argus report create --include-verified"
+          ],
+          "commands": []
+        },
+        {
+          "name": "list",
+          "path": "argus report list",
+          "description": "List review candidates without source evidence",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to Argus configuration"
+            },
+            {
+              "name": "snapshot",
+              "flag": "--snapshot",
+              "type": "string",
+              "description": "Saved snapshot ID (defaults to latest)"
+            },
+            {
+              "name": "queue",
+              "flag": "--queue",
+              "type": "string",
+              "description": "findings, context or documentation (default: all)"
+            },
+            {
+              "name": "includeVerified",
+              "flag": "--include-verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Include candidates settled when this snapshot was created"
+            },
+            {
+              "name": "page",
+              "flag": "--page",
+              "type": "number",
+              "default": 1,
+              "description": "Page number (50 checks per page)"
+            }
+          ],
+          "examples": [
+            "argus report list --queue findings",
+            "argus report list --page 2 --json"
+          ],
+          "commands": []
+        },
+        {
+          "name": "show",
+          "path": "argus report show",
+          "description": "Show a saved check by review ID, or a saved source fragment by evidence ID",
+          "tier": "primary",
+          "json": true,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "id",
+              "required": false,
+              "variadic": false,
+              "description": "Full review or evidence ID (omit to choose a candidate in a terminal)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to Argus configuration"
+            },
+            {
+              "name": "snapshot",
+              "flag": "--snapshot",
+              "type": "string",
+              "description": "Saved snapshot ID (defaults to latest)"
+            }
+          ],
+          "examples": [
+            "argus report show <review-id> --snapshot <snapshot-id>",
+            "argus report show <evidence-id> --snapshot <snapshot-id> --json"
+          ],
+          "commands": []
+        },
+        {
+          "name": "export",
+          "path": "argus report export",
+          "description": "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "target",
+              "required": false,
+              "variadic": false,
+              "description": "Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to Argus configuration"
+            },
+            {
+              "name": "snapshot",
+              "flag": "--snapshot",
+              "type": "string",
+              "description": "Saved snapshot ID (defaults to latest)"
+            },
+            {
+              "name": "queue",
+              "flag": "--queue",
+              "type": "string",
+              "description": "findings, context or documentation (default: all)"
+            },
+            {
+              "name": "includeVerified",
+              "flag": "--include-verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Include candidates settled when this snapshot was created"
+            },
+            {
+              "name": "html",
+              "flag": "--html",
+              "type": "boolean",
+              "default": false,
+              "description": "Write the standalone HTML viewer of every check instead; the argument is then its output path"
+            }
+          ],
+          "examples": [
+            "argus report export",
+            "argus report export 2 --queue findings --snapshot <snapshot-id>",
+            "argus report export --json",
+            "argus report export --html review.html"
+          ],
+          "commands": []
+        },
+        {
+          "name": "verify",
+          "path": "argus report verify",
+          "description": "Import reviewed verdicts against current source and question fingerprints",
+          "tier": "primary",
+          "json": true,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "file",
+              "required": false,
+              "variadic": false,
+              "description": "Verdict JSON file (omit to choose a saved template in a terminal)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Path to config.json (otherwise discovered upwards)"
+            },
+            {
+              "name": "base",
+              "flag": "--base",
+              "type": "string",
+              "description": "Git revision to compare with the working tree for change questions"
+            }
+          ],
+          "examples": [
+            "argus report verify verdicts.json",
+            "argus report verify verdicts.json --base HEAD --json"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "path": "argus init",
+      "description": "Create an Argus project config",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Where to create config.json"
+        },
+        {
+          "name": "root",
+          "flag": "--root",
+          "type": "string",
+          "description": "Project to review (defaults to current directory)"
+        },
+        {
+          "name": "preset",
+          "flag": "--preset",
+          "type": "string",
+          "default": "naming",
+          "description": "naming or all"
+        }
+      ],
+      "examples": [
+        "argus init",
+        "argus init --root ../game --config ../game-review/config.json --preset all"
+      ],
+      "commands": []
+    },
+    {
+      "name": "config",
+      "path": "argus config",
+      "description": "Print the effective configuration, or edit it from a menu in a terminal",
+      "tier": "advanced",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "config",
+          "flag": "--config",
+          "type": "string",
+          "description": "Configuration file (defaults to discovered .argus/config.json)"
+        }
+      ],
+      "examples": [
+        "argus config",
+        "argus config --json",
+        "argus config set maxQuestions 16"
+      ],
+      "commands": [
+        {
+          "name": "preset",
+          "path": "argus config preset",
+          "description": "Add built-in review presets without overwriting customised questions",
+          "tier": "primary",
+          "json": false,
+          "prompts": true,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "names",
+              "required": false,
+              "variadic": true,
+              "description": "naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all (omit to choose in a terminal)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Configuration file (defaults to discovered .argus/config.json)"
+            }
+          ],
+          "examples": [
+            "argus config preset naming architecture",
+            "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises"
+          ],
+          "commands": []
+        },
+        {
+          "name": "question",
+          "path": "argus config question",
+          "description": "Add a review question, or edit or remove one by ID",
+          "tier": "primary",
+          "json": false,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "group",
+              "required": true,
+              "variadic": false,
+              "description": "Target group, for example methods"
+            },
+            {
+              "name": "id",
+              "required": false,
+              "variadic": false,
+              "description": "Configured question ID (omit to add a question)"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Configuration file (defaults to discovered .argus/config.json)"
+            },
+            {
+              "name": "file",
+              "flag": "--file",
+              "type": "string",
+              "description": "JSON question to add, or a JSON patch of an existing question (minConcernProbability: null disables it)"
+            },
+            {
+              "name": "remove",
+              "flag": "--remove",
+              "type": "boolean",
+              "default": false,
+              "description": "Remove the question; its cached answers are kept"
+            }
+          ],
+          "examples": [
+            "argus config question methods --file question.json",
+            "argus config question methods naming-accuracy --file patch.json",
+            "argus config question methods naming-accuracy --remove"
+          ],
+          "commands": []
+        },
+        {
+          "name": "set",
+          "path": "argus config set",
+          "description": "Save one project setting",
+          "tier": "primary",
+          "json": false,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "key",
+              "required": true,
+              "variadic": false,
+              "description": "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "variadic": false,
+              "description": "New value; include and exclude take a quoted JSON array"
+            }
+          ],
+          "options": [
+            {
+              "name": "config",
+              "flag": "--config",
+              "type": "string",
+              "description": "Configuration file (defaults to discovered .argus/config.json)"
+            }
+          ],
+          "examples": [
+            "argus config set maxQuestions 16",
+            "argus config set include '[\"src/**\"]'"
+          ],
+          "commands": []
+        }
+      ]
+    }
+  ],
+  "retired": [
+    {
+      "path": "argus check",
+      "replacement": "argus run --dry-run"
+    },
+    {
+      "path": "argus verify",
+      "replacement": "argus report verify <verdicts.json>"
+    },
+    {
+      "path": "argus report evidence",
+      "replacement": "argus report show <evidence-id>"
+    },
+    {
+      "path": "argus report batch",
+      "replacement": "argus report export <number>"
+    },
+    {
+      "path": "argus report html",
+      "replacement": "argus report export --html [path]"
+    },
+    {
+      "path": "argus config show",
+      "replacement": "argus config --json"
+    },
+    {
+      "path": "argus config preset add",
+      "replacement": "argus config preset <names...>"
+    },
+    {
+      "path": "argus config preset upgrade",
+      "replacement": "argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises",
+      "hint": "Remove methods/comment-accuracy and tests/test-quality with \"argus config question <group> <id> --remove\", then run \"argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises\"."
+    },
+    {
+      "path": "argus config question add",
+      "replacement": "argus config question <group> --file <question.json>"
+    },
+    {
+      "path": "argus config question edit",
+      "replacement": "argus config question <group> <id> --file <patch.json>"
+    },
+    {
+      "path": "argus config question remove",
+      "replacement": "argus config question <group> <id> --remove"
+    }
+  ]
+}
+
+$ argus ["-iv"]
+exit 0
+out:
+Argus <version>
+
+$ argus ["-iv","--json"]
+exit 0
+out:
+{
+  "name": "Argus",
+  "bin": "argus",
+  "version": "<version>"
+}
+
+$ argus ["-i","run"]
+exit 2
+err:
+--interactive cannot be combined with a command
+Run "argus --interactive" on its own.
+$ argus ["-i","run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interactive cannot be combined with a command",
+    "hint": "Run \"argus --interactive\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--interactive cannot be combined with a command
+Run "argus --interactive" on its own.
+$ argus ["run","-i"]
+exit 2
+err:
+Unknown option: -i
+Run "argus run --help" for usage.
+$ argus ["run","-i","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -i",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -i
+Run "argus run --help" for usage.
+$ argus ["run","--interactive"]
+exit 2
+err:
+Unknown option: --interactive
+Run "argus run --help" for usage.
+$ argus ["run","--interactive","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --interactive",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --interactive
+Run "argus run --help" for usage.
+$ argus ["run","--version"]
+exit 2
+err:
+Unknown option: --version
+Run "argus run --help" for usage.
+$ argus ["run","--version","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --version",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: --version
+Run "argus run --help" for usage.
+$ argus ["-v","run"]
+exit 2
+err:
+--version cannot be combined with a command
+Run "argus --version" on its own.
+$ argus ["-v","run","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"argus --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--version cannot be combined with a command
+Run "argus --version" on its own.
+$ argus ["--version","report","list"]
+exit 2
+err:
+--version cannot be combined with a command
+Run "argus --version" on its own.
+$ argus ["--version","report","list","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"argus --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--version cannot be combined with a command
+Run "argus --version" on its own.
+$ argus ["run","-v","--help"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["run","-v","--help","--json"]
+exit 0
+out:
+{
+  "name": "run",
+  "path": "argus run",
+  "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Path to config.json (otherwise discovered upwards)"
+    },
+    {
+      "name": "base",
+      "flag": "--base",
+      "type": "string",
+      "description": "Git revision to compare with the working tree for change questions"
+    },
+    {
+      "name": "only",
+      "flag": "--only",
+      "type": "string",
+      "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "type": "boolean",
+      "default": false,
+      "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+    },
+    {
+      "name": "limit",
+      "flag": "--limit",
+      "type": "number",
+      "default": 0,
+      "description": "Maximum requests this run (0 means unlimited)"
+    },
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Maximum simultaneous requests (1–32)"
+    },
+    {
+      "name": "retries",
+      "flag": "--retries",
+      "type": "number",
+      "default": 3,
+      "description": "Retries per failed request (0–10)"
+    },
+    {
+      "name": "followUpLimit",
+      "flag": "--follow-up-limit",
+      "type": "number",
+      "default": 10,
+      "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+    }
+  ],
+  "examples": [
+    "argus run --dry-run",
+    "argus run --dry-run --base HEAD --json",
+    "argus run --limit 5",
+    "argus run --only 'src/**' --limit 5 --json"
+  ],
+  "commands": []
+}
+
+$ argus ["-i","--no-interactive"]
+exit 2
+err:
+--interactive can only be provided once
+$ argus ["-i","--no-interactive","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interactive can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+--interactive can only be provided once
+$ argus ["run","--"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["run","--","--json"]
+exit 2
+err:
+Unexpected argument: --json
+Run "argus run --help" for usage.
+$ argus ["--","run"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["--","run","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "No Argus config found",
+    "hint": "Run 'argus init' or pass --config <path>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["--","--help"]
+exit 2
+err:
+Unknown command: --help
+Run "argus --help" for usage.
+$ argus ["--","--help","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: --help",
+    "hint": "Run \"argus --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: --help
+Run "argus --help" for usage.
+$ argus ["--","run","--help"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["--","run","--help","--json"]
+exit 0
+out:
+{
+  "name": "run",
+  "path": "argus run",
+  "description": "Evaluate the checks missing from the cache, or preview them with --dry-run",
+  "tier": "primary",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "string",
+      "description": "Path to config.json (otherwise discovered upwards)"
+    },
+    {
+      "name": "base",
+      "flag": "--base",
+      "type": "string",
+      "description": "Git revision to compare with the working tree for change questions"
+    },
+    {
+      "name": "only",
+      "flag": "--only",
+      "type": "string",
+      "description": "Plan only files matching these project-relative globs, one per line; answers keep their identity"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "type": "boolean",
+      "default": false,
+      "description": "Only plan: list pending checks and the request count, with no model call, credentials or writes"
+    },
+    {
+      "name": "limit",
+      "flag": "--limit",
+      "type": "number",
+      "default": 0,
+      "description": "Maximum requests this run (0 means unlimited)"
+    },
+    {
+      "name": "concurrency",
+      "flag": "--concurrency",
+      "type": "number",
+      "default": 8,
+      "description": "Maximum simultaneous requests (1–32)"
+    },
+    {
+      "name": "retries",
+      "flag": "--retries",
+      "type": "number",
+      "default": 3,
+      "description": "Retries per failed request (0–10)"
+    },
+    {
+      "name": "followUpLimit",
+      "flag": "--follow-up-limit",
+      "type": "number",
+      "default": 10,
+      "description": "Maximum expanded-context requests this run (0 disables them); also counts towards --limit"
+    }
+  ],
+  "examples": [
+    "argus run --dry-run",
+    "argus run --dry-run --base HEAD --json",
+    "argus run --limit 5",
+    "argus run --only 'src/**' --limit 5 --json"
+  ],
+  "commands": []
+}
+
+$ argus ["run","--","extra"]
+exit 2
+err:
+Unexpected argument: extra
+Run "argus run --help" for usage.
+$ argus ["run","--","extra","--json"]
+exit 2
+err:
+Unexpected argument: extra
+Run "argus run --help" for usage.
+$ argus ["run","--","--help"]
+exit 2
+err:
+Unexpected argument: --help
+Run "argus run --help" for usage.
+$ argus ["run","--","--help","--json"]
+exit 2
+err:
+Unexpected argument: --help
+Run "argus run --help" for usage.
+$ argus ["report","show","--","--nope"]
+exit 1
+err:
+No Argus config found
+Run 'argus init' or pass --config <path>
+$ argus ["report","show","--","--nope","--json"]
+exit 2
+err:
+Unexpected argument: --json
+Run "argus report show --help" for usage.
+$ argus ["help","--","run"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+$ argus ["help","--","run","--json"]
+exit 0
+out:
+argus run
+Evaluate the checks missing from the cache, or preview them with --dry-run
+
+Usage:
+  argus run [options]
+
+Options:
+      --config <value>            Path to config.json (otherwise discovered upwards)
+      --base <value>              Git revision to compare with the working tree for change questions
+      --only <value>              Plan only files matching these project-relative globs, one per line; answers keep their identity
+      --dry-run                   Only plan: list pending checks and the request count, with no model call, credentials or writes
+      --limit <number>            Maximum requests this run (0 means unlimited) (default: 0)
+      --concurrency <number>      Maximum simultaneous requests (1–32) (default: 8)
+      --retries <number>          Retries per failed request (0–10) (default: 3)
+      --follow-up-limit <number>  Maximum expanded-context requests this run (0 disables them); also counts towards --limit (default: 10)
+  -j, --json                      Write one JSON document to stdout
+
+Examples:
+  argus run --dry-run
+  argus run --dry-run --base HEAD --json
+  argus run --limit 5
+  argus run --only 'src/**' --limit 5 --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+

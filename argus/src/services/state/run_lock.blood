@@ -1,0 +1,226 @@
+namespace argus
+
+priv const LOCK_FILE: str = "run.lock"
+priv const RECLAIM_SUFFIX: str = ".reclaim"
+priv const MAX_RECLAIM_DEPTH: u64 = 2
+priv const PADDING: str = " "
+priv const MAX_SAFE_PID: f64 = 9007199254740991.0
+priv const REPLACE_FAILED_TAG: str = "CacheLockReplaceFailed"
+priv const LOCKED_HINT: str = "If a previous run was terminated, verify it is no longer running before removing run.lock"
+priv const RECLAIMING_HINT: str = "Another Argus process is replacing a stale run.lock; retry, or remove the run.lock.reclaim files if no Argus process is running"
+priv const LOCK_IO_HINT: str = "Check permissions and free space in the cache directory"
+
+/// The outcome of claiming a lock: held by this owner, kept by a live owner, or blocked by
+/// another process that is replacing it.
+@derive(Copy, Eq)
+priv enum Claim {
+    Held
+    Kept
+    Blocked
+}
+
+/// A held cache lock: the lock file and the owner text this process wrote into it.
+priv struct CacheLock {
+    path: str
+    owner: str
+}
+
+priv fn reclaim_path(lock_path: str) -> str {
+    "$lock_path$RECLAIM_SUFFIX"
+}
+
+/// Whether the process `pid` may still be alive: only `ESRCH` from `kill(pid, 0)` says it is
+/// gone, as `processExists` in EvaluationStore.ts reads it.
+priv fn process_alive(pid: u64) -> bool needs { std.sys.Process } {
+    let probed = try std.sys.Process.kill(pid, 0)
+    match probed {
+        .Ok(_) => true,
+        .Err(e) => e.code != std.os.ESRCH,
+    }
+}
+
+priv fn this_host() -> str needs { std.sys.Env } {
+    std.sys.Env.hostname() ?? ""
+}
+
+/// Whether the owner text `content` names a process of this host that is gone,
+/// `staleContent` in EvaluationStore.ts. Anything that is not such an owner is live.
+priv fn stale_owner(content: str) -> bool needs { std.sys.Env, std.sys.Process } {
+    let doc = parse_js(content) catch { std.json.Bad { .. } => return false }
+    if !(doc is .Object { .. }) { return false }
+    let members = js_members(doc)
+    let .Some(.Str(host)) = member(members, "host") else { return false }
+    let .Some(pid) = number_of(member(members, "pid")) else { return false }
+    if host != this_host() || pid < 1.0 || pid > MAX_SAFE_PID || pid.to_u64().to_f64() != pid { return false }
+    !process_alive(pid.to_u64())
+}
+
+/// Whether the lock file at `path` is stale; a file that cannot be read is not.
+priv fn stale_lock(path: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let text = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { .. } => return false,
+        std.Malformed { .. } => return false,
+    }
+    stale_owner(text)
+}
+
+/// Creates the lock file `path` holding `owner`, refusing one that exists: `false` when it
+/// does, a failure when it cannot be created.
+priv fn create_lock(path: str, owner: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let opened = try std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, clikit.PRIVATE_MODE)
+    let fd = match move opened {
+        .Ok(fd) => fd,
+        .Err(e) => {
+            if e.kind is .Exists { return false }
+            fail io_fault("Cannot create Argus cache lock: $path", LOCK_IO_HINT, e)
+        },
+    }
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(owner))
+    let closed = try std.sys.Fs.close(move fd)
+    if written is .Err(e) { fail unwritten_lock(path, e) }
+    if closed is .Err(e) { fail unwritten_lock(path, e) }
+    true
+}
+
+/// The failure `e` to write the owner into the lock file this process has just created at `path`,
+/// which is removed: without its owner no run could ever tell that it is stale.
+priv fn unwritten_lock(path: str, e: std.sys.IoError) -> clikit.Fault needs { std.sys.Fs } {
+    let failed = io_fault("Cannot create Argus cache lock: $path", LOCK_IO_HINT, e)
+    std.sys.Fs.remove(path) catch { kept => failed.causes.push("It could not be removed: ${clikit.describe_io(kept)}") }
+    failed
+}
+
+/// Whether the lock file at `path` holds `owner`; a missing file holds nobody.
+priv fn holds_lock(path: str, owner: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let text = std.sys.Fs.read_text(path) catch {
+        std.Malformed { .. } => return false,
+        e => {
+            if e.kind is .NotFound { return false }
+            fail io_fault("Cannot read Argus cache lock: $path", LOCK_IO_HINT, e)
+        },
+    }
+    text.trim_end() == owner
+}
+
+/// Removes the lock file at `path` when it still holds `owner`.
+priv fn release_owned(path: str, owner: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if !holds_lock(path, owner)? { return }
+    std.sys.Fs.remove(path) catch {
+        e => if !(e.kind is .NotFound) { fail io_fault("Cannot remove Argus cache lock: $path", LOCK_IO_HINT, e) },
+    }
+}
+
+/// Overwrites the stale owner in the open lock file `fd` with `owner`, padded with spaces to the
+/// old length, `overwriteStale` in EvaluationStore.ts: `false` when the owner is no longer stale.
+priv fn overwrite_stale(fd: std.os.Fd, owner: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    let current = std.bytes.Bytes.new()
+    let size = std.sys.Fs.size(fd)?
+    let _ = std.sys.Fs.read_at(fd, 0, size, mut current)?
+    let text = current.to_str() catch { std.Malformed { .. } => return false }
+    if !stale_owner(text) { return false }
+    let replacement = owner.clone()
+    for _ in owner.len()..current.len() { replacement.push(PADDING) }
+    let _ = std.sys.Fs.write_at(fd, 0, std.bytes.of_str(replacement))?
+    true
+}
+
+/// The failure to replace the stale lock file at `path`, `CacheLockReplaceFailed`.
+priv fn replace_failed(path: str, cause: std.sys.IoError) -> clikit.Fault {
+    clikit.Fault {
+        tag: REPLACE_FAILED_TAG,
+        message: "Cannot replace the stale Argus lock file: $path",
+        hint: "Check its permissions, or remove it once no Argus process is running",
+        causes: [clikit.describe_io(cause)],
+    }
+}
+
+/// Replaces the stale lock at `path` with `owner`, `takeOver` in EvaluationStore.ts.
+priv fn take_over(path: str, owner: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let opened = try std.sys.Fs.open(path, .ReadWrite)
+    let fd = match move opened {
+        .Ok(fd) => fd,
+        .Err(e) => {
+            if e.kind is .NotFound { return create_lock(path, owner)? }
+            fail replace_failed(path, e)
+        },
+    }
+    let replaced = try overwrite_stale(fd, owner)
+    std.sys.Fs.close_quiet(move fd)
+    let did_replace: bool = match replaced {
+        .Ok(done) => done,
+        .Err(e) => fail replace_failed(path, e),
+    }
+    did_replace && (holds_lock(path, owner)? || create_lock(path, owner)?)
+}
+
+/// Whether a run could take the lock at `path`: it is missing, or stale with a replaceable
+/// reclaim file, `isReplaceableLock` in EvaluationStore.ts.
+priv fn replaceable_lock(path: str, depth: u64) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    if !(std.sys.Fs.exists(path) ?? true) { return true }
+    depth < MAX_RECLAIM_DEPTH && stale_lock(path) && replaceable_lock(reclaim_path(path), depth + 1)
+}
+
+/// Claims the lock at `path` for `owner`, replacing a stale one through its reclaim file,
+/// `claim` in EvaluationStore.ts.
+priv fn claim_lock(path: str, owner: str, depth: u64) -> Claim needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault } {
+    if create_lock(path, owner)? { return .Held }
+    if depth >= MAX_RECLAIM_DEPTH || !stale_lock(path) { return .Kept }
+    let guard = reclaim_path(path)
+    if claim_lock(guard, owner, depth + 1)? != .Held { return .Blocked }
+    let outcome = try take_over(path, owner)
+    let released = try release_owned(guard, owner)
+    let taken = match outcome {
+        .Ok(done) => done,
+        .Err(e) => fail e,
+    }
+    if released is .Err(e) { fail e }
+    if !taken { return .Kept }
+    let what = if depth == 0 { "cache lock" } else { "reclaim file" }
+    std.sys.Stdio.eprintln("Removed stale Argus $what left by a terminated process: $path")
+    .Held
+}
+
+/// The owner text of this process: `{ pid, host, started, token }` as compact JSON.
+priv fn lock_owner() -> str needs { std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let token = std.Uuid.v4() catch { _ => fail fault("Cannot name the Argus cache lock owner", "") }
+    let o = std.json.object()
+    o.push("pid", count_json(std.sys.Process.pid().to_u64()))
+    o.push("host", clikit.str_json(this_host()))
+    o.push("started", clikit.str_json(iso_time(std.sys.Clock.wall())))
+    o.push("token", clikit.str_json(token.text()))
+    compact_json(o.finish())
+}
+
+/// Takes the cache lock of `store` and restores its pending journals, `lock` in
+/// EvaluationStore.ts. A lock this process took is released again when restoring fails.
+priv fn lock_cache(mut store: EvaluationStore) -> CacheLock needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    make_state_dirs(store.directory) catch { e => fail io_fault("Cannot create Argus cache lock: ${std.path.join(store.directory, LOCK_FILE)}", LOCK_IO_HINT, e) }
+    let path = std.path.join(store.directory, LOCK_FILE)
+    let lock = CacheLock { path, owner: lock_owner()? }
+    let outcome = try claim_lock(lock.path, lock.owner, 0)
+    let claimed = match outcome {
+        .Ok(c) => c,
+        .Err(e) => fail released_after(lock, e),
+    }
+    if claimed != .Held {
+        let hint = if claimed == .Kept { LOCKED_HINT } else { RECLAIMING_HINT }
+        fail fault("Argus cache is locked: ${lock.path}", hint)
+    }
+    let restored = try restore_pending(mut store)
+    if restored is .Err(e) { fail released_after(lock, e) }
+    lock
+}
+
+/// `failure` once `lock` is released, with the release's own failure added to its causes.
+priv fn released_after(lock: CacheLock, failure: clikit.Fault) -> clikit.Fault needs { std.sys.Fs } {
+    let released = try release_owned(lock.path, lock.owner)
+    let .Err(e) = released else { return failure.clone() }
+    let out = failure.clone()
+    out.causes.push(e.message.clone())
+    out
+}
+
+/// Releases `lock` when this process still holds it.
+priv fn unlock_cache(lock: CacheLock) needs { std.sys.Fs } fails { clikit.Fault } {
+    release_owned(lock.path, lock.owner)?
+}
