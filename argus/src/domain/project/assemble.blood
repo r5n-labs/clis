@@ -1,0 +1,119 @@
+namespace argus
+
+/// The files of a project while they are read, the fields of ProjectAssembler.ts.
+priv struct ProjectParts {
+    files: Vec<SourceFile> = []
+    kinds: Vec<SourceKind> = []
+    executable: Vec<bool> = []
+    included: Vec<bool> = []
+    modules: Vec<Option<u64>> = []
+    sections: Map<str, Vec<ResourceSection>> = Map.new()
+    notes: Vec<str> = []
+    skipped: Vec<SkippedFile> = []
+}
+
+/// The project that `sources` hold as they are now. A file whose syntax is not understood is left out
+/// and named. Its modules are added to `modules`.
+priv fn current_project(sources: [ProjectFile], selection: Selection, mut modules: Vec<TsModule>) -> Project needs { NativeTrees } fails { clikit.Fault } {
+    let parts = ProjectParts {}
+    for f in sources {
+        if !any_glob_matches(selection.wanted, f.path) { continue }
+        match try parse_source(f.path, f.version.source.clone()) {
+            .Ok(parsed) => add_parsed_source(mut parts, mut modules, selection, f.version.executable, move parsed),
+            .Err(e) => {
+                if e.tag != SYNTAX_ERROR_TAG { fail e }
+                parts.skipped.push(SkippedFile { path: f.path.clone(), reason: e.message.clone() })
+            },
+        }
+    }
+    built_project(move parts, modules)?
+}
+
+/// The project that `sources` hold in the base commit, which messages call `label`. A file that is the
+/// same in `current` is taken from there. One that cannot be parsed is text, and a note says so.
+priv fn baseline_project(sources: [ProjectFile], selection: Selection, current: Project, label: str, mut modules: Vec<TsModule>) -> Project needs { NativeTrees } fails { clikit.Fault } {
+    let parts = ProjectParts {}
+    for f in sources {
+        if !any_glob_matches(selection.wanted, f.path) { continue }
+        if file_place(current.files, f.path) is .Some(known) {
+            if current.files.files[known].source == f.version.source {
+                add_known_source(mut parts, selection, current, known, f.version.executable)
+                continue
+            }
+        }
+        let parsed = parse_source(f.path, f.version.source.clone()) catch {
+            e => {
+                parts.notes.push("$label:${f.path} could not be parsed (${e.message}); it is supplied as plain text.")
+                plain_source(f.path, f.version.source.clone())
+            },
+        }
+        add_parsed_source(mut parts, mut modules, selection, f.version.executable, move parsed)
+    }
+    built_project(move parts, modules)?
+}
+
+priv fn add_parsed_source(mut parts: ProjectParts, mut modules: Vec<TsModule>, selection: Selection, executable: bool, move parsed: ParsedSource) {
+    let ParsedSource { kind, file, symbols } = move parsed
+    let module: Option<u64> = match move symbols {
+        .Module(m) => {
+            modules.push(move m)
+            .Some(modules.len() - 1)
+        },
+        .Sections(sections) => {
+            parts.sections.insert(file.path.clone(), move sections)
+            .None
+        },
+        .Bare => .None,
+    }
+    add_source(mut parts, selection, executable, kind, module, move file)
+}
+
+/// Adds the file at the place `known` of `current`, which another version holds too.
+priv fn add_known_source(mut parts: ProjectParts, selection: Selection, current: Project, known: u64, executable: bool) {
+    let file = current.files.files[known].clone()
+    if current.kinds[known] == .Resource { parts.sections.insert(file.path.clone(), current.indexes.resources.sections[known].clone()) }
+    add_source(mut parts, selection, executable, current.kinds[known], current.modules[known], move file)
+}
+
+priv fn add_source(mut parts: ProjectParts, selection: Selection, executable: bool, kind: SourceKind, module: Option<u64>, move file: SourceFile) {
+    parts.included.push(any_glob_matches(selection.include, file.path))
+    parts.kinds.push(kind)
+    parts.executable.push(executable)
+    parts.modules.push(module)
+    parts.files.push(move file)
+}
+
+/// The project of `parts` with its indexes, `build` in ProjectAssembler.ts. Two targets with one id
+/// could not be told apart in the cache, so they are refused.
+priv fn built_project(move parts: ProjectParts, modules: [TsModule]) -> Project fails { clikit.Fault } {
+    let ProjectParts { files, kinds, executable, included, modules: places, sections, notes, skipped } = move parts
+    let ids: Set<str> = Set.new()
+    for file in 0..files.len() {
+        if !included[file] { continue }
+        for target in files[file].targets {
+            if !ids.insert(target.id.clone()) { fail fault("Ambiguous duplicate source target IDs", "") }
+        }
+    }
+    let held: Vec<u64> = []
+    for place in places {
+        if place is .Some(module) { held.push(module) }
+    }
+    let sources = source_files(move files)
+    let resources = resource_index(sources, move sections, { file => is_included(sources, included, file) })
+    Project {
+        indexes: ProjectIndexes { typescript: typescript_project(modules, held, sources), resources },
+        files: sources,
+        kinds,
+        executable,
+        included,
+        modules: places,
+        notes,
+        skipped,
+        tests: Map.new(),
+    }
+}
+
+priv fn is_included(files: SourceFiles, included: [bool], file: SourceFile) -> bool {
+    let .Some(place) = file_place(files, file.path) else { return false }
+    included[place]
+}
