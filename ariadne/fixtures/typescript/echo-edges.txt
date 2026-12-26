@@ -49,6 +49,7 @@
 ["host adb7.lan","host 5db7.lan"] | cited - copies - echoes - | - | "Adb7.lan db7.lanA db7.lan5 5db7.lan" | -
 ["host db7.landb7.lan"] | cited - copies - echoes - | - | "db7.landb7.lan" | -
 ["host gdb7.lan","host fdb7.lan"] | cited - copies - echoes - | - | "gdb7.lan db7.lang fdb7.lan db7.lanf" | -
+["host db7.lan"] | cited - copies - echoes local:0123456789ab:token/host[token/host@2-9,token/host@10-17,token/host@23-30,token/host@32-39] | - | "Ⱥ<local text> <local text>Ⱥ ẞ<local text>İ<local text>" | -
 ["key ab3aaaaaaaaaaaaaaaaa"] | cited - copies - echoes local:0123456789ab:token/key[token/key@0-20] | - | "<local text>" | -
 ["key aab3aaaaaaaaaaaaaaaaa"] | cited - copies - echoes - | - | "aaB3aaaaaaaaaaaaaaaaa" | -
 ["key ab3aaaaaaaaaaaaaaaaaa"] | cited - copies - echoes - | - | "aB3aaaaaaaaaaaaaaaaaa" | -
@@ -58,6 +59,7 @@
 ["key aab3aaaaaaaaaaaaaaaaa","key ab3aaaaaaaaaaaaaaaaaa","key ab3aaaaaaaaaaaaaaaaa5","key 5ab3aaaaaaaaaaaaaaaaa"] | cited - copies - echoes - | - | "AaB3aaaaaaaaaaaaaaaaa aB3aaaaaaaaaaaaaaaaaA aB3aaaaaaaaaaaaaaaaa5 5aB3aaaaaaaaaaaaaaaaa" | -
 ["key ab3aaaaaaaaaaaaaaaaaab3aaaaaaaaaaaaaaaaa"] | cited - copies - echoes - | - | "aB3aaaaaaaaaaaaaaaaaaB3aaaaaaaaaaaaaaaaa" | -
 ["key fab3aaaaaaaaaaaaaaaaa","key ab3aaaaaaaaaaaaaaaaaf","key gab3aaaaaaaaaaaaaaaaa","key ab3aaaaaaaaaaaaaaaaag"] | cited - copies - echoes - | - | "gaB3aaaaaaaaaaaaaaaaa aB3aaaaaaaaaaaaaaaaag faB3aaaaaaaaaaaaaaaaa aB3aaaaaaaaaaaaaaaaaf" | -
+["key ab3aaaaaaaaaaaaaaaaa"] | cited - copies - echoes local:0123456789ab:token/key[token/key@2-22,token/key@23-43,token/key@49-69,token/key@71-91] | - | "Ⱥ<local text> <local text>Ⱥ ẞ<local text>İ<local text>" | -
 [] | cited local:0123456789ab@0-12 copies - echoes - | local:0123456789ab | "<local id>" | -
 [] | cited - copies - echoes - | - | "a0123456789ab" | -
 [] | cited - copies - echoes - | - | "0123456789aba" | -
@@ -67,3 +69,4 @@
 [] | cited - copies - echoes - | - | "A0123456789ab 0123456789abA 0123456789ab5 50123456789ab" | -
 ["key 0123456789ab0123456789ab"] | cited - copies - echoes - | - | "0123456789ab0123456789ab" | -
 [] | cited local:0123456789ab@1-13,local:0123456789ab@14-26 copies - echoes - | local:0123456789ab | "g<local id> <local id>g f0123456789ab 0123456789abf" | -
+[] | cited local:0123456789ab@2-14,local:0123456789ab@15-27,local:0123456789ab@33-45,local:0123456789ab@47-59 copies - echoes - | local:0123456789ab | "Ⱥ<local id> <local id>Ⱥ ẞ<local id>İ<local id>" | -

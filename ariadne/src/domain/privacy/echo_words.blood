@@ -24,8 +24,8 @@ priv struct UnitPlace {
     units: u64
 }
 
-/// `lowerKeepingLength` of local-echo.ts: the lower case of each character of `text` by itself, but for
-/// the one whose lower case has two, U+0130.
+/// `lowerKeepingLength` of local-echo.ts: the lower case of each character of `text` by itself.
+/// `LOWER_RUNS` leaves out U+0130, whose lower case has two characters, and so it stays.
 priv fn lower_in_place(text: str) -> LoweredText {
     if is_ascii(text) { return LoweredText { text: std.text.ascii_lower_str(text), shifts: [] } }
     let out = std.text.with_capacity(text.len())
@@ -34,7 +34,7 @@ priv fn lower_in_place(text: str) -> LoweredText {
     while at < text.len() {
         let (c, width) = char_at(text, at)
         let before = out.len()
-        out.push_scalar(if c == DOTTED_CAPITAL_I { c } else { moved_by_runs(LOWER_RUNS, c) })
+        out.push_scalar(moved_by_runs(LOWER_RUNS, c))
         at += width
         if out.len() - before != width { shifts.push((out.len(), at)) }
     }

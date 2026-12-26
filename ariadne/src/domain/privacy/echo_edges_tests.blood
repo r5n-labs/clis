@@ -14,7 +14,7 @@ priv const ECHO_FRAMES: [(str, str); 9] = [
     ("key <word> now", "0123456789abcdef 0123456789abcde 0123456789abcdeg 0123456789012345 abcdefabcdefabcdef 0123456789ABCDEF x-0123456789abcdef ż0123456789abcdef aB3aaaaaaaaaaaaaaaaa aB3aaaaaaaaaaaaaaaa ab3aaaaaaaaaaaaaaaaa AB3AAAAAAAAAAAAAAAAA aBaaaaaaaaaaaaaaaaaa x/aB3aaaaaaaaaaaaaaaaa x+aB3aaaaaaaaaaaaaaaaa x_aB3aaaaaaaaaaaaaaaaa x-aB3aaaaaaaaaaaaaaaaa aB3aaaaaaaa-aB3aaaaaa żaB3aaaaaaaaaaaaaaaaaż"),
 ]
 /// A text behind and in front of the token `db7.lan`, `<key>` or `<id>` of the entry `EDGE_ENTRY`.
-priv const NEIGHBOUR_TEXTS: [str; 9] = ["<x>", "a<x>", "<x>a", "_<x> %<x> +<x> -<x> .<x> /<x> ż<x>", "<x>_ <x>% <x>+ <x>- <x>/ <x>ż", "<x>. <x>.a <x>.- <x>.. <x>.1", "A<x> <x>A <x>5 5<x>", "<x><x>", "g<x> <x>g f<x> <x>f"]
+priv const NEIGHBOUR_TEXTS: [str; 10] = ["<x>", "a<x>", "<x>a", "_<x> %<x> +<x> -<x> .<x> /<x> ż<x>", "<x>_ <x>% <x>+ <x>- <x>/ <x>ż", "<x>. <x>.a <x>.- <x>.. <x>.1", "A<x> <x>A <x>5 5<x>", "<x><x>", "g<x> <x>g f<x> <x>f", "Ⱥ<x> <x>Ⱥ ẞ<x>İ<x>"]
 priv const EDGE_ENTRY: (str, str) = ("local:0123456789ab", "db7.lan aB3aaaaaaaaaaaaaaaaa")
 
 /// Entries and texts on both sides of a limit.
