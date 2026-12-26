@@ -1,0 +1,55 @@
+namespace argus
+
+/// How far a reference selection may go, `ReferenceOptions` in analysis/contracts.ts. A field that
+/// is `.None` was not given, which a language may tell apart from its default.
+@derive(Copy)
+priv struct ReferenceOptions {
+    depth: Option<u64> = .None
+    fixtures: bool = false
+    source_bytes: Option<u64> = .None
+}
+
+/// Expressions of the file `path` that could not be followed to a declaration.
+priv struct Unresolved {
+    path: str
+    expressions: Vec<str>
+}
+
+/// The source of a target with the sources that it rests on, `ReferenceSelection` in
+/// analysis/contracts.ts. `related` holds a path and a text, in the order of insertion.
+priv struct ReferenceSelection {
+    source: str
+    related: Vec<(str, str)> = []
+    unresolved: Option<Vec<Unresolved>> = .None
+    scope: Option<str> = .None
+}
+
+/// Evidence beside the references of a target, held to `budget` bytes, `SupportingContext` in
+/// contexts/SupportingContext.ts. Frameworks and reviews add to it.
+priv struct SupportingEvidence {
+    budget: u64
+    bytes: u64 = 0
+    related: Vec<(str, str)> = []
+    notes: Vec<str> = []
+}
+
+/// Adds `source` for `path`, unless it is there already. Gives false, and notes it, when the budget
+/// does not allow it.
+priv fn add_evidence(mut e: SupportingEvidence, path: str, source: str) -> bool {
+    let known = e.related.find_index { pair => pair.0 == path }
+    if known is .Some(i) {
+        if e.related[i].1.contains(source) { return true }
+    }
+    if e.bytes + source.len() > e.budget {
+        e.notes.push("Supporting evidence omitted by the ${e.budget}-byte allowance: $path.")
+        return false
+    }
+    e.bytes += source.len()
+    let .Some(at) = known else {
+        e.related.push((path.clone(), source.clone()))
+        return true
+    }
+    let former = e.related[at].1.clone()
+    e.related[at].1 = if former.is_empty() || source.is_empty() { "$former$source" } else { "$former\n\n$source" }
+    true
+}

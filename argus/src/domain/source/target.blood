@@ -1,0 +1,45 @@
+namespace argus
+
+/// The message that a translation target stands for, `translation` of `SourceTarget`.
+priv struct Translation {
+    id: str
+    context: str
+}
+
+/// One thing that a question can be asked about, `SourceTarget` in domain/source-target.ts. `group`
+/// is one of the configuration's groups. Its two versions of a change are no part of it: the
+/// planner keeps them, because each is a whole project.
+priv struct SourceTarget {
+    id: str
+    group: str
+    path: str
+    owner: str
+    name: str
+    line: u64
+    end_line: u64
+    source: str
+    comments: str = ""
+    leading_comments: Option<str> = .None
+    declarations: Vec<str> = []
+    references: Vec<str> = []
+    calls: Vec<str> = []
+    documentation: Option<str> = .None
+    strings: Option<Vec<str>> = .None
+    translation: Option<Translation> = .None
+}
+
+/// A parsed file, `SourceFile` in domain/source-target.ts.
+priv struct SourceFile {
+    adapter_id: str
+    language: str
+    path: str
+    source: str
+    references: Vec<str> = []
+    targets: Vec<SourceTarget> = []
+}
+
+/// A selected file whose syntax was not understood, `SkippedFile` in domain/source-target.ts.
+priv struct SkippedFile {
+    path: str
+    reason: str
+}

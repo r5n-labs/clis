@@ -1,0 +1,59 @@
+namespace argus
+
+/// A source that a context supplies beside the reviewed one.
+priv struct RelatedSource {
+    path: str
+    source: str
+}
+
+/// Everything a model sees of one target, `ReviewContext` in domain/review-plan.ts.
+priv struct ReviewContext {
+    language: str
+    path: str
+    source: str
+    related: Vec<RelatedSource> = []
+    unresolved: Option<Vec<Unresolved>> = .None
+    reference_scope: Option<str> = .None
+    notes: Option<Vec<str>> = .None
+}
+
+/// One question about one target, `ReviewItem` in domain/review-plan.ts. `target` and `context` are
+/// places in the lists of its plan, so items that TypeScript gives the same object share one here.
+/// `instructions` are those of the request; the rest of it comes from `question`.
+priv struct ReviewItem {
+    target: u64
+    question: Question
+    instructions: str
+    context: u64
+    input_hash: str
+    question_hash: str
+    evaluation: Option<Evaluation> = .None
+    initial_evaluation: Option<Evaluation> = .None
+    blocked: Option<str> = .None
+    expanded: bool = false
+    context_note: Option<str> = .None
+}
+
+/// What a run asks, `ReviewPlan` in domain/review-plan.ts. `file_count` and `target_count` are its
+/// `files` and `targets`: the files of the project, and the targets that have an item.
+priv struct ReviewPlan {
+    root: str
+    model: str
+    endpoint: Option<str> = .None
+    skipped: Vec<SkippedFile> = []
+    targets: Vec<SourceTarget> = []
+    contexts: Vec<ReviewContext> = []
+    items: Vec<ReviewItem> = []
+    file_count: u64 = 0
+    target_count: u64 = 0
+}
+
+/// One request, `RequestBatch` in domain/review-plan.ts: the items at the places `items` of the
+/// plan, which share the context at the place `context`. The payload is made from the plan when it
+/// is sent.
+priv struct RequestBatch {
+    id: str
+    model: str
+    context: u64
+    items: Vec<u64>
+}
