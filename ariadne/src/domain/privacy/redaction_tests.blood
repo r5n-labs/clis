@@ -1,0 +1,158 @@
+namespace ariadne
+
+priv const RECORDED_REDACTIONS: u64 = 150
+priv const LIVE_REDACTIONS: u64 = 3_000
+priv const CACHE_ENTRY: (str, str) = ("local:0123456789ab", "The build cache answers on cache9.corp.internal port 6432")
+/// What a text of a record is made of, beside the samples of the scan.
+priv const RECORD_PIECES: [str; 8] = [
+    "cannot reach cache9.corp.internal", "see LOCAL:0123456789AB and local:0123456789ab-2", "0 of 1 checks passed", "0123456789ab",
+    "the build cache answers on cache9.corp.internal, port 6432", "expected 2, got 3 at src/app.ts:12", "", "Zażółć 🦊",
+]
+
+/// A step of an active record whose texts go through the redaction, as `redacted-records` of
+/// `scripts/reference-echo.ts` is asked for it, and what Blood makes of it.
+priv struct RedactedStep {
+    asked: std.json.Value
+    result: Result<TaskRecord, clikit.Fault>
+}
+
+priv fn active_record() -> TaskRecord fails { clikit.Fault } {
+    let at = "2026-11-29T10:00:00.000Z"
+    let frozen = FrozenHashes { contract_hash: repeated("c", DIGEST_DIGITS), gates_hash: .Some(repeated("7", DIGEST_DIGITS)), lock_hashes: Map.new(), stage_test_hashes: Map.new() }
+    start_record(mark_ready(new_record("task", at), at)?, repeated("a", 40), frozen, at)?
+}
+
+/// A gate with these texts, whose check ran a command that is kept as it is.
+priv fn told_gate(summary: str, detail: str, tail: str) -> GateResult {
+    let outcome = CommandOutcome { command: "bun test tests/deploy.test.ts", exit_code: .Some(1), timed_out: false, duration_ms: 1_234, output_sha256: repeated("9", DIGEST_DIGITS), output_tail: tail.clone() }
+    let check = CheckEvidence { name: "deploy", expect: .Pass, ok: false, outcome }
+    GateResult { gate: .Checks, ok: false, summary: summary.clone(), details: [detail.clone()], checks: [check] }
+}
+
+/// `name` is the step: `failure`, `waiting`, `success` or `block`. `entries` are the local entries of
+/// the clone.
+priv fn redacted_step(p: PrivacyPatterns, name: str, entries: [(str, str)], gate: GateResult, question: str) -> RedactedStep fails { clikit.Fault } {
+    let at = "2026-11-29T11:00:00.000Z"
+    let record = active_record()?
+    let sources: Vec<LocalSource> = []
+    let given: Vec<std.json.Value> = []
+    for (id, text) in entries {
+        sources.push(LocalSource { id: id.clone(), text: text.clone() })
+        given.push(members_json([("id", clikit.str_json(id)), ("text", clikit.str_json(text))]))
+    }
+    let redaction = CommittedRedaction { patterns: p.clone(), index: if entries.is_empty() { .None } else { .Some(local_index(echo_patterns(), sources, [])?) } }
+    let attempt = FailedAttempt { stage: "implement", at: at.clone(), tree_hash: "f", gates: [gate.clone()] }
+    let evidence = StageEvidence { stage: "implement", at: at.clone(), tree_hash: "t", gates: [gate.clone()], test_hashes: Map.new() }
+    let (args, result) = match name {
+        "failure" => (failed_attempt_json(attempt), try record_failure(record, attempt, 3) { text => redact_committed(redaction, text)? }),
+        "waiting" => (failed_attempt_json(attempt), try record_waiting(record, attempt) { text => redact_committed(redaction, text)? }),
+        "success" => (stage_evidence_json(evidence), try record_stage_success(record, evidence, 2, Map.new()) { text => redact_committed(redaction, text)? }),
+        _ => (clikit.str_json(question), try block_record(record, question, at, .Some("run")) { text => redact_committed(redaction, text)? }),
+    }
+    let asked = members_json([("args", args), ("entries", js_list(move given)), ("name", clikit.str_json(name)), ("record", record_json(record))])
+    RedactedStep { asked, result }
+}
+
+/// The answer to a step in the form of the query: what it changed in the record.
+priv fn shown_step(step: RedactedStep) -> str fails { clikit.Fault } {
+    let start = record_json(active_record()?)
+    match step.result {
+        .Ok(next) => "ok ${compact_json(changed_members(record_json(next), start))}",
+        .Err(e) => if e.hint.is_empty() { "refused ${js_string(e.message)}" } else { "refused ${js_string(e.message)} | ${js_string(e.hint)}" },
+    }
+}
+
+/// The cases of record-redaction.test.ts and record-local-ids.test.ts.
+priv fn record_case_steps(p: PrivacyPatterns) -> Vec<RedactedStep> fails { clikit.Fault } {
+    let token = sample("gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    let leaking = told_gate("0 of 1 checks passed on build-7.corp.internal", "deploy: failed as alice@acme.io on 10.20.30.40", "error: token=$token rejected for /Users/alice/repo (local:0123456789ab)")
+    let cached = told_gate("0 of 1 checks passed on cache9.corp.internal", "cache: failed on cache9.corp.internal; see LOCAL:0123456789AB", "error: cannot reach cache9.corp.internal (see local:0123456789ab)")
+    let both = told_gate("0 of 1 checks passed on cache9.corp.internal and build-7.corp.internal", "", "see LOCAL:0123456789AB and local:0123456789ab-2")
+    let clean = told_gate("0 of 1 checks passed", "AC-1: the check failed", "expected 2, got 3 at src/app.ts:12")
+    let asking = told_gate("the review agent claude asks a person to decide", "question: Should the tests keep using local:0123456789ab on cache9.corp.internal?", "")
+    let gates: Vec<GateResult> = [leaking, cached, both, clean.clone(), asking]
+    let out: Vec<RedactedStep> = []
+    for name in ["failure", "waiting", "success"] {
+        for gate in gates {
+            out.push(redacted_step(p, name, [], gate, "")?)
+            out.push(redacted_step(p, name, [CACHE_ENTRY], gate, "")?)
+        }
+    }
+    let questions: Vec<str> = [
+        "Should CI keep token=$token in /home/alice/ci?",
+        "Task \"task\" ended unavailable in 3 runs in a row (cannot reach cache9.corp.internal). Answer once it is fixed.",
+        "Is this deploy key still valid?\n${openssh_key()}",
+        " ",
+    ]
+    for question in questions { out.push(redacted_step(p, "block", [CACHE_ENTRY], clean, question)?) }
+    for text in key_texts() { out.push(redacted_step(p, "failure", [], told_gate("", "", text), "")?) }
+    out
+}
+
+/// Asks TypeScript for `steps` and compares; `digested` compares a digest of each answer.
+priv fn assert_redacted_steps(title: str, steps: [RedactedStep], theirs: str, digested: bool) needs { std.sys.Stdio } fails { clikit.Fault } {
+    let own: Vec<str> = []
+    let inputs: Vec<str> = []
+    for step in steps {
+        let shown = shown_step(step)?
+        own.push(if digested { short_digest(shown) } else { shown })
+        inputs.push(compact_json(step.asked))
+    }
+    assert_same_lines(title, inputs, theirs, own)
+}
+
+priv fn asked_steps(steps: [RedactedStep]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for step in steps { out.push(copied(step.asked)) }
+    js_list(move out)
+}
+
+/// `count` steps whose texts are samples, keys and copies of a local entry, glued together.
+priv fn made_steps(p: PrivacyPatterns, seed: u64, count: u64) -> Vec<RedactedStep> fails { clikit.Fault } {
+    let pieces = flagged_texts()
+    pieces.append_move(key_texts())
+    for _ in 0..6 { for piece in RECORD_PIECES { pieces.push(piece.clone()) } }
+    let texts = thrown_texts(seed, 4 * count, pieces, 3)
+    let g = std.rand.seeded(seed)
+    let out: Vec<RedactedStep> = []
+    for i in 0..count {
+        let entries: Vec<(str, str)> = if g.below(3) == 0 { [] } else { [CACHE_ENTRY] }
+        out.push(redacted_step(p, ["failure", "waiting", "success", "block"][g.below(4)], entries, told_gate(texts[4 * i], texts[4 * i + 1], texts[4 * i + 2]), texts[4 * i + 3])?)
+    }
+    out
+}
+
+test "privacy: a step of a record keeps no secret, no private data and no copy of a local entry" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-redaction")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("privacy-records")?
+        let p = privacy_patterns()
+        let cases = record_case_steps(p)?
+        assert_redacted_steps("cases", cases, answer(mut r, "cases", t.path(), "redacted-records", [given_json(t.path(), asked_steps(cases))?])?, false)?
+        let made = made_steps(p, 5, RECORDED_REDACTIONS)?
+        assert_redacted_steps("made", made, answer(mut r, "made", t.path(), "redacted-records", [given_json(t.path(), asked_steps(made))?, "digest"])?, true)?
+        if is_live(r) {
+            made = made_steps(p, 6, live_rounds(LIVE_REDACTIONS))?
+            assert_redacted_steps("more", made, reference_text(r, t.path(), "redacted-records", [given_json(t.path(), asked_steps(made))?, "digest"])?, true)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "privacy: a step of a record is refused when a search in one of its texts gives up" {
+    let p = privacy_patterns()
+    let line = repeated("eyJ", SEARCHED_LINE / 3 + 1)
+    let step = redacted_step(p, "failure", [], told_gate("fine", "fine", line), "")?
+    let refusal = refused(step.result)
+    assert refusal.tag == "PrivacySearchStopped"
+    assert !refusal.message.contains("eyJ")
+}
+
+test "privacy: a clone without local entries keeps each byte of a text without a match" {
+    let text = "Ｆｕｌｌ width, e\u{301} and a\u{AD}b stay"
+    let patterns = privacy_patterns()
+    assert redact_committed(CommittedRedaction { patterns, index: .None }, text)? == text
+    let index = local_index(echo_patterns(), [LocalSource { id: CACHE_ENTRY.0, text: CACHE_ENTRY.1 }], [])?
+    assert redact_committed(CommittedRedaction { patterns: privacy_patterns(), index: .Some(index) }, text)? == text
+}
