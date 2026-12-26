@@ -13,7 +13,7 @@ patch or a version and generate them again.
 
 | Directory | Origin | Licence |
 | --- | --- | --- |
-| `tree-sitter/` | [tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/v0.27.2) 0.27.2, `lib/`; `lib/src/unicode/` is from ICU | MIT, ICU |
+| `tree-sitter/` | [tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/v0.27.3) 0.27.3, `lib/`; `lib/src/unicode/` is from ICU | MIT, ICU |
 | `tree-sitter-typescript/` | [tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript/tree/f975a621f4e7f532fe322e13c4f79495e0a7b2e7) 0.23.2, revision `f975a621f4e7f532fe322e13c4f79495e0a7b2e7`, with `patches/tree-sitter-typescript.patch`, generated on the grammar of npm `tree-sitter-javascript` 0.23.1 | MIT |
 | `tree-sitter-gdscript/` | npm [tree-sitter-gdscript](https://www.npmjs.com/package/tree-sitter-gdscript/v/6.1.0) 6.1.0, the sources as published | MIT |
 | `musl/` | the table of letters of [musl](https://musl.libc.org) 1.2.5, as [Emscripten](https://github.com/emscripten-core/emscripten/tree/09f52557f0d48b65b8c724853ed8f4e8bf80e669/system/lib/libc/musl) 4.0.15 has it, revision `09f52557f0d48b65b8c724853ed8f4e8bf80e669` | MIT |
@@ -59,7 +59,7 @@ directory holds exactly those files. The downloads that they come from:
 
 | Download | SHA-256 |
 | --- | --- |
-| tree-sitter `v0.27.2.tar.gz` | `356528363bf7fbad12a2cfeb5a2678c0118ef886a4d69ad9a379db5fdef0735f` |
+| tree-sitter `v0.27.3.tar.gz` | `4aa0c32f52ea3088a26e96caded6c663ff8f10069a0e11011f15f320c0e0e0d7` |
 | tree-sitter CLI 0.27.0 `tree-sitter-macos-arm64.gz` | `70f7573b2b2e5371a5b58cc5227d2ad981fd5374596b9874e770af486060774e` |
 | tree-sitter-typescript `f975a621….tar.gz` | `4de2e82e557810eecb93cb3b31fbb3bd28ba4c91ba9a6c6164bcaa074125b7b5` |
 | `tree-sitter-javascript-0.23.1.tgz` | `90e80b25a67517a4daf6ad751557bee21efbda7b7a5a554897933245d1734398` |

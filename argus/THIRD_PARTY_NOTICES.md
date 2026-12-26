@@ -3,7 +3,7 @@
 The argus program contains the works below, compiled from the C sources in
 `native/`. `native/README.md` records where each came from.
 
-## tree-sitter 0.27.2 runtime
+## tree-sitter 0.27.3 runtime
 
 https://github.com/tree-sitter/tree-sitter
 

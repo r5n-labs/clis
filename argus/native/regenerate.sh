@@ -16,7 +16,7 @@ work=$(CDPATH= cd -- "$1" && pwd)
 [ -z "$(ls -A "$work")" ] || { echo "$work is not empty" >&2; exit 2; }
 [ "$(uname -sm)" = "Darwin arm64" ] || { echo "The pinned tree-sitter CLI is the one for macOS on arm64" >&2; exit 1; }
 
-RUNTIME=0.27.2
+RUNTIME=0.27.3
 CLI=0.27.0
 TYPESCRIPT=f975a621f4e7f532fe322e13c4f79495e0a7b2e7
 JAVASCRIPT=0.23.1
@@ -34,7 +34,7 @@ unpack() {
     tar -xzf "$work/$1" -C "$work/$2" --strip-components 1
 }
 
-fetch runtime.tar.gz "https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v$RUNTIME.tar.gz" 356528363bf7fbad12a2cfeb5a2678c0118ef886a4d69ad9a379db5fdef0735f
+fetch runtime.tar.gz "https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v$RUNTIME.tar.gz" 4aa0c32f52ea3088a26e96caded6c663ff8f10069a0e11011f15f320c0e0e0d7
 fetch cli.gz "https://github.com/tree-sitter/tree-sitter/releases/download/v$CLI/tree-sitter-macos-arm64.gz" 70f7573b2b2e5371a5b58cc5227d2ad981fd5374596b9874e770af486060774e
 fetch typescript.tar.gz "https://github.com/tree-sitter/tree-sitter-typescript/archive/$TYPESCRIPT.tar.gz" 4de2e82e557810eecb93cb3b31fbb3bd28ba4c91ba9a6c6164bcaa074125b7b5
 fetch javascript.tgz "https://registry.npmjs.org/tree-sitter-javascript/-/tree-sitter-javascript-$JAVASCRIPT.tgz" 90e80b25a67517a4daf6ad751557bee21efbda7b7a5a554897933245d1734398
