@@ -29,7 +29,7 @@ priv fn yaml_value(text: str) -> std.json.Value fails { ValidationError } {
     if text.contains("\n\u{FEFF}") { fail invalid("a line that starts with a byte order mark") }
     if starts_with_end(text) { fail invalid("a \"...\" line before the first document") }
     let doc = parsed_yaml(text)?
-    if has_unclear_end(doc, text) { fail invalid("blanks in the last line behind a key without a value") }
+    if has_unclear_end(doc, text) { fail invalid("blanks in the last line behind an empty block scalar") }
     let count = doc.doc_count()
     let r = YamlReader { doc: move doc, left: MAX_YAML_NODES, has_tabs: "\n$text".contains("\n\t") }
     if count == 1 { return yaml_document(mut r, 0)? }
@@ -70,21 +70,15 @@ priv fn last_line(text: str) -> u64 {
     at
 }
 
-/// Whether Bun reads the end of `text` in its own way when its last value is empty: it refuses a tab at
-/// the start of a line there, and gives a block scalar that keeps its line breaks one more for a last
-/// line of spaces.
+/// Whether `text` ends in an empty block scalar that keeps its line breaks and names its indentation, with
+/// blanks in the last line: Bun counts one more line break then.
 priv fn has_unclear_end(doc: yaml.Doc, text: str) -> bool {
-    if doc.node_count() == 0 { return false }
+    if doc.node_count() == 0 || last_line(text) == text.len() { return false }
     let last = yaml.NodeId { idx: (doc.node_count() - 1).to_u32() }
-    let shown = doc.as_str(last) ?? "x"
-    if doc.scalar_style(last) == .Single || doc.scalar_style(last) == .Double || !shown.split("\n").all({ line => line.is_empty() }) { return false }
-    let lines = text.split("\n")
-    for back in 1..=lines.len() {
-        let line = lines[lines.len() - back]
-        if !is_blank_yaml(js_trimmed(line)) { return is_block_scalar(doc, last) && line.contains("+") && !lines[lines.len() - 1].is_empty() }
-        if line[run_end(line, 0, ' ')..].starts_with("\t") { return true }
-    }
-    false
+    if !is_block_scalar(doc, last) || !js_trimmed(doc.as_str(last) ?? "").is_empty() { return false }
+    let header = js_trimmed_end(text)
+    let line = header[last_line(header)..].clone()
+    line.contains("+") && std.bytes.of_str(line).any({ b => is_digit(b) })
 }
 
 /// Whether the first line of `text` that is not blank or a comment ends a document, which Bun counts
@@ -166,7 +160,7 @@ priv fn yaml_mapping(mut r: YamlReader, id: yaml.NodeId) -> std.json.Value fails
 /// to its first key as well.
 priv fn shares_tag(doc: yaml.Doc, id: yaml.NodeId, first: yaml.NodeId) -> bool {
     if doc.tag(id).is_none() || doc.is_flow(id) || doc.kind(first) != .Scalar { return false }
-    doc.tag(first).is_some() || (doc.scalar_style(first) == .Plain && !(plain_scalar(doc.as_str(first) ?? "") is .Str(_)))
+    doc.scalar_style(first) == .Plain && !(plain_scalar(doc.as_str(first) ?? "") is .Str(_))
 }
 
 priv fn merge_members(mut members: YamlMembers, keys: [str], values: [std.json.Value]) {

@@ -432,6 +432,58 @@ ok {"a":", b"}
 ok {"﻿a":1}
 ok {"a":"﻿b"}
 ok {"a":"﻿b\n"}
+ok {"b":["{"]}
+ok {"a":{"b":[1,2]}}
+ok {"a":[{"b":{"c":1},"d":2}]}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":[{"b":[1],"c":"x","d":2}]}
+ok {"1.0":"a"}
+ok {"1.0":null}
+ok {"1.0":null}
+ok {"x":"a"}
+ok {"1.0":"a"}
+ok {"1":"a"}
+ok {"1.0":"a"}
+ok {"a":{"1":"a"}}
+ok {"a":{"1.0":"a"}}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok [{"a":"x"},"b ? c"]
+refused "the text defines \"b\" twice"
+refused "the text defines \"a\" twice"
+refused "the text defines \"c\" twice"
+refused "the text defines \"a\" twice"
+ok {"a":"a","b":1}
+refused "the text is not valid YAML"
+ok "---? x"
+ok "---? ]<<"
+refused "the text defines \"---a\" twice"
+ok "a b"
+ok "a b"
+refused "the text defines \"a\" twice"
+ok "a"
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+ok {"a":"\n"}
+ok {"a":"\n\n"}
+ok {"a":"\n"}
+ok {"a":" x\n"}
+ok {"a":"\n"}
+ok {"a":"\n"}
+ok {"a":""}
+ok {"a":"# 2\n"}
+ok {"a+1":null}
+ok {"a":"1+\n"}
+ok "1p3"
+ok {"a":"1p3"}
+ok ["1p3"]
+ok "1p3"
+ok "1.5x3"
+ok {"a":"1.5x3"}
+ok ["1.5x3"]
+ok "1.5x3"
 ok null
 ok {"a":null}
 ok [null]
@@ -840,6 +892,8 @@ ok ".infx"
 ok {"a":".infx"}
 ok [".infx"]
 ok ".infx"
+ok ["1p3"]
+ok ["1.5x3"]
 ok [null]
 ok [null]
 ok [null]

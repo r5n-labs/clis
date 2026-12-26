@@ -31,6 +31,11 @@ export const yamlQueries: Record<string, Query> = {
       return JSON.stringify([written, splitFrontMatter(written)]);
     });
   },
+  "key-problems": async () => {
+    const { keyProblem } = await loadSource("domain/yaml-keys.ts");
+    return inputLines((text: string) => outcome(() => keyProblem(text)).replace(/^refused .*$/s, "refused"));
+  },
+  "key-texts": () => inputLines((value: unknown) => JSON.stringify(String(value))),
   "yaml-documents": async () => {
     const { parseYaml } = await frontMatter();
     return inputLines((text: string) => parsed(() => parseYaml(text, "the text")));

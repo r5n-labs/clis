@@ -2,6 +2,8 @@ namespace ariadne
 
 priv const RECORDED_YAML: u64 = 60
 priv const LIVE_YAML: u64 = 20_000
+/// How many of the chosen texts Bun reads and ari refuses.
+priv const CHOSEN_REFUSED_BY_ARI: u64 = 26
 /// What the parser says about texts that only Bun reads. Everything else that Bun reads has to be read.
 priv const REFUSED_BY_ARI: [str; 19] = [
     "unexpected indicator character", "unexpected token in block mapping key", "properties cannot precede '?' on the same line", "unexpected content in block scalar header", "tab cannot be used for block scalar indentation", "unexpected indentation",
@@ -41,17 +43,24 @@ priv fn yaml_line(text: str) -> (str, str) {
 
 /// Checks that the lines `theirs` of the query `yaml-documents` go with what ari makes of `texts`: the
 /// same value or the same words, or a text that both refuse or that ari alone refuses with a known reason.
-/// Of the documents as people write them, the "trees", ari has to read all that Bun reads.
-priv fn assert_same_yaml(title: str, texts: [str], theirs: str) needs { std.sys.Stdio } {
+/// Of the documents as people write them, the "trees", ari has to read all that Bun reads. Returns how many
+/// ari alone refuses.
+priv fn assert_same_yaml(title: str, texts: [str], theirs: str) -> u64 needs { std.sys.Stdio } {
     let expected = theirs.split("\n")
+    let only: u64 = 0
     assert expected.len() == texts.len
     for i in 0..texts.len {
         let (line, words) = yaml_line(texts[i])
         if line == expected[i] { continue }
-        if line.starts_with("refused") && (expected[i].starts_with("refused") || (title != "trees" && REFUSED_BY_ARI.any({ reason => words.starts_with(reason) }))) { continue }
+        if line.starts_with("refused") && expected[i].starts_with("refused") { continue }
+        if line.starts_with("refused") && title != "trees" && REFUSED_BY_ARI.any({ reason => words.starts_with(reason) }) {
+            only += 1
+            continue
+        }
         std.sys.Stdio.eprintln("$title: the input is ${js_string(texts[i])}, $words")
         assert_same(title, expected[i], line)
     }
+    only
 }
 
 /// The names of the sets of pieces and `count` texts of each.
@@ -129,9 +138,49 @@ test "yaml: a text has the value that Bun reads or is refused" {
         for text in YAML_SCALARS { for shape in ["", "a: ", "- ", "!!int "] { chosen.push("$shape$text") } }
         for text in YAML_SCALARS { chosen.push("[$text]") }
         for tag in ["!!int", "!!float", "!!bool", "!!null", "!!str", "!!seq", "!x", "!"] { for text in ["1", "0x1F", "true", "null", "~", ".inf", "x", "", "'1'", "|\n  1", "[1]", "{a: 1}", "\n  - 1", "\n  a: 1"] { chosen.push("a: $tag $text") } }
-        assert_same_yaml("chosen", chosen, answer(mut r, "chosen", t.path(), "yaml-documents", [given_json(t.path(), texts_json(chosen))?])?)
-        for own in thrown_yaml(20, RECORDED_YAML) { assert_same_yaml(own.0, own.1, answer(mut r, own.0, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) }
-        if is_live(r) { for own in thrown_yaml(40, live_rounds(LIVE_YAML)) { assert_same_yaml(own.0, own.1, reference_text(r, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) } }
+        let only = assert_same_yaml("chosen", chosen, answer(mut r, "chosen", t.path(), "yaml-documents", [given_json(t.path(), texts_json(chosen))?])?)
+        assert only == CHOSEN_REFUSED_BY_ARI
+        for own in thrown_yaml(20, RECORDED_YAML) { let _ = assert_same_yaml(own.0, own.1, answer(mut r, own.0, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) }
+        if is_live(r) { for own in thrown_yaml(40, live_rounds(LIVE_YAML)) { let _ = assert_same_yaml(own.0, own.1, reference_text(r, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) } }
+        close_recording(r)?
+    }
+}
+
+/// What is wrong with the keys of each of `texts`, as the query `key-problems` writes it.
+priv fn key_problem_lines(texts: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for text in texts {
+        out.push(match try key_problem(text) {
+            .Ok(problem) => "ok ${compact_json(clikit.opt_json(problem))}",
+            .Err(_) => "refused",
+        })
+    }
+    out
+}
+
+/// The scan is compared on its own as well: most texts that only it tells apart are not YAML.
+test "yaml: the scan for keys finds what TypeScript finds, in texts that are no YAML too" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-keys")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("key-problems")?
+        let texts = YAML_TEXTS.to_vec()
+        for text in KEY_TEXTS { texts.push(text.clone()) }
+        for own in thrown_yaml(60, RECORDED_YAML) { texts.append_move(own.1.clone()) }
+        assert_same_lines("texts", texts, answer(mut r, "texts", t.path(), "key-problems", [given_json(t.path(), texts_json(texts))?])?, key_problem_lines(texts))
+        let values = parse_js("[null,true,1,1.50,\"a\",[],[null,[1,[]],{}],{\"a\":1},[[null]]]")?
+        let own: Vec<str> = []
+        let shown: Vec<str> = []
+        if values is .List { items } {
+            for item in items.view_of() {
+                shown.push(compact_json(item))
+                own.push(js_string(key_text(item)))
+            }
+        }
+        assert_same_lines("names", shown, answer(mut r, "names", t.path(), "key-texts", [given_json(t.path(), values)?])?, own)
+        if is_live(r) {
+            for more in thrown_yaml(70, live_rounds(LIVE_YAML)) { assert_same_lines(more.0, more.1, reference_text(r, t.path(), "key-problems", [given_json(t.path(), texts_json(more.1))?])?, key_problem_lines(more.1)) }
+        }
         close_recording(r)?
     }
 }
