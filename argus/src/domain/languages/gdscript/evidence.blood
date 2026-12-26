@@ -90,6 +90,7 @@ priv fn script_data_text(files: SourceFiles, data: ScriptData) -> str {
 priv fn script_data_bytes(mut memo: ScriptMemo, files: SourceFiles, data: ScriptData) -> u64 {
     let .File(file) = data else { return json_bytes(script_data_text(files, data)) }
     if memo.file_bytes.lookup(file) is .Some(known) { return known }
+    memo.measured += 1
     let bytes = json_bytes(files.files[file].source)
     memo.file_bytes.insert(file, bytes)
     bytes

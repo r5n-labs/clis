@@ -68,10 +68,10 @@ test "gdscript: every method is followed once for a project, whatever selects it
     }
 }
 
-test "gdscript: a class is measured once for a project, whatever shows it" {
+test "gdscript: a class and a file are measured once for a project, whatever shows them" {
     provide { NativeTrees.Live, TreeSitter } {
-        let sources: Vec<(str, str)> = [("service.gd", "class_name Service\nextends Node\nvar rate = 1\n${interconnected_methods(SCRIPT_METHODS_SCALED)}")]
-        for i in 0..SCRIPT_CALLERS { sources.push(("caller$i.gd", "extends Node\nfunc run(value):\n\treturn Service.new().m0(value)\n")) }
+        let sources: Vec<(str, str)> = [("service.gd", "class_name Service\nextends Node\nvar rate = 1\n${interconnected_methods(SCRIPT_METHODS_SCALED)}"), ("data.txt", "text")]
+        for i in 0..SCRIPT_CALLERS { sources.push(("caller$i.gd", "extends Node\nfunc run(value):\n\tload(\"res://data.txt\")\n\treturn Service.new().m0(value)\n")) }
         let p = scripts_project(sources)?
         let first = related_text(selected_script_method(mut p, "caller0.gd", "run", ReferenceOptions {}), "service.gd")
         assert first.contains("func m${SCRIPT_METHODS_SCALED - 1}(value):")
@@ -80,6 +80,7 @@ test "gdscript: a class is measured once for a project, whatever shows it" {
         let measured = p.scripts.memo.sources[shown].measured
         for i in 1..SCRIPT_CALLERS { assert related_text(selected_script_method(mut p, "caller$i.gd", "run", ReferenceOptions {}), "service.gd") == first }
         assert p.scripts.memo.sources[shown].measured == measured
+        assert p.scripts.memo.measured == 1
     }
 }
 

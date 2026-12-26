@@ -7,7 +7,8 @@ priv const SCRIPT_REFERENCE_SCOPE: str = "Static reference selection: directly r
 
 /// What the selections over one index share: what each class takes when it is shown (`shown` is its
 /// place in `sources`), the size of files, what each method was found to lead to, and the callers of
-/// each method. `resolved` counts the methods whose expressions were followed.
+/// each method. `resolved` counts the methods whose expressions were followed, and `measured` the files
+/// whose text was measured.
 priv struct ScriptMemo {
     shown: Map<u64, u64>
     sources: Vec<ScriptClassSource>
@@ -15,6 +16,7 @@ priv struct ScriptMemo {
     traces: Map<ScriptTraceKey, Vec<ScriptStep>>
     callers: Option<Map<str, Vec<TargetPlace>>>
     resolved: u64
+    measured: u64
 }
 
 /// A selection while it is made, `ReferenceSelection.ts`. `queue` holds what is still to be followed,
@@ -33,7 +35,7 @@ priv struct ScriptSelection {
 }
 
 priv fn script_memo() -> ScriptMemo {
-    ScriptMemo { shown: Map.new(), sources: [], file_bytes: Map.new(), traces: Map.new(), callers: .None, resolved: 0 }
+    ScriptMemo { shown: Map.new(), sources: [], file_bytes: Map.new(), traces: Map.new(), callers: .None, resolved: 0, measured: 0 }
 }
 
 /// The place in `memo.sources` of what the class at `class` takes.
