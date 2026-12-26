@@ -45,6 +45,13 @@ async function judgedPlan(plan: Plan, verdicts: unknown[]) {
   return report;
 }
 
+async function catalogued(report: Awaited<ReturnType<typeof reported>>, id = "", verified = "", verdictFile = "") {
+  const { ReviewCatalogue } = await loadSource("reports/ReviewCatalogue.ts");
+  report.snapshotId = id;
+  if (verdictFile) report.verdictFile = verdictFile;
+  return new ReviewCatalogue(report, verified === "true");
+}
+
 async function reads(): Promise<string[]> {
   const answers: string[] = [];
   for (const [state, root, id] of inputFile(0)) {
@@ -140,4 +147,36 @@ export const reportQueries: Record<string, Query> = {
     return `${plain(JSON.stringify(report))}\n${tree(join(state, "reviews"))}`;
   },
   "report-template-list": async () => plain(JSON.stringify((await snapshots(inputs[0] ?? "", "")).templates())),
+  "handoff-parts": async () => {
+    const catalogue = await catalogued(await judged(), inputs[2], inputs[3], inputs[4]);
+    const queues = [undefined, "findings", "context", "documentation"];
+    const parts = queues.flatMap((queue) => {
+      const { length } = catalogue.batches(queue);
+      const numbers = Array.from({ length: length + 1 }, (_, index) => index + 1);
+      const shown = (text: string) => (queue && !text.startsWith("[") ? hashed(JSON.parse(text)) : text);
+      return [queue ?? "all", ...numbers.map((number) => shown(outcome(() => catalogue.part(number, queue))))];
+    });
+    return [...parts, ...input(5).map((id: string) => outcome(() => catalogue.lookup(id)))].join("\n");
+  },
+  "handoff-batches": async () => {
+    const lines: string[] = [];
+    for (const plan of inputFile(0)) {
+      const catalogue = await catalogued(await reported(plan, REPORT_REQUESTS), inputs[1]);
+      const parts = catalogue.parts();
+      const batches: unknown[][] = catalogue.batches();
+      lines.push(batches.map((items, index) => `${items.length} ${hashed(parts[index])}`).join(" "));
+    }
+    return lines.join("\n");
+  },
+  "report-texts": async () => {
+    const { runSummary, terminalReport } = await loadSource("reports/terminal.ts");
+    const { snapshotSummary } = await loadSource("reports/snapshot-summary.ts");
+    const [, id, verified, verdictFile, config, path, base] = inputs;
+    const { report } = await catalogued(await planned(0, REPORT_REQUESTS), id, verified, verdictFile);
+    const options = { config, path, base, includeVerified: verified === "true" };
+    return [terminalReport(report, false), runSummary(report, options), snapshotSummary(report, options)].join(
+      "\n---\n",
+    );
+  },
+  "shell-command": async () => (await loadSource("reports/shell.ts")).shellCommand(input(0)),
 };

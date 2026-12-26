@@ -1,0 +1,23 @@
+namespace argus
+
+/// Whether a shell reads `text` as one word without quotes, the pattern `^[\w./:=-]+$` of
+/// reports/shell.ts.
+priv fn is_shell_word(text: str) -> bool {
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        let word = (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+        if !word && b != '_' && b != '.' && b != '/' && b != ':' && b != '=' && b != '-' { return false }
+    }
+    !text.is_empty()
+}
+
+/// `parts` as a command that a shell reads back as the same words, `shellCommand` in
+/// reports/shell.ts.
+priv fn shell_command(parts: [str]) -> str {
+    let out = ""
+    for i in 0..parts.len() {
+        if i > 0 { out.push(" ") }
+        out.push(if is_shell_word(parts[i]) { parts[i].clone() } else { "'${parts[i].replace("'", "'\\''")}'" })
+    }
+    out
+}

@@ -1,0 +1,142 @@
+namespace argus
+
+priv const NO_QUEUE: str = "all"
+
+/// The report `r` saved under the id that TypeScript gives it, as a catalogue.
+priv fn saved_catalogue(move r: Report, include_verified: bool) -> ReviewCatalogue {
+    r.snapshot_id = .Some(HASH_C)
+    review_catalogue(move r, include_verified)
+}
+
+/// Every part of the handoff of `queue`, or why there is none, as the `handoff-parts` query says it:
+/// in full for all candidates, and as a hash for one queue.
+priv fn parts_answer(c: ReviewCatalogue, queue: str) -> str {
+    let wanted: Option<str> = if queue == NO_QUEUE { .None } else { .Some(queue.clone()) }
+    let out: Vec<str> = [queue.clone()]
+    let batches: Vec<HandoffBatch> = (try handoff_batches(c, wanted)).ok().map({ move found => found.batches }) ?? []
+    for at in 0..=batches.len() {
+        let part = try handoff_part(c, at + 1, wanted)
+        out.push(match part {
+            .Ok(text) => if queue == NO_QUEUE { js_string(text) } else { checksum(std.bytes.of_str(text)) },
+            .Err(e) => refusal_line(e),
+        })
+    }
+    joined(out, "\n")
+}
+
+/// `e` as the `outcome` of scripts/reference-kit.ts says it.
+priv fn refusal_line(e: Invalid) -> str {
+    compact_json(texts_json(["Exit", e.message.clone(), e.hint.clone()]))
+}
+
+priv fn entry_answer(c: ReviewCatalogue, id: str) -> str {
+    let entry = try catalogue_entry(c, id)
+    match entry {
+        .Ok(found) => compact_json(found),
+        .Err(e) => refusal_line(e),
+    }
+}
+
+test "handoff: parts and entries are those of TypeScript for every queue" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-handoff")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let r = recording("report-handoff")?
+        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
+        for case in [("open", false, ""), ("all", true, "/tmp/verdicts \"for\" żółć.json")] {
+            let report = varied_report()
+            if !case.2.is_empty() { report.verdict_file = .Some(case.2.clone()) }
+            let verdicts = verdicts_text(report)
+            let c = saved_catalogue(report, case.1)
+            let ids: Vec<str> = [HASH_A, "toString", "", c.report.results[0].review_id.clone(), c.report.results[4].review_id.clone(), c.report.results[7].review_id.clone(), c.shared.fragments[0].id.clone(), c.shared.fragments[2].id.clone()]
+            let shown: Vec<str> = []
+            for queue in [NO_QUEUE, "findings", "context", "documentation"] { shown.push(parts_answer(c, queue)) }
+            for id in ids { shown.push(entry_answer(c, id)) }
+            let expected = answer(mut r, case.0, dir, "handoff-parts", ["plan", verdicts, HASH_C, "${case.1}", case.2, compact_json(texts_json(ids))])?
+            assert_same(case.0, expected, joined(shown, "\n"))
+        }
+        close_recording(r)?
+    }
+}
+
+test "handoff: a report that was not saved has no handoff" {
+    let c = review_catalogue(varied_report(), false)
+    let batches = try handoff_batches(c, .None)
+    assert batches.err().map({ move e => e.message }) == .Some("Create a snapshot with argus report create first")
+    let entry = try catalogue_entry(c, c.report.results[0].review_id)
+    assert entry.err().map({ move e => e.message }) == .Some("Create a snapshot with argus report create first")
+    assert catalogue_entry(c, c.shared.fragments[0].id)?.get("snapshotId")? is .Null
+    let settled = review_catalogue(report_data(ReviewPlan { root: PLAN_ROOT, model: "m", file_count: 0, target_count: 0 }, 0, REPORT_TIME), false)
+    assert handoff_batches(settled, .None)?.batches.is_empty()
+}
+
+/// A plan of `count` flagged checks, one for each context with a source of `length` characters.
+priv fn wide_plan(count: u64, length: u64) -> ReviewPlan {
+    let plan = ReviewPlan { root: PLAN_ROOT, model: "jev-1.13.0", file_count: count, target_count: 1, targets: [sample_target("src/a.ts", "a", "methods", 1)] }
+    let question = sample_question("contract", ["problem"])
+    let answer = sample_answer("problem", 0.9, [("problem", 0.9), ("okay", 0.1), ("insufficient_context", 0.0)])
+    for i in 0..count {
+        plan.contexts.push(ReviewContext { language: "Plain", path: "$i.txt", source: "a".repeat(length) })
+        plan.items.push(ReviewItem { target: 0, context: i, instructions: "Is it right?", question: question.clone(), input_hash: checksum("$i"), question_hash: HASH_A, evaluation: .Some(answer.clone()) })
+    }
+    plan
+}
+
+test "handoff: parts end where those of TypeScript end, to the byte" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-batches")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let limit = HANDOFF_PART_BYTES - HANDOFF_RESERVE_BYTES
+        let pair = saved_catalogue(report_data(wide_plan(2, 1000), 7, REPORT_TIME), false)
+        let room = (limit - handoff_batches(pair, .None)?.batches[0].bytes) / 2 + 1000
+        let plans: Vec<ReviewPlan> = [wide_plan(1, limit), wide_plan(3, limit)]
+        for extra in 0..4 { plans.push(wide_plan(2, room + extra - 1)) }
+        let d = Dice { state: 77 }
+        for _ in 0..12 { plans.push(drawn_plan(mut d, 10 + roll(mut d, 60), 9000)) }
+        let texts: Vec<str> = []
+        let shown: Vec<str> = []
+        let split: u64 = 0
+        for plan in plans {
+            texts.push(plan_text(plan))
+            let c = saved_catalogue(report_data(plan.clone(), 7, REPORT_TIME), false)
+            let batches = handoff_batches(c, .None)?.batches
+            let line: Vec<str> = []
+            for at in 0..batches.len() {
+                assert pretty_json(handoff_bundle(c, batches[at].results)?).len() == batches[at].bytes + 1
+                line.push("${batches[at].results.len()} ${checksum(std.bytes.of_str(handoff_part_text(c, batches, at)?))}")
+            }
+            if batches.len() > 2 { split += 1 }
+            shown.push(joined(line, " "))
+        }
+        assert split >= 8
+        put(std.path.join(dir, "plans"), "[${joined(texts, ",")}]")?
+        let r = recording("report-batches")?
+        assert_same("batches", answer(mut r, "batches", dir, "handoff-batches", ["plans", HASH_C])?, joined(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "handoff: every check, question, context and piece of evidence is measured once" {
+    for count in [1u64, 50, 400] {
+        let plan = wide_plan(count, 2000)
+        for i in 0..count { plan.contexts[i].related = [RelatedSource { path: "shared.ts", source: "b".repeat(3000) }] }
+        let c = saved_catalogue(report_data(plan, 7, REPORT_TIME), false)
+        let batches = handoff_batches(c, .None)?
+        assert batches.measured == 3 * count + 2
+        assert (batches.batches.len() == 1) == (count == 1)
+    }
+}
+
+test "handoff: indented JSON is measured as it is written" {
+    let c = saved_catalogue(varied_report(), true)
+    let documents: Vec<std.json.Value> = [catalogue_entry(c, c.report.results[0].review_id)?, report_index_json(c.report), .Null, .Bool { value: true }, .Bool { value: false }, moved_list([]), moved_object([]), moved_list([moved_object([]), moved_list([moved_list([])])]), clikit.str_json(hostile_text()), number_json(0.1), number_json(std.f64.INFINITY)]
+    for v in documents {
+        for depth in [0u64, 1, 3] {
+            let text = ""
+            push_pretty(mut text, v, depth)
+            assert pretty_bytes(v, depth) == text.len()
+        }
+    }
+}
