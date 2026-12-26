@@ -134,8 +134,10 @@ priv fn put_mode(root: str, path: str, mode: str, text: str) needs { std.sys.Fs,
     chmod(mode, full)?
 }
 
-/// Packs `<root>/release` into `<root>/release.tar.gz`.
+/// Packs `<root>/release` into `<root>/release.tar.gz`. GNU tar gives the directory it unpacks into
+/// the mode of the packed one and bsdtar does not, so that mode is the one Hydra unpacks into.
 priv fn pack_release(root: str) needs { std.sys.Process } fails { std.sys.IoError } {
+    chmod("700", std.path.join(root, "release"))?
     let cmd = std.sys.command("tar")
     for a in ["czf", "release.tar.gz", "-C", "release", "."] {
         cmd.args.push(a.clone())

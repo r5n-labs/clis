@@ -172,6 +172,7 @@ export const runnerQueries: Record<string, Query> = {
       },
       pack: async () => {
         const env = { COPYFILE_DISABLE: "1", PATH: TOOLS_PATH };
+        fs.chmodSync("release", 0o700);
         await Bun.spawn(["tar", "czf", "release.tar.gz", "-C", "release", "."], { env }).exited;
       },
       put: async (subject, text) => {
