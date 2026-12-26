@@ -1,0 +1,185 @@
+namespace argus
+
+/// The TypeScript files of a project with what is known between them, `ModuleIndex`, the caches of
+/// `ReferenceGraph` and the caller index of `TypeScriptReferences`. It keeps places in the list of
+/// modules that every function takes beside it, so two versions of a project can share the modules
+/// of the files that are the same in both. `followed` and `probed` count the expressions that were
+/// followed and the paths that were looked for, `measured` the texts whose length was taken.
+priv struct TsProject {
+    order: Vec<u64>
+    paths: Map<str, u64>
+    files: Vec<u64>
+    exports: Vec<Map<str, Vec<u64>>>
+    first_records: Vec<u64>
+    records: Vec<TsRecord>
+    fixtures: Vec<Vec<u64>>
+    declarations: Map<(u64, u64), Vec<u64>>
+    targets: Vec<Map<str, u64>>
+    ranks: Vec<u64> = []
+    notes: Vec<TsNote> = []
+    note_places: Vec<Map<str, u64>>
+    answers: Vec<TsAnswer> = []
+    answer_places: Vec<Map<(u64, u64), u64>>
+    directories: Map<str, u64>
+    locations: Vec<Option<u64>>
+    resolutions: Vec<Map<str, Option<u64>>> = []
+    callers: Option<Map<u64, Vec<TargetPlace>>> = .None
+    selections: u64 = 0
+    followed: u64 = 0
+    probed: u64 = 0
+    measured: u64 = 0
+}
+
+/// The index over the modules at `places` of `modules`, in the order of the project, whose files are
+/// in `files`. A module without a file of the project is passed over.
+priv fn typescript_project(modules: [TsModule], places: [u64], files: SourceFiles) -> TsProject {
+    let count = modules.len()
+    let p = TsProject {
+        order: [],
+        paths: Map.new(),
+        files: Vec.filled(count, 0),
+        exports: Vec.from_fn(count, { _ => Map.new() }),
+        first_records: Vec.filled(count, 0),
+        records: [],
+        fixtures: Vec.from_fn(count, { _ => [] }),
+        declarations: Map.new(),
+        targets: Vec.from_fn(count, { _ => Map.new() }),
+        note_places: Vec.from_fn(count, { _ => Map.new() }),
+        answer_places: Vec.from_fn(count, { _ => Map.new() }),
+        directories: Map.new(),
+        locations: Vec.filled(count, .None),
+    }
+    for m in places {
+        let .Some(file) = file_place(files, modules[m].path) else { continue }
+        p.order.push(m)
+        p.paths.insert(modules[m].path.clone(), m)
+        p.files[m] = file
+        for i in 0..modules[m].exports.len() { p.exports[m].push_entry(modules[m].exports[i].name.clone(), i) }
+        p.first_records[m] = p.records.len()
+        for unit in 0..modules[m].units.len() { p.records.push(TsRecord { module: m, unit }) }
+        for unit in 0..modules[m].units.len() - 1 {
+            if modules[m].units[unit].role == .Some(.Fixture) { p.fixtures[m].push(unit) }
+            if modules[m].units[unit].kind == .Declaration { p.declarations.push_entry((m, modules[m].units[unit].scope), unit) }
+        }
+    }
+    p
+}
+
+/// The place of the record of a unit.
+priv fn ts_record(p: TsProject, m: u64, unit: u64) -> u64 {
+    p.first_records[m] + unit
+}
+
+/// The unit of the module `m` with the id `id` that has a target.
+priv fn ts_unit_with_target(mut p: TsProject, modules: [TsModule], m: u64, id: str) -> Option<u64> {
+    if p.targets[m].is_empty() {
+        for unit in 0..modules[m].units.len() {
+            if modules[m].units[unit].target.is_some() { p.targets[m].insert(modules[m].units[unit].id.clone(), unit) }
+        }
+    }
+    p.targets[m].lookup(id)
+}
+
+/// The place of the path of the module `m` among all paths in the order of names.
+priv fn ts_rank(mut p: TsProject, modules: [TsModule], m: u64) -> u64 {
+    if p.ranks.is_empty() {
+        let paths: Vec<str> = []
+        for place in p.order { paths.push(modules[place].path.clone()) }
+        p.ranks = Vec.filled(modules.len(), 0)
+        let sorted = sorted_places(paths)
+        for rank in 0..sorted.len() { p.ranks[p.order[sorted[rank]]] = rank }
+    }
+    p.ranks[m]
+}
+
+/// The module that `reference` means in the module `from`, `resolve` in ModuleIndex.ts. Only a
+/// relative reference can mean a file of the project. Every answer is kept for its directory.
+priv fn ts_module_at(mut p: TsProject, modules: [TsModule], from: u64, reference: str) -> Option<u64> {
+    if !reference.starts_with(".") { return .None }
+    let directory: u64 = match p.locations[from] {
+        .Some(known) => known,
+        .None => {
+            let path = ts_directory(modules[from].path)
+            let at: u64 = p.directories.lookup(path) ?? p.resolutions.len()
+            if at == p.resolutions.len() {
+                p.directories.insert(path, at)
+                p.resolutions.push(Map.new())
+            }
+            p.locations[from] = .Some(at)
+            at
+        }
+    }
+    if p.resolutions[directory].lookup(reference) is .Some(known) { return known }
+    let found = ts_probe(mut p, ts_joined("${p.directories.keys_view()[directory]}/$reference"))
+    p.resolutions[directory].insert(reference[0..].clone(), found)
+    found
+}
+
+/// The module that the path without its extension, with the one of the JavaScript it becomes, or of
+/// the folder can mean, `lookup` in ModuleIndex.ts.
+priv fn ts_probe(mut p: TsProject, path: str) -> Option<u64> {
+    if path.starts_with("../") || path.starts_with("/") { return .None }
+    let extension = ts_extension(path)
+    let stem = path[..path.len() - extension.len()]
+    for suffix in ts_substitutions(extension) {
+        if ts_probe_exact(mut p, "$stem$suffix") is .Some(m) { return .Some(m) }
+    }
+    if ts_probe_exact(mut p, path) is .Some(m) { return .Some(m) }
+    let folder: str = if path == "." { "" } else if path.ends_with("/") { path[0..].clone() } else { "$path/" }
+    for prefix in [path[0..].clone(), "${folder}index"] {
+        for suffix in [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".d.mts", ".d.cts"] {
+            if ts_probe_exact(mut p, "$prefix$suffix") is .Some(m) { return .Some(m) }
+        }
+    }
+    .None
+}
+
+priv fn ts_probe_exact(mut p: TsProject, path: str) -> Option<u64> {
+    p.probed += 1
+    p.paths.lookup(path)
+}
+
+/// The extensions of TypeScript that become the JavaScript extension `extension`.
+priv fn ts_substitutions(extension: str) -> Vec<str> {
+    match extension {
+        ".js" => [".ts", ".tsx", ".d.ts"],
+        ".mjs" => [".mts", ".d.mts"],
+        ".cjs" => [".cts", ".d.cts"],
+        _ => [],
+    }
+}
+
+/// `posix.dirname(path)` for a path of the project.
+priv fn ts_directory(path: str) -> str {
+    match (try path.rfind("/")).ok() {
+        .Some(at) => path[..at].clone(),
+        .None => ".",
+    }
+}
+
+/// `posix.extname(path)`.
+priv fn ts_extension(path: str) -> str {
+    let end = path.len()
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    let name = ts_file_name(path[..end].clone())
+    match (try name.rfind(".")).ok() {
+        .Some(at) => if at == 0 || name == ".." { "" } else { name[at..].clone() },
+        .None => "",
+    }
+}
+
+/// `posix.normalize(path)`, where a path that leads nowhere is `.`.
+priv fn ts_joined(path: str) -> str {
+    let parts: Vec<str> = []
+    for part in path.split("/") {
+        if part.is_empty() || part == "." { continue }
+        if part == ".." && !parts.is_empty() && parts[parts.len() - 1] != ".." {
+            parts.truncate(parts.len() - 1)
+            continue
+        }
+        parts.push(part.clone())
+    }
+    let joined = std.text.join(parts, "/")
+    if path.ends_with("/") { return if joined.is_empty() { "./" } else { "$joined/" } }
+    if joined.is_empty() { "." } else { joined }
+}
