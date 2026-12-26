@@ -1,0 +1,118 @@
+namespace argus
+
+priv const CONTEXT_QUEUE: str = "context"
+priv const FINDINGS_QUEUE: str = "findings"
+priv const INSUFFICIENT_CONTEXT: str = "insufficient_context"
+
+/// Whether an answer is worth a review, and why, `selectCandidate` in reports/selection.ts.
+priv struct CandidateChoice {
+    flagged: bool
+    concern_probability: f64
+    reason: Option<str>
+}
+
+priv fn probability_of(a: Answer, choice: str) -> f64 {
+    for pair in a.probabilities {
+        if pair.0 == choice { return pair.1 }
+    }
+    0.0
+}
+
+/// `selectCandidate` in reports/selection.ts.
+priv fn select_candidate(q: Question, evaluation: Option<Evaluation>) -> CandidateChoice {
+    let .Some(e) = evaluation else { return CandidateChoice { flagged: false, concern_probability: 0.0, reason: .None } }
+    let concern: f64 = 0.0
+    for choice in q.flag { concern += probability_of(e.answer, choice) }
+    if has_text(q.flag, e.answer.choice) && e.answer.confidence >= q.min_confidence {
+        return CandidateChoice { flagged: true, concern_probability: concern, reason: .Some("Flagged winning answer") }
+    }
+    let uncertain = !q.flag.is_empty() && q.min_concern_probability is .Some(least) && concern >= least
+    CandidateChoice { flagged: uncertain, concern_probability: concern, reason: if uncertain { .Some("Combined probability of concerning answers") } else { .None } }
+}
+
+/// Whether `verdict` closes a candidate, `isSettled` in reports/candidates.ts.
+priv fn is_settled(verdict: Option<str>) -> bool {
+    verdict is .Some(v) && v != "uncertain"
+}
+
+priv fn result_verdict(item: ReportResult) -> Option<str> {
+    let .Some(v) = item.verification else { return .None }
+    .Some(v.result.verdict.clone())
+}
+
+/// The queue that the question of `item` gives the answer `choice`, if it names one.
+priv fn queue_of_choice(r: Report, item: ReportResult, choice: str) -> Option<str> {
+    let .Some(queues) = r.questions[item.definition].1.review_queues else { return .None }
+    for pair in queues {
+        if pair.0 == choice { return .Some(pair.1.clone()) }
+    }
+    .None
+}
+
+/// Whether somebody should look at `item`, `isReviewCandidate` in reports/candidates.ts.
+priv fn is_review_candidate(r: Report, item: ReportResult, include_verified: bool) -> bool {
+    if !include_verified && is_settled(result_verdict(item)) { return false }
+    if item.flagged || item.status == BLOCKED { return true }
+    if item.initial_evaluation is .Some(first) && first.answer.choice == INSUFFICIENT_CONTEXT { return true }
+    let .Some(e) = item.evaluation else { return false }
+    e.answer.choice == INSUFFICIENT_CONTEXT || queue_of_choice(r, item, e.answer.choice) == .Some(CONTEXT_QUEUE)
+}
+
+/// The places of the results of `r` that need a review, `reviewCandidates` in reports/llm.ts.
+priv fn review_candidates(r: Report, include_verified: bool) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..r.results.len() {
+        if is_review_candidate(r, r.results[i], include_verified) { out.push(i) }
+    }
+    out
+}
+
+/// Which of `REVIEW_QUEUES` the result `item` belongs to, `reviewQueue` in reports/queues.ts.
+priv fn result_queue(r: Report, item: ReportResult) -> str {
+    if item.status == BLOCKED || item.status == PENDING { return CONTEXT_QUEUE }
+    let .Some(e) = item.evaluation else { return FINDINGS_QUEUE }
+    queue_of_choice(r, item, e.answer.choice) ?? FINDINGS_QUEUE
+}
+
+/// A candidate as `argus report list` shows it, `CandidateEntry` in reports/candidates.ts.
+priv struct CandidateEntry {
+    review_id: str
+    queue: str
+    path: str
+    line: u64
+    target: str
+    question: str
+    answer: str
+    confidence: Option<f64>
+    verification: Option<str>
+}
+
+/// `candidateEntry` in reports/candidates.ts.
+priv fn candidate_entry(r: Report, item: ReportResult) -> CandidateEntry {
+    CandidateEntry {
+        review_id: item.review_id.clone(),
+        queue: result_queue(r, item),
+        path: item.path.clone(),
+        line: item.line,
+        target: item.target.clone(),
+        question: item.question.clone(),
+        answer: if item.evaluation is .Some(e) { e.answer.choice.clone() } else { item.status.clone() },
+        confidence: if item.evaluation is .Some(e) { .Some(e.answer.confidence) } else { .None },
+        verification: result_verdict(item),
+    }
+}
+
+/// `e` as `JSON.stringify` writes the TypeScript entry.
+priv fn candidate_entry_json(e: CandidateEntry) -> std.json.Value {
+    let o = std.json.object()
+    o.push("reviewId", clikit.str_json(e.review_id))
+    o.push("queue", clikit.str_json(e.queue))
+    o.push("path", clikit.str_json(e.path))
+    o.push("line", count_json(e.line))
+    o.push("target", clikit.str_json(e.target))
+    o.push("question", clikit.str_json(e.question))
+    o.push("answer", clikit.str_json(e.answer))
+    o.push("confidence", number_or_null(e.confidence))
+    o.push("verification", text_or_null(e.verification))
+    o.finish()
+}

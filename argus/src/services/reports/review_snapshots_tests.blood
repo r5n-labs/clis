@@ -1,0 +1,59 @@
+namespace argus
+
+priv const SAMPLE_FILES: str = "{\"src/a.ts\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"10\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"9\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}"
+
+priv fn sample_files() -> Vec<(str, str)> {
+    [("src/a.ts", HASH_C), ("10", HASH_A), ("9", HASH_B)]
+}
+
+priv fn snapshots_in(state: str) -> ReviewSnapshots {
+    ReviewSnapshots { root: PLAN_ROOT, directory: std.path.join(state, REVIEWS_DIRECTORY) }
+}
+
+/// What `r` holds, or its failure, in the form of the `report-reads` query.
+priv fn read_answer(s: ReviewSnapshots, id: Option<str>, dir: str) -> str needs { std.sys.Fs } {
+    let read = try read_snapshot(s, id)
+    let report = match read {
+        .Ok(r) => report_text(r),
+        .Err(f) => failure_line(f, dir),
+    }
+    let listed = try read_snapshot_index(s, id)
+    let index = match listed {
+        .Ok(i) => {
+            let entries: Vec<std.json.Value> = []
+            for e in i.candidates { entries.push(candidate_entry_json(e)) }
+            compact_json(moved_object([("version", count_json(1)), ("snapshotId", clikit.str_json(i.snapshot_id)), ("root", clikit.str_json(i.root)), ("protocol", clikit.str_json(i.protocol)), ("candidates", moved_list(entries))]))
+        },
+        .Err(f) => failure_line(f, dir),
+    }
+    "$report\n$index"
+}
+
+test "snapshot: TypeScript and Blood save the same snapshot, and each reads the other's" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let r = recording("report-snapshots")?
+        let report = varied_report()
+        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
+        let saved = answer(mut r, "saved", dir, "report-save", ["plan", verdicts_text(report), SAMPLE_FILES, "typescript"])?
+        save_snapshot(snapshots_in(std.path.join(dir, "blood")), mut report, sample_files())?
+        assert_same("saved", saved, "${report.snapshot_id ?? "none"}\n${tree_text(std.path.join(dir, "blood"))?}")
+
+        let kept = answer(mut r, "kept", dir, "report-save-again", ["plan", verdicts_text(report), SAMPLE_FILES, "again"])?
+        let again = snapshots_in(std.path.join(dir, "blood"))
+        put(snapshot_path(again, report.snapshot_id ?? "")?, "kept")?
+        put(snapshot_file(again, report.snapshot_id ?? "", "index.json")?, "old")?
+        put(std.path.join(again.directory, LATEST_SNAPSHOT_FILE), "old")?
+        save_snapshot(again, mut report, sample_files())?
+        assert_same("kept", kept, tree_text(std.path.join(dir, "blood"))?)
+
+        plant_tree(std.path.join(dir, "planted"), saved)?
+        let ids = "[[\"planted\",${js_string(PLAN_ROOT)},null],[\"planted\",${js_string(PLAN_ROOT)},${js_string(report.snapshot_id ?? "")}]]"
+        let read = answer(mut r, "read", dir, "report-reads", [ids])?
+        let planted = snapshots_in(std.path.join(dir, "planted"))
+        assert_same("read", read, "${read_answer(planted, .None, dir)}\n${read_answer(planted, report.snapshot_id, dir)}")
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,228 @@
+namespace argus
+
+priv const REPORT_FORMAT_VERSION: u64 = 2
+priv const CHECKED: str = "checked"
+priv const PENDING: str = "pending"
+priv const BLOCKED: str = "blocked"
+
+/// How many saved verdicts of each kind a report has, `verificationSummary` in
+/// reports/verification-summary.ts. `acceptance_rate` is the confirmed and deferred share of the
+/// settled ones.
+priv struct VerificationSummary {
+    confirmed: u64 = 0
+    deferred: u64 = 0
+    false_positives: u64 = 0
+    uncertain: u64 = 0
+    total: u64 = 0
+    acceptance_rate: Option<f64> = .None
+}
+
+/// The counts of a report.
+@derive(Copy)
+priv struct ReportSummary {
+    files: u64 = 0
+    targets: u64 = 0
+    questions: u64 = 0
+    checked: u64 = 0
+    pending: u64 = 0
+    blocked: u64 = 0
+    flagged: u64 = 0
+    requests: u64 = 0
+}
+
+/// One question about one target with its answer, an item of `results` in reports/report-data.ts.
+/// `context` and `definition` are places in the lists of the report, where `contextId` and
+/// `definitionId` come from; what the context leaves unresolved, and its notes, stay in the context.
+priv struct ReportResult {
+    review_id: str
+    definition: u64
+    instructions: str
+    verification: Option<Verification> = .None
+    path: str
+    line: u64
+    target: str
+    group: str
+    question: str
+    input_hash: str
+    question_hash: str
+    context: u64
+    status: str
+    reason: Option<str> = .None
+    expanded: bool = false
+    note: Option<str> = .None
+    flagged: bool = false
+    concern_probability: f64 = 0.0
+    selection_reason: Option<str> = .None
+    evaluation: Option<Evaluation> = .None
+    initial_evaluation: Option<Evaluation> = .None
+}
+
+/// What a run found, `Report` in reports/report-data.ts. `contexts` and `questions` hold an id and
+/// its value, each once. TypeScript orders the members of a report it read from a snapshot
+/// differently from those of one it made; `restored` and `verdict_file_saved` tell which order a
+/// document of this report has.
+priv struct Report {
+    snapshot_id: Option<str> = .None
+    verdict_file: Option<str> = .None
+    root: str
+    model: str
+    generated_at: str
+    verification_summary: VerificationSummary = VerificationSummary {}
+    summary: ReportSummary
+    skipped: Vec<SkippedFile>
+    results: Vec<ReportResult>
+    contexts: Vec<(str, ReviewContext)>
+    questions: Vec<(str, Question)>
+    restored: bool = false
+    verdict_file_saved: bool = false
+}
+
+/// The ids that a plan gives its report. `contexts` and `questions` hold each id once, with the
+/// place of the first context or item that has it; `context_of` and `question_of` give the place in
+/// those lists for every item. `hashed` counts the fingerprints that this took.
+priv struct PlanIds {
+    contexts: Vec<(str, u64)> = []
+    questions: Vec<(str, u64)> = []
+    review_definitions: Vec<str> = []
+    context_of: Vec<u64> = []
+    question_of: Vec<u64> = []
+    hashed: u64 = 0
+}
+
+/// Fingerprints each context that an item of `plan` uses, and each question, once.
+priv fn plan_ids(plan: ReviewPlan) -> PlanIds {
+    let ids = PlanIds {}
+    let context_places: Map<u64, u64> = Map.new()
+    let known_contexts: Map<str, u64> = Map.new()
+    let same_id: Map<str, Vec<u64>> = Map.new()
+    for i in 0..plan.items.len() {
+        let place = plan.items[i].context
+        if context_places.lookup(place) is .Some(at) {
+            ids.context_of.push(at)
+        } else {
+            ids.hashed += 1
+            let id = fingerprint(report_context_json(plan.contexts[place]))
+            let at: u64 = known_contexts.lookup(id) ?? ids.contexts.len()
+            if at == ids.contexts.len() {
+                known_contexts.insert(id.clone(), at)
+                ids.contexts.push((id, place))
+            }
+            context_places.insert(place, at)
+            ids.context_of.push(at)
+        }
+        ids.question_of.push(question_place(plan, i, mut ids, mut same_id))
+    }
+    ids
+}
+
+/// The place in `ids.questions` of the question that the item `i` asks. Equal questions are found by
+/// comparing them, among those with the same name.
+priv fn question_place(plan: ReviewPlan, i: u64, mut ids: PlanIds, mut same_id: Map<str, Vec<u64>>) -> u64 {
+    let q = plan.items[i].question
+    let candidates: Vec<u64> = same_id.lookup(q.id) ?? []
+    for at in candidates {
+        if same_question(plan.items[ids.questions[at].1].question, q) { return at }
+    }
+    let at = ids.questions.len()
+    ids.hashed += 2
+    ids.questions.push((fingerprint(question_json(q)), i))
+    ids.review_definitions.push(fingerprint(question_json(Question { review_queues: .None, ..q.clone() })))
+    candidates.push(at)
+    same_id.insert(q.id.clone(), candidates)
+    at
+}
+
+/// The report on `plan`, `reportData` in reports/report-data.ts. It takes over the contexts of the
+/// plan, whose sources can be large. `requests` counts the requests that are still needed.
+priv fn report_data(move plan: ReviewPlan, requests: u64, generated_at: str) -> Report {
+    let ids = plan_ids(plan)
+    let results: Vec<ReportResult> = []
+    let summary = ReportSummary { files: plan.file_count, targets: plan.target_count, questions: plan.items.len(), requests }
+    for i in 0..plan.items.len() {
+        let result = report_result(plan, i, ids)
+        match result.status {
+            "checked" => summary.checked += 1,
+            "blocked" => summary.blocked += 1,
+            _ => summary.pending += 1,
+        }
+        if result.flagged { summary.flagged += 1 }
+        results.push(result)
+    }
+    let questions: Vec<(str, Question)> = []
+    for entry in ids.questions { questions.push((entry.0.clone(), plan.items[entry.1].question.clone())) }
+    let contexts: Vec<(str, ReviewContext)> = []
+    for entry in ids.contexts {
+        let gone = ReviewContext { language: "", path: "", source: "" }
+        contexts.push((entry.0.clone(), std.mem.replace(mut plan.contexts[entry.1], gone)))
+    }
+    Report {
+        root: plan.root.clone(), model: plan.model.clone(), generated_at: generated_at.clone(), summary,
+        skipped: sorted_skipped(plan.skipped), results, contexts, questions,
+    }
+}
+
+priv fn sorted_skipped(files: [SkippedFile]) -> Vec<SkippedFile> {
+    let paths: Vec<str> = []
+    for file in files { paths.push(file.path.clone()) }
+    let out: Vec<SkippedFile> = []
+    for at in sorted_places(paths) { out.push(files[at].clone()) }
+    out
+}
+
+/// The result of the item `i` of `plan`.
+priv fn report_result(plan: ReviewPlan, i: u64, ids: PlanIds) -> ReportResult {
+    let item = plan.items[i]
+    let target = plan.targets[item.target]
+    let question = ids.question_of[i]
+    let chosen = select_candidate(item.question, item.evaluation)
+    ReportResult {
+        review_id: report_review_id(item.input_hash, ids.review_definitions[question], item.evaluation),
+        definition: question,
+        instructions: item.instructions.clone(),
+        path: target.path.clone(),
+        line: target.line,
+        target: "${target.owner}.${target.name}",
+        group: target.group.clone(),
+        question: item.question.id.clone(),
+        input_hash: item.input_hash.clone(),
+        question_hash: item.question_hash.clone(),
+        context: ids.context_of[i],
+        status: if item.evaluation.is_some() { CHECKED } else if item.blocked.is_some() { BLOCKED } else { PENDING },
+        reason: item.blocked.clone(),
+        expanded: item.expanded,
+        note: item.context_note.clone(),
+        flagged: chosen.flagged,
+        concern_probability: chosen.concern_probability,
+        selection_reason: chosen.reason,
+        evaluation: item.evaluation.clone(),
+        initial_evaluation: if item.evaluation.is_some() { .None } else { item.initial_evaluation.clone() },
+    }
+}
+
+/// The id that a verdict refers to. It changes with the reviewed input, with the question apart from
+/// its queues, and with the answer.
+priv fn report_review_id(input_hash: str, review_definition: str, evaluation: Option<Evaluation>) -> str {
+    let answer: std.json.Value = match evaluation {
+        .Some(e) => evaluation_json(e),
+        .None => .Null,
+    }
+    fingerprint(object_of([("protocol", clikit.str_json(REVIEW_PROTOCOL)), ("input", clikit.str_json(input_hash)), ("definitionId", clikit.str_json(review_definition)), ("evaluation", answer)]))
+}
+
+/// Counts the verdicts on the results of `r` again.
+priv fn count_verdicts(r: Report) -> VerificationSummary {
+    let s = VerificationSummary {}
+    for item in r.results {
+        let .Some(v) = item.verification else { continue }
+        match v.result.verdict {
+            "confirmed" => s.confirmed += 1,
+            "deferred" => s.deferred += 1,
+            "false_positive" => s.false_positives += 1,
+            _ => s.uncertain += 1,
+        }
+    }
+    let settled = s.confirmed + s.deferred + s.false_positives
+    s.total = settled + s.uncertain
+    if settled > 0 { s.acceptance_rate = .Some((s.confirmed + s.deferred).to_f64() / settled.to_f64()) }
+    s
+}

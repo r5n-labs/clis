@@ -1,0 +1,89 @@
+namespace argus
+
+priv const SNAPSHOT_VERSION: u64 = 1
+priv const SNAPSHOT_INDEX_VERSION: u64 = 1
+priv const FOREIGN_SNAPSHOT: str = "Review snapshot does not match this project or review protocol"
+
+/// What a snapshot's id is the fingerprint of, `SnapshotIdentity` in ReviewSnapshotStore.ts. `files`
+/// holds the path and the SHA-256 of every file that a reviewer may name as evidence.
+priv struct SnapshotIdentity {
+    root: str
+    protocol: str
+    report_hash: str
+    review_ids: Vec<str>
+    files: Vec<(str, str)>
+}
+
+priv fn snapshot_identity_json(i: SnapshotIdentity) -> std.json.Value {
+    moved_object([
+        ("version", count_json(SNAPSHOT_VERSION)), ("root", clikit.str_json(i.root)), ("protocol", clikit.str_json(i.protocol)), ("reportHash", clikit.str_json(i.report_hash)),
+        ("reviewIds", texts_json(i.review_ids)), ("files", js_value(pairs_json(i.files))),
+    ])
+}
+
+/// The identity of a snapshot of `r` for a project with `files`.
+priv fn snapshot_identity(r: Report, files: [(str, str)]) -> SnapshotIdentity {
+    let review_ids: Vec<str> = []
+    for item in r.results { review_ids.push(item.review_id.clone()) }
+    review_ids.sort_by { a, b => utf16_cmp(a, b) }
+    let kept: Vec<(str, str)> = []
+    for file in files { kept.push(file.clone()) }
+    SnapshotIdentity { root: r.root.clone(), protocol: REVIEW_PROTOCOL, report_hash: snapshot_report_hash(r), review_ids, files: kept }
+}
+
+priv fn parse_snapshot_identity(v: Option<std.json.Value>) -> SnapshotIdentity fails { Invalid } {
+    let raw = closed(v, "snapshot identity", ["version", "root", "protocol", "reportHash", "reviewIds", "files"])?
+    if number_of(member(raw, "version")) != .Some(SNAPSHOT_VERSION.to_f64()) { fail invalid("Unsupported review snapshot version") }
+    let root = text_value(member(raw, "root"))?
+    let protocol = text_value(member(raw, "protocol"))?
+    let report_hash = hash_value(member(raw, "reportHash"))?
+    let review_ids: Vec<str> = []
+    for id in strings_value(member(raw, "reviewIds"))? { review_ids.push(hash_value(.Some(clikit.str_json(id)))?) }
+    let files: Vec<(str, str)> = []
+    for file in record_of(member(raw, "files"), "snapshot files")? { files.push((file.0.clone(), hash_value(.Some(file.1.clone()))?)) }
+    SnapshotIdentity { root, protocol, report_hash, review_ids, files }
+}
+
+/// The candidates of a snapshot, which `argus report list` reads instead of the snapshot itself,
+/// `SnapshotIndex` in verification/snapshot-index.ts.
+priv struct SnapshotIndex {
+    snapshot_id: str
+    root: str
+    protocol: str
+    candidates: Vec<CandidateEntry>
+}
+
+/// `snapshotIndex` in verification/snapshot-index.ts, as `JSON.stringify` writes it.
+priv fn snapshot_index_json(snapshot_id: str, r: Report) -> std.json.Value {
+    let candidates: Vec<std.json.Value> = []
+    for at in review_candidates(r, true) { candidates.push(candidate_entry_json(candidate_entry(r, r.results[at]))) }
+    moved_object([("version", count_json(SNAPSHOT_INDEX_VERSION)), ("snapshotId", clikit.str_json(snapshot_id)), ("root", clikit.str_json(r.root)), ("protocol", clikit.str_json(REVIEW_PROTOCOL)), ("candidates", moved_list(candidates))])
+}
+
+priv fn parse_candidate_entry(v: std.json.Value) -> CandidateEntry fails { Invalid } {
+    let raw = record_of(.Some(v.clone()), "candidate")?
+    let verification = member(raw, "verification")
+    CandidateEntry {
+        review_id: hash_value(member(raw, "reviewId"))?,
+        queue: review_queue(member(raw, "queue") ?? .Null)?,
+        path: text_value(member(raw, "path"))?,
+        line: count_value(member(raw, "line"))?,
+        target: text_value(member(raw, "target"))?,
+        question: text_value(member(raw, "question"))?,
+        answer: text_value(member(raw, "answer"))?,
+        confidence: nullable_number(member(raw, "confidence"))?,
+        verification: if verification is .Some(.Null) { .None } else { .Some(verdict_value(verification)?) },
+    }
+}
+
+/// `parseSnapshotIndex` in verification/snapshot-index.ts.
+priv fn parse_snapshot_index(v: std.json.Value) -> SnapshotIndex fails { Invalid } {
+    let raw = closed(.Some(v.clone()), "snapshot index", ["version", "snapshotId", "root", "protocol", "candidates"])?
+    if number_of(member(raw, "version")) != .Some(SNAPSHOT_INDEX_VERSION.to_f64()) { fail invalid("Unsupported review snapshot index version") }
+    let snapshot_id = hash_value(member(raw, "snapshotId"))?
+    let root = text_value(member(raw, "root"))?
+    let protocol = text_value(member(raw, "protocol"))?
+    let candidates: Vec<CandidateEntry> = []
+    for item in moved_items(member(raw, "candidates"), "candidates must be an array")? { candidates.push(parse_candidate_entry(item)?) }
+    SnapshotIndex { snapshot_id, root, protocol, candidates }
+}
