@@ -7,8 +7,8 @@ priv struct TsSample {
 }
 
 /// The path of the TypeScript samples: a line `=== <title>` for each project, in it a line
-/// `--- <path>` for each file, then its text and one line end. Those named after a test file of
-/// packages/argus are the sources that it tests.
+/// `--- <path>` for each file, then its text and one line end. A project whose title is that of a
+/// test file of the TypeScript Argus holds what that file tests.
 priv fn ts_samples_path() -> str needs { std.sys.Env } fails { clikit.Fault } {
     "${package_root()?}/fixtures/typescript-projects.txt"
 }
