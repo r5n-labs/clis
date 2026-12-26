@@ -372,6 +372,12 @@ out:
 
 launchctl print gui/<uid>/org.r5nlabs.hydra
 r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
+$ hydra service install
+exit 1
+err:
+A supervisor already runs for <root>/.hydra (pid <n>)
+Stop it, then run hydra service install again; its .pid file is in <root>/.hydra/supervisor
+r-1 running, r-2 stopped, r-3 running | r-1 up, r-2 down
 $ hydra service install --yes
 exit 1
 err:

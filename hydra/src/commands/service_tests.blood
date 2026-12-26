@@ -31,6 +31,7 @@ priv fn service_command_course(name: str, platform: str, file: str, gone: SiteSt
         step("hold", "r-1"),
         hydra_line("service"),
         hydra_line("service --json"),
+        hydra_line("service install"),
         hydra_line("service install --yes"),
         do_with("put", ".hydra/config.json", "{}"),
         hydra_line("service"),

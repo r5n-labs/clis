@@ -1,7 +1,5 @@
 namespace hydra
 
-/// The most tasks `std.tasks` runs at the same time.
-priv const MOST_AT_ONCE: u64 = 64
 priv const NO_RUNNERS_HINT: str = "Run hydra start --create to provision runners"
 
 /// A runner that a command could not handle, while it went on with the others.
@@ -83,10 +81,9 @@ priv fn select_runners(requested: [str], records: Vec<RunnerRecord>) -> Vec<Runn
     out
 }
 
-/// How many runners a command handles at the same time.
+/// How many runners a command handles at the same time; `std.tasks` takes more than 64 as 64.
 priv fn concurrency_of(call: Call) -> u64 fails { clikit.Fault } {
-    let given = whole_option(call, "concurrency", 1, "--concurrency must be a positive whole number")?
-    std.num.min(given, MOST_AT_ONCE)
+    whole_option(call, "concurrency", 1, "--concurrency must be a positive whole number")?
 }
 
 /// How long `--wait` waits.

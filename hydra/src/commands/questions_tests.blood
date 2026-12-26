@@ -93,8 +93,10 @@ test "command: profile --remove and cleanup --registrations ask before they reac
         std.sys.Fs.remove(std.path.join(root, "api/2"))?
         let question = "? This will stop and remove 2 runner(s). Continue?"
         let before = untouched(root)?
-        let refused = at_terminal(root, ["profile", "main", "--remove"], [clikit.typed(question, clikit.ESCAPE)])?
-        assert refused.code == 0 && untouched(root)? == before
+        for keys in ["n", clikit.ENTER, clikit.ESCAPE] {
+            let refused = at_terminal(root, ["profile", "main", "--remove"], [clikit.typed(question, keys)])?
+            assert refused.code == 0 && untouched(root)? == before
+        }
         let agreed = at_terminal(root, ["profile", "main", "--remove"], [clikit.typed(question, "y"), clikit.typed("Removed profile \"main\".", "")])?
         assert agreed.code == 0 && names_in(std.path.join(root, "runners"))?.is_empty()
     }
