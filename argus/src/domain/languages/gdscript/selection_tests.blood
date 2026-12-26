@@ -195,10 +195,19 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
         ("t.gd", "extends Base\nvar own = deep\nvar deep = 1\nfunc before_each():\n\town = 2\nfunc test_one():\n\thelp()\n# a\nfunc help():\n\tpass\n# much longer\nfunc help():\n\treturn far()\nfunc far():\n\tpass\n"),
         ("base.gd", "class_name Base\nvar unused = 1\nvar held = first\nvar first = 2\nfunc setup():\n\theld = 3\n# x\nfunc teardown():\n\tfirst = 1\nfunc after_all():\n\tpass\n"),
     ]
+    let candidates: Vec<(str, str)> = [
+        ("t.gd", "const ONE = preload(\"res://one.gd\")\nfunc setup():\n\tprint(ONE)\nfunc test_one(some):\n\tLast.end()\n\tsome.show()\n"),
+        ("last.gd", "class_name Last\nstatic func end():\n\tLater.none()\n"),
+        ("later.gd", "class_name Later\nstatic func none():\n\treturn 1\n"),
+        ("one.gd", "func show():\n\treturn 1\n"),
+    ]
+    let coarse: Vec<ReferenceOptions> = []
+    for step in 0..SCRIPT_ALLOWANCES / 20 { coarse.push(ReferenceOptions { source_bytes: .Some(step * 20), fixtures: true }) }
     let half = SCRIPT_UNRESOLVED_BYTES / 2 - "\"()\"".len()
     let notes = "func fits():\n\t${repeated("a", half)}()\n\t${repeated("b", half)}()\nfunc over():\n\t${repeated("a", half)}()\n\t${repeated("c", half + 1)}()\n\td()\nfunc none():\n\t${repeated("e", SCRIPT_UNRESOLVED_BYTES)}()\n"
     [
         ScriptProject { given: GodotSources { sources: [("notes.gd", notes)] }, options: [ReferenceOptions {}] },
+        ScriptProject { given: GodotSources { sources: candidates }, options: coarse },
         ScriptProject { given: GodotSources { sources: inherited }, options: fixtures },
         ScriptProject { given: GodotSources { sources: [("chain.gd", chain)] }, options: few },
         ScriptProject { given: GodotSources { sources: small, configuration: "[autoload]\nGame=\"*res://n.txt\"\n" }, options: every },
@@ -208,6 +217,7 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
 /// Projects that show one rule each that no test of TypeScript pins.
 priv fn written_script_projects() -> Vec<GodotSources> {
     let groups: Vec<Vec<(str, str)>> = [
+        [("test.gd", "const ONE = preload(\"res://one.gd\")\nconst TWO = preload(\"res://two.gd\")\nfunc setup():\n\tprint(ONE, TWO)\nfunc test_one():\n\tONE.new().show()\n"), ("one.gd", "func show():\n\tpass\n"), ("two.gd", "func show():\n\tpass\n")],
         [("x/a.gd", "var v = 1\nfunc f():\n\tpass\n"), ("y/a.gd", "class Inner:\n\tfunc g():\n\t\tmissing()\n"), ("z.gd", "class In:\n\tfunc a():\n\t\tpass\nclass Inner:\n\tfunc b():\n\t\tmissing()\n")],
         [("test.gd", "const HIDDEN = preload(\"res://hidden.gd\")\nconst EFFECT = preload(\"res://effect.gd\")\nconst BOTH = EFFECT\nfunc setup():\n\tvar HIDDEN = 1\n\tprint(HIDDEN, EFFECT, BOTH)\nfunc test_one(some):\n\tsome.show()\n\tsome.field\n"), ("hidden.gd", "func show():\n\tpass\n"), ("effect.gd", "func show():\n\tpass\nfunc field():\n\tpass\n")],
         [("a.gd", "class_name Outer\n## first\nclass A:\n\tfunc m():\n\t\treturn 1\n## second\nclass A extends Outer.A:\n\tfunc n():\n\t\treturn self.m()\n"), ("b.gd", "func run():\n\treturn Outer.A.new().m()\n")],
