@@ -1,0 +1,25 @@
+{
+  "commits": [
+    {
+      "body": "The test that a release unit declares every file with its version also\nsearched tests, fixtures and scripts, which hold versions of their own. When\nthe release plan briefly had sisyphus at 1.0.0 (see #247), 49 more files\nmatched and the release branch failed in CI, although develop was green.\n\nThe search now leaves those folders and files out. Checked by hand: it\npasses with sisyphus at 1.0.0, and still fails when a source file outside\nthe declared ones holds the version.",
+      "hash": "f5c9830",
+      "message": "look for a unit's version only where a release writes it (#248)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "tools",
+      "subject": "test(tools): look for a unit's version only where a release writes it (#248)",
+      "type": "test"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ],
+  "id": "0003-f3093d31",
+  "message": "Tests",
+  "patch": [
+    "@r5n/tools"
+  ]
+}

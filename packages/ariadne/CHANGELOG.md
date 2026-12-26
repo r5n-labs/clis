@@ -1,5 +1,53 @@
 # @r5n/ariadne
 
+## ✨ 0.18.0 (2026-12-26)
+
+### 🪨 Features
+
+- [`65ede62`](https://github.com/r5n-labs/clis/commit/65ede62) feat(ariadne): decide everything that waits for you in one place (#250)
+  <details>
+  <summary>Details</summary>
+
+  Approving with ari no longer means copying task ids. A person sees
+  everything that waits for them in one place, picks, and confirms once.
+  
+  What changes:
+  - `ari approve` without an id lists all that waits for a person, in every
+    worktree of the repository: untrusted commands, changed contracts, blocked
+    questions and stages that need an approval. At a terminal it opens a
+    picker.
+  - `ari propose` lets an agent file the answer to a blocked question, or the
+    reason for a changed contract. The person confirms the text instead of
+    typing it. The screen says that an agent wrote it.
+  - `ari approve --accept <code>[,<code>...]` records listed items by their
+    short code, after one confirmation for all of them.
+  - `ari install --presence` lets agents start the approval dialog. A person
+    runs it once and confirms it with Touch ID or a security key. `ari
+    uninstall --presence` takes it back.
+  
+  What stays guaranteed:
+  - Only a person records a decision. ari itself enforces this; the shell hook
+    is only early feedback.
+  - While agents may start the dialog, only the method that was set up then,
+    and for a security key only that key, records approvals, answers and
+    contracts. A key press at a terminal records none of them, for the person
+    either. It still trusts commands with `ari approve --config`.
+  - A decision is refused when its task, contract or files changed while the
+    confirmation waited.
+  - Text from an agent is read with a closed schema and a size limit, and
+    hidden characters are shown escaped.
+  - `SECURITY.md` names the limits. An agent that gets past the shell hook has
+    the rights of the account and can undo the setup.
+  
+  Also:
+  - The size budget of the ariadne bundle goes from 900 KB to 950 KB; the
+    bundle is 933 KB.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.5 → 0.8.6
+- `@r5n/tools` 0.11.0 → 0.12.0
+
 ## 📦 0.17.1 (2026-12-26)
 
 ### Dependency updates
