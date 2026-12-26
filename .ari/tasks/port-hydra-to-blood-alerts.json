@@ -3,7 +3,141 @@
   "attempts": 0,
   "base": "ae3f0a0e9669a54ece5d091860c3d281f82f96fd",
   "contractHash": "8847298d2201662edb5eae3a4b7342efcc0804aa957d173b481d314fe695538f",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T07:25:47.041Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "10 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 103,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k alert:",
+              "durationMs": 22490,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "alert",
+              "ok": true,
+              "outputSha256": "9c54034d001e0d0d6703a0a18cdf883fd84a8b511fac9cfd7ca3cc64dd46318d",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=16 executed=16 passed=16 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh -k supervise:",
+              "durationMs": 19208,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "supervise",
+              "ok": true,
+              "outputSha256": "a75c0fafb69146b32e9977e8b5faa6eab0386636312ed582d6dd084753dc744b",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -n \"$(ls hydra/fixtures/typescript/alert-*.txt)\" && ! grep -rEn 'webhooks/[0-9]+/[A-Za-z0-9_-]+|Bot [A-Za-z0-9._-]+|fixture-webhook-token|fixture\\.bot-token' hydra/fixtures/typescript",
+              "durationMs": 28,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "secrets",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "sh hydra/scripts/test.sh",
+              "durationMs": 31072,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "2980ddc280484be82b1336abf6be483ddfee2b87bec83260a829bb1a8ee4c9a4",
+              "outputTail": "ok: built hydra.main -> .build/hydra\nok listed=0 picked=181 executed=163 passed=181 failed=0 skipped=0 refused=0 cached=18",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Alerts' hydra/AGENTS.md && grep -q '## Alerts' hydra/docs/changes-from-ts.md",
+              "durationMs": 10,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 191,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "cdbc03a93535755b9001226f3cb9b22f9aec1d0711abdb62a462b6c9f9eb3c85",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1231 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 845,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "667ad12cbad1be5760f9819c625d759d9df32f78c5743d559a77d5dcdc94425d",
+              "outputTail": "Checked 1347 files in 754ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "37 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "230 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "1d1d9aec198738ce04ddfa514a1d254154f94f70"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,11 +160,71 @@
       "detail": "ae3f0a0e9669a54ece5d091860c3d281f82f96fd",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T07:25:47.041Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-hydra-to-blood-alerts",
-  "journalStats": null,
-  "knowledgeUsed": [],
+  "journalStats": {
+    "check": 1,
+    "compact": 2,
+    "context": 3,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 271815127423927,
+    "session": 3,
+    "shell": 117
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-markdown-list-item-s-content",
+    "a-merged-release-commit-whose-publish",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-sigkills-an-ari",
+    "an-ari-note-or-commit-message",
+    "an-interrupt-regression-test-for-ari",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-freezes-contracthash-at-ari-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "bun-does-not-order-the-exit",
+    "clikit-and-workspace-blood-are-landing",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "git-worktree-remove-path-deletes-only",
+    "mutation-checks-of-git-or-release",
+    "no-source-or-test-file-may",
+    "presence-tests-fake-touch-id-only",
+    "publish-a-release-that-is-waiting",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-releases-a-package-for-any",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-cli-privacy-local-copies-test",
+    "tests-reach-the-y-n-confirmation",
+    "the-before-shell-hook-denies-a",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-interminal-helper-in-tests-helpers",
+    "the-queue-agent-s-leader-file",
+    "the-sisyphus-release-pr-is-opened",
+    "the-test-preload-sets-protocol-file",
+    "to-pin-which-commands-ari-verify",
+    "to-prove-a-race-with-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "workflow-step-scripts-in-github-workflows",
+    "write-printable-non-ascii-characters-such"
+  ],
   "lastFailure": null,
   "lockHashes": {
     "packages/core/CHANGELOG.md": "1b6302d7d94e33768a07c2af54d26c3d28f262a82173ced17b5472eba35341d3",
@@ -268,5 +462,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
