@@ -70,10 +70,11 @@ test "snapshot: a snapshot or an index that was changed is refused as in TypeScr
             cases.push(("text$i", id.clone()))
         }
         let detailed = text.replace("\"contextReview\":{", "\"contextReview\":{\"unresolved\":[],\"notes\":[],")
-        let forged: [(str, str); 11] = [
+        let forged: [(str, str); 12] = [
             ("\"skipped\":", "\"old\":"), ("\"initialEvaluation\":", "\"old\":"), ("\"formatVersion\":2", "\"formatVersion\":3"), ("\"group\":\"tests\"", "\"group\":\"suites\""), ("\"contextId\":\"$first\"", "\"contextId\":\"$HASH_B\""),
             ("\"definitionId\":\"${report.questions[0].0}\"", "\"definitionId\":\"toString\""), ("\"contextId\":\"$first\"", "\"contextId\":\"constructor\""), ("\"verdict\":\"deferred\"", "\"verdict\":\"maybe\""),
             ("\"unresolved\":[", "\"old\":["), ("\"minConfidence\":0.6", "\"minConfidence\":6"), ("\"reviewer\":{\"model\":\"reviewer\"", "\"more\":1,\"reviewer\":{\"model\":\"reviewer\""),
+            ("argus-handoff-v1\",\"reportHash", "argus-handoff-v2\",\"reportHash"),
         ]
         for i in 0..forged.len() {
             let (own, sealed) = resealed(detailed, forged[i].0, forged[i].1)?

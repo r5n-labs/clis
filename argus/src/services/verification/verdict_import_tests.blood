@@ -107,11 +107,11 @@ test "snapshot: verdict templates are made once, kept, and listed newest first" 
         let filled = std.sys.Fs.read_text(paths[2])?
         put(paths[2], filled.replace("\"verdict\": \"\",\n      \"rationale\": \"\"", "\"verdict\": \"deferred\",\n      \"rationale\": \"later\""))?
         put(paths[1], filled.replace("\"verdicts\": [", "\"verdicts\": [\n    {\"reviewId\":\"$HASH_A\",\"verdict\":\"confirmed\",\"rationale\":\"r\",\"evidence\":[]},"))?
-        for name in ["b.verdicts.json", "a.verdicts.json", "verdicts.json", "d.verdicts.json.bak", "e.verdicts.JSON"] { put(std.path.join(s.directory, name), filled)? }
+        for name in ["B.verdicts.json", "a.verdicts.json", "verdicts.json", "d.verdicts.json.bak", "e.verdicts.JSON"] { put(std.path.join(s.directory, name), filled)? }
         put(std.path.join(s.directory, "c.report-verdicts.json"), "{}")?
         std.sys.Fs.make_dir_all(std.path.join(s.directory, "directory.verdicts.json"))?
         std.sys.Fs.symlink("a.verdicts.json", std.path.join(s.directory, "link.verdicts.json"))?
-        for name in ["a", "b"] { paths.push(std.path.join(s.directory, "$name.verdicts.json")) }
+        for name in ["a", "B"] { paths.push(std.path.join(s.directory, "$name.verdicts.json")) }
         paths.push(std.path.join(s.directory, "c.report-verdicts.json"))
         let seconds: [str; 6] = ["01", "03", "02", "02", "02", "09"]
         for i in 0..seconds.len() {
