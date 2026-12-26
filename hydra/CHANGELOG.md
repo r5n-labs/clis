@@ -1,5 +1,27 @@
 # @r5n/hydra
 
+## 🚨 3.0.0 (2026-12-26)
+
+### 🪨 Breaking changes
+
+- [`0ba1bc8`](https://github.com/r5n-labs/clis/commit/0ba1bc8) feat(hydra)!: rewrite hydra in Blood and release it as native binaries (#246)
+  <details>
+  <summary>Details</summary>
+
+  Rewrite hydra, the self-hosted runner manager, in Blood at the repository
+  root, retire the TypeScript packages/hydra and declare the Blood version as a
+  release unit, as #212 and #245 did for sisyphus. The next release publishes
+  @r5n/hydra as a small launcher with one binary package each for macOS arm64,
+  Linux x64 and Linux arm64.
+  
+  Commands, tags, messages and JSON documents stay the same, and a home that
+  hydra 2 created keeps working. hydra/docs/changes-from-ts.md lists every
+  deliberate difference. A runner archive is now unpacked only when it has the
+  SHA-256 that GitHub lists for it, and Linux arm64 gets the arm64 runner.
+  
+  BREAKING CHANGE: Intel Macs and musl-based Linux such as Alpine have no native binary and stay on @r5n/hydra 2. An installed service has to be renewed once with "hydra service install"; until then dist/cli.js keeps it running. A GitHub App login needs openssl and curl on PATH, and text output has no colours.
+  </details>
+
 ## 📦 2.1.4 (2026-12-25)
 
 ### Dependency updates

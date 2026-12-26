@@ -1,5 +1,62 @@
 # @r5n/tools
 
+## ✨ 0.11.0 (2026-12-26)
+
+### 🪨 Smaller changes that came with the Blood hydra
+
+#### Build
+
+- [`0ba1bc8`](https://github.com/r5n-labs/clis/commit/0ba1bc8) build(tools): let a launcher package ship a file below its own directory (#246)
+  <details>
+  <summary>Details</summary>
+
+  The launcher package of hydra ships dist/cli.js for services that hydra 2
+  installed.
+  </details>
+
+### 🪨 Features
+
+- [`b40ce83`](https://github.com/r5n-labs/clis/commit/b40ce83) feat(sisyphus): release sisyphus as native binaries (#245)
+  <details>
+  <summary>Details</summary>
+
+  Retire the TypeScript packages/sisyphus and declare the Blood sisyphus as a
+  release unit, as #227 did for atlas. The next release publishes
+  @r5n/sisyphus as a small launcher with one binary package each for macOS
+  arm64, Linux x64 and Linux arm64. Windows, Intel Macs and musl-based Linux
+  have no binary and stay on @r5n/sisyphus@0.17.
+  
+  - The repository releases itself with the published sisyphus at the exact
+    version in the root catalog, so a change to sisyphus cannot break the
+    release that ships it.
+  - packages/sisyphus/schema.json stays and refers to the new address, because
+    existing configs name it.
+  - The release jobs that build the binaries install the Bun and npm 11 that
+    the sisyphus tests start.
+  - The runner lock tests of hydra no longer wait for an exit event that Bun
+    can emit before the listener hears it, which hung them on macOS CI.
+  </details>
+- [`49de0f4`](https://github.com/r5n-labs/clis/commit/49de0f4) feat(sisyphus): rewrite sisyphus in Blood (#212)
+  <details>
+  <summary>Details</summary>
+
+  Sisyphus, the monorepo versioning and release CLI, becomes a native binary
+  written in Blood at the repository root, following atlas. It keeps the
+  features, error tags, messages and JSON documents of the TypeScript version;
+  sisyphus/docs/changes-from-ts.md lists each deliberate difference.
+  
+  packages/sisyphus stays untouched and keeps releasing this repository. A
+  follow-up removes it and makes the Blood version a release unit.
+  
+  - The interactive prompts live in clikit, where the other Blood CLIs can use
+    them.
+  - atlas and sisyphus share the packaging scripts in tools/blood; each keeps
+    only a release.conf.
+  - The tests read recordings of the TypeScript output instead of its sources.
+  - CI tests, builds and dry-run packs sisyphus on macOS arm64, Linux x64 and
+    Linux arm64. Nothing publishes yet.
+  </details>
+
 ## ✨ 0.10.0 (2026-12-25)
 
 ### 🪨 Features
