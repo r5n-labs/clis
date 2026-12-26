@@ -11,6 +11,8 @@ Argus written in Blood: one package, namespace `argus`, built to one native exec
 | Run every test | `sh argus/scripts/test.sh` |
 | Run one area | `sh argus/scripts/test.sh -k state:` |
 | Record what TypeScript gives | `sh argus/scripts/record.sh "$PWD"` |
+| Build the release binary, and pack the npm packages | `sh argus/scripts/build-release.sh <output>`, `sh argus/scripts/pack.sh --dry-run` |
+| Test the npm launcher, and the update from the TypeScript Argus | `sh argus/scripts/launcher-test.sh`, `sh argus/scripts/upgrade-test.sh` |
 
 - The workspace pins the toolchain in `workspace.blood`. `package.blood` depends on `clikit` by path, with `allow_ffi`, and compiles the C sources of `native/` into every program of the package, so a build needs clang.
 - `scripts/test.sh` builds `.build/argus` and `.build/lock-racer`, and runs the tests with `ARGUS_BIN` naming the first, so always run tests through the script. Set `BLOOD` to use another compiler path.
@@ -48,6 +50,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `platform/` | `child.blood`, the processes Argus starts; `file_mode.blood`, permission bits of an open file |
 | `testing/` | shared test helpers, the recordings, and the program of the lock races |
 | `native/` (beside `src/`) | tree-sitter's C runtime, the generated grammars and `syntax.c`, the calls between them and Blood; see [native/README.md](native/README.md) |
+| `npm/`, `release.conf` (beside `src/`) | the npm packages and the settings of the scripts that build and pack them; see [Packaging](#packaging) |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Argus |
 
 Rules live in `domain/`, which reads at most; files, locks and processes live in `services/` and `platform/`.
@@ -168,3 +171,12 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
 - Pin every bug fix with a test that fails without it.
+
+## Packaging
+
+`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/argus` (`@r5n/argus`, a POSIX `sh` launcher) and `npm/argus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. `scripts/build-release.sh`, `scripts/launcher-test.sh` and `scripts/pack.sh` call the shared scripts in `tools/blood/` with the settings in `release.conf`. CI builds, packs and tests the packages, but nothing releases them: `packages/argus` still owns the name `@r5n/argus`, so `.sisyphus/config.json` has no release unit for this directory, and the README and the schema are packed from there.
+
+- The release binary has a budget of 8 MB (8,388,608 bytes). The grammars alone take 3.3 MB, and a binary holds them only once a command parses sources, so one built before `argus run` works is far smaller. Lower the budget once the finished binary is measured on all three platforms.
+- `notices` in `release.conf` names `THIRD_PARTY_NOTICES.md`, and every package ships it, because the licences of tree-sitter and of the grammars ask for their notice in each copy. Whoever compiles in other people's code adds its licence there.
+- `sh scripts/upgrade-test.sh [<release binary> [<npm tarball of the TypeScript Argus>]]` packs the packages, serves them from a registry on the loopback address, and updates a global install of the TypeScript Argus to them with `bun add -g` and with `npm install -g`. Then it runs the program, without Bun on `PATH`, in a project that the TypeScript Argus set up. Without a tarball a stand-in that writes the recorded configuration takes the place of the TypeScript Argus, so the test needs neither a network nor `packages/argus`.
+- The version is in `package.blood`, `src/cli/version.blood` and every manifest under `npm/`. `pack.sh` fails when they differ.
