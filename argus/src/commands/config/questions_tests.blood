@@ -81,7 +81,7 @@ test "command: a person writes, renames, leaves and removes a question as in Typ
                 types_in("Question ID", 0, "mutation"), types_in("What should the model evaluate?", 0, "Does this mutate state?"),
                 chooses("Answer choices", 0), types_in("Choice key", 0, "yes"), types_in("What does this choice mean?", 0, "Mutates"), chooses("Answer choices", -1), ["! Add at least two answer choices"],
                 chooses("Answer choices", 1), types_in("Choice key", 0, "yes"), ["! That choice already exists", ERASE, ERASE, ERASE, "2", clikit.ENTER], types_in("What does this choice mean?", 0, "Read only"),
-                chooses("Answer choices", 2), types_in("Choice key", 0, "1"), types_in("What does this choice mean?", 0, "Unclear"), chooses("Answer choices", -1), chooses("Question: mutation", -1),
+                chooses("Answer choices", 2), types_in("Choice key", 0, " "), ["! Expected a non-empty string", ERASE, "1", clikit.ENTER], types_in("What does this choice mean?", 0, "Unclear"), chooses("Answer choices", -1), chooses("Question: mutation", -1),
             ]), shows(".argus/config.json"),
             visits(["config", "question", "methods", "mutation"], [chooses("Question: mutation", 0), types_in("Question ID", 0, "-changed"), ["Question: mutation-changed", clikit.ESCAPE]]),
             visits(["config", "question", "methods", "mutation"], [chooses("Question: mutation", 0), types_in("Question ID", 8, "naming-accuracy"), chooses("Question: naming-accuracy", -1)]), shows(".argus/config.json"),
