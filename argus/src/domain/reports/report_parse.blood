@@ -88,6 +88,8 @@ priv fn parse_report_verification(v: Option<std.json.Value>) -> Option<Verificat
     .Some(Verification { result: parse_verdict(moved_object(verdict))?, reviewer: parse_reviewer(member(members, "reviewer"))?, verified_at: text_value(member(members, "verifiedAt"))? })
 }
 
+priv const MISSING_PLACE: u64 = std.u64.MAX
+
 /// The places of a report's contexts and questions by their id.
 priv struct ReportPlaces {
     contexts: Map<str, u64>
@@ -95,7 +97,7 @@ priv struct ReportPlaces {
 }
 
 /// `parseResult` in reports/schema.ts. A result that names a context or a question which the report
-/// does not have fails `Saved report references missing context or questions`.
+/// does not have gets `MISSING_PLACE` for it.
 priv fn parse_report_result(v: std.json.Value, places: ReportPlaces) -> ReportResult fails { Invalid } {
     let raw = record_of(.Some(v.clone()), "result")?
     let definition_id = text_value(member(raw, "definitionId"))?
@@ -104,12 +106,9 @@ priv fn parse_report_result(v: std.json.Value, places: ReportPlaces) -> ReportRe
     let .Some(.Str(group_name)) = group else { fail invalid("Invalid report target group") }
     if !has_text(GROUPS, group_name) { fail invalid("Invalid report target group") }
     let review = record_of(member(raw, "contextReview"), "context review")?
-    let missing = "Saved report references missing context or questions"
-    let .Some(context) = places.contexts.lookup(context_id) else { fail invalid(missing) }
-    let .Some(definition) = places.questions.lookup(definition_id) else { fail invalid(missing) }
     ReportResult {
         review_id: text_value(member(raw, "reviewId"))?,
-        definition,
+        definition: places.questions.lookup(definition_id) ?? MISSING_PLACE,
         instructions: text_value(member(raw, "instructions"))?,
         verification: parse_report_verification(member(raw, "verification"))?,
         path: text_value(member(raw, "path"))?,
@@ -119,7 +118,7 @@ priv fn parse_report_result(v: std.json.Value, places: ReportPlaces) -> ReportRe
         question: text_value(member(raw, "question"))?,
         input_hash: text_value(member(raw, "inputHash"))?,
         question_hash: text_value(member(raw, "questionHash"))?,
-        context,
+        context: places.contexts.lookup(context_id) ?? MISSING_PLACE,
         status: text_value(member(raw, "status"))?,
         reason: nullable_text(member(raw, "reason"))?,
         expanded: flag_value(member(review, "expanded"))?,
@@ -162,7 +161,6 @@ priv fn parse_report_summary(v: Option<std.json.Value>) -> ReportSummary fails {
 /// whose hash has been checked, so only a report that was made by hand fails here.
 priv fn parse_report(move r: RestoredReport) -> Report fails { Invalid } {
     let version = number_value(member(r.members, "formatVersion"))?
-    if version != REPORT_FORMAT_VERSION.to_f64() { fail invalid("Unsupported report format; export a fresh report") }
     let places = ReportPlaces { contexts: Map.new(), questions: Map.new() }
     let questions: Vec<(str, Question)> = []
     for m in moved_record(member(r.members, "questions"), "dictionary")? {
@@ -176,6 +174,10 @@ priv fn parse_report(move r: RestoredReport) -> Report fails { Invalid } {
     }
     let results: Vec<ReportResult> = []
     for item in r.results { results.push(parse_report_result(item, places)?) }
+    if version != REPORT_FORMAT_VERSION.to_f64() { fail invalid("Unsupported report format; export a fresh report") }
+    for item in results {
+        if item.context == MISSING_PLACE || item.definition == MISSING_PLACE { fail invalid("Saved report references missing context or questions") }
+    }
     let verdict_file: Option<str> = if member(r.members, "verdictFile") is .Some(path) { .Some(text_value(.Some(path))?) } else { .None }
     Report {
         snapshot_id: if member(r.members, "snapshotId") is .Some(.Null) { .None } else { .Some(text_value(member(r.members, "snapshotId"))?) },

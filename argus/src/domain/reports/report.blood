@@ -8,6 +8,7 @@ priv const BLOCKED: str = "blocked"
 /// How many saved verdicts of each kind a report has, `verificationSummary` in
 /// reports/verification-summary.ts. `acceptance_rate` is the confirmed and deferred share of the
 /// settled ones.
+@derive(Copy)
 priv struct VerificationSummary {
     confirmed: u64 = 0
     deferred: u64 = 0

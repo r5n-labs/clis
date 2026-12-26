@@ -38,9 +38,7 @@ priv fn save_verdict_template(s: ReviewSnapshots, mut r: Report, selection: Temp
     } else {
         for at in review_candidates(r, selection == .AllCandidates) { ids.push(r.results[at].review_id.clone()) }
     }
-    create_private_file(path, pretty_json(verdict_template(id, ids))) catch {
-        e => if !(e.kind is .Exists) { fail io_fault("Cannot create verdict template: $path", SNAPSHOT_WRITE_HINT, e) },
-    }
+    let _ = create_private_file(path, pretty_json(verdict_template(id, ids)), fault("Cannot create verdict template: $path", SNAPSHOT_WRITE_HINT))?
     r.verdict_file = .Some(path.clone())
     path
 }

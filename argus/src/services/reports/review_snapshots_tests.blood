@@ -10,7 +10,8 @@ priv fn snapshots_in(state: str) -> ReviewSnapshots {
     ReviewSnapshots { root: PLAN_ROOT, directory: std.path.join(state, REVIEWS_DIRECTORY) }
 }
 
-/// What `r` holds, or its failure, in the form of the `report-reads` query.
+/// What the snapshot `id` and its index hold, or the failure to read them, in the form of the
+/// `report-reads` query.
 priv fn read_answer(s: ReviewSnapshots, id: Option<str>, dir: str) -> str needs { std.sys.Fs } {
     let read = try read_snapshot(s, id)
     let report = match read {
@@ -51,9 +52,41 @@ test "snapshot: TypeScript and Blood save the same snapshot, and each reads the 
 
         plant_tree(std.path.join(dir, "planted"), saved)?
         let ids = "[[\"planted\",${js_string(PLAN_ROOT)},null],[\"planted\",${js_string(PLAN_ROOT)},${js_string(report.snapshot_id ?? "")}]]"
-        let read = answer(mut r, "read", dir, "report-reads", [ids])?
+        put(std.path.join(dir, "cases"), ids)?
+        let read = answer(mut r, "read", dir, "report-reads", ["cases"])?
         let planted = snapshots_in(std.path.join(dir, "planted"))
-        assert_same("read", read, "${read_answer(planted, .None, dir)}\n${read_answer(planted, report.snapshot_id, dir)}")
+        assert_same("read", read, "planted\n${read_answer(planted, .None, dir)}\nplanted\n${read_answer(planted, report.snapshot_id, dir)}")
+        close_recording(r)?
+    }
+}
+
+test "report: random plans have the queues, the candidates and the snapshots of TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-random")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let d = Dice { state: 20260102 }
+        let plans: Vec<str> = []
+        let shown: Vec<str> = []
+        for i in 0..60 {
+            let plan = drawn_plan(mut d, roll(mut d, 12), 8)
+            let text = plan_text(plan)
+            let report = report_data(plan, 7, REPORT_TIME)
+            draw_verdicts(mut d, mut report)
+            plans.push("[$text,${verdicts_text(report)}]")
+            let queues: Vec<str> = []
+            for item in report.results { queues.push(result_queue(report, item)) }
+            let made = [checksum(std.bytes.of_str(report_text(report))), checksum(std.bytes.of_str(compact_json(report_index_json(report))))]
+            let s = snapshots_in(std.path.join(dir, "blood$i"))
+            save_snapshot(s, mut report, sample_files())?
+            let path = snapshot_path(s, report.snapshot_id ?? "")?
+            let index = read_snapshot_index(s, .None)?
+            let read = read_snapshot(s, .None)?
+            shown.push("${joined(made, " ")} ${checksum(std.sys.Fs.read(path)?)} ${checksum(std.bytes.of_str(report_text(read)))} ${index.candidates.len()} ${review_candidates(read, false).len()} ${std.text.join(queues, " ")}")
+        }
+        put(std.path.join(dir, "plans"), "[${std.text.join(plans, ",")}]")?
+        let r = recording("report-queues")?
+        assert_same("random plans", answer(mut r, "random plans", dir, "report-random", ["plans"])?, std.text.join(shown, "\n"))
         close_recording(r)?
     }
 }

@@ -29,13 +29,15 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/source/` | targets and parsed files (`domain/source-target.ts`), the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
-| `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`) |
+| `domain/reports/` | the report on a review plan, its ids and documents (`reports/report-data.ts`, `report-index.ts`), which answers are candidates and their queues (`selection.ts`, `candidates.ts`, `queues.ts`), evidence that contexts share (`SharedEvidence.ts`), a report read from a snapshot (`schema.ts`) |
+| `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`), the identity and the index of a snapshot (`snapshot-index.ts`) |
 | `domain/text.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, ISO times, the failure of a value that breaks a rule |
 | `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
 | `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`) |
 | `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources (`ProjectScanner.ts`) |
 | `services/git/` | git commands, the snapshot and the base commit's files (`git-snapshot.ts`), diffs (`change-diff.ts`), the change set (`ChangeContextBuilder.ts`) |
-| `services/verification/` | the hashes a review snapshot keeps (`ReviewSnapshotStore.ts`), saved verdicts (`VerificationStore.ts`) |
+| `services/reports/` | saving and reading review snapshots, resolving submissions (`ReviewSnapshotStore.ts`) |
+| `services/verification/` | the hashes a review snapshot keeps and the verdict templates (`ReviewSnapshotStore.ts`), saved verdicts (`VerificationStore.ts`) |
 | `services/fault.blood` | failures as `clikit.Fault` |
 | `platform/` | `child.blood`, the processes Argus starts; `file_mode.blood`, permission bits of an open file |
 | `testing/` | shared test helpers, the recordings, and the program of the lock races |
@@ -102,7 +104,16 @@ A review reads the project once, and everything later works on what was read. Th
 - Run git through `git_text` or `git_command`, which keep git from taking optional locks and from asking for a password. Give `git_text` the failure that tells the user what was wanted. Ask for `-z` output and split it with `nul_fields`; names can hold spaces, tabs and line ends.
 - Many objects go through one `git cat-file --batch` (`read_blobs`). `run_with_input` reads the output while it writes the input; writing first and reading later stops for good once both pipes are full.
 - A diff compares two private copies in a temporary directory of mode 0700, so neither the attributes nor the settings of the project change it. The copies are removed on every path.
-- `find_verification` gives a saved verdict only while every file it names as evidence still has the same hash. `capture_files` gives the hashes that a review snapshot stores. For the report slices remain: writing snapshots and their index, importing and saving verdicts, listing the open templates, and joining verdicts to a report.
+- `find_verification` gives a saved verdict only while every file it names as evidence still has the same hash. `capture_files` gives the hashes that a review snapshot stores.
+
+## Reports and snapshots
+
+`report_data(move plan, requests, iso_time(now))` makes the report of a plan. `argus report create` then calls `join_verdicts`, `save_snapshot` with the files that `capture_files` gave before the plan was made, and `save_verdict_template`; `run` only joins the verdicts. `argus report verify` calls `resolve_verdicts` and `import_verdicts`, `list` calls `read_snapshot_index`, and everything that shows a saved review calls `read_snapshot` and `attach_verdict_template`.
+
+- A review id, a context id and a snapshot id are fingerprints, and a snapshot is refused when its content does not give its hash. Any change of a document in `report_json.blood` or `review_snapshots.blood` therefore loses every saved verdict and snapshot; `record.sh "$PWD" -k snapshot:` has to agree first.
+- A report owns its contexts, and its results name them by their place. Never copy a context to look at it, never make one value or one string of a whole report: `emit_report` and `report_hash` go through the contexts and the results one at a time.
+- `PlanIds.hashed`, `SharedEvidence.hashed` and `RestoredReport.hashed` count fingerprints. The tests bound them: each context, question and piece of evidence once.
+- `report_keys` knows the two orders of members that TypeScript has, for a report it made and for one it read.
 
 ## Recordings
 
@@ -111,11 +122,11 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model.
-- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts` and `scripts/reference-project.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-project.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `report:` for reports, candidates and shared evidence, `snapshot:` for saved reviews, templates and imports.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.

@@ -25,6 +25,13 @@ priv fn sample_answer(choice: str, confidence: f64, probabilities: [(str, f64)])
     Evaluation { answer: Answer { choice: choice.clone(), confidence, probabilities: given }, ..sample_evaluation(HASH_A, HASH_B) }
 }
 
+/// An answer to a question whose choices are members of JavaScript objects, or array indexes.
+priv fn member_answer(choice: str) -> Evaluation {
+    let probabilities: Vec<(str, f64)> = []
+    for name in ["1", "2", "constructor", "toString", "__proto__"] { probabilities.push((name.clone(), if name == choice { 0.6 } else { 0.1 })) }
+    sample_answer(choice, 0.7, probabilities)
+}
+
 priv fn sample_contexts() -> Vec<ReviewContext> {
     let shared = RelatedSource { path: "src/shared.ts", source: "export const shared = 1;\n" }
     [
@@ -51,7 +58,6 @@ priv fn varied_plan() -> ReviewPlan {
         criteria: [("1", "One"), ("2", "Two"), ("constructor", "C"), ("toString", "T"), ("__proto__", "P")], review_queues: .Some([("2", "findings"), ("toString", "context")]),
         ..sample_question("members", ["constructor", "2"])
     }
-    let members: [(str, f64); 5] = [("1", 0.1), ("2", 0.2), ("constructor", 0.4), ("toString", 0.2), ("__proto__", 0.1)]
     let plan = ReviewPlan { root: PLAN_ROOT, model: "jev-1.13.0", contexts: sample_contexts(), file_count: 12, target_count: 5 }
     plan.contexts.push(plan.contexts[0].clone())
     plan.skipped = [SkippedFile { path: "src/Żaba.ts", reason: "Unexpected token at 3:4" }, SkippedFile { path: "src/b.ts", reason: "Missing )" }, SkippedFile { path: "src/B.ts", reason: hostile_text() }, SkippedFile { path: "a/last.gd", reason: "x" }]
@@ -67,10 +73,10 @@ priv fn varied_plan() -> ReviewPlan {
         (2, 2, queued.clone(), .Some(wins.clone())),
         (2, 2, queued.clone(), .Some(sample_answer("okay", 0.95, [("problem", 0.05), ("okay", 0.95), ("insufficient_context", 0.0)]))),
         (2, 3, queued.clone(), .Some(sample_answer("insufficient_context", 1.0, [("problem", 0.0), ("okay", 0.0), ("insufficient_context", 1.0)]))),
-        (4, 3, named.clone(), .Some(sample_answer("constructor", 0.7, members))),
-        (4, 3, named.clone(), .Some(sample_answer("toString", 0.7, members))),
-        (4, 2, named.clone(), .Some(sample_answer("__proto__", 0.7, members))),
-        (4, 2, named, .Some(sample_answer("1", 0.7, members))),
+        (4, 3, named.clone(), .Some(member_answer("constructor"))),
+        (4, 3, named.clone(), .Some(member_answer("toString"))),
+        (4, 2, named.clone(), .Some(member_answer("__proto__"))),
+        (4, 2, named, .Some(member_answer("1"))),
         (0, 5, doubtful, .None),
         (3, 1, flagged.clone(), .None),
         (3, 2, queued, .None),
