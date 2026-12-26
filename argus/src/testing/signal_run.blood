@@ -59,7 +59,7 @@ priv fn answer_signal_plan(store: EvaluationStore, count: u64, width: u64) needs
     let runner = review_runner(store, width, false)?
     let batches: Vec<RequestBatch> = []
     for i in 0..count { batches.push(RequestBatch { model: plan.model.clone(), context: i, items: [i] }) }
-    run_requests(runner, mut calls, mut plan, batches, mut BatchMemory {}, { _ => {} }, { p => try find_evaluations(store, mut p) })?
+    run_requests(runner, mut calls, mut plan, batches, { _ => {} }, { p => try find_evaluations(store, mut p) })?
 }
 
 /// A question about each of `count` contexts, whose paths are their numbers.
@@ -67,7 +67,7 @@ priv fn signal_plan(count: u64) -> ReviewPlan {
     let plan = ReviewPlan { root: "/project", model: "jev-1.13.0" }
     for i in 0..count {
         plan.targets.push(SourceTarget { id: "methods:$i", group: "methods", path: "$i", owner: "", name: "value", line: 1, end_line: 1, source: "" })
-        plan.contexts.push(ReviewContext { language: "TypeScript", path: "$i", source: "" })
+        plan.contexts.push(identified(ReviewContext { language: "TypeScript", path: "$i", source: "" }))
         plan.items.push(ReviewItem {
             target: i,
             question: Question { id: "asked", instructions: "Is it?", criteria: [("a", "A"), ("b", "B")] },

@@ -51,19 +51,19 @@ priv fn review_runner(store: EvaluationStore, concurrency: u64, keep_payloads: b
 /// failure no further batch is taken, those under way are still finished and saved, and the run then
 /// fails with it. `calls` has no request before and after; every run of a session gets the same one,
 /// because what the provider allows is counted there.
-priv fn run_requests(runner: ReviewRunner, mut calls: ModelCalls, mut plan: ReviewPlan, batches: [RequestBatch], mut memory: BatchMemory, tell: RunUpdate -> (), refresh: (mut ReviewPlan) -> Result<(), clikit.Fault>) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+priv fn run_requests(runner: ReviewRunner, mut calls: ModelCalls, mut plan: ReviewPlan, batches: [RequestBatch], tell: RunUpdate -> (), refresh: (mut ReviewPlan) -> Result<(), clikit.Fault>) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
     let state = RunState {}
-    answer_batches(runner, mut calls, plan, batches, mut memory, mut state, tell)
+    answer_batches(runner, mut calls, plan, batches, mut state, tell)
     if state.failure is .Some(f) { fail f.clone() }
     refresh(mut plan)?
 }
 
 /// Signals are held all the while: one ends argus only in `next_call_event`, between two answers and
 /// never between an answer and its evaluations. No batch is taken once one waits.
-priv fn answer_batches(runner: ReviewRunner, mut calls: ModelCalls, plan: ReviewPlan, batches: [RequestBatch], mut memory: BatchMemory, mut state: RunState, tell: RunUpdate -> ()) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } {
+priv fn answer_batches(runner: ReviewRunner, mut calls: ModelCalls, plan: ReviewPlan, batches: [RequestBatch], mut state: RunState, tell: RunUpdate -> ()) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } {
     EndSignals.hold()
     defer EndSignals.release()
-    for _ in 0..std.num.min(runner.concurrency, batches.len) { take_batch(runner, plan, batches, mut memory, mut state, mut calls) }
+    for _ in 0..std.num.min(runner.concurrency, batches.len) { take_batch(runner, plan, batches, mut state, mut calls) }
     loop {
         if EndSignals.is_waiting() { state.next = batches.len }
         if state.finished < state.settled.len() {
@@ -74,18 +74,18 @@ priv fn answer_batches(runner: ReviewRunner, mut calls: ModelCalls, plan: Review
             let .Some(event) = next_call_event(mut calls) else { return }
             if !handle_call_event(runner, plan, batches, mut state, event, tell) { continue }
         }
-        take_batch(runner, plan, batches, mut memory, mut state, mut calls)
+        take_batch(runner, plan, batches, mut state, mut calls)
     }
 }
 
 /// Begins with the next batch, unless there is none or the run has failed: takes its answer from the
 /// receipt of an earlier run, or puts its request into the queue.
-priv fn take_batch(runner: ReviewRunner, plan: ReviewPlan, batches: [RequestBatch], mut memory: BatchMemory, mut state: RunState, mut calls: ModelCalls) needs { std.sys.Fs, FileMode, std.sys.Clock } {
+priv fn take_batch(runner: ReviewRunner, plan: ReviewPlan, batches: [RequestBatch], mut state: RunState, mut calls: ModelCalls) needs { std.sys.Fs, FileMode, std.sys.Clock } {
     if state.failure.is_some() || state.next >= batches.len { return }
     let place = state.next
     state.next += 1
     let batch = batches[place].clone()
-    let asked = RunRequest { id: batch_request_id(plan, batch, mut memory), started_at: iso_time(std.sys.Clock.wall()), started_ms: request_clock_ms() }
+    let asked = RunRequest { id: batch_request_id(plan, batch), started_at: iso_time(std.sys.Clock.wall()), started_ms: request_clock_ms() }
     state.asked.push(asked.clone())
     let begun = try begin_request(runner, plan, batch, asked, place, mut calls)
     match begun {

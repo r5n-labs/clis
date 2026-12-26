@@ -1,12 +1,5 @@
 namespace argus
 
-/// The ids of a plan's contexts by their places, so that each context is encoded and hashed once,
-/// however many questions share it and however often a plan is batched. `hashed` counts them.
-priv struct BatchMemory {
-    context_ids: Map<u64, str> = Map.new()
-    hashed: u64 = 0
-}
-
 /// What one request may hold at most.
 @derive(Copy)
 priv struct BatchLimits {
@@ -14,32 +7,23 @@ priv struct BatchLimits {
     bytes: u64
 }
 
-/// The fingerprint of the context at `place`, `contextFingerprint` in storage/fingerprints.ts.
-priv fn batch_context_id(plan: ReviewPlan, place: u64, mut memory: BatchMemory) -> str {
-    if memory.context_ids.get_cloned(place) is .Some(id) { return id }
-    let id = fingerprint(payload_state_json(plan.contexts[place]))
-    memory.context_ids.insert(place, id.clone())
-    memory.hashed += 1
-    id
-}
-
 /// The requests for the questions of `plan` that have no answer yet, `batches` in
 /// services/RequestBatcher.ts. Questions share a request when they are about the same context and
 /// both are, or neither is, a follow-up.
-priv fn request_batches(plan: ReviewPlan, config: Config, mut memory: BatchMemory) -> Vec<RequestBatch> fails { clikit.Fault } {
+priv fn request_batches(plan: ReviewPlan, config: Config) -> Vec<RequestBatch> fails { clikit.Fault } {
     let model = resolve_model(plan.model) catch { e => fail fault_of(e) }
     let limits = BatchLimits {
         questions: std.num.min(config.max_questions, model.max_questions ?? config.max_questions),
         bytes: std.num.min(config.max_request_bytes, model.max_request_bytes ?? config.max_request_bytes),
     }
     let out: Vec<RequestBatch> = []
-    for group in batch_groups(plan, mut memory) { split_batch_group(plan, model.id, group, limits, mut out)? }
+    for group in batch_groups(plan) { split_batch_group(plan, model.id, group, limits, mut out)? }
     out
 }
 
 /// The places of the items that wait for an answer, by what their requests share, in the order in
 /// which the plan names each group first. A question that the plan asks twice is asked once.
-priv fn batch_groups(plan: ReviewPlan, mut memory: BatchMemory) -> Vec<Vec<u64>> {
+priv fn batch_groups(plan: ReviewPlan) -> Vec<Vec<u64>> {
     let groups: Vec<Vec<u64>> = []
     let places: Map<str, u64> = Map.new()
     let seen: Set<str> = Set.new()
@@ -47,7 +31,7 @@ priv fn batch_groups(plan: ReviewPlan, mut memory: BatchMemory) -> Vec<Vec<u64>>
         let item = plan.items[i].clone()
         if item.evaluation.is_some() || item.blocked.is_some() { continue }
         let phase = if item.expanded { "expanded" } else { "initial" }
-        let key = "$phase:${batch_context_id(plan, item.context, mut memory)}"
+        let key = "$phase:${plan.contexts[item.context].0}"
         let place: u64 = places.lookup(key) ?? groups.len()
         if place == groups.len() {
             places.insert(key.clone(), place)
@@ -62,7 +46,7 @@ priv fn batch_groups(plan: ReviewPlan, mut memory: BatchMemory) -> Vec<Vec<u64>>
 /// services/RequestBatcher.ts. A question that does not fit begins the next request.
 priv fn split_batch_group(plan: ReviewPlan, model: str, items: [u64], limits: BatchLimits, mut out: Vec<RequestBatch>) fails { clikit.Fault } {
     let context = plan.items[items[0]].context
-    let envelope = payload_envelope_bytes(model, plan.contexts[context]) catch { e => fail fault_of(e) }
+    let envelope = payload_envelope_bytes(model, plan.contexts[context].1) catch { e => fail fault_of(e) }
     let current: Vec<u64> = []
     let bytes = envelope
     for i in items {
@@ -84,11 +68,11 @@ priv fn split_batch_group(plan: ReviewPlan, model: str, items: [u64], limits: Ba
 
 /// The id of the request for `batch`, under which its receipt is kept: the fingerprint of what it
 /// asks, in which the id of the context stands for the context.
-priv fn batch_request_id(plan: ReviewPlan, batch: RequestBatch, mut memory: BatchMemory) -> str {
+priv fn batch_request_id(plan: ReviewPlan, batch: RequestBatch) -> str {
     let o = std.json.object()
     o.push("model", clikit.str_json(batch.model))
     o.push("questions", payload_questions_json(plan, batch))
-    o.push("state", clikit.str_json(batch_context_id(plan, batch.context, mut memory)))
+    o.push("state", clikit.str_json(plan.contexts[batch.context].0))
     let url: str = plan.endpoint ?? ""
     if !url.is_empty() { o.push("endpoint", clikit.str_json(url)) }
     fingerprint(o.finish())

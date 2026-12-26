@@ -20,8 +20,8 @@ priv fn scenario_plan(s: Scenario) -> ReviewPlan fails { Invalid } {
     for _ in 0..s.calls.len() { sources.push("") }
     let plan = numbered_plan("jev-1.13.0", sources)
     for i in 0..s.calls.len() {
-        plan.contexts[i].language = ""
-        plan.contexts[i].source = repeated("x", s.calls[i].bytes - payload_envelope_bytes(plan.model, plan.contexts[i])?)
+        plan.contexts[i].1.language = ""
+        plan.contexts[i].1.source = repeated("x", s.calls[i].bytes - payload_envelope_bytes(plan.model, plan.contexts[i].1)?)
     }
     plan
 }

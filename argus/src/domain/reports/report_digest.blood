@@ -47,5 +47,5 @@ priv fn report_hash(keys: [str], context_ids: [str], results: u64, context: u64 
 priv fn snapshot_report_hash(r: Report) -> str {
     let ids: Vec<str> = []
     for c in r.contexts { ids.push(c.0.clone()) }
-    report_hash(report_keys(r), ids, r.results.len(), { i => report_context_json(r.contexts[i].1) }, { i => result_json(r, r.results[i], .Whole) }, { key => report_member(r, key) })
+    report_hash(report_keys(r), ids, r.results.len(), { i => payload_state_json(r.contexts[i].1) }, { i => result_json(r, r.results[i], .Whole) }, { key => report_member(r, key) })
 }

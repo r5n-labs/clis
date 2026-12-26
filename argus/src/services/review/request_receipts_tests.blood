@@ -51,9 +51,9 @@ test "runner: a receipt is written and recovered as in TypeScript, whatever it h
             let plan = numbered_plan(if place % 2 == 0 { "jev-1.13.0" } else { "clef" }, ["żółć\n"])
             plan.items.push(numbered_item(7, 0, "And \"this\"?"))
             let keep = place % 3 == 0
-            let batches = request_batches(plan, limited_config(100, AMPLE_BYTES)?, mut BatchMemory {})?
+            let batches = request_batches(plan, limited_config(100, AMPLE_BYTES)?)?
             let batch = batches[0].clone()
-            let id = batch_request_id(plan, batch, mut BatchMemory {})
+            let id = batch_request_id(plan, batch)
             let receipts = RequestReceipts { directory: std.path.join(dir.path(), "blood/$place"), keep_payloads: keep }
             let path = request_receipt_path(receipts, id)
             let text: std.json.Value = match texts[place] {

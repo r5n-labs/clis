@@ -15,7 +15,7 @@ priv fn follow_up_json(f: FollowUp) -> std.json.Value {
 /// follow-up question at that place.
 priv fn plan_json(plan: ReviewPlan, follow_ups: [Option<FollowUp>]) -> std.json.Value {
     let contexts: Vec<std.json.Value> = []
-    for c in plan.contexts { contexts.push(payload_state_json(c)) }
+    for c in plan.contexts { contexts.push(payload_state_json(c.1)) }
     let items: Vec<std.json.Value> = []
     for i in 0..plan.items.len() {
         let item = plan.items[i].clone()

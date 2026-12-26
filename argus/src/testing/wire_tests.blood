@@ -118,11 +118,11 @@ priv fn json_items(items: [std.json.Value]) -> std.json.Value {
 
 /// A plan with one question about each of `sources`, whose paths are their numbers.
 priv fn numbered_plan(model: str, sources: [str]) -> ReviewPlan {
-    let contexts: Vec<ReviewContext> = []
+    let contexts: Vec<(str, ReviewContext)> = []
     let items: Vec<ReviewItem> = []
     let targets: Vec<SourceTarget> = []
     for i in 0..sources.len() {
-        contexts.push(ReviewContext { language: "TypeScript", path: "$i", source: sources[i].clone() })
+        contexts.push(identified(ReviewContext { language: "TypeScript", path: "$i", source: sources[i].clone() }))
         items.push(numbered_item(i, i, "Is it?"))
         targets.push(numbered_target(i))
     }

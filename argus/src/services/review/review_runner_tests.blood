@@ -95,22 +95,21 @@ priv fn played_run(c: RunCase, cache: str, dir: str) -> Vec<str> needs { ModelWi
     let calls = open_calls(sample_client(c.retries)?)
     errdefer end_calls(move calls)
     let plan = c.plan.clone()
-    let memory = BatchMemory {}
-    let batches = request_batches(plan, c.config, mut memory)?
+    let batches = request_batches(plan, c.config)?
     for (place, body) in c.kept {
         let batch = batches[place].clone()
         let asked: Vec<Vec<(str, str)>> = []
         for i in batch.items { asked.push(plan.items[i].question.criteria.clone()) }
         let answered = AnsweredRequest { response: parse_model_response(.Some(parse_js(body)?), asked)?, started_at: RECEIPT_STARTED_AT.clone(), duration_ms: .Some(1234.0) }
-        receipt_answered(runner.receipts, batch_request_id(plan, batch, mut memory), plan, batch, answered)?
+        receipt_answered(runner.receipts, batch_request_id(plan, batch), plan, batch, answered)?
     }
     let ended: Result<str, clikit.Fault> = match c.quota {
         .Some(q) => try {
-            let left = run_session(runner, mut calls, mut plan, c.config, q, batches, mut memory, { u => note_update(u, cache) }, { p => try refresh_case(c, store, mut p) })?
+            let left = run_session(runner, mut calls, mut plan, c.config, q, batches, { u => note_update(u, cache) }, { p => try refresh_case(c, store, mut p) })?
             "${left.len()}"
         },
         .None => try {
-            run_requests(runner, mut calls, mut plan, batches, mut memory, { u => note_update(u, cache) }, { p => try find_evaluations(store, mut p) })?
+            run_requests(runner, mut calls, mut plan, batches, { u => note_update(u, cache) }, { p => try find_evaluations(store, mut p) })?
             ""
         },
     }
@@ -270,7 +269,7 @@ test "runner: every answer that arrived before a signal is saved, wherever the r
                     let runner = review_runner(EvaluationStore { directory: cache.clone() }, 3, false)?
                     let calls = open_calls(sample_client()?)
                     SignalNotes.send(after, std.time.Duration { ns: 100000000 })
-                    let ran = try run_requests(runner, mut calls, mut plan, single_batches(plan), mut BatchMemory {}, { _ => {} }, { _ => .Ok(()) })
+                    let ran = try run_requests(runner, mut calls, mut plan, single_batches(plan), { _ => {} }, { _ => .Ok(()) })
                     end_calls(move calls)
                     assert ran.is_ok()
                     let .Some(line) = SignalNotes.lines().find { l => l.contains(" ended, there:") } else { continue }
@@ -300,7 +299,7 @@ priv fn run_failure(mut plan: ReviewPlan, batches: [RequestBatch], cache: str, w
     let calls = open_calls(sample_client(0)?)
     defer end_calls(move calls)
     let runner = review_runner(store, width, false)?
-    let ran = try run_requests(runner, mut calls, mut plan, batches, mut BatchMemory {}, { u => note_update(u, cache) }, { p => try find_evaluations(store, mut p) })
+    let ran = try run_requests(runner, mut calls, mut plan, batches, { u => note_update(u, cache) }, { p => try find_evaluations(store, mut p) })
     if ran is .Err(f) { f.message.clone() } else { "" }
 }
 
@@ -406,7 +405,7 @@ test "runner: a signal does not wait until every receipt of an earlier run is re
         let receipts = RequestReceipts { directory: cache.clone() }
         let asked: Vec<Vec<(str, str)>> = [sample_criteria()]
         let answered = AnsweredRequest { response: parse_model_response(.Some(parse_js(chosen_body(1))?), asked)?, started_at: RECEIPT_STARTED_AT.clone() }
-        for b in batches { receipt_answered(receipts, batch_request_id(plan, b, mut BatchMemory {}), plan, b, answered)? }
+        for b in batches { receipt_answered(receipts, batch_request_id(plan, b), plan, b, answered)? }
         provide { std.sys.Clock.Test } {
             provide { ModelWire.Scripted([]), EndSignals.Noted(evaluation_files(plan, cache)) } {
                 SignalNotes.send(0, std.time.Duration { ns: 0 })
@@ -427,7 +426,7 @@ test "runner: a session that may send nothing leaves the plan as it is" {
                 let calls = open_calls(sample_client()?)
                 defer end_calls(move calls)
                 let runner = review_runner(EvaluationStore { directory: "/nowhere" }, 2, false)?
-                let left = run_session(runner, mut calls, mut plan, limited_config(100, AMPLE_BYTES)?, BatchQuota { follow_ups: 0 }, pending, mut BatchMemory {}, { _ => {} }, { _ => .Err(fault("The plan was refreshed", "")) })?
+                let left = run_session(runner, mut calls, mut plan, limited_config(100, AMPLE_BYTES)?, BatchQuota { follow_ups: 0 }, pending, { _ => {} }, { _ => .Err(fault("The plan was refreshed", "")) })?
                 assert left.len() == 2
             }
         }

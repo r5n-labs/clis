@@ -161,7 +161,7 @@ A review reads the project once, and everything later works on what was read. Th
 
 - A review id, a context id and a snapshot id are fingerprints, and a snapshot is refused when its content does not give its hash. Any change of a document in `report_json.blood` or `review_snapshots.blood` therefore loses every saved verdict and snapshot; `record.sh "$PWD" -k snapshot:` has to agree first.
 - A report owns its contexts, and its results name them by their place. Never copy a context to look at it, never make one value or one string of a whole report: `emit_report` and `report_hash` go through the contexts and the results one at a time.
-- `PlanIds.hashed`, `SharedEvidence.hashed` and `RestoredReport.hashed` count fingerprints. The tests bound them: each context, question and piece of evidence once.
+- `PlanIds.hashed`, `SharedEvidence.hashed` and `RestoredReport.hashed` count fingerprints. The tests bound them: each context of a snapshot, question and piece of evidence once. The contexts of a plan bring their ids, so a new report hashes none.
 - `handoff_batches` gives the parts of a handoff and `handoff_part_text` writes one. The length of a bundle is the sum of its members, so a new member of `handoff_bundle` has to be counted there too; the tests compare the sum with the written length, and `HandoffBatches.measured` bounds the work.
 - `report_keys` knows the two orders of members that TypeScript has, for a report it made and for one it read.
 
@@ -187,9 +187,9 @@ A review reads the project once, and everything later works on what was read. Th
 
 ## Review runs
 
-`review_runner(store, concurrency, keep_payloads)` checks `--concurrency`. A command locks the cache, builds the plan, packs its open questions with `request_batches(plan, config, mut memory)`, opens one `ModelCalls` and hands all of it to `run_session`, which gives the batches that are left. `run_requests` is one phase of it. One `BatchMemory` and one `ModelCalls` serve the whole command: the first keeps a context from being hashed twice, the second counts what the provider allows.
+`review_runner(store, concurrency, keep_payloads)` checks `--concurrency`. A command locks the cache, builds the plan, packs its open questions with `request_batches(plan, config)`, opens one `ModelCalls` and hands all of it to `run_session`, which gives the batches that are left. `run_requests` is one phase of it. One `ModelCalls` serves the whole command, because it counts what the provider allows.
 
-- `refresh` is the planner's part: after each phase it gives the plan the answers from the cache and turns open answers into follow-up questions. It may append to `plan.contexts` and replace `plan.items`, but it never changes a context at an existing place, because `BatchMemory` and the batches name contexts by their places.
+- `refresh` is the planner's part: after each phase it gives the plan the answers from the cache and turns open answers into follow-up questions. It may append to `plan.contexts` and replace `plan.items`, but it never changes a context at an existing place, because the batches name contexts by their places. `plan.contexts` holds each context with its id, and only `identified` or the planner makes that pair.
 - `batch_request_id` gives the id of a request when it is sent. It is the hash of the request with the revision of its context, equal in both versions, so either finds the other's receipts. A batch holds no id.
 - An answer costs money. The order is: the receipt with the answer, the journal, the evaluations, the final receipt, and only then the next event. A process that dies in between leaves enough to go on from, and `recover_request` takes the answer from the receipt instead of asking again. Put nothing between an event and its receipt.
 - After the first failure no batch is taken, the requests under way are still saved, and the run fails with that first failure.
