@@ -64,17 +64,38 @@ test "planner: the paths of a run, its model and its endpoint choose what TypeSc
     }
 }
 
-/// A project that every preset but the one for translations has questions about.
+/// A project that every preset has questions about.
 priv fn preset_project() -> (Vec<(str, str)>, Vec<(str, str)>) {
     let cart = "import { price } from \"./price\";\n\n/** Holds what a customer wants to buy. */\nexport class Cart {\n  private items: string[] = [];\n\n  /**\n   * Adds an item once.\n   * @returns whether the item was new\n   */\n  add(item: string): boolean {\n    if (this.items.includes(item)) return false;\n    this.items.push(item);\n    return true;\n  }\n\n  // The total of all items\n  total(): number {\n    return this.items.reduce((sum, item) => sum + price(item), 0);\n  }\n}\n"
     let price = "/** The price of an item in cents. */\nexport function price(item: string): number {\n  return item.length * 100;\n}\n"
     let spec = "import { expect, test } from \"bun:test\";\nimport { Cart } from \"../src/cart\";\n\ntest(\"an item is added once\", () => {\n  const cart = new Cart();\n  expect(cart.add(\"tea\")).toBe(true);\n  expect(cart.add(\"tea\")).toBe(false);\n});\n\ntest(\"the total counts every item\", () => {\n  const cart = new Cart();\n  cart.add(\"tea\");\n  expect(cart.total()).toBeGreaterThan(0);\n});\n"
     let base: Vec<(str, str)> = [("src/cart.ts", cart), ("src/price.ts", price), ("tests/cart.test.ts", spec), ("guide.md", "Buy tea.\n")]
+    base.append_move(preset_game())
     let current = base.clone()
     current[0].1 = current[0].1.replace("if (this.items.includes(item)) return false;\n    ", "")
     current[1].1 = current[1].1.replace("* 100", "* 120")
+    for i in 0..current.len() {
+        if current[i].0 == "game/player.gd" { current[i].1 = current[i].1.replace("speed = 3", "speed = 4") }
+        if current[i].0 == "texts/en.po" { current[i].1 = current[i].1.replace("Start game", "Start battle") }
+        if current[i].0 == "project.godot" { current[i].1 = current[i].1.replace("score.gd", "tally.gd") }
+    }
     current.push(("src/empty.ts", ""))
     (base, current)
+}
+
+/// The part of the project that Godot runs, with the text that it shows.
+priv fn preset_game() -> Vec<(str, str)> {
+    [
+        ("project.godot", "config_version=5\n[autoload]\nScore=\"*res://game/score.gd\"\n"),
+        ("game/player.gd", "class_name Player\nextends Node\n## Metres in a second.\nvar speed = 3\n\nfunc move(time: float) -> float:\n\tScore.add(1)\n\treturn speed * time\n\nfunc title() -> String:\n\treturn tr(\"ui.start\") + $$Label.text()\n"),
+        ("game/label.gd", "extends Node\nfunc text() -> String:\n\treturn tr(\"ui.stop\")\n"),
+        ("game/score.gd", "extends Node\nvar total = 0\nfunc add(points: int) -> void:\n\ttotal += points\n"),
+        ("game/tally.gd", "extends Node\nfunc add(points: int) -> void:\n\tprint(points)\n"),
+        ("game/test_player.gd", "extends Node\nfunc test_move():\n\tvar player = Player.new()\n\tassert(player.move(2.0) == 6.0)\n"),
+        ("game/player.tscn", "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://game/player.gd\" id=\"1\"]\n[ext_resource type=\"Script\" path=\"res://game/label.gd\" id=\"2\"]\n[node name=\"Player\" type=\"Node\"]\nscript = ExtResource(\"1\")\n[node name=\"Label\" type=\"Node\" parent=\".\"]\nscript = ExtResource(\"2\")\ntext = \"ui.stop\"\n"),
+        ("texts/en.po", "msgid \"\"\nmsgstr \"Language: en\\n\"\n\nmsgid \"ui.start\"\nmsgstr \"Start game\"\n\nmsgid \"ui.stop\"\nmsgstr \"Stop\"\n"),
+        ("texts/pl.po", "msgid \"\"\nmsgstr \"Language: pl\\n\"\n\nmsgid \"ui.start\"\nmsgstr \"Rozpocznij grę\"\n\nmsgid \"ui.stop\"\nmsgstr \"Zatrzymaj\"\n"),
+    ]
 }
 
 test "planner: every preset asks what TypeScript asks, with and without a base revision" {
@@ -88,7 +109,7 @@ test "planner: every preset asks what TypeScript asks, with and without a base r
         for name in PRESET_NAMES { names.push(name.clone()) }
         let cases: Vec<PlannerCase> = []
         for name in names {
-            let more = "\"include\":[\"**/*.ts\",\"**/*.md\"],\"questions\":${compact_json(questions_json(default_config("/", name)?.questions))}"
+            let more = "\"include\":[\"**/*.{ts,md,gd,tscn,po}\"],\"questions\":${compact_json(questions_json(default_config("/", name)?.questions))}"
             let config = provide { Child.Fixed(git_test_vars(home)) } { put_versions("$home/$name", more, base, current)? }
             let revisions: [Option<str>; 2] = [.None, .Some("HEAD")]
             for revision in revisions {
@@ -108,7 +129,7 @@ test "planner: a cache of TypeScript, journal included, answers a plan without a
         let home = std.sys.Fs.resolve(t.path())?
         let (base, current) = preset_project()
         provide { Child.Fixed(git_test_vars(home)) } {
-            let config = put_versions("$home/project", "\"include\":[\"src/*.ts\"],${sample_questions()}", base, current)?
+            let config = put_versions("$home/project", "\"include\":[\"src/*.ts\",\"game/player.*\",\"texts/*\"],${sample_questions()}", base, current)?
             let c = PlannerCase { project: ContextCase { title: "cache", config, base: .Some("HEAD"), bytes: SAMPLE_REQUEST_BYTES, detail: .Contexts }, cache: "$home/cache" }
             let expected = answer(mut r, "cache", home, "planner-cache", [input_file(home, planner_cases_json([c.clone()]))?])?.split("\n")
             let follow_ups: u64 = 0

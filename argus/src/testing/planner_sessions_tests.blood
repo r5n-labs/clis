@@ -75,7 +75,7 @@ priv fn session_cases(home: str, steps: [SessionStep]) -> Vec<PlannerCase> needs
         let root = "$home/project-${out.len()}"
         for (path, text) in step.files { put(std.path.join(root, path), text)? }
         let config = std.path.join(root, ".argus/config.json")
-        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],${step.more}}")?
+        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd,po}\"],${step.more}}")?
         out.push(PlannerCase { project: ContextCase { title: "", config, base: .None, bytes: step.bytes }, cache: "$home/cache" })
     }
     out

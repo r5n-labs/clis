@@ -152,6 +152,34 @@ test "planner: only questions about what changed are asked again" {
             assert !item_marks(step.after).contains("-") && step.left == 0
         }
         assert marks == ["- -", "matches matches", "matches - matches -", "matches matches matches matches", "matches - matches -", "matches - matches", "- - matches", "- -"]
+        let counter = "class_name Counter\nstatic func value():\n    return helper()\nstatic func helper():\n    return 1\nstatic func unrelated():\n    return 9\n"
+        let english = "msgid \"ui.start\"\nmsgstr \"Start game\"\n"
+        let edited: Vec<(str, str, str)> = [
+            (counter.clone(), english.clone(), "one"),
+            (counter.replace("return 9", "return 999"), english.clone(), "one"),
+            (counter.replace("return 1", "return 2"), english.clone(), "one"),
+            (counter.clone(), english.replace("game", "battle"), "one"),
+            (counter, english, "two"),
+        ]
+        let asked = "\"questions\":{\"tests\":[${owner_question("claims").replace("\"class\"", "\"references\"").replace("owner.ts", "test.gd")}],\"translations\":[${owner_question("meaning").replace("\"class\"", "\"target\"").replace("owner.ts", "pl.po")}]}"
+        let later: Vec<SessionStep> = []
+        for (script, catalogue, service) in edited {
+            later.push(SessionStep {
+                files: [
+                    ("counter.gd", script.clone()),
+                    ("en.po", catalogue.clone()),
+                    ("one.gd", "func start():\n    return 1\n"),
+                    ("pl.po", "msgid \"ui.start\"\nmsgstr \"Rozpocznij grę\"\n"),
+                    ("project.godot", "[autoload]\nService=\"*res://$service.gd\"\n"),
+                    ("test.gd", "func test_count():\n    assert(Counter.value() == Service.start())\n"),
+                    ("two.gd", "func start():\n    return 2\n"),
+                ],
+                more: asked.clone(),
+            })
+        }
+        let kept: Vec<str> = []
+        for step in play_session(mut r, "scripts and messages", later)? { kept.push(item_marks(step.before)) }
+        assert kept == ["- -", "matches matches", "matches -", "- matches", "matches -"]
         close_recording(r)?
     }
 }
