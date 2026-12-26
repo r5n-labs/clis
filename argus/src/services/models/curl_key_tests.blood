@@ -113,7 +113,9 @@ test "models: an answer without end is cut off" {
         provide { Child.Fixed(vars), ModelWire.Live, EndSignals.Noted([]) } {
             let call = ModelWire.send(loopback_request(1, "{}"))
             defer ModelWire.hang_up(move call)
-            assert result_line(ended(mut call)) == "cut off: The answer is larger than $MAX_ANSWER_BYTES bytes"
+            let said = result_line(ended(mut call))
+            assert said.len() < 100
+            assert said == "cut off: The answer is larger than $MAX_ANSWER_BYTES bytes"
         }
     }
 }

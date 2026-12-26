@@ -4,7 +4,8 @@ priv const SIGNAL_WAITS: u64 = 3000
 priv const SIGNAL_POLL: std.time.Duration = std.time.Duration { ns: 5000000 }
 
 /// A `curl` that says in `$HOME/running/<n>` which process asks about the source `<n>`, waits for the
-/// file `$HOME/answers/<n>`, answers with it, and says so in `$HOME/ended/<n>`.
+/// file `$HOME/answers/<n>`, answers with it, and says so in `$HOME/ended/<n>`. It gives up after half a
+/// minute or so, for the case that nobody ends it.
 priv const WAITING_CURL: str = r#"#!/bin/sh
 body=$(cat <&3)
 cat > /dev/null
@@ -12,7 +13,12 @@ rest=${body#*'"path":"'}
 place=${rest%%'"'*}
 echo $$ > "$HOME/running/.$place"
 mv "$HOME/running/.$place" "$HOME/running/$place"
-while [ ! -e "$HOME/answers/$place" ]; do sleep 0.01; done
+tries=3000
+while [ ! -e "$HOME/answers/$place" ]; do
+    [ "$tries" -gt 0 ] || exit 1
+    tries=$((tries - 1))
+    sleep 0.01
+done
 printf 'HTTP/1.1 200 OK\r\n\r\n'
 cat "$HOME/answers/$place"
 : > "$HOME/ended/$place"
@@ -20,13 +26,13 @@ cat "$HOME/answers/$place"
 
 /// Starts `.build/signal-runner` through `/bin/sh -c <script>`, which finds its command in `$$@`, in
 /// the directory `home` with a curl that waits.
-priv fn started_run(home: str, count: u64, width: u64, script: str) -> std.sys.IoChild needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
+priv fn started_run(home: str, count: str, width: u64, script: str) -> std.sys.IoChild needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
     for name in ["running", "answers", "ended", "tmp"] { std.sys.Fs.make_dir_all(std.path.join(home, name))? }
     let curl = std.path.join(home, "bin/curl")
     put(curl, WAITING_CURL)?
     change_mode(curl, 0o755)?
     let vars: Vec<str> = ["HOME=$home", "TMPDIR=$home/tmp", "PATH=$home/bin:${std.sys.Env.var("PATH") ?? ""}"]
-    let cmd = child_command("/bin/sh", ["-c", script.clone(), "run", "${package_root()?}/.build/signal-runner", "$home/cache", "$count", "$width"], "", .Some(vars))
+    let cmd = child_command("/bin/sh", ["-c", script.clone(), "run", "${package_root()?}/.build/signal-runner", "$home/cache", count.clone(), "$width"], "", .Some(vars))
     std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: true, reset_sigpipe: true })?
 }
 
@@ -70,7 +76,7 @@ priv fn await_no_requests(home: str) needs { std.sys.Fs, std.sys.Process, std.sy
 }
 
 /// Does `steps` with a run of `count` requests, `width` at a time, and gives how the run ended.
-priv fn run_with_steps(home: str, count: u64, width: u64, script: str, steps: std.sys.IoChild -> Result<(), std.sys.IoError>) -> str needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
+priv fn run_with_steps(home: str, count: str, width: u64, script: str, steps: std.sys.IoChild -> Result<(), std.sys.IoError>) -> str needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
     let child = started_run(home, count, width, script)?
     if steps(child) is .Err(e) {
         std.sys.IoChild.abort(move child)
@@ -85,7 +91,7 @@ test "signals: a signal ends the run, its requests and its lock, and says nothin
             let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
             defer dir.close()?
             let home = dir.path().clone()
-            let said = run_with_steps(home, 5, 3, "ulimit -c 0; exec \"$$@\"") { child =>
+            let said = run_with_steps(home, "5", 3, "ulimit -c 0; exec \"$$@\"") { child =>
                 try {
                     await_files(std.path.join(home, "running"), 3)?
                     assert std.sys.Fs.exists(std.path.join(home, "cache/run.lock"))?
@@ -110,7 +116,7 @@ test "signals: answers that have arrived are saved before a signal ends the run"
         let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
         defer dir.close()?
         let home = dir.path().clone()
-        let said = run_with_steps(home, 8, 4, "exec \"$$@\"") { child =>
+        let said = run_with_steps(home, "8", 4, "exec \"$$@\"") { child =>
             try {
                 await_files(std.path.join(home, "running"), 4)?
                 send_signal(child, std.os.SIGSTOP)
@@ -135,7 +141,7 @@ test "signals: a process that only holds the lock releases it, unless it is anot
             defer dir.close()?
             let home = dir.path().clone()
             let lock = std.path.join(home, "cache/run.lock")
-            let said = run_with_steps(home, 0, 1, "exec \"$$@\"") { child =>
+            let said = run_with_steps(home, "0", 1, "exec \"$$@\"") { child =>
                 try {
                     let owner = whole_owner(lock)?
                     put(lock, if theirs { "${owner}x" } else { "$owner    \n" })?
@@ -163,7 +169,7 @@ test "signals: a run that ignores the end of its terminal goes on without it" {
         let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
         defer dir.close()?
         let home = dir.path().clone()
-        let said = run_with_steps(home, 1, 1, "trap '' HUP; exec \"$$@\"") { child =>
+        let said = run_with_steps(home, "1", 1, "trap '' HUP; exec \"$$@\"") { child =>
             try {
                 await_files(std.path.join(home, "running"), 1)?
                 send_signal(child, std.os.SIGHUP)
@@ -173,6 +179,17 @@ test "signals: a run that ignores the end of its terminal goes on without it" {
         }?
         assert said == "code 0 "
         assert cache_states(std.path.join(home, "cache"))? == "s 1"
+        assert !std.sys.Fs.exists(std.path.join(home, "cache/run.lock"))?
+    }
+}
+
+test "signals: a signal that arrives while signals are held ends the process at the last release" {
+    provide { std.sys.Host, FileMode.Live, Child.Live } {
+        let dir = std.r#test.TempDir.with_prefix("argus-signals-")?
+        defer dir.close()?
+        let home = dir.path().clone()
+        let said = run_with_steps(home, "held", 1, "exec \"$$@\"") { _ => .Ok(()) }?
+        assert said == "signal ${std.os.SIGTERM} still here\n"
         assert !std.sys.Fs.exists(std.path.join(home, "cache/run.lock"))?
     }
 }
