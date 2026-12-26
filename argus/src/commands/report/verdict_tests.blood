@@ -134,3 +134,29 @@ test "report-command: a state directory that cannot be written is named with the
         assert_same("lock", "$$ argus ${query_texts(verify.split(" "))}\nexit 1\nerr:\nCannot create Argus cache lock: <dir>/cache/run.lock\nCheck permissions and free space in the cache directory\ncaused by: <system>\ncaused by: Cannot read Argus cache lock: <dir>/cache/run.lock\n# cache\na file", locked)
     }
 }
+
+test "report-command: a lock that cannot be given back is the failure, after the result" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-release")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: std.sys.Fs.resolve(t.path())? }
+        provide { std.sys.Stdio.Capture } {
+            let done = clikit.Outcome { doc: count_json(3), text: "Saved" }
+            let free = try given_back(lock_cache(mut store)?, move .Ok(done.clone()), false)
+            assert free is .Ok(kept) && kept.text == "Saved"
+            assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+
+            let lock = lock_cache(mut store)?
+            std.sys.Fs.remove(lock.path)?
+            std.sys.Fs.make_dir_all(lock.path)?
+            for json in [false, true] {
+                let late = try given_back(lock, move .Ok(done.clone()), json)
+                assert late is .Err(e) && e.reported && e.message == "Cannot read Argus cache lock: ${lock.path}"
+            }
+            assert std.sys.Stdio.Capture.stdout_text()? == "Saved\n3\n"
+            let refused = try given_back(lock, move .Err(fault("No plan", "")), true)
+            assert refused is .Err(e) && !e.reported && e.message == "Cannot read Argus cache lock: ${lock.path}"
+            assert std.sys.Stdio.Capture.stdout_text()? == "Saved\n3\n"
+        }
+    }
+}

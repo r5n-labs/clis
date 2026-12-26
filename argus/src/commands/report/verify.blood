@@ -17,12 +17,16 @@ priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.
         let report = fresh_report(call, loaded, FreshReview { store, base })?
         import_review(loaded, verdicts, move report)?
     }
+    given_back(lock, move imported, call.json)?
+}
+
+/// `done` once `lock` is released. When it cannot be, that is the failure of the command, after the
+/// result it had.
+priv fn given_back(lock: CacheLock, move done: Result<clikit.Outcome, clikit.Fault>, json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault } {
     let released = try unlock_cache(lock)
-    if released is .Err(e) {
-        if imported is .Ok(done) { let _ = write_result(done, call.json) }
-        fail clikit.Fault { reported: imported.is_ok(), ..e }
-    }
-    imported?
+    let .Err(e) = released else { return done? }
+    if done is .Ok(outcome) { let _ = write_result(outcome, json) }
+    fail clikit.Fault { reported: done.is_ok(), ..e }
 }
 
 /// Saves the verdicts in the document `verdicts` on `r`, which was planned from the project as it is.
