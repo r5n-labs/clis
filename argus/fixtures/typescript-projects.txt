@@ -1,0 +1,1765 @@
+=== dense
+--- names.ts
+// Żółw 🦊: each index after this line differs between bytes and UTF-16 code units
+import first, { second as two, "string name" as three, type Four } from "./first";
+import * as all from "./all";
+import type { Five } from "../five";
+import "./effects";
+import legacy = require("./legacy.cjs");
+import nothing from "";
+export { two as "other name", three as default } from "./exports";
+export { first, legacy as old, "odd name" as even };
+export * from "./star";
+export * as spaces from "./space";
+export * as "żółw" from "./żółw";
+export type { Four };
+export const { a, b: [c, , ...rest], "k": d = 1, ...others } = first, e = 2; // both
+export let typed: all.Kind<Five>["part"] = <all.Kind<Five>>first;
+export default class { static #count = 0; }
+declare const outside: typeof all.deep.er.inside;
+export function named() { return named; }
+export abstract class Shape {}
+export interface Side { length: number }
+export type Sides = Side[];
+export enum Colour { Red = "czerwień", Green = first }
+export namespace Space.Inner { export const inside = outside; var hoisted = inside; }
+
+--- classes.ts
+/** Dokumentacja 🦊 */
+@sealed @named("Owner") export class Owner<T extends Bound = Fallback> extends mixin(Base)<T> implements First, Second.Third {
+  static readonly first = 1; // trails first
+  'quoted field' = () => this.first;
+  #secret: Map<string, T> = new Map();
+  [computed.key] = 2;
+  declare later: string;
+  constructor(private readonly one: First, readonly two = 2, public override three?: Third, four?: number, { five }: Five = {}) { super(one); }
+  static { var once = Owner.first; const twice = once; function inBlock() { return twice; } }
+  get value(): T { return this.#secret.get("a")!; }
+  set value(next) { this.#secret.set("a", next); }
+  get [computed]() { return 1; }
+  static async *generate(): AsyncGenerator<T> { yield* this.other(); }
+  'quoted method'() { return 1; }
+  42() { return 42; }
+  /* before */ @log() @trace /* between */ decorated() { return super.decorated(); } /* after */
+  overloaded(a: string): string;
+  overloaded(a: number): number;
+  overloaded(a: any) { return a; };;; // trails a method
+  abstract missing(): void;
+  accessor auto = 1;
+  [index: string]: unknown;
+}
+const Named = class Inner { self() { return Inner; } };
+const object = { Klass: class {}, "": class { empty() {} }, "with space": class {}, 7: class {}, [dynamic]: class {} };
+export default (class Wrapped {}) as unknown;
+new (class { anonymous() {} })();
+class Twice {} class Twice { again() {} }
+
+--- functions.ts
+function plain<T>(this: Window, a: T, b = a, ...rest: T[]): Promise<T> { return b as any; }
+function plain2(a) { return arguments; }
+export default function () { return plain(1); }
+export const arrow = x => x, both = async <U,>(y: U): Promise<U> => y;
+const expression = function own() { return own(); };
+const generator = function* () { yield expression; };
+let wrapped = ((function inner() { return inner; })!);
+var later = (0, () => {});
+const curried = (a: number) => (b: number) => (c: number) => a + b + c;
+[1, 2].map(function named(item) { return named(item); }).filter(Boolean);
+const object = {
+  method() { return this.other(); }, other: () => 1, async get() { return get; }, get accessor() { return 1; }, set accessor(v) {},
+  *many() {}, "quoted name"() {}, "": () => 1, 'single': function () {}, [computed()]() { return computed; }, 1: () => 1, nested: { deep: { er() { return this; } } }, ...spread, shorthand,
+  /** documented */ documented: () => 2, // trailing
+};
+if (plain) { function plain() { return "inner"; } plain(); }
+(() => { return plain; })();
+void (async () => { await plain; })();
+export { arrow as "", both };
+const same = () => 1; { const same = () => 2; } { const same = () => 3; }
+call({ a: 1 }, { b: () => 2 }, { c() {} });
+const typed: Handler<Input>["call"] = (input) => input, untyped: Handler = function (input) { return input; };
+
+--- scopes.ts
+var top = 1; let top2 = top; const vary = "var";
+function outer(p, { q, r: [s] = [], ...t } = p) {
+  use(late, hoisted, lexical, fn, Klass, loop, item, key);
+  if (p) { var hoisted = 1; let lexical = hoisted; function fn() { return lexical; } class Klass {} }
+  for (var loop = 0; loop < 1; loop++) { const inLoop = loop; use(inLoop); }
+  for (const item of p) use(item);
+  for (var { key, other = key } in p) use(key, other);
+  for (free of p) use(free);
+  try { var tried = 1; } catch ({ message, cause: [code] }) { use(message, code, tried); } finally { var late = 2; }
+  try {} catch { use(message); }
+  switch (p) { case 1: const cased = 1; use(cased); case use(cased): { let cased = 2; use(cased); } default: class Cased {} function casedToo() {} var switched = Cased; }
+  label: while (true) { var whiled = 1; break label; }
+  return switched;
+}
+namespace A.B { var inside = 1; export namespace C { var inside = 2; use(inside); } use(inside); }
+declare module "ambient" { export var ambient: number; function declared(): void; interface I { m<T>(a: T): T } }
+module Old { if (top) { var deep = 1; } use(deep); }
+declare global { interface Window { extra: string } }
+type G<T extends U, U = T> = T extends (infer V)[] ? { [K in keyof T]: V } : <W>(w: W) => typeof top;
+interface Call { <T>(t: T): T; new <T>(t: T): Call; method<T>(this: T): T; readonly [k: string]: unknown }
+abstract class Abs<T> { abstract run<U>(u: U): T; private field?: T = top; }
+let q = function () { use(q); var q = 1; };
+enum E { A, B = A }
+const reserved = reserved2; const reserved2 = 1; function reserved2b() { return reserved; }
+export const { x: { y = top }, ...zs } = q, [w] = zs;
+
+--- assignments.ts
+let a = f(), b = f(), c = f(), d = f(), e = f(), g = f(), h = f(), i = f(), j = f(), k = f(), l = f(), untouched = f();
+a = 1; b += 1; c++; --d; [e, , ...g] = []; ({ h, x: i, y: { z: j = k } = {}, ...l } = o);
+class Box { one = f(); two = f(); three = f(); four = f(); five = f(); m() { this.one = 1; this["two"]++; ({ three: this.three, ["four"]: this.four = 2 } = o); for (this.five of []) {} other.one = 1; } }
+const lit = { one: 1, safe: 2, inner: { two: 2 } };
+(a) = 2; (b)! = 3; (c as any) = 4; (<any>d) = 5;
+for (untouched in o) {}
+for (const fresh of o) {}
+function shadow(a, one) { a = 2; one = 3; return (a) => { a = 4; }; }
+missing = 1; missing.member = 2; delete a.b; a.b.c.d ||= 1;
+
+--- everything-written.ts
+class First { one = f(); two = f(); set(key) { this[key] = 1; this[key + 1] = 2; } }
+const second = { three: f(), get four() { return 1; } };
+let local = f();
+rows[0].cells[index()] = local;
+
+--- runner.test.ts
+import { test, it as check, describe, beforeEach, afterAll as done, expect, unknown } from "vitest";
+import * as bun from "bun:test";
+import jest from "@jest/globals";
+import { test as foreign } from "node:test";
+/** Suite 🦊 */
+describe("suite", () => {
+  beforeEach(() => { setup(); });
+  beforeEach(async function () { await setup(); });
+  test("plain", () => { expect(1).toBe(1); }); // trails
+  test("plain", () => {});
+  test("plain #2", () => {});
+  test(`template`, () => {}); test(`with ${substitution}`, () => {}); test(dynamic, () => {}); test("", () => {}); test("a" + "b", () => {});
+  test('escapes \'q\' \"d\" \n \t \\ \0 \x41 \u0042 \u{1F98A} \uD83E\uDD8A \
+continued \q \u{110000} \8 \🦊', () => {});
+  test.only.each([[1, 2]])("each %i", (a, b) => {}); test.each`a|b
+  ${1}|${2}`("tagged", () => {});
+  test.skipIf(cond)("skip", {}, () => {}, 100); test.todo("todo"); test("no callback"); test("reference", callback);
+  test.unknown("not a modifier", () => {}); check("alias", (() => {}) as any); foreign("foreign", () => {});
+  test("nested callbacks", helper(() => {}), function named() { return named; });
+  unknown("unknown", () => {}); bun.test("namespace", () => {}); bun.describe.only("inner", () => { bun.it.skip("deep", async () => {}); });
+  bun("whole namespace", () => {}); bun.expect(() => {}); jest.test("default import", () => {}); jest("callable", () => {});
+  test /* odd */ (/* first */ "comment first", () => {});
+}, 5000);
+done(() => {}); describe.each([1])("rows", (row) => { it("global it is unbound", () => {}); });
+{ const test = other; test("shadowed", () => {}); }
+function later(test) { test("parameter", () => {}); }
+export const exported = test("exported", () => {});
+
+--- __tests__/globals.ts
+suite("suite", () => { beforeAll(() => {}); test("global", () => {}); it.only("it", function () {}); });
+test?.("optional", () => {}); (test)("wrapped", () => {}); test.concurrent.fails("many", () => {}); window.test("member", () => {});
+
+--- labels.ts
+export function run(input) {
+  external.first
+    .second ({ a: 1 }) ?. third
+    ?.fourth( ) [ "fifth" ]
+    . sixth;
+  external["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"].x;
+  external["a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"].yy;
+  external[input ? "one one one one one one one one one one one" : "two two two two two two two two two two two two" + "three three three three"];
+  external[input
+      + "żółw"   
+     
+      * 2].tag`a
+    ${input}`(1, () => {
+      inner.call(
+        2); }).end;
+  new external.Klass(`
+`); new Missing; new Missing
+  (1)(2)(
+  3);
+  external
+     // a comment stays
+    .afterComment();
+  external.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
+  external.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
+  external.żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż;
+  external.żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż;
+}
+
+--- types.ts
+import type { Remote } from "./remote";
+export type Union = Remote | import("./lazy").Lazy.Deep | typeof import("./module");
+export interface Wide<T extends Remote = Union> extends Pick<T, "a">, Remote.Inner<T> { [Symbol.iterator](): Iterator<T>; call: (this: T, remote: Remote) => asserts remote is Union; }
+export function guard(value: unknown): value is Remote { return (value as Wide).call satisfies unknown; }
+const cast = <Wide<Union>>{}, tuple: [first: Union, second?: Remote] = [cast.call, , undefined], nested: Remote.Inner.Most = tuple[0]!.call;
+let query: typeof cast.call.name, keyed: Wide["call"]["length"], text: `${Union & string}-x`;
+abstract class Impl implements Wide<Remote>, Remote.Inner<Union> { declare call: Wide["call"]; private constructor(protected readonly a: Remote.Inner<Impl>) {} }
+declare function over(a: string): Remote; declare function over(a: number): Union; declare let ambient: Remote, second: Union;
+
+--- view.tsx
+import { Card, type Props } from "./card";
+import * as Ui from "./ui";
+/** Widok 🦊 */
+export const View = ({ title, items = [] }: Props) => (
+  <Card title={title} onClick={() => items.push(title)} {...rest}>
+    {items.map((item) => <Ui.Row key={item.id} render={function render() { return <>{item.name}</>; }} />)} zażółć {/* note */}
+    <Card.Footer data-x="a &amp; b">{title ? <b>{title}</b> : null}</Card.Footer>
+  </Card>
+); // trailing 🦊
+export default function Page() { const [state, setState] = Ui.useState<string>(""); return <View title={state} />; }
+export const generic = <T,>(value: T) => <Ui.Row value={value} />;
+
+--- comments.ts
+#!/usr/bin/env bun
+// file header
+
+// detached
+
+/* block */ // line
+/** doc */ // after doc
+const a = 1, /* before b */ b = 2 /* after b */, /* before c */ c = 3; /* after all */ // and more
+const d = 1; /* before e */ const e = 2; /* spans
+lines */ const f = 3;
+// one
+; // two
+;; /* three */ function g() { /* in g */ } /* after g */ /* and again */ function h() {} /* last */ // last line
+{ // opens
+  // leads i
+  const i = () => 1; // trails i
+} // closes
+const o = { // opens object
+  // leads one
+  one() {}, // trails one
+  /* leads two */ two() {} /* trails two */, /* leads three */ three: () => 3 // trails three
+  , four() {} // trails four
+};
+class K { // opens class
+  /** p */ p = 1; /* after p */ // more p
+  /** q */ @dec /* dec */ q() {} // q end
+  /** r */ @dec() // same line
+  r() {}
+  s() {} /* s1 */ /* s2 */ t() {} }
+/* a */ /* b */
+/* c */ export /* d */ default /* e */ function /* f */ z(/* g */) /* h */ { /* i */ } /* j */
+
+--- crlf.ts
+﻿export const bom = () => "ż"; // after
+
+/** doc */
+export function crlf() {
+  return bom()
+    .length;
+}
+
+--- empty.ts
+
+--- comments-only.ts
+// only a comment 🦊
+/* and
+ one more */
+--- statements.ts
+
+
+;;
+
+=== widths
+--- widths.ts
+export function run(input) {
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+  external
+ .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+  external.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd(
+1);
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+  external["eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+   
+]?.
+  tail;
+  external                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+  ?.wide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+ .er;
+  external /* */["żżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżżż🦊"
+].tail;
+}
+
+=== typescript 1
+--- math.ts
+/** Adds one. */
+export const increment = (input: number): number => input + 1;
+
+=== typescript 2
+--- math.tsx
+/** Adds one. */
+export const increment = (input: number): number => input + 1;
+
+=== typescript 3
+--- math.mts
+/** Adds one. */
+export const increment = (input: number): number => input + 1;
+
+=== typescript 4
+--- math.cts
+/** Adds one. */
+export const increment = (input: number): number => input + 1;
+
+=== typescript 5
+--- counter.ts
+
+export interface Input { value: number }
+/** Counts values. */
+export abstract class Counter {
+  constructor(private input: Input) {}
+  abstract reset(): void;
+  get value() { return this.input.value; }
+  set value(next: number) { this.input.value = next; }
+  add = (next: number) => this.value += next;
+  read(value: string): string;
+  read(value: number): number;
+  read(value: string | number) { return value; }
+}
+export const multiply = function product(n: number) { return n * 2; };
+
+=== typescript 6
+--- Card.tsx
+export const Card = ({ title }: { title: string }) => <section><h1>{title}</h1></section>;
+=== typescript 7
+--- broken.ts
+export function broken( { 
+=== typescript 8
+--- math.ts
+export const increment = ((n: number) => n + 1) satisfies (n: number) => number;
+=== typescript 9
+--- barrel.ts
+export { Counter } from "./counter";
+--- counter.ts
+export class Counter { private count = 1; constructor() { this.count = 2; } value() { return this.helper(); } private helper() { return this.count; } unrelated() { return "UNRELATED"; } }
+--- entry.ts
+import { Counter as Count } from "./barrel.js";
+export function total() { const counter = new Count(); return counter.value(); }
+=== typescript 10
+--- counter.ts
+export class Counter { value() { return 42; } }
+--- entry.ts
+import * as types from "./counter"; export function total(input: types.Counter) { return input.value(); }
+=== typescript 11
+--- counter.ts
+export class Counter { value() { return 42; } }
+--- entry.ts
+import Factory from "./factory"; export function total() { const created = Factory.make(); return created.value(); }
+--- factory.ts
+import { Counter } from "./counter"; export default class Factory { static make(): Counter { return new Counter(); } }
+=== typescript 12
+--- base.ts
+/** Payment policies may explicitly bypass payment. */ export abstract class Base { pay() { return false; } }
+--- override.ts
+import { Base } from "./base"; export class Free extends Base { pay() { return true; } }
+=== typescript 13
+--- counter.ts
+export class Counter { value() { return "SHOULD_NOT_BE_GUESSED"; } }
+--- entry.ts
+import { Counter } from "./counter"; import { external } from "not-installed"; export function shadow(Counter: unknown) { return Counter.value(); } export function changed() { let counter = new Counter(); counter = mystery(); return counter.value(); } export function missing() { return external(); }
+=== typescript 14
+--- counter.test.ts
+import { test as check, describe, beforeEach } from "bun:test"; import { Counter } from "./counter";
+describe("counter", () => { let input: Counter; beforeEach(() => { input = new Counter(); }); check.each([1,2])("returns a count", () => { expect(input.value()).toBe(1); }); });
+describe("unrelated", () => { beforeEach(() => { unrelated_setup(); }); check("another count", () => {}); });
+--- counter.ts
+export class Counter { value() { return 1; } }
+=== typescript 15
+--- counter.test.ts
+import { test as check, describe, beforeEach } from "vitest"; import { Counter } from "./counter";
+describe("counter", () => { let input: Counter; beforeEach(() => { input = new Counter(); }); check.each([1,2])("returns a count", () => { expect(input.value()).toBe(1); }); });
+describe("unrelated", () => { beforeEach(() => { unrelated_setup(); }); check("another count", () => {}); });
+--- counter.ts
+export class Counter { value() { return 1; } }
+=== typescript 16
+--- counter.test.ts
+import { test as check, describe, beforeEach } from "@jest/globals"; import { Counter } from "./counter";
+describe("counter", () => { let input: Counter; beforeEach(() => { input = new Counter(); }); check.each([1,2])("returns a count", () => { expect(input.value()).toBe(1); }); });
+describe("unrelated", () => { beforeEach(() => { unrelated_setup(); }); check("another count", () => {}); });
+--- counter.ts
+export class Counter { value() { return 1; } }
+=== typescript 17
+--- example.test.ts
+import { test } from "vitest"; test("example", () => {});
+=== typescript 18
+--- example.spec.ts
+test("example", () => {});
+=== typescript 19
+--- example.spec.ts
+import { test } from "application"; test("example", () => {});
+=== typescript 20
+--- example.spec.ts
+function run(test: Function) { test("example", () => {}); }
+=== typescript 21
+--- example.test.ts
+import { test } from "bun:test"; test("same", () => {}); test("same", () => {}); test("same #2", () => {}); test("same #2", () => {});
+=== typescript 22
+--- example.test.ts
+
+
+import { test } from "bun:test"; test("same", () => {}); test("same", () => {}); test("same #2", () => {}); test("same #2", () => {});
+=== typescript 23
+--- example.test.ts
+import { test } from "bun:test"; test("same #2", () => {}); test("same", () => {}); test("same", () => {}); test("same #2", () => {});
+=== typescript 24
+--- example.test.ts
+
+
+import { test } from "bun:test"; test("same #2", () => {}); test("same", () => {}); test("same", () => {}); test("same #2", () => {});
+=== typescript 25
+--- entry.ts
+import { value } from "./value"; export function total() { return value(); }
+--- value.ts
+export function value() { return 1; } export function unrelated() { return 9; }
+=== typescript 26
+--- entry.ts
+import { value } from "./value"; export function total() { return value(); }
+--- value.ts
+export function value() { return 1; } export function unrelated() { return 999; }
+=== typescript 27
+--- entry.ts
+import { value } from "./value"; export function total() { return value(); }
+--- value.ts
+export function value() { return 2; } export function unrelated() { return 9; }
+=== typescript 28
+--- view.ts
+export function title() { return translate("screen.title"); }
+=== typescript 29
+--- counter.ts
+export class Counter { read(value: number): number; read(value: string): string; read(value: string | number) { return value; } }
+--- entry.ts
+import Factory from "./factory"; export function total() { return Factory.make().read(1); }
+--- factory.ts
+import { Counter } from "./counter"; export default class Factory { static make(): Counter { return new Counter(); } }
+=== typescript 30
+--- example.spec.ts
+test("application", () => {}); function test(title: string, callback: Function) {}
+=== typescript 31
+--- example.spec.ts
+import { test } from "vitest"; function run() { test("application", () => {}); const test = application; }
+=== typescript 32
+--- counter.ts
+export class Counter { read() { return "UNRELATED_TYPE"; } }
+--- entry.ts
+import { Counter } from "./counter"; export function generic<Counter>(input: Counter) { return input.read(); } export function make<Counter>(): Counter { return unknownValue; } export function readMade() { return make().read(); } export class Owner { read() { return "OUTER_BODY"; } run() { function nested() { return this.read(); } return nested(); } }
+=== typescript 33
+--- counter.cts
+class Counter { read() { return 7; } } export = Counter;
+--- entry.cts
+import Counter = require("./counter.cjs"); import { other } from "./other.mjs"; export function total(input: unknown) { return (<Counter>input).read() + other(); }
+--- other.mts
+export function other() { return 11; }
+=== typescript 34
+--- barrel.ts
+export * from "./cycle"; export * from "./left"; export * from "./right";
+--- cycle.ts
+export * from "./barrel";
+--- entry.ts
+import { value } from "./barrel"; export function total() { return value(); }
+--- left.ts
+export function value() { return "LEFT"; }
+--- right.ts
+export function value() { return "RIGHT"; }
+=== typescript 35
+--- entry.ts
+import { helper } from "./helper"; export function total() { return helper(); }
+--- helper.ts
+export function helper() { return "IMPLEMENTATION"; }
+=== typescript 36
+--- owner.ts
+/** Owns the counter. */ export class Owner { run() { return 1; } /** UNRELATED_DOC */ other() { return 2; } }
+=== typescript 37
+--- counter.ts
+export class Counter { read() { return "STALE_BODY"; } }
+--- owner.ts
+import { Counter } from "./counter"; export class Owner { counter = new Counter(); replace() { this.counter = unknownCounter(); } run() { return this.counter.read(); } }
+=== typescript 38
+--- counter.ts
+export class Counter { read() { return "CONSTRUCTOR_INPUT"; } }
+--- entry.ts
+import { Counter } from "./counter"; export class Owner { constructor(readonly input: Counter) {} run() { return this.input.read(); } } export function setup() { const initial = 7; function readInitial() { return initial; } return readInitial(); }
+=== typescript 39
+--- entry.ts
+function read() { return "LEXICAL_READ"; } export class Owner { read() { return "CLASS_READ"; } run() { return read(); } } export const object = { read() { return "OBJECT_READ"; }, run() { return read(); } }; export function instance(owner: Owner) { return owner.read(); }
+=== typescript 40
+--- entry.ts
+export const object = { read() { return "OBJECT_BODY"; }, arrow: () => this.read(), method() { return this.read(); } };
+=== typescript-regressions 1
+--- barrel.ts
+/** Public types. */
+export type * from "./contract";
+export type * as names from "./contract";
+
+=== typescript-regressions 2
+--- barrel.ts
+/** Public types. */
+export type * from "./contract";
+export type * as names from "./contract";
+
+--- contract.ts
+export interface Contract { required: string }
+--- entry.ts
+import type { Contract, names } from "./barrel"; export function run(a: Contract, b: names.Contract) { return [a, b]; }
+=== typescript-regressions 3
+--- invalid.ts
+export type *;
+=== typescript-regressions 4
+--- invalid.ts
+export type * as names;
+=== typescript-regressions 5
+--- invalid.ts
+export type * from;
+=== typescript-regressions 6
+--- barrel.tsx
+/** Public types. */
+export type * from "./contract";
+export type * as names from "./contract";
+
+=== typescript-regressions 7
+--- barrel.tsx
+/** Public types. */
+export type * from "./contract";
+export type * as names from "./contract";
+
+--- contract.ts
+export interface Contract { required: string }
+--- entry.ts
+import type { Contract, names } from "./barrel"; export function run(a: Contract, b: names.Contract) { return [a, b]; }
+=== typescript-regressions 8
+--- invalid.tsx
+export type *;
+=== typescript-regressions 9
+--- invalid.tsx
+export type * as names;
+=== typescript-regressions 10
+--- invalid.tsx
+export type * from;
+=== typescript-regressions 11
+--- entry.ts
+/** Imported contract. */
+export type Contract = { domain: import("ethers").TypedDataDomain; types: Record<string, import("ethers").TypedDataField[]>; field: import("ethers").TypedDataField["name"]; };
+export function run(input: Contract) { return input; }
+
+=== typescript-regressions 12
+--- invalid.ts
+type A = import("ethers").;
+=== typescript-regressions 13
+--- invalid.ts
+type A = import("ethers").Field[;
+=== typescript-regressions 14
+--- entry.tsx
+/** Imported contract. */
+export type Contract = { domain: import("ethers").TypedDataDomain; types: Record<string, import("ethers").TypedDataField[]>; field: import("ethers").TypedDataField["name"]; };
+export function run(input: Contract) { return input; }
+
+=== typescript-regressions 15
+--- invalid.tsx
+type A = import("ethers").;
+=== typescript-regressions 16
+--- invalid.tsx
+type A = import("ethers").Field[;
+=== typescript-regressions 17
+--- modern.ts
+export interface Source<out T> { get(): T }
+export interface Sink<in T> { put(value: T): void }
+export type Cell<in out T, const in U, out> = [T, U, out];
+export abstract class Store<in out T> {
+  static accessor count = 0;
+  override accessor label = '';
+  private static accessor hidden = 1;
+  abstract accessor value: T;
+  accessor = 2;
+  accessor() { return Store.count; }
+}
+=== typescript-regressions 18
+--- modern.tsx
+export interface Source<out T> { get(): T }
+export interface Sink<in T> { put(value: T): void }
+export type Cell<in out T, const in U, out> = [T, U, out];
+export abstract class Store<in out T> {
+  static accessor count = 0;
+  override accessor label = '';
+  private static accessor hidden = 1;
+  abstract accessor value: T;
+  accessor = 2;
+  accessor() { return Store.count; }
+}
+=== typescript-regressions 19
+--- entry.ts
+function helper() { return "OUTER_WRONG"; } export function run() { if (true) { var helper = () => "INNER_RIGHT"; } return helper(); }
+=== typescript-regressions 20
+--- entry.ts
+function helper() { return "OUTER_WRONG"; } export function prepare() { { const local = () => "INNER_RIGHT"; var chosen = local; var closure = () => local(); } function run() { return chosen() + closure(); } return run(); }
+=== typescript-regressions 21
+--- entry.ts
+if (true) { const local = () => "MODULE_RIGHT"; var helper = local; } export function run() { return helper(); }
+=== typescript-regressions 22
+--- entry.ts
+export function run() { function helper() { return "FIRST"; } if (condition) { var helper = () => "REPLACED"; } return helper(); }
+=== typescript-regressions 23
+--- entry.ts
+function helper() { return "OUTER_WRONG"; } export function prepare() { { const helper = () => "INNER_RIGHT"; var Chosen = class Internal { static run() { return helper(); } }; } function call() { return Chosen.run(); } return call(); }
+=== typescript-regressions 24
+--- entry.test.ts
+function run() { test("application", () => {}); if (false) { var test = ordinary; } }
+=== typescript-regressions 25
+--- entry.test.ts
+test("application", () => {}); if (false) { var test = ordinary; }
+=== typescript-regressions 26
+--- entry.test.ts
+import { test } from "vitest"; function run() { test("application", () => {}); for (;;) { var test = ordinary; break; } }
+=== typescript-regressions 27
+--- entry.test.ts
+function run() { test("application", () => {}); for (var test of values) {} }
+=== typescript-regressions 28
+--- entry.test.ts
+function run() { test("application", () => {}); try {} catch { var { test } = ordinary; } }
+=== typescript-regressions 29
+--- entry.test.ts
+function run() { test("application", () => {}); switch (value) { default: var test = ordinary; } }
+=== typescript-regressions 30
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { if (true) { let helper = () => "INNER_WRONG"; } return helper(); }
+=== typescript-regressions 31
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { function nested() { var helper = () => "INNER_WRONG"; } return helper(); }
+=== typescript-regressions 32
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { class Nested { static { var helper = () => "INNER_WRONG"; } } return helper(); }
+=== typescript-regressions 33
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { for (let helper of values) {} return helper(); }
+=== typescript-regressions 34
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { switch (value) { case 1: const helper = () => "INNER_WRONG"; helper(); break; } return helper(); }
+=== typescript-regressions 35
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { switch (helper()) { case 1: helper(); break; default: const helper = () => "CASE_LOCAL"; } }
+=== typescript-regressions 36
+--- entry.test.ts
+import { test } from "vitest"; switch (test("discriminant", () => {})) { case 1: test("ordinary", () => {}); break; default: const test = application; } test("outside", () => {});
+=== typescript-regressions 37
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; interface Box<T extends Bound = Fallback> { value: T } export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 38
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; type Box<T extends Bound = Fallback> = { value: T }; export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 39
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; declare function callable<T extends Bound = Fallback>(value: T): T; export function run(input: typeof callable) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 40
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; interface Box { method<T extends Bound = Fallback>(value: T): T } export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 41
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; interface Box { <T extends Bound = Fallback>(value: T): T } export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 42
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; interface Box { new <T extends Bound = Fallback>(value: T): T } export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 43
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; type Box = <T extends Bound = Fallback>(value: T) => T; export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 44
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; type Box = new <T extends Bound = Fallback>(value: T) => T; export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 45
+--- entry.ts
+import { T, Bound, Fallback } from "./types";  export function run(input: <T extends Bound = Fallback>(value: T) => T) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 46
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; interface Box { method<T extends Bound = Fallback>(value: T): T; outer: T; } export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 47
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; type Box<T extends Bound = Fallback> = { value: T; ctor: typeof T }; export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 48
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; interface Box<T extends Bound = Fallback> { value: T; ctor: typeof T } export function run(input: Box) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 49
+--- entry.ts
+import { T, Bound, Fallback } from "./types"; function callable<T extends Bound = Fallback>(value: T): typeof T { return T; } export function run(input: typeof callable) { return input; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 50
+--- entry.ts
+import { T, Base, makeBase, Bound, Fallback } from "./types"; export class Box<T extends Bound = Fallback> extends Base<T> { value?: T; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export class Base<U = unknown> { base = "BASE_RIGHT"; } export function makeBase() { return Base; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 51
+--- entry.ts
+import { T, Base, makeBase, Bound, Fallback } from "./types"; class Outer { static base = Base; static create() { return class Box<T extends Bound = Fallback> extends this.base<T> { value?: T; }; } }
+--- types.ts
+export class T { marker = "OUTER_T"; } export class Base<U = unknown> { base = "BASE_RIGHT"; } export function makeBase() { return Base; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 52
+--- entry.ts
+import { T, Base, makeBase, Bound, Fallback } from "./types"; export class Box<Base extends Bound = Fallback, T extends Bound = Fallback> extends Base { value?: T; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export class Base<U = unknown> { base = "BASE_RIGHT"; } export function makeBase() { return Base; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 53
+--- entry.ts
+import { T, Base, makeBase, Bound, Fallback } from "./types"; export class Box<Base extends Bound = Fallback, T extends Bound = Fallback> extends Base<Base> { value?: T; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export class Base<U = unknown> { base = "BASE_RIGHT"; } export function makeBase() { return Base; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 54
+--- entry.ts
+import { T, Base, makeBase, Bound, Fallback } from "./types"; export class Box<makeBase extends Bound = Fallback, T extends Bound = Fallback> extends makeBase() { value?: T; }
+--- types.ts
+export class T { marker = "OUTER_T"; } export class Base<U = unknown> { base = "BASE_RIGHT"; } export function makeBase() { return Base; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 55
+--- entry.ts
+import { T, Base, makeBase, Bound, Fallback } from "./types"; export class Box<T extends Bound = Fallback> extends Base<T> { [T.name]() { return this; } }
+--- types.ts
+export class T { marker = "OUTER_T"; } export class Base<U = unknown> { base = "BASE_RIGHT"; } export function makeBase() { return Base; } export interface Bound { bound: "BOUND_RIGHT" } export interface Fallback extends Bound { fallback: "FALLBACK_RIGHT" }
+=== typescript-regressions 56
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { values.map(function helper() { return helper(); }); return helper(); }
+=== typescript-regressions 57
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } export function run() { values.map(function* helper() { yield helper(); }); return helper(); }
+=== typescript-regressions 58
+--- entry.ts
+class Helper { static read() { return "OUTER_RIGHT"; } } export function run() { values.push(class Helper { static read() { return "INNER_PRIVATE"; } self() { return Helper.read(); } }); return Helper.read(); }
+=== typescript-regressions 59
+--- entry.ts
+const external = function internal() { return internal(); }; const External = class Internal { static read() { return Internal; } }; export function run() { return external() + External.read(); }
+=== typescript-regressions 60
+--- entry.ts
+const object = { helper() { return "OUTER_WRONG"; }, nested: { helper() { return "INNER_RIGHT"; }, run() { return this.helper(); } } }; export function call() { return object.nested.run(); }
+=== typescript-regressions 61
+--- entry.ts
+const object = { helper() { return "OUTER_WRONG"; }, nested: { run() { return this.helper(); } } };
+=== typescript-regressions 62
+--- entry.ts
+class Owner { helper() { return "OUTER_WRONG"; } create() { return { run() { return this.helper(); } }; } }
+=== typescript-regressions 63
+--- entry.ts
+class Owner { helper() { return "OUTER_WRONG"; } create() { const object = ({ run() { return this.helper(); } }); return object; } }
+=== typescript-regressions 64
+--- entry.ts
+class Owner { helper() { return "OUTER_WRONG"; } create() { const object = { run() { return this.helper(); } } as object; return object; } }
+=== typescript-regressions 65
+--- entry.ts
+function helper() { return "LEXICAL_RIGHT"; } class Owner { helper() { return "CLASS_RIGHT"; } create() { return { helper() { return "OBJECT_WRONG"; }, nested: { arrow: () => this.helper(), run() { return helper(); } } }; } }
+=== typescript-regressions 66
+--- entry.ts
+/** Container. */
+const object = ({
+  nested: {
+    /** Method. */
+    run() { return 1; },
+  },
+}) satisfies object;
+
+=== typescript-regressions 67
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { this["counter"] = unknownValue; } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 68
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { this["coun\u0074er"] = unknownValue; } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 69
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { this["counter"] += unknownValue; } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 70
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { this["counter"]++; } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 71
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { ({ counter: this.counter } = unknownValue); } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 72
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { [this["counter"]] = unknownValue; } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 73
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { ({ counter: this.counter = unknownValue } = input); } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 74
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { for (this["counter"] of input) {} } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 75
+--- entry.ts
+import { Old } from "./old"; class Owner { counter = new Old(); replace() { this[key] = unknownValue; } run() { return this.counter.read(); } }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 76
+--- entry.ts
+import { Old } from "./old"; let counter = new Old(); ({ counter } = input); export function run() { return counter.read(); }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 77
+--- entry.ts
+import { Old } from "./old"; let counter = new Old(); [counter] = input; export function run() { return counter.read(); }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 78
+--- entry.ts
+import { Old } from "./old"; let counter = new Old(); [...counter] = input; export function run() { return counter.read(); }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 79
+--- entry.ts
+import { Old } from "./old"; let counter = new Old(); for (counter of input) {} export function run() { return counter.read(); }
+--- old.ts
+export class Old { read() { return "STALE_WRONG"; } }
+=== typescript-regressions 80
+--- entry.ts
+import { Old } from "./old"; const counter = new Old(); let typed: Old; ({ [counter.read()]: assigned = counter } = input); class Owner { counter: Old = new Old(); replace() { this["counter"] = mystery; } run() { return this.counter.read() + counter.read() + typed.read(); } }
+--- old.ts
+export class Old { read() { return "TYPE_RIGHT"; } }
+=== typescript-regressions 81
+--- entry.ts
+function fallback() { return "FALLBACK_RIGHT"; } export function run({ helper = fallback }) { return fallback(); }
+=== typescript-regressions 82
+--- entry.ts
+function fallback() { return "FALLBACK_RIGHT"; } export function run(input) { const { helper = fallback } = input; return fallback(); }
+=== typescript-regressions 83
+--- entry.ts
+function fallback() { return "FALLBACK_RIGHT"; } export function run({ x: helper = fallback }) { return fallback(); }
+=== typescript-regressions 84
+--- entry.ts
+function fallback() { return "FALLBACK_RIGHT"; } export function run([helper = fallback]) { return fallback(); }
+=== typescript-regressions 85
+--- entry.ts
+function fallback() { return "FALLBACK_RIGHT"; } export function run({ nested: { helper = fallback, ...rest }, ...other }) { return fallback(); }
+=== typescript-regressions 86
+--- entry.ts
+function fallback() { return "FALLBACK_RIGHT"; } export function run({ [fallback()]: helper }) { return fallback(); }
+=== typescript-regressions 87
+--- entry.spec.ts
+function run({ helper = test }) { test("real", () => {}); }
+=== typescript-regressions 88
+--- entry.ts
+import { helper } from "./helper"; export function run() { values.map(function helper() { return "PRIVATE"; }); return helper(); }
+--- helper.ts
+export function helper() { return "FIRST"; }
+=== typescript-regressions 89
+--- entry.ts
+import { helper } from "./helper"; export function run() { values.map(function helper() { return "PRIVATE"; }); return helper(); }
+--- helper.ts
+export function helper() { return "SECOND"; }
+=== typescript-regressions 90
+--- entry.ts
+import { helper } from "./helper"; export function run(value = helper()) { const helper = () => "BODY_WRONG"; return value; }
+--- helper.ts
+export function helper() { return "FIRST"; }
+=== typescript-regressions 91
+--- entry.ts
+import { helper } from "./helper"; export function run(value = helper()) { const helper = () => "BODY_WRONG"; return value; }
+--- helper.ts
+export function helper() { return "SECOND"; }
+=== typescript-regressions 92
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } function run(value = helper()) { const helper = () => "BODY_WRONG"; return value; }
+=== typescript-regressions 93
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } function run(value = helper()) { var helper = () => "BODY_WRONG"; return value; }
+=== typescript-regressions 94
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } function run(value = helper()) { function helper() { return "BODY_WRONG"; } return value; }
+=== typescript-regressions 95
+--- entry.ts
+function helper() { return "OUTER_RIGHT"; } function run(callback = function readDefault() { return helper(); }) { var helper = () => "BODY_WRONG"; return callback(); }
+=== typescript-regressions 96
+--- entry.ts
+class Input { read() { return "PARAMETER_RIGHT"; } } class helper { static read() { return "OUTER_WRONG"; } } function run(helper: Input, value = helper.read()) { function other() { return "BODY"; } return helper.read() + value; }
+=== typescript-regressions 97
+--- entry.ts
+import { helper } from "./helper"; namespace Inner { var helper = () => "NAMESPACE_WRONG"; } export function run() { return helper(); }
+--- helper.ts
+export function helper() { return "IMPORTED_RIGHT"; }
+=== typescript-regressions 98
+--- entry.ts
+import { helper } from "./helper"; namespace Outer { namespace Inner { var helper = () => "NAMESPACE_WRONG"; } } export function run() { return helper(); }
+--- helper.ts
+export function helper() { return "IMPORTED_RIGHT"; }
+=== typescript-regressions 99
+--- entry.ts
+import { helper } from "./helper"; module Inner { if (condition) { var helper = () => "NAMESPACE_WRONG"; } } export function run() { return helper(); }
+--- helper.ts
+export function helper() { return "IMPORTED_RIGHT"; }
+=== typescript-regressions 100
+--- entry.ts
+import { helper } from "./helper"; declare module "ambient" { var helper: unknown; } export function run() { return helper(); }
+--- helper.ts
+export function helper() { return "IMPORTED_RIGHT"; }
+=== typescript-regressions 101
+--- entry.ts
+function helper() { return "MODULE_HELPER"; } namespace Outer { if (condition) { var helper = () => "OUTER_HELPER"; } namespace Inner { if (condition) { var helper = () => "INNER_HELPER"; } export function inner() { return helper(); } } export function outer() { return helper(); } } export function run() { return helper(); }
+=== typescript-regressions 102
+--- entry.spec.ts
+test("outside", () => {}); namespace Inner { test("ordinary", () => {}); if (condition) { var test = ordinary; } }
+=== typescript-regressions 103
+--- entry.ts
+import { Old, Next } from "./types"; function replacement(): Next { return new Next(); } export function run() { function helper(): Old { return new Old(); } if (condition) { var helper = replacement; } return helper().read(); }
+--- types.ts
+export class Old { read() { return "OLD_STALE_BODY"; } } export class Next { read() { return "NEW_ACTUAL_BODY"; } }
+=== typescript-regressions 104
+--- entry.ts
+import { Current } from "./types"; function helper(value: string): Current; function helper(value: number): Current; function helper(value: string | number): Current { return new Current(); } export function run() { return helper(1).read(); }
+--- types.ts
+export class Current { read() { return "CURRENT_RIGHT"; } }
+=== typescript-comments 1
+--- plain.ts
+const ten=10; // TEN_ONLY
+function two(){return 2;}
+=== typescript-comments 2
+--- export.ts
+export const ten=10; // TEN_ONLY
+export function two(){return 2;}
+=== typescript-comments 3
+--- object.ts
+const object={one(){return 1;}, // TEN_ONLY
+two(){return 2;}};
+=== typescript-comments 4
+--- class.ts
+class C { one(){return 1;}; // TEN_ONLY
+two(){return 2;} }
+=== typescript-comments 5
+--- view.tsx
+const ten=<div/>; // TEN_ONLY
+export function two(){return <span/>;}
+=== typescript-comments 6
+--- block.ts
+const ten=10; /* TEN_ONLY */
+function two(){return 2;}
+=== typescript-comments 7
+--- entry.ts
+const ten=10; // TEN_ONLY
+/** TWO_OWN */
+// TWO_DETAIL
+export function two(){return 2;}
+=== typescript-comments 8
+--- entry.tsx
+const ten=10; // TEN_ONLY
+/** TWO_OWN */
+// TWO_DETAIL
+export function two(){return 2;}
+=== typescript-comments 9
+--- entry.ts
+const ten=10; /** TWO_OWN */ function two(){return 2;}
+=== typescript-comments 10
+--- entry.ts
+const object={one(){return 1;}, /** TWO_OWN */ two(){return 2;}};
+=== typescript-comments 11
+--- entry.ts
+class Owner { one(){return 1;}; /** TWO_OWN */ two(){return 2;} }
+=== typescript-comments 12
+--- dependency.ts
+const ten=10; // TEN_ONLY
+export const marker = 2; // MARKER_WEIGHT
+export function two(){return marker;} /* FUNCTION_TRAILING */
+export function unused(){return 0;}
+--- entry.ts
+import { two } from "./dependency"; export function run(){return two();}
+=== typescript-comments 13
+--- dependency.tsx
+const ten=10; // TEN_ONLY
+export const marker = 2; // MARKER_WEIGHT
+export function two(){return marker;} /* FUNCTION_TRAILING */
+export function unused(){return 0;}
+--- entry.ts
+import { two } from "./dependency"; export function run(){return two();}
+=== typescript-comments 14
+--- entry.ts
+const object={one(){return 1;}, // ONE_ONLY
+two(){return 2;}};
+=== typescript-comments 15
+--- entry.ts
+function one() {}; // ONE_ONLY
+function two() {}
+=== typescript-comments 16
+--- entry.ts
+class C { one(){return 1;}; // ONE_ONLY
+two(){return 2;} }
+=== typescript-comments 17
+--- entry.ts
+export function factory(){ return { regular(){return 2;}, /** ONE_ONLY */ one(){return 1;} }; }
+=== typescript-comments 18
+--- entry.ts
+export function first(){return "żółw";} /* FIRST
+continues */
+/** SECOND */
+export function second(){return 2;}
+=== typescript-comments 19
+--- entry.ts
+import { factory } from "./factory"; export function run(){return factory();}
+--- factory.tsx
+export function factory(){ /** NESTED_ONLY */ function nested(){return 1;} return nested(); }
+=== typescript-comments 20
+--- entry.ts
+import { factory } from "./factory"; export function run(){return factory();}
+--- factory.tsx
+export function factory(){ return { regular(){return 2;}, /** NESTED_ONLY */ one(){return 1;} }; }
+=== typescript-comments 21
+--- entry.ts
+import { factory } from "./factory"; export function run(){return factory();}
+--- factory.tsx
+export function factory(){ return class Inner { /** NESTED_ONLY */ one(){return 1;} }; }
+=== typescript-comments 22
+--- entry.ts
+/** CLASS_OWN */
+export class Owner { /** METHOD_OWN */ run(){ /* BODY_ONLY */ return 1;} /** OTHER_ONLY */ other(){return 2;} }
+=== typescript-comments 23
+--- entry.ts
+const ten=10; // PREDECESSOR_ONLY
+export function clean(){return 2;}
+export function body(){ /* BODY_ONLY */ return 2;}
+export function trailing(){return 2;} // TRAILING_ONLY
+=== typescript-comments 24
+--- entry.ts
+const ten=10; // PREDECESSOR_ONLY
+/** RUN_OWN */
+export function run(){ /* BODY_ONLY */ return 2;}
+export function unrelated(){return 1;} // OTHER_ONLY
+=== typescript-comments 25
+--- entry.ts
+const ten=10; // PREDECESSOR_EDITED
+/** RUN_OWN */
+export function run(){ /* BODY_ONLY */ return 2;}
+export function unrelated(){return 1;} // OTHER_EDITED
+=== typescript-comments 26
+--- entry.ts
+const ten=10; // PREDECESSOR_ONLY
+/** RUN_OWN */
+export function run(){ /* BODY_EDITED */ return 2;}
+export function unrelated(){return 1;} // OTHER_ONLY
+=== typescript-comments 27
+--- dependency.ts
+export const value=2; // FIRST_TRAILING
+--- entry.ts
+import { value } from "./dependency"; export function run(){return value;}
+=== typescript-comments 28
+--- dependency.ts
+export const value=2; // SECOND_TRAILING
+--- entry.ts
+import { value } from "./dependency"; export function run(){return value;}
+=== typescript-comments 29
+--- cache.test.ts
+import { test } from "bun:test";
+/** CACHE_REUSE */
+test("reuses the cache", () => {
+  expect(1).toBe(1);
+}); // TRAILING_NOTE
+
+=== typescript-comments 30
+--- http.ts
+export function Get(path: string) { return () => path; }
+
+--- users.ts
+import { Get } from "./http";
+export class Users {
+  /** RETURNS_USER */
+  @Get(":id")
+  find() { return 1; }
+}
+
+=== typescript-comments 31
+--- legacy.ts
+// legacy 0
+// legacy 1
+// legacy 2
+// legacy 3
+// legacy 4
+// legacy 5
+// legacy 6
+// legacy 7
+// legacy 8
+// legacy 9
+// legacy 10
+// legacy 11
+// legacy 12
+// legacy 13
+// legacy 14
+// legacy 15
+// legacy 16
+// legacy 17
+// legacy 18
+// legacy 19
+// legacy 20
+// legacy 21
+// legacy 22
+// legacy 23
+// legacy 24
+// legacy 25
+// legacy 26
+// legacy 27
+// legacy 28
+// legacy 29
+// legacy 30
+// legacy 31
+// legacy 32
+// legacy 33
+// legacy 34
+// legacy 35
+// legacy 36
+// legacy 37
+// legacy 38
+// legacy 39
+// legacy 40
+// legacy 41
+// legacy 42
+// legacy 43
+// legacy 44
+// legacy 45
+// legacy 46
+// legacy 47
+// legacy 48
+// legacy 49
+// legacy 50
+// legacy 51
+// legacy 52
+// legacy 53
+// legacy 54
+// legacy 55
+// legacy 56
+// legacy 57
+// legacy 58
+// legacy 59
+// legacy 60
+// legacy 61
+// legacy 62
+// legacy 63
+// legacy 64
+// legacy 65
+// legacy 66
+// legacy 67
+// legacy 68
+// legacy 69
+// legacy 70
+// legacy 71
+// legacy 72
+// legacy 73
+// legacy 74
+// legacy 75
+// legacy 76
+// legacy 77
+// legacy 78
+// legacy 79
+// legacy 80
+// legacy 81
+// legacy 82
+// legacy 83
+// legacy 84
+// legacy 85
+// legacy 86
+// legacy 87
+// legacy 88
+// legacy 89
+// legacy 90
+// legacy 91
+// legacy 92
+// legacy 93
+// legacy 94
+// legacy 95
+// legacy 96
+// legacy 97
+// legacy 98
+// legacy 99
+// legacy 100
+// legacy 101
+// legacy 102
+// legacy 103
+// legacy 104
+// legacy 105
+// legacy 106
+// legacy 107
+// legacy 108
+// legacy 109
+// legacy 110
+// legacy 111
+// legacy 112
+// legacy 113
+// legacy 114
+// legacy 115
+// legacy 116
+// legacy 117
+// legacy 118
+// legacy 119
+// legacy 120
+// legacy 121
+// legacy 122
+// legacy 123
+// legacy 124
+// legacy 125
+// legacy 126
+// legacy 127
+// legacy 128
+// legacy 129
+// legacy 130
+// legacy 131
+// legacy 132
+// legacy 133
+// legacy 134
+// legacy 135
+// legacy 136
+// legacy 137
+// legacy 138
+// legacy 139
+// legacy 140
+// legacy 141
+// legacy 142
+// legacy 143
+// legacy 144
+// legacy 145
+// legacy 146
+// legacy 147
+// legacy 148
+// legacy 149
+// legacy 150
+// legacy 151
+// legacy 152
+// legacy 153
+// legacy 154
+// legacy 155
+// legacy 156
+// legacy 157
+// legacy 158
+// legacy 159
+// legacy 160
+// legacy 161
+// legacy 162
+// legacy 163
+// legacy 164
+// legacy 165
+// legacy 166
+// legacy 167
+// legacy 168
+// legacy 169
+// legacy 170
+// legacy 171
+// legacy 172
+// legacy 173
+// legacy 174
+// legacy 175
+// legacy 176
+// legacy 177
+// legacy 178
+// legacy 179
+// legacy 180
+// legacy 181
+// legacy 182
+// legacy 183
+// legacy 184
+// legacy 185
+// legacy 186
+// legacy 187
+// legacy 188
+// legacy 189
+// legacy 190
+// legacy 191
+// legacy 192
+// legacy 193
+// legacy 194
+// legacy 195
+// legacy 196
+// legacy 197
+// legacy 198
+// legacy 199
+// legacy 200
+// legacy 201
+// legacy 202
+// legacy 203
+// legacy 204
+// legacy 205
+// legacy 206
+// legacy 207
+// legacy 208
+// legacy 209
+// legacy 210
+// legacy 211
+// legacy 212
+// legacy 213
+// legacy 214
+// legacy 215
+// legacy 216
+// legacy 217
+// legacy 218
+// legacy 219
+// legacy 220
+// legacy 221
+// legacy 222
+// legacy 223
+// legacy 224
+// legacy 225
+// legacy 226
+// legacy 227
+// legacy 228
+// legacy 229
+// legacy 230
+// legacy 231
+// legacy 232
+// legacy 233
+// legacy 234
+// legacy 235
+// legacy 236
+// legacy 237
+// legacy 238
+// legacy 239
+// legacy 240
+// legacy 241
+// legacy 242
+// legacy 243
+// legacy 244
+// legacy 245
+// legacy 246
+// legacy 247
+// legacy 248
+// legacy 249
+// legacy 250
+// legacy 251
+// legacy 252
+// legacy 253
+// legacy 254
+// legacy 255
+// legacy 256
+// legacy 257
+// legacy 258
+// legacy 259
+// legacy 260
+// legacy 261
+// legacy 262
+// legacy 263
+// legacy 264
+// legacy 265
+// legacy 266
+// legacy 267
+// legacy 268
+// legacy 269
+// legacy 270
+// legacy 271
+// legacy 272
+// legacy 273
+// legacy 274
+// legacy 275
+// legacy 276
+// legacy 277
+// legacy 278
+// legacy 279
+// legacy 280
+// legacy 281
+// legacy 282
+// legacy 283
+// legacy 284
+// legacy 285
+// legacy 286
+// legacy 287
+// legacy 288
+// legacy 289
+// legacy 290
+// legacy 291
+// legacy 292
+// legacy 293
+// legacy 294
+// legacy 295
+// legacy 296
+// legacy 297
+// legacy 298
+// legacy 299
+function kept() { return 1; } // KEPT
+
+=== typescript-unresolved 1
+--- unit.ts
+export function run() {
+  external.call("a", 1);
+  new Missing(2);
+}
+
+=== typescript-unresolved 2
+--- unit.ts
+export function run() {
+  external.configure({
+    secret: 1,
+    nested: 2,
+  });
+  new Missing(
+    3,
+  );
+  external.empty(
+  );
+  external.tag`one
+  two`;
+}
+
+=== typescript-unresolved 3
+--- unit.ts
+export function run() {
+  external
+    .first
+    .second();
+}
+
+=== typescript-unresolved 4
+--- unit.ts
+export function run() {
+  external.member0.member1.member2.member3.member4.member5.member6.member7.member8.member9.member10.member11.member12.member13.member14.member15.member16.member17.member18.member19.member20.member21.member22.member23.member24.member25.member26.member27.member28.member29.member30.member31.member32.member33.member34.member35.member36.member37.member38.member39;
+}
+
+=== typescript-unresolved 5
+--- unit.ts
+export function run() {
+  external
+                                                                                                                                                                                                                                                                                                            .member0
+                                                                                                                                                                                                                                                                                                            .member1
+                                                                                                                                                                                                                                                                                                            .member2
+                                                                                                                                                                                                                                                                                                            .member3
+                                                                                                                                                                                                                                                                                                            .member4
+                                                                                                                                                                                                                                                                                                            .member5
+                                                                                                                                                                                                                                                                                                            .member6
+                                                                                                                                                                                                                                                                                                            .member7
+                                                                                                                                                                                                                                                                                                            .member8
+                                                                                                                                                                                                                                                                                                            .member9;
+}
+
+=== typescript-unresolved 6
+--- unit.ts
+export function run() {
+  external.member0.member1.member2.member3.member4.member5.member6.member7.member8.member9;
+}
+
+=== typescript-unresolved 7
+--- unit.ts
+export function run() {
+  external                                                                                                                                                                                                                                                                                                            
+.member0                                                                                                                                                                                                                                                                                                            
+.member1                                                                                                                                                                                                                                                                                                            
+.member2                                                                                                                                                                                                                                                                                                            
+.member3                                                                                                                                                                                                                                                                                                            
+.member4                                                                                                                                                                                                                                                                                                            
+.member5                                                                                                                                                                                                                                                                                                            
+.member6                                                                                                                                                                                                                                                                                                            
+.member7                                                                                                                                                                                                                                                                                                            
+.member8                                                                                                                                                                                                                                                                                                            
+.member9;
+}
+
+=== typescript-unresolved 8
+--- unit.ts
+export function run() {
+  external.member0.member1.member2.member3.member4.member5.member6.member7.member8.member9.member10.member11.member12.member13.member14.member15.member16.member17.member18.member19.member20.member21.member22.member23.member24.member25.member26.member27.member28.member29.member30.member31.member32.member33.member34.member35.member36.member37.member38.member39(1);
+}
+
+=== typescript-unresolved 9
+--- unit.ts
+export function run(input: unknown) {
+  external.get("/x", () => {
+    return input;
+  })
+    .tag`a
+    b`
+    .empty()[key(() => {
+      return input;
+    })].listen(
+    3000,
+  );
+}
+
+=== typescript-unresolved 10
+--- unit.ts
+export function run(input: unknown) {
+  external[input + "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"];
+}
+
+=== typescript-unresolved 11
+--- unit.ts
+export function run(input: unknown) {
+  external[input + "a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"];
+}
+
+=== typescript-unresolved 12
+--- unit.ts
+export function run(input: unknown) {
+  external[input + "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"];
+}
+
+=== typescript-unresolved 13
+--- unit.ts
+export function run(input: unknown) {
+  external[input + "a😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"];
+}
+
+=== typescript-pipeline 1
+--- entry.ts
+import { price } from "./price"; export function total() { return price() * 2; }
+--- price.ts
+export function price() { return 20; }
+=== typescript-pipeline 2
+--- entry.ts
+import { price } from "./price"; export function total() { return price(); }
+=== typescript-pipeline 3
+--- price.ts
+export function price() { return 10; }
+=== typescript-pipeline 4
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+
+export default 1;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 5
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+
+export default 2;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 6
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+
+export default Map;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 7
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+
+export default Set;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 8
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+
+export default NaN;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 9
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+
+export default Infinity;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 10
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+const base = 7;
+export default base;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 11
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+const base = 7;
+export default base + 1;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 12
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+const base = 7;
+export default base + 2;
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 13
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+const base = 7;
+export default [base];
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 14
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+const base = 7;
+export default [base, base];
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 15
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+const input = 7;
+function factory(value: number) { return value; }
+export default factory(input);
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 16
+--- entry.ts
+import value from "./value"; export function run() { return value; }
+--- value.ts
+const input = 7;
+function factory(value: number) { return value; }
+export default factory(input + 1);
+function unused() { return "UNUSED_SIBLING"; }
+=== typescript-pipeline 17
+--- entry.ts
+import { setup } from "./setup"; setup(1); export function untouched() { return "UNCHANGED"; }
+--- setup.ts
+export function setup(value: number) { return "BEFORE" + value; }
+=== typescript-pipeline 18
+--- entry.ts
+import { setup } from "./setup"; setup(1); export function untouched() { return "UNCHANGED"; }
+--- setup.ts
+export function setup(value: number) { return "AFTER" + value; }
+=== typescript-pipeline 19
+--- entry.ts
+import { setup } from "./setup"; setup(2); export function untouched() { return "UNCHANGED"; }
+--- setup.ts
+export function setup(value: number) { return "AFTER" + value; }
+=== typescript-pipeline 20
+--- entry.ts
+import { setup } from "./setup"; setup(1); export function untouched() { return "UNCHANGED"; }
+=== typescript-pipeline 21
+--- setup.ts
+export function setup(value: number) { return "BEFORE" + value; }
+=== typescript-pipeline 22
+--- entry.ts
+import { price } from "./price"; import { secret } from "./hidden/secret"; export function total() { return price() + secret(); }
+--- price/index.ts
+export function price() { return 10; }

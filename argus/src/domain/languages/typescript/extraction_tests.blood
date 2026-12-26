@@ -1,0 +1,119 @@
+namespace argus
+
+test "typescript: every target and symbol of dense sources is what TypeScript extracts" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("typescript-files")?
+        let samples = ts_samples_path()?
+        let shown: Vec<str> = []
+        for (path, source) in ts_sample(samples, "dense")? {
+            shown.push("# $path")
+            shown.append_move(typescript_lines(path, source))
+        }
+        assert shown.len() > 1000
+        assert_same("dense", answer(mut r, "dense", t.path(), "typescript-files", [samples, "dense"])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "typescript: the sources of the TypeScript tests give the same targets and symbols, or the same failure" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("typescript-digests")?
+        let samples = ts_samples_path()?
+        let shown: Vec<str> = []
+        for project in ts_samples(samples)? {
+            for (path, source) in project.files { shown.push("${project.title} $path ${lines_digest(typescript_lines(path, source))}") }
+        }
+        assert_same("files", answer(mut r, "files", t.path(), "typescript-digests", [samples])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "typescript: while recording, the files of ARGUS_TYPESCRIPT_CORPUS give the targets and symbols of TypeScript" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let list: str = std.sys.Env.var("ARGUS_TYPESCRIPT_CORPUS") ?? ""
+        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
+        if list.is_empty() || !is_live(r) { return }
+        let shown: Vec<str> = []
+        for path in std.sys.Fs.read_text(list)?.trim_end().split("\n") { shown.push("$path ${lines_digest(typescript_lines(path, std.sys.Fs.read_text(path)?))}") }
+        assert_same("files", answer(mut r, "files", t.path(), "typescript-corpus", [list])?, std.text.join(shown, "\n"))
+    }
+}
+
+test "typescript: a call of a test runner is known by its module, its name and its modifiers" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("typescript-conventions")?
+        let cases: Vec<str> = []
+        let shown: Vec<str> = []
+        for module in ["bun:test", "vitest", "@jest/globals", "node:test", ""] {
+            for name in ["test", "it", "describe", "suite", "beforeAll", "beforeEach", "afterEach", "afterAll", "expect", "constructor"] { ts_convention_case(mut cases, mut shown, "a.ts", module, name, [], false) }
+            for modifier in ["each", "only", "skip", "todo", "concurrent", "sequential", "fails", "skipIf", "runIf", "extend"] { ts_convention_case(mut cases, mut shown, "a.test.ts", module, "test", ["only", modifier.clone()], false) }
+        }
+        for path in ["a.test.ts", "a.spec.tsx", "b/a.test.mts", "a.spec.ctsx", "a.test.js", "a.test.tsz", "a.test.xts", "atest.ts", "a.tests.ts", "a.test.d.ts", "__tests__/a.ts", "b/__tests__/c/a.js", "b__tests__/a.ts", "__tests__", "test.ts", ".test.ts", "a.test.", "a.test.ts/b"] {
+            for unbound in [true, false] { ts_convention_case(mut cases, mut shown, path, "", "test", [], unbound) }
+        }
+        ts_convention_case(mut cases, mut shown, "a.test.ts", "node:test", "test", [], true)
+        assert_same("calls", answer(mut r, "calls", t.path(), "typescript-conventions", ["[${std.text.join(cases, ",")}]"])?, std.text.join(shown, "\n"))
+        let paths: Vec<str> = ["a.ts", "a.tsx", "a.mts", "a.cts", "a.d.ts", ".ts", "ts", "a.js", "a.jsx", "a.mtsx", "a.TS", "a.ts/b", "a.ts\n"]
+        let supported: Vec<str> = []
+        for path in paths { supported.push("${is_typescript_path(path)}") }
+        assert_same("paths", answer(mut r, "paths", t.path(), "typescript-paths", [query_texts(paths)])?, std.text.join(supported, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// Adds a call as `typescript-conventions` in scripts/reference-typescript.ts takes it, and what
+/// Blood says of it.
+priv fn ts_convention_case(mut cases: Vec<str>, mut shown: Vec<str>, path: str, module: str, name: str, modifiers: [str], unbound: bool) {
+    let from: Option<str> = if module.is_empty() { .None } else { .Some(module.clone()) }
+    cases.push("[${js_string(path)},${ts_text_or_null(from)},${js_string(name)},${query_texts(modifiers)},$unbound]")
+    let role = test_call_role(path, from, name, modifiers, unbound)
+    shown.push(if role.is_none() { "[]" } else { "[${ts_role_label(role)}]" })
+}
+
+test "typescript: a file is searched for kinds of nodes once however many declarations it holds" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for functions in [40u64, 160] {
+            let source = ""
+            for i in 0..functions { source.push("/** Helper $i. */\nexport function h$i(value: number): number {\n  return h${(i + 1) % functions}(value) + missing$i();\n}\n") }
+            let s = ts_text("chain.ts", parse_syntax(.TypeScript, "chain.ts", source)?)
+            let (file, _) = typescript_file(s)
+            assert file.targets.len() == functions + 1 && s.tree.searches == 1
+        }
+    }
+}
+
+test "typescript: a source that nests a hundred thousand levels deep is extracted" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let deep: u64 = 100000
+        let shapes: Vec<(str, str, str)> = [
+            ("(", "() => inner()", ")"),
+            ("{", "const inner = () => 1;", "}"),
+            ("[", "a = inner()", "]"),
+            ("a => ", "inner()", ""),
+            ("if (a) {} else ", "inner();", ""),
+            ("a + ", "inner()", ""),
+        ]
+        for (open, middle, close) in shapes {
+            let source = "${repeated(open, deep)}$middle${repeated(close, deep)}"
+            let (file, _) = parse_typescript("deep.ts", if open.ends_with("{") || open.starts_with("if") { source } else { "x = $source;" })?
+            assert file.targets[file.targets.len() - 1].id == "files:deep.ts"
+        }
+        let (chain, module) = parse_typescript("chain.ts", "function run() { a${repeated(".b", deep)}; }\nlet v: ${repeated("Array<", deep)}T${repeated(">", deep)};\n[${repeated("[", deep)}v${repeated("]", deep)}] = [];")?
+        assert chain.targets.len() == 2 && module.uses.len() > deep
+        assert module.bindings[ts_lookup(module, 0, "v", false)[0]].reassigned
+    }
+}
+
+test "typescript: half of an escaped surrogate pair is U+FFFD unless the other half follows" {
+    assert ts_unescaped("\\uD83E\\uDD8A") == "🦊" && ts_unescaped("\\uD83E\\\n\\u{DD8A}") == "🦊"
+    assert ts_unescaped("a\\uD83Eb") == "a\u{FFFD}b" && ts_unescaped("\\uDD8A") == "\u{FFFD}"
+    assert ts_unescaped("\\uD83E\\uD83E\\uDD8A") == "\u{FFFD}🦊" && ts_unescaped("\\uD83E") == "\u{FFFD}"
+}
