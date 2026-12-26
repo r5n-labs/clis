@@ -141,7 +141,7 @@ priv fn ignore_samples() -> (Vec<str>, Vec<str>) {
         "@app/a", "@app/*", "*", "**", "@internal/*", "@app/@(a|b)", "@app/!(a)", "@app/!(a|b*)", "@(@app|@internal)/*", "!@app/a", "!@app/*", "!!@app/a", "!(plain)", "+(plain)", "?(@app/)plain", "@app/{a,b}", "\\@app/a", "@app/[ab]", "@app/?",
         "@app/@(a", "@app/a/", "./@app/a", "", "@*/.*", "*/*", "@app/*-@(ios|android)", "@app/!(*-ios)", "plain/**",
     ]
-    (patterns, ["@app/a", "@app/b", "@app/bc", "@app/.a", "@app/a-ios", "@app/a-android", "@app/@(a", "@internal/a", "plain", "plainplain", "!@app/a", ".plain", "a"])
+    (patterns, ["@app/a", "@app/b", "@app/bc", "@app/.a", "@app/a-ios", "@app/a-android", "@app/@(a", "@app/[ab]", "@internal/a", "plain", "plainplain", "!@app/a", ".plain", "a"])
 }
 
 /// Paths of files and patterns for `release.build.outputs`, one after the other for each rule.

@@ -11,10 +11,10 @@ priv fn planted_dirs() -> Vec<str> {
     ]
 }
 
-/// Links and what they point to: two to directories in the middle of the tree, one at its root, one to the
+/// Links and what they point to: three to directories in the middle of the tree, one at its root, one to the
 /// manifest of another package, and one that leads nowhere.
 priv fn planted_links() -> Vec<(str, str)> {
-    [("packages/l", "a"), ("apps/b/l", "../../packages/a"), ("l", "packages"), ("packages/lf/package.json", "../a/package.json"), ("apps/lost", "gone")]
+    [("packages/l", "a"), ("packages/@l", "a"), ("apps/b/l", "../../packages/a"), ("l", "packages"), ("packages/lf/package.json", "../a/package.json"), ("apps/lost", "gone")]
 }
 
 /// Puts the tree of the scans under `root`. `odd/dir/package.json` is a directory.
@@ -32,7 +32,7 @@ priv fn workspace_samples() -> Vec<Vec<str>> {
         "packages/*", "packages/!(skip)", "packages/@(a|skip)", "packages/!(a|skip)", "packages/+(a|b)", "packages/*(a|b)", "packages/?(a)b", "packages/@(a|b)/@(x)", "@(packages|apps)/*", "{packages,apps}/!(a)", "packages/{a,b}", "packages/!(a)/**", "**/!(x)", "**/@(a|x)", "packages/@(a)*",
         "packages/@(a/x|b)", "{packages/a,apps/b}", "packages/{a/x,b}", "+(packages/|a/)x", "packages[/]a", "packages/@(**)", "packages/{a,**}", "packages/**", "**", "**/**/x", "**/*", "packages/**/x", "packages/**/**", "*/*", "*/*/*", "packages/a**", "packages/***",
         "packages/.*", "packages/.a", "packages/.a/*", "packages/@(.a)", "packages/{.a,b}", "packages/!(.a)", "packages/.!(b)", "packages/[.]a", ".dot/*", ".*", "**/.a", "**/.a/x", "*/.a", "**/.*", "**/x",
-        "l/*", "l/a", "packages/l", "packages/l/x", "packages/l*", "*/l", "*/l/x", "**/l", "apps/b/l/*", "packages/lf", "packages/lf*", "packages/**/lf", "**/lf", "apps/lost", "apps/lost/*",
+        "l/*", "l/a", "packages/l", "packages/@l", "packages/@(l)", "packages/l/x", "packages/l*", "*/l", "*/l/x", "**/l", "apps/b/l/*", "packages/lf", "packages/lf*", "packages/**/lf", "**/lf", "apps/lost", "apps/lost/*",
         "odd/!a", "odd/!!a", "odd/!(a)", "odd/!", "odd/@(a", "odd/{a", "odd/\\a", "odd/\\*", "odd/a(b)", "odd/a\\(b\\)", "odd/[a]", "odd/[a", "odd/*a", "odd/?a", "odd/[!a]", "odd/[^a]a", "odd/dir", "odd/*",
         "packages/ż*", "packages/?a", "packages/node_modules/*", "node_modules", "packages/*/a", "packages/@s/*", "packages/@s", "packages/@*/*", ".", "./packages/a", "packages/a/", "packages//a", "packages/a/x/../../b", "*/../a", "**/../a", "!(apps)/*", "!packages/a", "PACKAGES.JSON",
     ] { out.push([pattern.clone()]) }

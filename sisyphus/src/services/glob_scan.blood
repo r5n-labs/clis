@@ -8,7 +8,7 @@ priv const GLOBSTAR: str = "**"
 /// anything else, so a group that holds a `/` is text in two parts.
 priv struct ScanPart {
     text: str
-    /// `**` before another part: any number of directories.
+    /// `**`: any number of directories.
     sweeps: bool
     /// Whether a `**` stands before it. The part then looks at what a directory lists, also when it is
     /// plain text, and so never follows a link.
@@ -41,9 +41,8 @@ priv fn scan_parts(pattern: str) -> Vec<ScanPart> {
     let out: Vec<ScanPart> = []
     for i in 0..texts.len() {
         let text: str = texts[i].clone()
-        let sweeps = text == GLOBSTAR && i + 1 < texts.len()
         let glob: Option<Glob> = if is_pattern_part(text) { .Some(glob_of(text)) } else { .None }
-        out.push(ScanPart { text, sweeps, swept: i > 0 && out[i - 1].sweeps, glob })
+        out.push(ScanPart { text: text.clone(), sweeps: text == GLOBSTAR, swept: i > 0 && out[i - 1].sweeps, glob })
     }
     out
 }
@@ -57,14 +56,13 @@ priv fn takes_name(part: ScanPart, name: str) -> bool {
     }
 }
 
-/// The files under `root` that `Bun.Glob.scanSync` finds for `pattern`, sorted by path, without those
-/// in a `node_modules` directory, which the scan never enters. Plain text names a file or directory and
+/// The files under `root` that `Bun.Glob.scanSync` finds for `pattern`, whose last part names a file,
+/// without those in a `node_modules` directory, which the scan never enters. Plain text names a file or directory and
 /// follows links; every other part, and every part after a `**`, goes by what a directory lists, where
 /// a link is neither. A directory that cannot be listed fails, unless it is missing.
 priv fn glob_files(root: str, pattern: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let scan = GlobScan { root: root.clone(), parts: scan_parts(pattern) }
     scan_directory(mut scan, "", [0])?
-    scan.found.sort()
     scan.found
 }
 
