@@ -3,6 +3,7 @@ import { contextQueries } from "./reference-contexts";
 import { formatQueries } from "./reference-formats";
 import { type Query, query } from "./reference-kit";
 import { modelQueries } from "./reference-models";
+import { plannerQueries } from "./reference-planner";
 import { projectQueries } from "./reference-project";
 import { reportQueries } from "./reference-reports";
 import { runnerQueries } from "./reference-runner";
@@ -15,6 +16,7 @@ const queries: Record<string, Query> = {
   ...contextQueries,
   ...formatQueries,
   ...modelQueries,
+  ...plannerQueries,
   ...projectQueries,
   ...reportQueries,
   ...runnerQueries,

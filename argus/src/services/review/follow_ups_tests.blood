@@ -1,0 +1,126 @@
+namespace argus
+
+priv const ASKS_MORE: str = "insufficient_context"
+
+/// A question about methods of `owner.ts`, as a member of a list of questions.
+priv fn owner_question(id: str, more: str = "") -> str {
+    "{\"id\":\"$id\",\"type\":\"choice\",\"instructions\":\"Check $id\",\"criteria\":{\"matches\":\"Fine\",\"insufficient_context\":\"Missing\"},\"context\":\"class\",\"include\":[\"owner.ts\"]$more}"
+}
+
+priv fn method_members(questions: [str]) -> str {
+    "\"questions\":{\"methods\":[${joined(questions, ",")}]}"
+}
+
+/// A method whose answer rests on a function of another file, which gives `result`.
+priv fn owner_files(result: str, methods: [str]) -> Vec<(str, str)> {
+    let owner = "import { value } from \"./counter\";\n"
+    for name in methods { owner.push("export function $name() {\n  return value();\n}\n") }
+    [("owner.ts", owner), ("counter.ts", "export function value() {\n  return $result;\n}\n")]
+}
+
+/// Which items of `plan` are follow-up questions, `+`, and whether they have an answer.
+priv fn item_marks(plan: ReviewPlan) -> str {
+    let out: Vec<str> = []
+    for item in plan.items { out.push("${if item.expanded { "+" } else { "" }}${if item.evaluation is .Some(e) { e.answer.choice.clone() } else { "-" }}") }
+    joined(out, " ")
+}
+
+test "planner: an answer that asks for more gets one follow-up question, kept for the exact evidence" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let r = recording("planner-follow-ups")?
+        let more = method_members([owner_question("naming")])
+        let steps: Vec<SessionStep> = [
+            SessionStep { files: owner_files("42", ["answer"]), more: more.clone(), choices: [ASKS_MORE.clone()] },
+            SessionStep { files: owner_files("42", ["answer"]), more: more.clone() },
+            SessionStep { files: owner_files("43", ["answer"]), more: more.clone(), choices: [ASKS_MORE.clone()] },
+            SessionStep { files: owner_files("43", ["answer"]), more: more.clone() },
+        ]
+        let once = play_session(mut r, "once", steps)?
+        assert once[0].asked == [(1, 0), (1, 1)] && item_marks(once[0].after) == "+matches"
+        assert once[1].asked.is_empty() && item_marks(once[1].before) == "+matches" && once[1].before.items[0].context_note == .Some(FOLLOW_UP_DONE_NOTE.clone())
+        assert item_marks(once[2].before) == "+-" && once[2].before.items[0].context_note == .Some(FOLLOW_UP_PENDING_NOTE.clone())
+        assert once[2].asked == [(1, 1)] && item_marks(once[2].after) == "+$ASKS_MORE"
+        assert once[3].asked.is_empty() && item_marks(once[3].before) == "+$ASKS_MORE"
+
+        let limited: Vec<SessionStep> = []
+        for _ in 0..3 { limited.push(SessionStep { files: owner_files("42", ["answer"]), more: more.clone(), choices: [ASKS_MORE.clone()], requests: 1 }) }
+        let resumed = play_session(mut r, "one request at a time", limited)?
+        assert resumed[0].asked == [(1, 0)] && item_marks(resumed[1].before) == "+-" && resumed[1].asked == [(1, 1)] && resumed[2].asked.is_empty()
+
+        let refused: Vec<SessionStep> = []
+        for _ in 0..2 { refused.push(SessionStep { files: owner_files("42", ["answer"]), more: more.clone(), choices: [ASKS_MORE.clone()], follow_ups: 0 }) }
+        let waiting = play_session(mut r, "no follow-ups", refused)?
+        assert waiting[0].asked == [(1, 0)] && waiting[1].asked.is_empty() && waiting[1].left == 1
+        assert item_marks(waiting[1].after) == "+-" && waiting[1].queues == ["context"]
+        let .Some(first) = waiting[1].after.items[0].initial_evaluation else { assert false; return }
+        assert first.answer.choice == ASKS_MORE
+
+        let methods: Vec<str> = ["first", "second", "third"]
+        let capped: Vec<SessionStep> = []
+        for (requests, follow_ups) in [(1u64, 0u64), (0, 2), (0, 1)] {
+            capped.push(SessionStep { files: owner_files("42", methods), more: more.clone(), choices: [ASKS_MORE.clone(), ASKS_MORE.clone(), ASKS_MORE.clone(), ASKS_MORE.clone()], requests, follow_ups })
+        }
+        let cap = play_session(mut r, "a cap on follow-ups", capped)?
+        assert cap[0].asked.len() == 1 && item_marks(cap[1].before) == "+- - -"
+        assert cap[1].asked == [(1, 1), (1, 0), (1, 0), (1, 1)] && item_marks(cap[1].after) == "+$ASKS_MORE +$ASKS_MORE +-"
+        assert cap[2].asked == [(1, 1)] && cap[2].left == 0
+        close_recording(r)?
+    }
+}
+
+test "planner: a follow-up question that adds nothing or does not fit is not asked, and says so" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let r = recording("planner-notes")?
+        let more = method_members([owner_question("naming")])
+        let plain: Vec<(str, str)> = [("owner.ts", "export function answer() {\n  return mystery();\n}\n")]
+        let steps: Vec<SessionStep> = []
+        for _ in 0..2 { steps.push(SessionStep { files: plain.clone(), more: more.clone(), choices: [ASKS_MORE.clone(), ASKS_MORE.clone()] }) }
+        for step in play_session(mut r, "nothing to add", steps)? {
+            assert step.after.items[0].context_note == .Some(NO_NEW_EVIDENCE_NOTE.clone())
+            assert item_marks(step.after) == ASKS_MORE && step.queues == ["findings"] && step.left == 0
+        }
+
+        let large = owner_files("\"${repeated("x", 9000)}\"", ["answer"])
+        let over: Vec<SessionStep> = []
+        for _ in 0..2 { over.push(SessionStep { files: large.clone(), more: more.clone(), bytes: 6000, choices: [ASKS_MORE.clone(), ASKS_MORE.clone()] }) }
+        let kept = play_session(mut r, "no room", over)?
+        assert kept[0].asked == [(1, 0)] && kept[1].asked.is_empty()
+        for step in kept {
+            let item = step.after.items[0]
+            assert (item.context_note ?? "").starts_with("Expanded context requires ") && !item.expanded && step.left == 0
+            assert item.input_hash == kept[0].before.items[0].input_hash && step.after.contexts.len() == 1
+            assert step.after.contexts[0].0 == kept[0].before.contexts[0].0
+        }
+
+        let edges: Vec<SessionStep> = []
+        let plan_bytes = std.num.parse_u64((kept[0].after.items[0].context_note ?? "").split(" ")[3])?
+        for bytes in [plan_bytes, plan_bytes - 1] { edges.push(SessionStep { files: large.clone(), more: more.clone(), bytes, choices: [ASKS_MORE.clone()] }) }
+        let edge = play_session(mut r, "to the byte", edges)?
+        assert edge[0].after.items[0].expanded && !edge[1].before.items[0].expanded
+        close_recording(r)?
+    }
+}
+
+test "planner: a question whose context another one's follow-up has too is asked without a follow-up" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let r = recording("planner-shared")?
+        let local = "{\"id\":\"local\",\"type\":\"choice\",\"instructions\":\"Check it\",\"criteria\":{\"matches\":\"Fine\",\"insufficient_context\":\"Missing\"},\"context\":\"class\",\"include\":[\"owner.ts\"]}"
+        let references = local.replace("\"local\"", "\"references\"").replace("Check it", "Check the referenced implementation").replace("\"class\"", "\"references\"")
+        let one = "\"questions\":{\"files\":[$local]}"
+        let both = "\"questions\":{\"files\":[$local,$references]}"
+        let files = owner_files("42", ["answer"])
+        let steps: Vec<SessionStep> = [
+            SessionStep { files: files.clone(), more: one, choices: [ASKS_MORE.clone()], follow_ups: 0 },
+            SessionStep { files: files.clone(), more: both.clone(), follow_ups: 0 },
+            SessionStep { files: files.clone(), more: both.clone(), follow_ups: 1 },
+            SessionStep { files, more: both },
+        ]
+        let played = play_session(mut r, "shared", steps)?
+        assert played[0].asked.len() == 1
+        assert item_marks(played[1].before) == "+- -" && played[1].before.items[0].context == played[1].before.items[1].context
+        assert played[1].asked.len() == 1 && item_marks(played[1].after) == "+- matches"
+        assert played[2].asked.len() == 1 && item_marks(played[2].after) == "+matches matches"
+        assert played[3].asked.is_empty()
+        close_recording(r)?
+    }
+}

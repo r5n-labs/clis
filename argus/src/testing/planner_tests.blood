@@ -1,0 +1,163 @@
+namespace argus
+
+priv const PLANNER_ROOT: str = "/work/project"
+priv const SHORT_HASH: u64 = 16
+priv const ANSWER_ROUNDS: u64 = 2
+
+/// A project of a `ContextCase` that both versions plan with the answers in `cache`. `root` stands for
+/// its real path, so that its hashes are the same in every directory.
+priv struct PlannerCase {
+    project: ContextCase
+    cache: str
+    root: Option<str> = .Some(PLANNER_ROOT)
+    endpoint: Option<str> = .None
+    only: Option<Vec<str>> = .None
+}
+
+priv fn short_json(hash: str) -> std.json.Value {
+    clikit.str_json(hash[..SHORT_HASH].clone())
+}
+
+priv fn choice_or_null(e: Option<Evaluation>) -> std.json.Value {
+    if e is .Some(given) { clikit.str_json(given.answer.choice) } else { .Null }
+}
+
+/// The members of the queries of scripts/reference-planner.ts for `c`, with `cache` as its cache.
+priv fn planner_members(c: PlannerCase, cache: str) -> Vec<(str, std.json.Value)> {
+    let members = case_members(c.project)
+    members.push(("cache", clikit.str_json(cache)))
+    members.push(("root", text_or_null(c.root)))
+    members.push(("endpoint", text_or_null(c.endpoint)))
+    members.push(("only", if c.only is .Some(globs) { texts_json(globs) } else { .Null }))
+    members
+}
+
+/// The input of the queries `plans` and `planner-cache`. TypeScript gets a cache beside that of Blood.
+priv fn planner_cases_json(cases: [PlannerCase]) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for c in cases { items.push(moved_object(planner_members(c, "${c.cache}-typescript"))) }
+    moved_list(items)
+}
+
+/// The project of `c` with its planner and its plan.
+priv fn planned_case(c: PlannerCase) -> (ReviewPlanner, ReviewPlan, Config) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
+    let loaded = load_config(.Some(c.project.config.clone()))?
+    let v = scan_project(loaded, c.project.base)?
+    if c.root is .Some(root) { v.root = root.clone() }
+    let config = loaded.config.clone()
+    config.max_request_bytes = c.project.bytes
+    let planner = review_planner(EvaluationStore { directory: c.cache.clone() }, v, config, c.endpoint)?
+    let plan = plan_review(mut planner, c.endpoint, c.only)?
+    (planner, plan, config)
+}
+
+/// What `shownPlan` in scripts/reference-planner.ts prints for `plan`.
+priv fn plan_lines(plan: ReviewPlan, detail: CaseDetail) -> Vec<str> {
+    let used: Set<str> = Set.new()
+    let items: Vec<str> = []
+    for item in plan.items {
+        let target = plan.targets[item.target]
+        let id = plan.contexts[item.context].0
+        used.insert(id.clone())
+        items.push(compact_json(moved_list([
+            clikit.str_json(target.id), clikit.str_json(item.question.id), short_json(checksum(item.instructions)), short_json(id),
+            short_json(item.input_hash), short_json(item.question_hash), choice_or_null(item.evaluation), choice_or_null(item.initial_evaluation),
+            text_or_null(item.blocked), .Bool(item.expanded), text_or_null(item.context_note),
+        ])))
+    }
+    let head = compact_json(moved_list([
+        clikit.str_json(plan.root), clikit.str_json(plan.model), text_or_null(plan.endpoint), count_json(plan.file_count), count_json(plan.target_count), skipped_json(plan.skipped), count_json(used.len()),
+    ]))
+    let out: Vec<str> = [head]
+    if detail == .Contexts { out.append_move(items) } else { out.push(lines_digest(items)) }
+    out
+}
+
+/// The ids of the contexts of `plan`, of which each is that of its context and there only once.
+priv fn context_ids(plan: ReviewPlan) -> Vec<str> {
+    let ids: Vec<str> = []
+    for (id, context) in plan.contexts {
+        assert fingerprint(payload_state_json(context)) == id && !ids.contains(id)
+        ids.push(id.clone())
+    }
+    ids
+}
+
+/// Whether an item asks about every context of `plan`.
+priv fn is_tidy(plan: ReviewPlan) -> bool {
+    let used: Set<u64> = Set.new()
+    for item in plan.items { used.insert(item.context) }
+    used.len() == context_ids(plan).len()
+}
+
+/// Saves an answer to two of three open questions of `plan`: one asks for more context, the other gives
+/// the first choice, `answers` in scripts/reference-planner.ts.
+priv fn answer_in_turn(store: EvaluationStore, plan: ReviewPlan, round: u64) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    for i in 0..plan.items.len() {
+        let item = plan.items[i]
+        let turn = (i + round) % 3
+        if item.evaluation.is_some() || item.blocked.is_some() || turn == 2 { continue }
+        let asks = turn == 0 && item.question.criteria.any { c => c.0 == "insufficient_context" }
+        let choice = if asks { "insufficient_context" } else { item.question.criteria[0].0.clone() }
+        let probabilities: Vec<(str, f64)> = []
+        for c in item.question.criteria { probabilities.push((c.0.clone(), if c.0 == choice { 1.0 } else { 0.0 })) }
+        save_evaluation(store, Evaluation {
+            input_hash: item.input_hash.clone(), question_hash: item.question_hash.clone(), target_id: plan.targets[item.target].id.clone(), question_id: item.question.id.clone(),
+            answer: Answer { choice, confidence: 1.0, probabilities }, model: "jev-1.13.0", evaluated_at: REPORT_TIME, request_id: "request",
+        })?
+    }
+}
+
+/// What the query `plans` prints for `c`: its plan, the plan after two rounds of answers and refreshes,
+/// and a new plan from the same cache.
+priv fn plan_rounds(c: PlannerCase) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
+    let (planner, plan, _) = planned_case(c)?
+    assert is_tidy(plan)
+    let out = plan_lines(plan, c.project.detail)
+    for round in 0..ANSWER_ROUNDS {
+        answer_in_turn(planner.store, plan, round)?
+        let before = context_ids(plan)
+        refresh_plan(mut planner, mut plan)?
+        assert context_ids(plan)[..before.len()] == before[..]
+        out.push("round $round")
+        out.append_move(plan_lines(plan, c.project.detail))
+    }
+    let (_, again, _) = planned_case(c)?
+    assert is_tidy(again)
+    out.push("again")
+    out.append_move(plan_lines(again, c.project.detail))
+    out
+}
+
+/// The lines of `run` for each case below its title, or the failure.
+priv fn planner_sections(cases: [PlannerCase], dir: str, run: view PlannerCase -> Result<Vec<str>, clikit.Fault>) -> str {
+    let out: Vec<str> = []
+    for c in cases {
+        out.push("## ${c.project.title}")
+        match run(c) {
+            .Ok(lines) => for line in lines { out.push(line.replace(dir, "<dir>")) },
+            .Err(f) => out.push(failure_line(f, dir)),
+        }
+    }
+    std.text.join(out, "\n")
+}
+
+/// Asserts that `plan_rounds` gives for `cases` what TypeScript gives. While recording, a case that
+/// differs is shown item by item.
+priv fn assert_plans(mut r: Recording, title: str, home: str, cases: [PlannerCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault, std.sys.IoError } {
+    let vars = git_test_vars(home)
+    let said = provide { Child.Fixed(vars.clone()) } { planner_sections(cases, home) { c => try plan_rounds(c) } }
+    let expected = answer(mut r, title, home, "plans", [input_file(home, planner_cases_json(cases))?])?
+    if is_live(r) && said != expected {
+        provide { Child.Fixed(vars) } {
+            for i in 0..cases.len() {
+                let whole = cases[i].clone()
+                whole.cache = "${whole.cache}-whole"
+                whole.project.detail = .Contexts
+                let mine = planner_sections([whole.clone()], home) { c => try plan_rounds(c) }
+                assert_same("$title: ${whole.project.title}", reference_text(r, home, "plans", [input_file(home, planner_cases_json([whole]))?])?, mine)
+            }
+        }
+    }
+    assert_same(title, expected, said)
+}

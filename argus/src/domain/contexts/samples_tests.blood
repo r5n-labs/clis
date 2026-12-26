@@ -110,20 +110,23 @@ priv fn put_versions(root: str, more: str, base: [(str, str)], current: [(str, s
     config
 }
 
+/// The members of `c` in the input of scripts/reference-contexts.ts.
+priv fn case_members(c: ContextCase) -> Vec<(str, std.json.Value)> {
+    [
+        ("title", clikit.str_json(c.title)),
+        ("config", clikit.str_json(c.config)),
+        ("base", if c.base is .Some(revision) { clikit.str_json(revision) } else { .Null }),
+        ("bytes", count_json(c.bytes)),
+        ("detail", clikit.str_json(match c.detail { .Contexts => "contexts", .Targets => "targets", .Whole => "project" })),
+        ("every", count_json(c.every)),
+    ]
+}
+
 /// The input of the queries of scripts/reference-contexts.ts.
 priv fn cases_json(cases: [ContextCase]) -> std.json.Value {
-    let items = std.buf.new<std.json.Value>()
-    for c in cases {
-        items.push(object_of([
-            ("title", clikit.str_json(c.title)),
-            ("config", clikit.str_json(c.config)),
-            ("base", if c.base is .Some(revision) { clikit.str_json(revision) } else { .Null }),
-            ("bytes", count_json(c.bytes)),
-            ("detail", clikit.str_json(match c.detail { .Contexts => "contexts", .Targets => "targets", .Whole => "project" })),
-            ("every", count_json(c.every)),
-        ]))
-    }
-    .List { items: move items }
+    let items: Vec<std.json.Value> = []
+    for c in cases { items.push(moved_object(case_members(c))) }
+    moved_list(items)
 }
 
 /// The lines of `run` for each case below its title, or the failure, `sections` in

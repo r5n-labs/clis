@@ -1,14 +1,14 @@
 import { failure, inputFile, loadSource, plain, type Query } from "./reference-kit";
 
-type Entry = Record<string, unknown> & { id: string; group: string };
+export type Entry = Record<string, unknown> & { id: string; group: string };
 type Detail = "contexts" | "targets" | "project";
-type Case = { title: string; config: string; base: string | null; bytes: number; detail: Detail; every: number };
+export type Case = { title: string; config: string; base: string | null; bytes: number; detail: Detail; every: number };
 type Asked = { target: Entry; question: Entry; expanded: boolean };
 
 const EXPANSIONS = [false, true];
 const LONGEST_SHOWN_CONTEXT = 1500;
 
-async function scanned(entry: Case) {
+export async function scanned(entry: Case) {
   const { createAnalysis } = await loadSource("composition/analysis.ts");
   const { collectChanges } = await loadSource("contexts/ChangeContextBuilder.ts");
   const { loadConfig } = await loadSource("config/loader.ts");
@@ -19,9 +19,9 @@ async function scanned(entry: Case) {
   return { loaded, project, changes };
 }
 
-async function sections(run: (entry: Case) => Promise<string[]>): Promise<string> {
+export async function sections<T extends { title: string }>(run: (entry: T) => Promise<string[]>): Promise<string> {
   const out: string[] = [];
-  for (const entry of inputFile(0) as Case[]) {
+  for (const entry of inputFile(0) as T[]) {
     out.push(`## ${entry.title}`);
     try {
       out.push(...(await run(entry)));
@@ -38,7 +38,7 @@ function files(project: { files: Map<string, Entry> }): string[] {
 
 export const contextQueries: Record<string, Query> = {
   scans: () =>
-    sections(async (entry) => {
+    sections(async (entry: Case) => {
       const { project, changes } = await scanned(entry);
       const before = changes[0] && (changes[0].changeContext as { before: Parameters<typeof files>[0] }).before;
       const lines = [...files(project), JSON.stringify(project.targets.map((target: Entry) => target.id))];
@@ -50,7 +50,7 @@ export const contextQueries: Record<string, Query> = {
     const { ContextBuilder } = await loadSource("contexts/ContextBuilder.ts");
     const { checksum } = await loadSource("storage/fingerprints.ts");
     const digest = (lines: string[]) => `${lines.length} ${checksum(lines.join("\n"))}`;
-    return sections(async (entry) => {
+    return sections(async (entry: Case) => {
       const { loaded, project, changes } = await scanned(entry);
       const builder = new ContextBuilder(project, entry.bytes);
       const places = new Map<string, number>();
