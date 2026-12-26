@@ -29,9 +29,13 @@ const PREFERENCE_FILE = "confirm.json";
 const PREFERENCE_KEYS = ["v", "method", "publicKey", "requireVerified", "setAt"] as const;
 const MISSING = "ENOENT";
 
-export function presencePreferencePath(): string {
+export function userStateDirectory(): string {
   const home = process.env.HOME;
-  return join(home === undefined || home === "" ? homedir() : home, USER_STATE, PREFERENCE_FILE);
+  return join(home === undefined || home === "" ? homedir() : home, USER_STATE);
+}
+
+export function presencePreferencePath(): string {
+  return join(userStateDirectory(), PREFERENCE_FILE);
 }
 
 export function readPresencePreference(): PreferenceRead {

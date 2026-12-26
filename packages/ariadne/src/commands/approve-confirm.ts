@@ -1,205 +1,204 @@
-import { hashContract } from "../domain/contract";
+import { Exit, FAILURE_EXIT_CODE } from "@r5n/cli-core";
 import { sha256Hex } from "../domain/hash";
-import { stableLine, stableStringify } from "../domain/json";
-import { availablePacks, gatesHash, resolvePack } from "../domain/packs";
-import { amend, approve, type FrozenHashes, resolve } from "../domain/record";
-import type { AriConfig, Stage, TaskRecord } from "../domain/types";
+import { stableLine } from "../domain/json";
+import type { TaskRecord } from "../domain/types";
 import {
-  displayedSigner,
-  FROZEN_CHANGES,
-  type FrozenPart,
-  type FrozenState,
-  lastAsked,
-  type PendingDecision,
-  requireUnchanged,
-  type ShownDecision,
-} from "../services/approvals/displayed";
+  type Choice,
+  followsContract,
+  inRecordingOrder,
+  requireContracts,
+  rootOf,
+  type TaskChoice,
+  type TrustChoice,
+} from "../services/approvals/choices";
+import { displayedSigner, lastAsked } from "../services/approvals/displayed";
 import { presenceSigner } from "../services/approvals/presence-signer";
-import type { DecisionSigner } from "../services/decisions/recording";
-import { currentStage, reviewedState, scopedTestHashes } from "../services/gates";
+import { settleProposal } from "../services/approvals/proposals";
+import { type RecordedTask, recordDecision, rehearseDecision } from "../services/approvals/record";
+import { requireSameBasis, requireSameState } from "../services/approvals/state";
+import { type DecisionSigner, decisionSigner } from "../services/decisions/recording";
 import { confirmPresence } from "../services/presence/confirm";
 import { resolvePresence } from "../services/presence/method";
-import { NOTHING_RECORDED } from "../services/presence/types";
-import { fileHashes, mergeBase, resolveCommit } from "../services/repo";
-import { listProjectPacks, readConfig, readTask, type StoredTask } from "../services/store";
-import { type DecisionScreen, type ScreenRow, screenText } from "./approve-screen";
+import { oneTouchAtATime } from "../services/presence/turn";
+import { NOTHING_RECORDED, type PresenceChoice } from "../services/presence/types";
+import { readConfig } from "../services/store";
+import { grantTrust, type TrustStatus, trustStatus } from "../services/trust/status";
+import { type ScreenEnding, screenText } from "./approve-screen";
+import { confirmationReason, decisionScreen, revokeScreen } from "./approve-sections";
 
-export type DecisionPlace = { here: string; root: string };
+export type RecordedTrust = { kind: "config"; trust: TrustStatus };
+export type Recorded = RecordedTask | RecordedTrust;
+export type Outcome =
+  { status: "recorded"; recorded: Recorded } | { status: "failed"; error: unknown } | { status: "not-reached" };
+export type Decided = { choice: Choice; outcome: Outcome };
 
-type DecisionTask = StoredTask & { config: AriConfig; stage: Stage | null };
+type Signed = { choice: TaskChoice; signer: DecisionSigner | null };
+type Prepared = Signed | { choice: TrustChoice; signer: null };
 
 const TRUST_KEPT = "the trust record was kept";
-const UNFROZEN: FrozenHashes = { contractHash: "", gatesHash: null, lockHashes: {}, stageTestHashes: {} };
-const FROZEN_ORDER: readonly FrozenPart[] = ["contract", "gates", "locks", "tests", "base", "artifacts", "tree"];
+const THIS_ONE_KEPT = "this decision was not recorded";
+const LIST_AGAIN = "Look at the list again; its codes changed with the commands";
 
-export async function confirmTaskDecision(
-  { here, root }: DecisionPlace,
-  decision: PendingDecision,
-  prepareSigner: () => Promise<DecisionSigner | null>,
-): Promise<DecisionSigner | null> {
-  const before = readDecisionTask(root, decision);
-  requireAcceptable(decision, before);
-  const signer = await prepareSigner();
-  const choice = await resolvePresence(root);
-  const frozen = await frozenState(root, decision, before);
-  const shown: ShownDecision = { decision, frozen, record: before.task.record, stage: before.stage?.name ?? null };
-  const screen = decisionScreen(decision, before, [
-    ...(root === here ? [] : [{ label: "Worktree", text: root }]),
-    ...(signer === null ? [] : [{ label: "Signature", text: signer.summary }]),
-  ]);
-  if (signer !== null && choice.method === "key") {
-    process.stderr.write(screenText(screen, "signature"));
-    return displayedSigner(presenceSigner(signer, choice.requireVerified), shown);
-  }
-  await confirmPresence(choice, {
-    digest: decisionDigest(root, shown),
-    kept: NOTHING_RECORDED,
-    reason: decisionReason(shown),
-    screen: screenText(screen, choice.method),
+export async function decideTogether(here: string, picked: readonly Choice[]): Promise<Decided[]> {
+  const choices = inRecordingOrder(picked);
+  requireContracts(choices);
+  for (const choice of choices) await rehearse(choice, choices);
+  const prepared: Prepared[] = [];
+  for (const choice of choices) prepared.push(await withSigner(choice));
+  const [first] = choices;
+  if (first === undefined) return [];
+  const presence = await resolvePresence(rootOf(first));
+  return oneTouchAtATime(presence.method, async () => {
+    await confirmAll(here, prepared, presence);
+    return recordAll(prepared, presence);
   });
-  const after = readDecisionTask(root, decision);
-  requireUnchanged(decision.id, basisChange(before.task.record, after.task.record));
-  requireUnchanged(decision.id, frozenChange(frozen, await frozenState(root, decision, after)));
-  return signer === null ? null : displayedSigner(signer, shown);
+}
+
+export async function decideOne(here: string, choice: TaskChoice): Promise<RecordedTask> {
+  const [decided] = await decideTogether(here, [choice]);
+  if (decided?.outcome.status !== "recorded" || decided.outcome.recorded.kind === "config") {
+    throw new Error(`The decision about task "${choice.decision.id}" ended without a result`);
+  }
+  return decided.outcome.recorded;
 }
 
 export async function confirmRevoke(root: string): Promise<void> {
-  const choice = await resolvePresence(root);
-  const screen: DecisionScreen = {
-    heading: "Forget a trust record",
-    question: "Forget this trust record?",
-    rows: [{ label: "Repository", text: root }],
-    task: null,
-  };
-  await confirmPresence(choice, {
+  const presence = await resolvePresence(root);
+  const { method } = presence;
+  const request = {
     digest: sha256Hex(stableLine({ revoke: root })),
     kept: TRUST_KEPT,
     reason: `forget ari's trust record of ${root}`,
-    screen: screenText(screen, choice.method),
-  });
-}
-
-function readDecisionTask(root: string, decision: PendingDecision): DecisionTask {
-  const config = readConfig(root);
-  const stored = readTask(root, decision.id, config);
-  const { contract, record } = stored.task;
-  const approving = decision.kind === "stage" && record.status === "active";
-  const stage = approving ? currentStage(stored.task, resolvePack(contract.pack, listProjectPacks(root))) : null;
-  return { ...stored, config, stage };
-}
-
-function requireAcceptable(decision: PendingDecision, { stage, task }: DecisionTask): void {
-  const at = new Date().toISOString();
-  const { record } = task;
-  switch (decision.kind) {
-    case "stage":
-      approve(record, { artifactHashes: {}, by: decision.by, stage: stage?.name ?? "", treeHash: "" }, at);
-      return;
-    case "answer":
-      resolve(record, decision.answer, at);
-      return;
-    case "contract":
-      amend(record, { ...UNFROZEN, base: null, reason: decision.reason, stage: null }, at);
-      return;
-  }
-}
-
-async function frozenState(root: string, decision: PendingDecision, read: DecisionTask): Promise<FrozenState> {
-  const contract = hashContract(read.contractText);
-  switch (decision.kind) {
-    case "answer":
-      return { contract };
-    case "stage": {
-      if (read.stage === null) return { contract };
-      const reviewed = await reviewedState(root, read.stage, decision.id);
-      return { artifacts: stableStringify(reviewed.artifactHashes), contract, tree: reviewed.treeHash };
-    }
-    case "contract":
-      return { ...(await amendedState(root, decision.onto, read)), contract };
-  }
-}
-
-async function amendedState(root: string, onto: string | undefined, read: DecisionTask): Promise<FrozenState> {
-  const { config, task } = read;
-  const { contract, record } = task;
-  const started = record.status === "active" || record.status === "blocked";
-  const pack = availablePacks(listProjectPacks(root)).find((candidate) => candidate.name === contract.pack);
-  const moved = started && onto !== undefined;
-  return {
-    base: moved ? await mergeBase(root, "HEAD", await resolveCommit(root, onto)) : null,
-    gates: pack === undefined ? null : gatesHash(pack, config),
-    locks: stableStringify(await fileHashes(root, contract.lock)),
-    tests: started ? stableStringify(await scopedTestHashes(root, config, contract)) : null,
+    screen: screenText(revokeScreen(root), { challenge: true, decisions: 1, method, signatures: 0 }),
   };
+  await oneTouchAtATime(method, () => confirmPresence(presence, request), TRUST_KEPT);
 }
 
-function decisionScreen(
-  decision: PendingDecision,
-  { stage, task }: DecisionTask,
-  further: readonly ScreenRow[],
-): DecisionScreen {
-  const subject = { id: decision.id, title: task.contract.title };
-  switch (decision.kind) {
-    case "stage":
-      return {
-        heading: `Approve the ${stage?.name ?? ""} stage`,
-        question: "Approve this stage?",
-        rows: [{ label: "Approver", text: decision.by }, ...further],
-        task: subject,
-      };
-    case "answer":
-      return {
-        heading: "Answer a blocked task",
-        question: "Record this answer?",
-        rows: [
-          { label: "Question", text: task.record.question ?? "" },
-          { label: "Answer", text: decision.answer },
-          ...further,
-        ],
-        task: subject,
-      };
-    case "contract":
-      return {
-        heading: "Accept a changed contract",
-        question: "Accept this contract?",
-        rows: [
-          { label: "Reason", text: decision.reason },
-          ...(decision.onto === undefined
-            ? []
-            : [{ label: "Base", text: `moves to the merge base of HEAD and ${decision.onto}` }]),
-          ...further,
-        ],
-        task: subject,
-      };
+async function rehearse(choice: Choice, choices: readonly Choice[]): Promise<void> {
+  if (choice.subject === "trust" || followsContract(choice, choices)) return;
+  await rehearseDecision(choice.state.root, choice.decision);
+}
+
+async function withSigner(choice: Choice): Promise<Prepared> {
+  if (choice.subject === "trust") return { choice, signer: null };
+  return { choice, signer: await decisionSigner(choice.state.root, choice.decision.id) };
+}
+
+async function confirmAll(here: string, prepared: readonly Prepared[], presence: PresenceChoice): Promise<void> {
+  const choices = prepared.map(({ choice }) => choice);
+  const signatures = prepared.filter(({ signer }) => signer !== null).length;
+  const { method } = presence;
+  const challenge = method !== "key" || signatures < prepared.length;
+  const ending: ScreenEnding = { challenge, decisions: prepared.length, method, signatures };
+  const screen = screenText(decisionScreen(here, prepared), ending);
+  if (!challenge) {
+    process.stderr.write(screen);
+    return;
   }
+  const digest = decisionsDigest(choices);
+  await confirmPresence(presence, { digest, kept: NOTHING_RECORDED, reason: confirmationReason(choices), screen });
+  for (const choice of choices) await requireAsShown(choice, recordOf(choice));
 }
 
-function decisionDigest(root: string, { decision, frozen, record }: ShownDecision): string {
+async function recordAll(prepared: readonly Prepared[], presence: PresenceChoice): Promise<Decided[]> {
+  const left = new Map<string, TaskRecord>();
+  const decided: Decided[] = [];
+  let failed = false;
+  for (const [index, { choice, signer }] of prepared.entries()) {
+    if (failed) {
+      decided.push({ choice, outcome: { status: "not-reached" } });
+      continue;
+    }
+    try {
+      const recorded = await recordOne(choice, signer, presence, left, index);
+      decided.push({ choice, outcome: { recorded, status: "recorded" } });
+    } catch (error) {
+      if (index === 0) throw error;
+      failed = true;
+      decided.push({ choice, outcome: { error, status: "failed" } });
+    }
+  }
+  return decided;
+}
+
+async function recordOne(
+  choice: Choice,
+  signer: DecisionSigner | null,
+  presence: PresenceChoice,
+  left: Map<string, TaskRecord>,
+  index: number,
+): Promise<Recorded> {
+  const kept = index === 0 ? undefined : THIS_ONE_KEPT;
+  if (choice.subject === "trust") {
+    const { root } = choice.status;
+    if (index > 0) requireSameCommands(choice, kept);
+    return { kind: "config", trust: grantTrust(root, readConfig(root), choice.status) };
+  }
+  const { decision, state } = choice;
+  const task = `${state.root}\n${decision.id}`;
+  const record = left.get(task) ?? state.stored.task.record;
+  if (index > 0) {
+    requireSameBasis(state.stored.task.record, record, kept);
+    await requireAsShown(choice, record, kept);
+  }
+  const recorded = await recordDecision(state.root, decision, guarded(choice, signer, record, presence, kept));
+  left.set(task, recorded.record);
+  if (recorded.kind === "stage" && recorded.warning !== null) process.stderr.write(`${recorded.warning}\n`);
+  await settle(choice, recorded.record);
+  return recorded;
+}
+
+function guarded(
+  { decision, frozen, stage }: TaskChoice,
+  signer: DecisionSigner | null,
+  record: TaskRecord,
+  presence: PresenceChoice,
+  kept: string | undefined,
+): DecisionSigner | null {
+  if (signer === null) return null;
+  const present = presence.method === "key" ? presenceSigner(signer, presence.requireVerified, kept) : signer;
+  return displayedSigner(present, { decision, frozen, record, stage }, kept);
+}
+
+async function requireAsShown(choice: Choice, record: TaskRecord | null, kept?: string): Promise<void> {
+  if (choice.subject === "trust") {
+    requireSameCommands(choice, kept);
+    return;
+  }
+  if (record === null) return;
+  const { decision, frozen, state } = choice;
+  await requireSameState(state.root, { decision, frozen, record }, kept);
+}
+
+function requireSameCommands({ status }: TrustChoice, kept: string = NOTHING_RECORDED): void {
+  const { root, sha256 } = status;
+  if (trustStatus(root, readConfig(root)).sha256 === sha256) return;
+  throw new Exit(
+    `The commands that ari would run in ${root} changed while the confirmation waited, so ${kept}`,
+    LIST_AGAIN,
+    FAILURE_EXIT_CODE,
+    { tag: "TrustedCommandsChanged" },
+  );
+}
+
+async function settle({ decision, state }: TaskChoice, record: TaskRecord): Promise<void> {
+  if (decision.kind === "stage") return;
+  const warning = await settleProposal(state.root, record, decision.kind);
+  if (warning !== null) process.stderr.write(`${warning}\n`);
+}
+
+function recordOf(choice: Choice): TaskRecord | null {
+  return choice.subject === "trust" ? null : choice.state.stored.task.record;
+}
+
+function decisionsDigest(choices: readonly Choice[]): string {
+  return sha256Hex(stableLine({ decisions: choices.map(digested) }));
+}
+
+function digested(choice: Choice): object {
+  if (choice.subject === "trust") return { commands: choice.status.sha256, root: choice.status.root };
+  const { decision, frozen, state } = choice;
+  const { record } = state.stored.task;
   const { question, stage, status } = record;
-  return sha256Hex(stableLine({ asked: lastAsked(record), decision, frozen, question, root, stage, status }));
-}
-
-function decisionReason({ decision, stage }: ShownDecision): string {
-  switch (decision.kind) {
-    case "stage":
-      return `approve the ${stage ?? ""} stage of ari task "${decision.id}"`;
-    case "answer":
-      return `answer the question of ari task "${decision.id}"`;
-    case "contract":
-      return `accept the changed contract of ari task "${decision.id}"`;
-  }
-}
-
-function basisChange(before: TaskRecord, after: TaskRecord): string | null {
-  if (before.status !== after.status) return `its status is now ${after.status}`;
-  if (before.stage !== after.stage) return "it is now at another stage";
-  if (before.question !== after.question || lastAsked(before) !== lastAsked(after)) {
-    return "it was asked another question";
-  }
-  return null;
-}
-
-function frozenChange(before: FrozenState, after: FrozenState): string | null {
-  const part = FROZEN_ORDER.find((name) => before[name] !== after[name]);
-  return part === undefined ? null : FROZEN_CHANGES[part];
+  return { asked: lastAsked(record), decision, frozen, question, root: state.root, stage, status };
 }

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { edit, proposalFiles, propose, proposedAnswers, twoBlockedTasks } from "../helpers/approve-batch";
+import { accepting } from "../helpers/approve-tasks";
 import { type AriResult, ari, ariWithoutTerminal, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { RLO } from "../helpers/memory-browser";
@@ -8,6 +10,7 @@ import { featureContract, featureDesign, featureTask } from "../helpers/run";
 
 type Item = {
   code: string | null;
+  command: string | null;
   kind: string;
   task: string | null;
   stage: string | null;
@@ -19,13 +22,14 @@ type Item = {
   lines: string[];
   proposal: unknown;
 };
-type Inbox = { items: Item[] };
+type Inbox = { command: string | null; items: Item[] };
 type Failure = { error: { _tag: string } };
 
 const CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 const ITEM_KEYS = [
   "acceptable",
   "code",
+  "command",
   "kind",
   "lines",
   "needs",
@@ -127,10 +131,10 @@ function failure(result: AriResult): Failure["error"] {
 
 describe("bare ari approve lists the decisions that wait for a person", () => {
   test("says that nothing waits when nothing does, in text and as JSON", async () => {
-    const text = await ari(repo, ["approve"]);
+    const text = await ariWithoutTerminal(repo, ["approve"]);
 
     expect(text).toMatchObject({ exitCode: 0, stdout: "Nothing waits for a person.\n" });
-    expect(await inbox()).toEqual({ items: [] });
+    expect(await inbox()).toEqual({ command: null, items: [] });
   });
 
   test("lists a blocked task's question as an answer item with every key", async () => {
@@ -241,11 +245,11 @@ describe("bare ari approve lists the decisions that wait for a person", () => {
     expect(failure(result)._tag).toBe("InsideRun");
   });
 
-  test("prints code, kind, task, stage and worktree, escapes hidden characters and shows no accept command", async () => {
+  test("prints code, kind, task, stage and worktree, escapes hidden characters and says how an item without a text gets one", async () => {
     const id = await blockedTask(HIDDEN_QUESTION);
     const [item] = (await inbox()).items;
 
-    const text = await ari(repo, ["approve"]);
+    const text = await ariWithoutTerminal(repo, ["approve"]);
 
     expect(item?.lines).toEqual([`question: ${HIDDEN_QUESTION}`]);
     expect(text.stdout).toBe(
@@ -253,11 +257,58 @@ describe("bare ari approve lists the decisions that wait for a person", () => {
         "1 decision waits for a person:",
         `  ${item?.code} answer ${id} at stage design in ${repo.root}`,
         `      ${ESCAPED_QUESTION}`,
-        "      needs a person's answer",
+        `      needs an answer: 'ari approve' asks for it at a terminal, or an agent files one with 'ari propose ${id} --answer <text>'`,
         "",
       ].join("\n"),
     );
+    expect(item?.command).toBeNull();
     expect(text.stdout).not.toContain("--accept");
+  });
+});
+
+describe("the command that records a listed item", () => {
+  test("stands under each complete item, and one for all of them ends the list", async () => {
+    const { codes } = await proposedAnswers(repo);
+
+    const document = await inbox();
+    const text = await ariWithoutTerminal(repo, ["approve"]);
+
+    expect(document.items.map((item) => item.command)).toEqual(codes.map((code) => accepting(code)));
+    expect(document.command).toBe(accepting(...codes));
+    for (const code of codes) expect(text.stdout).toContain(`\n      record it with: ${accepting(code)}\n`);
+    expect(text.stdout).toEndWith(`\nRecord all 2 with: ${accepting(...codes)}\n`);
+  });
+
+  test("leaves out what lacks a text or cannot be decided", async () => {
+    const { first, second } = await twoBlockedTasks(repo);
+    const code = await propose(repo, first, "--answer", "Plain text");
+    const partial = await inbox();
+    const text = await ariWithoutTerminal(repo, ["approve"]);
+    edit(join(proposalFiles(repo), `${first}.answer.json`), '"historyLength": ', '"historyLength": 9');
+    const none = await inbox();
+
+    expect(partial.items.map((item) => [item.task, item.command])).toEqual([
+      [first, accepting(code)],
+      [second, null],
+    ]);
+    expect(partial.command).toBe(accepting(code));
+    expect(text.stdout).not.toContain("Record all");
+    expect(none.items.map((item) => item.command)).toEqual([null, null]);
+    expect(none.command).toBeNull();
+  });
+
+  test("names the changed contract with the stage that waits for it, and nothing while the reason is missing", async () => {
+    const id = await waitingTask();
+    widenScope(id);
+    const incomplete = await inbox();
+    const contract = await propose(repo, id, "--contract", "--reason", "Widen the scope");
+
+    const { command, items } = await inbox();
+
+    expect(incomplete.items.map((item) => item.command)).toEqual([null, null]);
+    expect(incomplete.command).toBeNull();
+    expect(items.map((item) => item.command)).toEqual([accepting(contract), accepting(contract, items[1]?.code)]);
+    expect(command).toBe(accepting(contract, items[1]?.code));
   });
 });
 
@@ -295,13 +346,13 @@ describe("the codes", () => {
   test("a done task's contract item follows the rule of an accepted change after the finish", async () => {
     const id = await doneTask();
     const finished = repo.read(`.ari/tasks/${id}.md`);
-    expect(await inbox()).toEqual({ items: [] });
+    expect(await inbox()).toEqual({ command: null, items: [] });
 
     repo.write(`.ari/tasks/${id}.md`, finished.replace("test -f src/feature.txt", "test -s src/feature.txt"));
     const acceptable = await inbox();
     widenScope(id);
     const refused = await inbox();
-    const text = await ari(repo, ["approve"]);
+    const text = await ariWithoutTerminal(repo, ["approve"]);
 
     expect(acceptable.items).toEqual([
       expect.objectContaining({ acceptable: true, kind: "contract", needs: "reason", reason: null, task: id }),

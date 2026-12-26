@@ -3,8 +3,9 @@ import { defineCommand } from "../define-command";
 import { blockedByRun } from "../domain/record";
 import { utf8ByteLength } from "../domain/tokens";
 import { escapeHidden } from "../domain/visible-text";
+import { commandFor } from "../services/approvals/digest";
 import { findHolding } from "../services/approvals/inbox";
-import { type HeldTask, type ProposedText, proposalRefusal, taskItems } from "../services/approvals/items";
+import { type HeldTask, type ProposedText, proposalRefusal, taskCandidates } from "../services/approvals/items";
 import {
   PROPOSAL_VERSION,
   type Proposal,
@@ -26,7 +27,7 @@ import { projectRoot } from "./shared";
 
 type ProposeMode = "answer" | "contract" | "withdraw";
 type ProposeFlags = { answer?: string; contract: boolean; onto?: string; reason?: string; withdraw: boolean };
-type Proposed = { task: string; kind: ProposalKind; worktree: string; code: string | null };
+type Proposed = { task: string; kind: ProposalKind; worktree: string; code: string | null; command: string | null };
 type Withdrawn = { task: string; withdrawn: ProposalKind[] };
 
 export const MAX_REASON_BYTES = 4096;
@@ -35,6 +36,7 @@ const ANSWER_FORM = "ari propose <id> --answer <text>";
 const CONTRACT_FORM = "ari propose <id> --contract --reason <text> [--onto <ref>]";
 const WITHDRAW_FORM = "ari propose <id> --withdraw";
 const FORMS = `'${ANSWER_FORM}', '${CONTRACT_FORM}' or '${WITHDRAW_FORM}'`;
+const ASK_FOR = "Ask a person to look at it and confirm it with:";
 const KIND_TEXT: Record<ProposalKind, string> = { answer: "an answer", contract: "a contract change" };
 const TEXT_WHERE: Record<ProposalKind, string> = { answer: "The answer", contract: "The reason" };
 
@@ -83,7 +85,9 @@ export const propose = defineCommand({
     const proposal = proposalOf(held, mode, proposed, proposalBasis(held.stored.task.record));
     requireStorable(proposal);
     await writeProposal(root, proposal);
-    const result: Proposed = { code: await codeOf(root, task, mode), kind: mode, task, worktree: held.root };
+    const code = await codeOf(root, task, mode);
+    const command = code === null ? null : commandFor([code]);
+    const result: Proposed = { code, command, kind: mode, task, worktree: held.root };
     ctx.output.result(result, renderProposed);
     return undefined;
   },
@@ -187,13 +191,13 @@ function proposalOf(held: HeldTask, kind: ProposalKind, proposed: ProposedText, 
 async function codeOf(root: string, id: string, kind: ProposalKind): Promise<string | null> {
   const { held } = await findHolding(root, id);
   if (held === null) return null;
-  const items = await taskItems(held);
-  return items.find((item) => item.kind === kind && item.source === "proposal")?.code ?? null;
+  const candidates = await taskCandidates(held);
+  return candidates.find(({ item }) => item.kind === kind && item.source === "proposal")?.item.code ?? null;
 }
 
-function renderProposed({ code, kind, task }: Proposed): string {
-  const shown = code === null ? "no code yet" : `code ${code}`;
-  return `Proposed ${KIND_TEXT[kind]} for "${task}" (${shown}); a person sees it with 'ari approve'`;
+function renderProposed({ command, kind, task }: Proposed): string {
+  const filed = `Proposed ${KIND_TEXT[kind]} for "${task}", which records nothing`;
+  return command === null ? filed : `${filed}. ${ASK_FOR}\n  ${command}`;
 }
 
 function renderWithdrawn({ task, withdrawn }: Withdrawn): string {

@@ -1,18 +1,19 @@
 import { Exit, errorCode } from "@r5n/cli-core";
 import { hashContract } from "../../domain/contract";
 import { sha256Hex } from "../../domain/hash";
-import { stableStringify } from "../../domain/json";
 import { isWaiting } from "../../domain/outcomes";
-import { availablePacks, gatesHash, resolvePack } from "../../domain/packs";
-import { amend, approve, blockedByRun, type FrozenHashes, resolve } from "../../domain/record";
-import type { AriConfig, Pack, Stage, TaskRecord, TaskStatus } from "../../domain/types";
-import { requireDoneChange } from "../done-amendment";
-import { currentStage, reviewedState, scopedTestHashes } from "../gates";
-import { fileHashes, gitUserName, mergeBase, resolveCommit } from "../repo";
+import { resolvePack } from "../../domain/packs";
+import { blockedByRun } from "../../domain/record";
+import type { Stage, TaskRecord, TaskStatus } from "../../domain/types";
+import { currentStage } from "../gates";
+import { gitUserName } from "../repo";
 import type { StoredTask } from "../store";
+import type { TrustStatus } from "../trust/status";
 import { itemCode } from "./digest";
+import { type FrozenState, lastAsked, type PendingDecision } from "./displayed";
 import { isStale, type Proposal, type ProposalKind } from "./proposal-schema";
 import type { TaskProposals } from "./proposals";
+import { currentGates, frozenState, OCCUPYING_STATUSES, requireDecidable, type TaskState } from "./state";
 
 export type InboxKind = "config" | "contract" | "answer" | "stage";
 export type InboxSource = "state" | "proposal";
@@ -20,6 +21,7 @@ export type InboxNeed = "answer" | "reason";
 export type InboxProposal = { author: string; proposedAt: string };
 export type InboxItem = {
   code: string | null;
+  command: string | null;
   kind: InboxKind;
   task: string | null;
   stage: string | null;
@@ -31,58 +33,62 @@ export type InboxItem = {
   lines: string[];
   proposal: InboxProposal | null;
 };
-export type HeldTask = {
-  root: string;
-  holder: string;
-  stored: StoredTask;
-  config: AriConfig;
-  projectPacks: Pack[];
-  proposals: TaskProposals;
-};
+export type HeldTask = TaskState & { holder: string; proposals: TaskProposals };
 export type ProposedText = { text: string; onto?: string };
+export type TaskCandidate = {
+  subject: "task";
+  item: InboxItem;
+  decision: PendingDecision;
+  frozen: FrozenState;
+  held: HeldTask;
+  proposal: Proposal | null;
+  afterContract: boolean;
+};
+export type TrustCandidate = { subject: "trust"; item: InboxItem; status: TrustStatus; worktrees: string[] };
+export type Candidate = TaskCandidate | TrustCandidate;
 
-type TaskKind = Exclude<InboxKind, "config">;
-type FrozenPart = "contract" | "gates" | "locks" | "tests" | "base" | "artifacts" | "tree";
-type FrozenState = Partial<Record<FrozenPart, string | null>>;
+type TaskKind = PendingDecision["kind"];
 type Classified = { held: HeldTask; stage: Stage | null; by: string | null };
-type Shown = { kind: TaskKind; lines: string[]; proposal: Proposal | undefined };
+type Shown = { kind: TaskKind; lines: string[]; proposal: Proposal | undefined; afterContract: boolean };
 
 export const VIEW_VERSION = 1;
-export const OCCUPYING_STATUSES: ReadonlySet<TaskStatus> = new Set(["active", "blocked"]);
 
 const DRIFT_STATUSES: ReadonlySet<TaskStatus> = new Set(["active", "blocked", "done"]);
-const DONE: TaskStatus = "done";
 const PENDING_TEXT = "pending";
 const PENDING_BASE = "pending";
 const SHORT_HASH = 12;
 const NO_HASH = "none";
-const UNFROZEN: FrozenHashes = { contractHash: "", gatesHash: null, lockHashes: {}, stageTestHashes: {} };
 const NEEDS: Record<TaskKind, InboxNeed | null> = { answer: "answer", contract: "reason", stage: null };
 const NO_ONE = "nobody";
 const CONTRACT_FIRST = "accept the changed contract first: an approval needs the frozen contract and gates";
 const NO_APPROVER = "git user.name is not set in this worktree, so an approval would name nobody";
 
-export async function taskItems(held: HeldTask): Promise<InboxItem[]> {
+export async function taskCandidates(held: HeldTask): Promise<TaskCandidate[]> {
   const { record } = held.stored.task;
   const stage = stageOf(held);
   const changes = contractChanges(held);
+  const changed = changes.length > 0;
   const waiting = stage !== null && isWaiting(record, stage.name);
   const by = waiting ? await gitUserName(held.root) : null;
-  const classified: Classified = { by, held, stage };
-  const approval = [
-    `approve stage ${stage?.name ?? ""} as ${by ?? NO_ONE}`,
-    ...(changes.length === 0 ? [] : [CONTRACT_FIRST]),
-  ];
+  const approval = [`approve stage ${stage?.name ?? ""} as ${by ?? NO_ONE}`, ...(changed ? [CONTRACT_FIRST] : [])];
   const { answer, contract } = held.proposals;
-  const listsContract = changes.length > 0 || contract !== undefined;
+  const listsContract = changed || contract !== undefined;
   const listsAnswer = record.status === "blocked" || answer !== undefined;
-  return [
-    ...(listsContract ? [await taskItem(classified, { kind: "contract", lines: changes, proposal: contract })] : []),
-    ...(listsAnswer
-      ? [await taskItem(classified, { kind: "answer", lines: answerLines(record), proposal: answer })]
-      : []),
-    ...(waiting ? [await taskItem(classified, { kind: "stage", lines: approval, proposal: undefined })] : []),
+  const shown: Shown[] = [
+    { afterContract: false, kind: "contract", lines: changes, proposal: contract },
+    { afterContract: false, kind: "answer", lines: answerLines(record), proposal: answer },
+    { afterContract: changed, kind: "stage", lines: approval, proposal: undefined },
   ];
+  const listed: Record<TaskKind, boolean> = { answer: listsAnswer, contract: listsContract, stage: waiting };
+  const candidates: TaskCandidate[] = [];
+  for (const one of shown) {
+    if (listed[one.kind]) candidates.push(await taskCandidate({ by, held, stage }, one));
+  }
+  return candidates;
+}
+
+export function isComplete({ acceptable, needs }: InboxItem): boolean {
+  return acceptable && needs === null;
 }
 
 export async function proposalRefusal(
@@ -90,7 +96,7 @@ export async function proposalRefusal(
   kind: ProposalKind,
   proposed: ProposedText,
 ): Promise<string | null> {
-  return refusalOf(kind, { by: null, held, stage: null }, proposed);
+  return refusalOf({ by: null, held, stage: null }, decisionOf(held.stored.task.record.id, kind, null, proposed));
 }
 
 export function contractDrifted({ contractText, task }: StoredTask): boolean {
@@ -98,32 +104,37 @@ export function contractDrifted({ contractText, task }: StoredTask): boolean {
   return contractHash !== null && hashContract(contractText) !== contractHash;
 }
 
-async function taskItem(classified: Classified, { kind, lines, proposal }: Shown): Promise<InboxItem> {
+async function taskCandidate(classified: Classified, shown: Shown): Promise<TaskCandidate> {
   const { by, held, stage } = classified;
+  const { afterContract, kind, lines } = shown;
+  const proposal = shown.proposal ?? null;
   const { record } = held.stored.task;
-  const proposed = proposedText(proposal);
-  const shown: InboxItem = {
+  const proposed = proposal === null ? null : proposedText(proposal);
+  const decision = decisionOf(record.id, kind, by, proposed);
+  const item: InboxItem = {
     acceptable: true,
     code: null,
+    command: null,
     kind,
-    lines: [...lines, ...proposalLines(proposal)],
-    needs: proposal === undefined ? NEEDS[kind] : null,
-    proposal: proposal === undefined ? null : { author: proposal.author, proposedAt: proposal.proposedAt },
+    lines: [...lines, ...(proposal === null ? [] : proposalLines(proposal))],
+    needs: proposal === null ? NEEDS[kind] : null,
+    proposal: proposal === null ? null : { author: proposal.author, proposedAt: proposal.proposedAt },
     reason: null,
-    source: proposal === undefined ? "state" : "proposal",
+    source: proposal === null ? "state" : "proposal",
     stage: stage?.name ?? null,
     task: record.id,
     worktree: held.root,
   };
-  if (proposal !== undefined && isStale(proposal, record)) return refused(shown, staleReason(proposal));
-  const refusal = await refusalOf(kind, classified, proposed);
-  if (refusal !== null) return refused(shown, refusal);
+  const candidate: TaskCandidate = { afterContract, decision, frozen: {}, held, item, proposal, subject: "task" };
+  if (proposal !== null && isStale(proposal, record)) return refused(candidate, staleReason(proposal));
+  const refusal = await refusalOf(classified, decision);
+  if (refusal !== null) return refused(candidate, refusal);
   try {
-    const frozen = await frozenState(held, kind, stage, proposed?.onto);
+    const frozen = await frozenState(held, decision, stage);
     const view = {
       answerSha256: kind === "answer" && proposed !== null ? sha256Hex(proposed.text) : null,
       basis: {
-        lastBlockedAt: lastBlockedAt(record),
+        lastBlockedAt: lastAsked(record),
         question: record.question,
         stage: record.stage,
         status: record.status,
@@ -134,13 +145,13 @@ async function taskItem(classified: Classified, { kind, lines, proposal }: Shown
       kind,
       onto: proposed?.onto ?? null,
       reasonSha256: kind === "contract" && proposed !== null ? sha256Hex(proposed.text) : null,
-      stage: shown.stage,
+      stage: item.stage,
       task: record.id,
       v: VIEW_VERSION,
     };
-    return { ...shown, code: itemCode(view) };
+    return { ...candidate, frozen, item: { ...item, code: itemCode(view) } };
   } catch (error) {
-    if (isReadFailure(error)) return refused(shown, error.message);
+    if (isReadFailure(error)) return refused(candidate, error.message);
     throw error;
   }
 }
@@ -150,23 +161,15 @@ export function isReadFailure(error: unknown): error is Error {
   return error instanceof Error && error.constructor === Error;
 }
 
-function refused(item: InboxItem, reason: string): InboxItem {
-  return { ...item, acceptable: false, code: null, reason };
+function refused(candidate: TaskCandidate, reason: string): TaskCandidate {
+  return { ...candidate, item: { ...candidate.item, acceptable: false, reason } };
 }
 
-async function refusalOf(
-  kind: TaskKind,
-  { by, held, stage }: Classified,
-  proposed: ProposedText | null,
-): Promise<string | null> {
-  if (kind === "stage" && by === null) return NO_APPROVER;
-  const { config, root, stored } = held;
-  const { task } = stored;
+async function refusalOf({ by, held, stage }: Classified, decision: PendingDecision): Promise<string | null> {
+  if (decision.kind === "stage" && by === null) return NO_APPROVER;
+  const moves = decision.kind === "contract" && decision.onto !== undefined;
   try {
-    dryRun(kind, task.record, stage, by ?? "", proposed);
-    if (kind === "contract" && task.record.status === DONE) {
-      await requireDoneChange(root, config, task, stored.contractText);
-    }
+    await requireDecidable(held, decision, stage, moves ? PENDING_BASE : null);
     return null;
   } catch (error) {
     if (error instanceof Exit) return error.message;
@@ -174,79 +177,34 @@ async function refusalOf(
   }
 }
 
-function dryRun(
-  kind: TaskKind,
-  record: TaskRecord,
-  stage: Stage | null,
-  by: string,
-  proposed: ProposedText | null,
-): void {
-  const at = new Date().toISOString();
+function decisionOf(id: string, kind: TaskKind, by: string | null, proposed: ProposedText | null): PendingDecision {
   const text = proposed?.text ?? PENDING_TEXT;
   switch (kind) {
     case "stage":
-      approve(record, { artifactHashes: {}, by, stage: stage?.name ?? "", treeHash: "" }, at);
-      return;
+      return { by: by ?? "", id, kind };
     case "answer":
-      resolve(record, text, at);
-      return;
-    case "contract": {
-      const base = proposed?.onto === undefined ? null : PENDING_BASE;
-      amend(record, { ...UNFROZEN, base, reason: text, stage: null }, at);
-      return;
-    }
+      return { answer: text, id, kind };
+    case "contract":
+      return { id, kind, onto: proposed?.onto, reason: text };
   }
 }
 
-function proposedText(proposal: Proposal | undefined): ProposedText | null {
-  if (proposal === undefined) return null;
-  const text = proposal.answer ?? proposal.reason ?? "";
-  return proposal.onto === undefined ? { text } : { onto: proposal.onto, text };
+function proposedText({ answer, onto, reason }: Proposal): ProposedText {
+  const text = answer ?? reason ?? "";
+  return onto === undefined ? { text } : { onto, text };
 }
 
-function proposalLines(proposal: Proposal | undefined): string[] {
-  if (proposal === undefined) return [];
+function proposalLines({ answer, author, onto, proposedAt, reason }: Proposal): string[] {
   return [
-    ...(proposal.answer === undefined ? [] : [`answer: ${proposal.answer}`]),
-    ...(proposal.reason === undefined ? [] : [`reason: ${proposal.reason}`]),
-    ...(proposal.onto === undefined ? [] : [`move the base to the merge base of HEAD and ${proposal.onto}`]),
-    `proposed by ${proposal.author} at ${proposal.proposedAt}`,
+    ...(answer === undefined ? [] : [`answer: ${answer}`]),
+    ...(reason === undefined ? [] : [`reason: ${reason}`]),
+    ...(onto === undefined ? [] : [`move the base to the merge base of HEAD and ${onto}`]),
+    `proposed by ${author} at ${proposedAt}`,
   ];
 }
 
 function staleReason({ author, proposedAt }: Proposal): string {
   return `the proposal is stale: the task changed after ${author} proposed it at ${proposedAt}; propose again or withdraw it`;
-}
-
-async function frozenState(
-  held: HeldTask,
-  kind: TaskKind,
-  stage: Stage | null,
-  onto: string | undefined,
-): Promise<FrozenState> {
-  const { config, root, stored } = held;
-  const { contract, record } = stored.task;
-  const contractHash = hashContract(stored.contractText);
-  switch (kind) {
-    case "answer":
-      return { contract: contractHash };
-    case "stage": {
-      if (stage === null) return { contract: contractHash };
-      const reviewed = await reviewedState(root, stage, contract.id);
-      return { artifacts: stableStringify(reviewed.artifactHashes), contract: contractHash, tree: reviewed.treeHash };
-    }
-    case "contract": {
-      const started = OCCUPYING_STATUSES.has(record.status);
-      const moved = started && onto !== undefined;
-      return {
-        base: moved ? await mergeBase(root, "HEAD", await resolveCommit(root, onto)) : null,
-        contract: contractHash,
-        gates: currentGates(held),
-        locks: stableStringify(await fileHashes(root, contract.lock)),
-        tests: started ? stableStringify(await scopedTestHashes(root, config, contract)) : null,
-      };
-    }
-  }
 }
 
 function contractChanges(held: HeldTask): string[] {
@@ -259,11 +217,6 @@ function contractChanges(held: HeldTask): string[] {
     ...(contract === record.contractHash ? [] : [`contract ${short(record.contractHash)} -> ${short(contract)}`]),
     ...(gates === record.gatesHash ? [] : [`gates ${short(record.gatesHash)} -> ${short(gates)}`]),
   ];
-}
-
-function currentGates({ config, projectPacks, stored }: HeldTask): string | null {
-  const pack = availablePacks(projectPacks).find((candidate) => candidate.name === stored.task.contract.pack);
-  return pack === undefined ? null : gatesHash(pack, config);
 }
 
 function stageOf({ projectPacks, stored }: HeldTask): Stage | null {
@@ -279,10 +232,6 @@ function stageOf({ projectPacks, stored }: HeldTask): Stage | null {
 function answerLines(record: TaskRecord): string[] {
   const question = `question: ${record.question ?? ""}`;
   return blockedByRun(record) ? [question, "asked by ari run: the answer becomes a task note"] : [question];
-}
-
-function lastBlockedAt(record: TaskRecord): string | null {
-  return record.history.findLast((event) => event.type === "blocked")?.at ?? null;
 }
 
 function short(hash: string | null): string {

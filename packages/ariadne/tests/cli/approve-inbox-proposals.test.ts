@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ari, ariJson, expectOk } from "../helpers/cli";
+import { accepting } from "../helpers/approve-tasks";
+import { ari, ariJson, ariWithoutTerminal, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { featureContract, featureTask } from "../helpers/run";
 
 type Item = {
   code: string | null;
+  command: string | null;
   kind: string;
   task: string | null;
   worktree: string;
@@ -17,7 +19,7 @@ type Item = {
   lines: string[];
   proposal: { author: string; proposedAt: string } | null;
 };
-type Proposed = { code: string | null };
+type Proposed = { code: string | null; command: string | null };
 
 const CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 const ANSWER = "Plain text";
@@ -85,6 +87,7 @@ describe("the approvals inbox shows agent proposals", () => {
       {
         acceptable: true,
         code: proposed.code,
+        command: accepting(proposed.code),
         kind: "answer",
         lines: ["question: Which format?", `answer: ${ANSWER}`, expect.stringMatching(/^proposed by agent at /)],
         needs: null,
@@ -233,7 +236,7 @@ describe("the approvals inbox shows agent proposals", () => {
     const before = filesOf(proposalsDirectory());
 
     await inbox();
-    await ari(repo, ["approve"]);
+    await ariWithoutTerminal(repo, ["approve"]);
 
     expect(filesOf(proposalsDirectory())).toEqual(before);
     expect(existsSync(join(repo.root, ".git", "ari", "locks", "proposals.lock"))).toBe(false);

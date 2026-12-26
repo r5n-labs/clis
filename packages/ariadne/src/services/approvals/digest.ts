@@ -1,11 +1,23 @@
 import { stableStringify } from "../../domain/json";
 
 export const CODE_LENGTH = 8;
+export const CODE_SEPARATOR = ",";
 export const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
+const ACCEPT_COMMAND = "ari approve --accept";
 const BITS_PER_CHARACTER = 5;
 const BITS_PER_BYTE = 8;
 const CHARACTER_MASK = 0b11111;
+
+export function commandFor(codes: readonly string[]): string {
+  return `${ACCEPT_COMMAND} ${codes.join(CODE_SEPARATOR)}`;
+}
+
+export function readCode(word: string): string | null {
+  const code = word.toUpperCase();
+  const known = code.length === CODE_LENGTH && [...code].every((character) => CODE_ALPHABET.includes(character));
+  return known ? code : null;
+}
 
 export function itemCode(view: unknown): string {
   const digest = new Bun.CryptoHasher("sha256").update(stableStringify(view)).digest();

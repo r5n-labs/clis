@@ -51,13 +51,15 @@ The record does not cover:
 
 Agent hooks and the shell hook are early feedback, not a security boundary; `ari done`, `ari verify`, the git hooks and CI decide. The pre-push hook, plain `ari verify`, re-runs no command: it checks records, contracts, scope, locks, coverage and signatures, and lists the checks, invariants, regression and command gates as attested, so only `ari verify --base <ref>` in CI re-runs them. [The design notes](packages/ariadne/docs/design.md#security) list what the shell hook does not analyse.
 
-A person's decisions (`ari approve <id>`, `--answer`, `--contract` and `--config --revoke`) are recorded only after a person confirms them. ari writes to stderr what it is about to record and then uses the first of three methods that the machine offers:
+A person's decisions (`ari approve <id>`, `--answer`, `--contract`, `--accept`, the picker of the bare form and `--config --revoke`) are recorded only after a person confirms them. ari writes to stderr what it is about to record, every decision in full when there are several, and then uses the first of three methods that the machine offers:
 
 - **A touch of a security key**, when git signs with an `sk-` key whose `user.signingkey` comes from the global or system git config. ari reads the user-presence flag from the signature itself, because `ssh-keygen -Y verify` also accepts a signature without a touch.
 - **Touch ID** on a Mac: a dialog that takes a finger only, never a password, and that ari starts through `/usr/bin/osascript`.
 - **One key at a terminal**: only `y` records. Without a terminal this method fails with `ApproveNeedsTerminal`.
 
-Nothing in the repository and no environment variable chooses or skips a method, and a failed one never falls back to a weaker one. A decision is refused when the task moved on, or its contract or the files that the decision holds changed, while the confirmation waited.
+Nothing in the repository and no environment variable chooses or skips a method, and a failed one never falls back to a weaker one. A decision is refused when the task moved on, or its contract or the files that the decision holds changed, while the confirmation waited; one such change refuses the whole batch.
+
+The text of an answer or a contract reason may come from an agent (`ari propose`). It is untrusted: ari reads it with a closed schema and a size limit, escapes it, keeps it to the right of ari's own labels, says on the screen that an agent wrote it, and records the text that it showed, not what the file holds afterwards. The 8-character code of a listed item has 40 bits and only picks the item; a program can prepare two texts with one code, so read the screen, not the code. While a key or Touch ID request is open, a second one fails (`PresenceBusy`), so that one touch cannot answer another request. That lock lives in the home directory of the process, so it does not stop a program that sets another `HOME`.
 
 What this keeps out is limited. A touch and Touch ID need a person at the machine, but the person sees only what ari shows, and an agent that edits files, swaps a program or runs a changed ari gets past every method. The question at a terminal is a speed bump, not authentication: a program that fakes a terminal and gets past the hook that denies the command presses `y` itself. Git's `user.name` is only a name. What CI can trust is a decision signed with a key that the agent cannot use; without signing, `ari verify` lists approvals as attested (below).
 

@@ -82,7 +82,7 @@ ari tells you when a newer release is out, and it never updates itself:
 | Work | | Change only files inside the task's `scope` |
 | Check | `ari check` | Evaluates the current stage's gates without recording an attempt |
 | Finish the stage | `ari done` | Records evidence and advances, or prints every failing gate with its output and exits 1 |
-| Ask a person | `ari task <id> --block <question>` | A person answers with `ari approve <id> --answer <text>` |
+| Ask a person | `ari task <id> --block <question>` | Then `ari propose <id> --answer <text>` files the answer you suggest; a person confirms it, or answers with `ari approve <id> --answer <text>` |
 | Remember | `ari note "<text>"` | Adds a task note; `--global` adds project knowledge |
 | Reload context | `ari context` | Prints the task's context pack within a token budget |
 
@@ -92,14 +92,29 @@ After a failed `ari done` the task keeps its attempt; when the attempt budget (3
 
 `ari approve` is the command for every decision that only a person makes: a stage approval, an answer to a blocked task (`--answer`), an accepted contract change (`--contract --reason`) and trust in the commands that `.ari/` starts (`--config`). Agents never run it, and their hooks refuse it. A done task stays done, but when one of its checks pins something that later work legitimately changed, a person can accept a change of its checks, invariants and criteria with `--contract --reason`; any other change needs a follow-up task, and `ari verify` re-runs the accepted checks.
 
-Run without an id or mode, `ari approve` is the approvals inbox: it lists every decision that waits for you across all worktrees of the repository (untrusted commands, changed contracts, blocked questions and stages that wait for an approval), each with a short code that binds what you would decide, and it writes nothing and needs no terminal.
+Run `ari approve` without an id to decide everything that waits for you, in every worktree of the repository: untrusted commands, changed contracts, blocked questions and stages that wait for an approval. At a terminal you pick the items (arrows, space, `a` for all, Enter), type the answer or the reason that nobody proposed yet, see every decision in full on one screen, and confirm once. A single item needs no picking, nothing is preselected, and Esc or Ctrl-C records nothing. Without a terminal, or with `--json`, it prints the list and records nothing:
 
-Agents write the texts of these decisions with `ari propose`: `ari propose <id> --answer <text>` for a blocked question, `ari propose <id> --contract --reason <text> [--onto <ref>]` for a changed contract, and `ari propose <id> --withdraw` to take them back. A proposal records nothing; it waits in the git directory, shared by every worktree, and the inbox shows its text with a code that changes with every change to the text. It is untrusted: `ari verify` never reads it, a proposal of a task that changed since is listed as stale, and you still decide. [The reference](docs/reference.md#ari-propose-id---answer-text----contract---reason-text---onto-ref----withdraw-json) has the details.
+```
+2 decisions wait for a person:
+  7KQ2MXHD answer add-login at stage implement in /path/to/repo
+      question: Which session format?
+      answer: Signed cookies
+      proposed by agent at 2026-12-22T10:05:00.000Z
+      record it with: ari approve --accept 7KQ2MXHD
+  3FW8R1TB stage add-profile-inheritance at stage design in /path/to/side
+      approve stage design as Ann Example
+      record it with: ari approve --accept 3FW8R1TB
+Record all 2 with: ari approve --accept 7KQ2MXHD,3FW8R1TB
+```
 
-Every mode but `--config` and `--config --yes` asks you to confirm before it records anything. It shows on stderr what it is about to record (the decision, the task's title and id, and the text of the question, answer or reason), then takes the strongest confirmation that this machine offers:
+`ari approve --accept <code>[,<code>...]` records the listed items with these codes after one confirmation, on the same screen. With a key or Touch ID it also works from Claude Code's `!` prefix, so the only thing you copy is a code. A code stands for the item as it was listed: when a text, a contract or a file changed since, the code is unknown, and then nothing is recorded for any of them. When recording fails halfway, the earlier decisions stay recorded, ari records nothing further, and the report says which decision was recorded, which failed and which was not reached.
 
-- **A security key**, when your global git config signs with an `sk-` key: touch it once.
-- **Touch ID**, on a Mac with an enrolled finger: a system dialog names the decision and the task.
+Agents write the texts of these decisions with `ari propose`: `ari propose <id> --answer <text>` for a blocked question, `ari propose <id> --contract --reason <text> [--onto <ref>]` for a changed contract, and `ari propose <id> --withdraw` to take them back. A proposal records nothing; it waits in the git directory, shared by every worktree, and the agent hands you the one short command that `ari propose` printed. The list and the screen show the proposed text and say that an agent wrote it. It is untrusted: `ari verify` never reads it, a proposal of a task that changed since is listed as stale, and you still decide. [The reference](docs/reference.md#ari-propose-id---answer-text----contract---reason-text---onto-ref----withdraw-json) has the details.
+
+Every mode but `--config` and `--config --yes` asks you to confirm before it records anything. It shows on stderr what it is about to record (each decision, the task's title and id, and the text of the question, answer or reason), then takes the strongest confirmation that this machine offers:
+
+- **A security key**, when your global git config signs with an `sk-` key: touch it once. Where [signing](#signed-decisions) is required each decision carries its own signature, so touch it once per decision; the screen says how often.
+- **Touch ID**, on a Mac with an enrolled finger: a system dialog names the decision and the task, or the number of decisions and their tasks.
 - **One key at a terminal** otherwise: press `y` to answer `Approve this stage? [y/N] `. Any other key, Enter included, records nothing and exits 0.
 
 A key and Touch ID need no terminal, so you can also approve from Claude Code with its `!` prefix. Without either, piped streams fail with `ApproveNeedsTerminal`. A cancelled dialog or a key that does not sign records nothing and fails with `ApproveNotConfirmed`; ari never falls back to a weaker method. When the task moved on while the confirmation waited, for example to its next stage, or the files that the decision holds changed (the contract, the working tree for an approval, the gates and locked files for an accepted contract), the command fails with `ApproveTaskChanged`. No flag skips the confirmation.

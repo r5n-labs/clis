@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { accepting } from "../helpers/approve-tasks";
 import { type AriResult, ari, ariJson, expectOk } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { featureContract, featureTask } from "../helpers/run";
 import { type ContractFields, contractText } from "../helpers/tasks";
 import { contractPath, finishedTask, SEED, sourceTask } from "../helpers/verify";
 
-type Proposed = { task: string; kind: string; worktree: string; code: string | null };
+type Proposed = { task: string; kind: string; worktree: string; code: string | null; command: string | null };
 type Item = { kind: string; task: string | null; code: string | null; source: string; lines: string[] };
 type Failure = { error: { _tag: string; message: string; hint: string } };
 type HistoryEvent = { at: string; type: string; by?: string | null };
@@ -95,7 +96,13 @@ describe("ari propose", () => {
     const stored = JSON.parse(readFileSync(proposalFile(id, "answer"), "utf8")) as Record<string, unknown>;
     const items = await inboxItems();
 
-    expect(proposed).toEqual({ code: expect.stringMatching(CODE), kind: "answer", task: id, worktree: repo.root });
+    expect(proposed).toEqual({
+      code: expect.stringMatching(CODE),
+      command: accepting(proposed.code),
+      kind: "answer",
+      task: id,
+      worktree: repo.root,
+    });
     expect(Object.keys(stored).sort()).toEqual([
       "answer",
       "author",
@@ -122,7 +129,7 @@ describe("ari propose", () => {
     expect(items).toEqual([expect.objectContaining({ code: proposed.code, kind: "answer", source: "proposal" })]);
   });
 
-  test("prints the code and where a person sees it, and replaces an earlier proposal of the same kind", async () => {
+  test("prints the one command for the person, and replaces an earlier proposal of the same kind", async () => {
     const id = await blockedTask();
     const first = await ariJson<Proposed>(repo, ["propose", id, "--answer", ANSWER]);
 
@@ -131,7 +138,11 @@ describe("ari propose", () => {
 
     expect(text.exitCode).toBe(0);
     expect(text.stdout).toBe(
-      `Proposed an answer for "${id}" (code ${second?.code}); a person sees it with 'ari approve'\n`,
+      [
+        `Proposed an answer for "${id}", which records nothing. Ask a person to look at it and confirm it with:`,
+        `  ${accepting(second?.code)}`,
+        "",
+      ].join("\n"),
     );
     expect(second?.code).not.toBe(first.code);
     expect(JSON.parse(readFileSync(proposalFile(id, "answer"), "utf8"))).toMatchObject({ answer: "Markdown" });
@@ -258,7 +269,13 @@ describe("what ari propose refuses before it writes", () => {
 
     expect(unchanged.message).toContain("there is no change to accept");
     expect(widened.message).toContain("may alter only its checks, invariants and criteria");
-    expect(proposed).toEqual({ code: expect.stringMatching(CODE), kind: "contract", task: id, worktree: repo.root });
+    expect(proposed).toEqual({
+      code: expect.stringMatching(CODE),
+      command: accepting(proposed.code),
+      kind: "contract",
+      task: id,
+      worktree: repo.root,
+    });
   });
 
   test("an answer longer than knowledge.maxEntryBytes and a reason longer than 4096 bytes are ProposalTooLong", async () => {

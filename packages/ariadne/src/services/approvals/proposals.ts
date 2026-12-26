@@ -1,13 +1,14 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { errorCode, writeFileAtomically } from "@r5n/cli-core";
+import { errorCode, errorMessage, writeFileAtomically } from "@r5n/cli-core";
 import { compareStrings } from "../../domain/compare";
+import type { TaskRecord } from "../../domain/types";
 import { ValidationError } from "../../domain/validate";
 import { PRIVATE_FILE_MODE, restrictDirectory } from "../private-files";
 import { withLock } from "../record-lock";
 import { commonGitPath } from "../repo";
 import { requireTaskId, STATE_DIRECTORY } from "../store";
-import { PROPOSAL_KINDS, type Proposal, type ProposalKind, parseProposal } from "./proposal-schema";
+import { isStale, PROPOSAL_KINDS, type Proposal, type ProposalKind, parseProposal } from "./proposal-schema";
 
 export type ProposalListing = { proposals: Proposal[]; warnings: string[] };
 export type TaskProposals = Partial<Record<ProposalKind, Proposal>>;
@@ -55,6 +56,21 @@ export async function withdrawProposals(root: string, task: string): Promise<Pro
       return [kind];
     }),
   );
+}
+
+export async function settleProposal(root: string, record: TaskRecord, kind: ProposalKind): Promise<string | null> {
+  const name = proposalFile(record.id, kind);
+  try {
+    const path = join(await proposalsDirectory(root), name);
+    if (!existsSync(path)) return null;
+    const lock = await commonGitPath(root, join(STATE_DIRECTORY, LOCK_FILE));
+    withLock(lock, LOCK_SUBJECT, () => {
+      if (existsSync(path) && isStale(readProposal(path, name), record)) rmSync(path, { force: true });
+    });
+    return null;
+  } catch (error) {
+    return `The decision was recorded, but its proposal ${name} could not be removed: ${errorMessage(error)}`;
+  }
 }
 
 export async function readProposals(root: string): Promise<ProposalListing> {

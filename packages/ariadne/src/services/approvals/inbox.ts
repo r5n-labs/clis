@@ -19,19 +19,23 @@ import {
 import { BASE_WORKTREE_PREFIX } from "../temporary";
 import { needsTrust, type TrustStatus, trustedByEnvironment, trustStatus } from "../trust/status";
 import type { TrustedCommand } from "../trust/subject";
-import { itemCode } from "./digest";
+import { commandFor, itemCode } from "./digest";
 import {
+  type Candidate,
   contractDrifted,
   type HeldTask,
   type InboxItem,
+  isComplete,
   isReadFailure,
-  OCCUPYING_STATUSES,
-  taskItems,
+  type TaskCandidate,
+  type TrustCandidate,
+  taskCandidates,
   VIEW_VERSION,
 } from "./items";
 import { proposalsOf, readProposals } from "./proposals";
+import { OCCUPYING_STATUSES } from "./state";
 
-export type Inbox = { items: InboxItem[]; warnings: string[] };
+export type Inbox = { candidates: Candidate[]; command: string | null; warnings: string[] };
 export type Holder = { held: HeldTask | null; warnings: string[] };
 
 type Worktree = {
@@ -53,9 +57,16 @@ const KIND_ORDER: Record<InboxItem["kind"], number> = { answer: 2, config: 0, co
 
 export async function collectInbox(root: string): Promise<Inbox> {
   const { held, warnings, worktrees } = await survey(root, []);
-  const tasks: InboxItem[] = [];
-  for (const task of held) tasks.push(...(await taskItems(task)));
-  return { items: [...configItems(worktrees), ...tasks.sort(byTaskAndKind)], warnings };
+  const tasks: TaskCandidate[] = [];
+  for (const task of held) tasks.push(...(await taskCandidates(task)));
+  const candidates = [...trustCandidates(worktrees), ...tasks.sort(byTaskAndKind)];
+  const codes = candidates.map((candidate) => recordingCodes(candidate, candidates));
+  const every = codes.filter((own) => own !== null).flat();
+  return {
+    candidates: candidates.map((candidate, index) => withCommand(candidate, codes[index] ?? null)),
+    command: every.length === 0 ? null : commandFor([...new Set(every)]),
+    warnings,
+  };
 }
 
 export async function findHolding(root: string, id: string): Promise<Holder> {
@@ -172,7 +183,23 @@ function occupying(stored: StoredTask): boolean {
   return OCCUPYING_STATUSES.has(stored.task.record.status);
 }
 
-function configItems(worktrees: readonly Worktree[]): InboxItem[] {
+function recordingCodes(candidate: Candidate, candidates: readonly Candidate[]): string[] | null {
+  const { item } = candidate;
+  if (!isComplete(item) || item.code === null) return null;
+  if (candidate.subject === "trust" || !candidate.afterContract) return [item.code];
+  const contract = candidates.find(
+    ({ item: other }) => other.kind === "contract" && other.task === item.task && other.worktree === item.worktree,
+  )?.item;
+  if (contract === undefined || !isComplete(contract) || contract.code === null) return null;
+  return [contract.code, item.code];
+}
+
+function withCommand<T extends Candidate>(candidate: T, codes: string[] | null): T {
+  const command = codes === null ? null : commandFor(codes);
+  return { ...candidate, item: { ...candidate.item, command } };
+}
+
+function trustCandidates(worktrees: readonly Worktree[]): TrustCandidate[] {
   const needs = new Map<string, ConfigNeed>();
   for (const { root, trust } of worktrees) {
     if (trust === null || !needsTrust(trust)) continue;
@@ -183,25 +210,31 @@ function configItems(worktrees: readonly Worktree[]): InboxItem[] {
   return [...needs.entries()]
     .sort(([left], [right]) => compareStrings(left, right))
     .map(([sha256, { status, worktrees: using }]) => ({
-      acceptable: true,
-      code: itemCode({ configSha256: sha256, kind: "config", v: VIEW_VERSION }),
-      kind: "config",
-      lines: [
-        status.state === "changed" ? CHANGED_LINE : UNTRUSTED_LINE,
-        ...status.commands.flatMap(commandLines),
-        `used in ${using.join(", ")}`,
-      ],
-      needs: null,
-      proposal: null,
-      reason: null,
-      source: "state",
-      stage: null,
-      task: null,
-      worktree: using[0] ?? "",
+      item: {
+        acceptable: true,
+        code: itemCode({ configSha256: sha256, kind: "config", v: VIEW_VERSION }),
+        command: null,
+        kind: "config",
+        lines: [trustLine(status), ...status.commands.flatMap(commandLines), `used in ${using.join(", ")}`],
+        needs: null,
+        proposal: null,
+        reason: null,
+        source: "state",
+        stage: null,
+        task: null,
+        worktree: using[0] ?? "",
+      },
+      status,
+      subject: "trust",
+      worktrees: using,
     }));
 }
 
-function commandLines({ command, environment, model, source }: TrustedCommand): string[] {
+export function trustLine({ state }: TrustStatus): string {
+  return state === "changed" ? CHANGED_LINE : UNTRUSTED_LINE;
+}
+
+export function commandLines({ command, environment, model, source }: TrustedCommand): string[] {
   return [
     `${source}: ${command}`,
     ...(model === undefined ? [] : [`  model: ${model}`]),
@@ -209,7 +242,7 @@ function commandLines({ command, environment, model, source }: TrustedCommand): 
   ];
 }
 
-function byTaskAndKind(left: InboxItem, right: InboxItem): number {
+function byTaskAndKind({ item: left }: Candidate, { item: right }: Candidate): number {
   return compareStrings(left.task ?? "", right.task ?? "") || KIND_ORDER[left.kind] - KIND_ORDER[right.kind];
 }
 
