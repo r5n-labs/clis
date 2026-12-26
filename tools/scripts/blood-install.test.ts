@@ -60,6 +60,7 @@ const BLOOD_COMMANDS = [
   "sh clikit/scripts/test.sh",
   "sh atlas/scripts/test.sh",
   "sh sisyphus/scripts/test.sh",
+  "sh argus/scripts/test.sh",
   "sh atlas/scripts/launcher-test.sh",
   "sh sisyphus/scripts/launcher-test.sh",
   "sh atlas/scripts/build-release.sh",
@@ -155,7 +156,7 @@ describe("tools/github/blood/install.sh", () => {
   });
 
   test("no workspace member pins a toolchain or locks packages of its own", () => {
-    expect(MEMBERS).toContain("sisyphus");
+    expect(MEMBERS).toEqual(["clikit", "atlas", "sisyphus", "argus"]);
     for (const member of MEMBERS) {
       const manifest = readFileSync(join(REPOSITORY_ROOT, member, "package.blood"), "utf8");
       expect(manifest, member).not.toMatch(PINNED_TOOLCHAIN);

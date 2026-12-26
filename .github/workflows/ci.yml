@@ -327,6 +327,9 @@ jobs:
       - name: Run the sisyphus tests
         run: sh sisyphus/scripts/test.sh
 
+      - name: Run the argus tests
+        run: sh argus/scripts/test.sh
+
       - name: Test the npm launcher
         run: sh atlas/scripts/launcher-test.sh
 
