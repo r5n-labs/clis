@@ -1,0 +1,240 @@
+=== calls
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+false
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd loaded
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+true
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+launchctl enable gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+launchctl enable gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+launchctl enable gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+["ServiceCommandFailed","Cannot load the service: launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd exited 5","Input/output error"]
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+launchctl enable gui/501/org.r5nlabs.hydra.0123abcd
+["ServiceCommandFailed","Cannot enable the service: launchctl enable gui/501/org.r5nlabs.hydra.0123abcd exited 5","Input/output error"]
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+launchctl enable gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+launchctl enable gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+launchctl enable gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd load
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd
+["ServiceCommandFailed","Cannot load the service: launchctl bootstrap gui/501 /u/org.r5nlabs.hydra.0123abcd exited 1","No output"]
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+["ServiceCommandFailed","Cannot unload the service: launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd exited 5","Input/output error"]
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd unload
+launchctl print gui/501/org.r5nlabs.hydra.0123abcd
+launchctl bootout gui/501/org.r5nlabs.hydra.0123abcd
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# launchd reload
+"ok"
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+false
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd loaded
+systemctl --user is-active --quiet org.r5nlabs.hydra.0123abcd.service
+true
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+["ServiceCommandFailed","Cannot enable the service: systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service exited 5","Input/output error"]
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd load
+systemctl --user daemon-reload
+["ServiceCommandFailed","Cannot reload systemd: systemctl --user daemon-reload exited 5","Input/output error"]
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd load
+systemctl --user daemon-reload
+systemctl --user enable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+"ok"
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+["ServiceCommandFailed","Cannot disable the service: systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service exited 5","Input/output error"]
+# systemd unload
+systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service
+["ServiceCommandFailed","Cannot disable the service: systemctl --user disable --now org.r5nlabs.hydra.0123abcd.service exited 1","No output"]
+# systemd reload
+systemctl --user daemon-reload
+"ok"
+# systemd reload
+systemctl --user daemon-reload
+"ok"
+# systemd reload
+systemctl --user daemon-reload
+"ok"
+# systemd reload
+systemctl --user daemon-reload
+"ok"
+# systemd reload
+systemctl --user daemon-reload
+"ok"
+# systemd reload
+systemctl --user daemon-reload
+"ok"
+# systemd reload
+systemctl --user daemon-reload
+["ServiceCommandFailed","Removed /u/org.r5nlabs.hydra.0123abcd, but cannot reload systemd: systemctl --user daemon-reload exited 5","Input/output error"]
+# systemd reload
+systemctl --user daemon-reload
+"ok"
+# systemd reload
+systemctl --user daemon-reload
+"ok"

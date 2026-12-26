@@ -1,0 +1,20 @@
+namespace hydra
+
+test "github: a detail loses the token in use and everything shaped like a token" {
+    let forty = "0123456789abcdefghijABCDEFGHIJ0123456789"
+    assert scrub("Bearer sekret refused", "sekret") == "Bearer [redacted] refused"
+    for prefix in ["ghp_", "gho_", "ghs_", "ghu_", "ghr_", "github_pat_"] {
+        assert scrub("a $prefix$forty, b", "") == "a [redacted], b"
+    }
+    assert scrub("sent eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOjF9.c2ln-_x!", "") == "sent [redacted]!"
+    for kept in ["ghx_$forty", "ghs_short", "xghs_$forty", "ghs_${forty}_x", "eyJ.a", "eyJabc.def", "github_pat_short", "ghż_x", "ż gh", "é"] {
+        assert scrub(kept, "") == kept
+    }
+}
+
+test "github: a detail is one line of at most 200 characters without control characters" {
+    assert scrub(" \u{1b}[31mbad\u{200b}\n\tthing\u{a0} ", "") == "[31mbad thing"
+    assert scrub("x".repeat(300), "") == "x".repeat(200)
+    assert scrub("${"x".repeat(199)}😀", "") == "x".repeat(199)
+    assert scrub("${"x".repeat(198)}😀y", "") == "${"x".repeat(198)}😀"
+}

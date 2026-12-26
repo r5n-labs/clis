@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 type Manifest = {
   bin?: Record<string, string>;
@@ -15,8 +15,8 @@ type Manifest = {
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const REFERENCE = "atlas";
-const UNITS = ["atlas", "sisyphus"];
-const BINS: Record<string, string[]> = { atlas: ["atlas"], sisyphus: ["sis", "sisyphus"] };
+const UNITS = ["atlas", "hydra", "sisyphus"];
+const BINS: Record<string, string[]> = { atlas: ["atlas"], hydra: ["hydra"], sisyphus: ["sis", "sisyphus"] };
 const PLATFORMS = [
   { cpu: ["arm64"], os: ["darwin"], platform: "darwin-arm64" },
   { cpu: ["arm64"], libc: ["glibc"], os: ["linux"], platform: "linux-arm64" },
@@ -24,7 +24,7 @@ const PLATFORMS = [
 ];
 const SCRIPTS = ["build-release.sh", "launcher-test.sh", "pack.sh"];
 const EXECUTABLE_BITS = 0o111;
-const SETTING = /^([a-z]+)=(.*)$/;
+const SETTING = /^([a-z]+)="?(.*?)"?$/;
 const PACKAGE_VERSION = /^ *version: "([^"]+)"$/m;
 
 const read = (path: string) => readFileSync(join(REPOSITORY_ROOT, path), "utf8");
@@ -43,6 +43,16 @@ function settingsOf(unit: string): Record<string, string> {
   );
 }
 
+function extrasOf(settings: Record<string, string>) {
+  return (settings.extras ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((extra) => {
+      const [source = "", place = basename(source)] = extra.split(":");
+      return { place, source };
+    });
+}
+
 function renamed(content: string, title: string, unit: string): string {
   return content.replaceAll("Atlas", title).replaceAll(REFERENCE, unit);
 }
@@ -54,8 +64,8 @@ describe.each(UNITS)("the npm packaging of %s", (unit) => {
   test("has the settings that the shared scripts read, for files that exist", () => {
     expect(Object.keys(settings).sort()).toEqual(["bin", "budget", "extras", "readme", "reports", "title"]);
     expect(settings.bin).toBe(unit);
-    for (const file of [settings.readme, ...(settings.extras ?? "").split(" ")].filter(Boolean))
-      expect(existsSync(join(REPOSITORY_ROOT, unit, file ?? "")), file).toBe(true);
+    for (const file of [settings.readme ?? "", ...extrasOf(settings).map(({ source }) => source)])
+      expect(existsSync(join(REPOSITORY_ROOT, unit, file)), file).toBe(true);
   });
 
   test("runs the shared script of the same name for its own packages", () => {
@@ -73,8 +83,7 @@ describe.each(UNITS)("the npm packaging of %s", (unit) => {
 
   test("points every command at the launcher and ships the extra files", () => {
     expect(launcher.bin).toEqual(Object.fromEntries((BINS[unit] ?? []).map((name) => [name, `bin/${unit}`])));
-    const extras = (settings.extras ?? "").split(" ").filter(Boolean);
-    expect(launcher.files).toEqual(["bin", ...extras.map((extra) => extra.split("/").at(-1) ?? "")]);
+    expect(launcher.files).toEqual(["bin", ...extrasOf(settings).map(({ place }) => place)]);
   });
 
   test("pins each platform package to the version of its package.blood", () => {

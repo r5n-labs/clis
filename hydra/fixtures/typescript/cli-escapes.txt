@@ -1,0 +1,70 @@
+=== cli-escapes
+$ hydra statu[31ms
+exit 2
+err:
+Unknown command: status
+Run "hydra --help" for usage.
+$ hydra statu[31ms --json
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: status",
+    "hint": "Run \"hydra --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: status
+Run "hydra --help" for usage.
+$ hydra status --ab
+exit 2
+err:
+Unknown option: --a\u0007b
+Run "hydra status --help" for usage.
+$ hydra status two
+lines
+exit 2
+err:
+Unexpected argument: two
+lines
+Run "hydra status --help" for usage.
+$ hydra profile p31mq‮
+exit 1
+err:
+Profile "p\u009b31mq‮" not found
+Known profiles: main
+$ hydra profile p31mq‮ --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Profile \"pq‮\" not found",
+    "hint": "Known profiles: main",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Profile "p\u009b31mq‮" not found
+Known profiles: main
+$ hydra alerts command --argv ["/bin/x\u0001"]
+exit 1
+err:
+--argv must be a JSON array: a list of 1 to 32 arguments without control characters, the first an absolute path to the program
+Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'
+$ hydra alerts command --argv ["/nonexistent"]
+exit 1
+err:
+/nonexistent is not an executable file
+Hydra runs the command directly, without a shell
+$ hydra alerts command --argv ["relative"]
+exit 1
+err:
+--argv must be a JSON array: a list of 1 to 32 arguments without control characters, the first an absolute path to the program
+Use --argv '["/usr/local/bin/notify", "--from", "hydra"]'

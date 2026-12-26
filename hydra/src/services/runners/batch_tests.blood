@@ -1,0 +1,47 @@
+namespace hydra
+
+test "runner: runners stopped at once each have 30 seconds of their own, and a slow one holds up no other" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("hydra-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let ids = ["r-1", "r-2", "r-3", "r-4", "r-5"]
+        let batch: Vec<BatchRunner> = []
+        for id in ids {
+            let directory = std.path.join(t.path(), id)
+            plant_runner(directory)?
+            if id != "r-3" && id != "r-5" { put(std.path.join(directory, "run.sh"), STUBBORN_STAND_IN)? }
+            batch.push(BatchRunner { id: id.clone(), directory })
+        }
+        provide { Child.Fixed(fleet_vars(t.path())?), Groups.Live } {
+            let pids: Vec<u64> = []
+            for r in batch {
+                if r.id == "r-5" { continue }
+                assert start_runner(r.id, r.directory) { true }? == .Started
+                let _ = launches(r.directory)
+                pids.push(read_pid(r.directory) ?? 0)
+            }
+            let (outcomes, waited) = provide { std.sys.Clock.Test } {
+                let vars = child_vars()
+                let done = std.tasks.for_n_bounded(batch.len(), 8) { i => stop_beside(batch[i], vars) }
+                (done, std.sys.Clock.Test.reading())
+            }
+            let alive: Vec<bool> = []
+            for pid in pids {
+                alive.push(is_listed(pid)?)
+                end_group(pid, t.path())?
+            }
+            let said: Vec<str> = []
+            for o in outcomes {
+                said.push(match o {
+                    .Ok(.Stopped) => "stopped",
+                    .Ok(.NotRunning) => "not running",
+                    .Ok(.StalePid) => "stale",
+                    .Err(f) => f.message.clone(),
+                })
+            }
+            assert said == ["Runner r-1 is still shutting down", "Runner r-2 is still shutting down", "stopped", "Runner r-4 is still shutting down", "not running"]
+            assert alive == [true, true, false, true]
+            assert waited >= 30_000_000_000 && waited < 45_000_000_000
+        }
+    }
+}

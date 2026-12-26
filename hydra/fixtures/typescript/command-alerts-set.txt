@@ -1,0 +1,120 @@
+=== command-alerts-set
+$ hydra alerts
+exit 0
+out:
+No alert sink is configured.
+Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>
+ | 
+$ hydra alerts --json
+exit 0
+out:
+{
+  "queued": [],
+  "sinks": [],
+  "stopped": []
+}
+
+ | 
+$ hydra alerts --test
+exit 1
+err:
+No alert sink is configured
+Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>
+ | 
+$ hydra alerts discord --webhook-file <root>/webhook
+exit 1
+err:
+The Discord webhook file <root>/webhook has mode 0644, not 0600
+Keep it as a regular file owned by the user running Hydra, with mode 0600
+ | 
+$ hydra alerts discord --webhook-file <root>/gone
+exit 1
+err:
+The Discord webhook file <root>/gone cannot be opened (ENOENT)
+Keep it as a regular file owned by the user running Hydra, with mode 0600
+ | 
+$ hydra alerts discord --webhook-file webhook
+exit 1
+err:
+alerts.discord.webhookFile must be an absolute path
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+ | 
+$ hydra alerts discord --webhook-file <root>/webhook --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "The Discord webhook file <root>/webhook does not hold a https://discord.com/api/webhooks/<id>/<token> URL",
+    "hint": "Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+The Discord webhook file <root>/webhook does not hold a https://discord.com/api/webhooks/<id>/<token> URL
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+ | 
+$ hydra alerts discord --webhook-file <root>/webhook
+exit 0
+out:
+Alerts go to the Discord webhook from <root>/webhook
+Run hydra alerts --test --sink discord to send a test message
+ | 
+$ hydra alerts command --argv ["<root>/plain"]
+exit 1
+err:
+<root>/plain is not an executable file
+Hydra runs the command directly, without a shell
+ | 
+$ hydra alerts command --argv ["<root>/sink", "--from", "hydra"] --json
+exit 0
+out:
+{
+  "description": "command <root>/sink with 2 arguments",
+  "sink": "command"
+}
+
+ | 
+# .hydra/config.json
+{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"<os>","provider":"github","url":"https://github.com/example/repo"}},"runners":[],"alerts":{"discord":{"webhookFile":"<root>/webhook"},"command":{"argv":["<root>/sink","--from","hydra"]}}}
+$ hydra alerts discord --bot-token-file <root>/bot
+exit 1
+err:
+alerts.discord.channelId is missing; expected a Discord channel id, as a string of digits
+Use --webhook-file <path>, or --bot-token-file <path> with --channel-id <id>
+ | 
+$ hydra alerts discord --bot-token-file <root>/bot --channel-id 12345678901234567
+exit 0
+out:
+Alerts go to the Discord channel 12345678901234567 as the bot in <root>/bot
+Run hydra alerts --test --sink discord to send a test message
+ | 
+# .hydra/config.json
+{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"<os>","provider":"github","url":"https://github.com/example/repo"}},"runners":[],"alerts":{"discord":{"botTokenFile":"<root>/bot","channelId":"12345678901234567"},"command":{"argv":["<root>/sink","--from","hydra"]}}}
+$ hydra alerts
+exit 0
+out:
+discord: Discord channel 12345678901234567 as the bot in <root>/bot
+command: command <root>/sink with 2 arguments
+ | 
+$ hydra alerts --json
+exit 0
+out:
+{
+  "queued": [],
+  "sinks": [
+    {
+      "description": "Discord channel 12345678901234567 as the bot in <root>/bot",
+      "name": "discord"
+    },
+    {
+      "description": "command <root>/sink with 2 arguments",
+      "name": "command"
+    }
+  ],
+  "stopped": []
+}
+
+ | 

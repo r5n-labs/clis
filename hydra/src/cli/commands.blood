@@ -1,0 +1,242 @@
+namespace hydra
+
+pub const DEFAULT_CONCURRENCY: u64 = 8
+pub const DEFAULT_WAIT_SECONDS: u64 = 120
+pub const DEFAULT_TAIL_LINES: u64 = 100
+pub const DEFAULT_BATCH: u64 = 1
+priv const DEFAULT_CHECK_MINUTES: u64 = 5
+priv const DEFAULT_INTERVAL_SECONDS: u64 = 15
+priv const DEFAULT_OFFLINE_MINUTES: u64 = 10
+priv const DEFAULT_RECONCILE_MINUTES: u64 = 60
+
+/// The title of help and of the menu.
+pub const TITLE: str = "HYDRA"
+priv const DESCRIPTION: str = "Run a fleet of self-hosted CI runners on this machine. --home <absolute path> (or HYDRA_HOME) selects the state directory, ~/.hydra by default."
+
+priv fn help_option() -> OptionSpec {
+    OptionSpec { name: "help", short: "h", description: "Show help" }
+}
+
+priv fn json_option() -> OptionSpec {
+    OptionSpec { name: "json", short: "j", description: "Write one JSON document to stdout" }
+}
+
+/// The options that stand before a command.
+priv fn global_options() -> Vec<OptionSpec> {
+    [
+        help_option(),
+        OptionSpec { name: "interactive", short: "i", description: "Open interactive mode" },
+        OptionSpec { name: "version", short: "v", description: "Show version" },
+        json_option(),
+    ]
+}
+
+/// The global options that every command takes.
+priv fn shared_options() -> Vec<OptionSpec> {
+    [help_option(), json_option()]
+}
+
+priv fn concurrency_option() -> OptionSpec {
+    OptionSpec { name: "concurrency", kind: .Number, default: .Some(DEFAULT_CONCURRENCY), description: "Runners to handle at the same time" }
+}
+
+priv fn consent_options() -> Vec<OptionSpec> {
+    [
+        OptionSpec { name: "dryRun", short: "n", description: "List what would change, change nothing" },
+        OptionSpec { name: "yes", short: "y", description: "Go ahead without a confirmation prompt" },
+    ]
+}
+
+/// The profile and the runners a command works on.
+priv fn runner_positionals() -> Vec<PositionalSpec> {
+    [
+        PositionalSpec { name: "profile", description: "Profile to use" },
+        PositionalSpec { name: "ids", variadic: true, description: "Runner IDs (all by default)" },
+    ]
+}
+
+/// What Hydra tells `clikit` about itself.
+priv fn hydra_info() -> clikit.Info {
+    clikit.Info {
+        name: NAME,
+        version: VERSION,
+        description: DESCRIPTION,
+        exit_codes: [("0", "success"), ("1", "failure"), ("2", "usage error")],
+        retired: [
+            clikit.Retired { path: "create", replacement: "hydra start --create" },
+            clikit.Retired { path: "reconcile", replacement: "hydra cleanup --registrations" },
+            clikit.Retired { path: "service status", replacement: "hydra service" },
+            clikit.Retired { path: "service print", replacement: "hydra service install --dry-run" },
+            clikit.Retired { path: "profile list", replacement: "hydra profile" },
+            clikit.Retired { path: "profile default", replacement: "hydra profile <name> --default" },
+            clikit.Retired { path: "profile remove", replacement: "hydra profile <name> --remove" },
+            clikit.Retired { path: "alerts set", replacement: "hydra alerts <discord|command>" },
+            clikit.Retired { path: "alerts test", replacement: "hydra alerts --test" },
+        ],
+    }
+}
+
+/// Every command in the order of help, each group followed by its own.
+priv fn hydra_commands() -> Vec<CommandSpec> {
+    [
+        CommandSpec {
+            path: "init",
+            description: "Set up a runner profile",
+            prompts: true,
+            options: [
+                OptionSpec { name: "force", short: "f", description: "Overwrite an existing profile" },
+                OptionSpec { name: "labels", short: "l", kind: .Text, description: "Set comma-separated runner labels" },
+                OptionSpec { name: "name", short: "n", kind: .Text, shown_default: DEFAULT_NAME_PREFIX, description: "Set the runner name prefix" },
+                OptionSpec { name: "profile", short: "p", kind: .Text, shown_default: INIT_PROFILE, description: "Set the profile name" },
+                OptionSpec { name: "runners", short: "c", kind: .Number, shown_default: "1", description: "Set the runner count" },
+            ],
+            positionals: [PositionalSpec { name: "url", description: "GitHub repository or organisation URL" }],
+            examples: ["hydra init https://github.com/owner/repo -c 2", "hydra init https://github.com/org --profile org"],
+        },
+        CommandSpec {
+            path: "start",
+            description: "Start runners in the background; --create registers the profile's runners first. Exits 1 when any runner could not start",
+            options: [
+                concurrency_option(),
+                OptionSpec { name: "count", kind: .Number, shown_default: "numberOfMachines", description: "With --create, register up to this many runners" },
+                OptionSpec { name: "create", description: "Download and register runners up to the profile's count, then start them all" },
+                OptionSpec { name: "timeout", kind: .Number, default: .Some(DEFAULT_WAIT_SECONDS), description: "Seconds --wait allows for every runner to show online on GitHub" },
+                OptionSpec { name: "wait", short: "w", description: "Wait until GitHub shows every runner online" },
+            ],
+            positionals: runner_positionals(),
+            examples: ["hydra start", "hydra start --create", "hydra start main --create --count 32 --concurrency 8", "hydra start main runner-1", "hydra start --wait --timeout 180"],
+        },
+        CommandSpec {
+            path: "stop",
+            description: "Stop runners at once, without waiting for a running job, and wait for their processes to exit",
+            options: [concurrency_option()],
+            positionals: runner_positionals(),
+            examples: ["hydra stop", "hydra stop default runner-1"],
+        },
+        CommandSpec {
+            path: "status",
+            description: "Show status across profiles",
+            options: [OptionSpec { name: "github", short: "g", description: "Compare with the runners registered on GitHub" }],
+            examples: ["hydra status", "hydra status --github --json"],
+        },
+        CommandSpec {
+            path: "logs",
+            description: "Show recent runner logs",
+            options: [
+                OptionSpec { name: "lines", short: "n", kind: .Number, default: .Some(DEFAULT_TAIL_LINES), description: "Number of lines to show" },
+                OptionSpec { name: "list", short: "l", description: "List log files instead of showing one" },
+                OptionSpec { name: "runner", short: "r", description: "Show the runner log instead of a job log" },
+            ],
+            positionals: [PositionalSpec { name: "id", description: "Runner ID" }],
+            examples: ["hydra logs runner-1", "hydra logs runner-1 --list", "hydra logs runner-1 --runner -n 50"],
+        },
+        CommandSpec {
+            path: "update",
+            description: "Update runner binaries and job hooks; restarts idle running runners, skips busy ones",
+            tier: .Advanced,
+            options: [
+                OptionSpec { name: "batch", kind: .Number, default: .Some(DEFAULT_BATCH), description: "Idle running runners to restart at the same time; the rest keep taking jobs" },
+                OptionSpec { name: "timeout", kind: .Number, default: .Some(DEFAULT_WAIT_SECONDS), description: "Seconds --wait allows for a restarted batch to show online on GitHub" },
+                OptionSpec { name: "wait", short: "w", description: "After each batch wait until GitHub shows it online; stop the rollout if it does not" },
+            ],
+            examples: ["hydra update", "hydra update --batch 4 --wait", "hydra update --json"],
+        },
+        CommandSpec {
+            path: "remove",
+            description: "Stop, deregister and delete runners; removing every runner of a profile needs --yes or a prompt",
+            tier: .Advanced,
+            options: consent_options(),
+            positionals: runner_positionals(),
+            examples: ["hydra remove default runner-2", "hydra remove default --dry-run", "hydra remove default --yes"],
+        },
+        CommandSpec {
+            path: "cleanup",
+            description: "Remove logs, workspaces and old runner versions; --registrations deletes stale GitHub registrations",
+            tier: .Advanced,
+            options: [
+                OptionSpec { name: "days", short: "d", kind: .Number, default: .Some(0), shown_default: "config or 7 days", description: "Override log retention" },
+                OptionSpec { name: "dryRun", short: "n", description: "Preview cleanup without deleting" },
+                OptionSpec { name: "logs", short: "l", description: "Remove old diagnostic logs" },
+                OptionSpec { name: "registrations", short: "r", description: "Delete GitHub registrations of runners this home records but no longer has" },
+                OptionSpec { name: "shared", short: "s", description: "Remove unused runner versions" },
+                OptionSpec { name: "work", short: "w", description: "Clear stopped runners' workspaces" },
+                OptionSpec { name: "yes", short: "y", description: "Clear workspaces and delete registrations without a confirmation prompt" },
+            ],
+            examples: ["hydra cleanup --dry-run", "hydra cleanup --work --yes", "hydra cleanup --registrations --dry-run", "hydra cleanup --registrations --yes --json"],
+        },
+        CommandSpec {
+            path: "profile",
+            description: "List the profiles, show one, make one the default or remove one",
+            tier: .Advanced,
+            options: [
+                OptionSpec { name: "default", description: "Make the named profile the default" },
+                OptionSpec { name: "remove", description: "Delete the named profile and its runners" },
+                OptionSpec { name: "yes", short: "y", description: "With --remove, go ahead without a prompt" },
+            ],
+            positionals: [PositionalSpec { name: "name", description: "Profile to show, make the default or remove" }],
+            examples: ["hydra profile", "hydra profile org --json", "hydra profile org --default", "hydra profile org --remove"],
+        },
+        CommandSpec {
+            path: "service",
+            description: "Show whether the supervisor service is installed and runs, and which wanted runners are down",
+            tier: .Advanced,
+            examples: ["hydra service", "hydra service --json", "hydra service install --dry-run"],
+        },
+        CommandSpec {
+            path: "service install",
+            description: "Install the supervisor as a service of your own account, so runners come back after a reboot",
+            tier: .Advanced,
+            options: joined(consent_options(), [
+                OptionSpec { name: "daemon", description: "With --dry-run, print a macOS LaunchDaemon that starts at boot, for you to install as root" },
+            ]),
+            examples: ["hydra service install --dry-run", "hydra service install --yes", "hydra service install --dry-run --daemon > org.r5nlabs.hydra.plist"],
+        },
+        CommandSpec {
+            path: "service uninstall",
+            description: "Remove the supervisor service; runners that are running keep running",
+            tier: .Advanced,
+            options: consent_options(),
+            examples: ["hydra service uninstall --yes"],
+        },
+        CommandSpec {
+            path: "alerts",
+            description: "Show where Hydra sends alerts, set a sink, or send a test alert",
+            tier: .Advanced,
+            options: [
+                OptionSpec { name: "argv", kind: .Text, description: "The command sink's program and arguments, as a JSON array" },
+                OptionSpec { name: "botTokenFile", kind: .Text, description: "Absolute path of a 0600 file holding a Discord bot token" },
+                OptionSpec { name: "channelId", kind: .Text, description: "The Discord channel the bot posts to" },
+                OptionSpec { name: "sink", kind: .Text, description: "With --test, test only this sink: discord or command" },
+                OptionSpec { name: "test", description: "Send a test alert to each sink and print what it answered" },
+                OptionSpec { name: "webhookFile", kind: .Text, description: "Absolute path of a 0600 file holding a Discord webhook URL" },
+            ],
+            positionals: [PositionalSpec { name: "sink", description: "Sink to set: discord or command" }],
+            examples: [
+                "hydra alerts",
+                "hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook",
+                r#"hydra alerts command --argv '["/usr/local/bin/notify", "--from", "hydra"]'"#,
+                "hydra alerts --test --sink discord",
+            ],
+        },
+        CommandSpec {
+            path: "doctor",
+            description: "Check the home, credentials and alert sinks, and each runner's DNS and job hooks; exits 1 when a check fails",
+            tier: .Advanced,
+            examples: ["hydra doctor", "hydra doctor --json"],
+        },
+        CommandSpec {
+            path: "supervise",
+            description: "Keep the runners that should be running alive, and watch them on GitHub, until stopped",
+            tier: .Internal,
+            json: false,
+            options: [
+                OptionSpec { name: "checkInterval", kind: .Number, default: .Some(DEFAULT_CHECK_MINUTES), description: "Minutes between checks of what GitHub shows for each runner; 0 turns them off" },
+                OptionSpec { name: "interval", kind: .Number, default: .Some(DEFAULT_INTERVAL_SECONDS), description: "Seconds between looks at the runner processes" },
+                OptionSpec { name: "offlineAfter", kind: .Number, default: .Some(DEFAULT_OFFLINE_MINUTES), description: "Minutes a running runner may show offline on GitHub before it is restarted" },
+                OptionSpec { name: "once", description: "Look once, act, and exit" },
+                OptionSpec { name: "reconcileInterval", kind: .Number, default: .Some(DEFAULT_RECONCILE_MINUTES), description: "Minutes between deletions of stale registrations; 0 turns them off" },
+            ],
+            examples: ["hydra supervise", "hydra supervise --interval 30 --reconcile-interval 0", "hydra supervise --once"],
+        },
+    ]
+}

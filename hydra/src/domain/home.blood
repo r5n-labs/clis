@@ -1,0 +1,152 @@
+namespace hydra
+
+/// The name of a Hydra home directory, and of the one under the user's home by default.
+pub const HOME_DIR_NAME: str = ".hydra"
+pub const HOME_ENV: str = "HYDRA_HOME"
+pub const HOME_FLAG: str = "--home"
+
+priv const CONFIG_FILE: str = "config.json"
+priv const RUNNERS_SUBDIR: str = "runners"
+priv const SHARED_SUBDIR: str = "shared"
+priv const SUPERVISOR_SUBDIR: str = "supervisor"
+priv const ALERTS_SUBDIR: str = "alerts"
+priv const END_OF_OPTIONS: str = "--"
+priv const HOME_HINT: str = "Pass --home <absolute path> or set HYDRA_HOME"
+
+/// Where the home in use came from.
+@derive(std.Eq, Copy)
+pub enum HomeSource {
+    Default,
+    Environment,
+    Flag,
+}
+
+/// The home in use and the command-line words left once `--home` is taken out.
+pub struct HomeResolution {
+    pub args: Vec<str>
+    pub home: str
+    pub source: HomeSource
+}
+
+/// The files and directories of one home.
+pub struct StatePaths {
+    pub home: str
+    pub config: str
+    pub runners: str
+    pub shared: str
+    pub supervisor: str
+    pub alerts: str
+}
+
+/// The home under the user's home directory `user_home`.
+priv fn default_home(user_home: str) -> str {
+    std.path.join(user_home, HOME_DIR_NAME)
+}
+
+/// The home `args` and the environment select: `--home <path>` or `--home=<path>` before `--`,
+/// then `env_home` (`HYDRA_HOME`) when it is not empty, then the default home under `user_home`.
+priv fn resolve_home(args: [str], env_home: Option<str>, user_home: str) -> HomeResolution fails { clikit.Fault } {
+    let rest: Vec<str> = []
+    let flag: Option<str> = .None
+    loop (i: u64 = 0) {
+        if i >= args.len() { break }
+        let token = args[i].clone()
+        if token == END_OF_OPTIONS {
+            for j in i..args.len() {
+                rest.push(args[j].clone())
+            }
+            break
+        }
+        let inline = token.starts_with("$HOME_FLAG=")
+        if token != HOME_FLAG && !inline {
+            rest.push(token)
+            continue(i + 1)
+        }
+        if flag.is_some() { fail clikit.usage_error("$HOME_FLAG can only be provided once", "") }
+        let value: str = if inline { token[HOME_FLAG.len() + 1..token.len()].clone() } else if i + 1 < args.len() { args[i + 1].clone() } else { "" }
+        if value.is_empty() || (!inline && value.starts_with("-")) {
+            fail clikit.usage_error("$HOME_FLAG needs a directory", "Use $HOME_FLAG <absolute path>")
+        }
+        flag = .Some(value)
+        continue(if inline { i + 1 } else { i + 2 })
+    }
+    if flag is .Some(value) {
+        return HomeResolution { args: rest, home: absolute_home(value, HOME_FLAG)?, source: .Flag }
+    }
+    let from_env: str = env_home ?? ""
+    if !from_env.is_empty() {
+        return HomeResolution { args: rest, home: absolute_home(from_env, HOME_ENV)?, source: .Environment }
+    }
+    HomeResolution { args: rest, home: default_home(user_home), source: .Default }
+}
+
+/// `value` normalised, or the usage failure for a relative path named by `source`.
+priv fn absolute_home(value: str, source: str) -> str fails { clikit.Fault } {
+    if !value.starts_with("/") { fail clikit.usage_error("$source must be an absolute path: $value", HOME_HINT) }
+    absolute_path(value)
+}
+
+/// The absolute `path` with `.` and `..` folded and no trailing `/`, as Node's `path.resolve`
+/// writes it; `..` at the root stays at the root.
+priv fn absolute_path(path: str) -> str {
+    let parts: Vec<str> = []
+    for part in path.split("/") {
+        if part.is_empty() || part == "." { continue }
+        if part == ".." {
+            if !parts.is_empty() { let _ = parts.pop() ?? "" }
+            continue
+        }
+        parts.push(part.clone())
+    }
+    if parts.is_empty() { return "/" }
+    let out = ""
+    for part in parts {
+        out.push("/")
+        out.push(part)
+    }
+    out
+}
+
+/// The directory that holds `path`, or `/` for the root.
+priv fn parent_of(path: str) -> str {
+    let normal = absolute_path(path)
+    if normal == "/" { return "/" }
+    let at: u64 = last_slash(normal)
+    if at == 0 { "/" } else { normal[0..at].clone() }
+}
+
+/// The last name of `path`, or `""` for the root.
+priv fn base_name(path: str) -> str {
+    let normal = absolute_path(path)
+    if normal == "/" { return "" }
+    normal[last_slash(normal) + 1..normal.len()].clone()
+}
+
+/// The index of the last `/` in `s`, which must hold one.
+priv fn last_slash(s: str) -> u64 {
+    let at: u64 = 0
+    for i in 0..s.len() {
+        if s.byte(i) == '/' { at = i }
+    }
+    at
+}
+
+/// The paths of the home `home`.
+priv fn state_paths(home: str) -> StatePaths {
+    StatePaths {
+        home: home.clone(),
+        config: std.path.join(home, CONFIG_FILE),
+        runners: std.path.join(home, RUNNERS_SUBDIR),
+        shared: std.path.join(home, SHARED_SUBDIR),
+        supervisor: std.path.join(home, SUPERVISOR_SUBDIR),
+        alerts: std.path.join(home, ALERTS_SUBDIR),
+    }
+}
+
+/// The directory `path` of the config of `home` names: an absolute path as it is, a relative one
+/// against the directory that holds `home` when `home` is named `.hydra`, else against `home`.
+priv fn resolve_state_path(home: str, path: str) -> str {
+    if path.starts_with("/") { return path.clone() }
+    let base: str = if base_name(home) == HOME_DIR_NAME { parent_of(home) } else { home.clone() }
+    absolute_path("$base/$path")
+}

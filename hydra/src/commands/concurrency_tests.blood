@@ -1,0 +1,75 @@
+namespace hydra
+
+/// Waits until three of its kind are there at once and notes when that takes too long. The first
+/// runners are the last to be done.
+priv const MEETS_TWO: str = r#"
+met() { set -- "$HOME"/met/*; [ $# -ge 3 ]; }
+: > "$HOME/met/$4"
+n=0
+while ! met && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
+met || echo 'alone' >> "$HOME/config.calls"
+case $4 in r-1) sleep 0.6 ;; r-2) sleep 0.3 ;; esac
+"#
+
+/// Notes when more than two of its kind are there at once.
+priv const COUNTS_OTHERS: str = r#"
+crowded() { set -- "$HOME"/now/*; [ $# -gt 2 ]; }
+: > "$HOME/now/$4"
+sleep 0.2
+if crowded; then echo 'crowded' >> "$HOME/config.calls"; fi
+sleep 0.1
+rm "$HOME/now/$4"
+"#
+
+/// A runner that ends only when two others are asked to end as well.
+priv const ENDS_TOGETHER: str = r#"#!/bin/sh
+met() { set -- '<root>'/met/*; [ $# -ge 3 ]; }
+leave() {
+  : > "<root>/met/$$"
+  n=0
+  while ! met && [ $n -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
+  met || echo 'alone' >> '<root>/config.calls'
+  exit 0
+}
+trap leave TERM
+n=0
+while [ -f run.sh ] && [ $n -lt 600 ]; do sleep 0.1; n=$((n + 1)); done
+"#
+
+/// Asserts that a course whose runners are handled at the same time does and says what the
+/// TypeScript commands did and said, in whatever order the runners were done.
+priv fn assert_side_by_side(name: str, steps: [SiteStep]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    assert_course(ShellCourse { name: "command-$name", steps: steps.to_vec(), watch: true, unordered: true })?
+}
+
+test "command: runners are created side by side within --concurrency and told in their own order" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_side_by_side("creates-at-once", [
+            do_with("put", "met/.keep", ""),
+            do_with("put", "config.before", MEETS_TWO),
+            hydra_line("start --create --count 3 --concurrency 3 --json"),
+            do_with("put", "now/.keep", ""),
+            do_with("put", "config.before", COUNTS_OTHERS),
+            hydra_line("start --create --count 9 --concurrency 2"),
+            hydra_line("stop"),
+        ])?
+    }
+}
+
+test "command: runners are stopped and updated side by side" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let steps: Vec<SiteStep> = [do_with("put", "met/.keep", ""), hydra_line("start --create --count 3 --concurrency 1"), hydra_line("stop --json")]
+        for id in ["r-1", "r-2", "r-3"] {
+            steps.push(do_with("tool", "runners/$id/run.sh", ENDS_TOGETHER))
+        }
+        steps.append_cloned([hydra_line("start --json"), hydra_line("stop --concurrency 3 --json"), step("take", "met"), do_with("put", "met/.keep", "")])
+        steps.append_cloned([hydra_line("start"), released("2.3.5"), hydra_line("update --batch 3")])
+        assert_side_by_side("stops-at-once", steps)?
+    }
+}
+
+test "command: more than 64 at once are taken as 64" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_side_by_side("many-at-once", [hydra_line("start --create --count 2 --concurrency 500"), hydra_line("stop --concurrency 1000000")])?
+    }
+}

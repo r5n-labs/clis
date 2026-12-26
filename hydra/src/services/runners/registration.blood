@@ -1,0 +1,186 @@
+namespace hydra
+
+pub const REGISTRATION_FAILED_TAG: str = "RunnerRegistrationFailed"
+pub const DEREGISTRATION_FAILED_TAG: str = "RunnerDeregistrationFailed"
+pub const STILL_REGISTERED_TAG: str = "RunnerStillRegistered"
+
+/// The variable config.sh reads its token from. A command line is visible to every user of the host.
+priv const RUNNER_TOKEN_ENV: str = "ACTIONS_RUNNER_INPUT_TOKEN"
+
+/// What config.sh needs a token for.
+@derive(std.Eq, Copy)
+priv enum RunnerTokenUse {
+    Registration,
+    Removal,
+}
+
+/// Creates the runner `id` of the provider's profile, registers it with GitHub and records it in
+/// `home`. The runner's directory is claimed first, so a runner is registered once however many
+/// commands create it. A failure before the registration leaves nothing behind; a runner that is
+/// registered is recorded even when its job hooks could not be written.
+priv fn provision_runner(home: str, mut provider: Provider, mut github: GitHub, id: str) -> RunnerRecord needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    let created_at = iso_time(std.sys.Clock.wall())
+    let hooks = resolve_job_hooks(provider.profile.job_hooks)?
+    require_app_programs(github)?
+    let download = ensure_downloaded(mut provider, mut github)?
+    let directory = runner_directory(provider.profile, id)?
+    claim_runner_directory(directory)?
+    let created = try create_in(directory, provider.profile, download, mut github, id, hooks)
+    if created is .Err(e) && !is_registered(directory) {
+        let removed = try remove_whole(directory)
+        if removed is .Err(left) { fail with_cause(file_fault("remove the partial runner directory $directory", left), e) }
+        fail e.clone()
+    }
+    let record = new_runner_record(provider.profile, id, directory, created_at)
+    record_runner(home, record)?
+    created?
+    record
+}
+
+/// `fault` with `cause` as what led to it.
+priv fn with_cause(fault: clikit.Fault, cause: clikit.Fault) -> clikit.Fault {
+    let out = fault.clone()
+    out.causes.push(cause.message.clone())
+    out
+}
+
+priv fn create_in(directory: str, profile: Profile, download: Download, mut github: GitHub, id: str, hooks: JobHooks) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    place_runner_files(download.path, directory)?
+    register_runner(directory, profile, mut github, id)?
+    let _ = write_job_hooks(directory, hooks)?
+}
+
+/// Runs `config.sh` in `directory`, which registers the runner with GitHub and writes `.runner`.
+priv fn register_runner(directory: str, profile: Profile, mut github: GitHub, id: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    let token = runner_token(mut github, parse_github_url(profile.url)?, .Registration)?
+    let args: Vec<str> = ["--url", profile.url.clone(), "--name", id.clone(), "--unattended", "--disableupdate"]
+    if profile.labels is .Some(labels) && !labels.is_empty() {
+        args.push("--labels")
+        args.push(labels.clone())
+    }
+    let group: str = profile.runner_group.clone() ?? ""
+    if !group.is_empty() {
+        args.push("--runnergroup")
+        args.push(group.clone())
+    }
+    let ran = run_config_script(directory, args, token)
+    if ran.code == 0 { return }
+    let place = if group.is_empty() { "" } else { " in runner group $group" }
+    let removed = "The partial runner directory was removed"
+    let hint: str = match output_tail(ran, token) {
+        .Some(tail) => "$tail\n$removed",
+        .None => removed,
+    }
+    fail clikit.fault(REGISTRATION_FAILED_TAG, "Failed to register runner $id with ${profile.url}$place", hint)
+}
+
+priv fn run_config_script(directory: str, args: [str], token: str) -> Ran needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } {
+    let words: Vec<str> = ["./config.sh"]
+    for a in args {
+        words.push(a.clone())
+    }
+    run_step(child_command("bash", words, directory, .Some(with_var(child_vars(), RUNNER_TOKEN_ENV, token))))
+}
+
+/// A token that lets config.sh register or remove a runner of `target`. The request may be repeated:
+/// a token that is lost on the way expires unused.
+priv fn runner_token(mut github: GitHub, target: GitHubTarget, purpose: RunnerTokenUse) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    let removal = purpose == .Removal
+    let request = GitHubRequest {
+        operation: "Mint a runner ${if removal { "removal" } else { "registration" }} token for ${describe_target(target)}",
+        path: "${runners_path(target)}/${if removal { "remove-token" } else { "registration-token" }}",
+        method: "POST",
+        idempotent: .Some(true),
+    }
+    let hint = runner_permission_hint(github, target)
+    github_request(mut github, request, .Connection, |doc| read_runner_token(doc)) catch {
+        GitHubApiError { message, .. } => fail clikit.fault(EXIT_TAG, message, hint),
+        _ => ?,
+    }
+}
+
+priv fn read_runner_token(doc: Option<std.json.Value>) -> Option<str> {
+    let .Some(answer) = doc else { return .None }
+    let .Some(.Str(token)) = member(answer, "token") else { return .None }
+    if js_trim(token).is_empty() { .None } else { .Some(token.clone()) }
+}
+
+/// The record of the new runner `id` in `directory`, with the id GitHub gave it when `.runner` has it.
+priv fn new_runner_record(profile: Profile, id: str, directory: str, created_at: str) -> RunnerRecord needs { std.sys.Fs } {
+    let raw = from_members([
+        ("createdAt", jstr(created_at)),
+        ("directory", jstr(directory)),
+        ("id", jstr(id)),
+        ("name", jstr(id)),
+        ("profile", jstr(profile.key)),
+        ("provider", jstr("github")),
+        ("url", jstr(profile.url)),
+    ])
+    RunnerRecord {
+        id: id.clone(),
+        profile: profile.key.clone(),
+        directory: directory.clone(),
+        name: .Some(id.clone()),
+        url: .Some(profile.url.clone()),
+        created_at: .Some(created_at.clone()),
+        agent_id: read_registration(directory).agent_id,
+        desired: .None,
+        raw,
+    }
+}
+
+/// Stops the recorded runner `record`, removes its registration from GitHub, deletes its directory
+/// and drops the record from `home`. The steps are in the order that lets a failed removal be
+/// repeated: until the registration is gone the files and the record stay.
+priv fn remove_runner(home: str, profile: Profile, mut github: GitHub, record: RunnerRecord) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    assert_recorded_directory(profile, record)?
+    require_app_programs(github)?
+    set_desired_state(home, profile.key, [record.id.clone()], .Stopped)?
+    deregister_runner(profile, mut github, record)?
+    let removed = try remove_whole(record.directory)
+    if removed is .Err(e) { fail file_fault("remove ${record.directory}", e) }
+    drop_runner_records(home, profile.key, [record.id.clone()])?
+}
+
+/// Stops the runner of `record` and removes its registration from GitHub. A runner without `.runner`
+/// cannot remove its own one, so it is refused while GitHub still lists it.
+priv fn deregister_runner(profile: Profile, mut github: GitHub, record: RunnerRecord) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault } {
+    let id = record.id
+    let directory = runner_directory(profile, id)?
+    if !is_registered(directory) {
+        refuse_listed_registration(profile, mut github, record)?
+        let _ = stop_runner(id, directory)?
+        return
+    }
+    let .Some(url) = read_registration(directory).github_url else { fail clikit.fault(ERROR_TAG, "Cannot determine GitHub URL from runner config", "") }
+    let token = runner_token(mut github, parse_github_url(url)?, .Removal)?
+    let _ = stop_runner(id, directory)?
+    let ran = run_config_script(directory, ["remove"], token)
+    if ran.code == 0 { return }
+    fail clikit.fault(DEREGISTRATION_FAILED_TAG, "Failed to deregister runner $id", output_tail(ran, token) ?? "Runner files have been preserved; retry removal")
+}
+
+/// Fails when GitHub still lists the runner of `record`: by the id it was recorded with, else by name.
+priv fn refuse_listed_registration(profile: Profile, mut github: GitHub, record: RunnerRecord) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { clikit.Fault } {
+    let recorded_url: str = record.url.clone() ?? ""
+    let target = parse_github_url(if recorded_url.is_empty() { profile.url } else { recorded_url })?
+    let hint = runner_permission_hint(github, target)
+    let listed: Option<GitHubRunner> = listed_registration(mut github, target, record) catch {
+        GitHubApiError { message, .. } => fail clikit.fault(EXIT_TAG, message, hint),
+        _ => ?,
+    }
+    let .Some(runner) = listed else { return }
+    fail clikit.fault(
+        STILL_REGISTERED_TAG,
+        "Runner ${record.id} has no .runner file here, but GitHub still lists it as id ${runner.id}",
+        "Its record is kept; run hydra cleanup --registrations to delete the registration once it is offline, then run hydra remove again",
+    )
+}
+
+priv fn listed_registration(mut github: GitHub, target: GitHubTarget, record: RunnerRecord) -> Option<GitHubRunner> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } fails { GitHubApiError, clikit.Fault } {
+    if record.agent_id is .Some(agent) { return get_runner(mut github, target, agent)? }
+    let recorded: str = record.name.clone() ?? ""
+    let name = if recorded.is_empty() { record.id } else { recorded }
+    let wanted = std.text.ascii_lower_str(name)
+    list_runners(mut github, target)?.find { r => std.text.ascii_lower_str(r.name) == wanted }
+}

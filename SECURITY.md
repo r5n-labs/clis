@@ -7,12 +7,12 @@ This policy covers every package in [r5n-labs/clis](https://github.com/r5n-labs/
 | Package | Supported |
 | --- | --- |
 | [`@r5n/sisyphus`](sisyphus) | the latest release |
-| [`@r5n/hydra`](packages/hydra) | the latest release |
+| [`@r5n/hydra`](hydra) | the latest release |
 | [`@r5n/atlas`](atlas) | the latest release |
 | [`@r5n/argus`](packages/argus) | the latest release |
 | [`@r5n/ariadne`](packages/ariadne) | the latest release |
 
-Fixes ship as a new release of the affected package; older releases do not get backports. `@r5n/cli-core` and `@r5n/tools` are private and bundled into every CLI but Atlas and Sisyphus at build time, so a flaw in them is fixed by releasing each package that contains it.
+Fixes ship as a new release of the affected package; older releases do not get backports. `@r5n/cli-core` and `@r5n/tools` are private and bundled into Argus and Ariadne at build time, so a flaw in them is fixed by releasing each package that contains it.
 
 ## Reporting a vulnerability
 
@@ -28,7 +28,7 @@ Each tool runs commands on your machine, so it matters whose commands they are. 
 
 - **Ariadne** runs, with repository trust, the `checks` and `invariants` of a task contract (`.ari/tasks/*.md`). It runs the commands that `.ari/config.json` and the project packs in `.ari/packs/` define (the `agents` entries, `review.command`, `review.argus`, `regression.setup`, `run.setup`, `run.notify` and `command` gates) only once you have trusted them on this machine, as described below.
 - **Atlas** applies the nearest project `.atlas/config.json` automatically and can read secret files outside the project. It refuses a project config that another user owns or that everyone can write, and `ATLAS_TRUSTED_DIRS` trusts a project root explicitly; see its [trust model](atlas/README.md#trust-model).
-- **Hydra** registers self-hosted runners that execute the jobs of the repositories they serve. Register runners only for repositories that you trust; see [its README](packages/hydra/README.md).
+- **Hydra** registers self-hosted runners that execute the jobs of the repositories they serve. Register runners only for repositories that you trust; see [its README](hydra/README.md).
 - **Sisyphus** runs `git`, and `npm`, `gh`, `glab` or `curl` (for GitLab) when you enable tags, pushes, publication or provider releases. By default `roll` only updates local files and makes the commit.
 - **Argus** reads the source files that you configure and sends selected context to a model endpoint, as described under [what leaves the machine](#what-leaves-the-machine).
 
@@ -96,7 +96,7 @@ Ariadne makes one network request of its own, the update check below. The agent 
 - `ari run` keeps a log of everything that each agent process prints, under `<git-common-dir>/ari/run/logs/`, and the run report's `tail` repeats the last lines of the log of an `unavailable` task. Both hold whatever the agents printed, secrets included. The logs and the reports are created with mode 0600 in directories of mode 0700, never leave the clone, and are pruned with the newest 20 runs; nothing sends them anywhere. With parallel workers, the worker logs under `<git-common-dir>/ari/run/workers/` hold each child's stderr, which carries what its agents printed, stay in the clone with mode 0600 and are pruned with the reports. The run lock `<git-common-dir>/ari/run/lock.json` names the host and records `processSpace`, a sha256 of a fixed prefix with the kernel's boot id and the pid namespace, never the raw values; it stays in the clone and is removed when the run ends.
 - Ariadne's journals, sleep ledger and snapshots under `<git-path>/ari/` hold the shell commands that agents ran, the original text of archived knowledge entries and context packs with local knowledge. They stay in the clone with mode 0600, in directories whose group and other bits ari clears on every write, and nothing sends them anywhere. The sleep ledger keeps its newest 200 entries, snapshots keep `snapshots.keep` per task, and a journal is deleted when its task is done (by `ari done`, or by the next sleep pass for one that was left behind).
 - Argus sends the code context that it selects for each question to the endpoint of the configured model: TypeSafe for Jev (or the URL in `TYPESAFE_API_URL`), or Cloudflare Workers AI for Clef, unless `CLEF_API_URL` (for `clef`) or `CLEF_FLASH_API_URL` (for `clef-flash`) names a self-hosted endpoint, which then receives the source with that model's own key (`CLEF_API_KEY` or `CLEF_FLASH_API_KEY`). The URLs and API credentials come from the process environment only, travel only to that endpoint, and are never written to Argus's configuration, cache or reports. `argus run --dry-run`, configuration commands and report commands make no model request. [The models guide](packages/argus/docs/models.md) has the details.
-- Hydra talks to the GitHub API with your `gh` login or GitHub App to register runners, and downloads the runner software. Sisyphus uses GitHub, GitLab and the npm registry for the pull request, release and publishing operations that you enable.
+- Hydra talks to the GitHub API with your `gh` login or GitHub App to register runners, downloads the runner software, and sends alerts to Discord when you configure it. Sisyphus uses GitHub, GitLab and the npm registry for the pull request, release and publishing operations that you enable.
 
 ## Hardening
 

@@ -1,0 +1,45 @@
+namespace hydra
+
+/// An HTTP answer as `gh api --include` and `curl --include` print it. Header names are lower case.
+pub struct HttpAnswer {
+    pub status: u64
+    pub headers: Vec<(str, str)>
+    pub body: str
+}
+
+/// Reads the last answer in `text`, after any interim (1xx) one; `.None` when it holds none.
+priv fn parse_http_answer(text: str) -> Option<HttpAnswer> {
+    let rest: str = text.clone()
+    loop {
+        if !rest.starts_with("HTTP/") { return .None }
+        let headers: Vec<(str, str)> = []
+        let at: u64 = rest.find("\n") ?? rest.len()
+        let words = rest[..at].trim().split(" ")
+        if words.len() < 2 { return .None }
+        let status: u64 = std.num.parse_u64(words[1]) catch { std.Malformed { .. } | std.Overflow { .. } => return .None }
+        let ended = false
+        while !ended && at < rest.len() {
+            let from = at + 1
+            at = rest.find_from("\n", from) ?? rest.len()
+            let line = rest[from..at].trim()
+            if line.is_empty() {
+                ended = true
+                continue
+            }
+            let colon: u64 = line.find(":") ?? line.len()
+            if colon < line.len() { headers.push((std.text.ascii_lower_str(line[..colon].clone()), line[colon + 1..].trim())) }
+        }
+        let body: str = if at < rest.len() { rest[at + 1..].clone() } else { "" }
+        if status >= 200 { return .Some(HttpAnswer { status, headers, body }) }
+        rest = body
+    }
+}
+
+/// The value of the header `name`, written in lower case; several are joined as `fetch` joins them.
+priv fn header(answer: HttpAnswer, name: str) -> Option<str> {
+    let found: Vec<str> = []
+    for h in answer.headers {
+        if h.0 == name { found.push(h.1.clone()) }
+    }
+    if found.is_empty() { .None } else { .Some(std.text.join(found, ", ")) }
+}

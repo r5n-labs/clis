@@ -1,0 +1,183 @@
+namespace hydra
+
+priv const DAY_MS: i64 = 86_400_000
+
+/// Writes `text` at `path` below `root`, last changed `days` before `NOW_MS`.
+priv fn put_old(root: str, path: str, days: i64, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let full = std.path.join(root, path)
+    put(full, text)?
+    let at = std.time.Timestamp { ns: (NOW_MS - days * DAY_MS) * 1_000_000 }
+    std.sys.Fs.set_times(full, .At { value: at }, .At { value: at })?
+}
+
+/// Builds in `root` two recorded runners with logs, work and downloads, one of which runs, one
+/// without a record, and one whose `externals` is no link.
+priv fn build_fleet(root: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let logs: [(str, i64); 8] = [("Runner_1.log", 30), ("Runner_2.log", 8), ("Runner_3.log", 6), ("Worker_1.log", 40), ("Worker_2.log", 20), ("Runner_.log", 50), ("Runner_1.txt", 50), ("xRunner_1.log", 50)]
+    for file in logs {
+        put_old(root, "runners/r-1/_diag/${file.0}", file.1, file.0)?
+    }
+    put_old(root, "runners/r-2/_diag/Runner_1.log", 90, "only one")?
+    put_old(root, "runners/r-1/_work/repo/deep/file.bin", 1, "12345")?
+    put_old(root, "runners/r-1/_work/.hidden", 1, "123")?
+    put_old(root, "keep/precious", 1, "1234567")?
+    std.sys.Fs.symlink("$root/keep", std.path.join(root, "runners/r-1/_work/link"))?
+    put_old(root, "runners/r-1/.pid", 1, "$NO_PID")?
+    put_old(root, "runners/r-2/_work/busy", 1, "12")?
+    put_old(root, "runners/r-2/.pid", 1, "${std.sys.Process.pid()}")?
+    put_old(root, "runners/r-3/externals/node", 1, "")?
+    for version in ["2.3.4", "2.3.8", "2.3.9", "2.3.10", "2.3", "junk"] {
+        put_old(root, "shared/github/$version/bin/Runner.Listener", 1, version)?
+    }
+    put_old(root, "shared/github/note", 1, "note")?
+    std.sys.Fs.symlink("$root/shared/github/2.3.9/externals", std.path.join(root, "runners/r-1/externals"))?
+    std.sys.Fs.make_dir_all(std.path.join(root, "others/u-1"))?
+    std.sys.Fs.symlink("../../shared/github/2.3.8/externals", std.path.join(root, "others/u-1/externals"))?
+}
+
+/// One cleanup: its settings, the profile directories, and recorded directories that `runners` does
+/// not hold.
+priv struct CleanupCase {
+    title: str
+    days: f64 = 7.0
+    dry_run: bool = false
+    targets: Vec<str> = ["logs", "work", "shared"]
+    profiles: Vec<str> = ["runners", "others", "missing"]
+    extra: Vec<str> = []
+}
+
+priv fn cleanup_case_json(c: CleanupCase) -> str {
+    let days = parse_json("${c.days}") ?? .Null
+    std.json.encode(from_members([("days", days), ("dryRun", jbool(c.dry_run)), ("extra", jstrs(c.extra)), ("profiles", jstrs(c.profiles)), ("targets", jstrs(c.targets))]))
+}
+
+priv fn cleaned(root: str, c: CleanupCase) -> str needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    let runners: Vec<RunnerRecord> = []
+    for id in names_in(std.path.join(root, "runners"))? {
+        runners.push(recorded(std.path.join(root, "runners/$id")))
+    }
+    for path in c.extra {
+        runners.push(recorded(std.path.join(root, path)))
+    }
+    let profiles: Vec<str> = []
+    for path in c.profiles {
+        profiles.push(std.path.join(root, path))
+    }
+    let outcomes = perform_cleanup(CleanupRequest { dry_run: c.dry_run, runners, now_ms: NOW_MS, older_than_days: c.days, profile_directories: profiles, shared: std.path.join(root, "shared"), targets: c.targets.clone() })?
+    let report: Vec<(str, std.json.Value)> = []
+    for o in outcomes {
+        let fields = [("freedBytes", jnum(o.freed_bytes)), ("removed", jnum(o.removed)), ("skipped", jstrs(o.skipped))].to_vec()
+        if o.error is .Some(why) { fields.push(("error", jstr(why))) }
+        report.push((o.target.clone(), from_members(fields)))
+    }
+    let left: Vec<str> = []
+    for top in ["keep", "others", "runners", "shared"] {
+        for path in paths_below(root, top)? {
+            left.push(std.path.join(root, path))
+        }
+    }
+    plain("${std.json.encode(from_members(report))}\n${std.text.join(left, "\n")}", root)
+}
+
+priv fn recorded(directory: str) -> RunnerRecord {
+    RunnerRecord { id: base_name(directory), profile: "main", directory: directory.clone(), name: .None, url: .None, created_at: .None, agent_id: .None, desired: .None, raw: jempty() }
+}
+
+test "runner: a cleanup removes what the TypeScript code removes and nothing else" {
+    provide { std.sys.Host } {
+        let cases: Vec<CleanupCase> = [
+            CleanupCase { title: "all targets" },
+            CleanupCase { title: "a dry run", dry_run: true },
+            CleanupCase { title: "logs of half a day, with a recorded runner that is gone", days: 0.5, targets: ["logs"], extra: ["gone/r-9"] },
+            CleanupCase { title: "a runners directory that cannot be read", targets: ["shared"], profiles: ["runners", "keep/precious"] },
+            CleanupCase { title: "downloads of recorded runners only", targets: ["shared"], profiles: [], extra: ["others/u-1", "gone/r-9"] },
+        ]
+        let r = recording("cleanup")?
+        for c in cases {
+            let t = std.r#test.TempDir.with_prefix("hydra-cleanup")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let theirs = std.path.join(t.path(), "typescript")
+            let mine = std.path.join(t.path(), "blood")
+            if is_live(r) { build_fleet(theirs)? }
+            build_fleet(mine)?
+            assert_same(c.title, answer(mut r, c.title, theirs, "cleanup", [cleanup_case_json(c)])?, cleaned(mine, c)?)
+        }
+        close_recording(r)?
+    }
+}
+
+test "runner: a link that cannot be read keeps every download, and one target is cleaned once" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cleanup")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        build_fleet(t.path())?
+        let long = std.path.join(t.path(), "x".repeat(300))
+        let request = CleanupRequest { dry_run: false, runners: [recorded(long)], now_ms: NOW_MS, older_than_days: 7.0, profile_directories: [], shared: std.path.join(t.path(), "shared"), targets: ["shared", "shared"] }
+        let outcomes = perform_cleanup(request)?
+        assert outcomes.len() == 1 && outcomes[0].removed == 0
+        assert (outcomes[0].error ?? "").starts_with("cannot read $long/externals: ")
+        assert names_in(std.path.join(t.path(), "shared/github"))? == ["2.3", "2.3.10", "2.3.4", "2.3.8", "2.3.9", "junk", "note"]
+        assert freed_bytes([CleanupOutcome { target: "logs", freed_bytes: 3 }, CleanupOutcome { target: "work", freed_bytes: 4 }]) == 7
+    }
+}
+
+test "runner: the automatic cleanup is off and weekly by default, and due once its interval has passed" {
+    let plan = cleanup_plan(CleanupSettings {})
+    assert !plan.auto && plan.interval_hours == 24.0 && plan.older_than_days == 7.0 && plan.targets == ["logs", "shared"]
+    assert is_cleanup_due(plan, NOW_MS)
+    let last = iso_time(std.time.Timestamp { ns: (NOW_MS - 2 * 3_600_000) * 1_000_000 })
+    let set = CleanupSettings { interval_hours: .Some(2.0), last_run: .Some(last) }
+    assert is_cleanup_due(cleanup_plan(set), NOW_MS)
+    assert !is_cleanup_due(cleanup_plan(set), NOW_MS - 1)
+    assert is_cleanup_due(cleanup_plan(CleanupSettings { last_run: .Some("yesterday") }), NOW_MS)
+}
+
+test "runner: sizes, tails and the output of a failed program are shown as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-logs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let sizes: [u64; 14] = [0, 1, 1023, 1024, 1075, 1076, 1126, 1536, 1048524, 1048575, 1048576, 1342177, 1073741824, 5000000000000]
+        let tails: [(str, u64); 9] = [("", 3), ("\n", 3), ("a", 0), ("a\nb\nc\n", 2), ("a\nb\nc", 2), ("a\n\n", 5), ("a\r\nb\r\n", 1), ("a\nb", 9), ("\n\n\n", 2)]
+        let outputs: [(str, str); 8] = [("", ""), (" \n", "out\n"), ("err\n", "out\n"), ("1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n", ""), ("a s3cret b s3crets3cret\n", ""), ("\u{1b}[31mred\u{1b}[0m\n", ""), ("\u{1b}[31m\u{1b}[0m", "\u{1b}[1mout"), ("é s3cret ü", "")]
+        let asked_tails: Vec<std.json.Value> = []
+        let asked_outputs: Vec<std.json.Value> = []
+        let asked_sizes: Vec<std.json.Value> = []
+        let mine: Vec<str> = []
+        for s in sizes {
+            asked_sizes.push(jnum(s))
+            mine.push(format_file_size(s))
+        }
+        for p in tails {
+            asked_tails.push(jlist([jstr(p.0), jnum(p.1)]))
+            mine.push(std.json.encode(jstr(tail_lines(p.0, p.1))))
+        }
+        for p in outputs {
+            asked_outputs.push(jstrs([p.0.clone(), p.1.clone()]))
+            mine.push(std.json.encode(jopt(output_tail(Ran { code: 1, stdout: p.1.clone(), stderr: p.0.clone(), timed_out: false }, "s3cret"))))
+        }
+        let asked = from_members([("outputs", jlist(move asked_outputs)), ("sizes", jlist(move asked_sizes)), ("tails", jlist(move asked_tails))])
+        let r = recording("log-helpers")?
+        assert_same("helpers", answer(mut r, "helpers", t.path(), "log-helpers", [std.json.encode(asked)])?, std.text.join(mine, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "runner: the newest log of the wanted kind is picked, else the newest of all" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-logs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        build_fleet(t.path())?
+        let files = runner_log_files(std.path.join(t.path(), "runners/r-1"))?
+        let names: Vec<str> = []
+        for f in files {
+            names.push(f.name.clone())
+        }
+        assert names == ["Runner_3.log", "Runner_2.log", "Worker_2.log", "Runner_1.log", "Worker_1.log"]
+        let .Some(worker) = pick_log_file(files, .Worker) else { fail clikit.fault("Error", "none", "") }
+        assert worker.0.name == "Worker_2.log" && !worker.1
+        let only = runner_log_files(std.path.join(t.path(), "runners/r-2"))?
+        let .Some(other) = pick_log_file(only, .Worker) else { fail clikit.fault("Error", "none", "") }
+        assert other.0.name == "Runner_1.log" && other.1
+        assert pick_log_file(runner_log_files(std.path.join(t.path(), "keep"))?, .Runner).is_none()
+    }
+}

@@ -1,0 +1,20 @@
+=== command-doctor-slow
+$ hydra doctor
+exit 1
+out:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+DNS servers 192.0.2.53, 2001:db8::53
+main https://github.com/example/repo
+DNS wait: on, up to 120 s
+✗ slow.example timed out after <n> ms
+✗ gone.invalid no address after <n> ms
+✗ slow.example.org timed out after <n> ms
+Workspace cleanup: off
+r-1 no runner here
+r-2 no runner here
+r-3 no runner here
+Drop records marked "no runner here" with hydra remove <profile> <id>.
+Doctor found 3 problem(s): slow.example did not resolve before the lookup timed out; gone.invalid did not resolve; slow.example.org did not resolve before the lookup timed out
+r-1 running, r-2 running, r-3 stopped | 

@@ -1,0 +1,218 @@
+=== command-alerts-test
+$ hydra alerts --test
+exit 0
+out:
+✓ discord test alert HTTP 201 · message 77
+✓ command test alert exit 0
+POST /webhooks/<secret>?wait=true
+[hydra] test: a test alert
+host <host>
+detail hydra alerts --test
+time <time>
+ | 
+$ hydra alerts --test --json
+exit 0
+out:
+{
+  "deliveries": [
+    {
+      "outcome": "delivered",
+      "sink": "discord",
+      "status": 201,
+      "messageId": "77"
+    },
+    {
+      "outcome": "delivered",
+      "sink": "command",
+      "exitCode": 0
+    }
+  ]
+}
+
+POST /webhooks/<secret>?wait=true
+[hydra] test: a test alert
+host <host>
+detail hydra alerts --test
+time <time>
+ | 
+$ hydra alerts --test --sink command --json
+exit 0
+out:
+{
+  "deliveries": [
+    {
+      "outcome": "delivered",
+      "sink": "command",
+      "exitCode": 0
+    }
+  ]
+}
+
+[hydra] test: a test alert
+host <host>
+detail hydra alerts --test
+time <time>
+ | 
+$ hydra alerts --test
+exit 1
+out:
+✗ discord test alert HTTP 404 · stopped: Discord refused the webhook
+✗ command test alert failed: <root>/sink exited with 3: no route
+err:
+2 test deliveries failed
+Each line names what the sink answered
+POST /webhooks/<secret>?wait=true
+ | 
+$ hydra alerts --test --json
+exit 1
+out:
+{
+  "deliveries": [
+    {
+      "outcome": "stopped",
+      "sink": "discord",
+      "status": 404,
+      "detail": "Discord refused the webhook"
+    },
+    {
+      "outcome": "failed",
+      "sink": "command",
+      "detail": "<root>/sink exited with 3: no route"
+    }
+  ]
+}
+
+err:
+2 test deliveries failed
+Each line names what the sink answered
+POST /webhooks/<secret>?wait=true
+ | 
+$ hydra alerts --test --sink discord
+exit 1
+out:
+✗ discord test alert HTTP 404 · stopped: Discord refused the webhook
+err:
+1 test delivery failed
+Each line names what the sink answered
+POST /webhooks/<secret>?wait=true
+ | 
+$ hydra alerts --test --json
+exit 0
+out:
+{
+  "deliveries": [
+    {
+      "outcome": "delivered",
+      "sink": "discord",
+      "status": 201,
+      "messageId": "78"
+    }
+  ]
+}
+
+POST /channels/12345678901234567/messages
+ | 
+$ hydra alerts --test --sink command
+exit 1
+err:
+The command sink is not configured
+Run hydra alerts discord --webhook-file <path>, or hydra alerts command --argv <json>
+ | 
+$ hydra alerts
+exit 0
+out:
+discord: Discord webhook from <root>/webhook
+command: command <root>/sink
+discord stopped at <time> after HTTP 404: Unknown Webhook; change its settings to resume
+1 alert queued for discord
+2 alerts queued for command
+ | 
+$ hydra alerts --json
+exit 0
+out:
+{
+  "queued": [
+    {
+      "count": 1,
+      "sink": "discord"
+    },
+    {
+      "count": 2,
+      "sink": "command"
+    }
+  ],
+  "sinks": [
+    {
+      "description": "Discord webhook from <root>/webhook",
+      "name": "discord"
+    },
+    {
+      "description": "command <root>/sink",
+      "name": "command"
+    }
+  ],
+  "stopped": [
+    {
+      "at": 1700000000000,
+      "detail": "Unknown Webhook",
+      "sink": "discord",
+      "status": 404
+    }
+  ]
+}
+
+ | 
+$ hydra alerts
+exit 0
+out:
+discord: Discord webhook from <root>/webhook
+The file cannot be read (ENOENT)
+command: command <root>/sink
+discord stopped at <time> after HTTP 404: Unknown Webhook; change its settings to resume
+1 alert queued for discord
+2 alerts queued for command
+ | 
+$ hydra doctor
+exit 0
+out:
+Home <root>/.hydra
+GitHub credentials the gh login (gh auth token)
+GitHub API <api> (from HYDRA_GITHUB_API_URL; Hydra sends its tokens there)
+Alerts
+discord: Discord webhook from <root>/webhook
+The file cannot be read (ENOENT)
+API <api> (from HYDRA_DISCORD_API_URL; Hydra sends the webhook or bot token there)
+command: command <root>/sink
+discord stopped at <time> after HTTP 404: Unknown Webhook; change its settings or its file to resume
+2 alerts for command undelivered since <time>
+1 alert for discord undelivered since <time>
+DNS servers 192.0.2.53, 2001:db8::53
+main https://github.com/example/repo
+DNS wait: on, up to 120 s
+✓ github.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ api.github.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ objects.githubusercontent.com <n> ms · 2001:db8::7, 192.0.2.7
+✓ pipelines.actions.githubusercontent.com <n> ms · 2001:db8::7, 192.0.2.7
+Workspace cleanup: off
+No runners.
+ | 
+$ hydra alerts
+exit 1
+err:
+The alert queue <root>/.hydra/alerts/queue.json is damaged; move it aside to start an empty queue
+ | 
+$ hydra alerts --json
+exit 1
+out:
+{
+  "error": {
+    "_tag": "Error",
+    "message": "The alert queue <root>/.hydra/alerts/queue.json is damaged; move it aside to start an empty queue",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+The alert queue <root>/.hydra/alerts/queue.json is damaged; move it aside to start an empty queue
+ | 

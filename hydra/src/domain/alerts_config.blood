@@ -1,0 +1,105 @@
+namespace hydra
+
+priv const ALERT_KEYS: [str; 2] = ["command", "discord"]
+priv const WEBHOOK_KEYS: [str; 1] = ["webhookFile"]
+priv const BOT_KEYS: [str; 2] = ["botTokenFile", "channelId"]
+priv const COMMAND_KEYS: [str; 1] = ["argv"]
+priv const MAX_ARGUMENTS: u64 = 32
+priv const MAX_ARGUMENT_LENGTH: u64 = 1024
+priv const MIN_CHANNEL_DIGITS: u64 = 16
+priv const MAX_CHANNEL_DIGITS: u64 = 20
+
+/// What `alerts.command.argv` must hold, as the reference and the failures word it.
+pub const ARGV_EXPECTED: str = "a list of 1 to 32 arguments without control characters, the first an absolute path to the program"
+
+/// Where Discord alerts go.
+pub enum DiscordSink {
+    /// A webhook whose URL is the content of `file`.
+    Webhook { file: str },
+    /// A bot whose token is the content of `token_file`, posting to `channel`.
+    Bot { token_file: str, channel: str },
+}
+
+/// The `alerts` section: the sinks alerts are delivered to.
+pub struct AlertsConfig {
+    pub discord: Option<DiscordSink> = .None
+    /// The program and arguments of the command sink.
+    pub command: Option<Vec<str>> = .None
+}
+
+/// The `alerts` section `value` holds, or `.None` when it is absent.
+priv fn check_alerts(value: Option<std.json.Value>) -> Option<AlertsConfig> fails { Invalid } {
+    let .Some(v) = value else { return .None }
+    let a = as_fields(v, "alerts")?
+    only_keys(a, ALERT_KEYS, "alerts", "alerts")?
+    let discord: Option<DiscordSink> = match field_of(a, "discord") {
+        .Some(d) => .Some(check_discord(d)?),
+        .None => .None,
+    }
+    let command: Option<Vec<str>> = match field_of(a, "command") {
+        .Some(c) => .Some(check_command(c)?),
+        .None => .None,
+    }
+    if discord.is_none() && command.is_none() {
+        fail Invalid { detail: "alerts must name at least one sink: discord or command" }
+    }
+    .Some(AlertsConfig { discord, command })
+}
+
+/// The Discord sink `value` holds: a webhook file, or a bot token file with a channel.
+priv fn check_discord(value: std.json.Value) -> DiscordSink fails { Invalid } {
+    let label = "alerts.discord"
+    let d = as_fields(value, label)?
+    if field_of(d, "webhookFile") is .Some(file) {
+        only_keys(d, WEBHOOK_KEYS, label, "a Discord webhook sink, which takes no bot token or channel")?
+        if !is_sink_path(file) { fail Invalid { detail: "$label.webhookFile must be an absolute path" } }
+        return .Webhook { file: file.as_str() ?? "" }
+    }
+    only_keys(d, BOT_KEYS, label, "a Discord sink")?
+    let .Some(token) = field_of(d, "botTokenFile") else {
+        fail Invalid { detail: "$label needs webhookFile, or botTokenFile with channelId" }
+    }
+    if !is_sink_path(token) { fail Invalid { detail: "$label.botTokenFile must be an absolute path" } }
+    let channel_expected = "a Discord channel id, as a string of digits"
+    let .Some(channel) = field_of(d, "channelId") else {
+        fail Invalid { detail: "$label.channelId is missing; expected $channel_expected" }
+    }
+    if !is_channel_id(channel) { fail Invalid { detail: "$label.channelId must be $channel_expected" } }
+    .Bot { token_file: token.as_str() ?? "", channel: channel.as_str() ?? "" }
+}
+
+/// The program and arguments of the command sink `value` holds.
+priv fn check_command(value: std.json.Value) -> Vec<str> fails { Invalid } {
+    let label = "alerts.command"
+    let c = as_fields(value, label)?
+    only_keys(c, COMMAND_KEYS, label, "a command sink")?
+    let .Some(argv) = field_of(c, "argv") else { fail Invalid { detail: "$label.argv is missing; expected $ARGV_EXPECTED" } }
+    let .Some(words) = argv_words(argv) else { fail Invalid { detail: "$label.argv must be $ARGV_EXPECTED" } }
+    words
+}
+
+/// The arguments of `v` when it is a list of 1 to 32 strings of at most 1024 UTF-16 units
+/// without control or format characters, the first an absolute path.
+priv fn argv_words(v: std.json.Value) -> Option<Vec<str>> {
+    if !(v is .List { .. }) { return .None }
+    let words: Vec<str> = []
+    for item in items_of(v) {
+        let .Some(s) = item.as_str() else { return .None }
+        if utf16_len(s) > MAX_ARGUMENT_LENGTH || has_control(s) { return .None }
+        words.push(s)
+    }
+    if words.is_empty() || words.len() > MAX_ARGUMENTS || !words[0].starts_with("/") { return .None }
+    .Some(words)
+}
+
+/// Whether `v` is an absolute path without control or format characters.
+priv fn is_sink_path(v: std.json.Value) -> bool {
+    let .Some(s) = v.as_str() else { return false }
+    s.starts_with("/") && !has_control(s)
+}
+
+/// Whether `v` is a Discord snowflake: 16 to 20 ASCII digits, the first not `0`.
+priv fn is_channel_id(v: std.json.Value) -> bool {
+    let .Some(s) = v.as_str() else { return false }
+    is_digits(s) && s.byte(0) != '0' && s.len() >= MIN_CHANNEL_DIGITS && s.len() <= MAX_CHANNEL_DIGITS
+}

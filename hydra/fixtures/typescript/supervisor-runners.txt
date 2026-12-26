@@ -1,0 +1,59 @@
+=== supervisor-runners
+# pass 0
+GET /repos/example/repo/actions/runners?per_page=100
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1 was not running; started it (attempt 1)
+main/r-4 was not running and could not be started: Cannot start runner r-4: its runner files are incomplete (no run.sh) (<root>/runners/r-4)
+main/r-5 was not running and could not be started: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+alert main/runner-down r-5: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+r-1 up, r-2 down, r-3 down, r-4 down
+# pass 1000
+r-1 up, r-2 down, r-3 down, r-4 down
+# pass 4999
+r-1 down, r-2 down, r-3 down, r-4 down
+# pass 5000
+main/r-1 was not running; started it (attempt 2)
+main/r-4 was not running and could not be started: Cannot start runner r-4: its runner files are incomplete (no run.sh) (<root>/runners/r-4)
+main/r-5 was not running and could not be started: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+alert main/runner-down r-5: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+r-1 up, r-2 down, r-3 down, r-4 down
+# pass 19999
+r-1 down, r-2 down, r-3 down, r-4 down
+# pass 20000
+main/r-1 was running already; recorded its process
+main/r-4 was not running and could not be started: Cannot start runner r-4: its runner files are incomplete (no run.sh) (<root>/runners/r-4)
+main/r-5 was not running and could not be started: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+alert main/runner-down r-5: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+r-1 up, r-2 down, r-3 down, r-4 down
+# pass 80000
+main/r-1 was not running; started it (attempt 4)
+main/r-2 was not running; started it (attempt 1)
+main/r-4 was not running and could not be started: Cannot start runner r-4: its runner files are incomplete (no run.sh) (<root>/runners/r-4)
+main/r-5 was not running and could not be started: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+alert main/runner-down r-5: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+r-1 up, r-2 up, r-3 down, r-4 down
+# pass 380000
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1 was not running; started it (attempt 5)
+main/r-4 was not running and could not be started: Cannot start runner r-4: its runner files are incomplete (no run.sh) (<root>/runners/r-4)
+main/r-5 was not running and could not be started: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+alert main/runner-down r-5: Cannot start runner r-5: its directory is missing (<root>/runners/r-5)
+r-1 up, r-2 up, r-3 down, r-4 down
+# pass 680000
+GET /repos/example/repo/actions/runners?per_page=100
+main/r-1 kept exiting: 5 restarts in 20 minutes; leaving it until 2023-11-14T22:54:40.000Z
+main/r-4 kept exiting: 5 restarts in 20 minutes; leaving it until 2023-11-14T22:54:40.000Z
+main/r-5 kept exiting: 5 restarts in 20 minutes; leaving it until 2023-11-14T22:54:40.000Z
+alert main/runner-crash-loop r-5: 5 restarts in 20 minutes; left alone until 2023-11-14T22:54:40.000Z
+r-1 down, r-2 up, r-3 down, r-4 down
+# pass 700000
+r-1 down, r-2 up, r-3 down, r-4 down
+# pass 710000
+r-1 down, r-2 up, r-3 down, r-4 down
+# pass 720000
+main/r-1 was not running; started it (attempt 1)
+alert main/runner-down r-1: it was not running and was started again (attempt 1)
+r-1 up, r-2 up, r-3 down, r-4 down
+# pass 730000
+cannot read the config: Cannot read config at <root>/.hydra/config.json: profiles.main.url is missing; expected a URL
+r-1 up, r-2 up, r-3 down, r-4 down

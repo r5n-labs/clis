@@ -1,0 +1,72 @@
+namespace hydra
+
+/// What the second planted runner knows of itself, as two of one name have no order.
+priv const SECOND_RUNNER: str = r#"{"agentId":2,"agentName":"r-2","gitHubUrl":"https://github.com/example/repo"}"#
+
+test "command: stop ends what runs, forgets a pid of another process and names what it leaves" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let elsewhere = record_text("r-4", 4, "").replace("<root>/runners/r-4", "<root>/elsewhere/r-4")
+        assert_commands("stop", [record_text("r-1", 1, ""), record_text("r-2", 2, "running"), record_text("r-3", 3, ""), elsewhere], ["r-1", "r-2", "r-3"], [
+            hydra_line("start main r-1 r-2 --concurrency 1"),
+            do_with("put", "runners/r-3/.pid", "1"),
+            hydra_line("stop main r-1 r-1"),
+            hydra_line("stop main r-2 r-3 r-1 --json --concurrency 1"),
+            hydra_line("stop --concurrency 1"),
+            hydra_line("stop --json --concurrency 1"),
+            hydra_line("stop main r-9"),
+            hydra_line("stop other --json"),
+            do_with("put", ".hydra/config.json", PASSES_CONFIG.replace("<records>", "")),
+            hydra_line("stop"),
+        ])?
+    }
+}
+
+test "command: status shows the runners of each profile, and beside GitHub's with --github" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("status", [record_text("r-1", 1, "running"), record_text("r-2", 2, "stopped"), record_text("r-3", 3, ""), record_text("r-10", 10, "")], ["r-1", "r-2"], [
+            do_with("put", "runners/r-2/.runner", SECOND_RUNNER),
+            hydra_line("status"),
+            hydra_line("status --json"),
+            hydra_line("start main r-1"),
+            hydra_line("status"),
+            hydra_line("status --json"),
+            hydra_line("status --github"),
+            listed([(1, "r-1", "online", true), (2, "r-2", "offline", false), (3, "r-3", "offline", false), (8, "r-8", "offline", false), (9, "elsewhere-1", "online", false)]),
+            hydra_line("status --github"),
+            hydra_line("status --github --json"),
+            do_with("put", ".hydra/config.json", PASSES_CONFIG.replace("<records>", "")),
+            hydra_line("status"),
+            hydra_line("status --github"),
+            hydra_line("status --json"),
+            do_with("put", ".hydra/config.json", "{}"),
+            hydra_line("status"),
+            hydra_line("status --json"),
+            hydra_line("status --github"),
+        ])?
+    }
+}
+
+test "command: logs shows the newest job log, the runner's own on demand or for want of one, and lists them" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("logs", [record_text("r-1", 1, ""), record_text("r-2", 2, "").replace("\"name\":\"r-2\",", "")], ["r-1"], [
+            hydra_line("logs"),
+            hydra_line("logs r-1"),
+            do_with("put", "runners/r-1/_diag/Runner_20260101-000000-utc.log", "one\ntwo\nthree\n"),
+            hydra_line("logs r-1"),
+            hydra_line("logs r-1 --json"),
+            do_with("put", "runners/r-1/_diag/Worker_20260102-000000-utc.log", "a\nb\r\n\u{1b}]0;c\u{7}\nd"),
+            do_with("put", "runners/r-1/_diag/notes.txt", "not a log"),
+            hydra_line("logs r-1 --lines 2"),
+            hydra_line("logs r-1 --lines 2 --json"),
+            hydra_line("logs r-1 --runner -n 1"),
+            hydra_line("logs r-1 --list"),
+            hydra_line("logs r-1 --list --json"),
+            step("take", "runners/r-1/_diag/Runner_20260101-000000-utc.log"),
+            hydra_line("logs r-1 --runner"),
+            hydra_line("logs r-2"),
+            hydra_line("logs r-9 --json"),
+            do_with("put", ".hydra/config.json", PASSES_CONFIG.replace("<records>", record_text("r-1", 1, "").replace("\"profile\":\"main\"", "\"profile\":\"gone\""))),
+            hydra_line("logs"),
+        ])?
+    }
+}

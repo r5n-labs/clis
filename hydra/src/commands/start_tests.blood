@@ -1,0 +1,90 @@
+namespace hydra
+
+/// What GitHub lists of the site's runners `r-1`, `r-2` and on: `(online, busy)` of each.
+priv fn listed_states(states: [(bool, bool)]) -> SiteStep {
+    let runners: Vec<(u64, str, str, bool)> = []
+    for i in 0..states.len() {
+        runners.push((i + 1, "r-${i + 1}", if states[i].0 { "online" } else { "offline" }, states[i].1))
+    }
+    listed(runners)
+}
+
+/// Asserts that a course of commands does and says what the TypeScript commands did and said.
+priv fn assert_commands(name: str, records: [str], planted: [str], steps: [SiteStep]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
+    assert_course(ShellCourse { name: "command-$name", steps: steps.to_vec(), records: records.to_vec(), planted: planted.to_vec(), watch: true })?
+}
+
+test "command: start runs what is recorded, says what runs already and names what cannot start" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let elsewhere = record_text("r-4", 4, "").replace("<root>/runners/r-4", "<root>/elsewhere/r-4")
+        assert_commands("start", [record_text("r-1", 1, ""), record_text("r-2", 2, "stopped"), record_text("r-3", 3, "stopped"), elsewhere], ["r-1", "r-2"], [
+            hydra_line("start main r-1 --concurrency 1"),
+            hydra_line("start main r-1 r-2 r-1 --concurrency 1"),
+            hydra_line("start --concurrency 1"),
+            hydra_line("start --concurrency 1 --json"),
+            hydra_line("start main r-9"),
+            hydra_line("start main r-9 r-1 r-8 --json"),
+            hydra_line("start other"),
+            hydra_line("start other --json"),
+            step("kill", "r-1"),
+            hydra_line("start main r-1 --json"),
+            do_with("put", ".hydra/config.json", PASSES_CONFIG.replace("<records>", "")),
+            hydra_line("start"),
+            hydra_line("start --json"),
+            do_with("put", ".hydra/config.json", "{}"),
+            hydra_line("start"),
+            hydra_line("start main --json"),
+        ])?
+    }
+}
+
+test "command: start --create downloads once, registers up to the count and starts every runner" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("create", [record_text("r-2", 2, "stopped")], ["r-2"], [
+            hydra_line("start --create --count 1 --concurrency 1"),
+            hydra_line("start --create --count 3 --concurrency 1"),
+            hydra_line("start main --create --concurrency 1"),
+            hydra_line("stop --concurrency 1"),
+            hydra_line("start --create --count 4 --concurrency 1 --json"),
+            hydra_line("start --create --count 4 --concurrency 1 --json"),
+        ])?
+    }
+}
+
+test "command: start --create begins no further runner after a failure, keeps the created ones and starts none" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let refuses_second = r#"case "$*" in *r-2*) echo 'refused by the server' >&2; exit 1;; esac"#
+        assert_commands("create-fails", [], [], [
+            do_with("put", "config.before", refuses_second),
+            hydra_line("start --create --count 4 --concurrency 1"),
+            hydra_line("start --create --count 4 --concurrency 1 --json"),
+            step("take", "config.before"),
+            hydra_line("start --create --count 3 --concurrency 1"),
+            step("take", ".hydra/shared"),
+            do_with("put", "curl.fails", "curl: (22) The requested URL returned error: 503\n"),
+            hydra_line("start --create --count 4"),
+            hydra_line("start --create --count 4 --json"),
+            step("take", "curl.fails"),
+            step("take", "api/registration-token"),
+            hydra_line("start --create --count 4"),
+            step("take", "api/latest"),
+            hydra_line("start --create --count 4 --json"),
+        ])?
+    }
+}
+
+test "command: start --wait ends when GitHub shows every runner online, or names those it does not" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("wait", [record_text("r-1", 1, ""), record_text("r-2", 2, "")], ["r-1", "r-2"], [
+            listed_states([(true, false), (true, true)]),
+            hydra_line("start --wait --concurrency 1"),
+            hydra_line("start main r-2 -w --json"),
+            listed_states([(true, false), (false, false)]),
+            hydra_line("start --wait --timeout 1 --concurrency 1"),
+            hydra_line("start --wait --timeout 1 --concurrency 1 --json"),
+            step("take", "api/runners"),
+            hydra_line("start --wait --timeout 1 --concurrency 1"),
+            hydra_line("start --wait --timeout 1 --concurrency 1 --json"),
+        ])?
+    }
+}

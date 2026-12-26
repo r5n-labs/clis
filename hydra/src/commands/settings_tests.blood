@@ -1,0 +1,93 @@
+namespace hydra
+
+test "command: init writes the home and its first profile, and overwrites one only with --force" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("init", [], [], [
+            step("take", ".hydra"),
+            hydra_line("init not-a-url"),
+            step("show", ".hydra"),
+            hydra_line("init https://github.com/example/repo"),
+            step("show", ".hydra"),
+            step("show", ".hydra/config.json"),
+            hydra_line("init https://github.com/example/repo"),
+            hydra_line("init https://github.com/example/other --force --name o --runners 3 --json"),
+            hydra_line("init https://github.com/example --profile team --labels gpu,big"),
+            step("show", ".hydra/config.json"),
+            hydra_line("init https://github.com/example --profile team --json"),
+            hydra_line("profile team --default"),
+            hydra_line("init https://github.com/example --profile team --force"),
+            step("show", ".hydra/config.json"),
+            step("take", ".hydra"),
+            hydra_line("init https://github.com/example/repo --profile first --json"),
+            step("show", ".hydra/config.json"),
+        ])?
+    }
+}
+
+test "command: alerts sets a sink only when it can be used, and keeps the other one" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        assert_commands("alerts-set", [], [], [
+            hydra_line("alerts"),
+            hydra_line("alerts --json"),
+            hydra_line("alerts --test"),
+            do_with("tool", "sink", KEEPING_SINK),
+            do_with("put", "webhook", WEBHOOK_TEXT),
+            do_with("put", "plain", "no program"),
+            hydra_line("alerts discord --webhook-file <root>/webhook"),
+            hydra_line("alerts discord --webhook-file <root>/gone"),
+            hydra_line("alerts discord --webhook-file webhook"),
+            do_with("secret", "webhook", "https://example.com/hook"),
+            hydra_line("alerts discord --webhook-file <root>/webhook --json"),
+            do_with("secret", "webhook", WEBHOOK_TEXT),
+            hydra_line("alerts discord --webhook-file <root>/webhook"),
+            hydra_words(["alerts", "command", "--argv", r#"["<root>/plain"]"#], []),
+            hydra_words(["alerts", "command", "--argv", r#"["<root>/sink", "--from", "hydra"]"#, "--json"], []),
+            step("show", ".hydra/config.json"),
+            do_with("secret", "bot", BOT_SECRET),
+            hydra_line("alerts discord --bot-token-file <root>/bot"),
+            hydra_line("alerts discord --bot-token-file <root>/bot --channel-id 12345678901234567"),
+            step("show", ".hydra/config.json"),
+            hydra_line("alerts"),
+            hydra_line("alerts --json"),
+        ])?
+    }
+}
+
+/// The queue of the site with a stopped Discord sink, and messages that wait for both.
+priv const WAITING_QUEUE: str = r#"{"messages":[{"attempts":0,"createdAt":1700000000000,"id":"a","items":[],"kind":"alert","nextAttemptAt":1700000000000,"sink":"command","text":"a"},{"attempts":2,"createdAt":1700000000000,"id":"b","items":[],"kind":"alert","lastError":"exit 1","nextAttemptAt":1700000000000,"sink":"command","text":"b"},{"attempts":1,"createdAt":1700000000000,"id":"c","items":[],"kind":"alert","nextAttemptAt":1700000000000,"sink":"discord","text":"c"}],"reasons":{},"stopped":{"discord":{"at":1700000000000,"detail":"Unknown Webhook","signature":"x","status":404}},"version":2,"windows":{}}"#
+
+test "command: alerts --test sends past the queue, and alerts tells what waits, stopped or cannot be read" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let failing_sink = "#!/bin/sh\necho 'no route' >&2\nexit 3\n"
+        assert_commands("alerts-test", [], [], [
+            do_with("tool", "sink", KEEPING_SINK),
+            do_with("secret", "webhook", WEBHOOK_TEXT),
+            do_with("secret", "bot", BOT_SECRET),
+            home_with(1, [], "\"alerts\":$BOTH_ALERTS"),
+            do_with("put", "api/$WEBHOOK_SECRET", r#"{"id":"77"}"#),
+            hydra_line("alerts --test"),
+            hydra_line("alerts --test --json"),
+            hydra_line("alerts --test --sink command --json"),
+            step("take", "api/$WEBHOOK_SECRET"),
+            do_with("tool", "sink", failing_sink),
+            hydra_line("alerts --test"),
+            hydra_line("alerts --test --json"),
+            hydra_line("alerts --test --sink discord"),
+            home_with(1, [], "\"alerts\":$BOT_ALERTS"),
+            do_with("put", "api/messages", r#"{"id":"78"}"#),
+            hydra_line("alerts --test --json"),
+            hydra_line("alerts --test --sink command"),
+            home_with(1, [], "\"alerts\":$BOTH_ALERTS"),
+            do_with("put", ".hydra/alerts/queue.json", WAITING_QUEUE),
+            hydra_line("alerts"),
+            hydra_line("alerts --json"),
+            do_with("put", "webhook", WEBHOOK_TEXT),
+            step("take", "webhook"),
+            hydra_line("alerts"),
+            hydra_line("doctor"),
+            do_with("put", ".hydra/alerts/queue.json", "damaged"),
+            hydra_line("alerts"),
+            hydra_line("alerts --json"),
+        ])?
+    }
+}

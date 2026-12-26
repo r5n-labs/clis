@@ -1,0 +1,177 @@
+namespace hydra
+
+/// A runner this home knows: by a record, by its directory, or by both.
+pub struct LocalRunner {
+    pub agent_id: Option<u64>
+    pub directory: str
+    pub id: str
+    pub name: str
+    /// Every name it may be registered under.
+    pub names: Vec<str>
+    /// A record without a registered runner in its directory.
+    pub orphaned: bool
+    pub status: RunnerStatus
+}
+
+/// Why a registration that no runner of this home uses is not deleted.
+@derive(std.Eq, Copy)
+pub enum KeepReason {
+    Unrecorded,
+    Online,
+    Busy,
+    Foreign,
+    Local,
+    Elsewhere,
+    Unreadable,
+}
+
+/// `reason` as JSON documents name it.
+priv fn keep_reason_name(reason: KeepReason) -> str {
+    match reason {
+        .Unrecorded => "unrecorded",
+        .Online => "online",
+        .Busy => "busy",
+        .Foreign => "foreign",
+        .Local => "local",
+        .Elsewhere => "elsewhere",
+        .Unreadable => "unreadable",
+    }
+}
+
+/// Where a runner exists.
+@derive(std.Eq, Copy)
+pub enum Placement {
+    Both,
+    Local,
+    /// Registered on GitHub and recorded here, but gone from its directory.
+    Recorded,
+    GitHub,
+}
+
+/// One runner of a comparison between this home and GitHub.
+pub struct RunnerRow {
+    pub placement: Placement
+    pub local: Option<LocalRunner> = .None
+    pub github: Option<GitHubRunner> = .None
+    /// Of a registration without a runner here: why it stays; empty when it is stale.
+    pub keep: Vec<KeepReason> = []
+}
+
+pub struct ComparisonInput {
+    /// The runner names that other homes record.
+    pub elsewhere: Vec<str>
+    /// Whether another home could not be read, so any registration may be its own.
+    pub elsewhere_unreadable: bool
+    pub github: Vec<GitHubRunner>
+    pub local: Vec<LocalRunner>
+    /// The name prefixes of the profiles.
+    pub prefixes: Vec<str>
+    pub protected_names: Vec<str>
+}
+
+/// The runners of one scope, those of this home matched with their registrations, by name.
+priv fn compare_runners(given: ComparisonInput) -> Vec<RunnerRow> {
+    let live: Vec<u64> = []
+    let orphans: Vec<u64> = []
+    let home_names = folded(given.protected_names)
+    let live_names = home_names.clone()
+    let local_names = home_names
+    for i in 0..given.local.len() {
+        let runner = given.local[i]
+        local_names.append_cloned(folded(runner.names))
+        if runner.orphaned {
+            orphans.push(i)
+            continue
+        }
+        live.push(i)
+        live_names.append_cloned(folded(runner.names))
+    }
+    let elsewhere = folded(given.elsewhere)
+    let matched: Vec<u64> = []
+    let rows: Vec<RunnerRow> = []
+
+    for runner in given.github {
+        let name = fold_name(runner.name)
+        if match_local(runner, given.local, live, matched) is .Some(at) {
+            matched.push(at)
+            rows.push(RunnerRow { placement: .Both, local: .Some(given.local[at].clone()), github: .Some(runner.clone()) })
+            continue
+        }
+        let is_elsewhere = elsewhere.contains(name)
+        let foreign = !is_managed_name(runner.name, given.prefixes)
+        let .Some(at) = match_local(runner, given.local, orphans, matched) else {
+            let keep: Vec<KeepReason> = [.Unrecorded]
+            if foreign { keep.push(.Foreign) }
+            if local_names.contains(name) { keep.push(.Local) }
+            if is_elsewhere { keep.push(.Elsewhere) }
+            rows.push(RunnerRow { placement: .GitHub, github: .Some(runner.clone()), keep })
+            continue
+        }
+        matched.push(at)
+        let keep: Vec<KeepReason> = []
+        if !is_offline(runner) { keep.push(.Online) }
+        if runner.busy { keep.push(.Busy) }
+        if foreign { keep.push(.Foreign) }
+        if live_names.contains(name) { keep.push(.Local) }
+        if is_elsewhere { keep.push(.Elsewhere) }
+        if keep.is_empty() && given.elsewhere_unreadable { keep.push(.Unreadable) }
+        rows.push(RunnerRow { placement: .Recorded, local: .Some(given.local[at].clone()), github: .Some(runner.clone()), keep })
+    }
+
+    for i in 0..given.local.len() {
+        if !matched.contains(i) { rows.push(RunnerRow { placement: .Local, local: .Some(given.local[i].clone()) }) }
+    }
+    rows.sort_by(|a, b| compare_names(row_name(a), row_name(b)))
+    rows
+}
+
+/// Whether the registration of `row` is one to delete.
+priv fn is_stale(row: RunnerRow) -> bool {
+    row.placement == .Recorded && row.keep.is_empty()
+}
+
+/// Whether only an unreadable home keeps the registration of `row`.
+priv fn is_blocked(row: RunnerRow) -> bool {
+    row.placement == .Recorded && row.keep.contains(.Unreadable)
+}
+
+priv fn row_name(row: RunnerRow) -> str {
+    if row.local is .Some(local) { return local.name.clone() }
+    if row.github is .Some(github) { github.name.clone() } else { "" }
+}
+
+/// The one of the `candidates` of `local` that `runner` is the registration of: by its agent id, or
+/// by its name when that id is not known.
+priv fn match_local(runner: GitHubRunner, local: [LocalRunner], candidates: [u64], matched: Vec<u64>) -> Option<u64> {
+    let name = fold_name(runner.name)
+    for by_name in [false, true] {
+        for i in candidates {
+            if matched.contains(i) { continue }
+            let found = if by_name { local[i].agent_id.is_none() && folded(local[i].names).contains(name) } else { local[i].agent_id == .Some(runner.id) }
+            if found { return .Some(i) }
+        }
+    }
+    .None
+}
+
+/// Whether `name` is `<prefix>-<n>`, as Hydra names the runners of a profile.
+priv fn is_managed_name(name: str, prefixes: [str]) -> bool {
+    for prefix in prefixes {
+        if !name.starts_with("$prefix-") { continue }
+        let digits = name[prefix.len() + 1..]
+        if is_digits(digits) && !digits.starts_with("0") { return true }
+    }
+    false
+}
+
+priv fn folded(names: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in names {
+        out.push(fold_name(name))
+    }
+    out
+}
+
+priv fn fold_name(name: str) -> str {
+    name.lower()
+}
