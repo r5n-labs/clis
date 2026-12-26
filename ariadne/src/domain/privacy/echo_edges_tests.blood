@@ -9,7 +9,7 @@ priv const ECHO_FRAMES: [(str, str); 9] = [
     ("ask <word> now", "a.b.example a.b.test a.b.invalid a.b.localhost x.example.com example.net.lan a.example.org xexample.org.uk a_b.lan _a.b.lan _a._b _a. __x.y.z.lan a..lan .a.lan a.lan. a.lan.b a.lan-b"),
     ("ask <word>", "//config.b.io @config.b.io /config.b.io //config.lan config.local //config.local config.corp a1.b.zz a-1.b.zz a.b.zz b.io"),
     ("open <word> now", "https://a.zz/x https://a.zz/ https://a.zz// https://a.zz https://a.zz:1 https://a.zz:1/ https://a.zz: https://u@a.zz https://u@a.zz/ https://a.zz?q https://a.zz/?q https://a.zz/x/?q=/ https://a.zz/x#t https://a.zz/x/// https://a.zz/x). https://a.zz/x],;: https://a.test/x https://a.example.com/x https://127.0.0.1/x https://127.0.0.1:80 https://0.0.0.0/x https://[::1]/x https://[::1]:8/x https://a@b@c.zz/x https://www.a.zz/x https://www.zz/x https://www.a.zz:1 git+ssh://a.zz/x 1http://a.zz/x https:///x"),
-    ("open <word> now", "a.com/x a.zz/x a.zz/1 a1.zz/1 a-b.zz/1 a.lan/1 a.zz/ /a.com/x x@a.com/x config.com/x config.lan/x a.test/x a.ts/x a.com/x. a.com/x/ a.com/x/y, www.a.com/x www.com/x a.c/x a.com//x a_b.com/x"),
+    ("open <word> now", "a.com/x a.zz/x a.zz/1 a1.zz/1 a-b.zz/1 a.lan/1 a.zz/ /a.com/x x@a.com/x config.com/x config.lan/x a.test/x a.ts/x a.com/x. a.com/x/ a.com/x/y, www.a.com/x www.com/x a.c/x a.com//x a_b.com/x /c9.com/run"),
     ("ping <word> now", "127.1.1.1 0.0.0.0 1.2.3.4 1.2.3.4.5 ::1 :: ::1234 fe80::1a2b me@a.com me@a.test a+b@c.de"),
     ("key <word> now", "0123456789abcdef 0123456789abcde 0123456789abcdeg 0123456789012345 abcdefabcdefabcdef 0123456789ABCDEF x-0123456789abcdef ż0123456789abcdef aB3aaaaaaaaaaaaaaaaa aB3aaaaaaaaaaaaaaaa ab3aaaaaaaaaaaaaaaaa AB3AAAAAAAAAAAAAAAAA aBaaaaaaaaaaaaaaaaaa x/aB3aaaaaaaaaaaaaaaaa x+aB3aaaaaaaaaaaaaaaaa x_aB3aaaaaaaaaaaaaaaaa x-aB3aaaaaaaaaaaaaaaaa aB3aaaaaaaa-aB3aaaaaa żaB3aaaaaaaaaaaaaaaaaż"),
 ]
@@ -49,6 +49,7 @@ priv fn echo_limit_cases() -> Vec<EchoCase> {
         added_case([("local:1", "ask a-b.lan"), ("local:2", "ask a.b.lan")], "see a-b.lan", "see a-b.lan and a.b.lan"),
         echo_case([("local:0123456789ab", "x"), (TOKEN_ENTRY_ID, "see local:0123456789ab in the list")], "Now see local:0123456789ab in the list."),
         echo_case(ids, "0123456789ablocal:0123456789ab-2local:0123456789ab-10"),
+        echo_case([(TOKEN_ENTRY_ID, "${stopping_lines()} at https://git.acme.io/ops/infra")], "see git.acme.io/ops/infra"),
         echo_case([(TOKEN_ENTRY_ID, "db7.lan https://db7.lan/x local")], "0local:555555555555 https://db7.lan/x db7.lan/x local:555555555555db7.lan"),
         echo_case([(TOKEN_ENTRY_ID, "a@nas.lan nas.lan/abc ż.nas.lan")], "a@nas.lan/abc a@nas.lan nas.lan/abc"),
         echo_case([(TOKEN_ENTRY_ID, "db7.lan")], "e\u{200B}\u{301} e\u{200B}\u{301}🦊 \u{1D400} db7.lan 🦊"),

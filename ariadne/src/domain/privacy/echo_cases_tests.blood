@@ -159,10 +159,16 @@ test "echo: the cases of the TypeScript tests give what they give there" {
     }
 }
 
+/// Lines that are short enough each, and together too much for a search that tries every start.
+priv fn stopping_lines() -> str {
+    repeated("${repeated("a", 8_000)}\n", 9)
+}
+
 test "echo: an entry of many lines is searched line by line, and one that no search gets through is refused" {
     let p = echo_patterns()
-    let lines = repeated("${repeated("a", 500)}\n", 140)
-    let entry = LocalSource { id: "local:0123456789ab", text: "$lines at https://git.acme.io/ops/infra" }
+    let text = "${stopping_lines()} at https://git.acme.io/ops/infra"
+    assert (try js_matches(p.urls, text)).is_err()
+    let entry = LocalSource { id: "local:0123456789ab", text }
     let index = local_index(p, [entry], [])?
     let found = find_local("see git.acme.io/ops/infra", index, .None)
     assert shown_findings(found) == "cited - copies - echoes local:0123456789ab:token/url[token/url@4-25,token/host@4-15]"
@@ -175,7 +181,8 @@ test "echo: an entry of many lines is searched line by line, and one that no sea
 
 test "echo: a match that a search line by line gives stands where the whole search finds it" {
     let quadratic = js_pattern("a[a-z]*:", "g")
-    let text = "${repeated("${repeated("a", 1_000)}\n", 66)}ż aa:\nx a: a:"
+    let text = "${stopping_lines()}ż aa:\nx a: a:"
+    assert (try js_matches(quadratic, text)).is_err()
     let first = text.find("aa:")?
     let last = text.find("a: a:")?
     let shown: Vec<str> = []
