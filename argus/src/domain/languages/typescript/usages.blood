@@ -1,0 +1,59 @@
+namespace argus
+
+/// The methods that call or make what `target` declares, in the order of the project, without the
+/// target itself, `usages` in TypeScriptReferences.ts.
+priv fn typescript_usages(mut p: TsProject, modules: [TsModule], files: SourceFiles, target: SourceTarget) -> Vec<TargetPlace> {
+    if p.callers.is_none() { p.callers = .Some(ts_callers(mut p, modules)) }
+    let out: Vec<TargetPlace> = []
+    let .Some(m) = p.paths.lookup(target.path) else { return out }
+    if target.id.len() <= target.group.len() { return out }
+    let .Some(unit) = ts_unit_with_target(mut p, modules, m, target.id[target.group.len() + 1..]) else { return out }
+    let .Some(callers) = p.callers else { return out }
+    for place in callers.lookup(ts_record(p, m, unit)) ?? [] {
+        if files.files[place.file].targets[place.target].id != target.id { out.push(place) }
+    }
+    out
+}
+
+/// The methods that call each unit, by its record, `callerIndex` in TypeScriptReferences.ts.
+priv fn ts_callers(mut p: TsProject, modules: [TsModule]) -> Map<u64, Vec<TargetPlace>> {
+    let callers: Map<u64, Vec<TargetPlace>> = Map.new()
+    for m in p.order.clone() {
+        for unit in ts_declared(modules[m]) {
+            let .Some(target) = unit.target else { continue }
+            if unit.kind != .Function { continue }
+            let caller = TargetPlace { file: p.files[m], target }
+            for use in unit.uses {
+                let callee: u64 = match modules[m].expressions[modules[m].uses[use].expression] {
+                    .Call { callee } => callee,
+                    .New { callee } => callee,
+                    _ => { continue }
+                }
+                let answer = ts_answer(mut p, modules, m, callee, modules[m].uses[use].scope)
+                let .Some(.Unit(called)) = p.answers[answer].resolved else { continue }
+                let last: Option<TargetPlace> = match callers.get_view(called) {
+                    .Some(known) => .Some(known[known.len() - 1]),
+                    .None => .None,
+                }
+                if last != .Some(caller) { callers.push_entry(called, caller) }
+            }
+        }
+    }
+    callers
+}
+
+/// What the module at `path` declares outside its functions: its classes without their bodies, its
+/// other declarations and its imports, `declarations` in TypeScriptReferences.ts.
+priv fn typescript_declarations(p: TsProject, modules: [TsModule], path: str) -> Option<str> {
+    let .Some(m) = p.paths.lookup(path) else { return .None }
+    let parts: Vec<str> = []
+    for unit in 0..modules[m].units.len() - 1 {
+        if modules[m].units[unit].scope != 0 { continue }
+        match modules[m].units[unit].kind {
+            .Function => {}
+            .Class => parts.push(ts_unit_header(modules[m], unit).to_owned()),
+            _ => parts.push(ts_unit_source(modules[m], unit).to_owned()),
+        }
+    }
+    .Some(std.text.join(parts, "\n\n"))
+}

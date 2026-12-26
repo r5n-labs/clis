@@ -1,0 +1,115 @@
+namespace argus
+
+/// The bytes of a module that a selection shows already, `renderedCoverage` in render-order.ts.
+/// `earlier` are the parts of former groups in the order of their starts; the units that are asked
+/// about come in the order of theirs, so each part is looked at once.
+priv struct TsCoverage {
+    earlier: Vec<(u64, u64)>
+    next: u64 = 0
+    end: u64 = 0
+}
+
+priv fn ts_covers(mut c: TsCoverage, start: u64, end: u64) -> bool {
+    while c.next < c.earlier.len() && c.earlier[c.next].0 <= start {
+        c.end = std.num.max(c.end, c.earlier[c.next].1)
+        c.next += 1
+    }
+    c.end >= end
+}
+
+/// The selected units in groups of one depth and one file, the nearest first, then in the order of
+/// the paths, each group in the order of the source, `renderOrder` in render-order.ts.
+priv fn ts_render_order(mut p: TsProject, modules: [TsModule], selected: [u64]) -> Vec<Vec<u64>> {
+    let keys: Vec<(u64, u64, u64, u64)> = []
+    for record in selected {
+        let m = p.records[record].module
+        keys.push((p.records[record].depth, ts_rank(mut p, modules, m), modules[m].units[p.records[record].unit].start, record))
+    }
+    keys.sort_by { a, b => if a.0 != b.0 { a.0.cmp(b.0) } else if a.1 != b.1 { a.1.cmp(b.1) } else { a.2.cmp(b.2) } }
+    let groups: Vec<Vec<u64>> = []
+    for i in 0..keys.len() {
+        if i == 0 || keys[i].0 != keys[i - 1].0 || keys[i].1 != keys[i - 1].1 { groups.push([]) }
+        let last = groups.len() - 1
+        groups[last].push(keys[i].3)
+    }
+    groups
+}
+
+/// The selection as its reader gets it, `render` in ReferenceSelection.ts. `root` is the unit of
+/// the target, none when the target is the whole file.
+priv fn ts_rendered(mut s: TsSelection, mut p: TsProject, modules: [TsModule], m: u64, root: Option<u64>, target: SourceTarget, allowance: u64) -> ReferenceSelection {
+    let primary = ts_primary(target)
+    let taken = json_bytes(primary)
+    let remaining = if taken > allowance { 0 } else { allowance - taken }
+    let (start, end) = ts_shown_range(modules[m], root)
+    let local: Vec<str> = if primary.is_empty() { [""] } else { [primary] }
+    let related: Map<str, Vec<str>> = Map.new()
+    let shown: Map<u64, Vec<(u64, u64)>> = Map.new()
+    for group in ts_render_order(mut p, modules, s.selected) {
+        let of = p.records[group[0]].module
+        let earlier: Vec<(u64, u64)> = shown.lookup(of) ?? []
+        earlier.sort_by { a, b => a.0.cmp(b.0) }
+        let coverage = TsCoverage { earlier }
+        for record in group {
+            let unit = p.records[record].unit
+            let full = p.records[record].full
+            let (from, to) = (modules[of].units[unit].start, modules[of].units[unit].end)
+            if of == m && (unit == modules[m].units.len() - 1 || root == .Some(unit) || from >= start && to <= end) { continue }
+            if ts_covers(mut coverage, from, to) { continue }
+            let bytes = ts_record_bytes(mut p, modules, record, full)
+            if bytes > remaining {
+                let note = ts_omitted_note(mut p, modules, record)
+                ts_add_note(mut s, mut p, s.path, note)
+                continue
+            }
+            remaining -= bytes
+            if full {
+                shown.push_entry(of, (from, to))
+                coverage.end = std.num.max(coverage.end, to)
+            }
+            let source = ts_record_source(p, modules, record, full)
+            if of == m { local.push(source) } else { related.push_entry(modules[of].path.clone(), source) }
+        }
+    }
+    let texts: Vec<(str, str)> = []
+    for i in 0..related.len() { texts.push((related.keys_view()[i].clone(), std.text.join(related.values_view()[i], "\n\n"))) }
+    ReferenceSelection { source: std.text.join(local, "\n\n"), related: texts, unresolved: .Some(ts_unresolved(s, p)), scope: .Some(TS_SELECTION_SCOPE.clone()) }
+}
+
+/// The documentation, the comments and the source of the target.
+priv fn ts_primary(target: SourceTarget) -> str {
+    let parts: Vec<str> = []
+    for part in [target.documentation.clone() ?? "", target.leading_comments.clone() ?? target.comments.clone(), target.source.clone()] {
+        if !part.is_empty() { parts.push(part.clone()) }
+    }
+    std.text.join(parts, "\n\n")
+}
+
+/// The bytes that the target itself shows: its unit, or everything up to the last unit.
+priv fn ts_shown_range(m: TsModule, root: Option<u64>) -> (u64, u64) {
+    if root is .Some(unit) { return (m.units[unit].start, m.units[unit].end) }
+    let end: u64 = 0
+    for unit in ts_declared(m) { end = std.num.max(end, unit.end) }
+    (0, end)
+}
+
+/// The notes of the selection by file, as far as they fit, `unresolved` in ReferenceSelection.ts.
+priv fn ts_unresolved(s: TsSelection, p: TsProject) -> Vec<Unresolved> {
+    let remaining = TS_NOTE_BYTES
+    let omitted: u64 = 0
+    let entries: Vec<Unresolved> = []
+    for i in 0..s.notes.len() {
+        let expressions: Vec<str> = []
+        for note in s.notes.values_view()[i] {
+            if p.notes[note].bytes > remaining {
+                omitted += 1
+                continue
+            }
+            remaining -= p.notes[note].bytes
+            expressions.push(p.notes[note].message.clone())
+        }
+        if !expressions.is_empty() { entries.push(Unresolved { path: s.notes.keys_view()[i].clone(), expressions }) }
+    }
+    if omitted > 0 { entries.push(Unresolved { path: s.path.clone(), expressions: ["$omitted further unresolved expressions omitted from this diagnostic list."] }) }
+    entries
+}
