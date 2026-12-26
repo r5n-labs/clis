@@ -12,8 +12,8 @@ priv const NAME_PIECES: [str; 34] = [
 ]
 priv const NAME_VALUES: [str; 6] = ["", "v", "$$x", "/abs", "$${y}", "a b"]
 priv const PLACE_DIRECTORIES: [str; 6] = ["/", "/a", "/a/b", "/a b/ż", "/ari-work/repo", "/x/y/z"]
-priv const PROGRAM_WORDS: [str; 90] = [
-    "a=1", "a+=1", "a", "1a=2", "=", "_x=", "ż=1", "sudo", "env", "!", "{", "while", "time", "exec", "then", "bash", "/bin/sh", "zsh", "fish", "ash", "node", "python3.12", "python3x", "bun", "deno", "ts-node", "tsx", "tsx4", "perl5", "eval", "timeout", "xargs", "nice", "/usr/bin/flock", "5",
+priv const PROGRAM_WORDS: [str; 100] = [
+    "a=1", "a+=1", "a", "1a=2", "=", "_x=", "ż=1", "sudo", "env", "!", "{", "while", "time", "exec", "then", "bash", "/bin/sh", "zsh", "dash", "ksh", "sh", "bun1", "deno2", "node22", "perl", "php8.3", "ruby3", "ts-node1", "fish", "ash", "node", "python3.12", "python3x", "bun", "deno", "ts-node", "tsx", "tsx4", "perl5", "eval", "timeout", "xargs", "nice", "/usr/bin/flock", "5",
     "-c", "-lc", "-Lc", "-c1", "-", "--", "-x", "run", "test", "build.ts", "a/b", "a/", "/", "", "git", "-C", "dir", "--git-dir", "--git-dir=.g", "--git-dirs", "--work-tree", "--work-tree=w", "--exec-path", "--namespace", "status", "checkout", "log", "push", "tag",
     "find", "-delete", "-exec", "-name", "-fls", "sed", "-n", "-e", "-ne", "-E", "-f", "-i", "-i.bak", "--in-place=x", "--expression", "--expression=p", "--file=x", "-l", ".bak", "cat", "rg", "ls", "cd", "popd", "tee", "wc",
 ]
@@ -49,8 +49,8 @@ priv fn read_shell_json(line: str) -> std.json.Value {
     parse_js(line) catch { std.json.Bad { .. } => .Null }
 }
 
-/// The lines in the tests of the TypeScript hooks, as the query `shell-lines` writes them.
-priv fn tested_shell_lines(answered: str) -> Vec<str> {
+/// The texts that the queries `shell-lines` and `shell-known` write, one on each line.
+priv fn answered_texts(answered: str) -> Vec<str> {
     let out: Vec<str> = []
     for line in answered.split("\n") { if read_shell_json(line).as_str() is .Some(text) { out.push(text) } }
     out
@@ -124,7 +124,7 @@ test "shell: what a command writes reaches the same later commands as in TypeScr
         let t = std.r#test.TempDir.with_prefix("ariadne-flow")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("shell-flows")?
-        let chosen = tested_shell_lines(answer(mut r, "tested", t.path(), "shell-lines", [])?)
+        let chosen = answered_texts(answer(mut r, "tested", t.path(), "shell-lines", [])?)
         assert chosen.len() > RECORDED_FLOWS
         let read = answer(mut r, "tested commands", t.path(), "shell-commands", [given_json(t.path(), texts_json(chosen))?])?
         assert_same_lines("tested commands", chosen, read, shell_command_lines(chosen))
@@ -247,10 +247,12 @@ priv fn thrown_programs(seed: u64, count: u64) -> Vec<Vec<str>> {
     out
 }
 
-/// Every word alone, before and after a runner, and every script of `sed`.
-priv fn chosen_programs() -> Vec<Vec<str>> {
+/// Each word of `known` and of `PROGRAM_WORDS` alone, before and after a runner, and every script of `sed`.
+priv fn chosen_programs(known: [str]) -> Vec<Vec<str>> {
     let out: Vec<Vec<str>> = [[]]
-    for word in PROGRAM_WORDS { out.append_move([[word.clone()], [word.clone(), "bash", "-x", "a"], ["bash", word.clone(), "a", "b"], ["bun", word.clone(), "run", "b"], ["git", word.clone(), "log", "status"], ["sed", word.clone(), "p"], ["find", ".", word.clone()], ["xargs", word.clone(), "x"], ["/x/$word", "a"]]) }
+    let words = known.to_vec()
+    for word in PROGRAM_WORDS { words.push(word.clone()) }
+    for word in words { out.append_move([[word.clone()], [word.clone(), "bash", "-x", "a"], ["bash", word.clone(), "a", "b"], ["bun", word.clone(), "run", "b"], ["git", word.clone(), "log", "status"], ["sed", word.clone(), "p"], ["find", ".", word.clone()], ["xargs", word.clone(), "x"], ["/x/$word", "a"]]) }
     for script in SED_LINES { out.append_move([["sed", script.clone()], ["sed", "-ne", script.clone(), "x"], ["sed", "--expression=$script"], ["sed", "-e", "p", "--", script.clone()]]) }
     out
 }
@@ -294,7 +296,9 @@ test "shell: programs, their options and the scripts of sed are told apart as in
         let t = std.r#test.TempDir.with_prefix("ariadne-programs")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("shell-programs")?
-        let given = chosen_programs()
+        let known = answered_texts(answer(mut r, "known", t.path(), "shell-known", [])?)
+        assert known.contains("ionice") && known.contains("-fprint0") && known.contains("--config-env")
+        let given = chosen_programs(known)
         given.append_move(thrown_programs(108, 700))
         let (asked, shown) = asked_programs(given)
         assert_same_lines("programs", shown, answer(mut r, "programs", t.path(), "shell-programs", [given_json(t.path(), asked)?])?, program_lines(given))

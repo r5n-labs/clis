@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkout, inputLines, loadSource, type Query } from "./reference-kit";
+import { checkout, inputLines, loadSource, type Query, sourceRoot } from "./reference-kit";
 
 type Command = { documents: string[]; words: string[] };
 type Place = { directories: string[]; unknown: boolean };
@@ -18,6 +18,8 @@ type Named = { directories: string[]; names: Record<string, string>; text: strin
 const TEMPORARY = "/ari-temporary";
 const HOOK_TESTS = "packages/ariadne/tests/hooks";
 const SHELL_TESTS = ["shell", "shell-mentions", "shell-mentions-text", "people-only", "user-scope-guards"];
+const SHELL_SOURCES = ["shell-flow", "shell-words", "shell-writes"];
+const SOURCE_TEXT = /"([^"\n]+)"/g;
 const TEXT_LITERAL = /"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\[`$]|\$(?!\{))*`/g;
 const SHELL_SIGN = /[\s;&|<>$`(){}]/;
 
@@ -39,6 +41,12 @@ function testedLines(): string[] {
   const files = SHELL_TESTS.map((name) => readFileSync(join(checkout, HOOK_TESTS, `${name}.test.ts`), "utf8"));
   const texts = files.flatMap((file) => (file.match(TEXT_LITERAL) ?? []).map(literalText));
   return [...new Set(texts.filter((text): text is string => text !== null && SHELL_SIGN.test(text)))];
+}
+
+function sourceWords(): string[] {
+  const files = SHELL_SOURCES.map((name) => readFileSync(join(sourceRoot, "services/hooks", `${name}.ts`), "utf8"));
+  const texts = files.flatMap((file) => [...file.matchAll(SOURCE_TEXT)].map(([, text = ""]) => text));
+  return [...new Set(texts.flatMap((text) => text.split(" ")).filter((word) => word !== ""))].sort();
 }
 
 export const shellQueries: Record<string, Query> = {
@@ -89,6 +97,10 @@ export const shellQueries: Record<string, Query> = {
   "shell-lines": () =>
     testedLines()
       .map((line) => JSON.stringify(line))
+      .join("\n"),
+  "shell-known": () =>
+    sourceWords()
+      .map((word) => JSON.stringify(word))
       .join("\n"),
   "shell-parts": async () => {
     const { tokensOf } = await flow();
