@@ -3,7 +3,141 @@
   "attempts": 0,
   "base": "a2fc6dc473ba39167d970365d85aaf93f44be837",
   "contractHash": "76729a729e39b095a4c20f488d2f9d05490ec646c5194b4db5c2a193a74a607d",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T11:23:46.553Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "8 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 677,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k resource:",
+              "durationMs": 7674,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "resource",
+              "ok": true,
+              "outputSha256": "405f5f2c0e6f61949b7f0014f6ac6af23160e730dd35b5dd08a2c9d96b51e2af",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k gettext:",
+              "durationMs": 2902,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "gettext",
+              "ok": true,
+              "outputSha256": "622001e67735b285a87f44f35635a478a18d463fb3016f1018a973d762d98f86",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=2 executed=1 passed=2 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "for name in resource-files resource-selections gettext-targets; do test -s argus/fixtures/typescript/$name.txt || exit 1; done; ! grep -rn 'packages/argus' argus/src --include=*_tests.blood",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 69459,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "32309b2a20fa713d5ed13e6927a4c4b8fddeeede59bc852e2583ce801eb8272a",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=82 executed=68 passed=82 failed=0 skipped=0 refused=0 cached=14",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Formats' argus/AGENTS.md && grep -q '## Formats' argus/docs/changes-from-ts.md",
+              "durationMs": 9,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 111,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "32525a422a1dbede6be218537500cddb1e0d06716157ec87a2a54eec92a90049",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1233 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 779,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "dd52323496cdffd4e40bfe4a2135272d3b70086a66d83c0aa3bdc02116a972c0",
+              "outputTail": "Checked 1349 files in 702ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "24 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1689 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "8ee3232cebd0c5bd3b29503f15e590313babd5d3"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +160,23 @@
       "detail": "a2fc6dc473ba39167d970365d85aaf93f44be837",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T11:23:46.553Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-argus-to-blood-godot-resources-gettext-catalogues",
-  "journalStats": null,
+  "journalStats": {
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 133947065622380,
+    "shell": 1,
+    "stop": 1
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1727,5 +1874,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
