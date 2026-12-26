@@ -1,0 +1,338 @@
+namespace ariadne
+
+/// Stands in the samples where a secret is cut into pieces, so that no scan of the repository takes a
+/// sample for a secret. `sample` puts the pieces together.
+priv const PIECE_MARK: str = "·"
+
+priv fn sample(pieces: str) -> str {
+    pieces.replace(PIECE_MARK, "")
+}
+
+/// `REVIEW_SAMPLES` of privacy-scan.test.ts: a text and the kind that both modes find.
+priv const REVIEW_SAMPLES: [(str, str); 16] = [
+    ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI·K7MDENG·bPxRfiCYEXAMPLEKEY", "token"),
+    ("{\"password\": \"Sup3r·SecretValue!\"}", "token"),
+    ("db_password: \"Sup3r·SecretValue\"", "token"),
+    ("The staging password is Sup3r·SecretValue", "token"),
+    ("sk·_live_51HxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxXYZ", "token"),
+    ("AI·zaSyD-EXAMPLEEXAMPLEEXAMPLEEXAMPLE123", "token"),
+    ("xa·pp-1-A0EXAMPLE-1234567890-abcdefabcdefabcdefabcdefabcdef", "token"),
+    ("https://hooks.·slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX", "token"),
+    ("postgres://admin:Sup3r·SecretValue@db.example.com:5432/app", "token"),
+    ("https://deploy:Sup3r·SecretValue@registry.example.com/", "token"),
+    ("//registry.npmjs.org/:_auth·Token=abcdef0123456789abcdef0123456789", "token"),
+    ("cd /Users/alice", "home-path"),
+    ("Call Alice on +44 7700 900123 for access", "phone"),
+    ("10.0.0.5", "ip-address"),
+    ("Authorization: Bearer abc123", "token"),
+    ("secret_key_base 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "token"),
+]
+
+/// `KEPT_ON_PURPOSE`: texts in which no mode finds anything.
+priv const KEPT_SAMPLES: [str; 4] = [
+    "ssh into build-07.prod.acme.io to rotate keys",
+    "Keys live in ~/.ssh/id_ed25519_work",
+    "/root/.aws/credentials holds the deploy profile",
+    "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+]
+
+/// `POSITIVE`: one text for each thing that the import marks.
+priv const POSITIVE_SAMPLES: [(str, str); 44] = [
+    ("Write to someone@example.org about it.", "email"),
+    ("The box answers on 10.20.30.40 today.", "ip-address"),
+    ("Its address is fd00:1234::abcd:1 now.", "ip-address"),
+    ("The service runs on box-1.internal for now.", "internal-host"),
+    ("The service runs on box-1.local for now.", "internal-host"),
+    ("The service runs on box-1.lan for now.", "internal-host"),
+    ("The service runs on box-1.localdomain for now.", "internal-host"),
+    ("The service runs on box-1.home.arpa for now.", "internal-host"),
+    ("The service runs on box-1.corp for now.", "internal-host"),
+    ("The service runs on box-1.intranet for now.", "internal-host"),
+    ("The service runs on box-1.ts.net for now.", "internal-host"),
+    ("It used gh·p_xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used gh·o_xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used gh·u_xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used gh·s_xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used gh·r_xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used github·_pat_xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used gl·pat-xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used xo·xb-xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used xo·xp-xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used np·m_xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("It used s·k-xxxxxxxxxxxxxxxxxxxxxxxx once.", "token"),
+    ("The key id was AK·IAQQQQQQQQQQQQQQQQ then.", "token"),
+    ("-----BEGIN PRIVATE· KEY-----", "token"),
+    ("A session held ey·Jaaaaaaaaaaaa.bbbbbbbbbbbb.cccccccccccc once.", "token"),
+    ("Send Bearer xxxxxxxxxxxxxxxxxxxxxxxx along.", "token"),
+    ("token=vvvvvvvvvv", "token"),
+    ("token: vvvvvvvvvv", "token"),
+    ("secret=vvvvvvvvvv", "token"),
+    ("secret: vvvvvvvvvv", "token"),
+    ("password=vvvvvvvvvv", "token"),
+    ("password: vvvvvvvvvv", "token"),
+    ("passwd=vvvvvvvvvv", "token"),
+    ("passwd: vvvvvvvvvv", "token"),
+    ("api_key=vvvvvvvvvv", "token"),
+    ("api_key: vvvvvvvvvv", "token"),
+    ("apikey=vvvvvvvvvv", "token"),
+    ("apikey: vvvvvvvvvv", "token"),
+    ("Notes live in /Users/alice/notes today.", "home-path"),
+    ("Notes live in /home/alice/notes today.", "home-path"),
+    ("Notes live in C:\\Users\\alice\\notes today.", "home-path"),
+    ("The project directory is -Users-alice-project here.", "home-path"),
+    ("The project directory is -home-alice-project here.", "home-path"),
+    ("The project directory is C--Users-alice-project here.", "home-path"),
+]
+
+/// `NEGATIVE`.
+priv const NEGATIVE_SAMPLES: [str; 8] = [
+    "Commit a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5 fixed it.",
+    "The digest is 0f1e2d3c0f1e2d3c0f1e2d3c0f1e2d3c0f1e2d3c0f1e2d3c0f1e2d3c0f1e2d3c.",
+    "The job runs at 12:30:45 every day.",
+    "Use std::vector for the buffer.",
+    "Call Feed::Add with the item.",
+    "Edit .claude/settings.local.json by hand.",
+    "A stay-at-home-mum blog is unrelated.",
+    "See example.com for details.",
+]
+
+/// `FLAGGED`: texts in which both modes find the same kind.
+priv const FLAGGED_SAMPLES: [(str, str); 62] = [
+    ("password: CorrectHorseBatteryStaple", "token"),
+    ("password: correctHorseBatteryStaple", "token"),
+    ("API_KEY=AB12CD34·EF56GH78IJ90", "token"),
+    ("pwd: a1b2c", "token"),
+    ("password=12345", "token"),
+    ("secret=abc123.def456", "token"),
+    ("//registry.npmjs.org/:_auth·Token=np·m_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "token"),
+    ("export GITHUB_TOKEN=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "token"),
+    ("The token was ab12cd34ef", "token"),
+    ("Run curl -H 'Authorization: Bearer t0k3n9' https://api.acme.io", "token"),
+    ("AS·IAQQQQQQQQQQQQQQQQ", "token"),
+    ("rk·_live_a1a1a1a1a1a1a1a1a1a1a1a1", "token"),
+    ("xo·xe-1-a1a1a1a1a1a1a1a1a1a1a1a1", "token"),
+    ("S·G.aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "token"),
+    ("https://discord.com/api/·webhooks/123456789/Ab_Ab_Ab_Ab_Ab_Ab_Ab_Ab_Ab_Ab_", "token"),
+    ("https://deploy:Sup3r·SecretValue@registry.acme.io/", "token"),
+    ("REDIS_URL=redis://:Sup3r·SecretValue@redis:6379/0", "token"),
+    ("redis://:Sup3r·SecretValue@cache.example.com:6379", "token"),
+    ("redis://:Sup3r·SecretValue@cache.prod.acme.io:6379", "token"),
+    ("JWT_SECRET=dev-9f8a7b6c5d4e3f2a1b bun test", "token"),
+    ("API_TOKEN=test-token-123456789 bun test", "token"),
+    ("API_TOKEN=Test-Token-123 bun test", "token"),
+    ("PGPASSWORD=postgres1 psql", "token"),
+    ("The token is test-9f8a7b6c5d4e.", "token"),
+    ("DB_PASSWORD=Tq)8vN#2pL!x", "token"),
+    ("DB_PASSWORD=Tq(8vN#2pL!x", "token"),
+    ("db_password: \"Ab|cd1234efgh\"", "token"),
+    ("export API_KEY=K>7f2Lq9wZ0pR4", "token"),
+    ("password: HUNTER2HUNTER2X,", "token"),
+    ("TOKEN=ABCDEFGHIJKLMNOP;", "token"),
+    ("secret: JBSWY3DPEHPK3PXP,", "token"),
+    ("DB_PASSWORD=Tq(8)vN#2pL!x", "token"),
+    ("export API_KEY=K<7>f2Lq9wZ0pR4", "token"),
+    ("password: Ab[1]cd!2345", "token"),
+    ("secret=xY(7)Qz9!kL2m", "token"),
+    ("password=Pa(ss)w0rd!99", "token"),
+    ("The password is Spring2024-office", "token"),
+    ("The password is hunter22-staging", "token"),
+    ("The token was a8f3k2l9-prod", "token"),
+    ("The password is Tr0ub4dor-horse", "token"),
+    ("The password is abc123-dev.", "token"),
+    ("The DB_PASSWORD is Sup3r·SecretValue", "token"),
+    ("The staging password is: Sup3r·SecretValue", "token"),
+    ("-----BEGIN PGP PRIVATE· KEY BLOCK-----", "token"),
+    ("-----END RSA PRIVATE· KEY-----", "token"),
+    ("Call +1 415 555 0132 for access.", "phone"),
+    ("On-call: +44 7700 900123 2026", "phone"),
+    ("Call +44 20 7946 0958 0900 to 1700", "phone"),
+    ("Call +49 30 1234 5678 9012 ext", "phone"),
+    ("+1 415 555 0132 123 456", "phone"),
+    ("Is the cache in /Users/alice?", "home-path"),
+    ("cd /home/alice", "home-path"),
+    ("/mnt/c/Users/alice/notes", "home-path"),
+    ("/var/home/alice/notes", "home-path"),
+    ("PATH=/usr/bin:/Users/alice/bin", "home-path"),
+    ("alice@box:/home/alice/notes", "home-path"),
+    ("file:///Users/alice/notes", "home-path"),
+    ("db.acme.internal", "internal-host"),
+    ("grafana.local:3000", "internal-host"),
+    ("https://grafana.local/", "internal-host"),
+    ("cache9.corp.internal", "internal-host"),
+    ("this.state.local", "internal-host"),
+]
+
+/// `FALSE_POSITIVES`: texts that look like private data and hold none.
+priv const CLEAN_SAMPLES: [str; 87] = [
+    "PGPASSWORD=postgres psql -h localhost -c 'select 1'",
+    "MINIO_ROOT_PASSWORD=minioadmin bun test tests/storage",
+    "API_TOKEN=test-token-123 bun test",
+    "JWT_SECRET=dev-secret-1 bun test tests/auth",
+    "{\"run\": \"DB_PASSWORD=local_db_pass_2 bun test\"}",
+    "The test token is test-token-123.",
+    "max_tokens: 128000",
+    "estimatedTokens: 1048576",
+    "input_tokens: 152340",
+    "TOKEN_LIMIT=100000",
+    "tokenizer: cl100k_base",
+    "credential.helper=manager-core",
+    "resetPasswordUrl: /auth/reset-password",
+    "secretName: registry-credentials",
+    "apiKeyHeader: X-Goog-Api-Key",
+    "The token is HttpOnly.",
+    "The token is GitHub's to issue.",
+    "The session token is JWT-signed.",
+    "The Bun pin is v1.4.10.",
+    "The password is stored in the vault.",
+    "Bearer tokens expire after an hour.",
+    "The session token is HS256-signed and expires after an hour.",
+    "The token is base64url-encoded and 43 characters long.",
+    "The token is base64-encoded before it is sent.",
+    "The secret is sha256-hashed at rest.",
+    "The password is argon2id-hashed.",
+    "The secret is 32-bytes of random data.",
+    "The token was 32-bytes long.",
+    "The api key is AES256-encrypted.",
+    "The token is utf8-safe.",
+    "The token is base64url.",
+    "The token was v2-signed.",
+    "The token is hmac-sha256 signed.",
+    "The token is HMAC-SHA256 signed.",
+    "The token is ES256-signed.",
+    "The token was v10-signed.",
+    "The secret is 32-bytes-long.",
+    "The token was ab12cd3.",
+    "The token is 256-bit.",
+    "the password is ab12cd3?",
+    "token: string",
+    "token: SessionToken | null",
+    "Its type is `token: SessionToken`.",
+    "const input = { token: SessionToken };",
+    "token: Uint8Array;",
+    "apiKey: config.apiKey",
+    "password: z.string().min(8)",
+    "const token = tokens[next];",
+    "const token = getToken();",
+    "secret: config.secrets[0].value",
+    "token: headers.get(name).trim()",
+    "const shape = { token: tokenSchema };",
+    "export const token: ReadonlyArray<string> = [];",
+    "token: GITHUB_TOKEN",
+    "token: SessionToken|null",
+    "token: `GITHUB_TOKEN`",
+    "secret: `process.env.FOO`",
+    "The workflow passes token: `SessionToken`.",
+    "Set the password: `<password>` in the form.",
+    "Pass api_key: `$$API_KEY` to the client.",
+    "The default is password=`changeme` on dev.",
+    "Read it as token: `process.env.NPM_TOKEN` in code.",
+    "secret: `SECRET_NAME`",
+    "const parsed: Map<string, Token> = { token: parse(input, options) };",
+    "NODE_AUTH_TOKEN: $${{ secrets.NPM_TOKEN }}",
+    "password=<password>",
+    "Files live under /Users/<you>/projects.",
+    "cd /home/runner/work",
+    "cd /home/node/app",
+    "cd /home/ubuntu",
+    "cd /home/ec2-user",
+    "cd /home/vscode",
+    "cd /home/circleci",
+    "cd /home/linuxbrew",
+    "Gitea keeps repositories in /home/git/repositories on the server.",
+    "Codespaces mount the repository under /home/codespace/workspace.",
+    "The hydra runner lives in /home/ci/.hydra/runners.",
+    "Does CI check out into /home/runner?",
+    "It runs as /home/node!",
+    "[/home/ubuntu]",
+    "The encoded directory is -home-me-repo here.",
+    "The server listens on 127.0.0.1:3000.",
+    "The documentation address 192.0.2.10 is reserved.",
+    "postgres://postgres:postgres@localhost/app",
+    "api.default.svc.cluster.local",
+    "A task id such as ask-the-reviewer-before-merging-anything stays readable.",
+    "Commit a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5a1b2c3d4e5 fixed it.",
+]
+
+/// `IMPORT_ONLY`: texts that only the import marks.
+priv const IMPORT_ONLY_SAMPLES: [(str, str); 8] = [
+    ("guard.local, context.local, session.local, input.local, entry.local and facts.local are members.", "internal-host"),
+    ("git clone git@github.com:owner/repo.git", "email"),
+    ("Write to someone@example.com about it.", "email"),
+    ("Edit src/pages/home/index.tsx for the start page.", "home-path"),
+    ("Check the signing key with ssh -T git@github.com before the first push.", "email"),
+    ("The remote is ssh://git@github.com/owner/repo.git here.", "email"),
+    ("A key type other than sk-ssh-ed25519@openssh.com only warns.", "email"),
+    ("Open https://app.acme.io/home/dashboard after login.", "home-path"),
+]
+
+/// Four lines of a key that no program made: `fake-key-material-line-<n>-` in base64.
+priv const KEY_BODY: [str; 4] = [
+    "ZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0wLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt",
+    "ZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0xLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt",
+    "ZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0yLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt",
+    "ZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0zLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt",
+]
+/// Where a tail cuts into the first line of a key.
+priv const KEY_CUT: u64 = 24
+priv const KEY_NAME: str = "PRIVATE· KEY"
+/// What the test of pairs puts between two samples.
+priv const PAIR_GLUES: [str; 8] = ["", " ", "/", ":", "(", ")", "@", "="]
+
+/// The first or the last line of a key: `word` is `BEGIN` or `END`, `label` the kind, such as `RSA`.
+priv fn key_line(word: str, label: str) -> str {
+    "-----$word ${sample(KEY_NAME).replace("PRIVATE", "$label PRIVATE")}-----"
+}
+
+/// A whole key as OpenSSH writes it.
+priv fn openssh_key() -> str {
+    "${key_line("BEGIN", "OPENSSH")}\n${std.text.join(KEY_BODY.to_vec(), "\n")}\n${key_line("END", "OPENSSH")}"
+}
+
+priv fn pgp_key() -> str {
+    let end = key_line("END", "PGP").replace("KEY", "KEY BLOCK")
+    "${end.replace("END", "BEGIN")}\nVersion: fixture\n\n${std.text.join(KEY_BODY.to_vec(), "\n")}\n=Ab12\n$end"
+}
+
+/// The end of a key, whose first line a tail cut off, with `leads` in front of its lines.
+priv fn cut_key(leads: [str; 4], line_end: str) -> str {
+    let out = ""
+    for i in 0..3 { out.push("${leads[i]}${KEY_BODY[i + 1]}$line_end") }
+    out.push("${leads[3]}${key_line("END", "RSA")}")
+    out
+}
+
+/// `CUT_TAILS` and the other texts with keys of the TypeScript tests.
+priv fn key_texts() -> Vec<str> {
+    let body = std.text.join(KEY_BODY[1..].to_vec(), " ")
+    [
+        "$$ cat deploy.key\n${openssh_key()}\nexit 1",
+        "key: ${pgp_key()}",
+        "Is it valid?\n${openssh_key().split(KEY_BODY[2])[0]}",
+        "FAILED\n${cut_key(["", "", "", ""], "\n")}\nexit 1",
+        "${openssh_key()}\n${pgp_key()}",
+        "FAILED\n${cut_key(["    ", "    ", "    ", "    "], "  \n")}\nexit 1",
+        cut_key(["web-1  | ", "web-12 | ", "web-1  | ", "web-1  | "], "\n"),
+        cut_key(["2026-12-16T10:00:01.125Z ", "2026-12-16T10:00:01.5Z ", "2026-12-16T10:00:02Z ", "2026-12-16T10:00:02Z "], "\n"),
+        "${cut_key(["", "", "", ""], "\\n")}\\n\", \"client_id\": \"1\"}",
+        "PRIVATE_KEY=\"${KEY_BODY[0][KEY_CUT..]} $body ${key_line("END", "RSA")}\"",
+        "    ${cut_key(["", "    ", "    ", "    "], "\n")}\n  port: 443",
+    ]
+}
+
+/// Texts of the TypeScript tests that show how a redaction reads.
+priv const REDACTED_SAMPLES: [str; 14] = [
+    "GITHUB_TOKEN=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA in /Users/alice/repo for alice@acme.io",
+    "https://deploy:Sup3r·SecretValue@registry.acme.io/",
+    "redis://:Sup3r·SecretValue@redis:6379/0",
+    "Is the cache in /Users/alice? Or [/home/bob]?",
+    "cannot reach cache9.corp.internal at 10.0.0.5",
+    "call +44 7700 900123 now",
+    "see -Users-alice-project",
+    "C:\\Users\\alice\\notes",
+    "Ｆｕｌｌ width stays\npassword: Sup3r·SecretValue\n/home/node/app stays",
+    "box-1.lan/Users/alice/repo",
+    "+44 20 7946 0958 2026 at 10.20.30.40 in C:\\Users\\carol\\x",
+    "first line\nmail alice@acme.io or call +44 20 7946 0958",
+    "CI uses gh·p_AAAAAAAAAA\u{200B}AAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "",
+]

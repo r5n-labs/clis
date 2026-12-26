@@ -3,6 +3,7 @@ import { formatQueries } from "./reference-formats";
 import { type Query, query } from "./reference-kit";
 import { markdownQueries } from "./reference-markdown";
 import { patternQueries } from "./reference-patterns";
+import { privacyQueries } from "./reference-privacy";
 import { recordQueries } from "./reference-records";
 import { textQueries } from "./reference-text";
 import { valueQueries } from "./reference-values";
@@ -13,6 +14,7 @@ const queries: Record<string, Query> = {
   ...formatQueries,
   ...markdownQueries,
   ...patternQueries,
+  ...privacyQueries,
   ...recordQueries,
   ...textQueries,
   ...valueQueries,
