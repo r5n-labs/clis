@@ -1,0 +1,26 @@
+namespace ariadne
+
+priv const MAX_MODEL_NAME_LENGTH: u64 = 200
+priv const MODEL_NAME_RULE: str = "it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"
+priv const MODEL_NAME_HINT: str = "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+priv const MODEL_NAME_MARKS: [u8; 11] = ['.', '_', ':', '/', '@', '+', '=', '[', ']', '#', '-']
+
+/// `/^[A-Za-z0-9][A-Za-z0-9._:/@+=[\]#-]*$/` and not too long.
+priv fn is_model_name(text: str) -> bool {
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if is_letter(b) || is_digit(b) { continue }
+        if i == 0 || !MODEL_NAME_MARKS.any({ mark => mark == b }) { return false }
+    }
+    !text.is_empty() && text.len() <= MAX_MODEL_NAME_LENGTH
+}
+
+priv fn model_name_problem(subject: str) -> str {
+    "$subject must be a model name: $MODEL_NAME_RULE"
+}
+
+priv fn read_model_name(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let name = read_non_empty_string(v, path)?
+    if !is_model_name(name) { fail invalid(model_name_problem(path)) }
+    name
+}

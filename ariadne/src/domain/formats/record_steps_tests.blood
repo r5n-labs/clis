@@ -1,0 +1,203 @@
+namespace ariadne
+
+priv const RECORDED_STEPS: u64 = 80
+priv const LIVE_STEPS: u64 = 8_000
+priv const STEP_NAMES: [str; 15] = ["ready", "start", "failure", "success", "waiting", "block", "resolve", "approve", "amend", "note", "signature", "stats", "used", "promoted", "unpromoted"]
+priv const STEP_TEXTS: [str; 9] = ["Fix it", " padded\u{A0}\n", "", " \n\u{FEFF}", "see local:0123456789ab, then go on", "Zażółć 🦊", "a (contract x)", "local:0123456789ab", "two\nlines"]
+priv const STEP_STAGES: [str; 4] = ["red", "green", "design", "local:0123456789ab"]
+priv const STEP_FILES: [str; 6] = ["src/a.test.ts", "10", "9", "ż.ts", "🦊.ts", "\u{FFFD}.ts"]
+
+/// A step, its arguments as the TypeScript code takes them, and what it makes of a record.
+priv struct StepTry {
+    name: str
+    args: Vec<std.json.Value>
+    result: Result<TaskRecord, clikit.Fault>
+}
+
+priv fn step_text(mut g: std.rand.Rng) -> str {
+    STEP_TEXTS[g.below(STEP_TEXTS.len)].clone()
+}
+
+priv fn step_hash(mut g: std.rand.Rng, size: u64) -> str {
+    repeated("0123456789abcdef"[g.below(16)..][..1], size)
+}
+
+priv fn step_hashes(mut g: std.rand.Rng) -> Map<str, str> {
+    let out: Map<str, str> = Map.new()
+    for _ in 0..g.below(4) { out.insert(STEP_FILES[g.below(STEP_FILES.len)].clone(), step_hash(mut g, DIGEST_DIGITS)) }
+    out
+}
+
+priv fn step_gates(mut g: std.rand.Rng) -> Vec<GateResult> {
+    let out: Vec<GateResult> = []
+    for _ in 0..g.below(4) {
+        let result = GateResult { gate: GATE_KINDS[g.below(GATE_KINDS.len)].1, ok: g.below(2) == 0, summary: step_text(mut g) }
+        for _ in 0..g.below(3) { result.details.push(step_text(mut g)) }
+        for _ in 0..g.below(3) {
+            let outcome = CommandOutcome { command: step_text(mut g), exit_code: if g.below(3) == 0 { .None } else { .Some(g.below(256)) }, timed_out: g.below(4) == 0, duration_ms: g.below(100_000), output_sha256: step_hash(mut g, DIGEST_DIGITS), output_tail: step_text(mut g) }
+            result.checks.push(CheckEvidence { name: "unit", expect: STAGE_EXPECTATIONS[g.below(STAGE_EXPECTATIONS.len)].1, ok: result.ok, outcome })
+        }
+        out.push(result)
+    }
+    out
+}
+
+priv fn step_attempt(mut g: std.rand.Rng, at: str) -> FailedAttempt {
+    FailedAttempt { stage: STEP_STAGES[g.below(STEP_STAGES.len)].clone(), at: at.clone(), tree_hash: step_hash(mut g, 40), gates: step_gates(mut g) }
+}
+
+priv fn step_events(mut g: std.rand.Rng, at: str) -> Vec<JournalEvent> {
+    let out: Vec<JournalEvent> = []
+    for i in 0..g.below(6) {
+        let detail: Map<str, JournalDetail> = Map.new()
+        if i % 2 == 0 { detail.insert("path", .Text(step_text(mut g))) }
+        if i % 3 == 0 { detail.insert("exitCode", .Number(1.5)) }
+        out.push(JournalEvent { at: at.clone(), type_: JOURNAL_EVENT_TYPES[g.below(JOURNAL_EVENT_TYPES.len)].1, task: "x", detail })
+    }
+    out
+}
+
+priv fn frozen_members(frozen: FrozenHashes) -> Vec<(str, std.json.Value)> {
+    [("contractHash", clikit.str_json(frozen.contract_hash)), ("gatesHash", clikit.opt_json(frozen.gates_hash)), ("lockHashes", hashes_json(frozen.lock_hashes)), ("stageTestHashes", hashes_json(frozen.stage_test_hashes))]
+}
+
+priv fn step_frozen(mut g: std.rand.Rng) -> FrozenHashes {
+    FrozenHashes { contract_hash: step_hash(mut g, DIGEST_DIGITS), gates_hash: if g.below(3) == 0 { .None } else { .Some(step_hash(mut g, DIGEST_DIGITS)) }, lock_hashes: step_hashes(mut g), stage_test_hashes: step_hashes(mut g) }
+}
+
+/// The step that comes next: mostly one that the status of `record` allows.
+priv fn next_step(mut g: std.rand.Rng, record: TaskRecord) -> str {
+    if g.below(6) == 0 { return STEP_NAMES[g.below(STEP_NAMES.len)].clone() }
+    let usual: Vec<str> = match record.status {
+        .Draft => ["ready"],
+        .Ready => ["start"],
+        .Active => ["failure", "failure", "success", "success", "waiting", "block", "approve", "approve", "amend", "note", "signature", "stats", "used"],
+        .Blocked => ["resolve", "resolve", "amend", "note", "stats"],
+        .Done => ["amend", "note", "signature", "stats", "used", "promoted", "unpromoted"],
+    }
+    usual[g.below(usual.len())].clone()
+}
+
+priv fn take_step(mut g: std.rand.Rng, record: TaskRecord, journal: [JournalEvent], at: str) -> StepTry {
+    let name = next_step(mut g, record)
+    let when = clikit.str_json(at)
+    match name {
+        "ready" => StepTry { name, args: [when], result: try mark_ready(record, at) },
+        "start" => {
+            let base = step_hash(mut g, 40)
+            let frozen = step_frozen(mut g)
+            StepTry { name, args: [clikit.str_json(base), members_json(frozen_members(frozen)), when], result: try start_record(record, base, frozen, at) }
+        },
+        "failure" => {
+            let attempt = step_attempt(mut g, at)
+            let budget = g.below(5)
+            StepTry { name, args: [failed_attempt_json(attempt), count_json(budget)], result: try record_failure(record, attempt, budget, without_local_ids) }
+        },
+        "success" => {
+            let attempt = step_attempt(mut g, at)
+            let evidence = StageEvidence { stage: attempt.stage.clone(), at: at.clone(), tree_hash: attempt.tree_hash.clone(), gates: attempt.gates.clone(), test_hashes: step_hashes(mut g) }
+            let count = 1 + g.below(4)
+            let tests = step_hashes(mut g)
+            StepTry { name, args: [stage_evidence_json(evidence), count_json(count), hashes_json(tests)], result: try record_stage_success(record, evidence, count, tests, without_local_ids) }
+        },
+        "waiting" => {
+            let attempt = step_attempt(mut g, at)
+            StepTry { name, args: [failed_attempt_json(attempt)], result: try record_waiting(record, attempt, without_local_ids) }
+        },
+        "block" => {
+            let reason = step_text(mut g)
+            let by: Option<str> = if g.below(2) == 0 { .None } else { .Some(["ari run", "Ada"][g.below(2)].clone()) }
+            StepTry { name, args: [clikit.str_json(reason), when, clikit.opt_json(by)], result: try block_record(record, reason, at, by, without_local_ids) }
+        },
+        "resolve" => {
+            let text = step_text(mut g)
+            StepTry { name, args: [clikit.str_json(text), when], result: try resolve_record(record, text, at) }
+        },
+        "approve" => {
+            let approved = ApprovedStage { stage: STEP_STAGES[g.below(STEP_STAGES.len)].clone(), by: step_text(mut g), state: ReviewedState { tree_hash: if g.below(3) == 0 { .None } else { .Some(step_hash(mut g, 40)) }, artifact_hashes: step_hashes(mut g) } }
+            let given = members_json([("artifactHashes", hashes_json(approved.state.artifact_hashes)), ("by", clikit.str_json(approved.by)), ("stage", clikit.str_json(approved.stage)), ("treeHash", clikit.opt_json(approved.state.tree_hash))])
+            StepTry { name, args: [given, when], result: try approve_record(record, approved, at) }
+        },
+        "amend" => {
+            let stage: Option<str> = if g.below(2) == 0 { .None } else { .Some(STEP_STAGES[g.below(STEP_STAGES.len)].clone()) }
+            let base: Option<str> = match g.below(3) { 0 => .None, 1 => record.base.clone(), _ => .Some(step_hash(mut g, 40)) }
+            let amendment = Amendment { frozen: step_frozen(mut g), reason: step_text(mut g), stage, base }
+            let members = frozen_members(amendment.frozen)
+            members.append_move([("reason", clikit.str_json(amendment.reason)), ("stage", clikit.opt_json(amendment.stage)), ("base", clikit.opt_json(amendment.base))])
+            StepTry { name, args: [members_json(members), when], result: try amend_record(record, amendment, at) }
+        },
+        "note" => {
+            let text = step_text(mut g)
+            let by: Option<NoteAuthor> = if g.below(3) == 0 { .Some(.Run) } else { .None }
+            let author: Option<str> = if by.is_some() { .Some("run") } else { .None }
+            StepTry { name, args: [clikit.str_json(text), when, clikit.opt_json(author)], result: try add_note(record, text, at, by) }
+        },
+        "signature" => {
+            let entry = SignatureEntry { kind: DECISION_KINDS[g.below(DECISION_KINDS.len)].1, at: ["b", "a", "🦊", "\u{FFFD}"][g.below(4)].clone(), signer: step_text(mut g), payload: "{}", signature: step_hash(mut g, 8) }
+            StepTry { name, args: [signature_json(entry)], result: .Ok(with_signature(record, entry)) }
+        },
+        "stats" => {
+            let events = journal[..g.below(journal.len + 1)]
+            let given: Vec<std.json.Value> = []
+            for event in events { given.push(journal_event_json(event)) }
+            StepTry { name, args: [js_list(move given)], result: .Ok(with_journal_stats(record, events)) }
+        },
+        "used" => {
+            let ids: Vec<str> = []
+            for _ in 0..g.below(4) { ids.push(STEP_FILES[g.below(STEP_FILES.len)].clone()) }
+            StepTry { name, args: [texts_json(ids)], result: .Ok(with_knowledge_used(record, ids)) }
+        },
+        _ => {
+            let indices: Vec<u64> = []
+            let given: Vec<std.json.Value> = []
+            for _ in 0..1 + g.below(2) {
+                indices.push(g.below(record.notes.len() + 1))
+                given.push(count_json(indices[indices.len() - 1]))
+            }
+            let result: Result<TaskRecord, clikit.Fault> = if name == "promoted" { try mark_notes_promoted(record, indices) } else { .Ok(unmark_notes_promoted(record, indices)) }
+            StepTry { name, args: [js_list(move given)], result }
+        },
+    }
+}
+
+/// `count` tasks, each taken through some steps: what TypeScript is asked and what Blood makes of it, in
+/// the form of the query `record-steps`.
+priv fn stepped_tasks(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let asked: Vec<std.json.Value> = []
+    let lines: Vec<str> = []
+    for _ in 0..count {
+        let record = new_record("x", "2026-01-05T10:00:00.000Z")
+        let journal = step_events(mut g, "2026-01-05T10:00:01.000Z")
+        let steps: Vec<std.json.Value> = []
+        for i in 0..2 + g.below(14) {
+            let step = take_step(mut g, record, journal, "2026-01-05T10:00:${10 + i}.000Z")
+            steps.push(members_json([("args", js_list(step.args.clone())), ("name", clikit.str_json(step.name))]))
+            match step.result {
+                .Ok(next) => {
+                    lines.push("ok ${compact_json(changed_members(record_json(next), record_json(record)))}")
+                    record = next.clone()
+                },
+                .Err(e) => lines.push(if e.hint.is_empty() { "refused ${js_string(e.message)}" } else { "refused ${js_string(e.message)} | ${js_string(e.hint)}" }),
+            }
+        }
+        lines.push("${is_untouched(record)} ${blocked_by_run(record)} ${changes_after_done(record).len()} ${sha256_hex(std.bytes.of_str(stable_stringify(record_json(record))))}")
+        asked.push(members_json([("at", clikit.str_json("2026-01-05T10:00:00.000Z")), ("id", clikit.str_json("x")), ("steps", js_list(move steps))]))
+    }
+    (asked, lines)
+}
+
+test "record: every step gives the record of TypeScript or is refused with its words" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-steps")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("record-steps")?
+        let (asked, lines) = stepped_tasks(71, RECORDED_STEPS)
+        assert_same("steps", answer(mut r, "steps", t.path(), "record-steps", [given_json(t.path(), js_list(asked))?])?, std.text.join(lines, "\n"))
+        if is_live(r) {
+            let (more, own) = stepped_tasks(72, live_rounds(LIVE_STEPS))
+            assert_same("more steps", reference_text(r, t.path(), "record-steps", [given_json(t.path(), js_list(more))?])?, std.text.join(own, "\n"))
+        }
+        close_recording(r)?
+    }
+}

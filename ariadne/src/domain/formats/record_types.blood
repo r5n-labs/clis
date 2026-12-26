@@ -1,0 +1,318 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum TaskStatus {
+    Draft,
+    Ready,
+    Active,
+    Blocked,
+    Done,
+}
+
+priv const TASK_STATUSES: [(str, TaskStatus); 5] = [("draft", .Draft), ("ready", .Ready), ("active", .Active), ("blocked", .Blocked), ("done", .Done)]
+
+/// How a command ended. `exit_code` is none when a signal ended it.
+@derive(std.Eq, std.Show)
+priv struct CommandOutcome {
+    command: str
+    exit_code: Option<u64>
+    timed_out: bool
+    duration_ms: u64
+    output_sha256: str
+    output_tail: str
+}
+
+/// What the check `name` gave. In the file the members of `outcome` stand beside the others.
+@derive(std.Eq, std.Show)
+priv struct CheckEvidence {
+    name: str
+    expect: StageExpectation
+    ok: bool
+    outcome: CommandOutcome
+}
+
+@derive(std.Eq, std.Show)
+priv struct GateResult {
+    gate: GateKind
+    ok: bool
+    summary: str
+    details: Vec<str> = []
+    checks: Vec<CheckEvidence> = []
+}
+
+@derive(std.Eq, std.Show)
+priv struct StageEvidence {
+    stage: str
+    at: str
+    tree_hash: str
+    gates: Vec<GateResult>
+    test_hashes: Map<str, str>
+}
+
+@derive(std.Eq, std.Show)
+priv struct FailedAttempt {
+    stage: str
+    at: str
+    tree_hash: str
+    gates: Vec<GateResult>
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum HistoryType {
+    Created,
+    Ready,
+    Started,
+    Advanced,
+    Done,
+    Failed,
+    Amended,
+    Blocked,
+    Resolved,
+    Approved,
+}
+
+priv const HISTORY_TYPES: [(str, HistoryType); 10] = [
+    ("created", .Created), ("ready", .Ready), ("started", .Started), ("advanced", .Advanced), ("done", .Done), ("failed", .Failed), ("amended", .Amended),
+    ("blocked", .Blocked), ("resolved", .Resolved), ("approved", .Approved),
+]
+
+@derive(std.Eq, std.Show)
+priv struct HistoryEvent {
+    at: str
+    type_: HistoryType
+    stage: Option<str> = .None
+    detail: Option<str> = .None
+    by: Option<str> = .None
+}
+
+/// What a person saw: the tree and the files that the gates of the stage name.
+@derive(std.Eq, std.Show)
+priv struct ReviewedState {
+    tree_hash: Option<str>
+    artifact_hashes: Map<str, str>
+}
+
+/// The approval of a stage. In the file the members of `state` stand beside the others.
+@derive(std.Eq, std.Show)
+priv struct Approval {
+    stage: str
+    at: str
+    by: str
+    state: ReviewedState
+}
+
+/// An approval that has no time yet.
+@derive(std.Eq, std.Show)
+priv struct ApprovedStage {
+    stage: str
+    by: str
+    state: ReviewedState
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum DecisionKind {
+    Stage,
+    Answer,
+    Contract,
+}
+
+priv const DECISION_KINDS: [(str, DecisionKind); 3] = [("stage", .Stage), ("answer", .Answer), ("contract", .Contract)]
+
+/// The characters of the code that a person types to approve a decision, and how many it has.
+priv const CODE_ALPHABET: str = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+priv const CODE_LENGTH: u64 = 8
+
+@derive(std.Eq, std.Show)
+priv struct SignatureEntry {
+    kind: DecisionKind
+    at: str
+    signer: str
+    payload: str
+    signature: str
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum NoteAuthor {
+    Run,
+}
+
+priv const NOTE_AUTHORS: [(str, NoteAuthor); 1] = [("run", .Run)]
+
+@derive(std.Eq, std.Show)
+priv struct Note {
+    at: str
+    text: str
+    promoted: bool
+    by: Option<NoteAuthor> = .None
+}
+
+/// The state of a task, `.ari/tasks/<id>.json`. Signatures and hashes of other files cover it, so an
+/// optional member that is none is not written.
+@derive(std.Eq, std.Show)
+priv struct TaskRecord {
+    id: str
+    status: TaskStatus
+    stage: u64
+    base: Option<str>
+    contract_hash: Option<str>
+    /// None is written as `null`: a record of an ari that did not know the hash gets it that way.
+    gates_hash: Option<str>
+    lock_hashes: Map<str, str>
+    stage_test_hashes: Map<str, str>
+    attempts: u64
+    approvals: Vec<Approval>
+    evidence: Vec<StageEvidence>
+    last_failure: Option<FailedAttempt>
+    notes: Vec<Note>
+    knowledge_used: Vec<str>
+    journal_stats: Option<Map<str, u64>>
+    question: Option<str>
+    history: Vec<HistoryEvent>
+    /// Never an empty list.
+    signatures: Option<Vec<SignatureEntry>>
+}
+
+@derive(std.Eq, std.Show)
+priv struct Task {
+    contract: Contract
+    record: TaskRecord
+}
+
+/// The author of the blocks that `ari run` sets.
+priv const RUN_BLOCK_AUTHOR: str = "ari run"
+
+/// A task whose files cannot be read.
+@derive(std.Eq, std.Show)
+priv struct InvalidTask {
+    id: str
+    problem: str
+    hint: str
+}
+
+priv fn hashes_json(hashes: Map<str, str>) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for i in 0..hashes.len() { out.push((hashes.keys_view()[i].clone(), clikit.str_json(hashes.values_view()[i]))) }
+    js_object(move out)
+}
+
+priv fn counts_json(counts: Map<str, u64>) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for i in 0..counts.len() { out.push((counts.keys_view()[i].clone(), count_json(counts.values_view()[i]))) }
+    js_object(move out)
+}
+
+priv fn check_evidence_json(e: CheckEvidence) -> std.json.Value {
+    let code: std.json.Value = if e.outcome.exit_code is .Some(n) { count_json(n) } else { .Null }
+    js_object([
+        ("command", clikit.str_json(e.outcome.command)),
+        ("durationMs", count_json(e.outcome.duration_ms)),
+        ("exitCode", code),
+        ("expect", clikit.str_json(name_of(STAGE_EXPECTATIONS, e.expect))),
+        ("name", clikit.str_json(e.name)),
+        ("ok", std.json.Value.Bool(e.ok)),
+        ("outputSha256", clikit.str_json(e.outcome.output_sha256)),
+        ("outputTail", clikit.str_json(e.outcome.output_tail)),
+        ("timedOut", std.json.Value.Bool(e.outcome.timed_out)),
+    ])
+}
+
+priv fn gate_result_json(result: GateResult) -> std.json.Value {
+    let checks: Vec<std.json.Value> = []
+    for check in result.checks { checks.push(check_evidence_json(check)) }
+    js_object([
+        ("checks", js_list(move checks)),
+        ("details", texts_json(result.details)),
+        ("gate", clikit.str_json(name_of(GATE_KINDS, result.gate))),
+        ("ok", std.json.Value.Bool(result.ok)),
+        ("summary", clikit.str_json(result.summary)),
+    ])
+}
+
+priv fn gate_results_json(results: [GateResult]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for result in results { out.push(gate_result_json(result)) }
+    js_list(move out)
+}
+
+priv fn failed_attempt_json(attempt: FailedAttempt) -> std.json.Value {
+    js_object([("at", clikit.str_json(attempt.at)), ("gates", gate_results_json(attempt.gates)), ("stage", clikit.str_json(attempt.stage)), ("treeHash", clikit.str_json(attempt.tree_hash))])
+}
+
+priv fn stage_evidence_json(e: StageEvidence) -> std.json.Value {
+    js_object([("at", clikit.str_json(e.at)), ("gates", gate_results_json(e.gates)), ("stage", clikit.str_json(e.stage)), ("testHashes", hashes_json(e.test_hashes)), ("treeHash", clikit.str_json(e.tree_hash))])
+}
+
+priv fn history_event_json(event: HistoryEvent) -> std.json.Value {
+    js_object([
+        ("at", clikit.str_json(event.at)),
+        ("by", clikit.opt_json(event.by)),
+        ("detail", clikit.opt_json(event.detail)),
+        ("stage", clikit.opt_json(event.stage)),
+        ("type", clikit.str_json(name_of(HISTORY_TYPES, event.type_))),
+    ])
+}
+
+priv fn approval_json(approval: Approval) -> std.json.Value {
+    js_object([
+        ("artifactHashes", hashes_json(approval.state.artifact_hashes)),
+        ("at", clikit.str_json(approval.at)),
+        ("by", clikit.str_json(approval.by)),
+        ("stage", clikit.str_json(approval.stage)),
+        ("treeHash", clikit.opt_json(approval.state.tree_hash)),
+    ])
+}
+
+priv fn signature_json(entry: SignatureEntry) -> std.json.Value {
+    js_object([
+        ("at", clikit.str_json(entry.at)),
+        ("kind", clikit.str_json(name_of(DECISION_KINDS, entry.kind))),
+        ("payload", clikit.str_json(entry.payload)),
+        ("signature", clikit.str_json(entry.signature)),
+        ("signer", clikit.str_json(entry.signer)),
+    ])
+}
+
+priv fn note_json(note: Note) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("at", clikit.str_json(note.at)), ("promoted", std.json.Value.Bool(note.promoted)), ("text", clikit.str_json(note.text))]
+    if note.by is .Some(author) { out.push(("by", clikit.str_json(name_of(NOTE_AUTHORS, author)))) }
+    js_object(move out)
+}
+
+/// `record` with the members in the order of `parseRecord`; the file holds `stable_stringify` of it.
+priv fn record_json(record: TaskRecord) -> std.json.Value {
+    let approvals: Vec<std.json.Value> = []
+    for approval in record.approvals { approvals.push(approval_json(approval)) }
+    let evidence: Vec<std.json.Value> = []
+    for item in record.evidence { evidence.push(stage_evidence_json(item)) }
+    let history: Vec<std.json.Value> = []
+    for event in record.history { history.push(history_event_json(event)) }
+    let notes: Vec<std.json.Value> = []
+    for note in record.notes { notes.push(note_json(note)) }
+    let stats: std.json.Value = if record.journal_stats is .Some(counts) { counts_json(counts) } else { .Null }
+    let failure: std.json.Value = if record.last_failure is .Some(attempt) { failed_attempt_json(attempt) } else { .Null }
+    let out: Vec<(str, std.json.Value)> = [
+        ("approvals", js_list(move approvals)),
+        ("attempts", count_json(record.attempts)),
+        ("base", clikit.opt_json(record.base)),
+        ("contractHash", clikit.opt_json(record.contract_hash)),
+        ("evidence", js_list(move evidence)),
+        ("gatesHash", clikit.opt_json(record.gates_hash)),
+        ("history", js_list(move history)),
+        ("id", clikit.str_json(record.id)),
+        ("journalStats", stats),
+        ("knowledgeUsed", texts_json(record.knowledge_used)),
+        ("lastFailure", failure),
+        ("lockHashes", hashes_json(record.lock_hashes)),
+        ("notes", js_list(move notes)),
+        ("question", clikit.opt_json(record.question)),
+        ("stage", count_json(record.stage)),
+        ("stageTestHashes", hashes_json(record.stage_test_hashes)),
+        ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
+    ]
+    if record.signatures is .Some(entries) {
+        let signatures: Vec<std.json.Value> = []
+        for entry in entries { signatures.push(signature_json(entry)) }
+        out.push(("signatures", js_list(move signatures)))
+    }
+    js_object(move out)
+}

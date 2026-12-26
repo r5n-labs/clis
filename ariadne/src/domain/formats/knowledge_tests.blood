@@ -1,0 +1,73 @@
+namespace ariadne
+
+priv const RECORDED_ENTRIES: u64 = 300
+priv const LIVE_ENTRIES: u64 = 30_000
+priv const ENTRY_BASES: [str; 2] = [
+    "{\"kind\":\"constraint\",\"scope\":[\"packages/atlas/src/**\"],\"sources\":[\"add-profile\"],\"status\":\"active\",\"supersedes\":[],\"supersededBy\":null,\"created\":\"2026-11-29\"}",
+    "{\"kind\":\"gotcha\",\"status\":\"archived\",\"supersededBy\":\"older\",\"supersedes\":[\"a\",\"b\"],\"created\":\"2026-01-02\"}",
+]
+priv const ENTRY_POOL: [str; 30] = [
+    "null", "true", "5", "\"\"", "\"fact\"", "\"decision\"", "\"pattern\"", "\"rumour\"", "\"active\"", "\"archived\"", "\"retired\"", "\"29/11/2026\"", "\"2026-11-29\\n\"", "\"2026-1-29\"", "\"٢٠٢٦-11-29\"", "\"9999-99-99\"", "\"../outside/**\"", "\"src/\"",
+    "\"a\\nb\"", "\"src/[a\"", "\"yes\"", "\"123\"", "\"~\"", "\"it's \\\"quoted\\\"\"", "\"żółw 🧵\"", "[]", "[\"a\",\"a\"]", "[1]", "[\"/a\"]", "{}",
+]
+priv const ENTRY_NAMES: [str; 8] = ["kind", "scope", "sources", "status", "supersedes", "supersededBy", "created", "weight"]
+priv const ENTRY_BODIES: [str; 8] = [
+    "Profile resolution must stay synchronous: `atlas run` resolves before spawning.\n", "", " \n\u{FEFF}\n", "---\nA body may contain a delimiter line.\n---", "\n\n  Two\r\n\r\nlines \u{A0}\n", "ŻÓŁW  İstanbul\tΣΑΣ e\u{301}", "a\u{2028}b", "# Title\n\n- a\n",
+]
+
+/// `text` as the entry `id`, as the query `entry-texts` writes it.
+priv fn entry_line(id: str, text: str) -> str {
+    let read = fault_line(try {
+        let entry = parse_entry(id, text)?
+        js_list([entry_json(entry), clikit.str_json(serialise_entry(entry))])
+    })
+    "${js_string(normalise_text(text))} ${without_parser_words(read)}"
+}
+
+priv fn entry_lines(texts: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for text in texts { out.push(entry_line("kid", text)) }
+    out
+}
+
+priv fn asked_entries(texts: [str]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for text in texts { out.push(texts_json(["kid", text.clone()])) }
+    js_list(move out)
+}
+
+priv fn mangled_entries(seed: u64, count: u64) -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for yaml in mangled_texts(seed, count, ENTRY_BASES, ENTRY_POOL, ENTRY_NAMES)? { out.push(front_matter_text(yaml, ENTRY_BODIES[out.len() % ENTRY_BODIES.len])) }
+    out
+}
+
+test "knowledge: an entry is read, written and refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-entry")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("entry-texts")?
+        let texts: Vec<str> = ["", "---\nkind: fact\n", "---\nkind: constraint\nscope: [\"packages/atlas/src/**\"]\nsources: [\"add-profile-inheritance\"]\nstatus: active\nsupersedes: []\ncreated: \"2026-11-29\"\n---\nText\n", "---\nkind: fact\ncreated: 2026-11-29\n---\nText\n"]
+        for body in ENTRY_BODIES {
+            for base in ENTRY_BASES { texts.push(front_matter_text(base, body)) }
+        }
+        texts.append_move(mangled_entries(61, RECORDED_ENTRIES)?)
+        assert_same_lines("entries", texts, without_parser_words(answer(mut r, "entries", t.path(), "entry-texts", [given_json(t.path(), asked_entries(texts))?])?), entry_lines(texts))
+        if is_live(r) {
+            let more = mangled_entries(62, live_rounds(LIVE_ENTRIES))?
+            assert_same_lines("more", more, without_parser_words(reference_text(r, t.path(), "entry-texts", [given_json(t.path(), asked_entries(more))?])?), entry_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+test "knowledge: an entry with values that YAML could read as others comes back as it was" {
+    let entry = KnowledgeEntry {
+        id: "kid", kind: .Pattern, scope: ["src/{a,b}/**", "docs/#notes: draft.md", "it's \"quoted\""], sources: ["yes", "null", "123", "- dash", "~"], status: .Archived, supersedes: ["emoji-🧵", "żółw-entry", "tab\tand\nnewline"],
+        superseded_by: .Some("true"), created: "2026-11-29", text: "---\nA body may contain a delimiter line.\n---",
+    }
+    assert parse_entry("kid", serialise_entry(entry))? == entry
+    let e = refused(try parse_entry_with("kid", "", "Look elsewhere"))
+    assert e.hint == "Look elsewhere" && e.message.starts_with("Invalid knowledge entry \"kid\": the file must start with")
+    assert refused(try parse_entry("kid", "")).hint == "Restore .ari/knowledge/kid.md from git"
+}

@@ -15,6 +15,14 @@ priv fn is_js_blank(s: str) -> bool {
     space_end(s) == s.len()
 }
 
+/// `/\s/.test(s)`: whether there is JavaScript white space in `s`.
+priv fn has_js_space(s: str) -> bool {
+    for c in s.chars() {
+        if is_js_space(c) { return true }
+    }
+    false
+}
+
 /// Where the white space at the start of `s` ends.
 priv fn space_end(s: str) -> u64 {
     loop (at: u64 = 0) {

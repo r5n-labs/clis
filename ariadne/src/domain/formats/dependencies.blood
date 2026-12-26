@@ -1,0 +1,34 @@
+namespace ariadne
+
+/// `cycleThrough`: the ids on a way from `start` back to `start` over what each task depends on, with
+/// `start` at both ends, none without such a way.
+priv fn cycle_through(start: str, depends_of: str -> Vec<str>) -> Option<Vec<str>> {
+    let seen: Set<str> = Set.new()
+    let path: Vec<str> = [start.clone()]
+    let left: Vec<Vec<str>> = [reversed(depends_of(start))]
+    while !left.is_empty() {
+        let depth = left.len() - 1
+        let .Ok(next) = try left[depth].pop() else {
+            left.truncate(depth)
+            path.truncate(depth)
+            continue
+        }
+        if next == start {
+            path.push(next)
+            return .Some(path)
+        }
+        if !seen.insert(next.clone()) { continue }
+        left.push(reversed(depends_of(next)))
+        path.push(next)
+    }
+    .None
+}
+
+priv fn reversed(move items: Vec<str>) -> Vec<str> {
+    items.reverse()
+    items
+}
+
+priv fn cycle_problem(cycle: [str]) -> str {
+    "depends forms a cycle: ${std.text.join(cycle.to_vec(), " -> ")}"
+}

@@ -1,0 +1,120 @@
+namespace ariadne
+
+/// Which checks of a contract a gate runs.
+@derive(Copy, std.Eq, std.Show)
+priv enum CheckSelection {
+    All,
+    Criteria,
+    ExpectPass,
+    ExpectFail,
+    ExpectRegression,
+}
+
+priv const CHECK_SELECTIONS: [(str, CheckSelection); 5] = [
+    ("all", .All), ("criteria", .Criteria), ("expect:pass", .ExpectPass), ("expect:fail", .ExpectFail), ("expect:regression", .ExpectRegression),
+]
+
+/// What a stage expects of the checks that it runs.
+@derive(Copy, std.Eq, std.Show)
+priv enum StageExpectation {
+    Pass,
+    Fail,
+}
+
+priv const STAGE_EXPECTATIONS: [(str, StageExpectation); 2] = [("pass", .Pass), ("fail", .Fail)]
+
+@derive(Copy, std.Eq, std.Show)
+priv enum GateKind {
+    Criteria,
+    Checks,
+    Invariants,
+    Scope,
+    Locked,
+    TestsUnchanged,
+    Regression,
+    Artifact,
+    Approval,
+    Review,
+    Command,
+}
+
+/// The kinds in the order in which a refused pack names them.
+priv const GATE_KINDS: [(str, GateKind); 11] = [
+    ("approval", .Approval), ("artifact", .Artifact), ("checks", .Checks), ("command", .Command), ("criteria", .Criteria), ("invariants", .Invariants),
+    ("locked", .Locked), ("regression", .Regression), ("review", .Review), ("scope", .Scope), ("tests-unchanged", .TestsUnchanged),
+]
+
+@derive(std.Eq, std.Show)
+priv enum Gate {
+    Criteria,
+    Checks { select: CheckSelection, expect: StageExpectation },
+    Invariants,
+    Scope,
+    Locked,
+    TestsUnchanged,
+    Regression,
+    /// A file that has to be there. `path` may hold `{id}`; see `artifact_file`.
+    Artifact { path: str, min_bytes: u64, sections: Option<Vec<str>>, traceable: bool },
+    Approval,
+    Review,
+    Command { run: str },
+}
+
+@derive(std.Eq, std.Show)
+priv struct Stage {
+    name: str
+    instruction: str
+    gates: Vec<Gate>
+}
+
+@derive(std.Eq, std.Show)
+priv struct Pack {
+    name: str
+    description: str
+    stages: Vec<Stage>
+}
+
+priv fn gate_kind(gate: Gate) -> GateKind {
+    match gate {
+        .Criteria => .Criteria,
+        .Checks { .. } => .Checks,
+        .Invariants => .Invariants,
+        .Scope => .Scope,
+        .Locked => .Locked,
+        .TestsUnchanged => .TestsUnchanged,
+        .Regression => .Regression,
+        .Artifact { .. } => .Artifact,
+        .Approval => .Approval,
+        .Review => .Review,
+        .Command { .. } => .Command,
+    }
+}
+
+priv fn gate_json(gate: Gate) -> std.json.Value {
+    let kind: (str, std.json.Value) = ("kind", clikit.str_json(name_of(GATE_KINDS, gate_kind(gate))))
+    match gate {
+        .Checks { select, expect } => js_object([("expect", clikit.str_json(name_of(STAGE_EXPECTATIONS, expect))), kind, ("select", clikit.str_json(name_of(CHECK_SELECTIONS, select)))]),
+        .Artifact { path, min_bytes, sections, traceable } => {
+            let out: Vec<(str, std.json.Value)> = [kind, ("minBytes", count_json(min_bytes)), ("path", clikit.str_json(path))]
+            if sections is .Some(names) { out.push(("sections", texts_json(names))) }
+            if traceable { out.push(("traceable", std.json.Value.Bool(true))) }
+            js_object(move out)
+        },
+        .Command { run } => js_object([kind, ("run", clikit.str_json(run))]),
+        _ => js_object([kind]),
+    }
+}
+
+priv fn gates_json(gates: [Gate]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for gate in gates { out.push(gate_json(gate)) }
+    js_list(move out)
+}
+
+priv fn pack_json(pack: Pack) -> std.json.Value {
+    let stages: Vec<std.json.Value> = []
+    for stage in pack.stages {
+        stages.push(js_object([("gates", gates_json(stage.gates)), ("instruction", clikit.str_json(stage.instruction)), ("name", clikit.str_json(stage.name))]))
+    }
+    js_object([("description", clikit.str_json(pack.description)), ("name", clikit.str_json(pack.name)), ("stages", js_list(move stages))])
+}

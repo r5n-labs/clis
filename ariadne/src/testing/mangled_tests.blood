@@ -1,0 +1,52 @@
+namespace ariadne
+
+/// `v` with one or two changes at random places: a value from `pool`, written as JSON, instead of
+/// another, a member or item less, one of `names` more, or an item more.
+priv fn mangled(mut g: std.rand.Rng, v: std.json.Value, pool: [str], names: [str]) -> std.json.Value fails { std.json.Bad } {
+    let out = v.clone()
+    for _ in 0..1 + g.below(2) { out = with_change(mut g, out, pool, names)? }
+    out
+}
+
+priv fn with_change(mut g: std.rand.Rng, v: std.json.Value, pool: [str], names: [str]) -> std.json.Value fails { std.json.Bad } {
+    let other = parse_js(pool[g.below(pool.len)])?
+    let kind = g.below(8)
+    match v {
+        .Object { keys, values } if kind > 0 => {
+            let pairs: Vec<(str, std.json.Value)> = []
+            for i in 0..keys.len() { pairs.push((keys[i].clone(), values[i].clone())) }
+            let at = g.below(pairs.len() + 1)
+            if at == pairs.len() || kind == 1 {
+                let name = names[g.below(names.len)].clone()
+                if !pairs.any({ pair => pair.0 == name }) { pairs.push((name, other)) }
+            } else if kind == 2 { pairs = without_item(pairs, at) } else { pairs[at].1 = with_change(mut g, pairs[at].1, pool, names)? }
+            js_object(move pairs)
+        },
+        .List { items } if kind > 0 => {
+            let own = items.view_of().to_vec()
+            let at = g.below(own.len() + 1)
+            if at == own.len() || kind == 1 { own.push(other) }
+            else if kind == 2 { own = without_item(own, at) }
+            else if kind == 3 { own.push(own[at].clone()) }
+            else { own[at] = with_change(mut g, own[at], pool, names)? }
+            js_list(move own)
+        },
+        _ => other,
+    }
+}
+
+priv fn without_item<T: std.Clone>(items: [T], at: u64) -> Vec<T> {
+    let out = items[..at].to_vec()
+    for item in items[at + 1..] { out.push(item.clone()) }
+    out
+}
+
+/// `count` texts, each one of `bases` as compact JSON with changes.
+priv fn mangled_texts(seed: u64, count: u64, bases: [str], pool: [str], names: [str]) -> Vec<str> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let read: Vec<std.json.Value> = []
+    for base in bases { read.push(parse_js(base)?) }
+    let out: Vec<str> = []
+    for i in 0..count { out.push(compact_json(mangled(mut g, read[i % read.len()], pool, names)?)) }
+    out
+}

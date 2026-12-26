@@ -1,0 +1,90 @@
+namespace ariadne
+
+priv const ACCEPTANCE_CRITERIA_SECTION: str = "Acceptance criteria"
+
+/// The sections of a design, in their order.
+priv const DESIGN_SECTIONS: [str; 7] = ["Problem", "Context", "Options", "Decision", "Acceptance criteria", "Scope", "Risks and open questions"]
+priv const DEFAULT_ARTIFACT_MIN_BYTES: u64 = 200
+priv const DESIGN_PATH: str = ".ari/designs/{id}.md"
+priv const APPROVED_DESIGN_INSTRUCTION: str = "Implement the approved design inside the scope until every check passes."
+priv const REVIEW_INSTRUCTION: str = "Get the change reviewed: run the review command or ask a human to approve it."
+
+priv fn design_gate(sections: Option<Vec<str>>, traceable: bool) -> Gate {
+    .Artifact { path: DESIGN_PATH, min_bytes: DEFAULT_ARTIFACT_MIN_BYTES, sections: sections.clone(), traceable }
+}
+
+priv fn stage_of(name: str, instruction: str, move gates: Vec<Gate>) -> Stage {
+    Stage { name: name.clone(), instruction: instruction.clone(), gates }
+}
+
+/// `first` and the gates that every stage with a change ends with.
+priv fn change_gates(move first: Vec<Gate>) -> Vec<Gate> {
+    first.append_move([.Invariants, .Scope, .Locked])
+    first
+}
+
+/// `BUILTIN_PACKS` of packs.ts, in their order. Records keep a hash of the gates, so no character of
+/// them may change; `pack_tests.blood` pins the hash of each.
+priv fn builtin_packs() -> Vec<Pack> {
+    let all_pass: Gate = .Checks { select: .All, expect: .Pass }
+    [
+        Pack {
+            name: "basic",
+            description: "Implement the contract and prove it with its checks",
+            stages: [stage_of("implement", "Implement the change inside the scope until every criterion's checks pass.", change_gates([.Criteria, .Checks { select: .Criteria, expect: .Pass }]))],
+        },
+        Pack {
+            name: "sdlc",
+            description: "Approved design, implementation, then review",
+            stages: [
+                stage_of("design", "Write the design to .ari/designs/{id}.md, then ask a human to approve it.", [design_gate(.None, false), .Approval]),
+                stage_of("implement", APPROVED_DESIGN_INSTRUCTION, change_gates([.Criteria, all_pass.clone()])),
+                stage_of("review", REVIEW_INSTRUCTION, change_gates([.Review, all_pass.clone()])),
+            ],
+        },
+        Pack {
+            name: "tdd",
+            description: "Red, green, refactor with frozen tests",
+            stages: [
+                stage_of("red", "Write failing tests for every criterion. Do not implement the change yet.", [.Criteria, .Checks { select: .Criteria, expect: .Fail }, .Scope]),
+                stage_of("green", "Make every check pass with the smallest change. Do not edit the tests.", change_gates([all_pass.clone(), .TestsUnchanged])),
+                stage_of("refactor", "Improve the code while every check stays green. Do not edit the tests.", change_gates([all_pass.clone(), .TestsUnchanged])),
+            ],
+        },
+        Pack {
+            name: "bugfix",
+            description: "Reproduce the bug with a regression check, then fix it",
+            stages: [
+                stage_of("reproduce", "Write a regression check that fails because of the bug. Do not fix it yet.", [.Checks { select: .ExpectRegression, expect: .Fail }, .Scope]),
+                stage_of("fix", "Fix the bug so the regression check passes here and still fails on the base commit.", change_gates([.Regression, all_pass.clone()])),
+            ],
+        },
+        Pack {
+            name: "spec-driven",
+            description: "Approved specification, then implementation",
+            stages: [
+                stage_of("specify", "Specify the criteria and their checks in the contract, then ask a person to run ari approve {id} --contract and to approve it.", [.Criteria, .Approval]),
+                stage_of("implement", "Implement the approved specification inside the scope until every check passes.", change_gates([all_pass.clone()])),
+            ],
+        },
+        Pack {
+            name: "refactor",
+            description: "Change the structure without changing behaviour",
+            stages: [stage_of("refactor", "Restructure the code without changing behaviour. Keep the tests unchanged and every check green.", change_gates([.TestsUnchanged, all_pass.clone()]))],
+        },
+        Pack {
+            name: "spike",
+            description: "Exploration that ends in written findings",
+            stages: [stage_of("explore", "Explore inside the scope and write the findings to .ari/designs/{id}.md.", [design_gate(.None, false), .Scope, .Locked])],
+        },
+        Pack {
+            name: "feature",
+            description: "Structured design traced to the criteria, approval, implementation, then review",
+            stages: [
+                stage_of("design", "The design in .ari/designs/{id}.md is the work item: fill in every section (list the knowledge entries you consulted by id under Context), make 'Acceptance criteria' list exactly the ids of the contract's criteria, then ask a human to approve it. Do not change code in this stage.", [design_gate(.Some(DESIGN_SECTIONS.to_vec()), true), .Approval, .Scope]),
+                stage_of("implement", APPROVED_DESIGN_INSTRUCTION, change_gates([.Criteria, all_pass.clone()])),
+                stage_of("review", REVIEW_INSTRUCTION, change_gates([.Review, all_pass.clone()])),
+            ],
+        },
+    ]
+}

@@ -1,0 +1,128 @@
+namespace ariadne
+
+priv const CONTRACT_KEYS: [str; 11] = ["title", "pack", "priority", "labels", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget"]
+
+/// `parseContract` of contract.ts: the contract `text` of the task `id`, with the pack and the time limit
+/// of `config` where it names none.
+priv fn parse_contract(id: str, text: str, config: AriConfig) -> Contract fails { clikit.Fault } {
+    with_validation("contract \"$id\"", "Fix the front matter of .ari/tasks/$id.md", try read_contract(id, text, config))?
+}
+
+/// The hash that a record keeps of its contract: line endings do not count.
+priv fn hash_contract(text: str) -> str {
+    sha256_hex(std.bytes.of_str(normalise_line_endings(text)))
+}
+
+/// `contractTemplate`: the text of a new contract.
+priv fn contract_template(title: str, pack: str, priority: Option<Priority>, labels: Option<Vec<str>>) -> str {
+    let fields: Vec<str> = ["title: ${yaml_string(title)}", "pack: ${yaml_string(pack)}"]
+    if priority is .Some(given) { fields.push("priority: ${yaml_string(name_of(PRIORITIES, given))}") }
+    if labels is .Some(given) { fields.push("labels: ${yaml_list(given)}") }
+    for line in ["scope: []", "lock: []", "depends: []"] { fields.push(line.clone()) }
+    if pack == CRITERIA_EXEMPT_PACK { fields.push("criteria: []") } else {
+        for line in ["criteria:", "  - id: \"AC-1\"", "    text: \"\"", "    checks: []"] { fields.push(line.clone()) }
+    }
+    for line in ["checks: {}", "invariants: []", "budget:", "  attempts: $DEFAULT_ATTEMPT_BUDGET"] { fields.push(line.clone()) }
+    join_front_matter(fields, "Describe the change, its constraints and how a reviewer can verify it.\n")
+}
+
+priv fn read_contract(id: str, text: str, config: AriConfig) -> Contract fails { ValidationError } {
+    let parts = split_front_matter(text)?
+    let raw = read_object(.Some(parts.data), "front matter", CONTRACT_KEYS)?
+    let priority: Option<Priority> = .None
+    if !is_missing(field(raw, "priority")) { priority = .Some(read_enum(PRIORITIES, field(raw, "priority"), "priority")?) }
+    let labels: Option<Vec<str>> = .None
+    if !is_missing(field(raw, "labels")) { labels = .Some(read_string_list(field(raw, "labels"), "labels")?) }
+    let attempts = read_optional_yaml(field(raw, "budget"), DEFAULT_ATTEMPT_BUDGET) { given => read_budget(given)? }?
+    let checks = read_optional_yaml(field(raw, "checks"), []) { given => read_checks(given, config.check_timeout_seconds)? }?
+    let criteria = read_optional_yaml(field(raw, "criteria"), []) { given => read_list(given, "criteria", read_criterion)? }?
+    let depends = read_optional_strings(field(raw, "depends"), "depends")?
+    let invariants = read_optional_strings(field(raw, "invariants"), "invariants")?
+    let lock = read_optional_strings(field(raw, "lock"), "lock")?
+    let pack = read_optional_yaml(field(raw, "pack"), config.pack.clone()) { given => read_string(given, "pack")? }?
+    let scope = read_string_list(required(field(raw, "scope"), "scope")?, "scope")?
+    let title = read_string(required(field(raw, "title"), "title")?, "title")?
+    Contract { id: id.clone(), title, pack, scope, lock, depends, criteria, checks, invariants, attempts, priority, labels, body: js_trimmed(parts.body) }
+}
+
+/// A list of texts in YAML, empty when it is absent.
+priv fn read_optional_strings(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    if is_missing(v) { [] } else { read_string_list(v, path)? }
+}
+
+priv fn read_budget(v: Option<view std.json.Value>) -> u64 fails { ValidationError } {
+    let raw = read_object(v, "budget", ["attempts"])?
+    read_optional_yaml(field(raw, "attempts"), DEFAULT_ATTEMPT_BUDGET) { given => read_positive_integer(given, "budget.attempts")? }?
+}
+
+priv fn read_criterion(v: Option<view std.json.Value>, path: str) -> Criterion fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "text", "checks"])?
+    let checks = read_optional_strings(field(raw, "checks"), child_path(path, "checks"))?
+    let id_path = child_path(path, "id")
+    let id = read_string(required(field(raw, "id"), id_path)?, id_path)?
+    let text_path = child_path(path, "text")
+    Criterion { id, text: read_string(required(field(raw, "text"), text_path)?, text_path)?, checks }
+}
+
+priv fn read_checks(v: Option<view std.json.Value>, default_timeout_seconds: f64) -> Vec<CheckSpec> fails { ValidationError } {
+    let members = read_map(v, "checks") { item, path, name => read_check(item, path, name, default_timeout_seconds)? }?
+    let out: Vec<CheckSpec> = []
+    for (_, check) in move members { out.push(move check) }
+    out
+}
+
+priv fn read_check(v: Option<view std.json.Value>, path: str, name: str, default_timeout_seconds: f64) -> CheckSpec fails { ValidationError } {
+    if !is_check_name(name) { fail invalid("$path must be named with a letter followed by letters, digits, \".\", \"_\" or \"-\"") }
+    let raw = read_object(v, path, ["run", "expect", "timeout"])?
+    let expect = read_optional_yaml(field(raw, "expect"), CheckExpectation.Pass) { given => read_enum(CHECK_EXPECTATIONS, given, child_path(path, "expect"))? }?
+    let run_path = child_path(path, "run")
+    let run = read_string(required(field(raw, "run"), run_path)?, run_path)?
+    let timeout_seconds = read_optional_yaml(field(raw, "timeout"), default_timeout_seconds) { given => read_positive_number(given, child_path(path, "timeout"))? }?
+    CheckSpec { name: name.clone(), run, expect, timeout_seconds }
+}
+
+/// `/^[A-Za-z][A-Za-z0-9._-]*$/`.
+priv fn is_check_name(name: str) -> bool {
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if !is_letter(b) && (i == 0 || (!is_digit(b) && b != '.' && b != '_' && b != '-')) { return false }
+    }
+    !name.is_empty()
+}
+
+/// The checks of `c` that `select` names, in the order of the contract.
+priv fn select_checks(c: Contract, select: CheckSelection) -> Vec<CheckSpec> {
+    let out: Vec<CheckSpec> = []
+    for check in c.checks {
+        let selected = match select {
+            .All => true,
+            .Criteria => c.criteria.any({ one => one.checks.contains(check.name) }),
+            .ExpectPass => check.expect is .Pass,
+            .ExpectFail => check.expect is .Fail,
+            .ExpectRegression => check.expect is .Regression,
+        }
+        if selected { out.push(check.clone()) }
+    }
+    out
+}
+
+/// `doneChangeFields`: the fields that differ between two contracts and that a done task may not change.
+priv fn done_change_fields(before: Contract, after: Contract) -> Vec<str> {
+    let was = contract_json(before)
+    let now = contract_json(after)
+    let names = object_keys(was)
+    for name in object_keys(now) {
+        if !names.contains(name) { names.push(name.clone()) }
+    }
+    let out: Vec<str> = []
+    for name in names {
+        if name == "checks" || name == "invariants" || name == "criteria" { continue }
+        if field_line(was, name) != field_line(now, name) { out.push(name.clone()) }
+    }
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+priv fn field_line(v: std.json.Value, name: str) -> Option<str> {
+    if field(v, name) is .Some(own) { .Some(stable_line(own)) } else { .None }
+}

@@ -115,6 +115,13 @@ priv fn read_map<T>(v: Option<view std.json.Value>, path: str, read: (Option<vie
     out
 }
 
+/// `Object.fromEntries`: the members that `read_map` gave, in their order.
+priv fn map_of<T>(move entries: Vec<(str, T)>) -> Map<str, T> {
+    let out: Map<str, T> = Map.with_capacity(entries.len())
+    for (key, value) in move entries { out.insert(move key, move value) }
+    out
+}
+
 /// `readList`: the items of an array, with `read` called for each and its path.
 priv fn read_list<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str) -> T fails E) -> Vec<T> fails { ValidationError, E } {
     let .Some(value) = v else { fail invalid("$path must be a list") }

@@ -1,0 +1,89 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum JournalEventType {
+    Edit,
+    Shell,
+    Tool,
+    Check,
+    Done,
+    Context,
+    Note,
+    Stop,
+    Compact,
+    Session,
+}
+
+priv const JOURNAL_EVENT_TYPES: [(str, JournalEventType); 10] = [
+    ("edit", .Edit), ("shell", .Shell), ("tool", .Tool), ("check", .Check), ("done", .Done), ("context", .Context), ("note", .Note), ("stop", .Stop),
+    ("compact", .Compact), ("session", .Session),
+]
+
+/// One member of the detail of a journal event.
+@derive(std.Eq, std.Show)
+priv enum JournalDetail {
+    Text(str),
+    Number(f64),
+    Flag(bool),
+    Texts(Vec<str>),
+}
+
+/// One line of the journal of a task.
+@derive(std.Eq, std.Show)
+priv struct JournalEvent {
+    at: str
+    type_: JournalEventType
+    task: str
+    detail: Map<str, JournalDetail>
+}
+
+/// The task that is active in a worktree.
+@derive(std.Eq, std.Show)
+priv struct ActivePointer {
+    task: str
+    since: str
+}
+
+/// `parseJournalEvent` of record-schema.ts.
+priv fn parse_journal_event(v: Option<view std.json.Value>) -> JournalEvent fails { ValidationError } {
+    let raw = read_object(v, "event", ["at", "detail", "task", "type"])?
+    let at = read_string(field(raw, "at"), "at")?
+    let detail = map_of(read_map(field(raw, "detail"), "detail") { item, path, _ => read_detail(item, path)? }?)
+    let task = read_string(field(raw, "task"), "task")?
+    JournalEvent { at, detail, task, type_: read_enum(JOURNAL_EVENT_TYPES, field(raw, "type"), "type")? }
+}
+
+priv fn read_detail(v: Option<view std.json.Value>, path: str) -> JournalDetail fails { ValidationError } {
+    let .Some(value) = v else { return .Texts(read_string_list(v, path)?) }
+    match value {
+        .Str(text) => .Text(text.clone()),
+        .Bool(flag) => .Flag(flag),
+        .Number(number) if js_number_value(number.text).is_finite() => .Number(js_number_value(number.text)),
+        _ => .Texts(read_string_list(v, path)?),
+    }
+}
+
+priv fn detail_json(detail: JournalDetail) -> std.json.Value {
+    match detail {
+        .Text(text) => clikit.str_json(text),
+        .Number(x) => number_json(x),
+        .Flag(flag) => std.json.Value.Bool(flag),
+        .Texts(texts) => texts_json(texts),
+    }
+}
+
+/// `event` with the members in the order of `parseJournalEvent`; the journal holds them sorted.
+priv fn journal_event_json(event: JournalEvent) -> std.json.Value {
+    let detail: Vec<(str, std.json.Value)> = []
+    for i in 0..event.detail.len() { detail.push((event.detail.keys_view()[i].clone(), detail_json(event.detail.values_view()[i]))) }
+    js_object([
+        ("at", clikit.str_json(event.at)),
+        ("detail", js_object(move detail)),
+        ("task", clikit.str_json(event.task)),
+        ("type", clikit.str_json(name_of(JOURNAL_EVENT_TYPES, event.type_))),
+    ])
+}
+
+priv fn active_pointer_json(pointer: ActivePointer) -> std.json.Value {
+    js_object([("since", clikit.str_json(pointer.since)), ("task", clikit.str_json(pointer.task))])
+}
