@@ -1368,6 +1368,69 @@ out:
 err:
 Unknown option: -=
 Run "argus run --help" for usage.
+$ argus ["run","-_=x"]
+exit 2
+err:
+Unknown option: -_
+Run "argus run --help" for usage.
+$ argus ["run","-_=x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -_",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -_
+Run "argus run --help" for usage.
+$ argus ["run","---=x"]
+exit 2
+err:
+Unknown option: ---
+Run "argus run --help" for usage.
+$ argus ["run","---=x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: ---",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: ---
+Run "argus run --help" for usage.
+$ argus ["run","-_","x"]
+exit 2
+err:
+Unknown option: -_
+Run "argus run --help" for usage.
+$ argus ["run","-_","x","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -_",
+    "hint": "Run \"argus run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown option: -_
+Run "argus run --help" for usage.
 $ argus ["run","--dry_run"]
 exit 2
 err:
@@ -2600,3 +2663,47 @@ exit 1
 err:
 No Argus config found
 Run 'argus init' or pass --config <path>
+$ argus ["two\nlines\tand a tab"]
+exit 2
+err:
+Unknown command: two
+lines	and a tab
+Run "argus --help" for usage.
+$ argus ["config","two\nlines\tand a tab","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: two\nlines\tand a tab",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: two
+lines	and a tab
+Run "argus config --help" for usage.
+$ argus ["a bell\u0007,  and "]
+exit 2
+err:
+Unknown command: a bell\u0007, \u007f and \u0085
+Run "argus --help" for usage.
+$ argus ["config","a bell\u0007,  and ","--json"]
+exit 2
+out:
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: a bell\u0007,  and ",
+    "hint": "Run \"argus config --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+
+err:
+Unknown command: a bell\u0007, \u007f and \u0085
+Run "argus config --help" for usage.

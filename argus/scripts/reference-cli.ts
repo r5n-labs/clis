@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { hostname } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { checkout, input, load, loadSource, plain, type Query, tree } from "./reference-kit";
 import { transcript } from "./reference-terminal";
 
@@ -153,6 +153,8 @@ export const cliQueries: Record<string, Query> = {
       })
       .join("\n");
   },
+  "command-relative": () =>
+    (input(0) as string[]).map((pair) => JSON.stringify(relative(...(pair.split(" ") as [string, string])))).join("\n"),
   "command-only": async () => {
     const { loadReview } = await loadSource("commands/shared.ts");
     writeFileSync("config.json", JSON.stringify({ version: 1, root: ".", questions: {} }));

@@ -39,3 +39,18 @@ test "command: argus init refuses what TypeScript refuses and leaves nothing beh
         assert_course("command-init-refusals", steps, false)?
     }
 }
+
+test "command: the way from a configuration to its root is that of path.relative" {
+    provide { std.sys.Host } {
+        let r = recording("command-relative")?
+        let pairs: Vec<str> = ["/ /", "/ /a", "/a /", "/a/b /a/b", "/a/b /a/c", "/a/b /c/b", "/a/b/c /a", "/a /a/b/c", "/ab /a", "/a/b/c /x"]
+        let expected = answer(mut r, "paths", "/", "command-relative", [query_texts(pairs)])?
+        let lines: Vec<str> = []
+        for pair in pairs {
+            let places = pair.split(" ")
+            lines.push(compact_json(clikit.str_json(relative_path(places[0], places[1]))))
+        }
+        assert_same("paths", expected, joined(lines, "\n"))
+        close_recording(r)?
+    }
+}
