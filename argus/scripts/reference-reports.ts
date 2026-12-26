@@ -152,8 +152,9 @@ export const reportQueries: Record<string, Query> = {
     const queues = [undefined, "findings", "context", "documentation"];
     const parts = queues.flatMap((queue) => {
       const { length } = catalogue.batches(queue);
-      const numbers = Array.from({ length: length + 1 }, (_, index) => index + 1);
-      const shown = (text: string) => (queue && !text.startsWith("[") ? hashed(JSON.parse(text)) : text);
+      const numbers = Array.from({ length: length + 2 }, (_, index) => index);
+      const whole = !queue && !!inputs[4];
+      const shown = (text: string) => (whole || text.startsWith("[") ? text : hashed(JSON.parse(text)));
       return [queue ?? "all", ...numbers.map((number) => shown(outcome(() => catalogue.part(number, queue))))];
     });
     return [...parts, ...input(5).map((id: string) => outcome(() => catalogue.lookup(id)))].join("\n");

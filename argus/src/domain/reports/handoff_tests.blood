@@ -9,15 +9,16 @@ priv fn saved_catalogue(move r: Report, include_verified: bool) -> ReviewCatalog
 }
 
 /// Every part of the handoff of `queue`, or why there is none, as the `handoff-parts` query says it:
-/// in full for all candidates, and as a hash for one queue.
+/// in full for all candidates of a report with a verdict file, and as a hash otherwise.
 priv fn parts_answer(c: ReviewCatalogue, queue: str) -> str {
+    let whole = queue == NO_QUEUE && c.report.verdict_file.is_some()
     let wanted: Option<str> = if queue == NO_QUEUE { .None } else { .Some(queue.clone()) }
     let out: Vec<str> = [queue.clone()]
     let batches: Vec<HandoffBatch> = (try handoff_batches(c, wanted)).ok().map({ move found => found.batches }) ?? []
-    for at in 0..=batches.len() {
-        let part = try handoff_part(c, at + 1, wanted)
+    for number in 0..=batches.len() + 1 {
+        let part = try handoff_part(c, number, wanted)
         out.push(match part {
-            .Ok(text) => if queue == NO_QUEUE { js_string(text) } else { checksum(std.bytes.of_str(text)) },
+            .Ok(text) => if whole { js_string(text) } else { checksum(std.bytes.of_str(text)) },
             .Err(e) => refusal_line(e),
         })
     }
@@ -44,12 +45,12 @@ test "handoff: parts and entries are those of TypeScript for every queue" {
         let dir = std.sys.Fs.resolve(t.path())?
         let r = recording("report-handoff")?
         put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
-        for case in [("open", false, ""), ("all", true, "/tmp/verdicts \"for\" żółć.json")] {
+        for case in [("open", false, "/tmp/verdicts.json"), ("all", true, "/tmp/verdicts \"for\" żółć.json"), ("unsaved verdicts", false, "")] {
             let report = varied_report()
             if !case.2.is_empty() { report.verdict_file = .Some(case.2.clone()) }
             let verdicts = verdicts_text(report)
             let c = saved_catalogue(report, case.1)
-            let ids: Vec<str> = [HASH_A, "toString", "", c.report.results[0].review_id.clone(), c.report.results[4].review_id.clone(), c.report.results[7].review_id.clone(), c.shared.fragments[0].id.clone(), c.shared.fragments[2].id.clone()]
+            let ids: Vec<str> = [HASH_A, "toString", "", c.report.results[0].review_id.clone(), c.report.results[1].review_id.clone(), c.report.results[4].review_id.clone(), c.report.results[7].review_id.clone(), c.shared.fragments[0].id.clone(), c.shared.fragments[2].id.clone()]
             let shown: Vec<str> = []
             for queue in [NO_QUEUE, "findings", "context", "documentation"] { shown.push(parts_answer(c, queue)) }
             for id in ids { shown.push(entry_answer(c, id)) }
@@ -90,9 +91,16 @@ test "handoff: parts end where those of TypeScript end, to the byte" {
         let dir = std.sys.Fs.resolve(t.path())?
         let limit = HANDOFF_PART_BYTES - HANDOFF_RESERVE_BYTES
         let pair = saved_catalogue(report_data(wide_plan(2, 1000), 7, REPORT_TIME), false)
-        let room = (limit - handoff_batches(pair, .None)?.batches[0].bytes) / 2 + 1000
+        let room = limit - handoff_batches(pair, .None)?.batches[0].bytes
         let plans: Vec<ReviewPlan> = [wide_plan(1, limit), wide_plan(3, limit)]
-        for extra in 0..4 { plans.push(wide_plan(2, room + extra - 1)) }
+        let ends: Vec<u64> = []
+        for extra in 0..4 {
+            let plan = wide_plan(2, 1000)
+            plan.contexts[1].source = "a".repeat(1000 + room - 2 + extra)
+            ends.push(handoff_batches(saved_catalogue(report_data(plan.clone(), 7, REPORT_TIME), false), .None)?.batches.len())
+            plans.push(plan)
+        }
+        assert ends == [1, 1, 1, 2]
         let d = Dice { state: 77 }
         for _ in 0..12 { plans.push(drawn_plan(mut d, 10 + roll(mut d, 60), 9000)) }
         let texts: Vec<str> = []
