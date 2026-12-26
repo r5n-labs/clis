@@ -282,3 +282,14 @@ test "workspace: plain text in a pattern follows a link, and a package.json may 
         assert scan_workspace(root, "", false, [])?.names == ["linked", "one"]
     }
 }
+
+test "workspace: an entry that is not text fails instead of being passed over" {
+    provide { std.sys.MemFs } {
+        put_pkg("packages/old", "old", "")?
+        for workspaces in ["[\"packages/*\", [\"!packages/old\"]]", "{\"packages\": [\"packages/*\", null]}", "[5]"] {
+            put_root(workspaces)?
+            let f = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+            assert f.tag == "InvalidWorkspaces" && f.message == "workspaces in package.json has an entry that is not a string"
+        }
+    }
+}
