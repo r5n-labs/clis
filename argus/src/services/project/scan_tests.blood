@@ -102,7 +102,7 @@ test "scan: a file that git was told to forget is a deleted one, though it is st
         let r = recording("scan-forgotten")?
         let home = std.sys.Fs.resolve(t.path())?
         provide { Child.Fixed(git_test_vars(home)) } {
-            let files: Vec<(str, str)> = [("kept.ts", "export const kept = other;\n"), (".gitignore", "kept.ts\n")]
+            let files: Vec<(str, str)> = [("kept.ts", "import { other } from \"./other\";\nexport const kept = other;\n"), (".gitignore", "kept.ts\n")]
             let cases: Vec<ContextCase> = [ContextCase { title: "forgotten", config: put_versions(std.path.join(home, "project"), "\"include\":[\"*.ts\"]", files, files)?, base: .Some("HEAD"), bytes: SAMPLE_REQUEST_BYTES }]
             let _ = git_in(std.path.join(home, "project"), ["rm", "--quiet", "--cached", "kept.ts"])?
             let said = case_sections(cases, home) { c => try scan_lines(c) }

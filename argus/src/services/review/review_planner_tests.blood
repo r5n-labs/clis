@@ -123,7 +123,7 @@ test "planner: a cache of TypeScript, journal included, answers a plan without a
             assert_same("plan", std.text.join(expected[3..].to_vec(), "\n"), std.text.join(plan_lines(plan, .Contexts), "\n"))
             assert request_batches(plan, limits)?.is_empty()
             for item in plan.items { if item.expanded { follow_ups += 1 } }
-            assert plan.items.len() > 30 && follow_ups > 3 && expected[2] == "$follow_ups"
+            assert plan.items.len() > 30 && follow_ups > 1 && expected[2] == "$follow_ups"
         }
         close_recording(r)?
     }

@@ -244,6 +244,13 @@ class Bare {
   };
 }
 
+--- described.ts
+/** ⟨t×1000⟩ */
+class Described {
+  first(): string { return "⟨q×2600⟩"; }
+  second(): number { return 1; }
+}
+
 --- vast.ts
 class Vast {
   first(): string { return "⟨v×66000⟩"; }
@@ -513,4 +520,27 @@ export function fits(): string { return "⟨f×84850⟩"; }
 
 --- over.ts
 export function over(): string { return "⟨o×85100⟩"; }
+
+=== a changed resource that names a large scene
+{"include":["**/*.tres","**/*.tscn"]}
+<<< holder.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="PackedScene" path="res://large.tscn" id="1"]
+[resource]
+scene = ExtResource("1")
+size = 1
+
+>>> holder.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="PackedScene" path="res://large.tscn" id="1"]
+[resource]
+scene = ExtResource("1")
+size = 2
+
+--- large.tscn
+[gd_scene format=3]
+[sub_resource type="Resource" id="big"]
+text = "⟨s×90000⟩"
+[node name="Root" type="Node"]
+[connection signal="ready" from="." to="." method="_on_ready"]
 

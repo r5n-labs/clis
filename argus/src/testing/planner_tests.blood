@@ -87,13 +87,14 @@ priv fn is_tidy(plan: ReviewPlan) -> bool {
     used.len() == context_ids(plan).len()
 }
 
-/// Saves an answer to two of three open questions of `plan`: one asks for more context, the other gives
-/// the first choice, `answers` in scripts/reference-planner.ts.
+/// Saves an answer to three of five open questions of `plan`: one asks for more context, the others
+/// give the first choice, `answers` in scripts/reference-planner.ts. The other two wait for a later
+/// round.
 priv fn answer_in_turn(store: EvaluationStore, plan: ReviewPlan, round: u64) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     for i in 0..plan.items.len() {
         let item = plan.items[i]
-        let turn = (i + round) % 3
-        if item.evaluation.is_some() || item.blocked.is_some() || turn == 2 { continue }
+        let turn = (i + round) % 5
+        if item.evaluation.is_some() || item.blocked.is_some() || turn > 2 { continue }
         let asks = turn == 0 && item.question.criteria.any { c => c.0 == "insufficient_context" }
         let choice = if asks { "insufficient_context" } else { item.question.criteria[0].0.clone() }
         let probabilities: Vec<(str, f64)> = []

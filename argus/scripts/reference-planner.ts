@@ -28,7 +28,8 @@ type Payload = {
 
 const MISSING = "insufficient_context";
 const SHORT_HASH = 16;
-const EVERY_THIRD = 3;
+const TURNS = 5;
+const FIRST_OPEN_TURN = 3;
 const ANSWERED_AT = "2026-01-02T03:04:05.678Z";
 const ROUNDS = 2;
 const EVALUATIONS = "evaluations";
@@ -94,8 +95,8 @@ function answered(item: Item, choice: string): Evaluation {
 
 function answers(plan: Plan, round: number, leaveOpen: boolean): Evaluation[] {
   return plan.items.flatMap((item, place) => {
-    const turn = (place + round) % EVERY_THIRD;
-    if (item.evaluation || item.blocked || (leaveOpen && turn === 2)) return [];
+    const turn = (place + round) % TURNS;
+    if (item.evaluation || item.blocked || (leaveOpen && turn >= FIRST_OPEN_TURN)) return [];
     const [first = ""] = Object.keys(item.question.criteria);
     return [answered(item, turn === 0 && MISSING in item.question.criteria ? MISSING : first)];
   });
