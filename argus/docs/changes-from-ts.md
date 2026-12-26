@@ -64,3 +64,12 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | A catalogue whose header entry has no `msgstr` gives the reason `The header entry has no msgstr`; a `msgstr` or `msgid_plural` with a comment before it and no `msgid` gives `A msgstr stands before the first msgid`. | gettext-parser ended in a `TypeError` there, and its text, `undefined is not an object`, was shown as the reason. The message and the line are the same. |
 | The reason for an unknown keyword that starts with a character outside the Basic Multilingual Plane, such as an emoji, names U+FFFD. | gettext-parser reads UTF-16 code units one by one and named half of the character, which Blood strings cannot hold. |
 | An escape for half a surrogate pair in a Godot string (`"\ud800"`) is U+FFFD. | JavaScript kept the half. Blood strings are always valid UTF-8, and Godot refuses such an escape itself. Two escapes that make up one character give that character, as before. |
+
+## GDScript
+
+| Change | Reason |
+| --- | --- |
+| An escape for half a surrogate pair in a script string (`"\uD83D"`) is U+FFFD. | JavaScript kept the half. Blood strings are always valid UTF-8, and Godot refuses such an escape itself. Two escapes that make up one character give that character, as before. |
+| An expression that waits for more than 1000 others, such as a chain of 1001 calls, stays unresolved and is listed as such. | The TypeScript Argus followed some ten thousand and then ended in `Maximum call stack size exceeded`, which stopped the whole run. |
+| `get_node` on a receiver that cannot be followed looks at that receiver once. | The TypeScript Argus looked twice at each link, so a chain of thirty such calls took minutes. The result is the same. |
+| In a script with a syntax error the place named by `GDScript syntax not understood` can be another one near it. | tree-sitter weighs the ways to go on after an error by the bytes that it skips. The TypeScript Argus gave it UTF-16, where an ASCII character has two, and Blood gives it UTF-8. Of 5,759 damaged scripts 314 named another place; both versions refuse the same scripts. |

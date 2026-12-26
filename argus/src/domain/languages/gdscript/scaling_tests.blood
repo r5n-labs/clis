@@ -4,7 +4,7 @@ priv const SCRIPT_MEMBERS_SCALED: u64 = 40
 priv const SCRIPT_METHODS_SCALED: u64 = 12
 priv const SCRIPT_GROWTH: u64 = 4
 priv const SCRIPT_CALLERS: u64 = 4
-priv const DEEP_LOOKUPS: u64 = 30000
+priv const DEEP_LOOKUPS: u64 = 100000
 
 /// How often the tree of `source` was searched to read it as a script.
 priv fn script_searches(source: str) -> u64 needs { NativeTrees } fails { clikit.Fault } {

@@ -29,6 +29,9 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/source/` | targets and parsed files (`domain/source-target.ts`), the files of a project by path, the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
 | `domain/formats/` | files that are no programs (`formats/`): plain text, `gettext/` catalogues, `godot_resource/` for scenes, resources and `project.godot` |
+| `domain/languages/` | the languages that Argus reads: `gdscript/` (`languages/gdscript/`), and in `literals.blood` where methods write a literal (`analysis/literal-index.ts`) |
+| `domain/frameworks/godot/` | what a Godot project says about its scripts: autoloads, scripts on scenes and nodes, scene wiring (`frameworks/godot/`) |
+| `domain/reviews/translations/` | the evidence for a translation (`reviews/translations/`) |
 | `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode (`project-files.ts`) |
 | `domain/verification/` | verdicts, submissions and the verdict template (`verification/schema.ts`, `submission.ts`, `template.ts`) |
 | `domain/text.blood`, `domain/code_units.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, text put together from UTF-16 code units, ISO times, the failure of a value that breaks a rule |
@@ -98,11 +101,33 @@ Each format has one function that reads a file into a `SourceFile` or fails `Syn
 | `*.tscn`, `*.tres` | `parse_resource_file(path, move source)`: the `SourceFile` with one target, and its sections; `parse_resource` reads the sections of `project.godot` |
 | Every resource of a project | `resource_index(files, move sections, included)`, where `sections` holds the sections by path and `included` says which files the configuration includes; only these show how a literal is used |
 | References of a resource | `select_resource(index, files, target, options)` |
-| Uses of a literal in resources | `resource_usages(index, literal)`, then `resource_usage(index, files, place, literal, declarations)` for each one that is shown; `declarations` gives what the script at a path declares |
+| Uses of a literal in resources | `resource_usages(index, literal)`, then `resource_usage(index, files, place.file, literal, declarations)` for each one that is shown; `declarations` gives what the script at a path declares |
 
 - `gettext/` follows gettext-parser 10.0.4 with and without `validation`, its messages and line numbers included. A text that is already decoded has no character set, so the one that a header names plays no part, as in the TypeScript Argus.
 - The spans of a section point into `file.source`; take their text with `span_text`.
 - Strings are decoded through `UnitText` in `code_units.blood`: two escapes can spell one character.
+
+## GDScript
+
+A script is followed without running it: what a method calls, what its class inherits, and what the scenes and autoloads of the project attach. Build the indexes once for a project, in this order, and pass them on.
+
+| For | Call |
+|-----|------|
+| `*.gd` | `parse_script_file(path, move source)`: the `SourceFile` with a target for each class, method and test and one for the file, and the symbols of its classes |
+| What a Godot project says about its scripts | `godot_runtime(files, resources, configuration)`, where `resources` is the `resource_index` and `configuration` the text of `project.godot`, `""` without one; `GODOT_CONFIGURATION` names the files that a project must supply for it |
+| Every script of a project | `script_index(files, move symbols, move runtime)`, where `symbols` holds the symbols by path. It keeps what selections share, so it is `mut` from then on |
+| A target with what it leads to | `select_script(mut index, files, target, options)`, `.None` for a target that is no script's |
+| The callers of a method | `script_usages(mut index, files, target)`; the first call follows every method once |
+| What a script declares, for the resources that hold its data | `script_declarations(index, files, path)` |
+| Uses of a literal in scripts | `literal_index(files.files[0..], wanted)`, `literal_usages(index, literal)` and `method_evidence(target)`; `wanted` accepts the included files of `SCRIPT_ADAPTER_ID` |
+| The scenes of a script, for any target | `add_godot_evidence(runtime, files, resources, target.path, mut evidence)`; the runtime is `index.runtime` |
+| A target of the group `translations` | `translation_index(files, included)`; `translation_usages(index, files, usages)` puts the uses that every language found for the message into the order of the project; `add_translation_evidence(index, files, target, usages, mut evidence, shown)`, where `shown` gives the `LiteralEvidence` of one use |
+
+- `godot_runtime` fails `SyntaxNotUnderstood` when `project.godot` does not parse. TypeScript reads that file only when a script is asked for its context, so build the runtime then and not for every project.
+- The expressions of a file are one list in which equal ones share a number. A lookup that comes back to an expression it is still following ends there, and it compares numbers.
+- A selection is made of steps (`ScriptStep`). `follow_script_site` records them with the checks of depth that led to them, and a later selection replays them while the same files are within reach. Whoever adds an effect adds it to `ScriptStep` and applies it in `apply_script_effect`; one that is applied anywhere else is lost in the next selection.
+- `SCRIPT_NESTING_LIMIT` bounds the recursion of the resolver. Every other walk is a loop.
+- `memo.resolved` and `measured` count work. The scaling tests pin them; never pin a time.
 
 ## Project files and git
 
@@ -129,11 +154,11 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model.
-- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-project.ts` and `scripts/reference-formats.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
+- `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-project.ts`, `scripts/reference-formats.ts`, `scripts/reference-gdscript.ts` and `scripts/reference-godot.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `source:` for the files of a project by path, `text:`, `gettext:` and `resource:` for the formats.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `verification:` for verdicts and captured files, `source:` for the files of a project by path, `text:`, `gettext:` and `resource:` for the formats, `gdscript:` for scripts and their selections, `godot:` for what a Godot project says about them, `translation:` for the evidence of translations.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
