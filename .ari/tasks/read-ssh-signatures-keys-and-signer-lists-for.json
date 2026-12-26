@@ -3,7 +3,132 @@
   "attempts": 0,
   "base": "a331e46b60187c8f243e735f2ba3cb3f7cd8f5d2",
   "contractHash": "e101b6d7463bfcef7cffd6799975b6f5e6dce4926e62becf7d4b7dc37346f9d8",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T22:35:34.938Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 941,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k signer:",
+              "durationMs": 1041,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "signers",
+              "ok": true,
+              "outputSha256": "813d509e30379cc7be4c037e64dff095dca7b864fbfd6781ad25a5d0677b28c4",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/signature-texts.txt && test -s ariadne/fixtures/typescript/signer-lists.txt",
+              "durationMs": 4,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Signatures' ariadne/docs/changes-from-ts.md",
+              "durationMs": 5,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "changes",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Signatures' ariadne/AGENTS.md",
+              "durationMs": 5,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 101,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "cd48dc5777d64fb9cf3a4adaa236da57ee9d5468fc82a82bd161a23db5e7335b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1165 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 372,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "b7b86dd5b66122c7b175f7d98d278ee230d6e97edf32217c036563783bbf1f4f",
+              "outputTail": "Checked 1292 files in 306ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "32 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5"
+      },
+      "treeHash": "57bca61dd36985558352a91ad20cfa4db6f4176a"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +151,22 @@
       "detail": "a331e46b60187c8f243e735f2ba3cb3f7cd8f5d2",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T22:35:34.938Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "read-ssh-signatures-keys-and-signer-lists-for",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 38386209279900
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2217,5 +2354,5 @@
   "stageTestHashes": {
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5"
   },
-  "status": "active"
+  "status": "done"
 }
