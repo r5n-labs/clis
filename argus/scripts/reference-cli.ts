@@ -5,10 +5,12 @@ import {
   mkdirSync,
   readFileSync,
   readlinkSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { checkout, input, plain, type Query, tree } from "./reference-kit";
 import { transcript } from "./reference-terminal";
@@ -24,6 +26,7 @@ const OCTAL_RADIX = 8;
 const KEY_DELAY_MS = 25;
 const POLL_INTERVAL_MS = 5;
 const PROMPT_TIMEOUT_MS = 20_000;
+const SUGGESTED_FROM = 3;
 const SEAT = { cols: 1000, rows: 50 };
 const COMPLAINT = /^[!~] /;
 const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[A-Za-z]`, "g");
@@ -35,11 +38,12 @@ const VERSION: string = JSON.parse(readFileSync(join(checkout, "packages/argus/p
 
 const keptByBun = (args: string[]) => (args[0] === END_OF_OPTIONS ? [END_OF_OPTIONS, ...args] : args);
 const command = (args: string[]) => ["bun", "--no-env-file", "--preload", NO_NETWORK, CLI_ENTRY, ...keptByBun(args)];
+const located = (text: string) =>
+  text.replaceAll("<dir>", process.cwd()).replaceAll("<host>", hostname()).replaceAll("<pid>", String(process.pid));
 const variables = (text = ""): Record<string, string> => ({
   ...(process.env as Record<string, string>),
-  ...JSON.parse(text || "{}"),
+  ...JSON.parse(located(text) || "{}"),
 });
-const located = (text: string) => text.replaceAll("<dir>", process.cwd());
 
 function lasting(text: string): string {
   return plain(text)
@@ -67,6 +71,19 @@ async function run(args: string[], text: string, exact: boolean): Promise<string
     ["err:", shown(stderr, exact)],
   ];
   return [`exit ${await child.exited}`, ...streams.filter(([, said]) => said !== "").flat()] as string[];
+}
+
+async function suggest(directory: string, text: string): Promise<string[]> {
+  const help = async (...more: string[]) => {
+    const options = { cwd: directory, env: variables(text), stdin: "ignore", stderr: "pipe" } as const;
+    const child = Bun.spawn(command(["--help", ...more]), options);
+    const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    if ((await child.exited) !== 0 || stderr) throw new Error(`The help failed: ${stderr}`);
+    return plain(stdout);
+  };
+  const section = (await help()).split("\nUsage:")[0]?.split("\n").slice(SUGGESTED_FROM).join("\n") ?? "";
+  const columns = section.includes("<dir>") ? section.replaceAll(/^ +| +(?= )/gm, "") : section;
+  return [JSON.stringify(JSON.parse(await help("--json")).suggestions), columns].filter((said) => said !== "");
 }
 
 async function visit(args: string[], moves: Move[]): Promise<string[]> {
@@ -117,6 +134,8 @@ const preparations: Record<string, (path: string, text: string) => void> = {
   dir: (path) => mkdirSync(path, { recursive: true }),
   link: (path, target) => symlinkSync(located(target), path),
   mode: (path, bits) => chmodSync(path, Number.parseInt(bits, OCTAL_RADIX)),
+  pad: (path, bytes) => writeFileSync(path, readFileSync(path, "utf8").padEnd(Number(bytes))),
+  remove: (path) => rmSync(path, { force: true, recursive: true }),
   put: (path, text) => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, located(text));
@@ -130,6 +149,10 @@ export const cliQueries: Record<string, Query> = {
     for (const [action, subject, text = ""] of steps) {
       if (action === "show") {
         lines.push(`# ${subject}`, contents(subject));
+        continue;
+      }
+      if (action === "suggest") {
+        lines.push(`? ${subject} ${text}`.trimEnd(), ...(await suggest(subject, text)));
         continue;
       }
       const prepare = preparations[action];

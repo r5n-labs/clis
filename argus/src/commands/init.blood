@@ -51,7 +51,7 @@ priv fn run_init(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys } 
     let config = default_config(if way.is_empty() { "." } else { way }, preset) catch { e => fail fault_of(e) }
     write_new_config(path, pretty_json(config_json(config)))?
     let words: Vec<str> = [PROGRAM.clone(), "run", "--dry-run", "--config", path.clone()]
-    if group_index(CHANGES_GROUP) is .Some(at) && !config.questions[at].is_empty() { words.append_cloned(["--base", "HEAD"]) }
+    if has_change_questions(config) { words.append_cloned(["--base", "HEAD"]) }
     let next = shell_command(words)
     clikit.Outcome {
         doc: pairs_json([("config", path.clone()), ("root", root.clone()), ("preset", preset.clone()), ("next", next.clone())]),

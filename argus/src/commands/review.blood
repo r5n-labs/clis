@@ -41,12 +41,16 @@ priv fn only_globs(call: Call) -> Option<Vec<str>> {
     .Some(globs)
 }
 
+/// Whether a review of `config` needs a base revision.
+priv fn has_change_questions(config: Config) -> bool {
+    group_index(CHANGES_GROUP) is .Some(at) && !config.questions[at].is_empty()
+}
+
 /// The revision that change questions compare with: the one of `--base`, or at a terminal the
 /// person's answer. Fails when the configuration has change questions and there is none.
 priv fn review_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
     let given = text_for(call.words, "base")
-    let has_changes = group_index(CHANGES_GROUP) is .Some(at) && !loaded.config.questions[at].is_empty()
-    if given.is_some() || !has_changes { return given }
+    if given.is_some() || !has_change_questions(loaded.config) { return given }
     if !asks { fail clikit.usage_error("Change questions require --base <git-revision>", "Supply a base revision or remove questions.changes from the config") }
     let answer = clikit.ask_text(clikit.Text {
         message: "Git base revision for change questions",

@@ -1,0 +1,152 @@
+=== suggest-reviews
+$ argus ["init"]
+exit 0
+out:
+Created <dir>/.argus/config.json
+Preview the requests:
+argus run --dry-run --config <dir>/.argus/config.json
+? .
+[{"command":"argus report create","reason":"Answers are cached but no snapshot exists"}]
+Suggested:
+  argus report create  Answers are cached but no snapshot exists
+
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[]
+? .
+[]
+? .
+[]
+? .
+[]
+? .
+[]
+? .
+[]
+? .
+[]
+? .
+[]
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[{"command":"argus report verify <dir>/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json","reason":"Filled verdicts are waiting to be imported"},{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+argus report verify <dir>/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json Filled verdicts are waiting to be imported
+argus report export 1 The latest snapshot has open candidates
+
+? .
+[{"command":"argus report verify <dir>/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json","reason":"Filled verdicts are waiting to be imported"},{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+argus report verify <dir>/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json Filled verdicts are waiting to be imported
+argus report export 1 The latest snapshot has open candidates
+
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus report export 1  The latest snapshot has open candidates
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"},{"command":"argus report export 1","reason":"The latest snapshot has open candidates"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+  argus report export 1                 The latest snapshot has open candidates
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+? .
+[{"command":"argus run","reason":"5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY"},{"command":"argus config set maxRequestBytes <n>","reason":"1 checks were blocked by the request limit; raise it or narrow contextFiles"}]
+Suggested:
+  argus run                             5 checks were still pending after the last run; argus run needs TYPESAFE_API_KEY
+  argus config set maxRequestBytes <n>  1 checks were blocked by the request limit; raise it or narrow contextFiles
+
+$ argus ["init","--root",".","--config","it's a \\\"project\\\" $(x)/.argus/config.json"]
+exit 0
+out:
+Created <dir>/it's a \"project\" $(x)/.argus/config.json
+Preview the requests:
+argus run --dry-run --config '<dir>/it'\''s a \"project\" $(x)/.argus/config.json'
+? it's a \"project\" $(x)
+[{"command":"argus report verify '<dir>/it'\\''s a \\\"project\\\" $(x)/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json'","reason":"Filled verdicts are waiting to be imported"}]
+Suggested:
+argus report verify '<dir>/it'\''s a \"project\" $(x)/.argus/reviews/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.verdicts.json' Filled verdicts are waiting to be imported
+

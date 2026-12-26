@@ -28,7 +28,8 @@ priv fn visits(words: [str], moves: [Vec<str>]) -> ShellStep {
     ShellStep { action: "visit", subject: query_texts(words), text: compact_json(.List { items: move told }) }
 }
 
-/// Writes `text` to the file `path`; `<dir>` in it stands for the directory of the course.
+/// Writes `text` to the file `path`. `<dir>` in it stands for the directory of the course, `<host>` for
+/// the name of this machine and `<pid>` for a process that runs.
 priv fn puts(path: str, text: str) -> ShellStep {
     ShellStep { action: "put", subject: path.clone(), text: text.clone() }
 }
@@ -49,6 +50,20 @@ priv fn sets_mode(path: str, mode: str) -> ShellStep {
 /// Shows the file `path`, or everything below the directory `path`.
 priv fn shows(path: str) -> ShellStep {
     ShellStep { action: "show", subject: path.clone() }
+}
+
+/// Shows what `argus --help` suggests in `directory` with the variables `vars`, as JSON and as text.
+priv fn suggests_in(directory: str, vars: [(str, str)]) -> ShellStep {
+    ShellStep { action: "suggest", subject: directory.clone(), text: if vars.is_empty() { "" } else { compact_json(pairs_json(vars)) } }
+}
+
+priv fn removes(path: str) -> ShellStep {
+    ShellStep { action: "remove", subject: path.clone() }
+}
+
+/// Fills the file `path` with spaces up to `size` bytes.
+priv fn pads(path: str, size: u64) -> ShellStep {
+    ShellStep { action: "pad", subject: path.clone(), text: "$size" }
 }
 
 priv fn runs_each(lines: [str]) -> Vec<ShellStep> {
@@ -104,17 +119,27 @@ priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { 
         match step.action {
             "put" => {
                 let is_new = !exists_following(path)
-                put(path, step.text.replace("<dir>", root))?
+                put(path, located(step.text, root))?
                 if is_new { change_mode(path, 0o644)? }
             },
             "dir" => std.sys.Fs.make_dir_all(path)?,
-            "link" => std.sys.Fs.symlink(step.text.replace("<dir>", root), path)?,
+            "link" => std.sys.Fs.symlink(located(step.text, root), path)?,
+            "remove" => std.sys.Fs.remove_tree(path)?,
+            "pad" => {
+                let text = std.sys.Fs.read_text(path)?
+                let size: u64 = std.text.parse_u64(step.text) ?? 0
+                put(path, "$text${" ".repeat(size - text.len())}")?
+            },
+            "suggest" => {
+                lines.push(js_trimmed("? ${step.subject} ${step.text}"))
+                lines.append_cloned(shown_suggestions(root, path, step.text)?)
+            },
             "mode" => change_mode(path, mode_of(step.text))?,
             "show" => lines.append_cloned(["# ${step.subject}", shown_file(path)?.replace(root, "<dir>")]),
             _ => {
                 lines.push("$$ argus ${step.subject}")
                 let args: Vec<str> = []
-                for word in course_texts(course_value(step.subject)?) { args.push(word.replace("<dir>", root)) }
+                for word in course_texts(course_value(step.subject)?) { args.push(located(word, root)) }
                 if step.action == "run" {
                     lines.append_cloned(shell_run(root, args, step.text, exact)?)
                 } else {
@@ -124,6 +149,43 @@ priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { 
         }
     }
     joined(lines, "\n")
+}
+
+/// `text` with the placeholders of `puts` filled in for `root`.
+priv fn located(text: str, root: str) -> str needs { std.sys.Env, std.sys.Process } {
+    text.replace("<dir>", root).replace("<host>", this_host()).replace("<pid>", "${std.sys.Process.pid()}")
+}
+
+/// `shell_vars` and the variables in the JSON object `text`.
+priv fn course_vars(root: str, text: str) -> Vec<str> needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let vars = shell_vars(root)
+    if text.is_empty() { return vars }
+    for v in js_members(course_value(located(text, root))?) {
+        vars.retain(|known| !known.starts_with("${v.0}="))
+        vars.push("${v.0}=${js_display(v.1)}")
+    }
+    vars
+}
+
+/// The suggestions as `suggest` of the reference shows them. The columns count only where no path of the
+/// course stands in them, because its length differs from run to run.
+priv fn shown_suggestions(root: str, directory: str, vars: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let helps: Vec<str> = []
+    for words in [["--help"].to_vec(), ["--help", "--json"].to_vec()] {
+        let ran = run_command(child_command(built_argus()?, words, directory, .Some(course_vars(root, vars)?)))?
+        assert ran.code == 0 && ran.stderr.is_empty()
+        helps.push(ran.stdout.replace(root, "<dir>"))
+    }
+    let above = helps[0].split("\nUsage:")[0].split("\n")
+    let section = joined(above[3..], "\n")
+    let out: Vec<str> = [compact_json(member(js_members(course_value(helps[1])?), "suggestions") ?? .Null)]
+    if section.is_empty() { return out }
+    if !section.contains("<dir>") {
+        out.push(section)
+        return out
+    }
+    for line in section.split("\n") { out.push(joined_words(line)) }
+    out
 }
 
 /// The permission bits that `text` names in octal digits.
@@ -153,11 +215,7 @@ priv fn shown_file(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoErro
 }
 
 priv fn shell_run(root: str, args: [str], text: str, exact: bool) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
-    let vars = shell_vars(root)
-    if !text.is_empty() {
-        for v in js_members(course_value(text)?) { vars.push("${v.0}=${js_display(v.1)}") }
-    }
-    let ran = run_command(child_command(built_argus()?, args, root, .Some(vars)))?
+    let ran = run_command(child_command(built_argus()?, args, root, .Some(course_vars(root, text)?)))?
     let out: Vec<str> = ["exit ${ran.code}"]
     for stream in [("out:", ran.stdout), ("err:", ran.stderr)] {
         let said = shown_text(stream.1, root, exact)

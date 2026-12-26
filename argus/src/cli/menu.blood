@@ -48,7 +48,7 @@ priv fn menu_entries(level: MenuLevel) -> Vec<(clikit.Choice, MenuEntry)> {
 
 /// `argus -i`: runs the commands the person picks, one after another, until they leave, and returns
 /// the exit code. A command that fails or is cancelled leads back to the menu; a signal ends it.
-priv fn run_menu(json: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+priv fn run_menu(json: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
     if json { fail clikit.usage_error("Interactive mode cannot be combined with --json", "Pass a command and its arguments instead") }
     if !clikit.can_ask(false) { fail clikit.usage_error("Interactive mode requires a terminal", "Pass a command and its arguments to run non-interactively") }
     let suggested = section("Suggested:", clikit.columns(suggestion_rows(suggest_for())))

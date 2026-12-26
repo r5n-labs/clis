@@ -1,0 +1,101 @@
+namespace argus
+
+/// The largest state file that is read for a suggestion; the help page waits for it.
+priv const MAX_STATE_FILE_BYTES: u64 = 2097152
+
+/// Who holds `run.lock`: nobody, a run, a process that is gone, or one that is about to replace it.
+@derive(Copy, Eq)
+priv enum LockState {
+    Free
+    Live
+    Stale
+    Reclaiming
+}
+
+/// What the state directory of a project holds, `ReviewState` in help/state.ts. The counts are those
+/// of the newest run report, 0 without one.
+priv struct ReviewState {
+    lock: LockState
+    has_journals: bool
+    has_evaluations: bool
+    pending: u64
+    blocked: u64
+    has_snapshot: bool
+    filled_template: Option<str>
+    has_open_candidates: bool
+}
+
+/// Reads the state below `state_dir`, `readReviewState` in help/state.ts. What is missing, damaged or
+/// too large counts as not there.
+priv fn read_review_state(state_dir: str) -> ReviewState needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let cache = std.path.join(state_dir, CACHE_DIRECTORY)
+    let reviews = std.path.join(state_dir, REVIEWS_DIRECTORY)
+    let latest = std.path.join(reviews, LATEST_SNAPSHOT_FILE)
+    let (pending, blocked) = newest_run_counts(std.path.join(state_dir, REPORTS_DIRECTORY))
+    let state = ReviewState {
+        lock: lock_state(std.path.join(cache, LOCK_FILE)),
+        has_journals: names_below(std.path.join(cache, PENDING_DIRECTORY)).any(|name| name.ends_with(".json")),
+        has_evaluations: exists_following(std.path.join(cache, EVALUATIONS_DIRECTORY)),
+        pending,
+        blocked,
+        has_snapshot: exists_following(latest),
+        filled_template: .None,
+        has_open_candidates: false,
+    }
+    let .Ok(id) = try { hash_value(member(js_members(small_json(latest)), "snapshotId"))? } else { return state }
+    let template = std.path.join(reviews, "$id.${template_suffix(.Candidates)}")
+    if has_filled_verdict(template) { state.filled_template = .Some(template) }
+    state.has_open_candidates = has_open_candidate(std.path.join(reviews, "$id.index.json"))
+    state
+}
+
+priv fn lock_state(path: str) -> LockState needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    if !exists_following(path) { return .Free }
+    if !stale_lock(path) { return .Live }
+    if replaceable_lock(path, 0) { .Stale } else { .Reclaiming }
+}
+
+/// The JSON of the file `path`, `null` when it is missing, damaged or too large.
+priv fn small_json(path: str) -> std.json.Value needs { std.sys.Fs } {
+    let .Ok(found) = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) else { return .Null }
+    if !(found.kind is .File) || found.len > MAX_STATE_FILE_BYTES { return .Null }
+    let .Ok(doc) = try read_json(path) else { return .Null }
+    doc
+}
+
+/// The names in `directory`, none when it cannot be listed.
+priv fn names_below(directory: str) -> Vec<str> needs { std.sys.Fs } {
+    let .Ok(entries) = try std.sys.Fs.list(directory) else { return [] }
+    let names: Vec<str> = []
+    for entry in entries { names.push(entry.name.clone()) }
+    names
+}
+
+/// The pending and the blocked checks in the newest of the run reports in `directory`.
+priv fn newest_run_counts(directory: str) -> (u64, u64) needs { std.sys.Fs } {
+    let newest = ""
+    for name in names_below(directory) {
+        if is_run_report_name(name) && name > newest { newest = name.clone() }
+    }
+    if newest.is_empty() { return (0, 0) }
+    let summary = js_members(member(js_members(small_json(std.path.join(directory, newest))), "summary") ?? .Null)
+    (positive_count(member(summary, "pending")), positive_count(member(summary, "blocked")))
+}
+
+/// `v` when it is a safe integer above 0, else 0.
+priv fn positive_count(v: Option<std.json.Value>) -> u64 {
+    let x = number_of(v) ?? 0.0
+    if is_safe_integer(x) && x > 0.0 { x.to_u64() } else { 0 }
+}
+
+/// Whether a reviewer has written a verdict into the template at `path`.
+priv fn has_filled_verdict(path: str) -> bool needs { std.sys.Fs } {
+    let .Ok(submission) = try parse_submission(.Some(small_json(path))) else { return false }
+    submission.verdicts.any(|item| !item.verdict.is_empty())
+}
+
+/// Whether the snapshot index at `path` lists a candidate without a final verdict.
+priv fn has_open_candidate(path: str) -> bool needs { std.sys.Fs } {
+    let .Ok(index) = try parse_snapshot_index(small_json(path)) else { return false }
+    index.candidates.any(|item| !is_settled(item.verification))
+}

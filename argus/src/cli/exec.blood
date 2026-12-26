@@ -35,7 +35,7 @@ priv fn operand(call: Call, at: u64) -> Option<str> {
 }
 
 /// Runs Argus on the command-line words `args` and returns the exit code.
-priv fn exec(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } {
+priv fn exec(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } {
     let ran = try route(args)
     match ran {
         .Ok(code) => code,
@@ -44,7 +44,7 @@ priv fn exec(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, c
 }
 
 /// Runs the request `words`.
-priv fn route(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
+priv fn route(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
     let opening = open_words(words, global_options(), shared_options())?
     let json = is_on(opening.flags, "json")
     let help = is_on(opening.flags, "help")
@@ -78,7 +78,7 @@ priv fn refuse_retired(words: [str]) fails { clikit.Fault } {
     if clikit.retired_match(info, words) is .Some(r) { fail clikit.retired_fault(info, r) }
 }
 
-priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, clikit.Sys } {
+priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys } {
     let suggestions = suggest_for()
     clikit.write_stdout(if json { pretty_json(root_document(suggestions)) } else { "${root_help(suggestions, all)}\n" })
 }
