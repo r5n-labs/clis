@@ -29,7 +29,7 @@ priv struct CitedId {
 }
 
 /// What a text gives away of the local entries. The spans are places in `folded`, the text as
-/// `folded_line` gives it. `copies` names the entries that have the same words as all of the text.
+/// `folded_text` gives it. `copies` names the entries that have the same words as all of the text.
 @derive(std.Eq, std.Show)
 priv struct LocalFindings {
     text: str
@@ -58,7 +58,7 @@ priv struct HiddenSpan {
 /// `findLocal` of local-echo.ts: what `text` gives away of the entries of `index`. `own` is the
 /// position of `text` in the committed texts of the index, which does not excuse itself.
 priv fn find_local(text: str, index: LocalIndex, own: Option<u64>) -> LocalFindings {
-    let folded = folded_line(text)
+    let folded = folded_text(text)
     let candidate = echo_candidate(folded)
     LocalFindings {
         text: text.clone(),
@@ -74,7 +74,7 @@ priv fn echo_candidate(folded: str) -> EchoCandidate {
     let spans: Vec<TextSpan> = []
     let offsets: Vec<u64> = []
     let offset: u64 = 0
-    for found in words_of_folded(folded) {
+    for found in words_in(folded) {
         offsets.push(offset)
         offset += found.word.len() + 1
         spans.push(found.span)

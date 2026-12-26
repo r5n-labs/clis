@@ -7,6 +7,7 @@ priv const VAULT_ENTRY: (str, str) = ("local:abcdefabcdef", "Ask the platform te
 /// Eight words that are shorter than a run has to be.
 priv const SHORT_ENTRY: (str, str) = ("local:333333333333", "Do not let it go on and on in the end")
 /// One character less than a repeated entry has to have.
+priv const LEDGER: str = "the zephyr gateway keeps ledger copies beneath warehouse seventeen"
 priv const MONTHLY_ENTRY: (str, str) = ("local:444444444444", "Rotate the keys monthly.")
 priv const SECOND_ENTRY: (str, str) = ("local:0123456789ab-2", "A second entry with the same hash.")
 priv const TOKEN_ENTRY_ID: str = "local:555555555555"
@@ -127,6 +128,8 @@ priv fn echo_cases() -> Vec<EchoCase> {
         echo_case([HOST_ENTRY, MONTHLY_ENTRY], "Nothing private here, only ﬁne words."),
         echo_case([HOST_ENTRY], "İẞȺ 🦊 db7.corp.internal ẞ 0123456789ab Ⱥ db7.corp.internal"),
         echo_case([HOST_ENTRY], "e\u{200B}\u{301} e\u{200B}\u{301} $host 𝒜x"),
+        echo_case([("local:aaaaaaaaaaaa", LEDGER)], "${repeated("e\u{200B}\u{301} ", 8)}note: $LEDGER end"),
+        echo_case([("local:aaaaaaaaaaaa", LEDGER.replace("zephyr", "zéphyr"))], "note: ${LEDGER.replace("zephyr", "ze\u{200B}\u{301}phyr")} end"),
         echo_case([HOST_ENTRY], ""),
         echo_case([(HOST_ENTRY.0, "")], ""),
         echo_case([], "db7.corp.internal"),

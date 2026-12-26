@@ -81,7 +81,7 @@ priv fn matches_by_line(p: JsPattern, text: str) -> Vec<JsMatch> fails { Pattern
 
 /// `distinctiveTokens` of local-echo.ts: the addresses, hosts, URLs and keys in `text`, each once.
 priv fn distinctive_tokens(p: EchoPatterns, text: str) -> Vec<DistinctiveToken> fails { PatternStopped } {
-    let plain = folded_line(text)
+    let plain = folded_text(text)
     let lower = lower_in_place(plain).text
     let found: Vec<DistinctiveToken> = []
     for m in matches_by_line(p.emails, lower)? { found.push(DistinctiveToken { kind: .Email, value: matched_text(m, lower) }) }

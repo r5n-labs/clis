@@ -17,13 +17,6 @@ priv struct LoweredText {
     shifts: Vec<(u64, u64)>
 }
 
-/// A place in a text in bytes and in UTF-16 units.
-@derive(Copy, std.Eq, std.Show)
-priv struct UnitPlace {
-    at: u64
-    units: u64
-}
-
 /// `lowerKeepingLength` of local-echo.ts: the lower case of each character of `text` by itself.
 /// `LOWER_RUNS` leaves out U+0130, whose lower case has two characters, and so it stays.
 priv fn lower_in_place(text: str) -> LoweredText {
@@ -85,48 +78,18 @@ priv fn word_at(text: str, start: u64, end: u64) -> EchoWord {
     EchoWord { word: js_lower(word), span: TextSpan { start, end } }
 }
 
+/// `folded` of local-echo.ts: `folded_line` with a last normalisation, because a letter and its accent
+/// can become one character once a hidden one between them is gone. Folding again changes nothing.
+priv fn folded_text(text: str) -> str {
+    let out = folded_line(text)
+    if is_ascii(out) { out } else { normalised(out, .Nfkc) }
+}
+
 /// `wordsOf` of local-echo.ts: the words of `text` when look-alikes and hidden characters are gone.
 priv fn words_of(text: str) -> Vec<str> {
     let out: Vec<str> = []
-    for word in words_in(folded_line(text)) { out.push(word.word.clone()) }
+    for word in words_in(folded_text(text)) { out.push(word.word.clone()) }
     out
-}
-
-/// The words of `plain`, a text that `folded_line` gave, where the TypeScript Ariadne sees them. It
-/// folds the text again, and what a hidden character kept apart can become one character then. The
-/// places are those of the shorter text, counted in UTF-16 units, so they lie too far to the left.
-/// Here they are widened to whole characters.
-priv fn words_of_folded(plain: str) -> Vec<EchoWord> {
-    let again = folded_line(plain)
-    let words = words_in(again)
-    if again == plain { return words }
-    let out: Vec<EchoWord> = []
-    let read: u64 = 0
-    let units: u64 = 0
-    let place = UnitPlace { at: 0, units: 0 }
-    for word in words {
-        units += utf16_len(again[read..word.span.start])
-        place = place_of_units(plain, place, units)
-        let start = place.at
-        units += utf16_len(again[word.span.start..word.span.end])
-        place = place_of_units(plain, place, units)
-        let end = end_of_units(plain, place.at, units - place.units)
-        read = word.span.end
-        out.push(EchoWord { word: word.word.clone(), span: TextSpan { start, end } })
-    }
-    out
-}
-
-/// The last character of `text` that starts at or before `units`, searched for from `from` on.
-priv fn place_of_units(text: str, from: UnitPlace, units: u64) -> UnitPlace {
-    let place = from
-    while place.at < text.len() {
-        let (c, width) = char_at(text, place.at)
-        let next = place.units + (if c >= SUPPLEMENTARY { 2 } else { 1 })
-        if next > units { break }
-        place = UnitPlace { at: place.at + width, units: next }
-    }
-    place
 }
 
 /// The end of `units` UTF-16 units of `text` from `at` on, behind the character that holds the last.
