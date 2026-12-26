@@ -1,6 +1,8 @@
 # Sisyphus (Blood) - Agent Guidelines
 
-Sisyphus rewritten in Blood: one package, namespace `sisyphus`, built to one native executable. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what differs from the TypeScript packages. The TypeScript sisyphus in `packages/sisyphus` keeps releasing the repository until this one is proven: never change it from a Blood task. Every deliberate difference from it is listed in [docs/changes-from-ts.md](docs/changes-from-ts.md).
+Sisyphus, the versioning and release CLI, written in Blood: one package, namespace `sisyphus`, built to one native executable. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what differs from the TypeScript packages. User-facing behaviour belongs in [README.md](README.md) and [docs/](docs). It replaced a TypeScript package of the same name (up to 0.17): [docs/changes-from-ts.md](docs/changes-from-ts.md) lists every deliberate difference, and the file names in brackets below are those of that version, whose sources are in the history of `packages/sisyphus`.
+
+`bun sis` in this repository runs the published `@r5n/sisyphus` that the root catalog pins, never these sources, so a mistake here cannot break the release that ships it. Run the sources with `.build/sisyphus` after `sh scripts/test.sh` or `blood build`. After a release, move the pin when the repository needs what is new.
 
 ## Toolchain
 
@@ -86,9 +88,22 @@ What every Blood CLI shares comes from `clikit`, always qualified and never copi
 
 Keep every file under 1000 lines. A file may not be called `package.blood` or `workspace.blood`: Blood reads those names as manifests. Functions are `priv` unless another package needs them; sibling files in the namespace still see them (a `priv` companion such as `fn Type.method` is visible only in its own file, so shared helpers are free functions).
 
+## Release path
+
+A roll makes a verified release commit and tags, a root and per-package build with declared outputs, immutable `npm pack` artifacts in a staging directory, an atomic push, `npm publish --ignore-scripts` and an optional provider release.
+
+- Every irreversible step is recorded in the ledger under `.git/sisyphus/release/`, so `roll --resume` and `--abort` can reconcile. Record a step before it starts, never after.
+- A release, a publish-only release, `--resume` and `--abort` take the run lock (`begin_release_run`, `.git/sisyphus/release-run.lock`) before they read the stones or the ledger; a second run fails with `ReleaseInProgress`. Abort and rollback `claim` the ledger under its `updatedAt` compare-and-swap before they discard the commit or tags. The push records its child at `release-run.lock.push`, and the lock refuses while a recorded push is alive, so the orphaned push of a killed roll cannot land after `--abort` discarded the release. A lock that cannot be given back is a warning, never a second error.
+- `--abort` discards the release commit (`git reset --keep`) and its tags only while nothing external has happened. A push that the remote rejected before any ref landed is recorded as not applied (`ReleasePushNotApplied`), so it can be resumed or aborted.
+- `run_preflight` runs every read-only check before the first file changes. `roll --dry-run` runs the same checks through `inspect_preflight` and reports `status: "blocked"` with exit code 1 when one fails.
+- `load_prepared_release` is the one definition of a publishable `currentRelease`. Publish-only uses it before it publishes, and the carry of `roll --pr` uses it at the commit that merged the release, so the two can never disagree. Keep the formats of `hash_release_source` and `hash_release_plan` stable: a change makes a sound release that waits for approval look stale. The carry judges that commit only in a temporary worktree, never in the user's checkout.
+- All network Git goes through `run_remote_git` or `run_observed_remote_git`. When the run cannot prompt they turn the prompts of Git, its credential manager and SSH off.
+- A release unit is one package in every plan, named after its launcher; `release_members` expands it into its members wherever tags, registries, artifacts and the ledger need one entry per npm package. The ledger marks every other member with `releasedBy`, so only the launcher gets a provider release.
+- The npm modules read the output of npm 11 and npm 12: `npm pack --json` (an array, or an object keyed by name) and `npm view <name@version> --json` (an object, or an array with one).
+
 ## Failures and output
 
-Commands fail with a `clikit.Fault` carrying a specific `_tag`; only the entry point turns it into output and an exit code. Keep the TypeScript `_tag`s, messages and hints wherever a workflow or a test of `packages/sisyphus` pins them, and list any change in `docs/changes-from-ts.md`. Messages never include a secret.
+Commands fail with a `clikit.Fault` carrying a specific `_tag`; only the entry point turns it into output and an exit code. Users and workflows rely on the `_tag`s, messages and hints: change one only on purpose, and list a difference from the TypeScript version in `docs/changes-from-ts.md`. Messages never include a secret.
 
 ## Tests
 
@@ -103,7 +118,7 @@ Commands fail with a `clikit.Fault` carrying a specific `_tag`; only the entry p
 
 The tests need no TypeScript code. What the TypeScript sisyphus gives for the same input is recorded in `fixtures/typescript/<name>.txt`, one file per test, as entries of a title line (`=== sis check --json`) and a text. A test opens its file with `recording(name)`, compares each step with `assert_recorded`, `step` or `settle`, and ends with `close_recording`, which fails when an entry was not used.
 
-- **Record** with `sh sisyphus/scripts/record.sh <checkout> [-k '<area>:']`, where `<checkout>` is a checkout that still has `packages/sisyphus` and its installed dependencies: this one until that package is removed, an older one afterwards. The tests then run the TypeScript code (`scripts/reference.ts` calls the modules that have no command) beside the Blood binary, fail when they disagree, and write only what TypeScript gave. Read the diff of `fixtures/typescript` before you commit it.
+- **Record** with `sh sisyphus/scripts/record.sh <checkout> [-k '<area>:']`, where `<checkout>` is a checkout of a commit that still has the TypeScript `packages/sisyphus`, such as the tag `@r5n/sisyphus@0.17.1`, with its dependencies installed. The tests then run the TypeScript code (`scripts/reference.ts` calls the modules that have no command) beside the Blood binary, fail when they disagree, and write only what TypeScript gave. Read the diff of `fixtures/typescript` before you commit it.
 - Never edit a recording by hand, and never write into one what the Blood binary printed: the test would then compare Blood with itself. When Blood is meant to differ, leave that part out of the comparison, assert the new behaviour in the test and add a row to `docs/changes-from-ts.md`.
 - `normalised` in `testing/recording_tests.blood` is the one place that replaces what changes between runs: the temporary directory, versions, times, ports, process and owner ids, tarball integrities, the output of git and npm, and hashes, which it numbers so that different ones stay different. A hash that must match byte for byte (the release source, the plan) is recorded as it is, over fixed inputs and a fixed clock.
 
@@ -111,7 +126,12 @@ The tests need no TypeScript code. What the TypeScript sisyphus gives for the sa
 
 `npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/sisyphus` (`@r5n/sisyphus`, whose commands `sis` and `sisyphus` are one POSIX `sh` launcher) and `npm/sisyphus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. `scripts/build-release.sh`, `scripts/launcher-test.sh` and `scripts/pack.sh` call the shared scripts in `tools/blood/` with the settings in `release.conf`; the release binary has a budget of 3 MB (3,145,728 bytes).
 
-CI packs these packages with `--dry-run` and nothing publishes them: `packages/sisyphus` owns the name `@r5n/sisyphus` until it is removed, and only then may `.sisyphus/config.json` declare the release unit. Until then `release.conf` takes the README and `schema.json` from there. The version is 0.1.0 in `package.blood`, `src/version.blood` and every manifest.
+They are the members of the `sisyphus` release unit in `.sisyphus/config.json`. The `Release` workflow builds the binaries, and [atlas's release guide](../atlas/docs/release.md) covers what both CLIs share: the packages, the binaries and the publication. CI packs them with `--dry-run`, and nobody publishes them by hand.
+
+- The version is in `package.blood`, `src/version.blood` and every manifest under `npm/`. Sisyphus writes it on release; never change it by hand. When another file starts to record it, add the file to `versionFiles` in the same change: `tools/scripts/repository-units.test.ts` fails until you do.
+- `README.md` and `schema.json` ship in the launcher package. `packages/sisyphus/schema.json` only refers to the schema here, because the configs that earlier versions wrote name that address on `develop`: never delete it.
+- `CHANGELOG.md` is sisyphus's changelog for `@r5n/sisyphus`; the entries up to 0.17 describe the TypeScript package.
+- Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
 
 ## Blood notes
 
@@ -120,7 +140,7 @@ CI packs these packages with `--dry-run` and nothing publishes them: `packages/s
 - Closures cannot be stored in locals; `catch` arms destructure the error. A closure passed to `std.sys.Fs.with_lock` cannot propagate the caller's own failure: return `try f()` from it and propagate the `Result` afterwards.
 - The fields of `std.cli`'s arguments are private: ask a `cli.Spec` through `find_child`, `find_option`, `find_arg`, `field` and `cli.matches`, and describe an option in `cli/info.blood`. A plain `str` positional is required; `std.os.args_bytes`, `cli.matches_bytes` and `cli.RawOperand` give lossless argv; `-V` is reserved only when a version is set, and a program can declare its own.
 - `std.cli` takes the word after an option as its value even when that word is another option, accepts an empty value, and keeps the `=` of `-m=text`. `cli/tokens.blood` refuses or rewrites these before parsing, as cli-core does (`option_without_value`, `long_inline_values`).
-- The templates in `domain/ci/github.blood` and `domain/ci/gitlab.blood` are copies of `packages/sisyphus/src/ci/templates`. A `cli:` test compares their SHA-256 with the recorded ones, so while both packages exist change both and record again; the `ci:` tests run the scripts inside them.
+- The templates in `domain/ci/github.blood` and `domain/ci/gitlab.blood` started as copies of the TypeScript templates, and a `cli:` test compares their SHA-256 with the recorded ones. To change a template on purpose, take it out of that comparison and pin the new behaviour in the `ci:` tests, which run the scripts inside the templates.
 - `std.os.args()` holds the arguments without the program name. A flag of the root struct is accepted after the subcommand too, so `cli/shell.blood` refuses a decoded `--version` or `--interactive` there itself, as cli-core treats them as root-only; `cli/tokens.blood` reads the global flags before parsing, as cli-core does, so help, version and the JSON mode of a refused line never depend on std.cli. The `cli:` route and help tests compare documents with those of the TypeScript CLI, so a std.cli change in help or parsing shows up there.
 - A child process that inherits the environment (`env = .None` on `std.sys.Command`) gets non-UTF-8 values rewritten to U+FFFD. Pass `std.sys.Env.snapshot()` explicitly when the exact bytes matter.
 - The file lock in `platform/process_lock/process_lock.blood` is the TypeScript lock (same files, sidecars, metadata and process identities), so either version refuses while the other holds it. Its format must not change while released TypeScript versions are in use (`release-ledger/write-lock.ts`). The `lock:` interoperability tests plant lock files that TypeScript wrote, held and stale, and compare the shape of what Blood writes with them.

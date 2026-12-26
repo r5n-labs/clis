@@ -10,13 +10,13 @@ Release packages, run your own CI, compose environments, review code and keep co
 
 </div>
 
-Five command-line tools with no runtime dependencies. Four are built with TypeScript and [Bun](https://bun.sh), each bundled into one executable file with an interactive menu (`-i`); Atlas is a native binary that needs no Bun. All have scriptable commands, a global `--json` mode that writes exactly one JSON document to stdout, and `--help --json` self-description for scripts and agents. Exit code 2 always means a usage error.
+Five command-line tools with no runtime dependencies. Hydra, Argus and Ariadne are built with TypeScript and [Bun](https://bun.sh), each bundled into one executable file; Sisyphus and Atlas are native binaries that need no Bun. All but Atlas have an interactive menu (`-i`). All have scriptable commands, a global `--json` mode that writes exactly one JSON document to stdout, and `--help --json` self-description for scripts and agents. Exit code 2 always means a usage error.
 
 ## Choose a tool
 
 | | Tool | What it does | Availability |
 | --- | --- | --- | --- |
-| <img src="packages/sisyphus/assets/logo.svg" width="48" alt="Sisyphus: a boulder on its way uphill"> | [**Sisyphus**](packages/sisyphus) | Version and release a monorepo from small JSON change records called stones. | [npm](https://www.npmjs.com/package/@r5n/sisyphus) |
+| <img src="sisyphus/assets/logo.svg" width="48" alt="Sisyphus: a boulder on its way uphill"> | [**Sisyphus**](sisyphus) | Version and release a monorepo from small JSON change records called stones. | [npm](https://www.npmjs.com/package/@r5n/sisyphus) |
 | <img src="packages/hydra/assets/logo.svg" width="48" alt="Hydra: three serpent heads"> | [**Hydra**](packages/hydra) | Create and manage a fleet of self-hosted GitHub Actions runners. | [npm](https://www.npmjs.com/package/@r5n/hydra) |
 | <img src="atlas/assets/logo.svg" width="48" alt="Atlas: a globe held aloft"> | [**Atlas**](atlas) | Combine environment profiles and pass them to a command or dotenv file. | [npm](https://www.npmjs.com/package/@r5n/atlas) |
 | <img src="packages/argus/assets/logo.svg" width="48" alt="Argus: a watchful eye"> | [**Argus**](packages/argus) | Review code incrementally with configurable questions, cached model answers and independent verdicts. | [npm](https://www.npmjs.com/package/@r5n/argus) |
@@ -51,8 +51,9 @@ bun ari --help
 
 | Task | Command |
 | --- | --- |
-| Run a CLI from source | `bun sis`, `bun hydra`, `bun argus`, `bun ari` |
-| Build and test Atlas, written in Blood | `sh atlas/scripts/test.sh`; see [its guide](atlas/AGENTS.md) |
+| Run a CLI from source | `bun hydra`, `bun argus`, `bun ari` |
+| Build and test the CLIs written in Blood | `sh atlas/scripts/test.sh`, `sh sisyphus/scripts/test.sh`; see the guides of [Atlas](atlas/AGENTS.md) and [Sisyphus](sisyphus/AGENTS.md) |
+| Run the Sisyphus that releases this repository | `bun sis` |
 | Run tests | `bun run test` |
 | Check formatting | `bun biome check` |
 | Apply formatting | `bun lint` |

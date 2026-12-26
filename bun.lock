@@ -7,6 +7,7 @@
       "devDependencies": {
         "@biomejs/biome": "catalog:",
         "@clack/prompts": "catalog:",
+        "@r5n/sisyphus": "catalog:",
         "@types/bun": "catalog:",
         "lefthook": "catalog:",
         "typescript": "catalog:",
@@ -14,7 +15,7 @@
     },
     "packages/argus": {
       "name": "@r5n/argus",
-      "version": "0.7.1",
+      "version": "0.7.4",
       "bin": {
         "argus": "dist/cli.js",
       },
@@ -36,7 +37,7 @@
     },
     "packages/ariadne": {
       "name": "@r5n/ariadne",
-      "version": "0.13.0",
+      "version": "0.17.0",
       "bin": {
         "ari": "dist/cli.js",
         "ariadne": "dist/cli.js",
@@ -50,7 +51,7 @@
     },
     "packages/core": {
       "name": "@r5n/cli-core",
-      "version": "0.8.1",
+      "version": "0.8.4",
       "dependencies": {
         "@clack/prompts": "catalog:",
         "banditypes": "catalog:",
@@ -63,7 +64,7 @@
     },
     "packages/hydra": {
       "name": "@r5n/hydra",
-      "version": "2.1.1",
+      "version": "2.1.4",
       "bin": {
         "hydra": "dist/cli.js",
       },
@@ -74,23 +75,9 @@
         "banditypes": "catalog:",
       },
     },
-    "packages/sisyphus": {
-      "name": "@r5n/sisyphus",
-      "version": "0.16.2",
-      "bin": {
-        "sis": "dist/cli.js",
-        "sisyphus": "dist/cli.js",
-      },
-      "devDependencies": {
-        "@clack/prompts": "catalog:",
-        "@r5n/cli-core": "workspace:*",
-        "@r5n/tools": "workspace:*",
-        "banditypes": "catalog:",
-      },
-    },
     "tools": {
       "name": "@r5n/tools",
-      "version": "0.7.0",
+      "version": "0.10.0",
       "devDependencies": {
         "banditypes": "catalog:",
       },
@@ -99,6 +86,7 @@
   "catalog": {
     "@biomejs/biome": "2.6.11",
     "@clack/prompts": "1.9.0",
+    "@r5n/sisyphus": "0.17.1",
     "@types/bun": "1.5.0",
     "@types/gettext-parser": "9.0.0",
     "@types/prismjs": "1.26.6",
@@ -151,7 +139,7 @@
 
     "@r5n/hydra": ["@r5n/hydra@workspace:packages/hydra"],
 
-    "@r5n/sisyphus": ["@r5n/sisyphus@workspace:packages/sisyphus"],
+    "@r5n/sisyphus": ["@r5n/sisyphus@0.17.1", "", { "bin": { "sis": "dist/cli.js", "sisyphus": "dist/cli.js" } }, "sha512-1sF7UEEyZX8xKqrojy4BejYB549lp3qII4AxM41dUvCVHCjcM81CpQk/DehdWBMeHBaWE6UW6WreCvhD0nTfeQ=="],
 
     "@r5n/tools": ["@r5n/tools@workspace:tools"],
 

@@ -12,7 +12,7 @@ type Step = {
   name?: string;
   run?: string;
   uses?: string;
-  with?: Record<string, string>;
+  with?: Record<string, string | boolean>;
   "working-directory"?: string;
 };
 type Job = {
@@ -26,12 +26,16 @@ type Job = {
   steps: Step[];
   strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
 };
+type Workflow = { env: Record<string, string>; jobs: Record<string, Job> };
 type Action = { inputs: Record<string, { default?: string }>; runs: { steps: Step[] } };
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const RELEASE_UNITS = join(REPOSITORY_ROOT, "tools/scripts/release-units.ts");
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
-const jobs = (readYaml(".github/workflows/release.yml") as { jobs: Record<string, Job> }).jobs;
+const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
+const ciWorkflow = readYaml(".github/workflows/ci.yml") as Workflow;
+const setupAction = readYaml("tools/github/setup/action.yml") as Action;
+const jobs = releaseWorkflow.jobs;
 const bloodAction = readYaml("tools/github/blood/action.yml") as Action;
 const expression = (body: string) => `\${{ ${body} }}`;
 const EXPRESSION_OPENING = "$" + "{{";
@@ -157,6 +161,27 @@ describe("the binaries job", () => {
       path: `${expression("runner.temp")}/binary/${expression("matrix.unit")}-${expression("matrix.platform")}`,
     });
     for (const candidate of binarySteps) expect(candidate.run ?? "", candidate.name).not.toContain(EXPRESSION_OPENING);
+  });
+
+  test("gives the unit tests the Bun and npm that CI uses, and nothing else from the registry", () => {
+    const tests = index(binarySteps, "Run the unit tests");
+    const bun = index(binarySteps, "Install Bun for the unit tests");
+    const npm = index(binarySteps, "Install npm 11 for the unit tests");
+    expect(bun).toBeGreaterThan(0);
+    expect(npm).toBeGreaterThan(0);
+    expect(Math.max(bun, npm)).toBeLessThan(tests);
+
+    const setup = setupAction.runs.steps.find((candidate) => candidate.uses?.startsWith("oven-sh/setup-bun@"));
+    expect(binarySteps[bun]?.uses).toBe(setup?.uses ?? "");
+    expect(binarySteps[bun]?.with).toEqual({ "bun-version": expression("env.BUN_VERSION"), "no-cache": true });
+    expect(releaseWorkflow.env.BUN_VERSION).toBe(ciWorkflow.env.BUN_VERSION);
+
+    const ciNpm = step(ciWorkflow.jobs.blood?.steps ?? [], "Install npm 11");
+    expect(binarySteps[npm]?.run).toBe(ciNpm?.run ?? "");
+    expect(binarySteps[npm]?.env).toEqual(ciNpm?.env ?? {});
+
+    expect(binarySteps.some((candidate) => candidate.uses === "./tools/github/setup")).toBe(false);
+    for (const candidate of binarySteps) expect(candidate.run ?? "", candidate.name).not.toContain("bun install");
   });
 
   test("writes a sidecar that the release job's check accepts, and reports the size", async () => {

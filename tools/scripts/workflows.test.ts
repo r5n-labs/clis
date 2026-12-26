@@ -53,7 +53,7 @@ type BaseOptions = { branch?: string; event: string; pullRequestBase?: string };
 const EXECUTABLE_MODE = 0o755;
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
-const SMOKE_TESTED_CLIS = ["hydra", "sisyphus", "argus", "ariadne"];
+const SMOKE_TESTED_CLIS = ["hydra", "argus", "ariadne"];
 const FILE_SIZE_COMMAND = "bun run lint:size";
 const readText = (path: string) => readFileSync(path, "utf8");
 const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
@@ -111,8 +111,8 @@ const DISPATCH_STEP = "Run CI on the release PR's head commit";
 const DISPATCH_CONDITION =
   "needs.release-pr.outputs.status == 'created' || needs.release-pr.outputs.status == 'updated'";
 const SISYPHUS_RELEASE_BRANCH =
-  /^export const RELEASE_BRANCH = "([^"]+)";$/m.exec(
-    readFileSync(join(REPOSITORY_ROOT, "packages/sisyphus/src/commands/roll-pr-body.ts"), "utf8"),
+  /^pub const RELEASE_BRANCH: str = "([^"]+)"$/m.exec(
+    readFileSync(join(REPOSITORY_ROOT, "sisyphus/src/commands/roll/pr_body.blood"), "utf8"),
   )?.[1] ?? "";
 const RELEASE_SOURCE_JOB = "release-source";
 const RELEASE_CONDITION = "startsWith(github.event.head_commit.message, 'chore(release):')";

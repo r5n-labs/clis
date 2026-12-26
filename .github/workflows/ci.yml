@@ -161,9 +161,6 @@ jobs:
           # Verify Hydra
           ./packages/hydra/dist/cli.js --version
 
-          # Verify Sisyphus
-          ./packages/sisyphus/dist/cli.js --version
-
           ./packages/argus/dist/cli.js --version
 
           ./packages/ariadne/dist/cli.js --version
@@ -208,12 +205,6 @@ jobs:
           ./packages/hydra/dist/cli.js --help
           ./packages/hydra/dist/cli.js --version
 
-      - name: Test Sisyphus CLI
-        run: |
-          chmod +x packages/sisyphus/dist/cli.js
-          ./packages/sisyphus/dist/cli.js --help
-          ./packages/sisyphus/dist/cli.js --version
-
       - name: Test Ariadne CLI
         run: |
           chmod +x packages/ariadne/dist/cli.js
@@ -226,7 +217,7 @@ jobs:
       - name: Check CLI self-descriptions
         run: |
           set -euo pipefail
-          for cli in hydra sisyphus argus ariadne; do
+          for cli in hydra argus ariadne; do
             echo "Checking $cli --help --json"
             "./packages/$cli/dist/cli.js" --help --json | jq -e .commands > /dev/null
           done
@@ -260,7 +251,7 @@ jobs:
             oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
         run: |
           set -euo pipefail
-          clis="argus ariadne hydra sisyphus"
+          clis="argus ariadne hydra"
           probe="$(mktemp -d)"
           mkdir "$probe/project"
           printf 'R5N_PROBE=env-file\n' > "$probe/project/.env"

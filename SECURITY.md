@@ -6,13 +6,13 @@ This policy covers every package in [r5n-labs/clis](https://github.com/r5n-labs/
 
 | Package | Supported |
 | --- | --- |
-| [`@r5n/sisyphus`](packages/sisyphus) | the latest release |
+| [`@r5n/sisyphus`](sisyphus) | the latest release |
 | [`@r5n/hydra`](packages/hydra) | the latest release |
 | [`@r5n/atlas`](atlas) | the latest release |
 | [`@r5n/argus`](packages/argus) | the latest release |
 | [`@r5n/ariadne`](packages/ariadne) | the latest release |
 
-Fixes ship as a new release of the affected package; older releases do not get backports. `@r5n/cli-core` and `@r5n/tools` are private and bundled into every CLI but Atlas at build time, so a flaw in them is fixed by releasing each package that contains it.
+Fixes ship as a new release of the affected package; older releases do not get backports. `@r5n/cli-core` and `@r5n/tools` are private and bundled into every CLI but Atlas and Sisyphus at build time, so a flaw in them is fixed by releasing each package that contains it.
 
 ## Reporting a vulnerability
 
@@ -29,7 +29,7 @@ Each tool runs commands on your machine, so it matters whose commands they are. 
 - **Ariadne** runs, with repository trust, the `checks` and `invariants` of a task contract (`.ari/tasks/*.md`). It runs the commands that `.ari/config.json` and the project packs in `.ari/packs/` define (the `agents` entries, `review.command`, `review.argus`, `regression.setup`, `run.setup`, `run.notify` and `command` gates) only once you have trusted them on this machine, as described below.
 - **Atlas** applies the nearest project `.atlas/config.json` automatically and can read secret files outside the project. It refuses a project config that another user owns or that everyone can write, and `ATLAS_TRUSTED_DIRS` trusts a project root explicitly; see its [trust model](atlas/README.md#trust-model).
 - **Hydra** registers self-hosted runners that execute the jobs of the repositories they serve. Register runners only for repositories that you trust; see [its README](packages/hydra/README.md).
-- **Sisyphus** runs `git`, and `npm`, `gh` or `glab` when you enable tags, pushes, publication or provider releases. By default `roll` only updates local files and makes the commit.
+- **Sisyphus** runs `git`, and `npm`, `gh`, `glab` or `curl` (for GitLab) when you enable tags, pushes, publication or provider releases. By default `roll` only updates local files and makes the commit.
 - **Argus** reads the source files that you configure and sends selected context to a model endpoint, as described under [what leaves the machine](#what-leaves-the-machine).
 
 ### The Ariadne trust record

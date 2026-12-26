@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/sisyphus/schema.json",
+  "title": "Sisyphus configuration",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "single": { "type": "boolean" },
+    "tag": {
+      "type": "string",
+      "pattern": "^[A-Za-z][0-9A-Za-z._-]*$",
+      "not": { "pattern": "^(?:[vV]?\\d+(?:\\.(?:\\d+|[xX*])){0,2}(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|[xX])$" }
+    },
+    "sisyphusDir": { "type": "string", "minLength": 1 },
+    "stonesPath": { "type": "string", "minLength": 1 },
+    "ignore": {
+      "type": "array",
+      "description": "Package names or globs that are never released. Globs use path semantics, so scoped names need '@scope/*' rather than '*'.",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "dependents": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How dependent packages are pulled into a release.",
+      "properties": {
+        "kinds": {
+          "type": "array",
+          "description": "Manifest sections whose workspace dependencies make a dependent releasable. Keep 'devDependencies' when packages are bundled at build time; drop it when only the published manifest matters.",
+          "items": { "enum": ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] },
+          "uniqueItems": true
+        },
+        "updateInternal": {
+          "enum": ["always", "outOfRange"],
+          "description": "'always' releases every dependent; 'outOfRange' releases a dependent only when its published range no longer admits the new version. A literal 'workspace:<range>' is never rewritten by a release, so it never triggers one."
+        }
+      }
+    },
+    "units": {
+      "type": "object",
+      "description": "Release units: groups of npm manifests outside the workspaces that release as one package in lockstep, such as a native CLI's launcher and its per-platform packages. Each unit is one stone, one changelog at <root>/CHANGELOG.md and one node in the dependents graph, named after its launcher.",
+      "propertyNames": { "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["root", "members", "versionFiles", "prebuilt"],
+        "properties": {
+          "root": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Repository-relative directory of the unit. Every commit that touches a file under it releases the unit."
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "/package\\.json$" },
+            "description": "Repository-relative package.json paths under root, in publish order with the launcher last. The launcher's name is the unit's package name in stones, tags and currentRelease."
+          },
+          "versionFiles": {
+            "type": "array",
+            "description": "Other files under root that hold the unit version, rewritten on every release.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "pattern"],
+              "properties": {
+                "path": { "type": "string", "minLength": 1 },
+                "pattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Regular expression (multiline flag) with exactly one capture group that holds the version; it must match the file exactly once."
+                }
+              }
+            }
+          },
+          "prebuilt": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["command", "tarballs"],
+            "description": "How the release takes the unit's npm tarballs instead of running the build and npm pack.",
+            "properties": {
+              "command": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 },
+                "description": "Command run once from the repository root with SIS_PREBUILT_DIR set; it writes one tarball per member into tarballs."
+              },
+              "tarballs": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Directory under root that holds the packed tarballs."
+              },
+              "outputs": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 },
+                "description": "Globs under root of the ignored files that the command writes. Defaults to <tarballs>/**."
+              }
+            }
+          }
+        }
+      }
+    },
+    "plugins": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "stones": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$" },
+      "uniqueItems": true
+    },
+    "lastStone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "commit": { "type": "string" }, "date": { "type": "string" } }
+    },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "author": { "type": "string" },
+        "email": { "type": "string", "pattern": "^[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+$" },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How package artifacts are built before packing.",
+          "properties": {
+            "command": {
+              "type": "array",
+              "description": "Argv for the per-package build, run in the package directory. An empty array disables it.",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "outputs": {
+              "type": "array",
+              "description": "Repository-root-relative globs written by the release build. They are cleaned before the build and exempted from the ignored-input and pack-input guards.",
+              "items": { "type": "string", "minLength": 1, "not": { "pattern": "^(\\.\\.?/|/)" } },
+              "uniqueItems": true
+            },
+            "root": {
+              "type": "array",
+              "description": "Argv arrays run once at the repository root before the first package is packed.",
+              "items": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+            }
+          }
+        },
+        "createRelease": { "type": "boolean" },
+        "npm": { "type": "boolean" },
+        "npmVisibilityTimeout": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Seconds to wait after npm publication for each released version to become visible with the published integrity. Versions still missing are reported as warnings without failing the release. 0 skips the check."
+        },
+        "push": { "type": "boolean" },
+        "tags": { "type": "boolean" }
+      }
+    },
+    "changelog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "append": {
+          "type": "boolean",
+          "default": false,
+          "description": "false writes each release entry above the previous ones (newest first); true writes it after them (oldest first). The title line stays at the top either way."
+        },
+        "filename": { "type": "string", "minLength": 1 },
+        "generate": { "type": "boolean" },
+        "packageHeader": { "type": "string" },
+        "root": { "type": "boolean" },
+        "rootHeader": { "type": "string" },
+        "template": { "type": "string" },
+        "sections": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "breaking": { "type": "string" },
+            "build": { "type": "string" },
+            "chore": { "type": "string" },
+            "ci": { "type": "string" },
+            "dependencies": { "type": "string" },
+            "docs": { "type": "string" },
+            "feat": { "type": "string" },
+            "fix": { "type": "string" },
+            "other": { "type": "string" },
+            "perf": { "type": "string" },
+            "refactor": { "type": "string" },
+            "style": { "type": "string" },
+            "test": { "type": "string" }
+          }
+        }
+      }
+    },
+    "scripts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pre": { "type": "object", "additionalProperties": { "type": "string" } },
+        "post": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "commits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skip": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "authors": { "type": "array", "items": { "type": "string" } },
+            "messagePatterns": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "pr": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "labelMapping": { "type": "object", "additionalProperties": { "enum": ["major", "minor", "patch"] } },
+        "skip": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "authors": { "type": "array", "items": { "type": "string" } },
+            "labels": { "type": "array", "items": { "type": "string" } },
+            "titlePatterns": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "description": "The git hosting provider of the origin remote. Only needed when origin is not on github.com, gitlab.com or bitbucket.org, or uses an SSH host alias; GitLab CI and GitHub Actions also recognise their own server host without it.",
+      "properties": {
+        "type": { "enum": ["github", "gitlab"] },
+        "host": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?$",
+          "description": "Web host of the provider, with an optional port, such as github.example.com. Defaults to the host of the origin remote, so set it for an SSH host alias."
+        },
+        "apiUrl": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "GitLab only: REST API base URL. Defaults to CI_API_V4_URL, then https://<host>/api/v4. GitHub uses gh, which derives the API from host."
+        }
+      },
+      "if": { "properties": { "type": { "const": "github" } } },
+      "then": { "not": { "required": ["apiUrl"] } }
+    },
+    "currentRelease": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "packages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "oldVersion": { "type": "string", "minLength": 1 },
+              "newVersion": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "planHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "sourceHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "stoneIds": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$" },
+          "uniqueItems": true
+        },
+        "timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z$" }
+      }
+    }
+  }
+}
