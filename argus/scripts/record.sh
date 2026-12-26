@@ -3,10 +3,10 @@
 #
 #   sh argus/scripts/record.sh <checkout> [arguments of scripts/test.sh]
 #
-# <checkout> is a checkout of this repository that still has packages/argus and its installed
-# dependencies. Every test that has a recording asks the TypeScript code, asserts that Blood agrees,
-# and writes what TypeScript gave to fixtures/typescript. The queries run with a temporary directory
-# as their home, call no model and reach no network.
+# <checkout> is a checkout of a commit that still has packages/argus, such as the tag
+# @r5n/argus@0.7.5, with its dependencies installed. Every test that has a recording asks the
+# TypeScript code, asserts that Blood agrees, and writes what TypeScript gave to fixtures/typescript.
+# The queries run with a temporary directory as their home, call no model and reach no network.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

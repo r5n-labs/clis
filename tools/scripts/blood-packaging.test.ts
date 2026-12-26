@@ -25,6 +25,7 @@ const BINS: Record<string, string[]> = {
 const SETTINGS = ["bin", "budget", "extras", "readme", "reports", "title"];
 const OPTIONAL_SETTING = "notices";
 const C_SOURCES = "native";
+const BLOOD_NOTICES: Record<string, string[]> = { argus: ["BLOOD_NOTICES.md"] };
 const PLATFORMS = [
   { cpu: ["arm64"], os: ["darwin"], platform: "darwin-arm64" },
   { cpu: ["arm64"], libc: ["glibc"], os: ["linux"], platform: "linux-arm64" },
@@ -111,7 +112,7 @@ describe.each(UNITS)("the npm packaging of %s", (unit) => {
       const member = manifest(`${unit}/npm/${unit}-${platform}`);
       expect([member.name, member.version]).toEqual([`@r5n/${unit}-${platform}`, version]);
       expect([member.os, member.cpu, member.libc]).toEqual([os, cpu, libc]);
-      expect(member.files).toEqual([`bin/${unit}`, ...notices]);
+      expect(member.files).toEqual([`bin/${unit}`, ...notices, ...(BLOOD_NOTICES[unit] ?? [])]);
       expect(member.bin).toBeUndefined();
     }
   });

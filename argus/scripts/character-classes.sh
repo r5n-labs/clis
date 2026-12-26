@@ -2,14 +2,17 @@
 # Compares the <wctype.h> of native/include with the functions of web-tree-sitter's WebAssembly
 # runtime for every code point, and checks which header each C source of package.blood includes.
 #
-#   sh argus/scripts/character-classes.sh [<checkout>]
+#   sh argus/scripts/character-classes.sh <checkout>
 #
-# <checkout> has packages/argus and its installed dependencies; the default is this checkout. With
-# Zig installed, the headers are also checked against those of glibc, which Zig brings along.
+# <checkout> is a checkout of a commit that still has packages/argus, such as the tag
+# @r5n/argus@0.7.5, with its dependencies installed. With Zig installed, the headers are also
+# checked against those of glibc, which Zig brings along.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-checkout=$(CDPATH= cd -- "${1:-$here/..}" && pwd)
+[ $# -eq 1 ] || { echo "usage: character-classes.sh <checkout>" >&2; exit 2; }
+checkout=$(CDPATH= cd -- "$1" && pwd)
+[ -f "$checkout/packages/argus/src/cli.ts" ] || { echo "$checkout has no packages/argus" >&2; exit 1; }
 own=native/include/wctype.h
 users="native/tree-sitter/lib/src/lib.c
 native/tree-sitter-typescript/typescript/src/scanner.c

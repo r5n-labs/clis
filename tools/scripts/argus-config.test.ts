@@ -24,7 +24,7 @@ type ArgusConfig = {
 type PlanReport = { results: { question: string }[]; summary: { blocked: number; checked: number } };
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
-const ARGUS_ENTRY = join(REPOSITORY_ROOT, "packages/argus/src/cli.ts");
+const ARGUS_PROGRAM = join(REPOSITORY_ROOT, "node_modules/.bin/argus");
 const ARGUS_DIRECTORY = join(REPOSITORY_ROOT, ".argus");
 const CONFIG_PATH = join(ARGUS_DIRECTORY, "config.json");
 const PLAN_ARGS = ["run", "--dry-run"];
@@ -128,10 +128,10 @@ function offlineEnv(): Record<string, string | undefined> {
 }
 
 async function plan(cwd: string, configPath: string) {
-  return await runProcess(
-    [process.execPath, ARGUS_ENTRY, ...PLAN_ARGS, "--config", configPath, "--base", "HEAD", "--json"],
-    { cwd, env: offlineEnv() },
-  );
+  return await runProcess([ARGUS_PROGRAM, ...PLAN_ARGS, "--config", configPath, "--base", "HEAD", "--json"], {
+    cwd,
+    env: offlineEnv(),
+  });
 }
 
 function writeFixtureFile(path: string, content: string): void {

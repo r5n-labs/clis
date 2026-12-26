@@ -70,6 +70,7 @@ const BLOOD_COMMANDS = [
   "sh sisyphus/scripts/build-release.sh",
   "sh hydra/scripts/build-release.sh",
   "sh argus/scripts/build-release.sh",
+  "sh argus/scripts/smoke-test.sh",
   "sh hydra/scripts/upgrade-test.sh",
   "sh argus/scripts/upgrade-test.sh",
   "sh atlas/scripts/pack.sh --binaries",
