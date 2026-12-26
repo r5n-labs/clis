@@ -101,3 +101,35 @@ test "lock: a lock that cannot be taken at all says why" {
         close_recording(r)?
     }
 }
+
+test "lock: a guard of the lock file that stands is left to whoever holds it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guards")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = std.path.join(t.path(), "task.lock")
+        put(lock, "1")?
+        let .Some(seen) = seen_lock(lock)? else { fail plain_fault("There is no lock") }
+        let own = "task.lock$GUARD_INFIX${lock_key(seen)}-0"
+        for name in [own.clone(), "task.lock${GUARD_INFIX}0123456789abcdef-0"] { put(std.path.join(t.path(), name), "1")? }
+        remove_orphaned_guards(lock)?
+        let left = names_in(t.path())?
+        left.sort()
+        assert left == ["task.lock", own]
+    }
+}
+
+test "lock: a lock file that took the place of the judged one is left alone, abandoned or not" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-replaced")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = std.path.join(t.path(), "task.lock")
+        put(lock, "99999999")?
+        let .Some(judged) = seen_lock(lock)? else { fail plain_fault("There is no lock") }
+        let judge = HolderJudge {}
+        for other in [SeenLock { content: "99999998", ..judged.clone() }, SeenLock { inode: judged.inode + 1, ..judged.clone() }, SeenLock { modified_ns: judged.modified_ns - 1, ..judged.clone() }] {
+            assert remove_judged(lock, other, mut judge)? && exists_at(lock)
+        }
+        assert remove_judged(lock, judged, mut judge)? && !exists_at(lock)
+        assert remove_judged(lock, judged, mut judge)?
+    }
+}
