@@ -120,7 +120,7 @@ test "glob: a pattern looks at each place of a path a few times at most for each
 priv const GLOB_PIECES: [str; 30] = ["a", "b.ts", "/", "//", "*", "**", "!", "./", "..", "../", "C:/", "c:\\", "\\", "[", "]", "{", "}", ",", " ", "\n", "\t", "\0", "\u{7F}", "\u{85}", "\u{2028}", "\u{200B}", "\u{202E}", "\u{E0001}", "\"", "ż"]
 
 test "glob: a pattern whose repeated negation can be empty is refused" {
-    for text in ["*(a|!())", "+(!(|a))", "*(!(*))", "+(b|!(?(a)))", "*(@(!({,a})|b))", "src/*(!(+(|b))).ts"] { assert glob_problem(text) == .Some("repeats a !(..) that has an empty alternative, which ari cannot match") }
+    for text in ["*(a|!())", "+(!(|a))", "*(!(*))", "+(!(*(a)))", "+(b|!(?(a)))", "*(@(!({,a})|b))", "src/*(!(+(|b))).ts"] { assert glob_problem(text) == .Some("repeats a !(..) that has an empty alternative, which ari cannot match") }
     for text in ["!()", "!(|a)", "*(!(a))", "+(!(a|b*)|c)", "!(*(a))", "*(a|b)!(*)"] { assert glob_problem(text) == (if text.starts_with("!") { .Some("must not be negated with a leading !") } else { .None }) }
 }
 

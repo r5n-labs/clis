@@ -45,10 +45,6 @@ priv fn read_as(reader: str, v: Option<view std.json.Value>, path: str) -> std.j
     }
 }
 
-priv fn copied(v: std.json.Value) -> std.json.Value {
-    v.clone()
-}
-
 /// `v`, or `null` for nothing.
 priv fn given_value(v: Option<view std.json.Value>) -> std.json.Value {
     match v {

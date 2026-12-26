@@ -29,6 +29,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/values/` | the readers that check a value from a file (`readers.blood`) |
 | `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`) |
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
+| `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/ids.blood` | ids made of titles |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -76,6 +77,7 @@ let value = group_text(m, line, 2) ?? ""
 - `js_pattern` stops the program when the pattern is refused, so every pattern needs a test that builds it. `try_js_pattern` fails with `PatternRefused`: `Invalid` when JavaScript throws a `SyntaxError` too, `Untranslated` when only the translation cannot take it. Code that catches the `SyntaxError` in TypeScript may do the same for `Invalid`; `Untranslated` must reach the user or count as the stricter answer.
 - Refused are, among others: a repeated part that can match nothing (`(?:a*)*`), a reference to a group that may not be set, groups and references inside a lookbehind, a lookbehind without a longest match, references under the flag `i`, `i` together with `u`, octal escapes, and properties without a table. `REFUSED_PATTERNS` in the tests lists them. A new property goes into `scripts/unicode-tables.ts`.
 - Every search can fail with `PatternStopped`, and that never means "no match". `Budget`: one start took more than the 10 million steps of the engine, or the whole search took too many in a text of more than 65,536 bytes. `HalfCharacter`: without the flag `u`, JavaScript's match ends inside a character above U+FFFF, where no text of Blood can be cut. A guard that decides about secrets or shell commands takes the stricter answer; everything else hands on `pattern_fault(e)`.
+- **Decided for the privacy scan:** when the search for secrets gives up on a text of more than 65,536 bytes, the scan goes through the text line by line where the pattern cannot match across lines, and otherwise refuses the text with a message. It never counts as "nothing found".
 - Six patterns of ari can end inside a character. `NON_TIMESTAMP_CHARACTERS`, `NON_ALPHANUMERIC` and `NOT_LINE_BREAK` are only used to replace, which works: each half is replaced, as in JavaScript. Give the token pattern of `shell-words.ts`, its part `escaped` and its `ESCAPE` the flag `u` as well, or a backslash before an emoji is a failure; the words that the token pattern gives are the same, and the recordings compare all three with `u`, too.
 - Building a pattern takes about 10 microseconds, and at most 300 for one with `\p{L}`. Build it outside a loop and pass it on.
 - The queries of `scripts/reference-patterns.ts` collect every pattern of the TypeScript sources, the ones that are built while the program runs included, make texts for each, and give test, all matches with their groups, a match from a random place, replace and split. `ARIADNE_ROUNDS=<count>` sets how many texts for each pattern a recording compares beyond the ones it keeps. The texts stand in the recordings as hexadecimal digits, because some of them look like tokens.
@@ -106,8 +108,21 @@ An unknown value is a `std.json.Value` in **JavaScript's shape**: a repeated key
 | `readSections`, `headingKey`, `openingFence`, `closesFence` | `read_sections`, `heading_key`, `opening_fence`, `closes_fence` |
 
 - `domain/json/{number,string,value}.blood` and `domain/files/glob.blood` were taken over from argus at 0d2cc454 (its `domain/json/` and `domain/files/glob.blood`). They move to `clikit` with the other shared code.
-- The matcher of globs differs from the one in argus in one rule. Bun walks up to the first group of a pattern as if there were none, and tries every length of each star only when the start of a branch goes with the path there (`head` of `Glob`). The rule was found by comparing, not in Bun's sources: with it 12 million pairs of star-heavy patterns and paths gave no difference, and without it 34 of 2 million did.
+- The matcher of globs differs from the one in argus in one rule. Bun walks up to the first group of a pattern as if there were none, and tries every length of each star only when the start of a branch goes with the path there (`head` of `Glob`); a class at the start of a branch also goes with the end of the path. The rule was found by comparing, not in Bun's sources: with it 12 million pairs of star-heavy patterns and paths gave no difference, and without it 34 of 2 million did.
 - A test that only looks at the characters of a word is a loop here, not a `js_pattern`: a loop has no budget to run out of.
+
+## Front matter
+
+| TypeScript | Here |
+|------------|------|
+| `splitFrontMatter(text)` | `split_front_matter(text)` gives `FrontMatter { data, body }` |
+| `parseYaml(text, label)` | `parse_yaml(text, label)` |
+| `joinFrontMatter(fields, body)`, `yamlString(text)`, `yamlList(texts)` | `join_front_matter(fields, body)`, `yaml_string(text)`, `yaml_list(texts)` |
+
+- The value has JavaScript's shape and may hold `Infinity` and `NaN`. All of them fail with `ValidationError`.
+- The package `yaml` gives the nodes, and `domain/yaml/value.blood` makes the values: which plain scalars are numbers, true or null, what a tag does, merges with `<<`, keys that are not texts. It also reads a closing bracket left of its mapping, which the package refuses.
+- Where Bun and the package read a text in two ways and no rule was found, the text is refused; `REFUSED_BY_ARI` in the tests holds the reasons. A new difference must become a rule or a refusal, never another value.
+- Never call the package `yaml` directly: it drops repeated keys and reads merges as plain keys.
 
 ## Recordings
 
@@ -120,6 +135,6 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

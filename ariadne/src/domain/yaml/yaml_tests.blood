@@ -1,0 +1,223 @@
+namespace ariadne
+
+priv const RECORDED_YAML: u64 = 60
+priv const LIVE_YAML: u64 = 20_000
+/// What the parser says about texts that only Bun reads. Everything else that Bun reads has to be read.
+priv const REFUSED_BY_ARI: [str; 19] = [
+    "unexpected indicator character", "unexpected token in block mapping key", "properties cannot precede '?' on the same line", "unexpected content in block scalar header", "tab cannot be used for block scalar indentation", "unexpected indentation",
+    "unexpected trailing content on line", "expected ':' after mapping key", "duplicate tag on node", "mapping values are not allowed in this context", "flow continuation line not indented enough", "a \"...\" line before", "a tag in front of a mapping",
+    "a line that starts with a tab", "blanks in the last line", "too many lines start", "forbidden ", "a \"!\" without", "a line that starts with a byte",
+]
+
+/// `v` with a text in the place of each number that JSON cannot hold.
+priv fn shown_yaml(v: std.json.Value) -> std.json.Value {
+    match v {
+        .Number(n) => if json_number(n.text) == "null" { clikit.str_json("number ${n.text}") } else { copied(v) },
+        .List { items } => {
+            let out: Vec<std.json.Value> = []
+            for item in items.view_of() { out.push(shown_yaml(item)) }
+            js_list(move out)
+        },
+        .Object { keys, values } => {
+            let out: Vec<(str, std.json.Value)> = []
+            for i in 0..keys.len() { out.push((keys[i].clone(), shown_yaml(values[i]))) }
+            js_object(move out)
+        },
+        _ => copied(v),
+    }
+}
+
+/// The line of the query `yaml-documents` for `text`, and the words of the parser that it leaves out.
+priv fn yaml_line(text: str) -> (str, str) {
+    match try parse_yaml(text, "the text") {
+        .Ok(v) => ("ok ${compact_json(shown_yaml(v))}", ""),
+        .Err(e) => {
+            let start = " is not valid YAML ("
+            let .Ok(at) = try e.message.find(start) else { return ("refused ${js_string(e.message)}", "") }
+            ("refused ${js_string("${e.message[..at]} is not valid YAML")}", e.message[at + start.len()..e.message.len() - 1].clone())
+        },
+    }
+}
+
+/// Checks that the lines `theirs` of the query `yaml-documents` go with what ari makes of `texts`: the
+/// same value or the same words, or a text that both refuse or that ari alone refuses with a known reason.
+/// Of the documents as people write them, the "trees", ari has to read all that Bun reads.
+priv fn assert_same_yaml(title: str, texts: [str], theirs: str) needs { std.sys.Stdio } {
+    let expected = theirs.split("\n")
+    assert expected.len() == texts.len
+    for i in 0..texts.len {
+        let (line, words) = yaml_line(texts[i])
+        if line == expected[i] { continue }
+        if line.starts_with("refused") && (expected[i].starts_with("refused") || (title != "trees" && REFUSED_BY_ARI.any({ reason => words.starts_with(reason) }))) { continue }
+        std.sys.Stdio.eprintln("$title: the input is ${js_string(texts[i])}, $words")
+        assert_same(title, expected[i], line)
+    }
+}
+
+/// The names of the sets of pieces and `count` texts of each.
+priv fn thrown_yaml(seed: u64, count: u64) -> Vec<(str, Vec<str>)> {
+    [
+        ("all", thrown_texts(seed, count, YAML_PIECES, 9)), ("tabs", thrown_texts(seed + 1, count, YAML_TABS, 9)), ("flows", thrown_texts(seed + 2, count, YAML_FLOWS, 12)), ("quotes", thrown_texts(seed + 3, count, YAML_QUOTES, 9)),
+        ("blocks", thrown_texts(seed + 4, count, YAML_BLOCKS, 10)), ("ends", thrown_texts(seed + 5, count, YAML_ENDS, 7)), ("names", thrown_texts(seed + 6, count, YAML_NAMES, 9)), ("lines", thrown_texts(seed + 7, count, YAML_LINES, 12)), ("trees", thrown_trees(seed + 8, count)),
+    ]
+}
+
+/// `count` documents as people write them: mappings and lists in lines or in brackets.
+priv fn thrown_trees(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count { out.push(thrown_block(mut g, 0, 0)) }
+    out
+}
+
+/// The lines of a mapping or a list that starts in the column `indent`.
+priv fn thrown_block(mut g: std.rand.Rng, indent: u64, depth: u64) -> str {
+    let names: [str; 12] = ["a", "b", "c", "title", "scope", "'q'", "\"r s\"", "1", "0", "x y", "ż", "<<"]
+    let margin = repeated(" ", indent)
+    let is_list = g.below(3) == 0
+    let out = ""
+    for i in 0..1 + g.below(4) {
+        if g.below(8) == 0 { out.push(if g.below(2) == 0 { "\n" } else { "$margin# c: d\n" }) }
+        out.push("$margin${if is_list { "-" } else { "${names[(i * 3 + g.below(4)) % names.len()]}:" }}")
+        if depth < 3 && g.below(3) == 0 {
+            out.push("\n${thrown_block(mut g, indent + 1 + g.below(3), depth + 1)}")
+            continue
+        }
+        out.push(" ${thrown_value(mut g, indent)}${if g.below(6) == 0 { " # e: f" } else { "" }}\n")
+    }
+    out
+}
+
+/// The text behind a key or a dash in the column `indent`.
+priv fn thrown_value(mut g: std.rand.Rng, indent: u64) -> str {
+    let plain: [str; 20] = ["x", "a b", "a/**", "1", "0.5", "true", "null", "~", "", "'x: y'", "\"a\\n\\u017c\"", "it's", "a#b", "a:b", "http://x/y#z", "-1", "''", "x, y", "[]", "{}"]
+    let deep = repeated(" ", indent + 1 + g.below(3))
+    match g.below(8) {
+        0 => "|\n${deep}a: 1\n$deep  b\n\n${deep}c",
+        1 => ">-\n${deep}a\n${deep}b\n$deep  c\n",
+        2 => "\"a\n${deep}b\"",
+        3 => "a\n${deep}b c",
+        4 | 5 => thrown_flow(mut g, 0),
+        _ => plain[g.below(plain.len())].clone(),
+    }
+}
+
+/// A list or a mapping in brackets, which may end in the first column.
+priv fn thrown_flow(mut g: std.rand.Rng, depth: u64) -> str {
+    let leaves: [str; 14] = ["x", "a b", "a/**", "1", "true", "null", "''", "'x, y'", "\"]\"", "\"a\\\"b\"", "a#b", "~", "\"{\"", "x-y"]
+    let breaks: [str; 7] = ["", "", " ", "\n    ", "\n", " # c\n    ", " # ]\n"]
+    let is_list = g.below(2) == 0
+    let out: str = if is_list { "[" } else { "{" }
+    let count = g.below(4)
+    for i in 0..count {
+        out.push(if g.below(4) == 0 { "\n     " } else { "" })
+        if !is_list { out.push("${["a", "b", "'c'", "\"d\""][(i + g.below(2)) % 4]}: ") }
+        out.push(if depth < 2 && g.below(4) == 0 { thrown_flow(mut g, depth + 1) } else { leaves[g.below(leaves.len())].clone() })
+        if i + 1 < count { out.push(if g.below(8) == 0 { "\n    , " } else { ", " }) }
+    }
+    out.push(breaks[g.below(breaks.len())])
+    out.push(if is_list { "]" } else { "}" })
+    out
+}
+
+test "yaml: a text has the value that Bun reads or is refused" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-yaml")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("yaml-documents")?
+        let chosen = YAML_TEXTS.to_vec()
+        for text in YAML_SCALARS { for shape in ["", "a: ", "- ", "!!int "] { chosen.push("$shape$text") } }
+        for text in YAML_SCALARS { chosen.push("[$text]") }
+        for tag in ["!!int", "!!float", "!!bool", "!!null", "!!str", "!!seq", "!x", "!"] { for text in ["1", "0x1F", "true", "null", "~", ".inf", "x", "", "'1'", "|\n  1", "[1]", "{a: 1}", "\n  - 1", "\n  a: 1"] { chosen.push("a: $tag $text") } }
+        assert_same_yaml("chosen", chosen, answer(mut r, "chosen", t.path(), "yaml-documents", [given_json(t.path(), texts_json(chosen))?])?)
+        for own in thrown_yaml(20, RECORDED_YAML) { assert_same_yaml(own.0, own.1, answer(mut r, own.0, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) }
+        if is_live(r) { for own in thrown_yaml(40, live_rounds(LIVE_YAML)) { assert_same_yaml(own.0, own.1, reference_text(r, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) } }
+        close_recording(r)?
+    }
+}
+
+priv const FRONT_MATTER_PIECES: [str; 22] = ["---", "---", "---\n", "---\n", "--- ", "---\t", " ---", "----", "--- # c", "\n", "\n", "\r\n", "\r", "a: 1\n", "b: |\n  ---\n", "text\n", "- x\n", "\u{FEFF}", "\u{A0}", "\u{2028}", "a", "---\u{A0}\n"]
+
+test "yaml: a text that is too deep, too large or holds itself is refused" {
+    for own in [
+        ("${repeated("[", 200)}${repeated("]", 200)}", "depth"), ("a: &x [*x]", "an alias inside the value that it stands for"), ("a: &x\n  b: *x", "an alias inside the value that it stands for"),
+        ("a: &a [x, x, x, x, x, x, x, x, x, x]\n${laughs()}", "more than 100000 values"), ("a:\n  - {b: 1\n${repeated(" }\n  - {b: 1\n", 1_001)} }", "too many lines start with a bracket or a comma left of the mapping around them"),
+    ] {
+        assert yaml_line(own.0).1.contains(own.1)
+    }
+}
+
+/// Lists that each hold the one before ten times.
+priv fn laughs() -> str {
+    let out = ""
+    let names = "abcdefg"
+    for i in 1..names.len() { out.push("${names[i..i + 1]}: &${names[i..i + 1]} [${std.text.join(Vec.filled(10, "*${names[i - 1..i]}"), ", ")}]\n") }
+    out
+}
+
+/// Texts with delimiters, without a byte order mark in front of a later line, which only Bun reads.
+priv fn thrown_front_matter(seed: u64, count: u64) -> Vec<str> {
+    thrown_texts(seed, count, FRONT_MATTER_PIECES, 9).filter({ text => !normalise_line_endings(text).contains("\n\u{FEFF}") })
+}
+
+/// The line of the query `front-matter-parts` for `text`, without the words of the parser.
+priv fn front_matter_line(text: str) -> str {
+    match try split_front_matter(text) {
+        .Ok(own) => "ok ${compact_json(members_json([("body", clikit.str_json(own.body)), ("data", shown_yaml(own.data))]))}",
+        .Err(e) => {
+            let end = e.message.find(" (") ?? e.message.len()
+            "refused ${js_string(e.message[..end])}"
+        },
+    }
+}
+
+test "yaml: front matter ends where TypeScript ends it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-front")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("front-matter-parts")?
+        let texts: Vec<str> = ["", "---", "---\n", "---\n---", "---\n---\n", "---\na: 1\n---\nbody\n---\nmore\n", "---\na: 1\n--- \t\n\nbody", "\u{FEFF}---\r\na: 1\r\n---\r\nbody\r\n", " ---\na: 1\n---\n", "---\na: 1", "---\n- x\n---\nb", "---\na: |\n  x\n---\n", "---\na: 1\n...\n---\n", "---\na: [\n---\n", "a: 1\n"]
+        for text in thrown_front_matter(50, 300) { texts.push(text.clone()) }
+        let lines: Vec<str> = []
+        for text in texts { lines.push(front_matter_line(text)) }
+        assert_same_lines("parts", texts, answer(mut r, "parts", t.path(), "front-matter-parts", [given_json(t.path(), texts_json(texts))?])?, lines)
+        if is_live(r) {
+            let more = thrown_front_matter(51, live_rounds(LIVE_YAML))
+            let own: Vec<str> = []
+            for text in more { own.push(front_matter_line(text)) }
+            assert_same_lines("more parts", more, reference_text(r, t.path(), "front-matter-parts", [given_json(t.path(), texts_json(more))?])?, own)
+        }
+        close_recording(r)?
+    }
+}
+
+priv const STRING_PIECES: [str; 30] = ["a", " ", "\n", "\r", "\t", "\0", "\u{7F}", "\u{85}", "\u{A0}", "\u{2028}", "\u{2029}", "\u{FEFF}", "\u{FFFE}", "\u{FFFF}", "\u{200B}", "\u{E0001}", "\"", "'", "\\", "/", ": ", " #", "---", "\n---\n", "- ", "[", "}", "ż", "🦊", "<<"]
+
+/// The line of the query `front-matter-texts`: front matter with `texts` as ari writes it and as it reads it.
+priv fn written_front_matter(texts: [str]) -> str fails { ValidationError } {
+    let written = join_front_matter(["first: ${yaml_string(if texts.len == 0 { "" } else { texts[0] })}", "all: ${yaml_list(texts)}"], std.text.join(texts.to_vec(), "\n"))
+    let own = split_front_matter(written)?
+    assert compact_json(own.data) == compact_json(members_json([("first", clikit.str_json(if texts.len == 0 { "" } else { texts[0] })), ("all", texts_json(texts))]))
+    compact_json(list_json([clikit.str_json(written), members_json([("body", clikit.str_json(own.body)), ("data", copied(own.data))])]))
+}
+
+test "yaml: front matter that ari writes reads back as it was" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-front")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("front-matter-texts")?
+        let g = std.rand.seeded(52)
+        let asked: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for _ in 0..(if is_live(r) { live_rounds(LIVE_YAML) } else { 0 }) + 200 {
+            let texts: Vec<str> = []
+            for _ in 0..g.below(5) { texts.push(thrown(mut g, STRING_PIECES, 6)) }
+            asked.push(texts_json(texts))
+            lines.push(written_front_matter(texts)?)
+        }
+        let known = answer(mut r, "written", t.path(), "front-matter-texts", [given_json(t.path(), js_list(asked[..200].to_vec()))?])?
+        assert_same("written", known, std.text.join(lines[..200].to_vec(), "\n"))
+        if is_live(r) { assert_same("more written", reference_text(r, t.path(), "front-matter-texts", [given_json(t.path(), js_list(asked[200..].to_vec()))?])?, std.text.join(lines[200..].to_vec(), "\n")) }
+        close_recording(r)?
+    }
+}

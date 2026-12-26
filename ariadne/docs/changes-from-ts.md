@@ -24,3 +24,18 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | JSON may be nested as deep as memory allows | A document with more than 128 levels is refused | the limit of Blood's reader; the files of ari have fewer than ten |
 | An integer may be as large as a double | An integer from 2^64 on is refused: `<path> is too large: ari counts up to 18446744073709551615` | counts are 64-bit integers; the refusal names the reason instead of rounding |
 | A glob may repeat a `!(..)` that has an empty alternative, such as `*(a\|!())` | Such a glob is refused: `repeats a !(..) that has an empty alternative, which ari cannot match` | what it matches depends in `Bun.Glob` on the order in which it tries things, and a scope must not be decided differently without a word |
+
+## Front matter
+
+Contracts, knowledge entries and packs are read with the YAML package of Blood instead of `Bun.YAML`. No text gives another value than with TypeScript; these are refused although TypeScript reads them, or refused in other words:
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `<label> is not valid YAML (YAML Parse error: Unexpected token)` | `<label> is not valid YAML (unexpected indentation at line 3, column 1)` | the words of the parser differ, and Blood's name the place |
+| A text may both be broken and repeat a key: Bun reports one of the two | Blood may report the other | the parsers give up at different places |
+| A plain text may start with a comma in block style (`title: , x`), and a comma in the first column may follow a bracket, a key without a value or a comment | refused | not YAML; quote the text or indent the comma |
+| Control characters, U+FFFE and U+FFFF may stand outside quotes | refused | not YAML; ari itself writes every text in quotes |
+| A tag or an anchor may stand before `?`, a tag before a mapping whose first key is a number, true, null or tagged, a lone `!` before nothing | refused | Bun gives the tag to the key as well, or reads it in brackets and in lines in two ways |
+| A text may start with a `...` line, or with a byte order mark in a later line | refused | Bun counts one more document, or reads the mark as a letter |
+| Tabs may stand among the blanks of a block scalar or behind a last key without a value | refused in some places where Bun reads them | the two parsers draw the line elsewhere |
+| A value may be nested as deep as memory allows, and aliases may repeat each other without end | more than 128 levels, more than 100,000 values with every alias counted as what it stands for, and more than 1,000 brackets left of their mapping are refused | limits against files made to exhaust ari |

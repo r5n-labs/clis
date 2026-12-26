@@ -92,6 +92,11 @@ priv fn parse_js(text: str) -> std.json.Value fails { std.json.Bad } {
     js_value(doc.to_value())
 }
 
+/// A value of its own with what the view `v` shows.
+priv fn copied(v: std.json.Value) -> std.json.Value {
+    v.clone()
+}
+
 priv fn number_json(x: f64) -> std.json.Value {
     std.json.Value.Number(std.json.Number { text: js_number(x) })
 }

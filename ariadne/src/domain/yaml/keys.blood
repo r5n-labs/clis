@@ -1,0 +1,173 @@
+namespace ariadne
+
+/// The keys of a block mapping that is open, by the column where they start.
+priv struct KeyScope {
+    column: u64
+    keys: Set<str>
+}
+
+/// A key at the start of a line and what stands behind it.
+priv struct LineKey {
+    name: str
+    value: str
+}
+
+@derive(std.Eq, Copy)
+priv enum LineNodeKind {
+    Block,
+    Text,
+    Flow,
+}
+
+/// What one line of a document gives the scan for keys: `Skip` for a line without a node.
+priv enum KeyReading {
+    Unreadable,
+    Key(LineKey),
+    NoKey,
+}
+
+/// `keyProblem` of yaml-keys.ts: what is wrong with the keys of the document `yaml`, which Bun reads
+/// without a word: a key that is defined twice, or one with a tag, an anchor, an alias or a collection.
+/// `text_column` is one more than the column of the text that may go on, 0 for column -1.
+priv fn key_problem(yaml: str) -> Option<str> fails { ValidationError } {
+    let scopes: Vec<KeyScope> = []
+    let text_column: Option<u64> = .None
+    let consumed: u64 = 0
+    let offset: u64 = 0
+    for raw in yaml.split("\n") {
+        let start = offset
+        offset += raw.len() + 1
+        if start < consumed { continue }
+        let marked = starts_document(raw)
+        if marked {
+            scopes.clear()
+            text_column = .None
+        }
+        let line = if marked { "   ${raw[3..]}" } else { raw.clone() }
+        let indent = run_end(line, 0, ' ')
+        let dashes_end = after_dashes(line, indent)
+        let has_dashes = dashes_end > indent
+        let content = line[dashes_end..].clone()
+        if text_column is .Some(column) && indent + 1 > column { continue }
+        if !has_dashes && is_blank_yaml(content) { continue }
+        let column = dashes_end
+        while !scopes.is_empty() && scopes[scopes.len() - 1].column > (if has_dashes { indent } else { column }) { scopes.truncate(scopes.len() - 1) }
+        let reading = line_key(content)?
+        let node_text = content.clone()
+        let has_key = false
+        match reading {
+            .Unreadable => return .Some(UNREADABLE_KEY.clone()),
+            .Key(key) => {
+                has_key = true
+                node_text = key.value.clone()
+                if scopes.is_empty() || scopes[scopes.len() - 1].column != column { scopes.push(KeyScope { column, keys: Set.new() }) }
+                let last = scopes.len() - 1
+                if !scopes[last].keys.insert(key.name.clone()) { return .Some(duplicate_key(key.name)) }
+            },
+            .NoKey => {},
+        }
+        let (kind, text) = line_node(node_text)
+        let parent: u64 = if has_dashes { last_dash(line, column) + 1 } else if scopes.is_empty() { 0 } else { scopes[scopes.len() - 1].column + 1 }
+        text_column = if kind != .Text { .None } else if has_key { .Some(column + 1) } else { .Some(parent) }
+        if kind != .Flow { continue }
+        let from = start + line.len() - text.len()
+        let flow = scan_flow(yaml, from)?
+        if flow.problem.is_some() { return flow.problem }
+        consumed = flow.end
+        let end = std.num.min(offset, yaml.len())
+        if !has_key && flow.end <= end && quoted_key_end(js_trimmed_end(yaml[flow.end..end]), 0).is_some() { return .Some(UNREADABLE_KEY.clone()) }
+    }
+    .None
+}
+
+/// Whether `line` starts with `---` or `...` and a blank or its end.
+priv fn starts_document(line: str) -> bool {
+    (line.starts_with("---") || line.starts_with("...")) && (line.len() == 3 || is_blank_byte(line.byte(3)))
+}
+
+/// The place behind the dashes of list items that start at `at`.
+priv fn after_dashes(line: str, at: u64) -> u64 {
+    let end = at
+    while end < line.len() && line.byte(end) == '-' {
+        let after = run_end(line, end + 1, ' ')
+        if after == end + 1 && after < line.len() { break }
+        end = after
+    }
+    end
+}
+
+/// The place of the last dash of `line` before the column.
+priv fn last_dash(line: str, column: u64) -> u64 {
+    let at = column - 1
+    while line.byte(at) != '-' { at -= 1 }
+    at
+}
+
+/// `keyOf` of yaml-keys.ts.
+priv fn line_key(content: str) -> KeyReading fails { ValidationError } {
+    if content.starts_with("?") && (content.len() == 1 || is_blank_byte(content.byte(1))) { return .Unreadable }
+    if content.starts_with("*") && has_ending_colon(content) { return .Unreadable }
+    let from = after_properties(content)
+    let .Some(key) = plain_or_quoted_key(content[from..].clone())? else { return .NoKey }
+    if from > 0 { .Unreadable } else { .Key(key) }
+}
+
+/// Whether a colon of `content` stands before a blank or at the end.
+priv fn has_ending_colon(content: str) -> bool {
+    for i in 0..content.len() { if content.byte(i) == ':' && (i + 1 == content.len() || is_blank_byte(content.byte(i + 1))) { return true } }
+    false
+}
+
+/// The place behind the anchors and tags at the start of `content`:
+/// `/^(?:[&!][^ \t]*(?:[ \t]+|$))+/`.
+priv fn after_properties(content: str) -> u64 {
+    let at: u64 = 0
+    while at < content.len() && (content.byte(at) == '&' || content.byte(at) == '!') {
+        while at < content.len() && !is_blank_byte(content.byte(at)) { at += 1 }
+        at = blank_end(content, at)
+    }
+    at
+}
+
+priv fn plain_or_quoted_key(content: str) -> Option<LineKey> fails { ValidationError } {
+    let .Some(end) = quoted_end(content, 0) else { return plain_key(content) }
+    let .Some(value) = quoted_key_end(content, end) else { return .None }
+    .Some(LineKey { name: unquoted(content[..end].clone())?, value: content[value..].clone() })
+}
+
+/// The place behind the colon and the blanks that end a quoted key: `/^[ \t]*:(?:[ \t]+|$)/`.
+priv fn quoted_key_end(text: str, at: u64) -> Option<u64> {
+    let colon = blank_end(text, at)
+    if colon >= text.len() || text.byte(colon) != ':' { return .None }
+    let end = blank_end(text, colon + 1)
+    if end == colon + 1 && end < text.len() { .None } else { .Some(end) }
+}
+
+/// The plain key at the start of `content`, `PLAIN_KEY` of yaml-keys.ts: up to the first colon before a
+/// blank or the end, and not past a comment.
+priv fn plain_key(content: str) -> Option<LineKey> {
+    if content.is_empty() || is_js_space(char_at(content, 0).0) { return .None }
+    match content.byte(0) {
+        '|' | '>' | '%' | '@' | '`' | '"' | '\'' | '&' | '*' | '!' | '#' | ',' | '[' | ']' | '{' | '}' => return .None,
+        _ => {},
+    }
+    let at: u64 = 1
+    while at < content.len() {
+        if quoted_key_end(content, at) is .Some(value) { return .Some(LineKey { name: content[..at].clone(), value: content[value..].clone() }) }
+        let after = blank_end(content, at)
+        if after > at && after < content.len() && content.byte(after) == '#' { return .None }
+        at = if after > at { after } else { at + 1 }
+    }
+    .None
+}
+
+/// `nodeOf` of yaml-keys.ts: what `content` starts, without its anchors and tags.
+priv fn line_node(content: str) -> (LineNodeKind, str) {
+    let text = content[after_properties(content)..].clone()
+    let kind: LineNodeKind = if is_blank_yaml(text) { .Block } else if text.starts_with("{") || text.starts_with("[") { .Flow } else { .Text }
+    (kind, text)
+}
+
+priv fn is_blank_yaml(content: str) -> bool {
+    content.starts_with("#") || is_js_blank(content)
+}

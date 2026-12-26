@@ -1,0 +1,199 @@
+namespace ariadne
+
+/// Where a flow collection ends, and what is wrong with its keys, `FlowScan` of yaml-flow.ts.
+priv struct FlowScan {
+    end: u64
+    problem: Option<str>
+}
+
+/// A collection that is open: the keys that it has and the one that is being read, which a list never is.
+priv struct FlowCollection {
+    is_map: bool
+    in_key: bool
+    key: Option<str> = .None
+    keys: Set<str>
+}
+
+@derive(std.Eq, Copy)
+priv enum FlowTokenKind {
+    Space,
+    Quoted,
+    Open,
+    Close,
+    Comma,
+    Colon,
+    Special,
+    Plain,
+}
+
+/// A token and the place where it ends.
+@derive(Copy)
+priv struct FlowToken {
+    kind: FlowTokenKind
+    end: u64
+}
+
+priv const UNREADABLE_KEY: str = "writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+
+priv fn duplicate_key(name: str) -> str {
+    "defines \"$name\" twice"
+}
+
+/// The end of the quoted text that starts at `start`, none when none does or it does not end.
+priv fn quoted_end(text: str, start: u64) -> Option<u64> {
+    if start >= text.len() { return .None }
+    let quote = text.byte(start)
+    if quote != '"' && quote != '\'' { return .None }
+    let last_pair: Option<u64> = .None
+    let at = start + 1
+    while at < text.len() {
+        let b = text.byte(at)
+        if b == '\\' && quote == '"' {
+            at += 2
+            continue
+        }
+        if b != quote {
+            at += 1
+            continue
+        }
+        if quote == '"' || at + 1 >= text.len() || text.byte(at + 1) != '\'' { return .Some(at + 1) }
+        last_pair = .Some(at + 1)
+        at += 2
+    }
+    last_pair
+}
+
+/// The text of the quoted token `token`.
+priv fn unquoted(token: str) -> str fails { ValidationError } {
+    let v = yaml_value(token)?
+    if v is .Str(text) { text.clone() } else { token.clone() }
+}
+
+/// `scanFlow` of yaml-flow.ts: the flow collection of `text` that starts at `start`.
+priv fn scan_flow(text: str, start: u64) -> FlowScan fails { ValidationError } {
+    let open: Vec<FlowCollection> = []
+    let at = start
+    let after_json = false
+    while at < text.len() {
+        let token = flow_token(text, at, after_json)
+        let own = text[at..token.end].clone()
+        at = token.end
+        if token.kind == .Space { continue }
+        let problem = applied_token(token.kind, own, mut open)?
+        if problem.is_some() || open.is_empty() { return FlowScan { end: at, problem } }
+        after_json = token.kind == .Quoted || token.kind == .Close
+    }
+    FlowScan { end: at, problem: .None }
+}
+
+/// Reads the token `text` into the collections that are `open`, and says what is wrong with a key.
+priv fn applied_token(kind: FlowTokenKind, text: str, mut open: Vec<FlowCollection>) -> Option<str> fails { ValidationError } {
+    let depth = open.len()
+    let at_key = depth > 0 && open[depth - 1].in_key
+    match kind {
+        .Open => {
+            if at_key { return .Some(UNREADABLE_KEY.clone()) }
+            open.push(FlowCollection { is_map: text == "{", in_key: text == "{", keys: Set.new() })
+            .None
+        },
+        .Close => {
+            let problem = if at_key { defined_key(mut open[depth - 1]) } else { Option.None }
+            if depth > 0 { open.truncate(depth - 1) }
+            problem
+        },
+        .Comma => {
+            let problem = if at_key { defined_key(mut open[depth - 1]) } else { Option.None }
+            if depth > 0 {
+                open[depth - 1].in_key = open[depth - 1].is_map
+                open[depth - 1].key = .None
+            }
+            problem
+        },
+        .Colon => {
+            if !at_key { return .None }
+            open[depth - 1].in_key = false
+            defined_key(mut open[depth - 1])
+        },
+        .Special => if at_key { .Some(UNREADABLE_KEY.clone()) } else { .None },
+        .Quoted | .Plain => {
+            if at_key { open[depth - 1].key = .Some(if kind == .Quoted { unquoted(text)? } else { js_trimmed(text) }) }
+            .None
+        },
+        .Space => .None,
+    }
+}
+
+/// Adds the key that was read to those of `collection`, or says that it is there already.
+priv fn defined_key(mut collection: FlowCollection) -> Option<str> {
+    let .Some(key) = collection.key else { return .None }
+    let name = key.clone()
+    if collection.keys.insert(name.clone()) { .None } else { .Some(duplicate_key(name)) }
+}
+
+/// `tokenAt` of yaml-flow.ts.
+priv fn flow_token(text: str, start: u64, after_json: bool) -> FlowToken {
+    let b = text.byte(start)
+    match b {
+        '{' | '[' => return FlowToken { kind: .Open, end: start + 1 },
+        '}' | ']' => return FlowToken { kind: .Close, end: start + 1 },
+        ',' => return FlowToken { kind: .Comma, end: start + 1 },
+        _ => {},
+    }
+    if b == ':' && (after_json || ends_flow_colon(text, start + 1)) { return FlowToken { kind: .Colon, end: start + 1 } }
+    let space = flow_space_end(text, start)
+    if space > start { return FlowToken { kind: .Space, end: space } }
+    if quoted_end(text, start) is .Some(end) { return FlowToken { kind: .Quoted, end } }
+    let special = flow_special_end(text, start)
+    if special > start { return FlowToken { kind: .Special, end: special } }
+    let plain = flow_plain_end(text, start)
+    FlowToken { kind: .Plain, end: if plain > start { plain } else { next_char(text, start) } }
+}
+
+/// Whether a colon in front of `at` stands at the end of a key.
+priv fn ends_flow_colon(text: str, at: u64) -> bool {
+    at >= text.len() || is_flow_blank(text.byte(at)) || is_flow_mark(text.byte(at))
+}
+
+priv fn is_flow_blank(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\n'
+}
+
+priv fn is_flow_mark(b: u8) -> bool {
+    b == ',' || b == '[' || b == ']' || b == '{' || b == '}'
+}
+
+/// The end of the white space and the comments that start at `start`.
+priv fn flow_space_end(text: str, start: u64) -> u64 {
+    let at = start
+    while at < text.len() {
+        if is_flow_blank(text.byte(at)) {
+            at += 1
+            continue
+        }
+        if text.byte(at) != '#' || at == 0 || !is_flow_blank(text.byte(at - 1)) { break }
+        while at < text.len() && text.byte(at) != '\n' { at += 1 }
+    }
+    at
+}
+
+/// The end of the anchor, the tag or the alias that starts at `start`, or of a `?` before a space.
+priv fn flow_special_end(text: str, start: u64) -> u64 {
+    let b = text.byte(start)
+    if b == '?' { return if start + 1 < text.len() && is_flow_blank(text.byte(start + 1)) { start + 1 } else { start } }
+    if b != '&' && b != '!' && b != '*' { return start }
+    let at = start + 1
+    while at < text.len() && !is_flow_mark(text.byte(at)) && !is_js_space(char_at(text, at).0) { at = next_char(text, at) }
+    at
+}
+
+priv fn flow_plain_end(text: str, start: u64) -> u64 {
+    let at = start
+    while at < text.len() {
+        let b = text.byte(at)
+        if b == '\n' || is_flow_mark(b) { break }
+        if b == ':' && ends_flow_colon(text, at + 1) { break }
+        if b == '#' && at > 0 && is_flow_blank(text.byte(at - 1)) { break }
+        at += 1
+    }
+    at
+}

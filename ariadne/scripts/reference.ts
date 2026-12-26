@@ -4,6 +4,7 @@ import { markdownQueries } from "./reference-markdown";
 import { patternQueries } from "./reference-patterns";
 import { textQueries } from "./reference-text";
 import { valueQueries } from "./reference-values";
+import { yamlQueries } from "./reference-yaml";
 
 const queries: Record<string, Query> = {
   ...cliQueries,
@@ -11,6 +12,7 @@ const queries: Record<string, Query> = {
   ...patternQueries,
   ...textQueries,
   ...valueQueries,
+  ...yamlQueries,
 };
 const answer = queries[query];
 if (!answer) throw new Error(`Unknown query ${query}, expected one of ${Object.keys(queries).join(", ")}`);

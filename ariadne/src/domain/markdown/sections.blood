@@ -194,7 +194,6 @@ priv fn without_comments(line: str, starts_inside: bool) -> StrippedLine {
         if out.inside {
             let .Ok(end) = try line.find_from(COMMENT_CLOSE, at) else { return out }
             out.inside = false
-            out.fresh = false
             at = end + COMMENT_CLOSE.len()
             continue
         }
