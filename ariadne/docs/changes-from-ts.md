@@ -37,6 +37,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A signature whose key has the type `constructor`, or the name of another property that every JavaScript object has, ends in an internal error (`TypeError`) | refused: `a constructor key cannot make a ssh-ed25519 signature` | TypeScript finds the property of the object instead of the kinds of signatures; no such key exists, and ari refuses in both versions |
 
+## Shell commands
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A word with a sequence that a double cannot count, such as `{99999999999999999999..99999999999999999999}`, keeps the hook in a loop without an end | the word stays as it is, as with a sequence of more than 64 words | one step changes nothing in a number above 2^53; a hook that never answers stops nothing |
+| About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`) | every level is read | TypeScript calls itself for each level |
+| A string of about 20 MB between double quotes that holds more than a million here-documents is split at its first quote | read to its closing quote | the pattern of TypeScript gives up at a limit of its engine |
+
 ## Front matter
 
 Contracts, knowledge entries and packs are read with the YAML package of Blood instead of `Bun.YAML`. No text gives another value than with TypeScript; these are refused although TypeScript reads them, or refused in other words:

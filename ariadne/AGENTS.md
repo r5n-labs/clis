@@ -32,6 +32,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
 | `domain/decisions/` | what stands in an SSH signature (`sshsig.blood`), a public key (`public_key.blood`) and an allowed signers file (`allowed_signers.blood`, `signer_options.blood`) |
+| `domain/shell/` | a shell command line: its pieces (`scan.blood`), commands and words (`words.blood`), braces (`braces.blood`), programs and their options (`programs.blood`, `sed.blood`), names and paths (`places.blood`), and what one command passes on to a later one (`flow.blood`) |
 | `domain/ids.blood` | ids made of titles |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -166,6 +167,27 @@ The files of `.ari/` and the values that every part passes on. A type has the na
 - `workingSigners` and `signersAt` read the file from the disk and from git, so they come with the state.
 - The tests make a key with `ssh-keygen` in a temporary directory. Its signature differs in each run, so a recording keeps only what does not depend on the key.
 
+## Shell commands
+
+| TypeScript | Here |
+|------------|------|
+| `shellCommands(text)`, `everyCommand(text)` | `shell_commands(text)`, `shell_every_command(text)` give `ShellCommand`s |
+| `gitCall(args)`, `baseName(word)` | `shell_git_call(args)`, `shell_base_name(word)` |
+| `SHELL`, `SHELL_CODE`, `INTERPRETER`, `runsCode(name)` | `is_shell_name(name)`, `is_shell_code_option(word)`, `is_interpreter_name(name)`, `shell_runs_code(name)` |
+| `commandWords`, `simpleWords`, `isReader`, `runnerOf` | `shell_command_words`, `shell_simple_words`, `is_shell_reader`, `shell_runner`, each with a `ShellCommand` |
+| `isOption`, `operands`, `sedScripts`, `SED_SUBSTITUTION` | `is_shell_option`, `shell_operands`, `shell_sed_scripts`, `is_sed_substitution` |
+| `braceWords(word)` | `shell_brace_words(word)` |
+| `Place`, `Placed` | `ShellPlace`, `ShellPlaced`; `closer` is a place in the list |
+| `expandNames`, `plainNames`, `readings` | `shell_expanded_names(text, placed)`, `shell_plain_names(text)`, `shell_readings(path, place)` |
+| `tokensOf(text, code)`, `runnerScript(runner)` | `shell_parts(text, code)`, `shell_runner_script(runner)` |
+| `flowOf(placed, i)`, `isQuiet(placed, i)` | `let flows = shell_flows(placed)` once for a list, then `shell_flow(placed, flows, i)`, `is_shell_quiet(placed, flows, i, flow)` |
+| `feedsLater(placed, i, flow.outputs)`, `fedRunner(placed)` | `shell_feeds_later(flows, i)`, `shell_fed_runner(placed, flows)` |
+
+- The hook decides by these words which commands it stops, so a word that is split in another way is a hole. Compare each change on generated lines with `ARIADNE_ROUNDS=100000 sh ariadne/scripts/record.sh <checkout> -k shell:`; more than 60,000 rounds also compare every line of four signs.
+- The order of the rules in `shell_token` is the order of the alternatives in the pattern `TOKEN` of shell-words.ts.
+- An agent writes these lines. Read each text once, call nothing that calls itself for each level, and work out for the whole list what every command asks for: a hook that is slow on a long line may be ended before it answers. `shell_every_command` keeps the text of each level, so its result grows with the square of the depth.
+- `placeCommands` looks at the disk, so it comes with the state. Until then the tests take the places from TypeScript.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -177,6 +199,6 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `signer:` for signatures, keys and allowed signers.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `signer:` for signatures, keys and allowed signers, `shell:` for command lines.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.
