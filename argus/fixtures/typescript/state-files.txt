@@ -1,0 +1,86 @@
+=== written
+{"path":"<dir>/typescript/reports/2026-01-02T03-04-05.678Z.json","pruned":["<dir>/typescript/reports/2025-01-01T00-00-00.000Z.json","<dir>/typescript/reports/2025-01-02T00-00-00.000Z.json"],"failures":[]}
+--- cache/ 700
+--- cache/evaluations/ 700
+--- cache/evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ 700
+--- cache/evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json 600
+{
+  "version": 1,
+  "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "questionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "targetId": "methods:src/żółć 🦊.ts:\"a\"\n",
+  "questionId": "naming",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1e-7,
+    "probabilities": {
+      "b": 1,
+      "a": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "request"
+}
+
+--- cache/evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json 600
+{
+  "version": 1,
+  "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "questionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "targetId": "methods:src/a.ts:a",
+  "questionId": "naming",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 0.9,
+    "probabilities": {
+      "a": 0.9,
+      "b": 0.1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "request"
+}
+
+--- cache/evaluations/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/ 700
+--- cache/evaluations/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json 600
+{
+  "version": 1,
+  "inputHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "questionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "targetId": "methods:src/żółć 🦊.ts:\"a\"\n",
+  "questionId": "naming",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1e-7,
+    "probabilities": {
+      "b": 1,
+      "a": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "request"
+}
+
+--- cache/pending/ 700
+--- reports/ 755
+--- reports/2025-01-01T00:00:00.000Z.json 600
+{}
+--- reports/2025-01-03T00-00-00.000Z.json 600
+{}
+--- reports/2026-01-02T03-04-05.678Z.json 600
+{"2":[],"z":1,"a":{"text":"żółć 🦊\n","list":[{},1.5,null]}}
+
+--- reports/notes.json 600
+{}
+=== found
+{"version":1,"inputHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","questionHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","targetId":"methods:src/żółć 🦊.ts:\"a\"\n","questionId":"naming","answer":{"type":"choice","choice":"b","confidence":1e-7,"probabilities":{"b":1,"a":0}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"request"}
+{"version":1,"inputHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","questionHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","targetId":"methods:src/a.ts:a","questionId":"naming","answer":{"type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"request"}
+{"version":1,"inputHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","questionHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","targetId":"methods:src/żółć 🦊.ts:\"a\"\n","questionId":"naming","answer":{"type":"choice","choice":"b","confidence":1e-7,"probabilities":{"b":1,"a":0}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"request"}
+null
+["Exit","Invalid cache fingerprint",""]

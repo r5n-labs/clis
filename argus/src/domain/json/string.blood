@@ -1,0 +1,71 @@
+namespace argus
+
+priv const HEX_DIGITS: str = "0123456789abcdef"
+priv const CONTROL_LIMIT: u8 = 32
+
+/// The escape `JSON.stringify` writes for the ASCII byte `b`, or `""` when it writes `b` as it is.
+priv fn json_escape(b: u8) -> str {
+    match b {
+        34 => "\\\"",
+        92 => "\\\\",
+        8 => "\\b",
+        12 => "\\f",
+        10 => "\\n",
+        13 => "\\r",
+        9 => "\\t",
+        _ => {
+            if b >= CONTROL_LIMIT { return "" }
+            let out = "\\u00"
+            let high = (b >> 4).to_u64()
+            let low = (b & 15).to_u64()
+            out.push(HEX_DIGITS[high..high + 1])
+            out.push(HEX_DIGITS[low..low + 1])
+            out
+        },
+    }
+}
+
+/// Appends `s` to `out` as `JSON.stringify` writes a string.
+priv fn push_js_string(mut out: str, s: str) {
+    emit_js_string(s) { piece => out.push(piece) }
+}
+
+/// `s` as `JSON.stringify` writes a string.
+priv fn js_string(s: str) -> str {
+    let out = ""
+    push_js_string(mut out, s)
+    out
+}
+
+priv fn char_at(s: str, at: u64) -> (u32, u64) {
+    let d = std.text.decode_char_bounded(s, at, s.len())
+    let width: u64 = if d.len == 0 { 1 } else { d.len }
+    let code: u32 = d.c
+    (code, width)
+}
+
+priv const SUPPLEMENTARY: u32 = 0x10000
+priv const HIGH_SURROGATE_BASE: u32 = 0xD800
+
+/// The first UTF-16 code unit of the code point `c`.
+priv fn first_code_unit(c: u32) -> u32 {
+    if c < SUPPLEMENTARY { c } else { HIGH_SURROGATE_BASE + ((c - SUPPLEMENTARY) >> 10) }
+}
+
+/// The order of `a` and `b` by UTF-16 code units, the order of JavaScript's `<` and `sort()`.
+priv fn utf16_cmp(a: str, b: str) -> std.Ordering {
+    loop (i: u64 = 0, j: u64 = 0) {
+        if i >= a.len() || j >= b.len() {
+            break if i >= a.len() && j >= b.len() { std.Ordering.Equal } else if i >= a.len() { std.Ordering.Less } else { std.Ordering.Greater }
+        }
+        let (x, wx) = char_at(a, i)
+        let (y, wy) = char_at(b, j)
+        if x != y {
+            let ux = first_code_unit(x)
+            let uy = first_code_unit(y)
+            let less: bool = if ux != uy { ux < uy } else { x < y }
+            break if less { std.Ordering.Less } else { std.Ordering.Greater }
+        }
+        continue(i + wx, j + wy)
+    }
+}

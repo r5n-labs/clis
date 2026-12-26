@@ -1,0 +1,12 @@
+=== loads
+["Exit","Cannot read valid JSON from <dir>/.argus/config.json",""]
+["Exit","Cannot read valid JSON from <dir>/.argus/config.json",""]
+["Exit","Invalid Argus config: <dir>/.argus/config.json","Fix the field named below"]
+["Exit","Invalid Argus config: <dir>/.argus/config.json","Fix the field named below"]
+{"path":"<dir>/.argus/config.json","root":"<dir>/.argus","stateDir":"<dir>/.argus"}
+{"path":"<dir>/.argus/config.json","root":"<dir>","stateDir":"<dir>/.argus"}
+{"path":"<dir>/.argus/config.json","root":"<dir>/real","stateDir":"<dir>/.argus"}
+["Exit","Project root does not exist: <dir>/.argus/missing","Set root in the config to an existing directory, relative to the config file"]
+["Exit","Project root is not a directory: <dir>/file","Set root in the config to an existing directory, relative to the config file"]
+["Exit","Project root is not a directory: <dir>/real/a.txt","Set root in the config to an existing directory, relative to the config file"]
+["Exit","Project root does not exist: /nonexistent-root","Set root in the config to an existing directory, relative to the config file"]

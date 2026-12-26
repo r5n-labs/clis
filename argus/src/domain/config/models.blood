@@ -1,0 +1,75 @@
+namespace argus
+
+priv const CLOUDFLARE_PREFIX: str = "@cf/cloudflare/"
+priv const CLOUDFLARE_FAMILY: str = "@cf/"
+priv const CLOUDFLARE_MAX_QUESTIONS: u64 = 64
+priv const CLOUDFLARE_MAX_CHOICES: u64 = 255
+priv const CLOUDFLARE_MAX_REQUEST_BYTES: u64 = 13 * 1024 * 1024
+priv const TYPESAFE_VARIABLE_PREFIX: str = "TYPESAFE"
+priv const TYPESAFE_NAME: str = "TypeSafe"
+priv const TYPESAFE_URL: str = "https://api.typesafe.ai/v1/systemone"
+
+/// The provider that serves a review model.
+@derive(Copy, Eq)
+priv enum Provider {
+    TypeSafe
+    Cloudflare
+}
+
+/// A resolved review model, `ReviewModel` in models.ts. A limit of `.None` is unlimited.
+priv struct ReviewModel {
+    id: str
+    provider: Provider
+    request_model: str
+    max_questions: Option<u64>
+    max_choices: Option<u64>
+    max_request_bytes: Option<u64>
+    endpoint_name: str
+    url_variable: str
+    key_variable: str
+    default_url: Option<str>
+}
+
+/// Whether `limit` admits `n`.
+priv fn within(limit: Option<u64>, n: u64) -> bool {
+    match limit {
+        .Some(max) => n <= max,
+        .None => true,
+    }
+}
+
+/// The review model `model` names, `resolveModel` in models.ts.
+priv fn resolve_model(model: str) -> ReviewModel fails { Invalid } {
+    let name: str = if model.starts_with(CLOUDFLARE_PREFIX) { model[CLOUDFLARE_PREFIX.len()..].clone() } else { model.clone() }
+    if name == "clef" || name == "clef-flash" {
+        let prefix = if name == "clef" { "CLEF" } else { "CLEF_FLASH" }
+        let label = if name == "clef" { "Clef endpoint" } else { "Clef Flash endpoint" }
+        return ReviewModel {
+            id: "$CLOUDFLARE_PREFIX$name",
+            provider: .Cloudflare,
+            request_model: name.clone(),
+            max_questions: .Some(CLOUDFLARE_MAX_QUESTIONS),
+            max_choices: .Some(CLOUDFLARE_MAX_CHOICES),
+            max_request_bytes: .Some(CLOUDFLARE_MAX_REQUEST_BYTES),
+            endpoint_name: label,
+            url_variable: "${prefix}_API_URL",
+            key_variable: "${prefix}_API_KEY",
+            default_url: .None,
+        }
+    }
+    if model.starts_with(CLOUDFLARE_FAMILY) {
+        fail Invalid { message: "Unsupported Cloudflare review model: $model", hint: "Choose clef or clef-flash" }
+    }
+    ReviewModel {
+        id: model.clone(),
+        provider: .TypeSafe,
+        request_model: model.clone(),
+        max_questions: .None,
+        max_choices: .None,
+        max_request_bytes: .None,
+        endpoint_name: TYPESAFE_NAME,
+        url_variable: "${TYPESAFE_VARIABLE_PREFIX}_API_URL",
+        key_variable: "${TYPESAFE_VARIABLE_PREFIX}_API_KEY",
+        default_url: .Some(TYPESAFE_URL),
+    }
+}

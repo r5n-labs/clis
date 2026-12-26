@@ -1,0 +1,17 @@
+namespace argus
+
+/// Sets the permission bits of an open file, whatever the umask was when it was created.
+pub service FileMode default FileMode.Live {
+    fn set(fd: std.os.BorrowedFd, mode: u32) fails { std.sys.IoError };
+}
+
+/// The operating system's `fchmod`.
+pub layer FileMode.Live: FileMode needs { std.sys.FsSys } {
+    fn set(fd: std.os.BorrowedFd, mode: u32) fails { std.sys.IoError } {
+        try {
+            let _ = std.sys.FsSys.fchmod(fd.raw_fd(), mode)?
+        } catch {
+            std.os.Errno { code } => fail std.sys.io_of(code, ""),
+        }
+    }
+}

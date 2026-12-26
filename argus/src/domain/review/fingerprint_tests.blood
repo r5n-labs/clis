@@ -1,0 +1,103 @@
+namespace argus
+
+/// Writes `v` to a file in `dir` and returns its path, for a query whose input is long.
+priv fn input_file(dir: str, v: std.json.Value) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = std.path.join(dir, "input.json")
+    put(path, compact_json(v))?
+    path
+}
+
+/// The JSON object with the members `pairs`.
+priv fn members_json(move pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let o = std.json.object()
+    for pair in pairs { o.push(pair.0, pair.1) }
+    o.finish()
+}
+
+test "state: fingerprints of any JSON value are those of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-fingerprints")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let values = std.buf.new<std.json.Value>()
+        for text in [
+            r#"{"z":[1,-2.5,true,null,"žółć 🦊","quote \" backslash \\ tab\t control\u0001"],"a":{"nested":{"b":1,"a":"x"},"empty":{},"list":[]},"text":"line\nline"}"#,
+            r#"{"b":1,"a":2,"B":3,"10":4,"9":5,"é":6,"｡":7,"🦊":8,"":9}"#,
+            "[]", "{}", "null", "true", "\"\"", "0.1", "1e21", "-0", "\"\\ud83e\"",
+        ] { values.push(parse_js(text)?) }
+        let list = std.buf.new<std.json.Value>()
+        list.push(clikit.str_json(repeated("é", 40000)))
+        list.push(clikit.str_json(repeated("ż", 40000)))
+        list.push(members_json([("k", clikit.str_json(repeated("🦊", 3)))]))
+        values.push(members_json([("second", clikit.str_json(repeated("🦊", 10))), ("first", clikit.str_json(repeated("a", 65535))), ("third", .List { items: move list })]))
+        let r = recording("fingerprints")?
+        let input = input_file(t.path(), .List { items: values.clone() })?
+        let expected = answer(mut r, "values", t.path(), "fingerprints", [input])?
+        let lines: Vec<str> = []
+        for i in 0..values.len() { lines.push(fingerprint(values[i])) }
+        assert_same("values", expected, std.text.join(lines, "\n"))
+
+        let source = repeated("x", 70000)
+        source.push(" ż 🦊")
+        let related = std.buf.new<std.json.Value>()
+        related.push(pairs_json([("path", "src/b.ts"), ("source", repeated("y", 70000))]))
+        let context = members_json([
+            ("language", clikit.str_json("TypeScript")),
+            ("path", clikit.str_json("src/a.ts")),
+            ("source", clikit.str_json(source)),
+            ("related", .List { items: move related }),
+            ("notes", texts_json(["note"])),
+        ])
+        let asked = members_json([("root", clikit.str_json("/work/pröject")), ("target", clikit.str_json("methods:src/a.ts:a")), ("context", context.clone())])
+        let answered = answer(mut r, "context", t.path(), "context-identity", [input_file(t.path(), asked)?])?
+        let identity = context_identity("/work/pröject", "methods:src/a.ts:a", context)
+        assert fingerprint(context) == identity.context_id
+        assert_same("context", answered, compact_json(pairs_json([("contextId", identity.context_id), ("inputHash", identity.input_hash)])))
+        close_recording(r)?
+    }
+}
+
+test "state: question fingerprints follow the model, the endpoint and the upgraded text as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-fingerprints")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let plain = r#"{"id":"naming","type":"choice","instructions":"Does the name describe what the code does?","criteria":{"misleading":"The name suggests different behaviour","clear":"The name describes the behaviour"},"context":"target","include":["**"],"flag":["misleading"],"minConfidence":0.5}"#
+        let questions: Vec<str> = [
+            plain,
+            r#"{"id":"other","type":"choice","instructions":"Ask","criteria":{"2":"Two","b":"B","1":"One"},"context":"references"}"#,
+            bundled_json(.NamingV1),
+            bundled_json(.ArchitectureV1),
+            bundled_json(.Naming),
+        ]
+        let asked: [(u64, str, Option<str>); 13] = [
+            (0, "clef", .None), (0, "@cf/cloudflare/clef", .None), (0, "clef", .Some("")), (0, "clef-flash", .None),
+            (0, "clef", .Some("http://127.0.0.1:8080/v1")), (0, "jev-1.13.0", .None), (0, "jev-1.13.0", .Some("http://127.0.0.1:8080/v1")),
+            (0, "@cf/meta/llama", .None), (1, "jev-1.13.0", .None), (2, "jev-1.13.0", .None), (3, "jev-1.13.0", .None),
+            (4, "jev-1.13.0", .None), (4, "jev-next", .None),
+        ]
+        let inputs = std.buf.new<std.json.Value>()
+        let lines: Vec<str> = []
+        for case in asked {
+            let question = parse_js(questions[case.0])?
+            let given: Vec<(str, std.json.Value)> = [("question", question.clone()), ("model", clikit.str_json(case.1))]
+            if case.2 is .Some(endpoint) { given.push(("endpoint", clikit.str_json(endpoint))) }
+            inputs.push(members_json(move given))
+            let hash = try question_fingerprint(parse_question(.Some(question))?, case.1, case.2)
+            lines.push(match hash {
+                .Ok(text) => js_string(text),
+                .Err(e) => failure_line(fault_of(e), t.path()),
+            })
+        }
+        let r = recording("question-fingerprints")?
+        let expected = answer(mut r, "questions", t.path(), "question-fingerprints", [compact_json(.List { items: move inputs })])?
+        assert_same("questions", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "state: fingerprints hash large values in bounded chunks" {
+    let parts = std.buf.new<std.json.Value>()
+    for _ in 0..40 { parts.push(clikit.str_json(repeated("x", 10000))) }
+    let (_, d) = fingerprint_digest(members_json([("parts", .List { items: move parts })]))
+    assert d.chunks > 1
+    assert d.longest <= HASH_FLUSH_LENGTH + 10000 + 16
+}

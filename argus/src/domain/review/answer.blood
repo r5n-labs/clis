@@ -1,0 +1,103 @@
+namespace argus
+
+priv const PROBABILITY_TOLERANCE: f64 = 0.015
+priv const CHOICE_TOLERANCE: f64 = 0.001
+priv const CACHE_VERSION: u64 = 1
+
+/// A model's answer to one question, `Answer` in domain/evaluation.ts.
+priv struct Answer {
+    choice: str
+    confidence: f64
+    probabilities: Vec<(str, f64)>
+}
+
+/// A cached evaluation, `Evaluation` in domain/evaluation.ts.
+priv struct Evaluation {
+    input_hash: str
+    question_hash: str
+    target_id: str
+    question_id: str
+    answer: Answer
+    model: str
+    evaluated_at: str
+    request_id: str
+}
+
+priv fn sorted_keys<T>(pairs: [(str, T)]) -> Vec<str> {
+    let keys: Vec<str> = []
+    for pair in pairs { keys.push(pair.0.clone()) }
+    keys.sort_by { a, b => utf16_cmp(a, b) }
+    keys
+}
+
+/// An answer, `parseAnswer` in providers/systemone/schemas.ts: checked against the question's
+/// `criteria` when they are given.
+priv fn parse_answer(v: Option<std.json.Value>, criteria: Option<Vec<(str, str)>>) -> Answer fails { Invalid } {
+    let raw: Vec<(str, std.json.Value)> = if v is .Some(.List { .. }) { [] } else { record_of(v, "answer")? }
+    if !(member(raw, "type") is .Some(.Str("choice"))) { fail invalid("Expected a choice answer") }
+    let choice = text_value(member(raw, "choice"))?
+    let confidence = probability(member(raw, "confidence"))?
+    let probabilities: Vec<(str, f64)> = []
+    for m in record_of(member(raw, "probabilities"), "probabilities")? {
+        probabilities.push((m.0.clone(), probability(.Some(m.1.clone()))?))
+    }
+    if criteria is .Some(expected) {
+        if sorted_keys(probabilities) != sorted_keys(expected) { fail invalid("Answer choices do not match the question") }
+    }
+    let highest: f64 = 0.0
+    let total: f64 = 0.0
+    let score: Option<f64> = .None
+    for pair in probabilities {
+        highest = if pair.1 > highest { pair.1 } else { highest }
+        total += pair.1
+        if pair.0 == choice { score = .Some(pair.1) }
+    }
+    let .Some(chosen) = score else { fail invalid("Answer choice disagrees with its probabilities") }
+    if chosen + CHOICE_TOLERANCE < highest { fail invalid("Answer choice disagrees with its probabilities") }
+    let gap: f64 = if total > 1.0 { total - 1.0 } else { 1.0 - total }
+    if gap > PROBABILITY_TOLERANCE { fail invalid("Answer probabilities do not sum to 1") }
+    Answer { choice, confidence, probabilities }
+}
+
+/// `a` as `JSON.stringify` writes the TypeScript answer object.
+priv fn answer_json(a: Answer) -> std.json.Value {
+    let scores = std.json.object()
+    for pair in a.probabilities { scores.push(pair.0, number_json(pair.1)) }
+    let o = std.json.object()
+    o.push("type", clikit.str_json("choice"))
+    o.push("choice", clikit.str_json(a.choice))
+    o.push("confidence", number_json(a.confidence))
+    o.push("probabilities", scores.finish())
+    o.finish()
+}
+
+/// A cached evaluation, `parseEvaluation` in storage/EvaluationStore.ts.
+priv fn parse_evaluation(v: std.json.Value, criteria: Option<Vec<(str, str)>>) -> Evaluation fails { Invalid } {
+    let raw = record_of(.Some(v.clone()), "evaluation")?
+    if number_of(member(raw, "version")) != .Some(CACHE_VERSION.to_f64()) { fail invalid("version") }
+    Evaluation {
+        input_hash: text_value(member(raw, "inputHash"))?,
+        question_hash: text_value(member(raw, "questionHash"))?,
+        target_id: text_value(member(raw, "targetId"))?,
+        question_id: text_value(member(raw, "questionId"))?,
+        answer: parse_answer(member(raw, "answer"), criteria)?,
+        model: text_value(member(raw, "model"))?,
+        evaluated_at: text_value(member(raw, "evaluatedAt"))?,
+        request_id: text_value(member(raw, "requestId"))?,
+    }
+}
+
+/// `e` as `JSON.stringify` writes the TypeScript evaluation object.
+priv fn evaluation_json(e: Evaluation) -> std.json.Value {
+    let o = std.json.object()
+    o.push("version", count_json(CACHE_VERSION))
+    o.push("inputHash", clikit.str_json(e.input_hash))
+    o.push("questionHash", clikit.str_json(e.question_hash))
+    o.push("targetId", clikit.str_json(e.target_id))
+    o.push("questionId", clikit.str_json(e.question_id))
+    o.push("answer", answer_json(e.answer))
+    o.push("model", clikit.str_json(e.model))
+    o.push("evaluatedAt", clikit.str_json(e.evaluated_at))
+    o.push("requestId", clikit.str_json(e.request_id))
+    o.finish()
+}

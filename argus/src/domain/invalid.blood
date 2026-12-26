@@ -1,0 +1,17 @@
+namespace argus
+
+/// An expected failure of a pure rule: its message and hint, before a service turns it into a
+/// `Fault`.
+priv struct Invalid {
+    message: str
+    hint: str = ""
+}
+
+priv fn invalid(message: str) -> Invalid {
+    Invalid { message: message.clone() }
+}
+
+/// `inner` with `label: ` before its message, `labelled` in validation.ts.
+priv fn labelled_invalid(label: str, inner: Invalid) -> Invalid {
+    Invalid { message: "$label: ${inner.message}", hint: inner.hint.clone() }
+}

@@ -1,0 +1,1351 @@
+=== edits
+addQuestion null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0,
+        "minConcernProbability": 0.25
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+addQuestion ["Exit","Question 'q' already exists in methods","Use 'argus config question <group> <id> --file <patch.json>' to change it"]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0,
+        "minConcernProbability": 0.25
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+addQuestion ["Exit","broken.json: Question type must be choice",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0,
+        "minConcernProbability": 0.25
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+addQuestion ["Exit","Question type must be choice",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0,
+        "minConcernProbability": 0.25
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+addQuestion ["Exit","question must be an object",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0,
+        "minConcernProbability": 0.25
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+editQuestion null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+editQuestion ["Exit","patch.json: question.flag cannot be null",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+editQuestion ["Exit","patch.json: question must be an object",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+editQuestion ["Exit","No question 'missing' in methods",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "yes": "Clear",
+          "no": "Unclear"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+editQuestion null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 5
+}
+set null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7
+}
+set ["Exit","Invalid configuration change","Check the field types named below"]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7
+}
+set null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef"
+}
+set ["Exit","Project root must be an existing directory: <dir>/.argus/missing","Use a root relative to the configuration file"]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef"
+}
+set null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+addPresets true
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+addPresets false
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+addPresets ["Exit","Unknown preset: nope","Choose naming, architecture, translations, changes, comment-contradictions, contract-explanations, test-meaningfulness, test-promises or all"]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+editQuestion null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+addPresets ["Exit","Preset conflicts with customised question 'naming-accuracy' in methods","Edit or remove that question explicitly before adding this preset"]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+addPresets ["Exit","Preset conflicts with customised question 'naming-accuracy' in methods","Edit or remove that question explicitly before adding this preset"]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "q",
+        "type": "choice",
+        "instructions": "Is it clear?",
+        "criteria": {
+          "2": "Two",
+          "no": "No"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "no"
+        ],
+        "minConfidence": 0.5,
+        "reviewQueues": {
+          "no": "context"
+        }
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+replaceQuestion null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "renamed",
+        "type": "choice",
+        "instructions": "Ask",
+        "criteria": {
+          "a": "One",
+          "b": "Two"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [],
+        "minConfidence": 0
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+replaceQuestion ["Exit","No question 'q' in methods",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "renamed",
+        "type": "choice",
+        "instructions": "Ask",
+        "criteria": {
+          "a": "One",
+          "b": "Two"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [],
+        "minConfidence": 0
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+replaceQuestion ["Exit","r.json: Question type must be choice",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "renamed",
+        "type": "choice",
+        "instructions": "Ask",
+        "criteria": {
+          "a": "One",
+          "b": "Two"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [],
+        "minConfidence": 0
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+replaceQuestion ["Exit","Invalid configuration change","Check the field types named below"]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "renamed",
+        "type": "choice",
+        "instructions": "Ask",
+        "criteria": {
+          "a": "One",
+          "b": "Two"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [],
+        "minConfidence": 0
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+removeQuestion ["Exit","No question 'missing' in methods",""]
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "renamed",
+        "type": "choice",
+        "instructions": "Ask",
+        "criteria": {
+          "a": "One",
+          "b": "Two"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [],
+        "minConfidence": 0
+      },
+      {
+        "id": "naming-accuracy",
+        "type": "choice",
+        "instructions": "Evaluate whether the method name makes sense from its local contract: its complete implementation, class purpose, relevant declarations, documentation and inherited interface. Judge semantic accuracy, not naming taste. Permit conventional hooks, deliberate base stubs, interface-compatible overrides and documented development exceptions. A name need not describe every internal detail. Comments explain intent but do not prove behaviour. Missing external implementations, callers or runtime wiring are extraction gaps: choose insufficient_context when essential, never needs_explanation merely because Argus omitted them.",
+        "criteria": {
+          "matches": "The name accurately conveys the primary behaviour or return value in its class context. It need not list every implementation detail or guard.",
+          "too_vague": "The name is compatible with the behaviour but fails to communicate its specific purpose, even with its class context. No concrete contradiction is present.",
+          "misleading": "The implementation materially contradicts the behaviour, return value, or side-effect expectations conveyed by the name.",
+          "insufficient_context": "The supplied source does not establish enough of the behaviour or naming contract to judge, for example an unresolved external implementation or ambiguous override contract.",
+          "needs_explanation": "Visible code relies on a specific non-obvious precondition or intentional exception to the naming contract that the supplied local documentation and inherited contract do not explain. The name can remain appropriate with a short contract comment. Identify this only from visible evidence, not missing dependencies."
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [
+          "misleading",
+          "too_vague",
+          "needs_explanation"
+        ],
+        "minConfidence": 0.75,
+        "reviewQueues": {
+          "insufficient_context": "context",
+          "needs_explanation": "documentation"
+        }
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+removeQuestion null
+{
+  "version": 1,
+  "root": "..",
+  "questions": {
+    "methods": [
+      {
+        "id": "renamed",
+        "type": "choice",
+        "instructions": "Ask",
+        "criteria": {
+          "a": "One",
+          "b": "Two"
+        },
+        "context": "class",
+        "contextFiles": [],
+        "include": [
+          "**"
+        ],
+        "hasComments": false,
+        "flag": [],
+        "minConfidence": 0
+      }
+    ],
+    "classes": [],
+    "files": [],
+    "tests": [],
+    "resources": [],
+    "translations": [],
+    "changes": []
+  },
+  "maxQuestions": 7,
+  "model": "clef",
+  "include": [
+    "src/**",
+    "żółć/**"
+  ]
+}
+

@@ -1,0 +1,45 @@
+namespace argus
+
+test "state: numbers are spelled as JSON.stringify spells them after JSON.parse" {
+    let cases: [(str, str)] = [
+        ("0.1", "0.1"), ("-2.5", "-2.5"), ("1e21", "1e+21"), ("5e-7", "5e-7"), ("1.0", "1"), ("-0", "0"),
+        ("1e2", "100"), ("123456789012345680000", "123456789012345680000"), ("0.000001", "0.000001"),
+        ("1e-7", "1e-7"), ("9007199254740993", "9007199254740992"),
+        ("1.7976931348623157e308", "1.7976931348623157e+308"), ("5e-324", "5e-324"), ("123.456e5", "12345600"),
+        ("-0.0001234", "-0.0001234"), ("100", "100"), ("0", "0"), ("42", "42"), ("1e400", "Infinity"), ("-1e400", "-Infinity"),
+    ]
+    for c in cases {
+        assert js_number_text(c.0) == c.1
+    }
+}
+
+test "state: documents are written as JSON.stringify writes them after JSON.parse, on one line and indented" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-json")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("json-texts")?
+        let texts: Vec<str> = [
+            r#"{"b":1,"2":"two","a":{"z":[],"y":{}},"10":true,"b":3,"1":null,"s":"q\"\\\b\f\n\r\t\u0001\u007f \/ é 🦊 \ud83e\udd8a \u2028"}"#,
+            r#"[1e400,-1e400,{"a":1e400}]"#,
+            r#"[0.1,-2.5,1e21,5e-7,1.0,-0,1e2,123456789012345680000,0.000001,1e-7,9007199254740993,1.7976931348623157e308,5e-324,123.456e5,-0.0001234,100,0.1e-6,12345678901234567890123]"#,
+            r#"{"4294967294":1,"4294967295":2,"01":3,"0":4,"-1":5,"":6}"#,
+            r#"[[],{},[[]],[{}],"",null,true,false]"#,
+            "\"plain\"",
+        ]
+        let lines: Vec<str> = []
+        for text in texts {
+            let v = parse_js(text)?
+            lines.push("${compact_json(v)}\n${pretty_json(v).trim_end()}")
+        }
+        assert_same("texts", answer(mut r, "texts", t.path(), "json-texts", [query_texts(texts)])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "state: keys compare by UTF-16 code units" {
+    assert utf16_cmp("a", "b") is .Less
+    assert utf16_cmp("ab", "a") is .Greater
+    assert utf16_cmp("\u{FF5E}", "🦊") is .Greater
+    assert utf16_cmp("Z", "a") is .Less
+    assert utf16_cmp("10", "2") is .Less
+}

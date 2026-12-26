@@ -1,0 +1,180 @@
+namespace argus
+
+priv const PERMISSION_BITS: u16 = 0o7777
+priv const EDIT_ROOT_HINT: str = "Use a root relative to the configuration file"
+priv const CHANGE_HINT: str = "Check the field types named below"
+
+/// An open configuration editor, `ConfigEditor` in config/ConfigEditor.ts: the file, the text
+/// it held when it was read, its document in JavaScript's shape, and the bundled questions that
+/// validating it has needed.
+priv struct ConfigEditor {
+    path: str
+    source: str
+    document: std.json.Value
+    bundled: Bundled = Bundled {}
+}
+
+priv fn open_editor(config_path: Option<str>) -> ConfigEditor needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let doc = load_config_document(config_path)?
+    ConfigEditor { path: doc.path.clone(), source: doc.source.clone(), document: doc.document.clone() }
+}
+
+/// The configuration the editor's document holds now.
+priv fn editor_config(mut e: ConfigEditor) -> Config fails { clikit.Fault } {
+    parse_config_with(mut e.bundled, e.document) catch { err => fail fault_of(err) }
+}
+
+/// The question `id` of `group`, or `No question '<id>' in <group>`.
+priv fn editor_question(mut e: ConfigEditor, group: str, id: str) -> Question fails { clikit.Fault } {
+    let config = editor_config(mut e)?
+    let .Some(g) = group_index(group) else { fail fault("No question '$id' in $group", "") }
+    for q in config.questions[g] {
+        if q.id == id { return q.clone() }
+    }
+    fail fault("No question '$id' in $group", "")
+}
+
+/// `v` with `key` set to `value`: an existing key keeps its position, a new one goes last, as
+/// `{ ...v, [key]: value }` does.
+priv fn with_member(v: std.json.Value, key: str, value: std.json.Value) -> std.json.Value {
+    let pairs = js_members(v)
+    let o = std.json.object()
+    let found = false
+    for pair in pairs {
+        if pair.0 == key {
+            o.push(key, value)
+            found = true
+        } else {
+            o.push(pair.0, pair.1)
+        }
+    }
+    if !found { o.push(key, value) }
+    o.finish()
+}
+
+/// `v` without `key`.
+priv fn without_member(v: std.json.Value, key: str) -> std.json.Value {
+    let o = std.json.object()
+    for pair in js_members(v) {
+        if pair.0 != key { o.push(pair.0, pair.1) }
+    }
+    o.finish()
+}
+
+/// `inner` as a `Fault`, its message labelled with `source` when the value came from a file,
+/// `fromSource` in ConfigEditor.ts.
+priv fn from_source(source: Option<str>, inner: Invalid) -> clikit.Fault {
+    match source {
+        .Some(label) => fault_of(labelled_invalid(label, inner)),
+        .None => fault_of(inner),
+    }
+}
+
+/// Adds the presets `names`, refusing a customised question of the same id; whether anything
+/// was added, `addPresets` in ConfigEditor.ts.
+priv fn add_presets(mut e: ConfigEditor, names: [str]) -> bool needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let config = editor_config(mut e)?
+    let groups = config.questions.clone()
+    let changed = false
+    for entry in preset_questions(mut e.bundled, names) catch { err => fail fault_of(err) } {
+        let .Some(g) = group_index(entry.group) else { continue }
+        let existing = groups[g].find_index { q => q.id == entry.question.id }
+        if existing is .Some(at) {
+            if !same_question(groups[g][at], entry.question) {
+                fail fault("Preset conflicts with customised question '${entry.question.id}' in ${entry.group}", "Edit or remove that question explicitly before adding this preset")
+            }
+            continue
+        }
+        groups[g].push(entry.question.clone())
+        changed = true
+    }
+    if changed { save_document(mut e, with_member(e.document, "questions", questions_json(groups)))? }
+    changed
+}
+
+/// Adds the question `value` to `group`, `addQuestion` in ConfigEditor.ts.
+priv fn add_question(mut e: ConfigEditor, group: str, value: std.json.Value, source: Option<str>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let question = parse_question(.Some(value.clone())) catch { err => fail from_source(source, err) }
+    let config = editor_config(mut e)?
+    let groups = config.questions.clone()
+    let .Some(g) = group_index(group) else { fail fault("Unknown question group: $group", "") }
+    if groups[g].find_index({ q => q.id == question.id }).is_some() {
+        fail fault("Question '${question.id}' already exists in $group", "Use 'argus config question <group> <id> --file <patch.json>' to change it")
+    }
+    groups[g].push(question)
+    save_document(mut e, with_member(e.document, "questions", questions_json(groups)))?
+}
+
+/// Patches the question `id` of `group` with `patch`; a `null` `minConcernProbability` removes
+/// it, `editQuestion` in ConfigEditor.ts.
+priv fn edit_question(mut e: ConfigEditor, group: str, id: str, patch: std.json.Value, source: Option<str>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let members = record_of(.Some(patch.clone()), "question") catch { err => fail from_source(source, err) }
+    let merged = question_json(editor_question(mut e, group, id)?)
+    for m in members { merged = with_member(merged, m.0, m.1) }
+    if member(members, "minConcernProbability") is .Some(.Null) { merged = without_member(merged, "minConcernProbability") }
+    replace_question(mut e, group, id, merged, source)?
+}
+
+/// Replaces the question `id` of `group` with `value`, `replaceQuestion` in ConfigEditor.ts.
+priv fn replace_question(mut e: ConfigEditor, group: str, id: str, value: std.json.Value, source: Option<str>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let _ = editor_question(mut e, group, id)?
+    let question = parse_question(.Some(value.clone())) catch { err => fail from_source(source, err) }
+    let config = editor_config(mut e)?
+    let groups = config.questions.clone()
+    let .Some(g) = group_index(group) else { return }
+    let replaced: Vec<Question> = []
+    for q in groups[g] { replaced.push(if q.id == id { question.clone() } else { q.clone() }) }
+    std.mem.replace(mut groups[g], replaced)
+    save_document(mut e, with_member(e.document, "questions", questions_json(groups)))?
+}
+
+/// Removes the question `id` of `group`, `removeQuestion` in ConfigEditor.ts.
+priv fn remove_question(mut e: ConfigEditor, group: str, id: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let _ = editor_question(mut e, group, id)?
+    let config = editor_config(mut e)?
+    let groups = config.questions.clone()
+    let .Some(g) = group_index(group) else { return }
+    let kept: Vec<Question> = []
+    for q in groups[g] {
+        if q.id != id { kept.push(q.clone()) }
+    }
+    std.mem.replace(mut groups[g], kept)
+    save_document(mut e, with_member(e.document, "questions", questions_json(groups)))?
+}
+
+/// Sets the setting `key` to `value`, `set` in ConfigEditor.ts.
+priv fn set_setting(mut e: ConfigEditor, key: str, value: std.json.Value) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    save_document(mut e, with_member(e.document, key, value))?
+}
+
+/// Validates `document` and its project root, `validate` in ConfigEditor.ts.
+priv fn validate_change(mut e: ConfigEditor, document: std.json.Value) needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = parse_config_with(mut e.bundled, document) catch { err => fail fault_because("Invalid configuration change", CHANGE_HINT, err.message) }
+    let root = resolve_against(parent_dir(e.path), config.root)
+    let directory = try is_directory(root)
+    match directory {
+        .Ok(true) => (),
+        .Ok(false) => fail fault("Project root must be an existing directory: $root", EDIT_ROOT_HINT),
+        .Err(err) => fail io_fault("Project root must be an existing directory: $root", EDIT_ROOT_HINT, err),
+    }
+}
+
+/// Saves `document` over the file the editor read, `save` in ConfigEditor.ts: validated first,
+/// refused when the file changed since it was read, written as two-space JSON with a newline
+/// to the file a symbolic link names, keeping that file's mode.
+priv fn save_document(mut e: ConfigEditor, document: std.json.Value) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    validate_change(mut e, document)?
+    let save_hint = "Check file and directory permissions"
+    let current = std.sys.Fs.read_text(e.path) catch {
+        std.Malformed { .. } => fail fault("Configuration changed while editing", "Run the command again to load the latest configuration"),
+        err => fail io_fault("Cannot save configuration: ${e.path}", save_hint, err),
+    }
+    if current != e.source { fail fault("Configuration changed while editing", "Run the command again to load the latest configuration") }
+    let target = std.sys.Fs.resolve(e.path) catch { err => fail io_fault("Cannot save configuration: ${e.path}", save_hint, err) }
+    let st = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(target)) catch { err => fail io_fault("Cannot save configuration: ${e.path}", save_hint, err) }
+    let source = pretty_json(document)
+    let mode: u32 = (st.mode & PERMISSION_BITS).to_u32()
+    write_text(target, source, mode) catch { err => fail io_fault("Cannot save configuration: ${e.path}", save_hint, err) }
+    e.document = document.clone()
+    e.source = source
+}

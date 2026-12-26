@@ -1,0 +1,101 @@
+namespace argus
+
+priv const PRETTY_INDENT: str = "  "
+
+/// Hands `s` to `emit` as `JSON.stringify` writes a string: the text between two escapes is one
+/// piece.
+priv fn emit_js_string(s: str, emit: view str -> () fails E) fails E {
+    emit("\"")?
+    let from: u64 = 0
+    for i in 0..s.len() {
+        let escape = json_escape(s.byte(i))
+        if escape.is_empty() { continue }
+        emit(s[from..i])?
+        emit(escape)?
+        from = i + 1
+    }
+    emit(s[from..])?
+    emit("\"")?
+}
+
+/// Hands `v`, already in JavaScript's shape, to `emit` piece by piece as `JSON.stringify(v)`
+/// writes it, so a long document never has to be one string.
+priv fn emit_compact(v: std.json.Value, emit: view str -> () fails E) fails E {
+    match v {
+        .Null => emit("null")?,
+        .Bool(b) => emit(if b { "true" } else { "false" })?,
+        .Number(n) => emit(json_number(n.text))?,
+        .Str(s) => emit_js_string(s, emit)?,
+        .List { items } => {
+            emit("[")?
+            for i in 0..items.len() {
+                if i > 0 { emit(",")? }
+                emit_compact(items[i], emit)?
+            }
+            emit("]")?
+        },
+        .Object { keys, values } => {
+            emit("{")?
+            for i in 0..keys.len() {
+                if i > 0 { emit(",")? }
+                emit_js_string(keys[i], emit)?
+                emit(":")?
+                emit_compact(values[i], emit)?
+            }
+            emit("}")?
+        },
+    }
+}
+
+/// `v`, already in JavaScript's shape, as `JSON.stringify(v)` writes it.
+priv fn compact_json(v: std.json.Value) -> str {
+    let out = ""
+    emit_compact(v) { piece => out.push(piece) }
+    out
+}
+
+priv fn push_indent(mut out: str, depth: u64) {
+    out.push("\n")
+    for _ in 0..depth { out.push(PRETTY_INDENT) }
+}
+
+/// Appends `v`, already in JavaScript's shape, to `out` as `JSON.stringify(v, null, 2)` writes it
+/// at nesting `depth`.
+priv fn push_pretty(mut out: str, v: std.json.Value, depth: u64) {
+    match v {
+        .List { items } => {
+            if items.len() == 0 { return out.push("[]") }
+            out.push("[")
+            for i in 0..items.len() {
+                if i > 0 { out.push(",") }
+                push_indent(mut out, depth + 1)
+                push_pretty(mut out, items[i], depth + 1)
+            }
+            push_indent(mut out, depth)
+            out.push("]")
+        },
+        .Object { keys, values } => {
+            if keys.len() == 0 { return out.push("{}") }
+            out.push("{")
+            for i in 0..keys.len() {
+                if i > 0 { out.push(",") }
+                push_indent(mut out, depth + 1)
+                push_js_string(mut out, keys[i])
+                out.push(": ")
+                push_pretty(mut out, values[i], depth + 1)
+            }
+            push_indent(mut out, depth)
+            out.push("}")
+        },
+        _ => emit_compact(v) { piece => out.push(piece) },
+    }
+}
+
+/// `v`, already in JavaScript's shape, as `JSON.stringify(v, null, 2)` writes it, with a final
+/// newline.
+priv fn pretty_json(v: std.json.Value) -> str {
+    let out = ""
+    push_pretty(mut out, v, 0)
+    out.push("\n")
+    out
+}

@@ -1,0 +1,21 @@
+namespace argus
+
+priv fn texts_json(items: [str]) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in items { out.push(clikit.str_json(item)) }
+    .List { items: move out }
+}
+
+priv fn pairs_json(pairs: [(str, str)]) -> std.json.Value {
+    let o = std.json.object()
+    for pair in pairs { o.push(pair.0, clikit.str_json(pair.1)) }
+    o.finish()
+}
+
+priv fn number_json(x: f64) -> std.json.Value {
+    std.json.Value.Number(std.json.Number { text: js_number(x) })
+}
+
+priv fn count_json(n: u64) -> std.json.Value {
+    std.json.Value.from_u64(n)
+}

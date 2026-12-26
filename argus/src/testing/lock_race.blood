@@ -1,0 +1,26 @@
+namespace argus
+
+priv const RACE_ARGUMENTS: u64 = 4
+priv const RACE_POLL: std.time.Duration = std.time.Duration { ns: 10000000 }
+
+/// Takes part in the lock races of `run_lock_race_tests.blood`: waits for the time `start` (ms),
+/// tries to lock the cache in `directory`, writes to `result` the lock's owner or the refusal, and
+/// holds the lock until the file `done` exists. `args` are these four, in this order.
+pub fn race_lock(args: [str]) -> u8 needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } {
+    if args.len() != RACE_ARGUMENTS { return USAGE_EXIT }
+    let (directory, result, done) = (args[0].clone(), args[1].clone(), args[2].clone())
+    let start: u64 = std.num.parse_u64(args[3]) ?? 0
+    while std.sys.Clock.wall().ns.to_u64() / NANOS_PER_MILLI < start {}
+    let store = EvaluationStore { directory }
+    let taken = try lock_cache(mut store)
+    let said: str = match taken {
+        .Ok(lock) => "locked\n${lock.owner}",
+        .Err(f) => "${f.message}\n${f.hint}",
+    }
+    let written = try write_text(result, said, clikit.PRIVATE_MODE)
+    if written.is_err() { return 1 }
+    let .Ok(lock) = taken else { return 0 }
+    while !(std.sys.Fs.exists(done) ?? true) { std.sys.Clock.sleep(RACE_POLL) }
+    let released = try unlock_cache(lock)
+    if released.is_ok() { 0 } else { 1 }
+}

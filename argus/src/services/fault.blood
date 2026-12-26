@@ -1,0 +1,24 @@
+namespace argus
+
+/// The `_tag` of a failure that has none of its own, cli-core's plain `Exit`.
+priv const EXIT_TAG: str = "Exit"
+
+/// A failure of Argus's own (exit 1) with no cause, an `Exit` in cli-core.
+priv fn fault(message: str, hint: str) -> clikit.Fault {
+    clikit.fault(EXIT_TAG, message, hint)
+}
+
+/// A failure of Argus's own whose cause is `cause`.
+priv fn fault_because(message: str, hint: str, cause: str) -> clikit.Fault {
+    clikit.Fault { tag: EXIT_TAG, message: message.clone(), hint: hint.clone(), causes: [cause.clone()] }
+}
+
+/// A failure of Argus's own caused by the file system error `e`.
+priv fn io_fault(message: str, hint: str, e: std.sys.IoError) -> clikit.Fault {
+    clikit.io_fault(EXIT_TAG, message, hint, e)
+}
+
+/// `inner` as a `Fault`, `Exit` with its message and hint.
+priv fn fault_of(inner: Invalid) -> clikit.Fault {
+    fault(inner.message, inner.hint)
+}

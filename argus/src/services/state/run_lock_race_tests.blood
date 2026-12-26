@@ -1,0 +1,264 @@
+namespace argus
+
+priv const OTHER_DEAD_PID: u64 = 99999998
+priv const RACERS: u64 = 12
+priv const RACE_START_DELAY_MS: u64 = 2500
+priv const RACE_SCRIPT: str = r#"
+results=$1 start=$2 count=$3 cache=$4; shift 4
+i=0
+while [ "$i" -lt "$count" ]; do
+    if [ $# -gt 1 ] && [ $((i % 2)) -eq 1 ]; then
+        "$2" lock-race "$cache" "$results/$i" "$results.done" "$start" 2> /dev/null &
+    else
+        "$1" "$cache" "$results/$i" "$results.done" "$start" 2> /dev/null &
+    fi
+    i=$((i + 1))
+done
+waited=0
+while [ "$(ls "$results" | grep -c '^[0-9]*$')" -lt "$count" ] && [ "$waited" -lt 1500 ]; do
+    sleep 0.02
+    waited=$((waited + 1))
+done
+: > "$results.done"
+wait
+"#
+
+/// What another process does to the lock files at the moment a run asks whether an owner is alive.
+@derive(Copy, Eq)
+priv enum Step {
+    RemoveLock
+    ReplaceLock
+    RemoveGuard
+    ReplaceGuard
+    SecondRun
+}
+
+/// `step` on the lock files of `cache`, taken once, just before the first question about `pid` that
+/// finds the file `sign` there, or finds it missing when `missing`. `live` is the owner that
+/// replaces another and `racer` the program of the second run.
+priv struct Interruption {
+    cache: str
+    pid: u64
+    sign: str
+    missing: bool = false
+    step: Step
+    live: str
+    racer: str
+}
+
+/// `std.sys.Process` on which `it` happens. The file `<cache>.told` says that it did, and what a
+/// second run was told.
+priv layer Meanwhile(move it: Interruption): std.sys.Process needs { std.sys.Process, std.sys.Fs } {
+    fn kill(asked: u64, sig: i32) fails { std.os.Errno } {
+        let told = "${it.cache}.told"
+        let seen: bool = std.sys.Fs.exists(it.sign) ?? false
+        let done: bool = std.sys.Fs.exists(told) ?? true
+        if asked == it.pid && seen != it.missing && !done {
+            take_step(it, told) catch { _ => fail std.os.Errno { code: std.os.EIO } }
+        }
+        std.sys.Process.kill(asked, sig)?
+    }
+    ..
+}
+
+/// `std.sys.Fs` that refuses to remove or rename the file `kept`.
+priv layer Untouched(kept: str): std.sys.Fs needs { std.sys.Fs } {
+    fn remove(path: str) fails { std.sys.IoError } {
+        assert path != kept
+        std.sys.Fs.remove(path)?
+    }
+    fn rename(from: str, to: str) fails { std.sys.IoError } {
+        assert from != kept && to != kept
+        std.sys.Fs.rename(from, to)?
+    }
+    ..
+}
+
+/// The owner text of a run that is alive: this process, under another token.
+priv fn live_owner() -> str needs { std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    owner_text(std.sys.Process.pid().to_u64(), std.sys.Env.hostname()?)
+}
+
+priv fn take_step(it: Interruption, told: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let lock = std.path.join(it.cache, LOCK_FILE)
+    let guard = reclaim_path(lock)
+    match it.step {
+        .RemoveLock => std.sys.Fs.remove(lock)?,
+        .RemoveGuard => std.sys.Fs.remove(guard)?,
+        .ReplaceLock => {
+            std.sys.Fs.remove(lock)?
+            put(lock, it.live)?
+        },
+        .ReplaceGuard => {
+            std.sys.Fs.remove(guard)?
+            put(guard, it.live)?
+        },
+        .SecondRun => {
+            let run = std.sys.command(it.racer)
+            for arg in [it.cache.clone(), told.clone(), it.cache.clone(), "0"] { run.args.push(arg.clone()) }
+            let _ = std.sys.Process.run_status(run)?
+            return
+        },
+    }
+    put(told, "done")?
+}
+
+/// `step` on `cache` when a run asks about `pid` while the file `sign` is there.
+priv fn interruption(cache: str, step: Step, pid: u64, sign: str) -> Interruption needs { std.sys.Env, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    Interruption { cache: cache.clone(), pid, sign: sign.clone(), step, live: live_owner()?, racer: "${package_root()?}/.build/lock-racer" }
+}
+
+/// The names of the lock files in `cache`.
+priv fn lock_files(cache: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    names_in(cache)?.filter { name => name.starts_with(LOCK_FILE) }
+}
+
+/// Lets `RACERS` processes try to lock `cache` at one moment and returns what each was told: the
+/// owner it wrote after `locked`, or the refusal. While recording, every second one is TypeScript.
+priv fn racing_outcomes(cache: str) -> Vec<str> needs { std.sys.Host } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let results = "$cache.results"
+    std.sys.Fs.make_dir_all(results)?
+    let start = std.sys.Clock.wall().ns.to_u64() / NANOS_PER_MILLI + RACE_START_DELAY_MS
+    let args: Vec<str> = ["-c", RACE_SCRIPT, "race", results.clone(), "$start", "$RACERS", cache.clone(), "${package_root()?}/.build/lock-racer"]
+    if std.sys.Env.var("ARGUS_REFERENCE") is .Some(reference) { args.push(reference) }
+    let ran = provide { Child.Live } { run_command(child_command("sh", args, "", .None))? }
+    assert ran.code == 0
+    let out: Vec<str> = []
+    for name in names_in(results)? { out.push(std.sys.Fs.read_text(std.path.join(results, name))?) }
+    out
+}
+
+test "state: of many processes that race for a free, a stale or a doubly stale lock exactly one holds it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-race")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dead = owner_text(DEAD_PID, std.sys.Env.hostname()?)
+        for stale_files in 0u64..3 {
+            let cache = std.path.join(t.path(), "cache$stale_files")
+            let lock = std.path.join(cache, LOCK_FILE)
+            std.sys.Fs.make_dir_all(cache)?
+            if stale_files > 0 { put(lock, dead)? }
+            if stale_files > 1 { put(reclaim_path(lock), dead)? }
+            let holders: u64 = 0
+            let refusals: u64 = 0
+            for told in racing_outcomes(cache)? {
+                if told.starts_with("locked\n") { holders += 1 }
+                if told == "Argus cache is locked: $lock\n$LOCKED_HINT" || told == "Argus cache is locked: $lock\n$RECLAIMING_HINT" { refusals += 1 }
+            }
+            assert holders == 1
+            assert refusals == RACERS - 1
+            assert lock_files(cache)?.is_empty()
+        }
+    }
+}
+
+test "state: a live lock that took the place of a stale one is refused, never moved, and stays the only one" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-race")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cache = std.path.join(t.path(), "cache")
+        let lock = std.path.join(cache, LOCK_FILE)
+        put(lock, owner_text(DEAD_PID, std.sys.Env.hostname()?))?
+        let store = EvaluationStore { directory: cache.clone() }
+        provide { Meanwhile(interruption(cache, .ReplaceLock, DEAD_PID, reclaim_path(lock))?) } {
+            provide { Untouched(lock) } {
+                assert lock_refusal(mut store) == ("Argus cache is locked: $lock", LOCKED_HINT)
+            }
+        }
+        assert std.sys.Fs.read_text("$cache.told")? == "done"
+        assert std.sys.Fs.read_text(lock)? == live_owner()?
+        assert lock_files(cache)? == [LOCK_FILE]
+    }
+}
+
+test "state: a stale lock that a person removes before or while it is replaced is created afresh for one run" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-race")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for guarded in [false, true] {
+            let cache = std.path.join(t.path(), "cache-$guarded")
+            let lock = std.path.join(cache, LOCK_FILE)
+            put(lock, owner_text(DEAD_PID, std.sys.Env.hostname()?))?
+            let store = EvaluationStore { directory: cache.clone() }
+            let held = provide { Meanwhile(Interruption { missing: !guarded, ..interruption(cache, .RemoveLock, DEAD_PID, reclaim_path(lock))? }) } { lock_cache(mut store)? }
+            assert std.sys.Fs.read_text("$cache.told")? == "done"
+            assert std.sys.Fs.read_text(lock)? == held.owner
+            assert lock_refusal(mut store).0 == "Argus cache is locked: $lock"
+            unlock_cache(held)?
+            assert lock_files(cache)?.is_empty()
+        }
+    }
+}
+
+test "state: a reclaim file that disappears while it is in use does not fail the run that took the lock" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-race")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cache = std.path.join(t.path(), "cache")
+        let lock = std.path.join(cache, LOCK_FILE)
+        put(lock, owner_text(DEAD_PID, std.sys.Env.hostname()?))?
+        let store = EvaluationStore { directory: cache.clone() }
+        let held = provide { Meanwhile(interruption(cache, .RemoveGuard, DEAD_PID, reclaim_path(lock))?) } { lock_cache(mut store)? }
+        assert std.sys.Fs.read_text("$cache.told")? == "done"
+        assert std.sys.Fs.read_text(lock)?.trim_end() == held.owner
+        unlock_cache(held)?
+        assert lock_files(cache)?.is_empty()
+    }
+}
+
+test "state: a live reclaim file that took the place of a dead one is never moved and keeps the lock as it is" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-race")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cache = std.path.join(t.path(), "cache")
+        let lock = std.path.join(cache, LOCK_FILE)
+        let guard = reclaim_path(lock)
+        let stale = owner_text(DEAD_PID, std.sys.Env.hostname()?)
+        put(lock, stale)?
+        put(guard, owner_text(OTHER_DEAD_PID, std.sys.Env.hostname()?))?
+        let store = EvaluationStore { directory: cache.clone() }
+        provide { Meanwhile(interruption(cache, .ReplaceGuard, OTHER_DEAD_PID, guard)?) } {
+            provide { Untouched(guard) } {
+                assert lock_refusal(mut store) == ("Argus cache is locked: $lock", RECLAIMING_HINT)
+            }
+        }
+        assert std.sys.Fs.read_text("$cache.told")? == "done"
+        assert std.sys.Fs.read_text(guard)? == live_owner()?
+        assert std.sys.Fs.read_text(lock)? == stale
+        assert lock_files(cache)? == [LOCK_FILE, "$LOCK_FILE$RECLAIM_SUFFIX"]
+    }
+}
+
+test "state: a second run is refused while the first one replaces the stale lock or its dead reclaim file" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-race")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for dead_guard in [false, true] {
+            let cache = std.path.join(t.path(), "cache-$dead_guard")
+            let lock = std.path.join(cache, LOCK_FILE)
+            let guard = reclaim_path(lock)
+            put(lock, owner_text(DEAD_PID, std.sys.Env.hostname()?))?
+            if dead_guard { put(guard, owner_text(OTHER_DEAD_PID, std.sys.Env.hostname()?))? }
+            let (pid, sign) = if dead_guard { (OTHER_DEAD_PID, reclaim_path(guard)) } else { (DEAD_PID, guard.clone()) }
+            let store = EvaluationStore { directory: cache.clone() }
+            let held = provide { Meanwhile(interruption(cache, .SecondRun, pid, sign)?) } { lock_cache(mut store)? }
+            assert std.sys.Fs.read_text("$cache.told")? == "Argus cache is locked: $lock\n$RECLAIMING_HINT"
+            assert std.sys.Fs.read_text(lock)?.trim_end() == held.owner
+            unlock_cache(held)?
+            assert lock_files(cache)?.is_empty()
+        }
+    }
+}
+
+test "state: a lock whose owner cannot be written is not left behind" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-race")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let store = EvaluationStore { directory: t.path() }
+        let lock = std.path.join(t.path(), LOCK_FILE)
+        provide { FullDisk } {
+            assert lock_refusal(mut store) == ("Cannot create Argus cache lock: $lock", LOCK_IO_HINT)
+        }
+        assert names_in(t.path())?.is_empty()
+    }
+}

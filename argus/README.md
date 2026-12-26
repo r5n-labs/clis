@@ -13,7 +13,7 @@ Both versions read and write the same `.argus/` files, and each refuses to run w
 Argus needs the Blood toolchain pinned in the repository's `workspace.blood`.
 
 ```sh
-sh argus/scripts/check.sh          # type check and lint
+~/.blood/bin/blood pkg fetch       # once per checkout
 sh argus/scripts/test.sh           # build .build/argus and run every test
 sh argus/scripts/test.sh -k state: # one area: config: or state:
 ```

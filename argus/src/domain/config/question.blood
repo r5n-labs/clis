@@ -1,0 +1,61 @@
+namespace argus
+
+/// One review question, `Question` in domain/question.ts. `context` is one of `CONTEXT_MODES`
+/// and each review queue one of `REVIEW_QUEUES`; criteria and queues keep JavaScript's member
+/// order.
+priv struct Question {
+    id: str
+    instructions: str
+    criteria: Vec<(str, str)>
+    context: str = "class"
+    context_files: Vec<str> = []
+    include: Vec<str> = []
+    has_comments: bool = false
+    flag: Vec<str> = []
+    min_confidence: f64 = 0.0
+    min_concern_probability: Option<f64> = .None
+    review_queues: Option<Vec<(str, str)>> = .None
+}
+
+/// `q` as `JSON.stringify` writes the TypeScript question object, in its key order.
+priv fn question_json(q: Question) -> std.json.Value {
+    let o = std.json.object()
+    o.push("id", clikit.str_json(q.id))
+    o.push("type", clikit.str_json("choice"))
+    o.push("instructions", clikit.str_json(q.instructions))
+    o.push("criteria", pairs_json(q.criteria))
+    o.push("context", clikit.str_json(q.context))
+    o.push("contextFiles", texts_json(q.context_files))
+    o.push("include", texts_json(q.include))
+    o.push("hasComments", .Bool { value: q.has_comments })
+    o.push("flag", texts_json(q.flag))
+    o.push("minConfidence", number_json(q.min_confidence))
+    if q.min_concern_probability is .Some(p) { o.push("minConcernProbability", number_json(p)) }
+    if q.review_queues is .Some(queues) { o.push("reviewQueues", pairs_json(queues)) }
+    o.finish()
+}
+
+/// Whether `a` and `b` hold the same keys and texts in any order, as `isDeepStrictEqual` compares
+/// two objects of strings.
+priv fn same_pairs(a: [(str, str)], b: [(str, str)]) -> bool {
+    if a.len() != b.len() { return false }
+    for pair in a {
+        let found = b.find_index { other => other.0 == pair.0 && other.1 == pair.1 }
+        if found.is_none() { return false }
+    }
+    true
+}
+
+/// Whether two questions are equal as `isDeepStrictEqual` compares the TypeScript objects:
+/// criteria and review queues in any member order, lists item for item.
+priv fn same_question(a: Question, b: Question) -> bool {
+    if a.id != b.id || a.instructions != b.instructions || a.context != b.context || a.has_comments != b.has_comments { return false }
+    if a.min_confidence != b.min_confidence || a.min_concern_probability != b.min_concern_probability { return false }
+    if !same_pairs(a.criteria, b.criteria) || a.context_files != b.context_files { return false }
+    if a.include != b.include || a.flag != b.flag { return false }
+    match (a.review_queues, b.review_queues) {
+        (.Some(x), .Some(y)) => same_pairs(x, y),
+        (.None, .None) => true,
+        _ => false,
+    }
+}

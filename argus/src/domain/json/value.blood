@@ -1,0 +1,78 @@
+namespace argus
+
+priv const MAX_INDEX_DIGITS: u64 = 10
+priv const MAX_ARRAY_INDEX: u64 = 4294967295
+
+/// The value of `key` when JavaScript treats it as an array index (`0` to `2^32 - 2` written
+/// without leading zeros), which an object lists before its other keys in numeric order.
+priv fn array_index(key: str) -> Option<u64> {
+    if key.is_empty() || key.len() > MAX_INDEX_DIGITS || (key.len() > 1 && key.byte(0) == '0') { return .None }
+    for i in 0..key.len() {
+        let b = key.byte(i)
+        if b < '0' || b > '9' { return .None }
+    }
+    let n: u64 = std.num.parse_u64(key) ?? std.u64.MAX
+    if n >= MAX_ARRAY_INDEX { .None } else { .Some(n) }
+}
+
+/// The members of the object `v` as a JavaScript object holds them after `JSON.parse`: a
+/// repeated key keeps its first position and its last value, and array-index keys come first in
+/// numeric order; empty when `v` is not an object.
+priv fn js_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    let .Object { keys, values } = v else { return out }
+    let seen: Map<str, u64> = Map.new()
+    for i in 0..keys.len() {
+        if seen.lookup(keys[i]) is .Some(at) {
+            std.mem.replace(mut out[at], (keys[i].clone(), values[i].clone()))
+        } else {
+            seen.insert(keys[i].clone(), out.len())
+            out.push((keys[i].clone(), values[i].clone()))
+        }
+    }
+    let indexed: Vec<(u64, u64)> = []
+    for i in 0..out.len() {
+        if array_index(out[i].0) is .Some(n) { indexed.push((n, i)) }
+    }
+    if indexed.is_empty() { return out }
+    indexed.sort_by { a, b => a.0.cmp(b.0) }
+    let ordered: Vec<(str, std.json.Value)> = []
+    for entry in indexed { ordered.push(out[entry.1].clone()) }
+    for m in out {
+        if array_index(m.0).is_none() { ordered.push(m.clone()) }
+    }
+    ordered
+}
+
+/// The object holding `pairs` in their order.
+priv fn object_of(pairs: [(str, std.json.Value)]) -> std.json.Value {
+    let o = std.json.object()
+    for pair in pairs { o.push(pair.0, pair.1) }
+    o.finish()
+}
+
+/// `v` as JavaScript holds it after `JSON.parse`: objects in JavaScript member order without
+/// repeated keys and numbers spelled as `JSON.stringify` spells them, at every depth.
+priv fn js_value(v: std.json.Value) -> std.json.Value {
+    match v {
+        .Number(n) => std.json.Value.Number(std.json.Number { text: js_number_text(n.text) }),
+        .List { items } => {
+            let out = std.buf.new<std.json.Value>()
+            for i in 0..items.len() { out.push(js_value(items[i])) }
+            .List { items: move out }
+        },
+        .Object { .. } => {
+            let o = std.json.object()
+            for m in js_members(v) { o.push(m.0, js_value(m.1)) }
+            o.finish()
+        },
+        _ => v.clone(),
+    }
+}
+
+/// Parses `text` as `JSON.parse` would and returns the value in JavaScript's shape (see
+/// `js_value`).
+priv fn parse_js(text: str) -> std.json.Value fails { std.json.Bad } {
+    let doc = std.json.Doc.parse(text)?
+    js_value(doc.to_value())
+}

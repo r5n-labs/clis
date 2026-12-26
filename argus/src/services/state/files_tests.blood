@@ -1,0 +1,102 @@
+namespace argus
+
+/// `std.sys.Fs` on which every write to an open file fails as on a full disk.
+priv layer FullDisk: std.sys.Fs needs { std.sys.Fs } {
+    fn write_all(_fd: std.os.Fd, _bytes: [u8]) fails { std.sys.IoError } {
+        fail std.sys.io_of(std.os.ENOSPC, "")
+    }
+    ..
+}
+
+/// The names in `dir`, sorted.
+priv fn names_in(dir: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let names: Vec<str> = []
+    for entry in std.sys.Fs.list(dir)? { names.push(entry.name.clone()) }
+    names.sort()
+    names
+}
+
+test "state: state files are written atomically as pretty or compact JSON with private modes" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let cache = std.path.join(t.path(), "cache")
+        let pretty = std.path.join(cache, "one/two/value.json")
+        let v = parse_js(r#"{"b":[1,{}],"a":"ż"}"#)?
+        write_pretty(pretty, v)?
+        assert std.sys.Fs.read_text(pretty)? == "{\n  \"b\": [\n    1,\n    {}\n  ],\n  \"a\": \"ż\"\n}\n"
+        assert clikit.mode_bits(pretty)? == 0o600
+        assert clikit.mode_bits(std.path.join(cache, "one"))? == 0o700
+        assert clikit.mode_bits(std.path.join(cache, "one/two"))? == 0o700
+        let compact = std.path.join(cache, "compact.json")
+        write_text(compact, "old", 0o644)?
+        assert clikit.mode_bits(compact)? == 0o644
+        assert write_compact(compact, v)?.writes == 1
+        assert std.sys.Fs.read_text(compact)? == "{\"b\":[1,{}],\"a\":\"ż\"}\n"
+        assert clikit.mode_bits(compact)? == 0o600
+        assert names_in(cache)? == ["compact.json", "one"]
+    }
+}
+
+test "state: a long compact document reaches its file in pieces and is the document JSON.stringify writes" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let text_length: u64 = 40000
+        let items = std.buf.new<std.json.Value>()
+        for i in 0..120 {
+            let entry = std.json.object()
+            entry.push("id", count_json(i))
+            entry.push("source", clikit.str_json(repeated("ż\n", text_length / 3)))
+            items.push(entry.finish())
+        }
+        let v: std.json.Value = .List { items: move items }
+        let path = std.path.join(t.path(), "report.json")
+        let written = write_compact(path, v)?
+        let text = std.sys.Fs.read_text(path)?
+        assert text == "${compact_json(v)}\n"
+        assert text.len() > 4 * FILE_FLUSH_LENGTH
+        assert written.writes >= 4
+        assert written.longest <= FILE_FLUSH_LENGTH + text_length
+        for small in ["[]", "{}", "null", "\"\"", "[{}]"] {
+            assert write_compact(path, parse_js(small)?)? == Written { writes: 1, longest: small.len() + 1 }
+            assert std.sys.Fs.read_text(path)? == "$small\n"
+        }
+    }
+}
+
+test "state: a write that fails keeps the old file and leaves nothing beside it" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "value.json")
+        let v = parse_js("[1]")?
+        write_pretty(path, v)?
+        let full = std.sys.io_of(std.os.ENOSPC, "")
+        provide { FullDisk } {
+            let pretty = try write_pretty(path, parse_js("[2]")?)
+            assert pretty is .Err(e) && e.kind.message() == full.kind.message()
+            let compact = try write_compact(path, parse_js("[2]")?)
+            assert compact is .Err(e) && e.kind.message() == full.kind.message()
+        }
+        assert std.sys.Fs.read_text(path)? == pretty_json(v)
+        assert names_in(t.path())? == ["value.json"]
+    }
+}
+
+test "state: a file that is not JSON fails with its path" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "broken.json")
+        put(path, "{")?
+        let r = try read_json(path)
+        assert r is .Err(f) && f.message == "Cannot read valid JSON from $path"
+    }
+}
+
+test "state: the root directory is its own parent" {
+    assert parent_dir("/") == "/"
+    assert parent_dir("/a") == "/"
+    assert parent_dir("/a/b.json") == "/a"
+}

@@ -1,0 +1,147 @@
+=== left behind
+--- evaluations/ 755
+--- evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ 755
+--- evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json/ 755
+--- evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json/in the way 600
+
+--- pending/ 700
+--- pending/<uuid>.json 600
+[
+  {
+    "version": 1,
+    "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "questionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "targetId": "methods:src/a.ts:a",
+    "questionId": "naming",
+    "answer": {
+      "type": "choice",
+      "choice": "a",
+      "confidence": 0.9,
+      "probabilities": {
+        "a": 0.9,
+        "b": 0.1
+      }
+    },
+    "model": "jev-1.13.0",
+    "evaluatedAt": "2026-01-01T00:00:00.000Z",
+    "requestId": "request"
+  },
+  {
+    "version": 1,
+    "inputHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "questionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "targetId": "methods:src/żółć 🦊.ts:\"a\"\n",
+    "questionId": "naming",
+    "answer": {
+      "type": "choice",
+      "choice": "b",
+      "confidence": 1e-7,
+      "probabilities": {
+        "b": 1,
+        "a": 0
+      }
+    },
+    "model": "jev-1.13.0",
+    "evaluatedAt": "2026-01-01T00:00:00.000Z",
+    "requestId": "request"
+  }
+]
+
+=== visible
+{"version":1,"inputHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","questionHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","targetId":"methods:src/a.ts:a","questionId":"naming","answer":{"type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"fullwidth"}
+{"version":1,"inputHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","questionHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","targetId":"methods:src/a.ts:a","questionId":"naming","answer":{"type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"small"}
+{"version":1,"inputHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","questionHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","targetId":"methods:src/a.ts:a","questionId":"naming","answer":{"type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"request"}
+{"version":1,"inputHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","questionHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","targetId":"methods:src/żółć 🦊.ts:\"a\"\n","questionId":"naming","answer":{"type":"choice","choice":"b","confidence":1e-7,"probabilities":{"b":1,"a":0}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"request"}
+null
+=== restored
+null
+--- evaluations/ 700
+--- evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ 700
+--- evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json 600
+{
+  "version": 1,
+  "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "questionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "targetId": "methods:src/a.ts:a",
+  "questionId": "naming",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 0.9,
+    "probabilities": {
+      "a": 0.9,
+      "b": 0.1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "fox"
+}
+
+--- evaluations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json 600
+{
+  "version": 1,
+  "inputHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "questionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "targetId": "methods:src/a.ts:a",
+  "questionId": "naming",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 0.9,
+    "probabilities": {
+      "a": 0.9,
+      "b": 0.1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "request"
+}
+
+--- evaluations/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/ 700
+--- evaluations/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json 600
+{
+  "version": 1,
+  "inputHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "questionHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "targetId": "methods:src/a.ts:a",
+  "questionId": "naming",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 0.9,
+    "probabilities": {
+      "a": 0.9,
+      "b": 0.1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "capital"
+}
+
+--- evaluations/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.json 600
+{
+  "version": 1,
+  "inputHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "questionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "targetId": "methods:src/żółć 🦊.ts:\"a\"\n",
+  "questionId": "naming",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1e-7,
+    "probabilities": {
+      "b": 1,
+      "a": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-01T00:00:00.000Z",
+  "requestId": "request"
+}
+
+--- pending/ 755
+--- pending/notes.txt 600
+[{"version":1,"inputHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","questionHash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","targetId":"methods:src/a.ts:a","questionId":"naming","answer":{"type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}},"model":"jev-1.13.0","evaluatedAt":"2026-01-01T00:00:00.000Z","requestId":"request"}]

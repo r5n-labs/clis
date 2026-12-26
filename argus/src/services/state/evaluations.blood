@@ -1,0 +1,50 @@
+namespace argus
+
+priv const EVALUATIONS_DIRECTORY: str = "evaluations"
+priv const HASH_LENGTH: u64 = 64
+priv const DAMAGED_HINT: str = "Restore or remove the damaged entry before continuing"
+
+/// The evaluation cache under `directory`, `EvaluationStore` in EvaluationStore.ts. `recovered`
+/// holds the journalled evaluations that `recover` made visible, by the path of their entry.
+priv struct EvaluationStore {
+    directory: str
+    recovered: Map<str, std.json.Value> = Map.new()
+}
+
+priv fn is_cache_hash(text: str) -> bool {
+    if text.len() != HASH_LENGTH { return false }
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')) { return false }
+    }
+    true
+}
+
+/// The file of the evaluation for `input` and `question`: `evaluations/<input>/<question>.json`.
+priv fn evaluation_path(store: EvaluationStore, input: str, question: str) -> str fails { clikit.Fault } {
+    if !is_cache_hash(input) || !is_cache_hash(question) { fail fault("Invalid cache fingerprint", "") }
+    std.path.join(std.path.join(std.path.join(store.directory, EVALUATIONS_DIRECTORY), input), "$question.json")
+}
+
+priv fn evaluation_path_of(store: EvaluationStore, e: Evaluation) -> str fails { clikit.Fault } {
+    evaluation_path(store, e.input_hash, e.question_hash)?
+}
+
+/// The cached evaluation of `input` and `question`, checked against `criteria`, or `.None`.
+priv fn find_evaluation(store: EvaluationStore, input: str, question: str, criteria: Vec<(str, str)>) -> Option<Evaluation> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = evaluation_path(store, input, question)?
+    let on_disk: bool = std.sys.Fs.exists(path) ?? false
+    let pending: Option<std.json.Value> = store.recovered.get_cloned(path)
+    if !on_disk && pending.is_none() { return .None }
+    let damaged = fault("Invalid evaluation cache: $path", DAMAGED_HINT)
+    let raw: std.json.Value = if on_disk { read_json(path) catch { _ => fail damaged } } else { pending ?? .Null }
+    let e = parse_evaluation(raw, .Some(criteria.clone())) catch { _ => fail damaged }
+    if e.input_hash != input || e.question_hash != question { fail damaged }
+    .Some(e)
+}
+
+/// Writes `e` to its entry.
+priv fn save_evaluation(store: EvaluationStore, e: Evaluation) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let path = evaluation_path_of(store, e)?
+    write_pretty(path, evaluation_json(e)) catch { err => fail io_fault("Cannot save evaluation: $path", "Check permissions and free space in the cache directory", err) }
+}

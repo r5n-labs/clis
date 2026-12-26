@@ -1,0 +1,195 @@
+namespace argus
+
+/// `text` with the UUID in a journal's name left out, as `tree` in scripts/reference-kit.ts does.
+priv fn plain_name(text: str) -> str {
+    let stem = text.len() - ".json".len()
+    if text.len() != 41 || text.byte(8) != '-' || text.byte(stem - 13) != '-' { return text.clone() }
+    "<uuid>.json"
+}
+
+/// The files and directories below `dir` with their modes and texts, in the form of `tree` in
+/// scripts/reference-kit.ts.
+priv fn tree_text(dir: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let lines: Vec<str> = []
+    push_tree(dir, "", mut lines)?
+    std.text.join(lines, "\n")
+}
+
+priv fn push_tree(dir: str, above: str, mut lines: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    for name in names_in(dir)? {
+        let path = std.path.join(dir, name)
+        let shown = "$above${plain_name(name)}"
+        let mode = octal(clikit.mode_bits(path)?)
+        if std.sys.Fs.stat(path)?.kind is .Dir {
+            lines.push("--- $shown/ $mode")
+            push_tree(path, "$shown/", mut lines)?
+            continue
+        }
+        lines.push("--- $shown $mode")
+        lines.push(std.sys.Fs.read_text(path)?)
+    }
+}
+
+priv fn octal(mode: u16) -> str {
+    "${mode / 64}${mode / 8 % 8}${mode % 8}"
+}
+
+/// Writes below `dir` the files that `text`, the answer of a `tree` query, shows.
+priv fn plant_tree(dir: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let at = ""
+    let body: Vec<str> = []
+    for line in "$text\n--- end/ 0".split("\n") {
+        if !line.starts_with("--- ") {
+            body.push(line.clone())
+            continue
+        }
+        if !at.is_empty() { put(std.path.join(dir, at), std.text.join(body, "\n"))? }
+        body = []
+        let shown = line.split(" ")[1].clone()
+        at = if shown.ends_with("/") { "" } else { shown }
+    }
+}
+
+priv fn evaluations_text(evaluations: [Evaluation]) -> str {
+    let items = std.buf.new<std.json.Value>()
+    for e in evaluations { items.push(evaluation_json(e)) }
+    compact_json(.List { items: move items })
+}
+
+/// The question of `find_lines`, as `EvaluationStore.find` takes it.
+priv fn find_input(pairs: [(str, str)]) -> str {
+    let items: Vec<str> = []
+    for pair in pairs {
+        items.push("{\"inputHash\":\"${pair.0}\",\"questionHash\":\"${pair.1}\",\"question\":{\"criteria\":{\"a\":\"A\",\"b\":\"B\"}}}")
+    }
+    "[${std.text.join(items, ",")}]"
+}
+
+/// What `store` finds for each of `pairs`, in the form of the `read-state` query.
+priv fn find_lines(store: EvaluationStore, pairs: [(str, str)], dir: str) -> str needs { std.sys.Fs } {
+    let lines: Vec<str> = []
+    for pair in pairs {
+        let found = try find_evaluation(store, pair.0, pair.1, sample_criteria())
+        lines.push(match found {
+            .Ok(.Some(e)) => compact_json(evaluation_json(e)),
+            .Ok(.None) => "null",
+            .Err(f) => failure_line(f, dir),
+        })
+    }
+    std.text.join(lines, "\n")
+}
+
+/// An evaluation whose texts are not ASCII and whose numbers have more than one spelling.
+priv fn awkward_evaluation(input: str, question: str) -> Evaluation {
+    Evaluation {
+        target_id: "methods:src/żółć 🦊.ts:\"a\"\n",
+        answer: Answer { choice: "b", confidence: 0.0000001, probabilities: [("b", 1.0), ("a", 0.0)] },
+        ..sample_evaluation(input, question)
+    }
+}
+
+test "state: TypeScript and Blood write the same state files, and each reads the other's" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-shared")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        for side in ["typescript", "blood"] {
+            for name in ["2025-01-02T00-00-00.000Z.json", "2025-01-01T00-00-00.000Z.json", "2025-01-03T00-00-00.000Z.json", "notes.json", "2025-01-01T00:00:00.000Z.json"] {
+                put(std.path.join(dir, "$side/reports/$name"), "{}")?
+            }
+        }
+        let single = [awkward_evaluation(HASH_A, HASH_B)]
+        let batch = [sample_evaluation(HASH_A, HASH_C), awkward_evaluation(HASH_B, HASH_C)]
+        let report = r#"{"z":1,"2":[],"a":{"text":"żółć 🦊\n","list":[{},1.50,null]}}"#
+        let r = recording("state-files")?
+        let written = answer(mut r, "written", dir, "write-state", ["typescript", evaluations_text(single), evaluations_text(batch), report.clone()])?
+
+        let store = EvaluationStore { directory: std.path.join(dir, "blood/cache") }
+        for e in single { save_evaluation(store, e)? }
+        save_batch(store, batch)?
+        let saved = save_run_report(std.path.join(dir, "blood/reports/2026-01-02T03-04-05.678Z.json"), parse_js(report)?, 2)?
+        let told = "{\"path\":${js_string(saved.path)},\"pruned\":${query_texts(saved.pruned)},\"failures\":${query_texts(saved.failures)}}"
+        assert_same("written", written, "$told\n${tree_text(std.path.join(dir, "blood"))?}".replace("$dir/blood", "<dir>/typescript"))
+
+        let asked: [(str, str); 5] = [(HASH_A, HASH_B), (HASH_A, HASH_C), (HASH_B, HASH_C), (HASH_C, HASH_C), ("ABC", HASH_A)]
+        let found = answer(mut r, "found", dir, "read-state", ["blood/cache", find_input(asked)])?
+        plant_tree(std.path.join(dir, "planted"), written)?
+        assert_same("found", found, find_lines(EvaluationStore { directory: std.path.join(dir, "planted/cache") }, asked, dir))
+        close_recording(r)?
+    }
+}
+
+test "state: a journal that either side leaves behind is read and restored by the other" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-shared")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let batch = [sample_evaluation(HASH_A, HASH_C), awkward_evaluation(HASH_B, HASH_C)]
+        let blocked = "cache/evaluations/$HASH_A/$HASH_C.json"
+        for side in ["typescript", "blood"] { put(std.path.join(dir, "$side/$blocked/in the way"), "")? }
+        let r = recording("state-journals")?
+        let left = answer(mut r, "left behind", dir, "interrupted-batch", ["typescript/cache", evaluations_text(batch)])?
+        let store = EvaluationStore { directory: std.path.join(dir, "blood/cache") }
+        assert refused(try save_batch(store, batch)).message == "Cannot save evaluation: ${std.path.join(dir, "blood/$blocked")}"
+        assert_same("left behind", left, tree_text(store.directory)?)
+
+        let plan: [(str, Evaluation); 5] = [
+            ("｡.json", Evaluation { request_id: "fullwidth", ..sample_evaluation(HASH_A, HASH_B) }),
+            ("🦊.json", Evaluation { request_id: "fox", ..sample_evaluation(HASH_A, HASH_B) }),
+            ("a.json", Evaluation { request_id: "small", ..sample_evaluation(HASH_B, HASH_B) }),
+            ("B.json", Evaluation { request_id: "capital", ..sample_evaluation(HASH_B, HASH_B) }),
+            ("notes.txt", sample_evaluation(HASH_C, HASH_C)),
+        ]
+        for side in ["typescript", "blood"] {
+            for entry in plan { put(std.path.join(dir, "$side-order/pending/${entry.0}"), evaluations_text([entry.1.clone()]))? }
+            put(std.path.join(dir, "$side-order/pending/z.json"), if left.contains("--- pending/<uuid>.json") { journal_of(left) } else { "" })?
+        }
+        let asked: [(str, str); 5] = [(HASH_A, HASH_B), (HASH_B, HASH_B), (HASH_A, HASH_C), (HASH_B, HASH_C), (HASH_C, HASH_C)]
+        let visible = answer(mut r, "visible", dir, "read-state", ["blood-order", find_input(asked)])?
+        let ordered = EvaluationStore { directory: std.path.join(dir, "blood-order") }
+        recover_journals(mut ordered)?
+        assert_same("visible", visible, find_lines(ordered, asked, dir))
+        let restored = answer(mut r, "restored", dir, "restore-state", ["typescript-order"])?
+        unlock_cache(lock_cache(mut ordered)?)?
+        assert_same("restored", restored, "null\n${tree_text(ordered.directory)?}")
+        close_recording(r)?
+    }
+}
+
+/// The text of the journal in `tree`, the answer of the `interrupted-batch` query.
+priv fn journal_of(tree: str) -> str {
+    let parts = tree.split("--- pending/<uuid>.json 600\n")
+    parts[1].clone()
+}
+
+test "state: damaged entries and journals are refused as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-shared")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = std.sys.Fs.resolve(t.path())?
+        let good = compact_json(evaluation_json(sample_evaluation(HASH_A, HASH_B)))
+        let texts: Vec<str> = [good.clone(), "", "{", "null", "[]", good.replace("\"version\":1", "\"version\":2"), good.replace("\"b\":0.1", "\"c\":0.1"), good.replace(HASH_A, HASH_C), good.replace("\"model\":\"jev-1.13.0\",", ""), good.replace("\"requestId\"", "\"extra\":1,\"requestId\"")]
+        let r = recording("state-damage")?
+        let asked: [(str, str); 1] = [(HASH_A, HASH_B)]
+        for i in 0..texts.len() {
+            let entry = std.path.join(dir, "entry$i")
+            put(std.path.join(entry, "evaluations/$HASH_A/$HASH_B.json"), texts[i])?
+            assert_same("entry $i", answer(mut r, "entry $i", dir, "read-state", ["entry$i", find_input(asked)])?, find_lines(EvaluationStore { directory: entry }, asked, dir))
+        }
+        for i in 0..texts.len() {
+            for side in ["typescript", "blood"] { put(std.path.join(dir, "$side$i/pending/one.json"), "[${texts[i]}]")? }
+            let expected = answer(mut r, "journal $i", dir, "restore-state", ["typescript$i"])?
+            let store = EvaluationStore { directory: std.path.join(dir, "blood$i") }
+            let locked = try lock_cache(mut store)
+            let said = match locked {
+                .Ok(lock) => {
+                    unlock_cache(lock)?
+                    "null"
+                },
+                .Err(f) => failure_line(f, dir),
+            }
+            assert_same("journal $i", expected, "$said\n${tree_text(store.directory)?}".replace("<dir>/blood", "<dir>/typescript"))
+        }
+        close_recording(r)?
+    }
+}
