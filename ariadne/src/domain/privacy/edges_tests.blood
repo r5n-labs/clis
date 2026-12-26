@@ -18,7 +18,7 @@ priv const WORD_FRAMES: [(str, str); 12] = [
 ]
 
 /// Texts on both sides of a limit or a boundary of the scan.
-priv const LIMIT_SAMPLES: [str; 114] = [
+priv const LIMIT_SAMPLES: [str; 117] = [
     "gh·p_aaaaaaaaaaaaaaaaaaaa", "gh·p_aaaaaaaaaaaaaaaaaaa", "xgh·o_aaaaaaaaaaaaaaaaaaaa", "gh·o_aaaaaaaaaaaaaaaaaaaa", "gl·pat-aaaaaaaaaaaaaaaaaaa",
     "AK·IAAAAAAAAAAAAAAAAA", "AK·IAAAAAAAAAAAAAAAA", "AS·IAAAAAAAAAAAAAAAAA", "ey·Ja.b.c", "ey·Ja.b", "ey·Ja.b.",
     "sk·_live_aaaaaaaaaaaaaaaa", "rk·_test_aaaaaaaaaaaaaaaa", "sk·_test_aaaaaaaaaaaaaaa",
@@ -34,7 +34,7 @@ priv const LIMIT_SAMPLES: [str; 114] = [
     "atoken=abcdefgh", "token=abcdefg", "tokens token=🦊🦊🦊🦊", "my.apikey = 'abcdefgh", "xapikey=`abcdefgh,ijk", "xtoken=\"abcdefgh;ijk", "xtoken=\"abcdefg;hijk",
     "secret abcdefghijklmnopqr12", "secret abcdefghijklmnopqr1", "secret abcdefghijklmnopqrst", "secret 12345678901234567890", "secret /abcdefghijklmnopqr1", "secret abcdefghij-klmnopq-12", "secret abcdefghijklmnopqr12-",
     "password=abc123:", "password=abc123?", "password=abc123)]}>.", "password=:", "password=::a1", "password=a1b2)c",
-    "token: \"SessionToken\"", "token: 'getToken()'", "token: getToken()a1", "token: SessionToken1", "token: SessionToken1;", "token: SessionToken;", "token: SessionToken x", "token: SessionToken|A1b2c3d", "token: Array[]", "token: Session[1]", "token: Session<A>b",
+    "token: \"SessionToken\"", "token: 'getToken()'", "token: getToken()a1", "token: SessionToken1", "token: SessionToken1;", "token: SessionToken;", "token: SessionToken x", "token: SessionToken|A1b2c3d", "token: Array[]", "token: Session[1]", "token: Session<A>b", "token: Sha256Hash[]", "token: Sha256Hash|Md5Sum", "token: Sha256Hash x",
     "secret=12345678901", "PassWord=123456", "The token is 12-bytes", "The token is 32-bytes-long", "The token is 1.2.3-abcd", "The token is v1.2.3.4.5", "The token is dev-a-1234", "The token is ready-1-a2b", "The token is ready-12345",
     "+1234567", "+12 345 67", "+12 345 678", "+123456789012345", "+12 345 678 901 2345", "+12 3456 7890 1234 56", "+12 3456 7890 1234 5", "+123 4567 8901 2345 67", "+123 4567 8901 2345 678 9", "+1 23 45 67 89x", "1+12 345 678",
     "a.local", "a.b.local", "a-b.local", "a1.local", "ssh u@a.local", "//a.local", "a.local:3000", "a.local:x", "cluster.local", "a.CLUSTER.local", "xcluster.local", "a.local-x a.local.x a.corp.",
@@ -49,9 +49,9 @@ priv const PLACE_SAMPLES: [str; 34] = [
 ]
 
 /// Lines that stand before the last line of a key, one text for each. `<end>` is that line.
-priv const KEY_EDGES: [str; 27] = [
+priv const KEY_EDGES: [str; 29] = [
     "aaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaa\n<end>", "aaaaaaaaaaaaaaa\naaaaaaaaaaaaaaa\n<end>", "aaaaaaaaaaaaaaaa\nshort\n<end>", "words here\nshort\n<end>", "two words\n<end>",
-    "=Ab12\n<end>", "aaaaaaaaaaaaaaaa==\n==\n<end>", "a b <end>", "x: a <end>", "x: aaaaaaaaaaaaaaaa <end>", "x: aaaaaaaaaaaaaaa <end>", "x:aaaaaaaaaaaaaaaa b <end>", "a b\\n<end>", "ab\\r\\n<end>", "ab\\t<end>",
+    "=Ab12\n<end>", "aaaaaaaaaaaaaaaa==\n==\n<end>", "a b <end>", "a b c <end>", "a b aaaaaaaaaaaaaaaa <end>", "x: a <end>", "x: aaaaaaaaaaaaaaaa <end>", "x: aaaaaaaaaaaaaaa <end>", "x:aaaaaaaaaaaaaaaa b <end>", "a b\\n<end>", "ab\\r\\n<end>", "ab\\t<end>",
     "log 1.5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1,5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1:5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1;5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log  1  aaaaaaaaaaaaaaaa\nlog 2 <end>", "log aaaaaaaaaaaaaaaa\nblog <end>",
     "aaaaaaaaaaaaaaaa  \n<end>", "<end> aaaaaaaaaaaaaaaa <end>", "<end> a <end> b", "x <begin> a\nb", "<begin>\na\n<end> b <begin>", "-<begin>\na\n<end>-",
 ]

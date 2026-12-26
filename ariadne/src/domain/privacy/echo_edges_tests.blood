@@ -36,6 +36,7 @@ priv fn echo_limit_cases() -> Vec<EchoCase> {
         echo_case([("local:aaaaaaaaaaaa", "x")], "aaaaaaaaaaaaa aaaaaaaaaaaa gaaaaaaaaaaaag"),
         echo_case([("local:ababababab", "x")], "abababababab xabababababxx ababababab🦊1 ababababab-🦊a"),
         echo_case([("local:0123456789🦊", "x"), ("local:", "y"), ("lo", "z"), ("abcdefabcdef", "z")], "0123456789🦊 1 abcdefabcdef"),
+        echo_case([("local:zz", "x")], "zzzghijklmnopq zz"),
         echo_case(order, "ask db7.lan bbbbbbbbbbbb aaaaaaaaaaaa"),
         exempted_case(order, ["", "ask db7.lan"], .None, "ask db7.lan"),
         exempted_case([("local:bbbbbbbbbbbb", "...")], ["", "..."], .None, "..."),
