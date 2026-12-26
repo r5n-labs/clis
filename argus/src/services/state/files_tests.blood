@@ -100,3 +100,19 @@ test "state: the root directory is its own parent" {
     assert parent_dir("/a") == "/"
     assert parent_dir("/a/b.json") == "/a"
 }
+
+test "state: a new file that cannot be written to the end fails and leaves nothing behind" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "new.json")
+        provide { FullDisk } {
+            let made = try create_private_file(path, "text", fault("Cannot create it", "Look at the disk"))
+            assert made is .Err(f) && f.message == "Cannot create it" && f.hint == "Look at the disk" && f.causes.len() == 1
+        }
+        assert names_in(t.path())?.is_empty()
+        assert create_private_file(path, "text", fault("Cannot create it", ""))?
+        assert !create_private_file(path, "other", fault("Cannot create it", ""))?
+        assert std.sys.Fs.read_text(path)? == "text"
+    }
+}
