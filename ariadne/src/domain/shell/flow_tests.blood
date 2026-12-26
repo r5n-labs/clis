@@ -20,8 +20,8 @@ priv const PROGRAM_WORDS: [str; 100] = [
     "find", "-delete", "-exec", "-name", "-fls", "sed", "-n", "-e", "-ne", "-E", "-f", "-i", "-i.bak", "--in-place=x", "--expression", "--expression=p", "--file=x", "-l", ".bak", "cat", "rg", "ls", "cd", "popd", "tee", "wc",
 ]
 priv const SED_SCRIPT_PIECES: [str; 30] = ["s", "s", "/", "/", "/", "|", ",", "a", "b", "g", "p", "p", "d", "=", "w x", "e", "I", "2", "1", "$$", "\\", "\\/", "\\n", "\n", "ż", "🧵", "\r", "\u{2028}", "q", ";"]
-priv const SED_LINES: [str; 34] = [
-    "s/a/b/", "s/a/b/gpIiMm12", "s/a/b/w", "s/a/b/e", "s/a/b", "s/a", "s//", "s///", "s", "", "p", "1p", "$$p", "/a/p", "1,2p", "1,/b/d", "$$,1=", "/a/,/b/p", ",2p", "1,p", "1,2", "/a\\/b/p", "/a\nb/p", "/a\\\nb/p", "s|a|b|", "s|a\\|b|c|", "s\\a\\b\\", "s\na\nb\n", "s🧵a🧵b🧵", "sżażbż", "s/a\\\u{2028}/b/", "s/a\\", "1pp", "saaa",
+priv const SED_LINES: [str; 51] = [
+    "s/a/b/", "s/a/b/gpIiMm12", "s/a/b/w", "s/a/b/e", "s/a/b", "s/a", "s//", "s///", "s", "", "p", "1p", "$$p", "/a/p", "1,2p", "1,/b/d", "$$,1=", "/a/,/b/p", ",2p", "1,p", "1,2", "/a\\/b/p", "/a\nb/p", "/a\\\nb/p", "s|a|b|", "s|a\\|b|c|", "s\\a\\b\\", "s\na\nb\n", "s🧵a🧵b🧵", "sżażbż", "s/a\\\u{2028}/b/", "s/a\\", "1pp", "saaa", "//p", "//,//d", "/p", "/", "$$", "1", "1,", "1,/", "/a/", "s/a/", "s/a/b\\", "s/a/b\\/", "s/\\\r/b/", "s/\r/b/", "12,34d", "p1", "/a/,p",
 ]
 /// Whole commands that write a file, read one, run one, or send text to the next command.
 priv const FLOW_COMMANDS: [str; 72] = [

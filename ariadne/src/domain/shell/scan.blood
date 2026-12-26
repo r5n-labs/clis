@@ -221,7 +221,7 @@ priv fn shell_double_end(text: str, from: u64, closers: ShellClosers) -> u64 {
         if b == '"' { break }
         if b == '\\' {
             if at + 1 == text.len() { break }
-            at += 1 + char_at(text, at + 1).1
+            at += 2
         } else if b == '$' {
             at = shell_cat_end(text, at, closers, false) ?? at + 1
         } else {

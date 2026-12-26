@@ -22,10 +22,11 @@ priv const HEREDOC_LINES: [str; 40] = [
     "(cat <<EOF)\nx\nEOF\n", "<<EOF\nx\nEOF\n", "<<EOF;<<EOF\nx\nEOF\ny\nEOF\n", "cat <<EOF # c\nx\nEOF\n", "cat <<\"a\\\"b\"\nx\na\\b\n",
 ]
 /// Texts between double quotes that hold `$(cat <<MARK .. MARK)`, which may hold quotes.
-priv const CAT_LINES: [str; 38] = [
+priv const CAT_LINES: [str; 51] = [
     "$$(cat <<EOF\na \"b\" c\nEOF\n)", "$$(cat <<'EOF'\n$$x \"b\" `c`\nEOF\n)", "$$(cat <<\"EOF\"\n$$x\nEOF\n)", "$$(cat <<-EOF\n\t\"\n\tEOF\n)", "$$(cat << 'EOF'\n$$x\nEOF\n )", "$$(cat <<'EOF'\n$$x\nEOF\n\n\u{A0}\u{FEFF}\t)", "$$(cat <<'EOF'\n$$x\nEOF)", "$$(cat <<'EOF'\n$$x\nEOF \n)", "$$(cat <<'EOF'\n$$x\n  EOF\n)", "$$(cat <<'EOF'\nEOF\n)", "$$(cat <<'EOF'\n\nEOF\n)",
     "$$(cat <<EOF\n\"\nEO\n)", "$$(cat <<EOF\n\"\nE\n)\nEOF\n)", "$$(cat <<EOF\n\"\nE\n)x\nEO\n)", "$$(cat <<EOF x\n\"\nEOF\n)", "$$(cat <<'EOF' x\n$$x\nEOF\n)", "$$(cat <<'EOF\n$$x\nEOF\n)", "$$(cat <<'EOF\"\n$$x\nEOF\n)", "$$(cat <<EOF'\n$$x\nEOF\n)", "$$(cat <<'E F'\n$$x\nE F\n)", "$$(cat <<''\n$$x\n\n)", "$$(cat <<'ż'\n$$x\nż\n)", "$$(cat  <<'EOF'\n$$x\nEOF\n)", "$$(cat <<'EOF'\n$$x\nEOFF\nEOF\n)",
     "\\$$(cat <<'EOF'\n$$x\nEOF\n)", "\\$$(cat <<'EOF'\n$$x\nEOF\n)x", "$$$$(cat <<'EOF'\n$$x\nEOF\n)(", "$$\\x(", "$$\\🧵(", "$$\\\\(", "\\\\$$x", "\\`", "\\\\`", "$$(cat <<'A'\n1\nA\n)$$(cat <<'B'\n`2`\nB\n)", "$$(cat <<'A'\n1\nA\n)`", "a\\\nb\\qc\\\"d", "$$(cat <<-'EOF'\n\t$$x\n\tEOF\n)", "$$(cat <<EOF\nEOF\nEOF\n)",
+    "$$(cat <<EOF", "$$(cat <<'EOF", "$$(cat <<'EOF'", "$$(cat <<EOF\n", "$$(cat <<EOF\na\nEOF", "$$(cat <<EOF\na\nEOF\n", "$$(cat <<", "$$(cat <<-", "$$(cat << ", "$$(cat <<'", "$$(cat <", "\\🧵\\ż\\🧵\\", "\\a🧵\\\"ż",
 ]
 priv const SHELL_LINES: [str; 44] = [
     "", " ", "\n", ";", "ls", "ls -la  /tmp\tx", "a && b || c; d & e | f |& g", "a;;b", "(cd x && ls)", "`ls`", "a `b c` d", "$$(a)", "$$((1 + 2))", "((x = (1) + 2))", "((x = ((1))))", "((x\n))", "(( ))", "(()", "echo a#b #c\nd", "echo `#x`", "a;#x\nb", "a&#x", "a(#x", "a<#x", "'a'#b", "\\#a #b",
