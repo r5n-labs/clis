@@ -172,26 +172,31 @@ priv fn git_scenarios() -> Vec<GitScenario> {
     ]
 }
 
+/// Builds `scenarios` under `dir`, asks TypeScript and Blood the same questions in them, and compares the
+/// answers and the git commands that each ran.
+priv fn assert_same_git_answers(mut r: Recording, dir: str, scenarios: [GitScenario]) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
+    }
+    provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+        let expected = answer(mut r, "answers", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
+        assert expected.contains(" git <--no-optional-locks> <--no-replace-objects> ")
+        assert_same_git(dir, "answers", expected, git_answer_lines(dir, scenarios, false)?)
+        if is_live(r) {
+            let more = reference_text(r, dir, "git-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
+            assert_same_git(dir, "answers of git", more, git_answer_lines(dir, scenarios, true)?)
+        }
+    }
+}
+
 test "git: every helper answers as in TypeScript and runs the same commands" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let r = recording("git-answers")?
         let t = std.r#test.TempDir.with_prefix("ariadne-git")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let scenarios = git_scenarios()
-        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
-            put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
-            for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
-        }
-        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
-            let expected = answer(mut r, "answers", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
-            assert expected.contains(" git <--no-optional-locks> <--no-replace-objects> ")
-            assert_same_git(dir, "answers", expected, git_answer_lines(dir, scenarios, false)?)
-            if is_live(r) {
-                let more = reference_text(r, dir, "git-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
-                assert_same_git(dir, "answers of git", more, git_answer_lines(dir, scenarios, true)?)
-            }
-        }
+        assert_same_git_answers(mut r, dir, git_scenarios())?
         assert !std.sys.Fs.exists(std.path.join(dir, "hooks.txt"))?
         assert !names_in(dir)?.any({ name => name.starts_with(INDEX_DIRECTORY_PREFIX) })
         close_recording(r)?

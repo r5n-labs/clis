@@ -1,0 +1,67 @@
+namespace ariadne
+
+/// What Blood gives for a question about the history of a task.
+priv fn history_answer(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Programs } fails { clikit.Fault } {
+    let (a, b) = (text_at(args, 0), text_at(args, 1))
+    match name {
+        "commitsBetween" => count_json(commits_between(root, a, b)?),
+        "commonAncestor" => optional_json(common_ancestor(root, a, b)?),
+        "fileAt" => optional_json(file_at(root, a, b)?),
+        "hasCommit" => .Bool(has_commit(root, a)?),
+        "isAncestor" => .Bool(is_ancestor(root, a, b)?),
+        "isShallow" => .Bool(is_shallow(root)?),
+        "parentOf" => optional_json(parent_of(root, a)?),
+        "statusAt" => status_at(root, a, b)? ?? .Null,
+        _ => fail plain_fault("No question $name"),
+    }
+}
+
+/// The history of the task `parser`, a commit for each content of its record, and questions about it.
+priv fn history_scenarios() -> Vec<GitScenario> {
+    let ask: Vec<str> = []
+    for tag in ["none", "draft", "done", "broken", "list", "text", "number", "null", "absent", "marked", "half", "removed"] { ask.push("[\"statusAt\",\"$tag\",\"parser\"]") }
+    [
+        GitScenario {
+            name: "history",
+            script: r#"git init -q -b main; mkdir -p .ari/tasks; r=.ari/tasks/parser.json
+keep() { git add -A; git commit -qm $1; git tag $1; }
+echo x >x.txt; keep none
+echo '{"status":"draft","id":"parser"}' >$r; keep draft
+echo '{"status":"done"}' >$r; git add -A; git commit -qm done; git tag -a -m annotated done
+echo '{' >$r; keep broken
+echo '[{"status":"done"}]' >$r; keep list
+echo '"done"' >$r; keep text
+echo '{"status":1.0}' >$r; keep number
+echo '{"status":null}' >$r; keep null
+echo '{}' >$r; keep absent
+printf '\357\273\277{"status":"done"}' >$r; keep marked
+printf '{"status":"done","x":"\\ud800"}' >$r; keep half
+git rm -q $r; keep removed
+git checkout -q -b side draft; echo y >y.txt; keep side
+git checkout -q --orphan alone; keep alone; git checkout -q main"#,
+            questions: "[${std.text.join(ask, ",")},[\"statusAt\",\"nope\",\"parser\"],[\"statusAt\",\"done\",\"missing\"],[\"statusAt\",\"done\",\"No Id\"],[\"fileAt\",\"draft\",\"x.txt\"],[\"fileAt\",\"draft\",\"y.txt\"],[\"fileAt\",\"nope\",\"x.txt\"],[\"fileAt\",\"draft\",\".ari\"],[\"hasCommit\",\"HEAD\"],[\"hasCommit\",\"done\"],[\"hasCommit\",\"nope\"],[\"hasCommit\",\"--all\"],[\"hasCommit\",\"HEAD:x.txt\"],[\"hasCommit\",\"0123456789012345678901234567890123456789\"],[\"parentOf\",\"draft\"],[\"parentOf\",\"done\"],[\"parentOf\",\"none\"],[\"parentOf\",\"nope\"],[\"isAncestor\",\"draft\",\"side\"],[\"isAncestor\",\"side\",\"draft\"],[\"isAncestor\",\"side\",\"side\"],[\"isAncestor\",\"alone\",\"side\"],[\"commonAncestor\",\"main\",\"side\"],[\"commonAncestor\",\"alone\",\"side\"],[\"commitsBetween\",\"draft\",\"main\"],[\"commitsBetween\",\"main\",\"side\"],[\"commitsBetween\",\"main\",\"main\"],[\"isShallow\"]]",
+            live: "[[\"isAncestor\",\"nope\",\"side\"],[\"commonAncestor\",\"nope\",\"side\"],[\"commitsBetween\",\"nope\",\"side\"]]",
+        },
+        GitScenario {
+            name: "shallow",
+            script: "git clone -q --depth 2 \"file://$$PWD/../history\" .",
+            questions: "[[\"isShallow\"],[\"parentOf\",\"HEAD\"],[\"parentOf\",\"HEAD~1\"],[\"commitsBetween\",\"HEAD~1\",\"HEAD\"]]",
+        },
+        GitScenario {
+            name: "unborn",
+            script: "git init -q",
+            questions: "[[\"hasCommit\",\"HEAD\"],[\"parentOf\",\"HEAD\"],[\"fileAt\",\"HEAD\",\"x\"],[\"statusAt\",\"HEAD\",\"parser\"],[\"isShallow\"]]",
+        },
+        GitScenario { name: "outside", script: ":", questions: "[]", live: "[[\"hasCommit\",\"HEAD\"],[\"isShallow\"],[\"fileAt\",\"HEAD\",\"x\"],[\"commitsBetween\",\"a\",\"b\"]]" },
+    ]
+}
+
+test "history: a task's commits and records are read as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("history-answers")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-history")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_git_answers(mut r, real_path(t.path())?, history_scenarios())?
+        close_recording(r)?
+    }
+}
