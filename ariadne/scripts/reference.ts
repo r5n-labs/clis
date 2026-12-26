@@ -2,6 +2,7 @@ import { cliQueries } from "./reference-cli";
 import { formatQueries } from "./reference-formats";
 import { gitQueries } from "./reference-git";
 import { type Query, query } from "./reference-kit";
+import { lockQueries } from "./reference-locks";
 import { markdownQueries } from "./reference-markdown";
 import { patternQueries } from "./reference-patterns";
 import { processQueries } from "./reference-processes";
@@ -14,6 +15,7 @@ const queries: Record<string, Query> = {
   ...cliQueries,
   ...formatQueries,
   ...gitQueries,
+  ...lockQueries,
   ...markdownQueries,
   ...patternQueries,
   ...processQueries,

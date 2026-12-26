@@ -12,23 +12,25 @@ pub layer Groups.Live: Groups needs { std.sys.ProcSys } {
     }
 }
 
-/// The target of a signal for the group that `leader` leads. 0 would be ari's own group and 1 every
-/// process of the user, so neither is ever a leader.
-priv fn group_target(leader: u32) -> i32 {
-    assert leader > 1 && leader <= std.i32.MAX.to_u32()
-    0 - leader.to_i32()
+/// Whether a group can have the number `leader`. 0 would be ari's own group and 1 every process of the
+/// user, so a file that names one of them is wrong.
+priv fn is_group(leader: i64) -> bool {
+    leader > 1 && leader <= std.i32.MAX.to_i64()
 }
 
 /// Sends `sig` to the group that `leader` leads. One that is gone, or that holds only processes which
 /// have ended or belong to someone else, needs none.
-priv fn signal_group(leader: u32, sig: i32) needs { Groups } fails { clikit.Fault } {
-    let sent = try Groups.signal(group_target(leader), sig)
+priv fn signal_group(leader: i64, sig: i32) needs { Groups } fails { clikit.Fault } {
+    if !is_group(leader) { fail plain_fault("No process group has the number $leader") }
+    let sent = try Groups.signal(0 - leader.to_i32(), sig)
     if sent is .Err(e) && e.code != std.os.ESRCH && e.code != std.os.EPERM { fail plain_fault("Cannot signal the process group $leader: ${std.sys.io_of(e.code, "").kind.message()}") }
 }
 
-/// Whether the group that `leader` leads has a process left.
-priv fn group_alive(leader: u32) -> bool needs { Groups } {
-    let asked = try Groups.signal(group_target(leader), 0)
+/// Whether the group that `leader` leads has a process left. A number that no group can have counts as
+/// one that does, as in TypeScript.
+priv fn group_alive(leader: i64) -> bool needs { Groups } {
+    if !is_group(leader) { return true }
+    let asked = try Groups.signal(0 - leader.to_i32(), 0)
     !(asked is .Err(e) && e.code == std.os.ESRCH)
 }
 

@@ -1,0 +1,23 @@
+namespace ariadne
+
+test "wait: a program that a signal ends cleans up and exits with 128 and its number" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-exit")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let signals: [i32; 3] = [std.os.SIGHUP, std.os.SIGINT, std.os.SIGTERM]
+        for sig in signals {
+            let control = std.path.join(t.path(), "signal-$sig")
+            let work = std.path.join(control, "work")
+            std.sys.Fs.make_dir_all(work)?
+            start_background(control, "helper", ["${package_root()?}/.build/helper", "clean", work.clone()], [])?
+            assert appears(std.path.join(work, "ready"), LOOKS_FOR_FILE)
+            let made = read_file(std.path.join(work, "made"))?
+            assert exists_at(made) && exists_at(std.path.join(work, "helper.lock"))
+            signal_background(control, "helper", sig)?
+            assert background_exit(control, "helper")? == 128 + sig.to_i64()
+            assert read_file(std.path.join(control, "helper.err"))? == ""
+            assert ends_soon(std.path.join(work, "pid")) && !exists_at(made)
+            assert read_file(std.path.join(work, "cleaned"))? == "cleaned\nmade\npid\nready\n"
+        }
+    }
+}

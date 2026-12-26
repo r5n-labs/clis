@@ -1,0 +1,41 @@
+namespace ariadne
+
+/// Runs the program in `$@` in the background: its number goes to `$0.pid` at once, its exit code to
+/// `$0.exit` when it ends, and what it says about a failure to `$0.err`.
+priv const BACKGROUND: str = "( \"$$@\" & echo $$! >\"$$0.new\"; mv \"$$0.new\" \"$$0.pid\"; wait $$!; echo $$? >\"$$0.code\"; mv \"$$0.code\" \"$$0.exit\" ) </dev/null >/dev/null 2>\"$$0.err\" &"
+priv const LOOKS_FOR_FILE: u64 = 3000
+
+/// Starts `argv` in the background as `name` of the directory `control`.
+priv fn start_background(control: str, name: str, argv: [str], vars: [(str, Option<str>)]) needs { Programs } fails { clikit.Fault } {
+    let words: Vec<str> = ["sh", "-c", BACKGROUND, std.path.join(control, name)]
+    for w in argv { words.push(w.clone()) }
+    let _ = run_program(Program { argv: words, vars: vars.to_vec() })?
+    let _ = appears(std.path.join(control, "$name.pid"), LOOKS_FOR_FILE)
+}
+
+/// Whether the file `path` appears within `looks` hundredths of a second.
+priv fn appears(path: str, looks: u64) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    for _ in 0..looks {
+        if exists_at(path) { return true }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    exists_at(path)
+}
+
+/// The number of the background process `name`.
+priv fn background_pid(control: str, name: str) -> i64 needs { std.sys.Fs } fails { clikit.Fault } {
+    leading_integer(read_file(std.path.join(control, "$name.pid"))?) ?? 0
+}
+
+/// The exit code of the background process `name`, once it has ended.
+priv fn background_exit(control: str, name: str) -> i64 needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    if !appears(std.path.join(control, "$name.exit"), LOOKS_FOR_FILE) { fail plain_fault("$name does not end: ${read_file(std.path.join(control, "$name.err"))?}") }
+    leading_integer(read_file(std.path.join(control, "$name.exit"))?) ?? -1
+}
+
+/// Sends `sig` to the background process `name`, which still runs.
+priv fn signal_background(control: str, name: str, sig: i32) needs { std.sys.Fs, Groups } fails { clikit.Fault } {
+    let pid = background_pid(control, name)?
+    if pid <= 1 || exists_at(std.path.join(control, "$name.exit")) { fail plain_fault("$name does not run") }
+    Groups.signal(pid.to_i32(), sig) ?? ()
+}

@@ -27,6 +27,8 @@ pub struct Program {
     /// What differs from ari's environment: a new value, or none for a variable that it must not get. The
     /// last word about a name counts.
     vars: Vec<(str, Option<str>)> = []
+    /// Gives it no variable of ari's environment, only those of `vars`.
+    bare: bool = false
     /// Its standard input; `/dev/null` when there is none.
     input: Option<str> = .None
     /// The longest it may take, without a limit at 0.
@@ -60,11 +62,11 @@ priv fn decoded(bytes: [u8]) -> str {
     std.text.from_utf8_lossy(if marked { bytes[3..] } else { bytes })
 }
 
-/// Ari's environment with `changes` made to it, as `KEY=VALUE` words. Bytes that are not UTF-8 become
+/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words. Bytes that are not UTF-8 become
 /// U+FFFD, as when Bun hands its environment on.
-priv fn child_vars(changes: [(str, Option<str>)]) -> Vec<str> needs { std.sys.Env } {
+priv fn child_vars(changes: [(str, Option<str>)], bare: bool) -> Vec<str> needs { std.sys.Env } {
     let out: Vec<str> = []
-    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) {
+    for e in std.sys.EnvMap.entries_bytes(if bare { std.sys.EnvMap.empty() } else { std.sys.Env.snapshot() }) {
         let name = std.text.from_utf8_lossy(e.key.view_of())
         if !changes.any({ c => c.0 == name }) { out.push("$name=${std.text.from_utf8_lossy(e.value.view_of())}") }
     }
@@ -106,7 +108,7 @@ priv fn start_child(p: Program) -> std.sys.IoChild needs { std.sys.Fs, std.sys.E
     let cmd = std.sys.command(program)
     for a in p.argv[1..] { cmd.args.push(a.clone()) }
     cmd.cwd = p.cwd.clone()
-    cmd.env = .Some(child_vars(p.vars))
+    cmd.env = .Some(child_vars(p.vars, p.bare))
     let options = std.sys.SpawnOptions { stdin: if p.input.is_some() { .Pipe } else { .Null }, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: true, detached: p.apart }
     std.sys.spawn_io(cmd, options) catch { e => fail clikit.io_fault(ERROR_TAG, what, "", e) }
 }
@@ -125,7 +127,7 @@ priv fn stop_child(move child: std.sys.IoChild, pid: u32, apart: bool, grace_ns:
 /// Sends `sig` to a child that has not been waited for, or with `apart` to its session, which may
 /// outlive it.
 priv fn send_to_child(pid: u32, apart: bool, sig: i32) needs { Groups } {
-    if apart { signal_group(pid, sig) ?? () } else { Groups.signal(pid.to_i32(), sig) ?? () }
+    if apart { signal_group(pid.to_i64(), sig) ?? () } else { Groups.signal(pid.to_i32(), sig) ?? () }
 }
 
 /// Runs `p` and waits for its end and the end of its outputs. When something interrupts ari, the program
@@ -228,4 +230,13 @@ priv fn feed_child(mut child: std.sys.IoChild, text: str, mut ran: Ran) needs { 
 
 priv fn child_fault(e: std.sys.IoError) -> clikit.Fault {
     plain_fault("Cannot wait for a program: ${system_words(e.kind)}")
+}
+
+/// What `p` writes to its standard output, or `.None` when it does not start or does not succeed. An
+/// interruption still fails.
+priv fn output_of(p: Program) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    match (try run_program(p)) {
+        .Ok(ran) => if exit_number(ran.exit) == SUCCESS { .Some(std.text.from_utf8_lossy(ran.stdout.view_of())) } else { .None },
+        .Err(f) => if is_interruption(f) { fail f } else { .None },
+    }
 }

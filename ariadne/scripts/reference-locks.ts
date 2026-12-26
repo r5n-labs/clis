@@ -1,0 +1,65 @@
+import fs from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { inputs, loadSource, type Query } from "./reference-kit";
+
+const GUARD_MARK = ".break";
+const DECIMAL_RADIX = 10;
+const POLL_MS = 5;
+
+const locks = () => loadSource("services/record-lock.ts");
+
+function awaitFile(path: string): void {
+  while (!fs.existsSync(path)) Bun.sleepSync(POLL_MS);
+}
+
+function holdsGuard(lock: string): boolean {
+  const names = fs.readdirSync(dirname(lock));
+  return names
+    .filter((name) => name.startsWith(basename(lock)) && name.includes(GUARD_MARK))
+    .some((name) => {
+      const text = fs.readFileSync(join(dirname(lock), name), "utf8");
+      return Number.parseInt(text, DECIMAL_RADIX) === process.pid;
+    });
+}
+
+export const lockQueries: Record<string, Query> = {
+  "lock-hold": async () => {
+    const [lock = "", control = "", name = "", pauses = "", lockPid = "", guardPid = ""] = inputs;
+    const { withLock } = await locks();
+    const pending = new Set(pauses.split(","));
+    const pause = (point: string): void => {
+      if (!pending.delete(point)) return;
+      fs.writeFileSync(join(control, `${name}.${point}`), "");
+      awaitFile(join(control, `${name}.${point}.go`));
+    };
+    const kill = process.kill.bind(process);
+    process.kill = (pid, signal) => {
+      try {
+        return kill(pid, signal);
+      } catch (error) {
+        if (signal === 0 && String(pid) === guardPid) pause("guard");
+        if (signal === 0 && String(pid) === lockPid && holdsGuard(lock)) pause("remove");
+        throw error;
+      }
+    };
+    withLock(lock, "the test record", () => {
+      const inside = fs.readdirSync(control).filter((entry) => entry.endsWith(".in"));
+      const overlap = `${name} entered while ${inside.join(", ")} held`;
+      if (inside.length > 0) fs.writeFileSync(join(control, "overlap"), overlap);
+      fs.writeFileSync(join(control, `${name}.in`), "");
+      awaitFile(join(control, `${name}.release`));
+      fs.unlinkSync(join(control, `${name}.in`));
+    });
+    return "";
+  },
+  "lock-race": async () => {
+    const [lock = "", counter = "", rounds = ""] = inputs;
+    const { withLock } = await locks();
+    for (let round = 0; round < Number(rounds); round += 1) {
+      withLock(lock, "the counter", () => {
+        fs.writeFileSync(counter, String(Number(fs.readFileSync(counter, "utf8")) + 1));
+      });
+    }
+    return "";
+  },
+};
