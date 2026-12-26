@@ -22,7 +22,7 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
   docs/  npm/  scripts/    release notes, npm packages and launcher, build/test/pack scripts
-  fixtures/                files that tests read, such as recorded output (sisyphus only)
+  fixtures/                files that tests read, such as recorded output (sisyphus and argus)
   src/
     main.blood             <cli>.main: provides the live services and calls exec
     cli/                   argument spec, help, routing (exec and dispatch), suggestions
@@ -43,7 +43,7 @@ The folders named above exist from their first file: atlas's `services/` and `pl
 
 ```blood
 Workspace {
-    members: ["clikit", "atlas", "sisyphus"]
+    members: ["clikit", "atlas", "sisyphus", "argus"]
     toolchain: "0.0.23"
 }
 ```
@@ -80,7 +80,7 @@ Package {
 
 - One namespace per package, named for it: every file under `atlas/src/` starts with `namespace atlas` and every file under `clikit/src/` with `namespace clikit`, whatever folder it is in. Folders organise files; they do not change names.
 - Sibling files of one package and namespace call each other's `priv` free functions by short name, across folders. A `priv` method stays in its file.
-- A child namespace (`namespace atlas.cli`) cannot see the parent's `priv` items, nor the parent its children's, so it forces `pub` on everything shared. Use none, in a CLI or in `clikit`.
+- A child namespace (`namespace atlas.cli`) cannot see the parent's `priv` items, nor the parent its children's, so it forces `pub` on everything shared. Use none, in a CLI or in `clikit`. The one exception is a second program that only tests start, such as argus's `testing/lock_racer.blood`: Blood builds a program from a `pub fn main` alone, and a namespace holds one `main`. Give that file a namespace of its own with nothing but the `main` in it.
 - Across packages only `pub` is visible, always qualified: `clikit.Fault`, `clikit.report_outcome(o, json)`. Blood has no imports or aliases.
 - Mark every item `pub` or `priv`; bare items are public today.
 
