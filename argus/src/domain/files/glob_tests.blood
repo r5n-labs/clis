@@ -8,6 +8,7 @@ priv fn glob_samples() -> (Vec<str>, Vec<str>) {
         "[a-c].ts", "[!a-c].ts", "[^a-c].ts", "[]a]", "[a-]", "[\\]]", "[ż]", "[b-a]", "[", "[a", "a[/]b", "[!]a]",
         "{a,b}.ts", "{a,{b,c}}.ts", "*.{ts,tsx}", "{src,test}/**/*.ts", "{src/**,test/**}", "{**/*.ts,b}", "src/{a,**}/x.ts", "{**}/x.ts", "{,a}.ts", "{a,b", "a{}b", "{b,[}]c}", "{a/,b/}**/*.ts",
         "!*.ts", "!!a.ts", "\\*.ts", "\\!a", "a\\", "\\n", "ż?.ts", "ż*", "a**b", "**.ts", "***", "**/**", "a/**/**/b", "./a.ts", "/a", "a//b", "**/x/*",
+        "*[!a]*", "****/**/", "*[!a]", "**[!a]**", "*a/b*", "{,*}**/**/", "{,}*[!a]*", "{/a,*[!a]}*", "**{*.ts,**/}", "*{**/}", "{*[!a]**,x}",
     ]
     let paths: Vec<str> = [
         "a.ts", "b.ts", "d.ts", "src/a.ts", "src/x/y.ts", "test/a/b.ts", "src", "src/", ".git", ".git/config", "x/.git/y", "node_modules", "node_modules/", "x/node_modules/y/z", "dist/a",
@@ -18,10 +19,10 @@ priv fn glob_samples() -> (Vec<str>, Vec<str>) {
 }
 
 /// Pairs of a pattern and a path thrown together from what people write.
-priv fn glob_pairs() -> Vec<(str, str)> {
-    let pieces: Vec<str> = ["a", "b", "/", "*", "**", "**/", "/**/", "/**", "?", "ż", ".", "a.ts", "*.ts", "[ab]", "[!a]", "[a-c]", "{a,b}", "{a,b/**}", "{a/b,ż}", ",", "\\*"]
+priv fn glob_pairs(seed: u64) -> Vec<(str, str)> {
+    let pieces: Vec<str> = ["a", "b", "/", "*", "**", "**/", "/**/", "/**", "?", "ż", ".", "a.ts", "*.ts", "[ab]", "[!a]", "[a-c]", "{a,b}", "{a,b/**}", "{a/b,ż}", ",", "\\*", "{,*}", "{**/,a}", "{/**,[!a]}"]
     let parts: Vec<str> = ["a", "b", "/", "ż", ".", "ab", "a.ts", "🦊", "/a", "/b", "*", ","]
-    let d = Dice { state: 2463534242 }
+    let d = Dice { state: seed }
     let out: Vec<(str, str)> = []
     for _ in 0..GLOB_PAIRS { out.push((thrown(mut d, pieces, 6), thrown(mut d, parts, 6))) }
     out
@@ -43,7 +44,7 @@ test "project: a glob matches the paths that Bun.Glob matches" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("project-globs")?
         let (patterns, paths) = glob_samples()
-        let pairs = glob_pairs()
+        let pairs = glob_pairs(2463534242)
         let asked = input_file(t.path(), object_of([("patterns", texts_json(patterns)), ("paths", texts_json(paths)), ("pairs", pairs_text(pairs))]))?
         let lines: Vec<str> = []
         for pattern in patterns {

@@ -168,7 +168,7 @@ A script is followed without running it: what a method calls, what its class inh
 
 A review reads the project once, and everything later works on what was read. The order of the calls is the order of `ProjectScanner.scan` and `collectChanges`:
 
-1. `selection_of(config)` parses the globs of the configuration once; pass the `Selection` on.
+1. `selection_of(config)` parses the globs of the configuration once; pass the `Selection` on. Every pattern goes through `glob_matches`, also those of a question and of `--only`. Nothing describes what `Bun.Glob` does at the edges, so after a change compare with it: `ARGUS_GLOB_ROUNDS=100 sh argus/scripts/record.sh "$PWD" -k "project: while recording" --show-output` takes under a minute and says how many pairs differ.
 2. With `--base`, `capture_git_snapshot(root, base)` comes before any file is read.
 3. `read_sources(root, selection, snapshot, needs_file)` gives the files in the order of the walk. `needs_file` is where a framework asks for a file that the configuration does not include, which is `project.godot`: `AnalysisServices.needsFile`. Such a file is configuration and no source: only what `any_glob_matches(selection.wanted, path)` is parsed, and only what `is_reviewed` gives targets.
 4. `read_baseline_sources(root, selection, snapshot, needs_file)` gives the same files of the base commit. One that does not parse is supplied as plain text, with a note that starts with `baseline_label(commit)`.
