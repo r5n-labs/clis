@@ -115,7 +115,7 @@ priv fn godot_nodes(source: str, sections: [ResourceSection]) -> Vec<(str, Godot
         if sections[i].kind != "node" && sections[i].kind != "resource" { continue }
         let name = section_attribute(sections[i], "name")
         if name is .Some(text) { if is_unique_godot_node(source, sections[i]) { nodes.push_entry("$GODOT_UNIQUE$text", i) } }
-        let path = godot_node_path(sections[i], name ?? "undefined")
+        let .Some(path) = godot_node_path(section_attribute(sections[i], "parent"), name) else { continue }
         if !path.starts_with(GODOT_UNIQUE) && path != GODOT_ROOT { nodes.push_entry(path, i) }
     }
     let out: Vec<(str, GodotRoot)> = []
@@ -129,9 +129,9 @@ priv fn is_unique_godot_node(source: str, section: ResourceSection) -> bool {
     if section.properties.get_view("unique_name_in_owner") is .Some(value) { span_text(source, value.text) == "true" } else { false }
 }
 
-/// The path from the root to the node `section`. A node without a parent is called what TypeScript
-/// calls it.
-priv fn godot_node_path(section: ResourceSection, name: str) -> str {
-    let parent: str = section_attribute(section, "parent") ?? "undefined"
-    if parent == GODOT_ROOT { name.clone() } else { "$parent/$name" }
+/// The path from the root to the node `name` below `parent`. One that the scene does not give is
+/// written as TypeScript writes it.
+priv fn godot_node_path(parent: Option<str>, name: Option<str>) -> Option<str> {
+    if parent == .Some(GODOT_ROOT) { return name.clone() }
+    .Some("${parent ?? "undefined"}/${name ?? "undefined"}")
 }

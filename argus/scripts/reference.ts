@@ -1,6 +1,7 @@
 import { configQueries } from "./reference-config";
 import { formatQueries } from "./reference-formats";
 import { scriptQueries } from "./reference-gdscript";
+import { godotQueries } from "./reference-godot";
 import { type Query, query } from "./reference-kit";
 import { projectQueries } from "./reference-project";
 import { stateQueries } from "./reference-state";
@@ -12,6 +13,7 @@ const queries: Record<string, Query> = {
   ...formatQueries,
   ...projectQueries,
   ...scriptQueries,
+  ...godotQueries,
   ...stateQueries,
   ...syntaxQueries,
   ...typescriptQueries,
