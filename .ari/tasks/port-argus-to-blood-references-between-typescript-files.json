@@ -3,7 +3,130 @@
   "attempts": 0,
   "base": "c050071a0ab6ab863bbed361f54c59f8d3884ba8",
   "contractHash": "15815550c5516edaf0ac62dbdaf361fbd0c188b8c73fc6e2f23ccf7c7a02bd91",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-26T12:33:29.636Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "7 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 399,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh -k ts-references:",
+              "durationMs": 12873,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "references",
+              "ok": true,
+              "outputSha256": "333cafa99c93941ba0a326576358340247cd4ce4a3ba49601a292f481cf2f0d9",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=8 executed=8 passed=8 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "for name in typescript-references typescript-modules; do test -s argus/fixtures/typescript/$name.txt || exit 1; done; ! grep -rn 'packages/argus' argus/src --include=*_tests.blood",
+              "durationMs": 14,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "sh argus/scripts/test.sh",
+              "durationMs": 52690,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "all",
+              "ok": true,
+              "outputSha256": "02be50b8793ed24d1cc460faff40986be6f3af96c49c7b8df6f7b3d8daa1a610",
+              "outputTail": "ok: built argus.main -> .build/argus\nok: built argus.lock_racer.main -> .build/lock-racer\nok listed=0 picked=94 executed=80 passed=94 failed=0 skipped=0 refused=0 cached=14",
+              "timedOut": false
+            },
+            {
+              "command": "for name in typescript_project typescript_selection typescript_usages typescript_declarations; do grep -q $name argus/AGENTS.md || exit 1; done",
+              "durationMs": 69,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 180,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "32525a422a1dbede6be218537500cddb1e0d06716157ec87a2a54eec92a90049",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1233 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 989,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "d257be1b83cc96f91f6e876badebc6bfc69a21eef308b1c119057dc77408bb46",
+              "outputTail": "Checked 1349 files in 883ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "23 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1691 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "a4296951d87b28b936ee33c03b46825abbe44c0a"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +149,22 @@
       "detail": "c050071a0ab6ab863bbed361f54c59f8d3884ba8",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-26T12:33:29.636Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "port-argus-to-blood-references-between-typescript-files",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 197933131642271
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1729,5 +1864,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
