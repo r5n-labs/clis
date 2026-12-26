@@ -3,11 +3,13 @@ import type { PendingDecision } from "../services/approvals/displayed";
 import { commandLines, trustLine } from "../services/approvals/inbox";
 import type { ProposalAuthor } from "../services/approvals/proposal-schema";
 import type { DecisionSigner } from "../services/decisions/recording";
+import { agentsMayStart } from "../services/presence/agents";
 import type { DecisionScreen, ScreenRow, ScreenSection } from "./approve-screen";
 
 export type ShownChoice = { choice: Choice; signer: DecisionSigner | null };
 
 const AUTHORS: Record<ProposalAuthor, string> = { agent: "an agent", run: "an agent of ari run" };
+const TYPED_HERE = "whoever typed it into this command";
 const TRUST_HEADING = "Trust the configured commands";
 const TRUST_QUESTION = "Trust these commands?";
 const LINE_BREAK = "\n";
@@ -58,10 +60,11 @@ function trustSection({ status, worktrees }: TrustChoice): ScreenSection {
 }
 
 function taskSection(here: string, choice: TaskChoice, signer: DecisionSigner | null): ScreenSection {
-  const { author, decision, stage, state } = choice;
+  const { decision, stage, state } = choice;
   const { contract, record } = state.stored.task;
+  const writer = writerOf(choice);
   const further: ScreenRow[] = [
-    ...(author === null ? [] : [{ label: "Written by", text: AUTHORS[author] }]),
+    ...(writer === null ? [] : [{ label: "Written by", text: writer }]),
     ...(state.root === here ? [] : [{ label: "Worktree", text: state.root }]),
     ...(signer === null ? [] : [{ label: "Signature", text: signer.summary }]),
   ];
@@ -70,6 +73,11 @@ function taskSection(here: string, choice: TaskChoice, signer: DecisionSigner | 
     rows: [...decisionRows(decision, record.question), ...further],
     task: { id: decision.id, title: contract.title },
   };
+}
+
+function writerOf({ author, decision }: TaskChoice): string | null {
+  if (author !== null) return AUTHORS[author];
+  return decision.kind !== "stage" && agentsMayStart() ? TYPED_HERE : null;
 }
 
 function headingOf({ kind }: PendingDecision, stage: string | null): string {

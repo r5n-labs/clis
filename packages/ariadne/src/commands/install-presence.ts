@@ -37,12 +37,16 @@ const REASON = "let agents on this machine start ari's approval dialog";
 const HEADING = "Let agents start the approval dialog";
 const AGENTS_MAY =
   "start 'ari approve' and 'ari approve --accept <codes>', never inside 'ari run' and never another form; each decision still needs your touch";
-const NO_KEY_PRESS = "from now on a key press in a terminal confirms no decision on this machine, not even yours";
+const NO_KEY_PRESS =
+  "from now on a key press in a terminal records no approval, answer or accepted contract on this machine, not even yours; it still trusts commands where ari asks for that, as 'ari approve --config --yes' does";
+const LIMIT =
+  "an agent that gets past ari's shell hook has the rights of your account: it can hide what it is and undo this, or run a program of its own";
+const UNDO_KEPT = "the permission stays";
 
 export async function allowAgents(output: Output, flags: Flags): Promise<void> {
   requireAlone(PERMISSION_COMMAND, flags);
   requireOutsideRun(PERMISSION_COMMAND);
-  requirePerson();
+  requirePerson(PERMISSION_COMMAND, KEPT);
   requireOwnHome(true);
   const read = readAgentPermission();
   if (read.status === "invalid") throw unreadable(read.reason);
@@ -62,6 +66,7 @@ export async function allowAgents(output: Output, flags: Flags): Promise<void> {
 export function disallowAgents(output: Output, flags: Flags): void {
   requireAlone(PERMISSION_UNDO, flags);
   requireOutsideRun(PERMISSION_UNDO);
+  requirePerson(PERMISSION_UNDO, UNDO_KEPT);
   requireOwnHome(false);
   output.result(reportOf(null, removeAgentPermission()), renderPermission);
 }
@@ -79,20 +84,16 @@ async function confirmed(choice: ConfirmingChoice): Promise<AgentPermission> {
 }
 
 function requireAlone(command: string, flags: Flags): void {
-  const others = Object.entries(flags).filter(([name, value]) => name !== PRESENCE_OPTION && isGiven(value));
+  const others = Object.entries(flags).filter(([name, value]) => name !== PRESENCE_OPTION && value !== undefined);
   if (others.length > 0) throw new UsageError("--presence takes no other option", `Run '${command}' on its own`);
 }
 
-function isGiven(value: unknown): boolean {
-  return value !== undefined && value !== false;
-}
-
-function requirePerson(): void {
+function requirePerson(command: string, kept: string): void {
   const variable = agentVariable();
   if (variable === null) return;
   throw new Exit(
-    `'${PERMISSION_COMMAND}' decides what agents may do, and ${variable} shows that an agent started it, so ${KEPT}`,
-    `A person runs '${PERMISSION_COMMAND}' in a terminal of their own, outside an agent's session`,
+    `'${command}' decides what agents may do, and ${variable} shows that an agent started it, so ${kept}`,
+    `A person runs '${command}' in a terminal of their own, outside an agent's session`,
     FAILURE_EXIT_CODE,
     { tag: "InstallPresenceForPeople" },
   );
@@ -142,6 +143,7 @@ function setupScreen(choice: ConfirmingChoice): DecisionScreen {
     { label: "Agents may", text: AGENTS_MAY },
     { label: "Confirm", text: methodText(choice) },
     { label: "Instead", text: NO_KEY_PRESS },
+    { label: "Limit", text: LIMIT },
     { label: "Undo", text: PERMISSION_UNDO },
   ];
   return { question: `${HEADING}?`, sections: [{ heading: HEADING, rows, task: null }] };
@@ -169,5 +171,8 @@ function renderPermission({ changed, method, setAt }: PermissionReport): string 
       : color.dim("Agents could not start 'ari approve' before either; nothing changed");
   }
   const done = changed ? "Agents may start 'ari approve' now" : `Agents may start 'ari approve' since ${setAt}`;
-  return recordedText(done, [`Only ${STORED_METHOD_NAMES[method]} confirms a decision`, `To undo: ${PERMISSION_UNDO}`]);
+  return recordedText(done, [
+    `Only ${STORED_METHOD_NAMES[method]} records an approval, an answer or a contract`,
+    `To undo: ${PERMISSION_UNDO}`,
+  ]);
 }

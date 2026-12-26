@@ -12,9 +12,13 @@ const TEXT_LIMIT = 120;
 const SHORTEST_TEXT = 16;
 const QUOTE = '"';
 const INNER_QUOTE = "'";
+const QUOTE_LIKE = /["\u00ab\u00bb\u02ba\u02dd\u02ee\u201c-\u201f\u2033\u2036\u275d\u275e\u301d-\u301f\uff02]/g;
 const ELLIPSIS = "…";
 const SHOWN_LINE_BREAK = "\\n";
 const LINE_BREAKS = /\r?\n/g;
+const FEWER_CODES = "Accept fewer codes at once";
+const TRUST_ELSEWHERE =
+  "A person reads the commands with 'ari approve --config' and trusts them with 'ari approve --config --yes'";
 const SPACES = /[^\S\n]+/g;
 
 export function dialogReason(choices: readonly Choice[], quoted: boolean): string {
@@ -28,13 +32,19 @@ export function confirmationReason(choices: readonly Choice[]): string {
 }
 
 function quotedReason(choices: readonly Choice[]): string {
+  const reason = fittingReason(choices);
+  if (reason === null) throw dialogTooSmall(choices);
+  return reason;
+}
+
+function fittingReason(choices: readonly Choice[]): string | null {
   for (const name of NAME_LIMITS) {
     for (let text = TEXT_LIMIT; text >= SHORTEST_TEXT; text -= 1) {
       const reason = reasonWithin(choices, { name, text });
       if (reason.length <= REASON_MAX_CHARS) return reason;
     }
   }
-  throw dialogTooSmall(choices);
+  return null;
 }
 
 function reasonWithin(choices: readonly Choice[], room: Room): string {
@@ -82,20 +92,17 @@ function ontoWithin(onto: string | undefined, room: Room): string {
 }
 
 function quote(text: string, limit: number): string {
-  const line = text.trim().replace(SPACES, " ").replace(LINE_BREAKS, SHOWN_LINE_BREAK).replaceAll(QUOTE, INNER_QUOTE);
+  const line = text.trim().replace(SPACES, " ").replace(LINE_BREAKS, SHOWN_LINE_BREAK).replace(QUOTE_LIKE, INNER_QUOTE);
   const characters = [...escapeHidden(line)];
   const shown = characters.length <= limit ? characters.join("") : `${characters.slice(0, limit).join("")}${ELLIPSIS}`;
   return `${QUOTE}${shown}${QUOTE}`;
 }
 
 function dialogTooSmall(choices: readonly Choice[]): Exit {
-  const trust = choices.some(({ subject }) => subject === "trust");
-  const hints = [
-    ...(choices.length > 1 ? ["Accept fewer codes at once"] : []),
-    ...(trust
-      ? ["Read the commands with 'ari approve --config' and trust them with 'ari approve --config --yes'"]
-      : []),
-  ];
+  const tooLong = choices.filter((choice) => choice.subject === "trust" && fittingReason([choice]) === null);
+  const left = `Leave the commands to trust out (${tooLong.map(({ code }) => code).join(", ")})`;
+  const hints =
+    tooLong.length === 0 ? [FEWER_CODES] : [...(choices.length > tooLong.length ? [left] : []), TRUST_ELSEWHERE];
   const subject =
     choices.length === 1 ? "every text of this decision" : `every text of these ${choices.length} decisions`;
   return new Exit(

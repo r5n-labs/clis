@@ -122,6 +122,22 @@ describe("the picker of the bare form, with scripted prompts", () => {
     expect(recordIn(side, second).status).toBe("active");
   });
 
+  test("lists a stage whose changed contract cannot be accepted, with the reason, and asks nothing", async () => {
+    const id = await waitingStage(repo);
+    widenScope(repo, id);
+    await propose(repo, id, "--contract", "--reason", REASON);
+    edit(`${proposalFiles(repo)}/${id}.contract.json`, '"historyLength": ', '"historyLength": 9');
+    const before = taskRecord(repo, id);
+
+    const session = await inTerminalSteps(repo, REPORT, [], { env: TOUCH_ID });
+
+    expect(session.exitCode, session.stderr).toBe(0);
+    expect(prompts(session)).toEqual([]);
+    expect(session.stdout).toContain("2 cannot be decided as they are");
+    expect(session.stdout).toContain("refused: its changed contract has to be accepted first");
+    expect(taskRecord(repo, id)).toEqual(before);
+  });
+
   test.each([
     ["the picker", (): Step[] => [pick(CANCEL)]],
     [

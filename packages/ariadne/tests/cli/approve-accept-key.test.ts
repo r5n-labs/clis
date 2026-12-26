@@ -6,6 +6,7 @@ import {
   askedReasons,
   codeOf,
   edit,
+  okIn,
   proposalFiles,
   propose,
   proposedAnswers,
@@ -16,7 +17,7 @@ import {
 } from "../helpers/approve-batch";
 import { refusal, SIGNER_REFUSED, signerThat } from "../helpers/approve-signer";
 import { COMMANDS, failure, REASON, taskRecord, trustFiles } from "../helpers/approve-tasks";
-import type { AriResult } from "../helpers/cli";
+import { type AriResult, ari } from "../helpers/cli";
 import { perTestRepo, seededRepo } from "../helpers/git-repo";
 import { featureContract, featureTask } from "../helpers/run";
 import { allowSigners, NAMESPACE, requireSigning, SIGNER, signaturesOf } from "../helpers/signing";
@@ -140,6 +141,26 @@ describe("a security key under a signing policy", () => {
     expect(signed().map(({ namespace }) => namespace)).toEqual([PRESENCE_NAMESPACE, NAMESPACE]);
     expect(trustFiles(repo)).not.toEqual([]);
     expect(signaturesOf(taskRecord(repo, id))).toHaveLength(1);
+  });
+
+  test("Touch ID or a key press names the touches that the signatures of a repository's own key still need", async () => {
+    const fixture = await signingPolicy();
+    await repo.git("config", "--global", "--unset", "user.signingkey");
+    await repo.git("config", "user.signingkey", fixture.keyPath);
+    const { codes, first, second, side } = await proposedAnswers(repo);
+
+    const both = await acceptOverPipes(repo, codes);
+    await okIn(repo, side, ["task", second, "--block", "Which markup?"]);
+    const alone = await ari(repo, ["approve", second, "--answer", "Plain"], { cwd: side });
+
+    expect(both.exitCode, both.stderr).toBe(0);
+    expect(both.stderr).toContain(
+      "\n\n  Confirm these 2 decisions with Touch ID, then touch your security key 2 times to sign.\n",
+    );
+    expect(alone.exitCode, alone.stderr).toBe(0);
+    expect(alone.stderr).toContain("  Record this answer? Then touch your security key once to sign. [y/N] ");
+    expect(signaturesOf(recordIn(repo.root, first))).toHaveLength(1);
+    expect(signaturesOf(recordIn(side, second))).toHaveLength(2);
   });
 
   test("a key that refuses the second signature leaves the first decision recorded and reported", async () => {

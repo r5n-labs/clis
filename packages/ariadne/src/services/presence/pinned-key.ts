@@ -1,9 +1,11 @@
+import { signingSetup } from "../decisions/git-signing";
 import type { DecisionSigner } from "../decisions/recording";
 import { presenceMissing } from "./types";
 
 const ARMOUR_LINE = "-----";
 const KEY_OFFSET = 10;
 const LENGTH_BYTES = 4;
+const SECURITY_KEY_PREFIX = "sk-";
 
 export function pinnedSigner(signer: DecisionSigner, pinned: string | null, kept?: string): DecisionSigner {
   if (pinned === null) return signer;
@@ -15,6 +17,11 @@ export function pinnedSigner(signer: DecisionSigner, pinned: string | null, kept
     },
     summary: signer.summary,
   };
+}
+
+export async function securityKeySignatures(roots: readonly string[]): Promise<number> {
+  const setups = await Promise.all(roots.map((root) => signingSetup(root)));
+  return setups.filter(({ setup }) => setup?.keyType.startsWith(SECURITY_KEY_PREFIX)).length;
 }
 
 export function signingKeyOf(armoured: string): string {

@@ -20,7 +20,7 @@ import { type DecisionSigner, decisionSigner } from "../services/decisions/recor
 import { agentsMayStart } from "../services/presence/agents";
 import { confirmPresence } from "../services/presence/confirm";
 import { requirePinnedKeys, resolvePresence } from "../services/presence/method";
-import { pinnedSigner } from "../services/presence/pinned-key";
+import { pinnedSigner, securityKeySignatures } from "../services/presence/pinned-key";
 import { oneTouchAtATime } from "../services/presence/turn";
 import { NOTHING_RECORDED, type PresenceChoice } from "../services/presence/types";
 import { readConfig } from "../services/store";
@@ -51,10 +51,7 @@ export async function decideTogether(here: string, picked: readonly Choice[]): P
   const [first] = choices;
   if (first === undefined) return [];
   const presence = await resolvePresence(rootOf(first));
-  await requirePinnedKeys(
-    presence,
-    prepared.filter(({ signer }) => signer !== null).map(({ choice }) => rootOf(choice)),
-  );
+  await requirePinnedKeys(presence, signingRoots(prepared));
   return oneTouchAtATime(presence.method, async () => {
     await confirmAll(here, prepared, presence);
     return recordAll(prepared, presence);
@@ -91,10 +88,15 @@ async function withSigner(choice: Choice): Promise<Prepared> {
   return { choice, signer: await decisionSigner(choice.state.root, choice.decision.id) };
 }
 
+function signingRoots(prepared: readonly Prepared[]): string[] {
+  return prepared.filter(({ signer }) => signer !== null).map(({ choice }) => rootOf(choice));
+}
+
 async function confirmAll(here: string, prepared: readonly Prepared[], presence: PresenceChoice): Promise<void> {
   const choices = prepared.map(({ choice }) => choice);
-  const signatures = prepared.filter(({ signer }) => signer !== null).length;
+  const signing = signingRoots(prepared);
   const { method } = presence;
+  const signatures = method === "key" ? signing.length : await securityKeySignatures(signing);
   const challenge = method !== "key" || signatures < prepared.length;
   const ending: ScreenEnding = { challenge, decisions: prepared.length, method, signatures };
   const screen = screenText(decisionScreen(here, prepared), ending);

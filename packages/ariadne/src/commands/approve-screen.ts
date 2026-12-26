@@ -37,9 +37,9 @@ function sectionLines({ heading, rows, task }: ScreenSection, position: string, 
 function endingText(question: string, ending: ScreenEnding): string {
   switch (ending.method) {
     case "terminal":
-      return `${color.bold(question)} [y/N] `;
+      return `${color.bold(`${question}${touchesAfterKeyPress(ending.signatures)}`)} [y/N] `;
     case "touch-id":
-      return `${color.bold(`Confirm${these(ending.decisions)} with Touch ID.`)}\n`;
+      return `${color.bold(`Confirm${these(ending.decisions)} with Touch ID${touchesAfterTouchId(ending.signatures)}.`)}\n`;
     case "key":
       return `${color.bold(`Touch your security key ${keyTouches(ending)}.`)}\n`;
   }
@@ -52,6 +52,18 @@ function keyTouches({ challenge, decisions, signatures }: ScreenEnding): string 
   }
   const signing = signatures === 1 ? "once to sign one decision" : `once for each of ${signatures} signatures`;
   return `${signatures + 1} times: once to confirm${these(decisions)}, then ${signing}`;
+}
+
+function touchesAfterKeyPress(signatures: number): string {
+  return signatures === 0 ? "" : ` Then touch your security key ${times(signatures)} to sign.`;
+}
+
+function touchesAfterTouchId(signatures: number): string {
+  return signatures === 0 ? "" : `, then touch your security key ${times(signatures)} to sign`;
+}
+
+function times(count: number): string {
+  return count === 1 ? "once" : `${count} times`;
 }
 
 function these(decisions: number): string {

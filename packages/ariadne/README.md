@@ -132,7 +132,7 @@ ari install --presence     # once, in your own terminal; confirm with a touch
 ari uninstall --presence   # take it back
 ```
 
-After that an agent may run exactly `ari approve` and `ari approve --accept <code>`: it shows you the decision, opens the dialog, and you touch the key or the sensor. Nothing else changes hands: every other form stays with people, agents of `ari run` may open nothing, and from then on a key press in a terminal confirms no decision on this machine, because an agent could send it. `ari doctor` shows whether it is on. [The reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#letting-agents-start-the-approval-dialog---presence) has the details.
+After that an agent may run exactly `ari approve` and `ari approve --accept <code>`: it shows you the decision, opens the dialog, and you touch the key or the sensor. Nothing else changes hands: every other form stays with people, agents of `ari run` may open nothing, and from then on a key press in a terminal records no approval, answer or accepted contract on this machine, because an agent could send it. `ari doctor` shows whether it is on. [The reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#letting-agents-start-the-approval-dialog---presence) has the details.
 
 ### Signed decisions
 

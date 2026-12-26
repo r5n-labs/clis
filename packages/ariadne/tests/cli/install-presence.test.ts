@@ -74,7 +74,9 @@ describe("ari install --presence", () => {
     const shown = result.stderr.replace(/\s+/g, " ");
     expect(shown).toContain("Let agents start the approval dialog");
     expect(shown).toContain("only Touch ID");
-    expect(shown).toContain("a key press in a terminal confirms no decision on this machine, not even yours");
+    expect(shown).toContain("a key press in a terminal records no approval, answer or accepted contract");
+    expect(shown).toContain("it still trusts commands where ari asks for that, as 'ari approve --config --yes' does");
+    expect(shown).toContain("it can hide what it is and undo this, or run a program of its own");
     expect(shown).toContain("ari uninstall --presence");
     expect(permission()).toEqual({ method: "touch-id", publicKey: null, setAt: expect.any(String), v: 1 });
     expect(JSON.parse(result.stdout)).toEqual({
@@ -183,7 +185,10 @@ describe("ari install --presence", () => {
     [...SETUP, "--dry-run"],
     [...SETUP, "--signing"],
     [...SETUP, "--scope", "user"],
+    [...SETUP, "--no-signing"],
+    [...SETUP, "--yes=false"],
     [...UNDO, "--yes"],
+    [...UNDO, "--no-yes"],
     [...UNDO, "--scope", "user"],
   ])("stands alone: %s %s %s", async (...argv) => {
     const result = await ari(repo, argv, { env: touchId(repo, "accept") });
@@ -208,6 +213,15 @@ describe("ari uninstall --presence and ari doctor", () => {
     expect(await doctorCheck()).toMatchObject({ detail: expect.stringMatching(/^off/) });
   });
 
+  test("the undo is refused for an agent, and the permission stays", async () => {
+    await setUp();
+    const result = await ariWithoutTerminal(repo, [...UNDO, "--json"], { env: AGENT });
+    expect(result.exitCode).toBe(FAILURE_EXIT);
+    expect(failure(result)._tag).toBe("InstallPresenceForPeople");
+    expect(failure(result).message).toContain("the permission stays");
+    expect(permission()).not.toBeNull();
+  });
+
   test("the undo does not report success beside the file that counts", async () => {
     await setUp();
     const env = { [TEST_ACCOUNT_HOME_VARIABLE]: join(repo.parent, "elsewhere") };
@@ -230,13 +244,13 @@ describe("approvals after the setup", () => {
   test("an agent opens the dialog, which quotes the text, and the touch records it", async () => {
     await setUp();
     const id = await blockedTask(repo);
-    const code = await propose(repo, id, "--answer", 'Plain "text"\nwith a second line');
+    const code = await propose(repo, id, "--answer", 'Plain "text"\nwith \u201ca\uff02 second line');
 
     const result = await acceptOverPipes(repo, [code], { env: AGENT });
 
     expect(result.exitCode, result.stderr).toBe(0);
     expect(askedReasons(repo).at(-1)).toBe(
-      `answer the question of ari task "${id}": "Plain 'text'\\nwith a second line"`,
+      `answer the question of ari task "${id}": "Plain 'text'\\nwith 'a' second line"`,
     );
     expect(taskRecord(repo, id).question).toBeNull();
   });
@@ -295,16 +309,39 @@ describe("approvals after the setup", () => {
 
   test("more commands than the dialog can quote are left to ari approve --config", async () => {
     await setUp();
-    const agents = Array.from({ length: MANY_COMMANDS }, (_, index) => [
-      `helper-${index}`,
-      { command: [`helper-number-${index}-of-many`, "{prompt}"] },
-    ]);
-    repo.write(".ari/config.json", JSON.stringify({ agents: Object.fromEntries(agents) }));
+    manyCommands();
     const code = await codeOf(repo, "config", null, UNTRUSTED);
     const result = await acceptOverPipes(repo, [code], { env: { ...AGENT, ...UNTRUSTED } });
     expect(failure(result)._tag).toBe(TOO_SMALL);
     expect(failure(result).hint).toContain("'ari approve --config --yes'");
     expect(askedReasons(repo)).toHaveLength(1);
+  });
+
+  test("beside other decisions, the hint names the commands to leave out", async () => {
+    await setUp();
+    const id = await blockedTask(repo);
+    const answer = await propose(repo, id, "--answer", "Plain");
+    manyCommands();
+    const trust = await codeOf(repo, "config", null, UNTRUSTED);
+
+    const refused = await acceptOverPipes(repo, [answer, trust], { env: { ...AGENT, ...UNTRUSTED } });
+
+    expect(failure(refused)._tag).toBe(TOO_SMALL);
+    expect(failure(refused).hint).toStartWith(`Leave the commands to trust out (${trust}). A person reads`);
+    expect(taskRecord(repo, id).status).toBe("blocked");
+    const alone = await acceptOverPipes(repo, [answer], { env: { ...AGENT, ...UNTRUSTED } });
+    expect(alone.exitCode, alone.stderr).toBe(0);
+  });
+
+  test("the screen says who wrote a text, also when nobody proposed it", async () => {
+    const { codes, second, side } = await proposedAnswers(repo);
+    await setUp();
+    const proposed = await acceptOverPipes(repo, codes.slice(0, 1), { env: AGENT });
+    const env = touchId(repo, "accept");
+    const typed = await ariWithoutTerminal(repo, ["approve", second, "--answer", "Typed"], { cwd: side, env });
+    expect(typed.exitCode, typed.stderr).toBe(0);
+    expect(proposed.stderr).toMatch(/Written by +an agent\n/);
+    expect(typed.stderr).toMatch(/Written by +whoever typed it into this command\n/);
   });
 
   test("an approval with another HOME than the account's is refused", async () => {
@@ -405,6 +442,14 @@ describe("ari propose", () => {
     expect((await file({ ARI_RUN: "run-1" })).stdout).not.toContain(allowed);
   });
 });
+
+function manyCommands(): void {
+  const agents = Array.from({ length: MANY_COMMANDS }, (_, index) => [
+    `helper-${index}`,
+    { command: [`helper-number-${index}-of-many`, "{prompt}"] },
+  ]);
+  repo.write(".ari/config.json", JSON.stringify({ agents: Object.fromEntries(agents) }));
+}
 
 function worktree(index: number): string {
   return index === 0 ? repo.root : join(repo.parent, `side-${index}`);
