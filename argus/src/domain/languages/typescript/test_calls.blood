@@ -1,0 +1,68 @@
+namespace argus
+
+/// A call of a test runner, `TestCallback` in test-invocations.ts: what it declares, under which
+/// title.
+priv struct TsTestCall {
+    role: TestCallRole
+    title: str
+    call: SyntaxNode
+}
+
+/// The names of `a.b.c` or `a.b(..).c`, `callChain` in test-invocations.ts, empty for a call of
+/// anything else. Only the name after the first may be no modifier of a test, so a longer chain ends
+/// the search at its last link: each link of a chain of calls asks this.
+priv fn ts_call_chain(s: TsText, callee: Option<SyntaxNode>) -> Vec<str> {
+    let names: Vec<str> = []
+    loop (at: Option<SyntaxNode> = callee) {
+        let .Some(n) = at else { return [] }
+        match node_kind(s.tree, n) {
+            "identifier" => {
+                names.push(node_text(s.tree, n).to_owned())
+                break
+            }
+            "call_expression" => { continue(child_in_field(s.tree, n, s.fields.function)) }
+            "member_expression" => {
+                let .Some(property) = child_in_field(s.tree, n, s.fields.property) else { return [] }
+                if !names.is_empty() && !is_test_modifier(names[names.len() - 1]) { return [] }
+                names.push(node_text(s.tree, property).to_owned())
+                continue(child_in_field(s.tree, n, s.fields.object))
+            }
+            _ => { return [] }
+        }
+    }
+    names.reverse()
+    names
+}
+
+/// The callback of the call `n` with what the call declares, when it is one of a test runner,
+/// `testCallback` in test-invocations.ts.
+priv fn ts_test_call(m: TsModule, s: TsText, n: SyntaxNode, scope: u64) -> Option<(SyntaxNode, TsTestCall)> {
+    let chain = ts_call_chain(s, child_in_field(s.tree, n, s.fields.function))
+    if chain.is_empty() { return .None }
+    let bindings = ts_lookup(m, scope, chain[0], false)
+    let module: Option<str> = .None
+    let name = chain[0].clone()
+    let modifiers: u64 = 1
+    if !bindings.is_empty() {
+        if bindings.len() != 1 { return .None }
+        let .Some((from, exported)) = m.bindings[bindings[0]].imported.clone() else { return .None }
+        module = .Some(from)
+        name = exported
+        if name == "*" {
+            if chain.len() == 1 { return .None }
+            name = chain[1].clone()
+            modifiers = 2
+        }
+    }
+    let .Some(role) = test_call_role(s.path, module, name, chain[modifiers..], bindings.is_empty()) else { return .None }
+    let .Some(list) = child_in_field(s.tree, n, s.fields.arguments) else { return .None }
+    let arguments = named_child_nodes(s.tree, list)
+    let callback = arguments.len()
+    for i in 0..arguments.len() {
+        let kind = node_kind(s.tree, ts_unwrapped(s.tree, arguments[i]))
+        if kind == "arrow_function" || kind == "function_expression" { callback = i }
+    }
+    if callback == arguments.len() { return .None }
+    let title: str = if role == .Fixture { name } else { ts_literal(s.tree, .Some(arguments[0])) ?? "$name [dynamic title]" }
+    .Some((ts_unwrapped(s.tree, arguments[callback]), TsTestCall { role, title, call: n }))
+}

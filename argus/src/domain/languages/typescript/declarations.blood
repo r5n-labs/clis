@@ -1,0 +1,222 @@
+namespace argus
+
+/// Whether a declaration of the kind `kind` gives its own name a meaning around it,
+/// `NAMED_DECLARATIONS` in TypeScriptExtractor.ts.
+priv fn ts_names_itself(kind: str) -> bool {
+    match kind {
+        "function_declaration" | "generator_function_declaration" | "class_declaration" | "abstract_class_declaration" | "method_definition" => true,
+        _ => false,
+    }
+}
+
+/// `name` unless it is empty, which JavaScript takes for no name.
+priv fn ts_given(name: Option<str>) -> Option<str> {
+    match name {
+        .Some(text) => if text.is_empty() { .None } else { .Some(text.clone()) },
+        .None => .None,
+    }
+}
+
+/// The name that a variable, a field, a property or a default export gives the value `n`,
+/// `bindingName` in TypeScriptExtractor.ts.
+priv fn ts_binding_name(s: TsText, n: SyntaxNode) -> Option<str> {
+    let .Some(parent) = node_parent(s.tree, ts_wrapper(s.tree, n)) else { return .None }
+    let kind = node_kind(s.tree, parent)
+    if ts_is_variable(kind) || kind == "pair" {
+        if ts_child_in_either(s.tree, parent, s.fields.name, s.fields.key) is .Some(name) {
+            match node_kind(s.tree, name) {
+                "identifier" | "property_identifier" | "private_property_identifier" | "string" => return ts_literal_or_text(s.tree, .Some(name)),
+                _ => {}
+            }
+        }
+    }
+    let is_default = kind == "export_statement" && child_in_field(s.tree, n, s.fields.name).is_none() && ts_has_child(s.tree, parent, "default")
+    if is_default { .Some("default") } else { .None }
+}
+
+/// `visitClass` in TypeScriptExtractor.ts.
+priv fn ts_visit_class(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
+    let kind = node_kind(s.tree, n)
+    let bound = ts_binding_name(s, n)
+    let own = ts_field_text(s, n, s.fields.name)
+    let name: str = bound.clone() ?? own.clone() ?? "default"
+    let unit = ts_add_unit(mut x, s, n, name, .Class, parent)
+    let around = "${x.module.scopes[parent].name}.$name"
+    let scope = ts_open_scope(mut x.module, TsScope { name: around.clone(), names: 0, parent: .Some(parent), owner: .Some(unit), this_owner: .Some(unit) })
+    x.module.units[unit].members = .Some(scope)
+    ts_bind_type_parameters(mut x.module, s, n, scope)
+    if ts_given(bound).is_some() || ts_names_itself(kind) {
+        let place = ts_declaration_scope(x.module, s, n, parent)
+        ts_bind_declaration(mut x.module, place, TsBinding { name, unit: .Some(unit), evaluation_scope: .Some(parent) })
+    }
+    if kind == "class" && own is .Some(inner) { ts_bind(mut x.module, scope, TsBinding { name: inner.clone(), unit: .Some(unit) }) }
+    if ts_named_of_kind(s.tree, n, "class_heritage") is .Some(heritage) {
+        for clause in named_child_nodes(s.tree, heritage) {
+            for entry in named_child_nodes(s.tree, clause) {
+                if node_kind(s.tree, entry) == "type_arguments" { continue }
+                let base = ts_read(mut x.reader, s.tree, s.fields, .Some(entry))
+                x.module.units[unit].bases.push(base)
+            }
+        }
+    }
+    let names = x.module.scopes[scope].names
+    x.module.scopes.push(TsScope { name: around, names, parent: .Some(parent) })
+    let heading = x.module.scopes.len() - 1
+    let children = named_child_nodes(s.tree, n)
+    for i in 0..children.len() {
+        let child = children[children.len() - 1 - i]
+        let place = if node_kind(s.tree, child) == "class_body" { scope } else { heading }
+        x.waiting.push(.Value { node: child, scope: place, declares: false })
+    }
+}
+
+/// `get` or `set` when `n` is an accessor.
+priv fn ts_accessor(t: SyntaxTree, n: SyntaxNode) -> Option<str> {
+    loop (at: Option<SyntaxNode> = node_first_child(t, n)) {
+        let .Some(child) = at else { break .None }
+        let kind = node_kind(t, child)
+        if kind == "get" || kind == "set" { break .Some(kind.to_owned()) }
+        continue(node_next_sibling(t, child))
+    }
+}
+
+/// The name of the function `n`, whose own or bound name is `bound`: the title of a test, or
+/// `get <name>` for an accessor.
+priv fn ts_function_name(t: SyntaxTree, n: SyntaxNode, call: Option<TsTestCall>, bound: Option<str>) -> Option<str> {
+    if call is .Some(made) { return .Some(made.title.clone()) }
+    let .Some(accessor) = ts_accessor(t, n) else { return bound.clone() }
+    .Some("$accessor ${bound.clone() ?? "undefined"}")
+}
+
+/// `visitFunction` in TypeScriptExtractor.ts.
+priv fn ts_visit_function(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
+    let kind = node_kind(s.tree, n)
+    let call = x.callbacks.lookup(n)
+    let own = ts_field_text(s, n, s.fields.name)
+    let given = ts_binding_name(s, n)
+    let bound: Option<str> = if given.is_some() { given.clone() } else { own.clone() }
+    let unit: Option<u64> = .None
+    if ts_given(ts_function_name(s.tree, n, call, bound)) is .Some(name) {
+        let node: SyntaxNode = match call {
+            .Some(made) => made.call,
+            .None => n,
+        }
+        let added = ts_add_unit(mut x, s, node, name, .Function, parent)
+        unit = .Some(added)
+        if call is .Some(made) { x.module.units[added].role = .Some(made.role) }
+        if child_in_field(s.tree, n, s.fields.return_type) is .Some(result) { x.module.units[added].return_type = .Some(ts_read(mut x.reader, s.tree, s.fields, .Some(result))) }
+        if call.is_none() && (ts_given(given).is_some() || ts_names_itself(kind)) {
+            if ts_given(bound) is .Some(name) {
+                let place = ts_declaration_scope(x.module, s, n, parent)
+                ts_bind_declaration(mut x.module, place, TsBinding { name, unit, evaluation_scope: .Some(parent) })
+            }
+        }
+    }
+    let around = x.module.scopes[parent].name.clone()
+    let name: str = match unit {
+        .Some(u) => "$around.${x.module.units[u].name}",
+        .None => around,
+    }
+    let is_method = kind == "method_definition"
+    let this_owner: Option<u64> = if is_method { x.module.scopes[parent].owner } else { .None }
+    let this_boundary = !is_method && kind != "arrow_function"
+    let scope = ts_open_scope(mut x.module, TsScope { name: name.clone(), names: 0, parent: .Some(parent), owner: unit, declaration_boundary: true, this_boundary, this_owner })
+    ts_note_scope(mut x, n, scope)
+    ts_bind_type_parameters(mut x.module, s, n, scope)
+    if unit is .Some(u) {
+        x.module.units[u].return_scope = .Some(scope)
+        let names_itself_inside = kind == "function_expression" || kind == "generator_function"
+        if names_itself_inside && own is .Some(inner) { ts_bind(mut x.module, scope, TsBinding { name: inner.clone(), unit }) }
+    }
+    ts_bind_parameters(mut x, s, n, scope)
+    let body = child_in_field(s.tree, n, s.fields.body)
+    let inside = ts_open_scope(mut x.module, TsScope { name, names: 0, parent: .Some(scope), owner: unit, declaration_boundary: true })
+    if body is .Some(block) { ts_hoist_variables(mut x, s, block, inside) }
+    let children = named_child_nodes(s.tree, n)
+    for i in 0..children.len() {
+        let child = children[children.len() - 1 - i]
+        let place = if body == .Some(child) { inside } else { scope }
+        x.waiting.push(.Value { node: child, scope: place, declares: true })
+    }
+}
+
+/// `bindParameters` in TypeScriptExtractor.ts. A parameter of a constructor with a modifier is a
+/// member of its class too.
+priv fn ts_bind_parameters(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: u64) {
+    let owner = x.module.scopes[scope].owner
+    let constructs: bool = match owner {
+        .Some(unit) => x.module.units[unit].name == "constructor",
+        .None => false,
+    }
+    if child_in_field(s.tree, n, s.fields.parameters) is .Some(parameters) {
+        for parameter in named_child_nodes(s.tree, parameters) {
+            let pattern = ts_child_in_either(s.tree, parameter, s.fields.pattern, s.fields.name) ?? parameter
+            let annotation: Option<u64> = match child_in_field(s.tree, parameter, s.fields.type_) {
+                .Some(type_) => .Some(ts_read(mut x.reader, s.tree, s.fields, .Some(type_))),
+                .None => .None,
+            }
+            let is_member = constructs && (ts_has_child(s.tree, parameter, "accessibility_modifier") || ts_has_child(s.tree, parameter, "readonly"))
+            for name in ts_pattern_names(s.tree, s.fields, .Some(pattern)) {
+                ts_bind(mut x.module, scope, TsBinding { name: name.clone(), annotation })
+                if is_member && x.module.scopes[scope].parent is .Some(class) { ts_bind_declaration(mut x.module, class, TsBinding { name: name.clone(), annotation, unit: owner }) }
+            }
+        }
+    }
+    ts_bind_names(mut x.module, scope, ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, n, s.fields.parameter)))
+}
+
+/// `visitVariable` in TypeScriptExtractor.ts.
+priv fn ts_visit_variable(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: u64) {
+    let pattern = child_in_field(s.tree, n, s.fields.name)
+    let value = child_in_field(s.tree, n, s.fields.value)
+    let initialiser: Option<SyntaxNode> = match value {
+        .Some(v) => .Some(ts_unwrapped(s.tree, v)),
+        .None => .None,
+    }
+    let kind: str = match initialiser {
+        .Some(i) => node_kind(s.tree, i).to_owned(),
+        .None => "",
+    }
+    if value is .Some(v) && (ts_is_function(kind) || ts_is_class(kind)) {
+        x.waiting.push(.Value { node: v, scope, declares: false })
+        return
+    }
+    let names = ts_pattern_names(s.tree, s.fields, pattern)
+    if pattern is .Some(p) {
+        let named = node_kind(s.tree, p)
+        if named == "property_identifier" || named == "private_property_identifier" { names.push(node_text(s.tree, p).to_owned()) }
+    }
+    if !names.is_empty() {
+        let unit = ts_add_unit(mut x, s, n, std.text.join(names, ", "), .Declaration, scope)
+        let annotation: Option<u64> = .None
+        let held: Option<u64> = .None
+        if names.len() == 1 {
+            if value.is_some() { held = .Some(ts_read(mut x.reader, s.tree, s.fields, value)) }
+            let type_ = child_in_field(s.tree, n, s.fields.type_)
+            if type_.is_some() { annotation = .Some(ts_read(mut x.reader, s.tree, s.fields, type_)) }
+        }
+        let place = ts_declaration_scope(x.module, s, n, scope)
+        for name in names { ts_bind_declaration(mut x.module, place, TsBinding { name: name.clone(), unit: .Some(unit), evaluation_scope: .Some(scope), value: held, annotation }) }
+        if initialiser is .Some(object) && kind == "object" { x.objects.insert(object, unit) }
+    }
+    ts_await(mut x, named_child_nodes(s.tree, n), scope, false)
+}
+
+/// `visitObject` in TypeScriptExtractor.ts.
+priv fn ts_visit_object(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
+    let known = x.objects.lookup(n)
+    let unit: u64 = match known {
+        .Some(existing) => existing,
+        .None => {
+            let name = ts_binding_name(s, n)
+            let added = ts_add_unit(mut x, s, n, name.clone() ?? "<object>", .Declaration, parent)
+            if ts_given(name) is .Some(given) { ts_bind_declaration(mut x.module, parent, TsBinding { name: given, unit: .Some(added) }) }
+            added
+        }
+    }
+    let name = "${x.module.scopes[parent].name}.${x.module.units[unit].name}"
+    let scope = ts_open_scope(mut x.module, TsScope { name, names: 0, parent: .Some(parent), owner: .Some(unit) })
+    x.module.units[unit].members = .Some(scope)
+    ts_note_scope(mut x, n, scope)
+    ts_await(mut x, named_child_nodes(s.tree, n), scope, false)
+}

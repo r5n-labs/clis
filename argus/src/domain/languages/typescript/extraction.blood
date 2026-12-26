@@ -1,0 +1,292 @@
+namespace argus
+
+/// What the extraction reads and never changes: the tree of a file, its nodes of the kinds that
+/// matter, found in one search, and what is worked out once from both.
+priv struct TsText {
+    path: str
+    tree: SyntaxTree
+    fields: TsFields
+    groups: NodeGroups
+    arguments: TsArguments
+    variables: Vec<u64>
+}
+
+/// What the extraction of a file has found so far, the fields of `TypeScriptExtractor`. `nodes`
+/// holds the node of each unit; `scopes` holds for each node of the tree the scope around it, one
+/// more than its place, and 0 for a node that was not visited.
+priv struct TsExtraction {
+    module: TsModule
+    reader: TsReader
+    targets: Vec<SourceTarget> = []
+    nodes: Vec<SyntaxNode> = []
+    decorators: Map<u64, Vec<SyntaxNode>>
+    scopes: Vec<u32>
+    callbacks: Map<SyntaxNode, TsTestCall>
+    objects: Map<SyntaxNode, u64>
+    occurrences: Map<str, u64>
+    ids: Set<str>
+    waiting: Vec<TsVisit> = []
+    facts: TsFacts
+}
+
+/// A node that is still to be visited, a part of a value or of a type. `declares` says that a
+/// block is the body of what holds it and opens no scope of its own.
+@derive(Copy)
+priv enum TsVisit {
+    Value { node: SyntaxNode, scope: u64, declares: bool }
+    Type { node: SyntaxNode, scope: u64 }
+}
+
+priv const TS_VAR: str = "var"
+
+/// The text of a file with its tree, searched once.
+priv fn ts_text(path: str, move tree: SyntaxTree) -> TsText {
+    let groups = find_groups(mut tree, [
+        ("comments", ["comment"]),
+        ("strings", ["string", "template_string"]),
+        ("assignments", ["assignment_expression", "augmented_assignment_expression", "update_expression", "for_in_statement"]),
+        ("uses", ["call_expression", "new_expression", "member_expression", "subscript_expression", "identifier", "type_identifier", "nested_type_identifier", "shorthand_property_identifier"]),
+    ])
+    let fields = ts_fields(tree)
+    let arguments = ts_arguments(tree, fields, grouped_nodes(groups, "uses"))
+    let variables: Vec<u64> = []
+    for i in 0..tree.source.len() {
+        if tree.source.byte(i) == 'v' && tree.source[i..].starts_with(TS_VAR) { variables.push(i) }
+    }
+    TsText { path: path.clone(), tree, fields, groups, arguments, variables }
+}
+
+priv fn ts_extraction(s: TsText) -> TsExtraction {
+    let module = TsModule { path: s.path.clone(), source: s.tree.source.clone() }
+    ts_open_scope(mut module, TsScope { name: ts_file_name(s.path), names: 0, declaration_boundary: true })
+    TsExtraction {
+        module,
+        reader: ts_reader(),
+        decorators: Map.new(),
+        scopes: Vec.filled(tree_len(s.tree), 0),
+        callbacks: Map.new(),
+        objects: Map.new(),
+        occurrences: Map.new(),
+        ids: Set.new(),
+        facts: ts_facts(s.tree),
+    }
+}
+
+/// The last part of `path`, `basename` in node:path.
+priv fn ts_file_name(path: str) -> str {
+    match (try path.rfind("/")).ok() {
+        .Some(at) => path[at + 1..].clone(),
+        .None => path.clone(),
+    }
+}
+
+/// Notes the scope around `n`.
+priv fn ts_note_scope(mut x: TsExtraction, n: SyntaxNode, scope: u64) {
+    x.scopes[n.index.to_u64()] = scope.to_u32() + 1
+}
+
+/// The scope around `n`, none for a node that was not visited.
+priv fn ts_scope_of(x: TsExtraction, n: SyntaxNode) -> Option<u64> {
+    let noted = x.scopes[n.index.to_u64()]
+    if noted == 0 { .None } else { .Some(noted.to_u64() - 1) }
+}
+
+/// Visits everything below `root` in the order of the source. A list holds what waits, so the depth
+/// of a source costs no stack.
+priv fn ts_walk(mut x: TsExtraction, s: TsText, root: SyntaxNode) {
+    x.waiting.push(.Value { node: root, scope: 0, declares: false })
+    while x.waiting.try_pop() is .Some(next) {
+        match next {
+            .Value { node, scope, declares } => ts_visit(mut x, s, node, scope, declares),
+            .Type { node, scope } => ts_visit_type(mut x, s, node, scope),
+        }
+    }
+}
+
+/// Puts `children` in front of what waits, the first of them first.
+priv fn ts_await(mut x: TsExtraction, children: [SyntaxNode], scope: u64, declares: bool) {
+    for i in 0..children.len() { x.waiting.push(.Value { node: children[children.len() - 1 - i], scope, declares }) }
+}
+
+priv fn ts_await_types(mut x: TsExtraction, children: [SyntaxNode], scope: u64) {
+    for i in 0..children.len() { x.waiting.push(.Type { node: children[children.len() - 1 - i], scope }) }
+}
+
+/// `visit` in TypeScriptExtractor.ts for one node.
+priv fn ts_visit(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, declares: bool) {
+    ts_note_scope(mut x, n, parent)
+    if node_first_child(s.tree, n).is_none() { return }
+    let kind = node_kind(s.tree, n)
+    if kind == "import_statement" { return }
+    if ts_is_class(kind) { return ts_visit_class(mut x, s, n, parent) }
+    if ts_is_function(kind) { return ts_visit_function(mut x, s, n, parent) }
+    if ts_is_variable(kind) { return ts_visit_variable(mut x, s, n, parent) }
+    if kind == "object" { return ts_visit_object(mut x, s, n, parent) }
+    if ts_is_declaration(kind) {
+        if child_in_field(s.tree, n, s.fields.name) is .Some(name_node) {
+            let name = node_text(s.tree, name_node).to_owned()
+            let unit = ts_add_unit(mut x, s, n, name, .Declaration, parent)
+            ts_bind_declaration(mut x.module, parent, TsBinding { name, unit: .Some(unit), overload_signature: ts_is_overload(kind) })
+        }
+        return ts_visit_type(mut x, s, n, parent)
+    }
+    if child_in_field(s.tree, n, s.fields.type_parameters).is_some() { return ts_visit_type(mut x, s, n, parent) }
+    if kind == "call_expression" {
+        if ts_test_call(x.module, s, n, parent) is .Some((callback, call)) { x.callbacks.insert(callback, call) }
+    }
+    ts_visit_block(mut x, s, n, parent, declares)
+}
+
+/// The rest of `visit`: a node that is no declaration, which may open a scope.
+priv fn ts_visit_block(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, declares: bool) {
+    let kind = node_kind(s.tree, n)
+    let is_namespace = ts_is_namespace(kind)
+    let hoists = is_namespace || kind == "class_static_block"
+    let is_body = kind == "statement_block" && declares
+    let scope: u64 = if hoists || !is_body && ts_opens_block(kind) {
+        let around = x.module.scopes[parent].name.clone()
+        let name: str = if is_namespace { "$around.${ts_field_text(s, n, s.fields.name) ?? "undefined"}" } else { around }
+        ts_open_scope(mut x.module, TsScope { name, names: 0, parent: .Some(parent), declaration_boundary: hoists })
+    } else {
+        parent
+    }
+    ts_note_scope(mut x, n, scope)
+    if hoists { ts_hoist_variables(mut x, s, n, scope) }
+    if kind == "for_in_statement" {
+        if ts_field_text(s, n, s.fields.kind) is .Some(keyword) {
+            let place = if keyword == TS_VAR { ts_variable_scope(x.module, scope) } else { scope }
+            ts_bind_names(mut x.module, place, ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, n, s.fields.left)))
+        }
+    }
+    let children = named_child_nodes(s.tree, n)
+    match kind {
+        "program" | "statement_block" | "class_body" => ts_reserve_names(mut x.module, s, n, scope),
+        "switch_body" => {
+            for clause in children { ts_reserve_names(mut x.module, s, clause, scope) }
+        }
+        "catch_clause" => ts_bind_names(mut x.module, scope, ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, n, s.fields.parameter))),
+        _ => {}
+    }
+    ts_await(mut x, children, scope, is_namespace)
+}
+
+priv fn ts_opens_block(kind: str) -> bool {
+    match kind {
+        "statement_block" | "switch_body" | "for_statement" | "for_in_statement" | "catch_clause" => true,
+        _ => false,
+    }
+}
+
+/// The text of the child of `n` in `field`.
+priv fn ts_field_text(s: TsText, n: SyntaxNode, field: u32) -> Option<str> {
+    match child_in_field(s.tree, n, field) {
+        .Some(child) => .Some(node_text(s.tree, child).to_owned()),
+        .None => .None,
+    }
+}
+
+priv fn ts_bind_names(mut m: TsModule, scope: u64, move names: Vec<str>) {
+    for name in move names { ts_bind(mut m, scope, TsBinding { name }) }
+}
+
+/// Reserves the names that the statements in `n` declare, so that a use before the declaration does
+/// not find an outer one, `reserveNames` in TypeScriptExtractor.ts.
+priv fn ts_reserve_names(mut m: TsModule, s: TsText, n: SyntaxNode, scope: u64) {
+    for child in named_child_nodes(s.tree, n) {
+        let declared: Option<SyntaxNode> = if node_kind(s.tree, child) == "export_statement" { child_in_field(s.tree, child, s.fields.declaration) } else { .Some(child) }
+        let .Some(declaration) = declared else { continue }
+        let variables: Vec<SyntaxNode> = match node_kind(s.tree, declaration) {
+            "variable_declaration" => [],
+            "lexical_declaration" => named_child_nodes(s.tree, declaration),
+            _ => [declaration],
+        }
+        for variable in variables {
+            let kind = node_kind(s.tree, variable)
+            if !ts_is_variable(kind) && !ts_is_function(kind) && !ts_is_class(kind) && !ts_is_declaration(kind) { continue }
+            for name in ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, variable, s.fields.name)) {
+                if !ts_has_name(m, scope, name) { ts_bind_declaration(mut m, scope, TsBinding { name: name.clone(), reserved: true }) }
+            }
+        }
+    }
+}
+
+/// Reserves in `scope` the names that `var` declares anywhere in `n` but in an inner function, class
+/// or namespace, `hoistVariables` in TypeScriptExtractor.ts.
+priv fn ts_hoist_variables(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: u64) {
+    if !ts_has_var(s, n) { return }
+    let waiting = named_child_nodes(s.tree, n)
+    waiting.reverse()
+    while waiting.try_pop() is .Some(child) {
+        if node_first_child(s.tree, child).is_none() { continue }
+        let kind = node_kind(s.tree, child)
+        if ts_is_function(kind) || ts_is_class(kind) || ts_is_namespace(kind) || kind == "class_static_block" { continue }
+        let children = named_child_nodes(s.tree, child)
+        if kind == "variable_declaration" {
+            for variable in children { ts_reserve_variables(mut x.module, scope, ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, variable, s.fields.name))) }
+        }
+        if kind == "for_in_statement" && ts_field_text(s, child, s.fields.kind) == .Some(TS_VAR.clone()) {
+            ts_reserve_variables(mut x.module, scope, ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, child, s.fields.left)))
+        }
+        for i in 0..children.len() { waiting.push(children[children.len() - 1 - i]) }
+    }
+}
+
+priv fn ts_reserve_variables(mut m: TsModule, scope: u64, names: [str]) {
+    for name in names {
+        if !ts_has_name(m, scope, name) { ts_bind(mut m, scope, TsBinding { name: name.clone(), reserved: true }) }
+    }
+}
+
+/// Whether the text of `n` holds `var`.
+priv fn ts_has_var(s: TsText, n: SyntaxNode) -> bool {
+    let start = node_start(s.tree, n)
+    let first = loop (low: u64 = 0, high: u64 = s.variables.len()) {
+        if low >= high { break low }
+        let middle = low + (high - low) / 2
+        if s.variables[middle] < start { continue(middle + 1, high) }
+        continue(low, middle)
+    }
+    first < s.variables.len() && s.variables[first] + TS_VAR.len() <= node_end(s.tree, n)
+}
+
+/// The scope that a `var` in `scope` belongs to.
+priv fn ts_variable_scope(m: TsModule, scope: u64) -> u64 {
+    loop (at: u64 = scope) {
+        if m.scopes[at].declaration_boundary { break at }
+        let .Some(parent) = m.scopes[at].parent else { break at }
+        continue(parent)
+    }
+}
+
+/// The scope in which the declaration `n` gives its name a meaning, `declarationScope` in
+/// TypeScriptExtractor.ts.
+priv fn ts_declaration_scope(m: TsModule, s: TsText, n: SyntaxNode, scope: u64) -> u64 {
+    let holder: Option<SyntaxNode> = if node_kind(s.tree, n) == "variable_declarator" { .Some(n) } else { node_parent(s.tree, ts_wrapper(s.tree, n)) }
+    let .Some(variable) = holder else { return scope }
+    if node_kind(s.tree, variable) != "variable_declarator" { return scope }
+    let .Some(declaration) = node_parent(s.tree, variable) else { return scope }
+    if node_kind(s.tree, declaration) != "variable_declaration" { return scope }
+    ts_variable_scope(m, scope)
+}
+
+/// `visitType` in TypeScriptExtractor.ts for one node.
+priv fn ts_visit_type(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
+    ts_note_scope(mut x, n, parent)
+    if node_first_child(s.tree, n).is_none() { return }
+    let scope: u64 = if child_in_field(s.tree, n, s.fields.type_parameters).is_some() {
+        let name = x.module.scopes[parent].name.clone()
+        ts_open_scope(mut x.module, TsScope { name, names: 0, parent: .Some(parent) })
+    } else {
+        parent
+    }
+    ts_bind_type_parameters(mut x.module, s, n, scope)
+    ts_note_scope(mut x, n, scope)
+    ts_await_types(mut x, named_child_nodes(s.tree, n), scope)
+}
+
+priv fn ts_bind_type_parameters(mut m: TsModule, s: TsText, n: SyntaxNode, scope: u64) {
+    let .Some(parameters) = child_in_field(s.tree, n, s.fields.type_parameters) else { return }
+    for parameter in named_child_nodes(s.tree, parameters) {
+        if ts_field_text(s, parameter, s.fields.name) is .Some(name) { ts_bind(mut m, scope, TsBinding { name, type_parameter: true }) }
+    }
+}
