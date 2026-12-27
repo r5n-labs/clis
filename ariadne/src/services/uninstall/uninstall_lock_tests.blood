@@ -37,3 +37,25 @@ test "uninstall: nothing goes while an installation runs, and an interruption is
         require_unfenced(root)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
+
+test "uninstall: the state of the command line keeps its permissions, and stays as it is when the choice went before the lock" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-uninstall-choice")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        let file = "$root/$CLI_STATE_FILE"
+        provide { FencedFiles(root) } {
+            for text in ["{ }\n", "{ \"other\" : 1 }"] {
+                put(file, text)?
+                drop_notify_key(file)?
+                assert_same("a state without the choice", text, read_file(file)?)
+            }
+            put(file, "{\"$NOTIFY_KEY\":\"off\",\"other\":1}")?
+            change_mode(file, PRIVATE_FILE_MODE)?
+            drop_notify_key(file)?
+            assert !read_file(file)?.contains(NOTIFY_KEY)
+            assert_same("the permissions", "600", octal_mode(file))
+        }
+        require_unfenced(root)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

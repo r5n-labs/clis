@@ -1,0 +1,12 @@
+namespace ariadne
+
+priv const AGENT_APPROVALS: str = "agent approvals"
+
+/// `checkAgentApprovals`: whether agents may start `ari approve`, and what confirms a decision then.
+priv fn check_agent_approvals() -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
+    match read_agent_permission()? {
+        .Absent => doctor_pass(AGENT_APPROVALS, "off: only a person starts 'ari approve'"),
+        .Invalid(reason) => doctor_fail(AGENT_APPROVALS, visible_line(reason), PERMISSION_UNDO),
+        .Valid(own) => doctor_pass(AGENT_APPROVALS, visible_line("on since ${own.set_at}: agents may start 'ari approve', and only ${method_words(own.method)} confirms a decision; '$PERMISSION_UNDO' turns it off")),
+    }
+}

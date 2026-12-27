@@ -1,0 +1,105 @@
+=== signals-between
+$ ari run --all --watch --interval 5 --json &
+. watch
+! ari run: watch pass 1 (first pass)
+! ari run: watch pass 1: run <run 1> finished, 1 integrated
+! ari run: watch pass 2 (the watched state changed)
+! ari run: watch pass 2: run <run 2> finished, no tasks
+! ari run: watching; next check in 5s
+= 130
+$ ari run --all --watch &
+. watch
+! ari run: watch pass 1 (first pass)
+! ari run: watch pass 1: run <run 3> finished, no tasks
+! ari run: watching; next check in 7s
+= 143
+$ ari run --all --watch --workers 2 --agent queue &
+. watch
+! ari run: watch pass 1 (first pass)
+! ari run: watch pass 1: run <run 4> finished, no tasks
+! ari run: watching; next check in 7s
+= 129
+-- reports
+<run 1>.json
+<run 2>.json
+<run 3>.json
+<run 4>.json
+exit 0
+=== signals-during
+$ ari run --all --watch --interval 5 --json &
+. watch
+! ari run: watch pass 1 (first pass)
+= 143
+the agent of a is gone
+-- branches
+refs/heads/ari/integration <hash 1> tasks
+refs/heads/ari/task/a <hash 1> tasks
+refs/heads/main <hash 1> tasks
+-- commits
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+worktree <home>/project/.ari-worktrees/a
+branch refs/heads/ari/task/a
+-- leases
+.git/ari/run/tasks/a.json
+{
+  "action": null,
+  "agent": {
+    "exited": false,
+    "history": 3,
+    "lastFailureAt": null,
+    "pgid": <process 1>,
+    "pid": <process 1>,
+    "since": "<time>",
+    "start": <start>
+  },
+  "branch": "ari/task/a",
+  "commit": null,
+  "fork": "<hash 1>",
+  "interrupted": true,
+  "pid": <process 2>,
+  "reason": null,
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "running",
+  "step": null,
+  "task": "a",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/a"
+}
+-- files
+./branch.json
+./logs/<run 1>/a-1.log
+./reports/<run 1>.json
+./tasks/a.json
+./turns/<run 1>.jsonl
+-- checkout
+!! .ari-worktrees/
+exit 0
+=== signals-pass
+$ ari run --all --watch --interval 5 --json &
+the agent of a is gone
+. watch
+! ari run: watch pass 1 (first pass)
+! ari run: the pass exited with code 137 without a report; trying again in 5s
+! ari run: watching; next check in 5s
+! ari run: watch pass 2 (trying again)
+! ari run: watch pass 2: run <run 1> finished, 1 integrated
+! ari run: watch pass 3 (the watched state changed)
+! ari run: watch pass 3: run <run 2> finished, no tasks
+! ari run: watching; next check in 5s
+= 143
+-- turns
+a <run 3>
+a <run 1>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+The previous turn of this stage was interrupted before ari checked it; its changes are still in this worktree, so review them before you go on.
+exit 0

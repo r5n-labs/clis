@@ -180,6 +180,8 @@ priv const SCOPE_STORY: str = r#"
 ["ari",{},"scope","--staged"]
 ["sh","git add other/a.txt src"]
 ["ari",{},"scope","--staged"]
+["ari",{},"scope","--staged=false"]
+["ari",{},"scope","--no-staged"]
 ["ari",{},"scope","--staged","--json"]
 ["sh","git rm -qf --cached other/a.txt; rm -r other"]
 ["contract","keep-in",{"scope":["src/**","docs/**"]}]

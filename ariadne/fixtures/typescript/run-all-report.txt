@@ -1,0 +1,639 @@
+=== report-live
+$ ari run --all --json &
+$ ari run --report --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": null,
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "running",
+  "tasks": [
+    {
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": false,
+      "commit": null,
+      "costUsd": null,
+      "design": null,
+      "durationMs": 0,
+      "id": "a",
+      "interruptedLog": null,
+      "log": null,
+      "outcome": "running",
+      "reason": null,
+      "stage": "implement",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/a"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+$ ari run --report
+Run <run 1> is running on ari/integration at <hash 1>
+a: running at implement
+  0 turn(s), <duration> of agent time
+= 0
+. first
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/b-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/b",
+      "changed": true,
+      "commit": "<hash 3>",
+      "design": null,
+      "id": "b",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 3>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+exit 0
+=== report-words
+$ ari run --report --json
+{
+  "error": {
+    "_tag": "NoRunReport",
+    "message": "No run report exists in this clone",
+    "hint": "Run 'ari run --all' first",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: No run report exists in this clone
+! hint: Run 'ari run --all' first
+= 1
+$ ari run --report
+! error: No run report exists in this clone
+! hint: Run 'ari run --all' first
+= 1
+$ ari run --all
+Run <run 1> is finished on ari/integration at <hash 1>
+1 task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.
+a: integrated
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/a-1.log
+b: blocked at implement: Which API?
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/b-1.log
+  In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+Merge ari/integration into your branch when you want its work; ari never pushes.
+= 1
+<run 2>.json
+<run 3>.json
+<run 4>.json
+<run 5>.json
+<run 6>.json
+<run 7>.json
+<run 8>.json
+<run 9>.json
+<run 10>.json
+<run 11>.json
+<run 12>.json
+<run 13>.json
+<run 14>.json
+<run 15>.json
+<run 16>.json
+<run 17>.json
+<run 18>.json
+<run 19>.json
+<run 20>.json
+<run 1>.json
+$ ari run --report --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "costUsd": null,
+      "design": null,
+      "durationMs": 0,
+      "id": "a",
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "action": {
+        "command": "ari approve b --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/b"
+      },
+      "branch": "ari/task/b",
+      "changed": false,
+      "commit": null,
+      "costUsd": null,
+      "design": null,
+      "durationMs": 0,
+      "id": "b",
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/b-1.log",
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/b"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+$ ari run --report
+Run <run 1> is finished on ari/integration at <hash 1>
+1 task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.
+a: integrated
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/a-1.log
+b: blocked at implement: Which API?
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/b-1.log
+  In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+Merge ari/integration into your branch when you want its work; ari never pushes.
+= 0
+$ ari run --report
+Run <run 1> is finished on ari/integration at <hash 1>
+1 task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.
+a: integrated
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/a-1.log
+b: blocked at implement: Which API?
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/b-1.log
+  In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+= 0
+$ ari run --all --json
+{
+  "error": {
+    "_tag": "RunInTaskWorktree",
+    "message": "ari run --all runs from a checkout that is not a task worktree",
+    "hint": "Run it in <home>/project",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: ari run --all runs from a checkout that is not a task worktree
+! hint: Run it in <home>/project
+= 1
+$ ari run --all --json
+{
+  "error": {
+    "_tag": "InsideRun",
+    "message": "'ari run' refuses to run inside an unattended 'ari run' (ARI_RUN is set)",
+    "hint": "A person runs 'ari run' outside the agent's session",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: 'ari run' refuses to run inside an unattended 'ari run' (ARI_RUN is set)
+! hint: A person runs 'ari run' outside the agent's session
+= 1
+$ ari run --all --task x --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--all runs every ready task and --task runs one",
+    "hint": "Run 'ari run --all' or 'ari run --task <id>'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --all runs every ready task and --task runs one
+! hint: Run 'ari run --all' or 'ari run --task <id>'
+= 2
+$ ari run --report --all --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--report only reads the last run's report",
+    "hint": "Run 'ari run --report'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --report only reads the last run's report
+! hint: Run 'ari run --report'
+= 2
+$ ari run --report --agent x --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--report only reads the last run's report",
+    "hint": "Run 'ari run --report'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --report only reads the last run's report
+! hint: Run 'ari run --report'
+= 2
+$ ari run --report --task x --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--report only reads the last run's report",
+    "hint": "Run 'ari run --report'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --report only reads the last run's report
+! hint: Run 'ari run --report'
+= 2
+$ ari run --all --workers 0 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--workers takes a whole number from 1 to 8",
+    "hint": "Pass --workers <1-8>, or leave it out to use run.workers (default 1)",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --workers takes a whole number from 1 to 8
+! hint: Pass --workers <1-8>, or leave it out to use run.workers (default 1)
+= 2
+$ ari run --report --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "<home>/project/.git/ari/run/reports/<run 1>.json is not valid JSON",
+    "hint": "Delete <home>/project/.git/ari/run/reports/<run 1>.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: <home>/project/.git/ari/run/reports/<run 1>.json is not valid JSON
+! hint: Delete <home>/project/.git/ari/run/reports/<run 1>.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches
+= 1
+$ ari run --report --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run report <home>/project/.git/ari/run/reports/<run 1>.json: version 2 is not supported",
+    "hint": "Delete <home>/project/.git/ari/run/reports/<run 1>.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run report <home>/project/.git/ari/run/reports/<run 1>.json: version 2 is not supported
+! hint: Delete <home>/project/.git/ari/run/reports/<run 1>.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches
+= 1
+exit 0
+=== totals
+$ ari run --all --json &
+$ ari run --report --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": null,
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "running",
+  "tasks": [
+    {
+      "action": null,
+      "branch": "ari/task/p",
+      "changed": false,
+      "commit": null,
+      "costUsd": 0.25,
+      "design": null,
+      "durationMs": 0,
+      "id": "p",
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/p-1.log",
+      "outcome": "running",
+      "reason": null,
+      "stage": "implement",
+      "tail": null,
+      "tokens": {
+        "cacheRead": 3,
+        "cacheWrite": 2,
+        "input": 100,
+        "output": 5,
+        "reasoning": null
+      },
+      "turnCount": 1,
+      "usageTurns": 1,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/p"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+$ ari run --report
+Run <run 1> is running on ari/integration at <hash 1>
+p: running at implement
+  1 turn(s), <duration> of agent time, 103 input and 5 output tokens, about $0.25 by the agent's estimate; log <home>/project/.git/ari/run/logs/<run 1>/p-1.log
+= 0
+. first
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": 0.75,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/p-2.log",
+      "tail": null,
+      "tokens": {
+        "cacheRead": 6,
+        "cacheWrite": 4,
+        "input": 300,
+        "output": 10,
+        "reasoning": null
+      },
+      "turnCount": 2,
+      "usageTurns": 2,
+      "action": null,
+      "branch": "ari/task/p",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "p",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "costUsd": 0.1,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/q-2.log",
+      "tail": null,
+      "tokens": {
+        "cacheRead": 3,
+        "cacheWrite": 2,
+        "input": 10,
+        "output": 5,
+        "reasoning": null
+      },
+      "turnCount": 2,
+      "usageTurns": 1,
+      "action": null,
+      "branch": "ari/task/q",
+      "changed": true,
+      "commit": "<hash 3>",
+      "design": null,
+      "id": "q",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/r-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/r",
+      "changed": true,
+      "commit": "<hash 4>",
+      "design": null,
+      "id": "r",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 4>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+! {"is_error":false,"modelUsage":{"model":{"cacheCreationInputTokens":2,"cacheReadInputTokens":3,"inputTokens":100,"outputTokens":5}},"num_turns":1,"session_id":"s","subtype":"success","total_cost_usd":0.25,"type":"result"}
+! {"is_error":false,"modelUsage":{"model":{"cacheCreationInputTokens":2,"cacheReadInputTokens":3,"inputTokens":200,"outputTokens":5}},"num_turns":1,"session_id":"s","subtype":"success","total_cost_usd":0.5,"type":"result"}
+! {"is_error":false,"modelUsage":{"model":{"cacheCreationInputTokens":2,"cacheReadInputTokens":3,"inputTokens":10,"outputTokens":5}},"num_turns":1,"session_id":"s","subtype":"success","total_cost_usd":0.1,"type":"result"}
+! nothing to parse
+! {"is_error":false,"modelUsage":{"model":{"cacheCreationInputTokens":2,"cacheReadInputTokens":3,"inputTokens":100,"outputTokens":5}},"num_turns":1,"session_id":"s","subtype":"success","total_cost_usd":0.25,"type":"result"}
+= 0
+$ ari run --report --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "action": null,
+      "branch": "ari/task/p",
+      "changed": true,
+      "commit": "<hash 2>",
+      "costUsd": 0.75,
+      "design": null,
+      "durationMs": 0,
+      "id": "p",
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/p-2.log",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "tail": null,
+      "tokens": {
+        "cacheRead": 6,
+        "cacheWrite": 4,
+        "input": 300,
+        "output": 10,
+        "reasoning": null
+      },
+      "turnCount": 2,
+      "usageTurns": 2,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "action": null,
+      "branch": "ari/task/q",
+      "changed": true,
+      "commit": "<hash 3>",
+      "costUsd": 0.1,
+      "design": null,
+      "durationMs": 0,
+      "id": "q",
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/q-2.log",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "tail": null,
+      "tokens": {
+        "cacheRead": 3,
+        "cacheWrite": 2,
+        "input": 10,
+        "output": 5,
+        "reasoning": null
+      },
+      "turnCount": 2,
+      "usageTurns": 1,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "action": null,
+      "branch": "ari/task/r",
+      "changed": true,
+      "commit": "<hash 4>",
+      "costUsd": null,
+      "design": null,
+      "durationMs": 0,
+      "id": "r",
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/r-1.log",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 4>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+$ ari run --report
+Run <run 1> is finished on ari/integration at <hash 4>
+p: integrated
+  2 turn(s), <duration> of agent time, 306 input and 10 output tokens, about $0.75 by the agent's estimate; log <home>/project/.git/ari/run/logs/<run 1>/p-2.log
+q: integrated
+  2 turn(s), <duration> of agent time, 13 input and 5 output tokens, about $0.10 by the agent's estimate; log <home>/project/.git/ari/run/logs/<run 1>/q-2.log
+r: integrated
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/r-1.log
+Merge ari/integration into your branch when you want its work; ari never pushes.
+= 0
+exit 0

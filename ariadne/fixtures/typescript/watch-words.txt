@@ -1,0 +1,211 @@
+=== words
+$ ari run --watch --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--watch needs --all",
+    "hint": "Run 'ari run --all --watch'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --watch needs --all
+! hint: Run 'ari run --all --watch'
+= 2
+$ ari run --watch --task a --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--watch needs --all",
+    "hint": "Run 'ari run --all --watch'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --watch needs --all
+! hint: Run 'ari run --all --watch'
+= 2
+$ ari run --all --interval 10 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interval needs --watch",
+    "hint": "Run 'ari run --all --watch --interval <seconds>'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --interval needs --watch
+! hint: Run 'ari run --all --watch --interval <seconds>'
+= 2
+$ ari run --interval 10 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interval needs --watch",
+    "hint": "Run 'ari run --all --watch --interval <seconds>'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --interval needs --watch
+! hint: Run 'ari run --all --watch --interval <seconds>'
+= 2
+$ ari run --report --watch --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--report only reads the last run's report",
+    "hint": "Run 'ari run --report'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --report only reads the last run's report
+! hint: Run 'ari run --report'
+= 2
+$ ari run --report --interval 10 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--report only reads the last run's report",
+    "hint": "Run 'ari run --report'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --report only reads the last run's report
+! hint: Run 'ari run --report'
+= 2
+$ ari run --report --all --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--report only reads the last run's report",
+    "hint": "Run 'ari run --report'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --report only reads the last run's report
+! hint: Run 'ari run --report'
+= 2
+$ ari run --all --watch --interval 4 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interval takes a whole number of seconds from 5 to 3600",
+    "hint": "Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --interval takes a whole number of seconds from 5 to 3600
+! hint: Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)
+= 2
+$ ari run --all --watch --interval 3601 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interval takes a whole number of seconds from 5 to 3600",
+    "hint": "Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --interval takes a whole number of seconds from 5 to 3600
+! hint: Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)
+= 2
+$ ari run --all --watch --interval 7.5 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interval takes a whole number of seconds from 5 to 3600",
+    "hint": "Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --interval takes a whole number of seconds from 5 to 3600
+! hint: Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)
+= 2
+$ ari run --all --watch --interval 0 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--interval takes a whole number of seconds from 5 to 3600",
+    "hint": "Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --interval takes a whole number of seconds from 5 to 3600
+! hint: Pass --interval <5-3600>, or leave it out to use run.watchIntervalSeconds (default 60)
+= 2
+$ ari run --all --watch --task a --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--all runs every ready task and --task runs one",
+    "hint": "Run 'ari run --all' or 'ari run --task <id>'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --all runs every ready task and --task runs one
+! hint: Run 'ari run --all' or 'ari run --task <id>'
+= 2
+$ ari run --workers 2 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--workers needs --all",
+    "hint": "Run 'ari run --all --workers <n>'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --workers needs --all
+! hint: Run 'ari run --all --workers <n>'
+= 2
+$ ari run --all --watch --workers 0 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--workers takes a whole number from 1 to 8",
+    "hint": "Pass --workers <1-8>, or leave it out to use run.workers (default 1)",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --workers takes a whole number from 1 to 8
+! hint: Pass --workers <1-8>, or leave it out to use run.workers (default 1)
+= 2
+$ ari run --all --workers 1.5 --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--workers takes a whole number from 1 to 8",
+    "hint": "Pass --workers <1-8>, or leave it out to use run.workers (default 1)",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --workers takes a whole number from 1 to 8
+! hint: Pass --workers <1-8>, or leave it out to use run.workers (default 1)
+= 2
+$ ari run --all --task a --json
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--all runs every ready task and --task runs one",
+    "hint": "Run 'ari run --all' or 'ari run --task <id>'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+! error: --all runs every ready task and --task runs one
+! hint: Run 'ari run --all' or 'ari run --task <id>'
+= 2
+-- files
+exit 0

@@ -274,7 +274,7 @@ priv fn say_step(state: InstallState, step: ExecutionStep, colours: bool) needs 
 }
 
 priv fn say_failure(message: str, hint: str, colours: bool) needs { clikit.Console } {
-    say("${tinted(colours, .Red, "error:")} ${warning_text(message, hint, colours)}")
+    say_problem("error:", .Red, message, hint, colours)
 }
 
 /// `approve`.

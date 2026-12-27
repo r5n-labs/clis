@@ -1,0 +1,294 @@
+namespace ariadne
+
+test "notify: a person hears how a task stands and how the run ended, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("notify-announced", [
+("announced", r#"project "$REVIEWED$(notified)"
+notifier ''
+agent 'if [ "$id" = e ]; then ! grep -q "\"id\":\"d\"" "$HOME/events" || : >"$HOME/e-saw-d"; fi; '"$DESIGN; $WORK"
+ready d 'pack: "feature"'
+ready e
+ready s
+commit tasks
+git branch ari/task/s "$(git commit-tree -m elsewhere -p HEAD "HEAD^{tree}")"
+ari run --all --json
+notices
+[ ! -e "$HOME/e-saw-d" ] || echo 'e saw d'
+ari run --all --json
+notices
+notify_logs
+told modes modes
+"#),
+("recovered", r#"project "$(notified)"
+notifier ''
+agent 'lead; ari task g --block "Which API?" >/dev/null 2>&1; : >"$HOME/asked"; hold release'
+ready g
+commit tasks
+begin first run --all --json
+recorded g
+there "$HOME/asked"
+kill_ari first
+notices
+: >"$HOME/release"
+group_gone g.leader
+ari run --all --json
+notices
+"#),
+("unset", r#"project
+agent "$WORK"
+ready a
+commit tasks
+ari run --all --json
+notices
+told files run_files
+"#)])?
+    }
+}
+
+test "notify: nobody hears the same twice, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("notify-repeated", [
+("repeated-question", r#"project "$(notified)"
+notifier ''
+agent 'ari task "$id" --block "Question number $n" >/dev/null 2>&1'
+ready q
+commit tasks
+ari run --all --json
+ari run --all --json
+(cd .ari-worktrees/q && person answer q 'Use the new one')
+ari run --all --json
+notices
+"#),
+("repeated-setup", r#"project "$(notified '' '"setup":[["sh","-c","exit 3"]]')"
+notifier ''
+agent "$WORK"
+ready a
+commit tasks
+ari run --all
+ari run --all
+notices
+"#),
+("repeated-unavailable", r#"project "$(notified '' '"retries":0,"retryDelaySeconds":0')"
+notifier ''
+agent 'exit 3'
+ready a
+commit tasks
+ari run --all
+ready c
+commit more
+ari run --all
+notices
+ari run --all
+notices
+"#),
+("repeated-skip", r#"project "$(notified '' '"retries":0,"retryDelaySeconds":0')"
+notifier ''
+agent '[ ! -e "$HOME/down" ] || exit 3; '"$WORK"
+ready s
+commit tasks
+git branch ari/task/s "$(git commit-tree -m elsewhere -p HEAD "HEAD^{tree}")"
+ari run --all
+: >"$HOME/down"
+ready a
+ready b
+commit more
+ari run --all
+rm "$HOME/down"
+ari run --all
+notices
+ari run --all
+notices
+"#)])?
+    }
+}
+
+test "notify: an event waits until the command takes it, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("notify-waiting", [
+("waiting-outage", r#"project "$(notified)"
+notifier '[ ! -e "$HOME/down" ] || exit 1'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+: >"$HOME/down"
+ari run --all --json
+notices
+told modes modes
+rm "$HOME/down"
+ari run --all --json
+notices
+notify_logs
+"#),
+("waiting-lost", r#"project "$(notified)"
+notifier ''
+agent '[ "$id" != b ] || { ari task b --block "Which API?" >/dev/null 2>&1; exit 0; }; '"$WORK"
+ready b
+commit tasks
+ari run --all
+echo '{' >.git/ari/run/notify.json
+ready c
+commit more
+ari run --all --json
+notices
+rm .git/ari/run/notify.json
+ari run --all --json
+notices
+"#),
+("waiting-late", r#"project
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+ari run --all
+settings "$(notified)"
+notifier ''
+commit notify
+person trust
+ari run --all
+notices
+"#),
+("waiting-unwritable", r#"project "$(notified)"
+notifier ''
+agent "$WORK"
+ready a
+commit tasks
+mkdir -p .git/ari/run/notify.json/blocker
+ari run --all --json
+told events cat "$HOME/events"
+"#)])?
+    }
+}
+
+test "notify: the command gets little, writes only to its log and ends with its group, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("notify-process", [
+("process-given", r#"project "$(notified '"env":["NOTIFY_TOKEN"]')"
+notifier 'echo "in $PWD"; env | grep -E "^(NOTIFY|UNNAMED|ARI)_" | sed "s/^/given /" | LC_ALL=C sort; echo said >&2; sleep 170 >/dev/null 2>&1 & echo $! >"$HOME/left.$(date +%s).$$"'
+agent "$WORK"
+ready a
+commit tasks
+export NOTIFY_TOKEN=named UNNAMED_TOKEN=unnamed
+ari run --all --json
+for left in "$HOME"/left.*; do one_gone "${left##*/}"; echo 'one that it left is gone'; done
+notices
+notify_logs
+told logs ls .git/ari/run/logs/*
+"#),
+("process-fails", r#"project "$(notified)"
+notifier 'echo broken; exit 3'
+agent "$WORK"
+ready a
+commit tasks
+ari run --all --json
+notify_logs
+"#),
+("process-late", r#"project "$(notified '"timeoutSeconds":1')"
+notifier 'sleep 20'
+agent "$WORK"
+ready a
+commit tasks
+ari run --all --json
+"#),
+("process-missing", r#"project
+settings ',"run":{"notify":{"command":["'"$HOME"'/bin/no-notifier"]}}'
+agent "$WORK"
+ready a
+commit tasks
+person trust
+ari run --all --json
+notify_logs
+"#)])?
+    }
+}
+
+test "notify: the command starts only while a person trusts it, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("notify-trust", [
+("trust-before", r#"project
+agent "$WORK"
+ready a
+commit tasks
+settings "$(notified)"
+notifier ''
+commit notify
+ari run --all --json
+notices
+told files run_files
+person trust
+ari run --all
+notices
+"#),
+("trust-during", r#"project "$(notified)"
+notifier ''
+agent 'mkdir -p "$HOME/project/.ari/packs"; printf "name: extra\ndescription: A pack\nstages:\n  - name: implement\n    instruction: Implement it.\n    gates:\n      - { kind: command, run: echo extra }\n" >"$HOME/project/.ari/packs/extra.yaml"; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+notices
+notify_logs
+"#)])?
+    }
+}
+
+test "notify: a signal keeps what waits and takes back the end of the run, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("notify-signals", [
+("signals-sending", r#"project "$(notified)"
+notifier '[ -e "$HOME/release" ] || { : >"$HOME/held"; hold release; }'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+begin first run --all --json
+there "$HOME/held"
+one TERM first.pid
+end first
+notices
+told files run_files
+: >"$HOME/release"
+ari run --all --json
+notices
+"#),
+("signals-last", r#"project "$(notified)"
+notifier 'case "$event" in *"\"kind\":\"run\""*) [ -e "$HOME/release" ] || { : >"$HOME/held"; hold release; } ;; esac'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+begin first run --all --json
+there "$HOME/held"
+one TERM first.pid
+end first
+notices
+told files run_files
+: >"$HOME/release"
+ari run --all
+notices
+"#),
+("signals-working", r#"project "$(notified)"
+notifier ''
+agent '[ "$id" != b ] || { lead; hold never; }; '"$WORK"
+ready a
+ready b
+commit tasks
+begin first run --all --json
+recorded b
+one TERM first.pid
+end first
+notices
+"#)])?
+    }
+}
+
+test "notify: several workers and one notifier, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("notify-workers", [
+("workers-heard", r#"project "$REVIEWED$(notified '' '"workers":2')"
+notifier ''
+agent 'case "$id" in e) awaits grep -q "\"id\":\"d\"" "$HOME/events"; awaits grep -q "\"id\":\"h\"" "$HOME/events" ;; h) awaits grep -q "\"id\":\"d\"" "$HOME/events"; ari task h --block "Which API?" >/dev/null 2>&1; exit 0 ;; esac; '"$DESIGN; $WORK"
+ready d 'pack: "feature"'
+ready e
+ready h
+commit tasks
+ari run --all --json
+notices
+"#)])?
+    }
+}

@@ -1,0 +1,276 @@
+=== overlap-scopes
+$ ari run --all --workers 3 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/p1-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/p1",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "p1",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/p1.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/p1.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/p3-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/p3",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "p3",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/p3.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/p3.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/p2-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/p2",
+      "changed": true,
+      "commit": "<hash 3>",
+      "design": null,
+      "id": "p2",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/p2.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/p2.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/p4-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/p4",
+      "changed": true,
+      "commit": "<hash 4>",
+      "design": null,
+      "id": "p4",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/p4.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/p4.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 3
+}
+! ari run: p1 started in <home>/project/.ari-worktrees/p1; its output is in <home>/project/.git/ari/run/workers/<run 1>/p1.log
+! ari run: p3 started in <home>/project/.ari-worktrees/p3; its output is in <home>/project/.git/ari/run/workers/<run 1>/p3.log
+! ari run: p1 integrated
+! ari run: p2 started in <home>/project/.ari-worktrees/p2; its output is in <home>/project/.git/ari/run/workers/<run 1>/p2.log
+! ari run: p2 integrated
+! ari run: p4 started in <home>/project/.ari-worktrees/p4; its output is in <home>/project/.git/ari/run/workers/<run 1>/p4.log
+! ari run: p4 integrated
+! ari run: p3 integrated
+= 0
+-- order
+p1 start
+p3 start
+p2 start
+p4 start
+exit 0
+=== overlap-locks
+$ ari run --all --workers 4 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/q1-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/q1",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "q1",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/q1.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/q1.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/q2-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/q2",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "q2",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/q2.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/q2.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/q3-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/q3",
+      "changed": true,
+      "commit": "<hash 3>",
+      "design": null,
+      "id": "q3",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/q3.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/q3.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/q4-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/q4",
+      "changed": true,
+      "commit": "<hash 4>",
+      "design": null,
+      "id": "q4",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/q4.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/q4.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 4>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 4
+}
+! ari run: q1 started in <home>/project/.ari-worktrees/q1; its output is in <home>/project/.git/ari/run/workers/<run 1>/q1.log
+! ari run: q2 started in <home>/project/.ari-worktrees/q2; its output is in <home>/project/.git/ari/run/workers/<run 1>/q2.log
+! ari run: q1 integrated
+! ari run: q2 integrated
+! ari run: q3 started in <home>/project/.ari-worktrees/q3; its output is in <home>/project/.git/ari/run/workers/<run 1>/q3.log
+! ari run: q3 integrated
+! ari run: q4 started in <home>/project/.ari-worktrees/q4; its output is in <home>/project/.git/ari/run/workers/<run 1>/q4.log
+! ari run: q4 integrated
+= 0
+-- order
+q1 start
+q2 start
+q3 start
+q4 start
+exit 0

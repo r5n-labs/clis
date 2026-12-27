@@ -1,0 +1,30 @@
+namespace ariadne
+
+/// `checkExecutable`: whether the ari on the search path is Ariadne `running`, the one that asks.
+priv fn check_executable(running: str) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
+    let install = global_install_command(install_method(running_entry()?))
+    let found = detect_binary([ARI_PROGRAM])?
+    let .Some(path) = found.path else { return doctor_fail(ARI_ON_PATH, check_ari_on_path(.None).detail, install) }
+    let .Some(said) = found.version else { return doctor_warn(ARI_ON_PATH, "$path did not report a version", "$path --version") }
+    let reported = dotted_version_in(said) ?? said
+    if reported == running { return doctor_pass(ARI_ON_PATH, "$path (Ariadne $reported)") }
+    doctor_warn(ARI_ON_PATH, "$path is Ariadne $reported, but this is Ariadne $running", "$install@$running")
+}
+
+/// The first text in `text` of the form `\\d+(?:\\.\\d+)+[\\w.+-]*`.
+priv fn dotted_version_in(text: str) -> Option<str> {
+    let start: u64 = 0
+    while start < text.len() {
+        let end = digits_end(text, start)
+        if end == start {
+            start += 1
+            continue
+        }
+        if end + 1 < text.len() && text.byte(end) == '.' && is_digit(text.byte(end + 1)) {
+            while end < text.len() && is_version_byte(text.byte(end)) { end += 1 }
+            return .Some(text[start..end].clone())
+        }
+        start = end
+    }
+    .None
+}

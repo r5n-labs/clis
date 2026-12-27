@@ -1,0 +1,220 @@
+=== leftovers
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"no leftover ari-base-* or ari-index-* directory older than one hour","hint":null,"name":"temporary files","status":"ok"}
+shell ["git init -q; echo one >README.md; git add README.md; git commit -qm one"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"no leftover ari-base-* or ari-index-* directory older than one hour","hint":null,"name":"temporary files","status":"ok"}
+shell ["git worktree add -q --detach ../../ari-base-linked HEAD; TZ=UTC touch -t 202601050900.00 ../../ari-base-linked"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T09:59:59Z"}]
+ok {"detail":"no leftover ari-base-* or ari-index-* directory older than one hour","hint":null,"name":"temporary files","status":"ok"}
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-linked (base worktree, 1 hour old)","hint":"git worktree remove --force '<dir>/ari-base-linked' && git worktree prune","name":"temporary files","status":"warn"}
+doctorSetup ["leftovers",{"now":"2026-01-05T10:59:59Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-linked (base worktree, 1 hour old)","hint":"git worktree remove --force '<dir>/ari-base-linked' && git worktree prune","name":"temporary files","status":"warn"}
+doctorSetup ["leftovers",{"now":"2026-01-05T11:00:00Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-linked (base worktree, 2 hours old)","hint":"git worktree remove --force '<dir>/ari-base-linked' && git worktree prune","name":"temporary files","status":"warn"}
+doctorSetup ["leftovers",{"now":"2025-01-05T11:00:00Z"}]
+ok {"detail":"no leftover ari-base-* or ari-index-* directory older than one hour","hint":null,"name":"temporary files","status":"ok"}
+doctorSetup ["leftovers",{"now":"2026-03-05T11:00:00Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-linked (base worktree, 1418 hours old)","hint":"git worktree remove --force '<dir>/ari-base-linked' && git worktree prune","name":"temporary files","status":"warn"}
+shell ["rm ../../ari-base-linked/.git; mkdir ../../ari-base-linked/.git; TZ=UTC touch -t 202601050900.00 ../../ari-base-linked"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-linked (base worktree, 1 hour old)","hint":"rm -r '<dir>/ari-base-linked' && git worktree prune","name":"temporary files","status":"warn"}
+shell ["rmdir ../../ari-base-linked/.git; TZ=UTC touch -t 202601050900.00 ../../ari-base-linked"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-linked (base worktree, 1 hour old)","hint":"rm -r '<dir>/ari-base-linked' && git worktree prune","name":"temporary files","status":"warn"}
+shell ["git worktree remove --force ../../ari-base-linked || { rm -r ../../ari-base-linked; git worktree prune; }"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"no leftover ari-base-* or ari-index-* directory older than one hour","hint":null,"name":"temporary files","status":"ok"}
+shell ["mkdir \"../../ari-base-it's here\" .git/worktrees .git/worktrees/one; printf \"../../../../../ari-base-it's here/.git\\n\" >.git/worktrees/one/gitdir; TZ=UTC touch -t 202601050800.00 \"../../ari-base-it's here\""]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-it's here (base worktree, 2 hours old)","hint":"rm -r '<dir>/ari-base-it'\\''s here' && git worktree prune","name":"temporary files","status":"warn"}
+shell ["mkdir ../../ari-base-foreign ../../ari-index-000000000000-elsewhere ../../ari-other; TZ=UTC touch -t 202601050800.00 ../../ari-base-foreign ../../ari-index-000000000000-elsewhere ../../ari-other"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z"}]
+ok {"detail":"1 directory(ies) left behind by an interrupted run: <dir>/ari-base-it's here (base worktree, 2 hours old)","hint":"rm -r '<dir>/ari-base-it'\\''s here' && git worktree prune","name":"temporary files","status":"warn"}
+shell ["ln -s \"ari-base-it's here\" ../../ari-base-link; echo x >../../ari-base-file; ln -s nowhere ../../ari-base-lost; TZ=UTC touch -t 202601050800.00 ../../ari-base-file"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
+ok {"detail":["2 directory(ies) left behind by an interrupted run: ","<dir>/ari-base-it's here (base worktree, 2 hours old)","<dir>/ari-base-link (base worktree, 2 hours old)"],"hint":["git worktree prune","rm -r '<dir>/ari-base-it'\\''s here'","rm -r '<dir>/ari-base-link'"],"name":"temporary files","status":"warn"}
+shell ["tag=$(pwd -P | tr -d '\\n' | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12); mkdir ../../ari-index-$tag-a ../../ari-index-$tag-b ../../ari-index-$tag; TZ=UTC touch -t 202601050700.00 ../../ari-index-$tag*"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
+ok {"detail":["4 directory(ies) left behind by an interrupted run: ","<dir>/ari-base-it's here (base worktree, 2 hours old)","<dir>/ari-base-link (base worktree, 2 hours old)","<dir>/ari-index-<tag>-a (temporary index, 3 hours old)","<dir>/ari-index-<tag>-b (temporary index, 3 hours old)"],"hint":["git worktree prune","rm -r '<dir>/ari-base-it'\\''s here'","rm -r '<dir>/ari-base-link'","rm -r '<dir>/ari-index-<tag>-a'","rm -r '<dir>/ari-index-<tag>-b'"],"name":"temporary files","status":"warn"}
+shell ["rm \"../../ari-base-link\"; rmdir \"../../ari-base-it's here\"; mkdir .git/worktrees/two; printf 'nowhere' >.git/worktrees/two/gitdir; mkdir .git/worktrees/three/ .git/worktrees/three/gitdir; echo x >.git/worktrees/four"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
+ok {"detail":["2 directory(ies) left behind by an interrupted run: ","<dir>/ari-index-<tag>-a (temporary index, 3 hours old)","<dir>/ari-index-<tag>-b (temporary index, 3 hours old)"],"hint":["rm -r '<dir>/ari-index-<tag>-a'","rm -r '<dir>/ari-index-<tag>-b'"],"name":"temporary files","status":"warn"}
+shell ["rm -rf .git; TZ=UTC touch -t 202601050600.00 ../../ari-index-*"]
+ok nothing
+doctorSetup ["leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
+ok {"detail":["2 directory(ies) left behind by an interrupted run: ","<dir>/ari-index-<tag>-a (temporary index, 4 hours old)","<dir>/ari-index-<tag>-b (temporary index, 4 hours old)"],"hint":["rm -r '<dir>/ari-index-<tag>-a'","rm -r '<dir>/ari-index-<tag>-b'"],"name":"temporary files","status":"warn"}
+files/bin open directory
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/README.md open "one\n"
+files/state open directory
+=== local
+shell ["git init -q"]
+ok nothing
+doctorSetup ["localKnowledge",{"most":10}]
+ok []
+makeDirectory ["files/project/.git/ari/local/knowledge"]
+ok nothing
+doctorSetup ["localKnowledge",{"most":0}]
+ok [{"detail":"0 local entries, 0 of 0 bytes of active local knowledge","hint":null,"name":"local knowledge","status":"ok"}]
+put ["files/project/.git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nThe ledger is slow: é.\n"]
+ok nothing
+doctorSetup ["localKnowledge",{"most":24}]
+ok [{"detail":"1 local entry, 23 of 24 bytes of active local knowledge","hint":null,"name":"local knowledge","status":"ok"}]
+doctorSetup ["localKnowledge",{"most":23}]
+ok [{"detail":"1 local entry, 23 of 23 bytes of active local knowledge","hint":null,"name":"local knowledge","status":"ok"}]
+doctorSetup ["localKnowledge",{"most":22}]
+ok [{"detail":"1 local entry, 23 of 22 bytes of active local knowledge: over the budget","hint":"Archive local entries with 'ari memory <id> --archive'","name":"local knowledge","status":"warn"}]
+put ["files/project/.git/ari/local/knowledge/abcdefabcdef.md","---\nkind: gotcha\ncreated: \"2026-01-05\"\nstatus: archived\n---\nLong gone, and long enough to be over every budget here.\n"]
+ok nothing
+put ["files/project/.git/ari/local/knowledge/notes.txt","x"]
+ok nothing
+doctorSetup ["localKnowledge",{"most":100}]
+ok [{"detail":"2 local entries, 23 of 100 bytes of active local knowledge","hint":null,"name":"local knowledge","status":"ok"}]
+put ["files/project/.git/ari/local/knowledge/bbbbbbbbbbbb.md","no entry\n"]
+ok nothing
+doctorSetup ["localKnowledge",{"most":100}]
+ok [{"detail":"<dir>/files/project/.git/ari/local/knowledge/bbbbbbbbbbbb.md cannot be read: Invalid knowledge entry \"local:bbbbbbbbbbbb\": the file must start with a \"---\" line that opens the front matter","hint":"Fix or delete <dir>/files/project/.git/ari/local/knowledge/bbbbbbbbbbbb.md; local entries are not in git","name":"local knowledge","status":"fail"}]
+remove ["files/project/.git/ari/local/knowledge/bbbbbbbbbbbb.md"]
+ok nothing
+makeDirectory ["files/project/.git/ari/local/knowledge/cccccccccccc.md"]
+ok nothing
+doctorSetup ["localKnowledge",{"most":100}]
+refused "EISDIR: illegal operation on a directory, read"
+remove ["files/project/.git/ari/local/knowledge"]
+ok nothing
+put ["files/project/.git/ari/local/knowledge","a file"]
+ok nothing
+doctorSetup ["localKnowledge",{"most":100}]
+refused "ENOTDIR: not a directory, scandir '<dir>/files/project/.git/ari/local/knowledge'"
+files/bin open directory
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/.git open directory
+files/project/.git/ari open directory
+files/project/.git/ari/local open directory
+files/project/.git/ari/local/knowledge open "a file"
+files/state open directory
+=== memories
+shell ["git init -q"]
+ok nothing
+doctorSetup ["memoryImport",{}]
+refused "Ariadne is not initialised in this repository" | "Run 'ari install'" Exit
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+refused "Ariadne is not initialised in this repository" | "Run 'ari install'" Exit
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+doctorSetup ["memoryImport",{}]
+ok []
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok []
+doctorSetup ["remember",{"file":"notes.txt","text":"no memory"}]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok []
+doctorSetup ["remember",{"file":"one.md","text":"One"}]
+ok nothing
+doctorSetup ["memoryImport",{}]
+ok [{"detail":"Claude Code's auto memory is on here, so ari does not offer the import","hint":null,"name":"Claude Code memory import","status":"ok"}]
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"0"}}]
+ok [{"detail":"Claude Code's auto memory is on here, so ari does not offer the import","hint":null,"name":"Claude Code memory import","status":"ok"}]
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"1 of 1 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+doctorSetup ["remember",{"file":"two.md","text":"Two"}]
+ok nothing
+doctorSetup ["remember",{"file":"three.md","text":"Three"}]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"yes"}}]
+ok [{"detail":"3 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/project/.ari/knowledge/one.md","---\nkind: fact\ncreated: \"2026-01-05\"\nsources: [\"claude-memory:8b12507783d5becacbf2ebe5b01a60024d8728a8f86dcc818bce699e8b3320bc\"]\n---\nOne\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"2 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/project/.git/ari/local/imports/20260105T100000000Z.json","{\"at\":\"<place or time>\",\"created\":[],\"directory\":\"/memory\",\"files\":[{\"decision\":\"rejected\",\"name\":\"two.md\",\"sha256\":\"94a72c074cfe574742c9e99e863322f73feff82981d065ff65a0308f44f19f62\"}],\"id\":\"20260105T100000000Z\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/\"}\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"1 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/project/.git/ari/local/imports/20260105T100000000Z.json","{\"at\":\"<place or time>\",\"created\":[],\"directory\":\"/memory\",\"files\":[{\"decision\":\"imported\",\"name\":\"two.md\",\"sha256\":\"94a72c074cfe574742c9e99e863322f73feff82981d065ff65a0308f44f19f62\"}],\"id\":\"20260105T100000000Z\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/\"}\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"1 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/project/.git/ari/local/imports/20260105T100000000Z.json","{\"at\":\"<place or time>\",\"created\":[],\"directory\":\"/memory\",\"files\":[{\"decision\":\"imported\",\"name\":\"two.md\",\"sha256\":\"94a72c074cfe574742c9e99e863322f73feff82981d065ff65a0308f44f19f62\"}],\"id\":\"20260105T100000000Z\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/no/such/tree\"}\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"2 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected; 1 of them were imported in /no/such/tree, which no longer exists, and are not on this branch","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/project/.git/ari/local/imports/20260105T100000000Z-2.json","{\"at\":\"<place or time>\",\"created\":[],\"directory\":\"/memory\",\"files\":[{\"decision\":\"imported\",\"name\":\"three.md\",\"sha256\":\"926f52d1c1e19c0c58a7d39bf234a0d239352f5acfa26c73989d9c3845614999\"}],\"id\":\"20260105T100000000Z-2\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/no/other/tree\"}\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"2 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected; 2 of them were imported in /no/other/tree, /no/such/tree, which no longer exists, and are not on this branch","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/project/.git/ari/local/imports/20260105T100000000Z-2.json","{\"at\":\"<place or time>\",\"created\":[],\"directory\":\"/memory\",\"files\":[{\"decision\":\"imported\",\"name\":\"three.md\",\"sha256\":\"926f52d1c1e19c0c58a7d39bf234a0d239352f5acfa26c73989d9c3845614999\"}],\"id\":\"20260105T100000000Z-2\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/no/such/tree\"}\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"2 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected; 2 of them were imported in /no/such/tree, which no longer exists, and are not on this branch","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/project/.git/ari/local/imports/20260105T100000000Z-2.json","{\"at\":\"<place or time>\",\"created\":[],\"directory\":\"/memory\",\"files\":[{\"decision\":\"rejected\",\"name\":\"three.md\",\"sha256\":\"926f52d1c1e19c0c58a7d39bf234a0d239352f5acfa26c73989d9c3845614999\"}],\"id\":\"20260105T100000000Z-2\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/\"}\n"]
+ok nothing
+put ["files/project/.git/ari/local/imports/20260105T100000000Z.json","{\"at\":\"<place or time>\",\"created\":[],\"directory\":\"/memory\",\"files\":[{\"decision\":\"imported\",\"name\":\"two.md\",\"sha256\":\"94a72c074cfe574742c9e99e863322f73feff82981d065ff65a0308f44f19f62\"}],\"id\":\"20260105T100000000Z\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/\"}\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are imported or rejected","hint":null,"name":"Claude Code memory import","status":"ok"}]
+put ["files/project/.git/ari/local/imports/20260105T100000000Z.json","{"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+refused "The import ledger entry <dir>/files/project/.git/ari/local/imports/20260105T100000000Z.json is not valid JSON (<reason>)" | "Restore the file from a backup, or delete it to forget that import" Exit
+remove ["files/project/.git/ari/local/imports/20260105T100000000Z.json"]
+ok nothing
+remove ["files/project/.git/ari/local/imports/20260105T100000000Z-2.json"]
+ok nothing
+put ["files/project/.ari/knowledge/one.md","<<<<<<< ours\n"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+refused "Invalid knowledge entry \"one\": the file must start with a \"---\" line that opens the front matter" | "Restore .ari/knowledge/one.md from git" Exit
+remove ["files/project/.ari/knowledge/one.md"]
+ok nothing
+put ["files/home/.claude/settings.json","{\"autoMemoryDirectory\":\"~/notes\",\"autoMemoryEnabled\":false}"]
+ok nothing
+doctorSetup ["memoryImport",{}]
+ok [{"detail":"3 of 3 file(s) in <dir>/files/home/.claude/projects/<project>/memory are neither imported nor rejected","hint":"ari memory --import","name":"Claude Code memory import","status":"warn"}]
+put ["files/home/notes/a.md","A"]
+ok nothing
+doctorSetup ["memoryImport",{}]
+ok [{"detail":"<dir>/files/home/notes serves other projects too (user-setting), so ari does not offer the import; 'ari memory --import' still reads it","hint":null,"name":"Claude Code memory import","status":"ok"}]
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1"}}]
+ok [{"detail":"<dir>/files/home/notes serves other projects too (user-setting), so ari does not offer the import; 'ari memory --import' still reads it","hint":null,"name":"Claude Code memory import","status":"ok"}]
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1","CLAUDE_CONFIG_DIR":"<root>/files/other","CLAUDE_CODE_PROJECT_DIR_NAME":"mine"}}]
+ok []
+put ["files/other/projects/mine/memory/b.md","B"]
+ok nothing
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"1","CLAUDE_CONFIG_DIR":"<root>/files/other","CLAUDE_CODE_PROJECT_DIR_NAME":"mine"}}]
+ok [{"detail":"<dir>/files/other/projects/mine/memory serves other projects too (project-dir-name), so ari does not offer the import; 'ari memory --import' still reads it","hint":null,"name":"Claude Code memory import","status":"ok"}]
+remove ["files/home/.claude"]
+ok nothing
+remove ["files/other"]
+ok nothing
+files/bin open directory
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/home/notes open directory
+files/home/notes/a.md open "A"
+files/project open directory
+files/project/.ari open directory
+files/project/.ari/config.json open "{}"
+files/project/.ari/knowledge open directory
+files/project/.git open directory
+files/project/.git/ari open directory
+files/project/.git/ari/local open directory
+files/project/.git/ari/local/imports open directory
+files/state open directory

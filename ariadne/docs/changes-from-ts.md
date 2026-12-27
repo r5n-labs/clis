@@ -76,6 +76,10 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A worker starts with the options of Bun that ari itself was started with | it starts with the words of ari alone | the program is ari itself, there is no Bun |
 | When the start time of a new worker cannot be read, ari says that the worker could not start, and the worker goes on | ari stops that worker and says what it could not read | nobody would know of a worker that goes on |
 | A signal while a command of the configuration runs kills it at once | it is told to end and has two seconds before it is killed | the same as for every other command that ari starts |
+| The time of the last attempt in `.git/ari/run/notify.json` may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; with another one the file is read as a damaged one | the others depend on the time zone of the machine, and only ari writes this file |
+| `.git/ari/run/notify.json cannot be read (JSON Parse error: <words>)` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
+| A run names the directories that it leaves alone in the order of the file system | in the order of their names | the report is the same on every system |
+| A record or a contract that this version cannot read for certain (see "Values", "Patterns" and "Verify") is read | the task is skipped, or fails its integration with `verify cannot judge the combined tree of <branch>: ..`, and the run goes on with the others | what ari cannot judge is no pass, and it concerns only that task |
 
 ## Updates
 
@@ -105,7 +109,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| `ari install` in a terminal draws a line in front of everything, frames around the state, the plan and the result, and coloured signs in front of messages, all on stdout | each part stands below its title on plain lines, and messages are plain lines, with `warning:` and `hint:` in front of those about a problem; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| `ari install` in a terminal draws a line in front of everything, frames around the state, the plan and the result, and coloured signs in front of messages, all on stdout | each part stands below its title on plain lines, and messages are plain lines, with `warning:` or `error:` in front of those about a problem and their other lines beside that word; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
 | A moving sign says `Looking at this repository`, `Writing <file>` and `Checking the installation` | only what was done is said, a line for each target after it was written | each of these takes less than a second, and lines that stay are what a person needs when a run stops |
 | The question for the name of a model does not take a name that starts with `-`, and says so below the field | it says so and asks again | `clikit` checks an answer after it was given |
 
@@ -184,7 +188,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| `ari --interactive` puts its name into a coloured box, the suggestions into a frame, and draws a line in front of everything, all on stdout | the name, the suggestions as the help shows them, and the good-bye are plain lines on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what the commands answer |
+| `ari --interactive` puts its name into a coloured box, the suggestions into a frame, and draws a line in front of everything, all on stdout | the name, the suggestions as the help shows them but broken between words where the terminal is too narrow, and the good-bye are plain lines on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what the commands answer |
 
 Its lists look like those of the browser below.
 
@@ -192,7 +196,7 @@ Its lists look like those of the browser below.
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones the terminal breaks, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones break between words, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
 | A list shows the hint of the choice under the pointer | the hint of every choice stands beside its label, and a label with a hint is cut to half of the terminal | `clikit` draws every list like this; without the cut a long entry would leave no room for its hint |
 | A choice that cannot be picked is dimmed, and says why only where ari has a hint for it | without a hint it says `not available` | `clikit` tells it in words, because not every terminal dims |
 

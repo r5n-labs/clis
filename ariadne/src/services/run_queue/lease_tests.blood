@@ -120,6 +120,30 @@ test "lease: one run at a time has the lock, and only a dead one loses it, as in
     }
 }
 
+/// A lease of the task `a` whose run has the process `owner` and whose agent is `agent`.
+priv fn claimed_lease_line(owner: str, agent: str) -> str {
+    let lease = BARE_LEASE.replace("\"task\":\"b\"", "\"task\":\"a\"").replace("\"pid\":9007199254740991,\"start\":null", owner).replace("\"agent\":null", "\"agent\":$agent")
+    "[\"work\",\"put\",\".git/ari/run/tasks/a.json\",$lease]"
+}
+
+test "lease: a run claims a lease only when neither its run nor its agent lives, as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let claim = r#"["work","claimLease","a",{"pid":"<pid>","start":"<start>"},"new"]"#
+        let dead = r#""pid":2147483647,"start":null"#
+        let lines: Vec<str> = [claim.clone()]
+        for owner in [dead.clone(), r#""pid":"<pid>","start":"<start>""#, r#""pid":"<pid>","start":null"#, r#""pid":"<pid>","start":"another start""#] {
+            for line in [claimed_lease_line(owner, "null"), claim.clone()] { lines.push(line.clone()) }
+        }
+        for member in [dead.clone(), r#""pid":"<pid>","start":"<start>""#, r#""pid":"<pid>","start":null"#, r#""pid":"<pid>","start":"another start""#] {
+            let agent = "{$member,\"pgid\":2147483647,\"since\":\"t\",\"exited\":false,\"history\":0,\"lastFailureAt\":null}"
+            for line in [claimed_lease_line(dead, agent), claim.clone()] { lines.push(line.clone()) }
+        }
+        lines.push(claimed_lease_line(dead, "null"))
+        lines.push(claim.replace("\"new\"", "null"))
+        assert_same_queue_story("lease-claim", QueueStory { script: LEASE_REPOSITORY, acts: std.text.join(lines, "\n") })?
+    }
+}
+
 /// Lets `racers` take the lock of the runs in turn, `rounds` times each. Half of the time the one before
 /// died with it.
 priv fn race_runs(dir: str, racers: [LockVersion], rounds: u64) needs { Programs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
@@ -168,21 +192,24 @@ priv fn lock_place(host: str, space: str) -> LockPlace {
     LockPlace { host: host.clone(), process_space: if space.is_empty() { .None } else { .Some(space.clone()) } }
 }
 
-priv const QUEUE_FILE_BASES: [(str, str); 7] = [
+priv const FULL_QUEUE_REPORT: str = r#"{"branch":"b","diverged":true,"drafts":[{"id":"x","worktree":null},{"id":"y","worktree":"/w/a"}],"endedAt":"e","kept":[{"worktree":"/w/k","reason":"held"}],"notOnBranch":["n"],"reason":"r","recovered":[{"detail":"d","id":null,"kind":"lock"},{"detail":"d","id":"a","kind":"cleaned-up"}],"root":"/w","run":"r","startedAt":"s","state":"failed","tasks":[{"action":{"command":"c","cwd":"/w"},"branch":"t/a","changed":true,"commit":"h","costUsd":0.25,"design":"/w/d.md","durationMs":7,"id":"a","interruptedLog":"/l","log":"/l","outcome":"integrated","reason":"r","stage":"implement","tail":"x","tokens":{"cacheRead":3,"cacheWrite":2,"input":100,"output":5,"reasoning":null},"turnCount":2,"usageTurns":1,"worker":{"exitCode":null,"log":"/l","result":"/r"},"worktree":"/w/a"}],"tip":"h","version":1,"waitingOn":[{"dependsOn":["a"],"id":"b"}],"warnings":["w"],"workers":2}"#
+priv const BARE_QUEUE_REPORT: str = r#"{"branch":"b","diverged":false,"drafts":[],"endedAt":null,"kept":[],"notOnBranch":[],"reason":null,"recovered":[],"root":"/w","run":"r","startedAt":"s","state":"running","tasks":[],"tip":null,"version":1,"waitingOn":[],"warnings":[],"workers":1}"#
+priv const QUEUE_FILE_BASES: [(str, str); 9] = [
     ("lease", FULL_LEASE), ("lease", BARE_LEASE),
     ("lock", r#"{"version":1,"run":"r","pid":4242,"host":"h","start":null,"root":"/w","branch":"b","startedAt":"t"}"#),
     ("lock", r#"{"version":1,"run":"r","pid":4242,"host":"h","processSpace":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","start":"s","root":"/w","branch":"b","startedAt":"t"}"#),
     ("branch", r#"{"version":1,"branch":"b","tip":"t","next":null}"#),
     ("worker", r#"{"agent":"queue","outcome":"waiting","reason":"Stage design waits for a person","settles":[],"task":"t-one","turns":[],"waitsFor":"approval"}"#),
     ("worker", r#"{"error":{"_tag":"ConfigNotTrusted","causes":[],"exitCode":1,"hint":"Run it","message":"No"},"future":1}"#),
+    ("report", FULL_QUEUE_REPORT), ("report", BARE_QUEUE_REPORT),
 ]
 priv const QUEUE_FILE_VALUES: [str; 28] = [
     "null", "true", "false", "0", "1", "2", "-1", "1.5", "1e3", "9007199254740991", "9007199254740992", "\"\"", "\"x\"", "\"1\"", "[]", "{}", "[null]", "\"done\"", "\"blocked\"", "\"unavailable\"", "\"contract\"",
     "\"integration\"", "\"skipped\"", "\"swap\"", "\"conflict\"", "\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbB\"", "\"gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg\"", "{\"cwd\":\"\",\"command\":\"\"}",
 ]
 priv const QUEUE_FILE_NAMES: [str; 12] = ["version", "x", "__proto__", "processSpace", "skippedRuns", "interrupted", "interruptedRuns", "history", "lastFailureAt", "error", "waitsFor", "hint"]
-priv const RECORDED_QUEUE_FILES: u64 = 420
-priv const LIVE_QUEUE_FILES: u64 = 6_000
+priv const RECORDED_QUEUE_FILES: u64 = 540
+priv const LIVE_QUEUE_FILES: u64 = 9_000
 
 test "lease: the files of a run are read, or refused, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live } {
@@ -259,6 +286,11 @@ priv fn file_value(paths: RunPaths, kind: str, text: str) -> std.json.Value need
             let named = lease.clone()
             named.task = "a"
             clikit.str_json(stable_stringify(lease_json(named)))
+        },
+        "report" => {
+            let path = run_report_path(paths, "20260101-000000-000")
+            put(path, text) catch { e => fail file_fault("open", path, e) }
+            queue_report_json(newest_report(paths)?, .ReadBack)
         },
         "lock" => {
             put(paths.lock, text) catch { e => fail file_fault("open", paths.lock, e) }

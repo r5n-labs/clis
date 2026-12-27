@@ -519,6 +519,10 @@ ok {"code":0,"err":"","out":"0 changed files lie inside the scope of \"keep-in\"
 ok nothing
 ["ari",{},"scope","--staged"]
 ok {"code":1,"err":"","out":"1 changed file lies outside the scope of \"keep-in\":\n  other/a.txt\n"}
+["ari",{},"scope","--staged=false"]
+ok {"code":1,"err":"","out":"2 changed files lie outside the scope of \"keep-in\":\n  other/a.txt\n  other/b.txt\n"}
+["ari",{},"scope","--no-staged"]
+ok {"code":1,"err":"","out":"2 changed files lie outside the scope of \"keep-in\":\n  other/a.txt\n  other/b.txt\n"}
 ["ari",{},"scope","--staged","--json"]
 ok {"code":1,"err":"","out":"{\n  \"checked\": [\n    \"other/a.txt\",\n    \"src/app.txt\",\n    \"src/new.txt\"\n  ],\n  \"ok\": false,\n  \"outside\": [\n    \"other/a.txt\"\n  ],\n  \"reason\": \"1 changed file lies outside the scope of \\\"keep-in\\\"\",\n  \"staged\": true,\n  \"task\": \"keep-in\"\n}\n"}
 ["sh","git rm -qf --cached other/a.txt; rm -r other"]

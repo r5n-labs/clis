@@ -1,0 +1,366 @@
+namespace ariadne
+
+test "queue: a signal ends the agent and is no result, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-interrupt", [
+("interrupt-adding", r#"project
+agent "$WORK"
+ready a
+ready b
+commit tasks
+git_with 'case "$*" in *"worktree add --quiet -b ari/task/b "*) if once add; then echo $$ >"$HOME/adder"; : >"$HOME/adding"; hold never; exit 1; fi ;; esac'
+APART=1 begin first run --all --json
+there "$HOME/adding"
+group INT first.pid
+end first
+one_gone adder
+state
+ari run --all --json
+state
+turns
+"#),
+("interrupt-agent", r#"project
+agent "$HELD"
+ready a
+ready b
+commit tasks
+begin first run --all --json
+recorded a
+one INT first.pid
+end first
+lives a
+told files run_files
+told lease cat .git/ari/run/tasks/a.json
+ari run --report --json
+ari run --report
+: >"$HOME/release"
+ari run --all --json
+state
+turns
+"#),
+("interrupt-setup", r#"project ',"run":{"setup":[["sh","-c","if [ \"$(basename \"$PWD\")\" = b ] && [ ! -e ../../../passed ]; then : >../../../setting; while [ ! -e ../../../passed ]; do sleep 0.1; done; fi"]]}'
+agent "$WORK"
+ready a
+ready b
+commit tasks
+begin first run --all --json
+there "$HOME/setting"
+one TERM first.pid
+end first
+state
+: >"$HOME/passed"
+ari run --all --json
+state
+turns
+"#),
+("interrupt-term", r#"project
+agent "$HELD"
+ready a
+ready b
+commit tasks
+begin first run --all
+recorded a
+one TERM first.pid
+end first
+lives a
+told files run_files
+told lease cat .git/ari/run/tasks/a.json
+ari run --report --json
+ari run --report
+: >"$HOME/release"
+ari run --all
+state
+turns
+"#),
+("interrupt-verify", r#"CHECK="if [ -e other.txt ] && [ ! -e $HOME/passed ]; then : >$HOME/verifying; while [ ! -e $HOME/passed ]; do sleep 0.1; done; fi; ls d/file.txt"
+project "$REVIEWED"
+agent "$DESIGN; $WORK"
+ready d 'pack: "feature"' "criteria: [{ id: \"AC-1\", text: \"d/file.txt exists\", checks: [feature] }]" "checks: { feature: { run: \"$CHECK\" } }"
+ready e
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/d && person approve d)
+git merge -q --ff-only ari/integration
+echo other >other.txt
+commit 'launch change'
+begin first run --all --json
+there "$HOME/verifying"
+told lease cat .git/ari/run/tasks/d.json
+one TERM first.pid
+end first
+state
+: >"$HOME/passed"
+ari run --all --json
+state
+"#),
+("interrupt-unsaved", r#"project
+agent "$HELD"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+mv .git/ari/run/reports "$HOME/reports"
+echo x >.git/ari/run/reports
+one INT first.pid
+end first
+lives a
+told lease leases
+told lock ls .git/ari/run
+mv "$HOME/reports" .git/ari/run/reports-back
+ari run --all --json
+"#)])?
+    }
+}
+
+test "queue: a stopped turn does not count, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-stop", [
+("stop-INT", r#"project
+agent 'case $n in 1) lead; hold release ;; 2) end_run KILL ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+one INT first.pid
+end first
+told lease leases
+ari run --all --json
+over a
+told lease leases
+ari run --all --json
+state
+turns
+"#),
+("stop-TERM", r#"project
+agent 'case $n in 1) lead; hold release ;; 2) end_run KILL ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+one TERM first.pid
+end first
+told lease leases
+ari run --all --json
+over a
+told lease leases
+ari run --all --json
+state
+turns
+"#),
+("stop-counted", r#"project
+agent 'case $n in 1|2) lead; hold release ;; 3) end_run KILL ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+begin second run --all --json
+recorded a
+told lease leases
+one INT second.pid
+end second
+told lease leases
+ari run --all --json
+over a
+ari run --all --json
+state
+turns
+"#),
+("stop-person", r#"project
+agent 'case $n in 1|2) lead; hold release ;; 3) end_run KILL ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+rm "$HOME/a.leader"
+(cd .ari-worktrees/a && begin person run --json)
+recorded a
+one INT person.pid
+end person
+told lease leases
+ari run --all --json
+over a
+ari run --all --json
+state
+turns
+"#),
+("stop-person-unavailable", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'case $n in 1) exit 3 ;; 2) lead; hold release ;; 3) end_run KILL ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/a && begin person run --json)
+recorded a
+one INT person.pid
+end person
+told lease leases
+ari run --all --json
+over a
+ari run --all --json
+state
+turns
+"#),
+("stop-recovering", r#"project
+agent 'case $n in 1) lead; hold release ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+git_with 'case "$PWD" in */.ari-worktrees/a) if once stop; then kill -INT "$PPID"; hold=0; while kill -0 "$PPID" 2>/dev/null && [ $hold -lt 200 ]; do hold=$((hold + 1)); sleep 0.05; done; fi ;; esac'
+begin second run --all --json
+end second
+told lease leases
+ari run --all --json
+state
+turns
+"#),
+("stop-broken-lease", r#"project
+agent 'case $n in 1) lead; hold release ;; 2) noted; printf broken >"$HOME/project/.git/ari/run/tasks/a.json"; : >"$HOME/broken"; hold release ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+(cd .ari-worktrees/a && begin person run --json)
+there "$HOME/broken"
+one INT person.pid
+end person
+told lease leases
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: crashes and stops in turn, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-alternate", [
+("alternate-death", r#"project
+agent 'if [ $((n % 2)) = 0 ]; then '"$WORK"'; end_run TERM; hold never; else end_run KILL; fi'
+ready a
+commit tasks
+for run in 1 2 3 4 5 6 7 ; do ari run --all --json; over a; told lease leases; done
+state
+turns
+"#),
+("alternate-stop", r#"project
+agent 'if [ $((n % 2)) = 1 ]; then '"$WORK"'; end_run TERM; hold never; else end_run KILL; fi'
+ready a
+commit tasks
+for run in 1 2 3 4 5 6 ; do ari run --all --json; over a; told lease leases; done
+state
+turns
+"#)])?
+    }
+}
+
+test "queue: a task that crashes ari again and again goes to a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-bound", [
+("bound-answered", r#"project
+agent 'if [ -e "$HOME/answered" ]; then '"$WORK"'; else end_run KILL; fi'
+ready a
+commit tasks
+ari run --all --json
+over a
+ari run --all --json
+over a
+ari run --all --json
+over a
+: >"$HOME/answered"
+(cd .ari-worktrees/a && person answer a 'Go on')
+ari run --all --json
+state
+turns
+"#),
+("bound-count", r#"project
+agent 'cp "$HOME/project/.git/ari/run/tasks/a.json" "$HOME/lease.$n"; case $n in 1|3) exit 0 ;; 2|4) end_run KILL ;; *) '"$WORK"' ;; esac'
+ready a 'budget: { attempts: 5 }'
+commit tasks
+ari run --all --json
+over a
+ari run --all --json
+over a
+ari run --all --json
+told counts grep -H skippedRuns "$HOME/lease.1" "$HOME/lease.2" "$HOME/lease.3" "$HOME/lease.4" "$HOME/lease.5"
+state
+turns
+"#),
+("bound-leftover", r#"project
+agent 'lead; '"$WORK"'; sleep 170 >/dev/null 2>&1 </dev/null & echo $! >"$HOME/member"; end_run KILL; exit 0'
+ready a
+commit tasks
+for run in 1 2 3 4 5; do
+  ari run --all --json
+  if [ "$((run % 2))" = 0 ]; then group KILL a.leader; one_gone member; group_gone a.leader; fi
+done
+state
+turns
+"#),
+("bound-nothing", r#"project
+agent "end_run KILL"
+ready a
+commit tasks
+ari run --all --json
+over a
+ari run --all --json
+over a
+told lease leases
+ari run --all --json
+over a
+ari run --all --json
+state
+turns
+"#),
+("bound-outlives", r#"project
+agent "$WORK; end_run KILL; hold never"
+ready a
+commit tasks
+ari run --all --json
+ari run --all --json
+told lease leases
+ari run --all --json
+ari run --all --json
+state
+turns
+"#),
+("bound-stopped", r#"project
+agent "$WORK; end_run TERM; hold never"
+ready a
+commit tasks
+ari run --all --json
+ari run --all --json
+told lease leases
+ari run --all --json
+ari run --all --json
+ari run --all --json
+state
+turns
+"#),
+("bound-wrote", r#"project
+agent "$WORK; end_run KILL"
+ready a
+commit tasks
+ari run --all --json
+over a
+ari run --all --json
+over a
+told lease leases
+ari run --all --json
+over a
+ari run --all --json
+state
+turns
+"#)])?
+    }
+}

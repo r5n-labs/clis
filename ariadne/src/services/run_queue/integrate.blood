@@ -1,0 +1,184 @@
+namespace ariadne
+
+/// `TaskRef`: a done task on its way to the branch of the run.
+@derive(std.Eq, std.Show)
+priv struct DoneTask {
+    id: str
+    worktree: str
+    /// The commit that its branch started from.
+    fork: str
+    title: str
+    pack: str
+    /// Whether an earlier run ended while it judged the checks on the combined tree.
+    reverify: bool
+}
+
+/// `StepFailure`: why the integration of a task stopped.
+priv struct StepFailure {
+    step: LeaseStep
+    reason: str
+    /// The failure that ends the whole run, when there is one.
+    ends: Option<clikit.Fault> = .None
+    /// Whether the next run tries again without a change in the worktree.
+    retry: bool = false
+}
+
+/// `Integrated`: `commit` is the end of the branch of the run now, and `fork` was before.
+@derive(std.Eq, std.Show)
+priv struct IntegratedTask {
+    commit: str
+    fork: str
+    /// Whether it changed a file outside `.ari/`.
+    changed: bool
+}
+
+/// Where the branch of a task stands after it was placed on the branch of the run.
+priv struct PlacedTask {
+    head: str
+    rebased: bool
+}
+
+/// `commitTask`: commits all that the worktree of `task` holds, unless that is done, and gives the commit.
+priv fn commit_task(q: Queue, task: DoneTask) -> Result<str, StepFailure> needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
+    if left_branch(task, q.branch)? is .Some(away) { return .Err(away) }
+    let head = revision_or_fail(task.worktree, HEAD_REVISION)?
+    if is_committed_done(task.worktree, head, task.id)? && changed_paths_of(task.worktree)?.is_empty() { return .Ok(head) }
+    let added = try task_git(task.worktree, ["add", "--all"], GitOptions {})
+    if added is .Err(f) {
+        if is_interruption(f) { fail f }
+        return .Err(StepFailure { step: .Commit, reason: f.message.clone() })
+    }
+    let seconds = q.config.check_timeout_seconds
+    let body = "Ariadne task ${task.id} (${task.pack}), run ${q.run}."
+    let ran = run_limited(task.worktree, ["git", "commit", "--quiet", "-m", task.title.clone(), "-m", body], seconds)?
+    if !ran.timed_out && ran.exit_code == SUCCESS { return .Ok(revision_or_fail(task.worktree, HEAD_REVISION)?) }
+    let cause = if ran.timed_out { "did not finish within ${js_number(seconds)} seconds" } else { "failed" }
+    let said = if ran.tail.is_empty() { NO_OUTPUT.clone() } else { ran.tail.clone() }
+    .Err(StepFailure { step: .Commit, reason: "git commit $cause: $said; fix it in ${task.worktree}, $RUN_AGAIN" })
+}
+
+/// `integrateTask`: puts the commits of `task` on the branch of the run, judges the checks again when the branch
+/// has moved on since the task was done, and moves the branch.
+priv fn integrate_task(mut q: Queue, task: DoneTask) -> Result<IntegratedTask, StepFailure> needs { Workflow } fails { clikit.Fault } {
+    if left_branch(task, q.branch)? is .Some(away) { return .Err(away) }
+    let old = revision_or_fail(q.root, branch_ref(q.branch))?
+    if old != q.tip { return .Err(ending_step(moved_branch(q.paths, q.branch, old, q.tip))) }
+    let head = revision_or_fail(task.worktree, HEAD_REVISION)?
+    let placed = match place_on_tip(q, task, old, head)? {
+        .Ok(own) => own,
+        .Err(f) => return .Err(f),
+    }
+    let read = try read_task_record(task.worktree, task.id)
+    let record = read_in_task_worktree(task.worktree, task.id, "reading the record of task \"${task.id}\"", read)?
+    let judged: Option<str> = if record.evidence.is_empty() { .None } else { .Some(record.evidence[record.evidence.len() - 1].tree_hash.clone()) }
+    let moved = task.reverify || placed.rebased || record.base != .Some(old.clone())
+    if moved || tree_differs(task.worktree, judged)? {
+        if verify_again(q.branch, task, old, placed.head)? is .Some(f) { return .Err(f) }
+    }
+    if checked_out_in(q.root, q.branch)? is .Some(holder) {
+        return .Err(ending_step(unusable_branch(
+            "${q.branch} is checked out in the worktree at $holder; ari moves it only while no worktree has it",
+            "Check out another branch there, then run 'ari run --all' again",
+        )))
+    }
+    let now = revision_or_fail(q.root, branch_ref(q.branch))?
+    if now != q.tip { return .Err(ending_step(moved_branch(q.paths, q.branch, now, q.tip))) }
+    let swapped = try move_branch(q.paths, q.root, BranchMove { branch: q.branch.clone(), from: old.clone(), to: placed.head.clone() })
+    if swapped is .Err(f) { if is_exit(f) { return .Err(ending_step(f)) } else { fail f } }
+    q.tip = placed.head.clone()
+    .Ok(IntegratedTask { commit: placed.head.clone(), changed: changed_outside_ari(task.worktree, old, placed.head)?, fork: old })
+}
+
+/// A step that ends the whole run with `f`.
+priv fn ending_step(f: clikit.Fault) -> StepFailure {
+    StepFailure { step: .Swap, reason: reason_of(f), ends: .Some(f.clone()) }
+}
+
+/// `cleanUp`: removes the worktree, the branch and the trust of an integrated task, or gives the reason why git
+/// keeps the worktree.
+priv fn clean_up_task(q: Queue, id: str, worktree: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    let removed = try {
+        let refusal = remove_worktree(q.root, worktree)?
+        if refusal.is_none() { delete_task_branch(worktree_context(q), id)? }
+        refusal
+    }
+    match move removed {
+        .Ok(refusal) => if refusal.is_some() { return refusal },
+        .Err(f) => if is_exit(f) { return .Some(reason_of(f)) } else { fail f },
+    }
+    let _ = remove_trust_record(worktree)?
+    .None
+}
+
+/// `changedOutsideAri`.
+priv fn changed_outside_ari(cwd: str, from: str, to: str) -> bool needs { Programs } fails { clikit.Fault } {
+    tree_changes(cwd, from, to)?.any({ path => !path.starts_with("$ARI_DIRECTORY/") })
+}
+
+/// The files that differ between the trees `from` and `to`.
+priv fn tree_changes(cwd: str, from: str, to: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let args = DIFF_NAMES.to_vec()
+    for word in [from.clone(), to.clone(), "--"] { args.push(word.clone()) }
+    split_nul(task_git(cwd, args, GitOptions {})?.stdout)
+}
+
+/// `placeOnTip`: puts the commits of `task` behind `old`, the end of the branch of the run, when they are not
+/// there yet.
+priv fn place_on_tip(q: Queue, task: DoneTask, old: str, head: str) -> Result<PlacedTask, StepFailure> needs { Store } fails { clikit.Fault } {
+    let (branch, worktree) = (q.branch.clone(), task.worktree.clone())
+    if is_queue_ancestor(worktree, old, head)? {
+        let _ = patch_lease(q, task.id, |mut own: Lease| { own.fork = old.clone() })?
+        return .Ok(PlacedTask { head: head.clone(), rebased: false })
+    }
+    if !is_queue_ancestor(worktree, task.fork, head)? {
+        return .Err(StepFailure {
+            step: .Rebase,
+            reason: "${task_branch(task.id)} holds neither ${task.fork} nor $branch; rebase it onto $branch by hand with 'git rebase $branch' in $worktree, $RUN_AGAIN",
+        })
+    }
+    let _ = patch_lease(q, task.id, |mut own: Lease| { own.step = .Some(.Rebase) })?
+    let told = GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] }
+    let rebased = task_git(worktree, ["rebase", "--quiet", "--onto", old.clone(), task.fork.clone()], told)?
+    if rebased.exit_code == SUCCESS {
+        let _ = patch_lease(q, task.id, |mut own: Lease| {
+            own.fork = old.clone()
+            own.step = .Some(.Verify)
+        })?
+        return .Ok(PlacedTask { head: revision_or_fail(worktree, HEAD_REVISION)?, rebased: true })
+    }
+    let unmerged = split_nul(task_git(worktree, ["diff", "--name-only", "--diff-filter=U", "-z"], GitOptions {})?.stdout)
+    let _ = task_git(worktree, ["rebase", "--abort"], told)?
+    let place = if unmerged.is_empty() { last_lines(rebased.stderr, 1) } else { std.text.join(unmerged, ", ") }
+    .Err(StepFailure {
+        step: .Conflict,
+        reason: "rebase onto $branch conflicts in $place; resolve it in $worktree with 'git rebase --onto $branch ${task.fork}', $RUN_AGAIN",
+    })
+}
+
+/// `treeDiffers`: whether the commit holds other files than `tree`, on which the gates were judged.
+priv fn tree_differs(worktree: str, tree: Option<str>) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(judged) = tree else { return true }
+    let known = task_git(worktree, ["cat-file", "-e", "$judged^{tree}"], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
+    if known.exit_code != SUCCESS { return true }
+    tree_changes(worktree, judged, "HEAD^{tree}")?.any({ path => !is_ari_state_path(path, []) })
+}
+
+/// `leftBranch`: a failure when the worktree of `task` is no longer on its branch, or that branch does not hold
+/// the commit from which it started.
+priv fn left_branch(task: DoneTask, integration_branch: str) -> Option<StepFailure> needs { Programs } fails { clikit.Fault } {
+    let branch = task_branch(task.id)
+    let named = task_git(task.worktree, ["symbolic-ref", "-q", "HEAD"], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
+    if js_trimmed(named.stdout) != task_branch_ref(task.id) {
+        return .Some(StepFailure { step: .Commit, reason: "the worktree left $branch; check it out there again with 'git switch $branch' in ${task.worktree}, $RUN_AGAIN" })
+    }
+    if is_queue_ancestor(task.worktree, task.fork, revision_or_fail(task.worktree, HEAD_REVISION)?)? { return .None }
+    .Some(StepFailure {
+        step: .Commit,
+        reason: "$branch no longer holds ${task.fork}; compare them with 'git log ${task.fork}..$branch' in ${task.worktree} and rebase it onto $integration_branch, $RUN_AGAIN",
+    })
+}
+
+priv fn revision_or_fail(cwd: str, ref: str) -> str needs { Programs } fails { clikit.Fault } {
+    let .Some(found) = queue_revision(cwd, ref)? else { fail exit_fault("$ref names no commit in $cwd", "Check the repository there") }
+    found
+}

@@ -1,0 +1,922 @@
+=== resume-reset
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "skipped",
+      "reason": ".ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+      "stage": null,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "the drafts of the task worktree <home>/project/.ari-worktrees/k are left out: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json"
+  ],
+  "workers": 1
+}
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [
+    {
+      "reason": "the record of task \"k\" in <home>/project/.ari-worktrees/k reads ready although the task started there, and the worktree holds changes in k/file.txt; to keep that work, commit it on ari/task/k there, and the next 'ari run --all' starts the task again on that commit",
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "skipped",
+      "reason": "the record of task \"k\" in <home>/project/.ari-worktrees/k reads ready although the task started there, and the worktree holds changes in k/file.txt; to keep that work, commit it on ari/task/k there, and the next 'ari run --all' starts the task again on that commit",
+      "stage": null,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 3>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 3>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "k",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+-- branches
+refs/heads/ari/integration <hash 2> k
+refs/heads/main <hash 1> tasks
+-- commits
+<hash 3>
+Keep the work
+
+
+ k/file.txt | 1 +
+ 1 file changed, 1 insertion(+)
+<hash 2>
+k
+Ariadne task k (basic), run <run 3>.
+
+
+ .ari/tasks/k.json | 103 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 95 insertions(+), 8 deletions(-)
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+-- leases
+-- files
+./branch.json
+./logs/<run 1>/k-1.log
+./logs/<run 3>/k-1.log
+./reports/<run 1>.json
+./reports/<run 2>.json
+./reports/<run 3>.json
+./turns/<run 1>.jsonl
+./turns/<run 3>.jsonl
+-- checkout
+-- turns
+k <run 1>
+k <run 3>
+-- how the turns begin
+# k: k
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# k: k
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+exit 0
+=== resume-twice
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "skipped",
+      "reason": ".ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+      "stage": null,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "the drafts of the task worktree <home>/project/.ari-worktrees/k are left out: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json"
+  ],
+  "workers": 1
+}
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve k --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/k"
+      },
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "blocked",
+      "reason": "Task \"k\" was skipped in 2 runs in a row (.ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json). Fix the cause in <home>/project/.ari-worktrees/k and answer, and 'ari run --all' tries it again.",
+      "stage": null,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "the drafts of the task worktree <home>/project/.ari-worktrees/k are left out: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json"
+  ],
+  "workers": 1
+}
+= 1
+-- leases
+.git/ari/run/tasks/k.json
+{
+  "action": {
+    "command": "ari approve k --answer \"<answer>\"",
+    "cwd": "<home>/project/.ari-worktrees/k"
+  },
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 1>,
+  "reason": "Task \"k\" was skipped in 2 runs in a row (.ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json). Fix the cause in <home>/project/.ari-worktrees/k and answer, and 'ari run --all' tries it again.",
+  "run": "<run 2>",
+  "start": <start>,
+  "state": "blocked",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [
+    {
+      "reason": ".ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, then answer there with 'ari approve k --answer \"<answer>\"', and the next 'ari run --all' resumes the task",
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 3>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve k --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/k"
+      },
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "blocked",
+      "reason": "Task \"k\" was skipped in 2 runs in a row (.ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json). Fix the cause in <home>/project/.ari-worktrees/k and answer, and 'ari run --all' tries it again.",
+      "stage": null,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "the drafts of the task worktree <home>/project/.ari-worktrees/k are left out: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json"
+  ],
+  "workers": 1
+}
+= 1
+$ ari run --report
+Run <run 3> is finished on ari/integration at <hash 1>
+Warning: the drafts of the task worktree <home>/project/.ari-worktrees/k are left out: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json
+1 task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.
+k: blocked: Task "k" was skipped in 2 runs in a row (.ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json). Fix the cause in <home>/project/.ari-worktrees/k and answer, and 'ari run --all' tries it again.
+  0 turn(s), <duration> of agent time
+  In <home>/project/.ari-worktrees/k: ari approve k --answer "<answer>"
+Kept <home>/project/.ari-worktrees/k: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, then answer there with 'ari approve k --answer "<answer>"', and the next 'ari run --all' resumes the task
+= 0
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 4>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 4>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "k",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+-- branches
+refs/heads/ari/integration <hash 2> k
+refs/heads/main <hash 1> tasks
+-- commits
+<hash 2>
+k
+Ariadne task k (basic), run <run 4>.
+
+
+ .ari/tasks/k.json | 125 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++---------
+ k/file.txt        |   1 +
+ 2 files changed, 117 insertions(+), 9 deletions(-)
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+-- leases
+-- files
+./branch.json
+./logs/<run 1>/k-1.log
+./logs/<run 2>/k-1.log
+./logs/<run 4>/k-1.log
+./reports/<run 1>.json
+./reports/<run 2>.json
+./reports/<run 3>.json
+./reports/<run 4>.json
+./turns/<run 1>.jsonl
+./turns/<run 2>.jsonl
+./turns/<run 4>.jsonl
+-- checkout
+-- turns
+k <run 1>
+k <run 2>
+k <run 4>
+-- how the turns begin
+# k: k
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# k: k
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# k: k
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+exit 0
+=== resume-unstarted
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "skipped",
+      "reason": ".ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+      "stage": null,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "the drafts of the task worktree <home>/project/.ari-worktrees/k are left out: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json"
+  ],
+  "workers": 1
+}
+= 1
+-- leases
+.git/ari/run/tasks/k.json
+{
+  "action": null,
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 1>,
+  "reason": ".ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+  "run": "<run 1>",
+  "skippedRuns": 1,
+  "start": <start>,
+  "state": "skipped",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": "Agent \"script\" could not start: <home>/script; Fix agents.script.command in .ari/config.json",
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "unavailable",
+      "reason": "Agent \"script\" could not start: <home>/script; Fix agents.script.command in .ari/config.json",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- leases
+.git/ari/run/tasks/k.json
+{
+  "action": null,
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 2>,
+  "reason": "Agent \"script\" could not start: <home>/script; Fix agents.script.command in .ari/config.json",
+  "run": "<run 2>",
+  "start": <start>,
+  "state": "unavailable",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 3>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 3>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "skipped",
+      "reason": ".ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+      "stage": null,
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "the drafts of the task worktree <home>/project/.ari-worktrees/k are left out: .ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json"
+  ],
+  "workers": 1
+}
+= 1
+-- branches
+refs/heads/ari/integration <hash 1> tasks
+refs/heads/ari/task/k <hash 1> tasks
+refs/heads/main <hash 1> tasks
+-- commits
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+worktree <home>/project/.ari-worktrees/k
+branch refs/heads/ari/task/k
+-- leases
+.git/ari/run/tasks/k.json
+{
+  "action": null,
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 3>,
+  "reason": ".ari/config.json is not valid JSON (<cause>); Fix the JSON syntax of .ari/config.json; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+  "run": "<run 3>",
+  "skippedRuns": 1,
+  "start": <start>,
+  "state": "skipped",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+-- files
+./branch.json
+./logs/<run 1>/k-1.log
+./logs/<run 2>/k-1.log
+./logs/<run 3>/k-1.log
+./reports/<run 1>.json
+./reports/<run 2>.json
+./reports/<run 3>.json
+./tasks/k.json
+./turns/<run 1>.jsonl
+./turns/<run 2>.jsonl
+./turns/<run 3>.jsonl
+-- checkout
+!! .ari-worktrees/
+exit 0
+=== locked-lease
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve a --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/a"
+      },
+      "branch": "ari/task/a",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "a",
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/a"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [
+    {
+      "reason": "Another ari process is still changing the run lease of task \"a\"; Run the command again once it finishes; if no ari process is running, delete <home>/project/.git/ari/run/locks/tasks/a.lock; fix it in <home>/project/.ari-worktrees/a, then answer there with 'ari approve a --answer \"<answer>\"', and the next 'ari run --all' resumes the task",
+      "worktree": "<home>/project/.ari-worktrees/a"
+    }
+  ],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/b-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/b",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "b",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve a --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/a"
+      },
+      "branch": "ari/task/a",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "a",
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/a"
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- lease
+.git/ari/run/tasks/a.json
+{
+  "action": {
+    "command": "ari approve a --answer \"<answer>\"",
+    "cwd": "<home>/project/.ari-worktrees/a"
+  },
+  "agent": null,
+  "branch": "ari/task/a",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 1>,
+  "reason": "Which API?",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "blocked",
+  "step": null,
+  "task": "a",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/a"
+}
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 3>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve a --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/a"
+      },
+      "branch": "ari/task/a",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "a",
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/a"
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- branches
+refs/heads/ari/integration <hash 2> b
+refs/heads/ari/task/a <hash 1> tasks
+refs/heads/main <hash 3> more
+-- commits
+<hash 2>
+b
+Ariadne task b (basic), run <run 2>.
+
+
+ .ari/tasks/b.json | 103 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ b/file.txt        |   1 +
+ 2 files changed, 96 insertions(+), 8 deletions(-)
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+worktree <home>/project/.ari-worktrees/a
+branch refs/heads/ari/task/a
+-- leases
+.git/ari/run/tasks/a.json
+{
+  "action": {
+    "command": "ari approve a --answer \"<answer>\"",
+    "cwd": "<home>/project/.ari-worktrees/a"
+  },
+  "agent": null,
+  "branch": "ari/task/a",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 2>,
+  "reason": "Which API?",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "blocked",
+  "step": null,
+  "task": "a",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/a"
+}
+-- files
+./branch.json
+./logs/<run 1>/a-1.log
+./logs/<run 2>/b-1.log
+./reports/<run 1>.json
+./reports/<run 2>.json
+./reports/<run 3>.json
+./tasks/a.json
+./turns/<run 1>.jsonl
+./turns/<run 2>.jsonl
+-- checkout
+!! .ari-worktrees/
+exit 0
