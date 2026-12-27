@@ -8,7 +8,7 @@ priv const JSON_FLAG: str = "--json"
 
 /// The options of `words` as the program reads them for `doc`, and the operands.
 priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, Vec<str>) fails { clikit.Fault } {
-    let call = command_call(doc, words, words.contains(JSON_FLAG))?
+    let call = command_call(doc, words, words.any({ word => word == JSON_FLAG }))?
     (copied(call.options), call.operands.clone())
 }
 
