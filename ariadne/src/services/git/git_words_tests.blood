@@ -1,0 +1,41 @@
+namespace ariadne
+
+/// A `git` that writes its third last argument to its output and the second last one to its errors, and
+/// ends with the last one. Every other command of it fails without an error.
+priv const STAND_IN_GIT: str = "#!/bin/sh\ncase \" $$* \" in *\" say \"*) ;; *) echo unexplained; exit 4 ;; esac\nwhile [ $$# -gt 3 ]; do shift; done\nprintf '%s' \"$$1\"\nprintf '%s' \"$$2\" >&2\nexit \"$$3\"\n"
+/// Output, errors, exit code and the codes that are answers.
+priv const GIT_SAYINGS: [(str, str, u64, str); 10] = [
+    ("out", "err", 0, "null"),
+    ("out", "err", 0, "[1]"),
+    ("out", "err", 1, "[0,1]"),
+    ("out", "err", 1, "null"),
+    (" out \n", "", 1, "null"),
+    ("out", " \n", 1, "null"),
+    ("", "\n err\nmore \n", 129, "[0,128]"),
+    ("", "", 1, "null"),
+    (" \n", "\t", 1, "null"),
+    ("", "", 0, "null"),
+]
+
+test "git: a failure gives the words of git, and a program of the project never stands in for git" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("git-words")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-git-words")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for (place, text) in [("bin/git", STAND_IN_GIT), ("project/git", "#!/bin/sh\necho the program of the project\n"), ("project/tools/git", "#!/bin/sh\necho the program of the project\n")] {
+            put(std.path.join(dir, place), text)?
+            change_mode(std.path.join(dir, place), 0o755)?
+        }
+        let questions: Vec<std.json.Value> = [texts_json(["checkoutHash", "a", "b"])]
+        for (out, err, code, allowed) in GIT_SAYINGS {
+            questions.push(js_list([clikit.str_json("changedLines"), texts_json(["say", out.clone(), err.clone(), "$code"]), parse_js(allowed)?]))
+        }
+        let scenarios = [GitScenario { name: "project", script: ":", questions: compact_json(js_list(questions)) }]
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", ":.:tools:$dir/bin:${std.sys.Env.var("PATH") ?? ""}")])?) } {
+            let expected = answer(mut r, "words", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
+            assert_same_git(dir, "words", expected, git_answer_lines(dir, scenarios, false)?)
+        }
+        close_recording(r)?
+    }
+}
