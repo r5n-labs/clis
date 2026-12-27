@@ -49,7 +49,7 @@ priv fn presence_answer(s: DecisionStory, name: str, words: [str]) -> std.json.V
 priv fn presence_told(s: DecisionStory, name: str, words: [str]) -> std.json.Value needs { PresencePrompt } fails { clikit.Fault } {
     let place = if words.len > 0 { std.path.join(s.dir, words[0]) } else { s.dir.clone() }
     match name {
-        "ask" => confirmed_json(confirm_presence(.TouchId, told_request(s, "", words))?),
+        "ask" => confirmed_json(confirm_presence(if words[0] == "terminal" { .Terminal } else { .TouchId }, told_request(s, "", words[1..]))?),
         "challenge" => clikit.str_json(presence_challenge(words[0])?),
         "confirm" => {
             let request = told_request(s, words[1], words[2..])

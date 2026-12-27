@@ -5,7 +5,8 @@ priv const PROBE_KEPT: str = "the test kept everything"
 /// Asks the person whom the stand-in or the terminal has in the way that `resolve_presence` finds for the
 /// directory `args[1]`, or does another of these acts:
 /// - `probe <root> <screen>` prints how the question ended;
-/// - `early <root> <screen>` does the same for a person who types a key before the question appears;
+/// - `early <root> <screen>` asks a person who types a key before the question appears, and ends as a
+///   command does;
 /// - `dialog <program>` runs `program` in place of the one that opens the dialog, and prints its answer.
 ///   The script that opens it is not in this program.
 priv fn help_with_presence(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll } fails { clikit.Fault } {
@@ -17,7 +18,7 @@ priv fn help_with_presence(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll 
             match asked {
                 .Ok(method) => "confirmed ${name_of(PRESENCE_METHODS, method)}",
                 .Err(f) => {
-                    if is_interruption(f) { fail f }
+                    if is_interruption(f) || args[0] == "early" { fail f }
                     print_line("refused ${f.tag}")
                     return f.code
                 },

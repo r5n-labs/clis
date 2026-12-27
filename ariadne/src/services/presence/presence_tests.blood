@@ -263,7 +263,7 @@ priv const STORY_AGENTS: [str; 95] = [
 
 /// What the person sees and answers, with the stand-in for Touch ID and with a key whose signatures were
 /// made before.
-priv const STORY_ASKED: [str; 76] = [
+priv const STORY_ASKED: [str; 78] = [
     "variable ARI_TEST_PRESENCE accept",
     "variable ARI_TEST_PRESENCE_REASONS <dir>/reasons",
     "challenge d1",
@@ -272,10 +272,12 @@ priv const STORY_ASKED: [str; 76] = [
     "show reasons",
     "variable ARI_TEST_PRESENCE cancel",
     "confirm main d1 approve \\n the  design \\n | Approve it? | it stayed",
-    "ask approve | Approve it? | it stayed",
+    "ask touch-id approve | Approve it? | it stayed",
     "show said",
     "variable ARI_TEST_PRESENCE unavailable",
-    "ask approve | Approve it? | it stayed",
+    "ask touch-id approve | Approve it? | it stayed",
+    "show said",
+    "ask terminal approve | Approve it? | it stayed",
     "show said",
     "show reasons",
     "sh git config --global user.signingkey \"$$PWD/keys/touch\"",

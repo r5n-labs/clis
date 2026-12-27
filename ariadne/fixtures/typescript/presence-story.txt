@@ -561,16 +561,20 @@ variable ARI_TEST_PRESENCE cancel
 ok nothing
 confirm main d1 approve \n the  design \n | Approve it? | it stayed
 ok {"hint":"Run the command again and confirm when asked","message":"Presence was not confirmed with Touch ID: the test cancelled the dialog, so it stayed","refused":"ApproveNotConfirmed"}
-ask approve | Approve it? | it stayed
+ask touch-id approve | Approve it? | it stayed
 ok {"hint":"Run the command again and confirm when asked","message":"Presence was not confirmed with Touch ID: the test cancelled the dialog, so it stayed","refused":"ApproveNotConfirmed"}
 show said
 ok ["Approve it?"]
 variable ARI_TEST_PRESENCE unavailable
 ok nothing
-ask approve | Approve it? | it stayed
+ask touch-id approve | Approve it? | it stayed
 ok {"hint":"Presence can be confirmed with a security key (an sk- key as user.signingkey in your global git config), with Touch ID on a Mac, or by a person in a terminal","message":"Cannot confirm presence with Touch ID: the test has no Touch ID, so it stayed","refused":"ApprovePresenceUnavailable"}
 show said
 ok ["Approve it?"]
+ask terminal approve | Approve it? | it stayed
+ok {"hint":"A person runs the command in a terminal. Presence can be confirmed with a security key (an sk- key as user.signingkey in your global git config), with Touch ID on a Mac, or by a person in a terminal","message":"Confirming presence without a security key or Touch ID needs a terminal: stdin and stdout must both be terminals","refused":"ApproveNeedsTerminal"}
+show said
+ok [""]
 show reasons
 ok ["\"approve the design\"\n\"approve the  design\"\n\"approve\"\n\"approve\"\n"]
 sh git config --global user.signingkey "$PWD/keys/touch"

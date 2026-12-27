@@ -108,10 +108,10 @@ export async function presenceActs(): Promise<Record<string, Act>> {
   const { touchIdCommand } = await loadSource("services/presence/touch-id.ts");
   const { oneTouchAtATime, touchLockPath } = await loadSource("services/presence/turn.ts");
   const acts: Record<string, Act> = {
-    ask: (words) =>
+    ask: ([method, ...words]) =>
       capturingErrors(() => {
         const [reason = "", screen = "", kept = ""] = text(words).split(" | ");
-        return confirmPresence({ method: "touch-id" }, { digest: "", kept, reason, screen });
+        return confirmPresence({ method }, { digest: "", kept, reason, screen });
       }),
     challenge: ([digest]) => challenge.presenceChallenge(digest),
     confirm: ([place = "", digest, ...words]) =>
