@@ -110,6 +110,7 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | Change | Reason |
 | --- | --- |
 | `.blood` files are read as a language of their own, with targets for functions, types, capabilities and tests. The default `include` lists `**/*.blood`, which also holds for a configuration that names no `include`. | The TypeScript Argus read them as plain text when a configuration selected them. The CLIs of this repository are written in Blood. |
+| `argus config preset` knows `blood` and the names of its eleven questions, and lists `blood` in its help, its menu and the hint after an unknown preset. `all` is unchanged. | The questions are about Blood code only. |
 
 ## Formats
 
