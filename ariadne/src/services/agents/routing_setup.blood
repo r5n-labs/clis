@@ -73,8 +73,7 @@ priv fn agent_plans(agents: [(str, std.json.Value)], choice: RoutingChoice) -> V
 priv fn agent_plan(agents: [(str, std.json.Value)], name: str, roles: [AgentRole]) -> AgentPlan fails { clikit.Fault } {
     let preset = preset_named(name)
     let plan = AgentPlan { name: name.clone(), roles: roles.to_vec(), action: .Unchanged }
-    let standing = member_value(agents, name)
-    if standing.is_none() && !is_inherited_name(name) {
+    let .Some(existing) = member_value(agents, name) else {
         let .Some(own) = preset else {
             fail clikit.usage_error("No agent named \"$name\" is configured, and ari has no preset of that name", "Choose a configured agent, or one of the presets: ${preset_names()}")
         }
@@ -82,7 +81,6 @@ priv fn agent_plan(agents: [(str, std.json.Value)], name: str, roles: [AgentRole
         plan.entry = .Some(preset_entry(own, if roles.len > 1 { .Both } else if roles[0] == .Task { .Task } else { .Review }, .None)?)
         return plan
     }
-    let existing = standing ?? .Null
     let current = written_roles(existing)
     let missing = roles.to_vec().filter({ role => !current.any({ one => one == name_of(AGENT_ROLES, role) }) })
     if missing.is_empty() { return plan }

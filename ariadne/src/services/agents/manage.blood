@@ -42,7 +42,7 @@ priv fn add_agent(root: str, asked: NewAgent) -> AgentChange needs { Store } fai
     let change = AgentChange { name: name.clone(), action: .Unchanged, preset: .Some(preset.name.clone()), entry: .Some(entry) }
     let standing = member_value(written.agents, name)
     if standing is .Some(there) && is_same_json(there, own) { return change }
-    if standing.is_some() || is_inherited_name(name) {
+    if standing.is_some() {
         fail clikit.fault("AgentExists", "agents.$name already exists with other settings", "Choose another name with --name, or run 'ari agents remove $name' first")
     }
     let agents = js_object(with_members(written.agents, [(name.clone(), own)]))
@@ -56,7 +56,7 @@ priv fn add_agent(root: str, asked: NewAgent) -> AgentChange needs { Store } fai
 /// still names it.
 priv fn remove_agent(root: str, name: str) -> AgentChange needs { Store } fails { clikit.Fault } {
     let written = written_agents(root)?
-    if member_value(written.agents, name).is_none() && !is_inherited_name(name) { return AgentChange { name: name.clone(), action: .Unchanged } }
+    if member_value(written.agents, name).is_none() { return AgentChange { name: name.clone(), action: .Unchanged } }
     let agents = js_object(written.agents.filter({ entry => entry.0 != name }))
     let next = js_object(with_members(written.settings, [(AGENTS_KEY.clone(), agents)]))
     require_valid_agents(next, "ari cannot remove agent \"$name\"", "Change the routing and review settings that name \"$name\" in $CONFIG_PATH first")?
@@ -84,12 +84,6 @@ priv fn written_agents(root: str) -> WrittenAgents needs { std.sys.Fs } fails { 
     let _ = read_ari_config(root)?
     let settings = json_members(read_json_object(root, CONFIG_PATH)? ?? js_object([]))
     WrittenAgents { agents: json_members(member_value(settings, AGENTS_KEY) ?? .Null), settings }
-}
-
-/// Whether every object of JavaScript has a member `name`, so that TypeScript finds an agent of that name in any
-/// configuration.
-priv fn is_inherited_name(name: str) -> bool {
-    RESERVED_NAMES.any({ one => one == name })
 }
 
 /// `requireValid`: refuses the configuration `next` before it is written.
