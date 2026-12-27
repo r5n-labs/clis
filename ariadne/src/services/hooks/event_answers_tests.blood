@@ -29,7 +29,7 @@ priv fn hook_home(root: str) -> str needs { UserPlaces } fails { clikit.Fault } 
 
 /// What Blood gives for the step `name` of the query `tasks` about the hooks of an agent: the answer to an event, a
 /// file in the home of the user, all files of ari there, or the hooks of a project.
-priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     let (a, b) = (text_at(args, 0), text_at(args, 1))
     match name {
         "hook" => {

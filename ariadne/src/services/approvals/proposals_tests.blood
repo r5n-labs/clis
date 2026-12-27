@@ -158,7 +158,7 @@ priv fn chosen_proposals() -> Vec<str> fails { std.json.Bad } {
 
 @timeout(ms: 900000)
 test "approvals-proposals: a file of a proposal is read, refused and compared with the task as in TypeScript" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         let r = recording("approvals-proposals")?
         let t = std.r#test.TempDir.with_prefix("ariadne-proposals")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -219,7 +219,7 @@ priv fn thrown_code_word(mut g: std.rand.Rng) -> str {
 
 @timeout(ms: 600000)
 test "approvals-proposals: files of proposals are written, skipped, withdrawn and settled as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-filed")?
         let t = std.r#test.TempDir.with_prefix("ariadne-filed")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -230,7 +230,7 @@ test "approvals-proposals: files of proposals are written, skipped, withdrawn an
 
 /// TypeScript dies at the signal. A warning in its place would let the next decision of a batch go on.
 test "approvals-proposals: a signal while a proposal is settled is a signal, and no warning" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-settled")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

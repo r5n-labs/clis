@@ -13,6 +13,12 @@ priv struct CommandCall {
 /// help.
 priv fn ari_commands() -> Vec<clikit.CommandDoc> {
     [
+        next_command(),
+        task_command(),
+        check_command(),
+        done_command(),
+        approve_command(),
+        propose_command(),
         note_command(),
         context_command(),
         memory_command(),
@@ -23,12 +29,19 @@ priv fn ari_commands() -> Vec<clikit.CommandDoc> {
         agents_add_command(),
         agents_remove_command(),
         hook_command(),
+        scope_command(),
     ]
 }
 
 /// Runs the command `name`, whose words have been read.
-priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
+priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs { Deciding, std.os.Libc } fails { clikit.Fault } {
     match name {
+        "next" => run_next()?,
+        "task" => run_task(asked_task_flags(call.options), operand_at(call.operands, 0), call.json)?,
+        "check" => run_check()?,
+        "done" => run_done()?,
+        "approve" => run_approve(asked_approve_flags(call.options), operand_at(call.operands, 0), call.json)?,
+        "propose" => run_propose(asked_propose_flags(call.options), operand_at(call.operands, 0))?,
         "note" => run_note(asked_note_flags(call.options), call.operands)?,
         "context" => run_context(operand_at(call.operands, 0), asked_budget(call.options))?,
         "memory" => run_memory(asked_flags(call.options), call.operands, call.json)?,
@@ -38,6 +51,7 @@ priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs 
         "agents add" => run_agents_add(operand_at(call.operands, 0) ?? "", asked_agent_flags(call.options))?,
         "agents remove" => run_agents_remove(operand_at(call.operands, 0) ?? "")?,
         "hook" => run_hook(call.operands[0], call.operands[1])?,
+        "scope" => run_scope(is_on(call.options, "staged"))?,
         _ => fail unported(name),
     }
 }

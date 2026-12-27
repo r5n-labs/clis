@@ -300,7 +300,7 @@ priv fn described(doc: clikit.CommandDoc) -> str {
 }
 
 test "command: help tells of notes, contexts and memory what it tells in TypeScript" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         let r = recording("memory-documents")?
         let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -405,7 +405,7 @@ test "command: made-up knowledge, plans and memories end through the commands as
 }
 
 test "command: the text of a note comes from the standard input, or from a file beside the caller" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
         defer std.r#test.TempDir.close_quiet(move t)
         let root = real_path(t.path())?

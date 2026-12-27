@@ -203,12 +203,14 @@ test "decide: what a person reads before they confirm, and what the dialog says,
     }
 }
 
-test "decide: the two commands describe themselves as in TypeScript" {
+test "decide: the commands of tasks and decisions describe themselves as in TypeScript" {
     provide { std.sys.Host } {
         let r = recording("decide-documents")?
         let t = std.r#test.TempDir.with_prefix("ariadne-described")?
         defer std.r#test.TempDir.close_quiet(move t)
-        assert_same("documents", answer(mut r, "documents", t.path(), "approve-documents", [])?, "${described(approve_command())}\n${described(propose_command())}")
+        let lines: Vec<str> = []
+        for doc in [approve_command(), propose_command(), task_command(), next_command(), check_command(), done_command(), scope_command()] { lines.push(described(doc)) }
+        assert_same("documents", answer(mut r, "documents", t.path(), "approve-documents", [])?, std.text.join(lines, "\n"))
         close_recording(r)?
     }
 }

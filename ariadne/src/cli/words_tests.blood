@@ -7,11 +7,16 @@ priv const ODD_WORDS: [str; 32] = [
 ]
 priv const OPTION_VALUES: [str; 16] = ["1", "0", "-5", "1.5", "0x10", "0b2", "1e3", "1e999", " 7 ", "x", "true", "false", "é", "-", "a=b", ""]
 /// Command lines with a rule of their own.
-priv const SPELT_LINES: [str; 46] = [
+priv const SPELT_LINES: [str; 82] = [
     "", "--help", "--version", "-v", "--version --json", "-j -v", "--json", "-hv", "--bogus", "-x", "--no-version", "--json --json", "--version note", "note -v", "-i note", "-j note a", "note a -j", "note -- -j",
     "-- note a", "-- -- note a", "note --help", "note --help --json", "context --help", "memory --help", "memory -h --json", "verify -h", "help", "help verify", "help --all", "help --bogus", "help verify --json",
     "help --json verify more", "help -- verify", "--help=false context", "--no-json context --json", "context a b", "context a b --bogus", "context --budget", "context --budget=", "context --budget x", "context --budget 0x10 --json",
     "context --no-budget", "verify --base --all", "verify --base=", "verify --all --all", "verify --all=1",
+    "memory --=a --=b", "memory -=x -x", "memory -=x -=x", "memory -x=a -x",
+    "memory -=x --no-x", "memory --no-x -=x", "memory -=x -=y", "memory -=5x -x5", "memory ---x ---x", "memory ---x ---y", "memory -no-x -no-x", "memory -_ -_", "memory -=j -j", "memory -=j --if-due=1.5 -j", "memory -=h --no-help",
+    "memory -=h -h", "memory -=h", "-j memory -=j", "memory --no-help -=h", "--no-help memory -=h", "memory -=h --help", "memory -=h --no-h",
+    "memory -=h -=h", "memory -=j --no-json --if-due=1.5",
+    "context -=x -=x --budget", "context --=x --=y", "context --= --budget 1 --=", "context -=x -=x", "note a -=x -x", "note -=j -j", "-=j -j note", "context ---x ---x", "context -no-x -no-x", "context -a_b -a_b=1 -1 -=1", "verify -=ab -=ba --all=2", "hook -no-x -no-x",
 ]
 /// What the document of a failure without a hint has here and not in TypeScript.
 priv const NO_HINT: str = "    \"hint\": null,\n"
@@ -19,7 +24,19 @@ priv const THROWN_LINES: u64 = 400
 priv const WORDS_SEED: u64 = 3_100
 
 priv fn known_commands() -> Vec<clikit.CommandDoc> {
-    [note_command(), context_command(), memory_command(), update_command(), verify_command(), hook_command()]
+    [
+        next_command(), task_command(), check_command(), done_command(), approve_command(), propose_command(), note_command(),
+        context_command(), memory_command(), update_command(), verify_command(), hook_command(), scope_command(),
+    ]
+}
+
+/// Runs the command line `words`, without the name of the program, as the program itself reads and runs it.
+priv fn run_words(words: [str]) -> clikit.Outcome needs { Deciding, std.os.Libc } fails { clikit.Fault } {
+    match read_request(words, ari_commands())? {
+        .Say(text) => clikit.Outcome { doc: .Null, text, raw: true },
+        .Run(name, call) => run_named_command(name, call)?,
+        _ => fail plain_fault("No command in ${std.text.join(words.to_vec(), " ")}"),
+    }
 }
 
 /// One of `texts`.

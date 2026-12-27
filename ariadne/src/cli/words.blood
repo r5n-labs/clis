@@ -169,47 +169,35 @@ priv fn given_option(options: [clikit.OptionDoc], spelling: str, move typed: str
     }
 }
 
-/// What `words` give for the option that TypeScript calls `name`.
+/// The spelling of `option` without its dashes. JavaScript keeps each spelling by itself until every word is read.
+priv fn spelling_of(option: GivenOption) -> str {
+    if !option.known { return option.name.clone() }
+    if option.typed.starts_with("--$NEGATION") { return option.typed[2 + NEGATION.len()..].clone() }
+    if option.typed.starts_with("--") { option.typed[2..].clone() } else { option.typed[1..].clone() }
+}
+
+/// What `words` give for the option that TypeScript calls `name`. The spelling that came first decides, with the last
+/// of its values, as with `-=h --no-help`.
 priv fn given_for(words: Words, name: str) -> Option<Given> {
-    for option in words.given { if option.known && option.name == name { return .Some(option.value.clone()) } }
-    .None
-}
-
-/// The options of `words` that are known, each once, as TypeScript keeps what stands behind a command. The first
-/// spelling of an option decides: a negation replaces what was there, and the same spelling after another is refused.
-priv fn kept_options(words: Words, options: [clikit.OptionDoc]) -> Vec<GivenOption> fails { clikit.Fault } {
-    let out: Vec<GivenOption> = []
-    for first in words.given {
-        if !first.known || out.any({ one => one.name == first.name }) { continue }
-        let kept = first.clone()
-        let (count, is_repeated) = (0u64, false)
-        for one in words.given {
-            if !one.known || bare_spelling(one.typed) != bare_spelling(first.typed) { continue }
-            is_repeated = count > 0 && !one.typed.starts_with("--$NEGATION")
-            kept = one.clone()
-            count += 1
-        }
-        if is_repeated { fail clikit.usage_error("${flag_named(options, first.name)} can only be provided once", "") }
-        out.push(kept)
-    }
-    out
-}
-
-/// `typed` without its dashes and its negation.
-priv fn bare_spelling(typed: str) -> str {
-    if typed.starts_with("--$NEGATION") { return typed[2 + NEGATION.len()..].clone() }
-    if typed.starts_with("--") { typed[2..].clone() } else { typed[1..].clone() }
-}
-
-/// The option of `options` that TypeScript calls `name`, as a person writes it.
-priv fn flag_named(options: [clikit.OptionDoc], name: str) -> str {
-    for option in options { if option_name(option) == name { return option.flag.clone() } }
-    name.clone()
+    let own = words.given.filter({ option => option.known && option.name == name })
+    if own.is_empty() { return .None }
+    let first = spelling_of(own[0])
+    let out = own[0].value.clone()
+    for option in own { if spelling_of(option) == first { out = option.value.clone() } }
+    .Some(out)
 }
 
 /// Whether the flag that TypeScript calls `name` is on.
 priv fn is_switched_on(words: Words, name: str) -> bool {
     given_for(words, name) == .Some(.Switch(true))
+}
+
+/// The names of `word` that may be given once: what stands before its first `=`, so one name without a letter for
+/// `--=x`, and none for `-=x`.
+priv fn counted_names(word: str) -> Vec<str> {
+    if word.starts_with("--=") { return [""] }
+    if word.starts_with("-=") { return [] }
+    if option_word(word) is .Some(read) { read.names.clone() } else { [] }
 }
 
 /// Fails when an option before `--` is given twice, in whatever spelling. With `known_only` the options that
@@ -218,15 +206,39 @@ priv fn refuse_repeated(words: [str], options: [clikit.OptionDoc], known_only: b
     let seen: Vec<str> = []
     for word in words[..options_end(words)] {
         if !starts_option(word) || is_malformed_option(word) { continue }
-        let names: Vec<str> = if word.starts_with("--$NEGATION") { [word[2 + NEGATION.len()..].clone()] } else if option_word(word) is .Some(read) { read.names.clone() } else { [] }
+        let names: Vec<str> = if word.starts_with("--$NEGATION") { [word[2 + NEGATION.len()..].clone()] } else { counted_names(word) }
         for name in names {
             let found = option_spelled(options, name)
             if known_only && found.is_none() { continue }
-            let key: str = if found is .Some(option) { option.flag.clone() } else if utf16_len(name) == 1 { "-$name" } else { "--$name" }
+            let key = option_shown(options, name)
             if seen.contains(key) { fail clikit.usage_error("$key can only be provided once", "") }
             seen.push(key)
         }
     }
+}
+
+/// `resolveFlagToken`: how a refusal names the option `name`.
+priv fn option_shown(options: [clikit.OptionDoc], name: str) -> str {
+    if option_spelled(options, name) is .Some(option) { return option.flag.clone() }
+    if utf16_len(name) == 1 { "-$name" } else { "--$name" }
+}
+
+/// Fails when reading gave a spelling twice that `refuse_repeated` does not count, as with `-=x -x` or `---x ---x`.
+/// The first is the one that JavaScript lists first. `--no-x` takes the place of what stood before it.
+priv fn refuse_read_twice(given: [GivenOption], options: [clikit.OptionDoc]) fails { clikit.Fault } {
+    let names: Vec<str> = []
+    let counts: Vec<u64> = []
+    for option in given {
+        let name = spelling_of(option)
+        let at: u64 = 0
+        while at < names.len() && names[at] != name { at += 1 }
+        if at == names.len() {
+            names.push(name)
+            counts.push(0)
+        }
+        counts[at] = if option.typed.starts_with("--$NEGATION") { 1 } else { counts[at] + 1 }
+    }
+    for at in js_key_order(names) { if counts[at] > 1 { fail clikit.usage_error("${option_shown(options, names[at])} can only be provided once", "") } }
 }
 
 /// Fails when an option before `--` lacks its value, or a flag is given one that is not `true` or `false`.
@@ -286,6 +298,7 @@ priv fn parse_words(words: [str], options: [clikit.OptionDoc]) -> Words fails { 
     refuse_repeated(words, options, false)?
     refuse_bad_values(words, options)?
     let read = read_words(words, options)
+    refuse_read_twice(read.given, options)?
     refuse_bad_numbers(read, options)?
     read
 }

@@ -21,7 +21,7 @@ priv const ASKING_STORY: str = r#"
 ["argus","run",[["src/done.txt",1,"a",0.5]],{}]
 "#
 
-priv fn take_review_steps(root: str, story: str) needs { Workflow } fails { clikit.Fault, std.json.Bad } {
+priv fn take_review_steps(root: str, story: str) needs { Storied } fails { clikit.Fault, std.json.Bad } {
     for own in review_steps_of(story)? {
         let words = items_of(own)
         let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
@@ -31,7 +31,7 @@ priv fn take_review_steps(root: str, story: str) needs { Workflow } fails { clik
 /// The run loop ends the processes that its ledger names, so the ledger has to know each reviewer that ari
 /// launched, also one whose program is missing. The task has the first number.
 test "review: the ledger of a run knows each reviewer that ari launched in it" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-review-ledger")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
@@ -56,7 +56,7 @@ test "review: the ledger of a run knows each reviewer that ari launched in it" {
 /// The document of `ari done` says it in the details of the gate. Only a person who asks for a review hears it
 /// before argus starts.
 test "review: a gate does not tell what argus may send, and says it afterwards" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live } {
         let t = std.r#test.TempDir.with_prefix("ariadne-review-quiet")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

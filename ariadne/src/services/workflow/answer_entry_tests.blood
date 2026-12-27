@@ -137,7 +137,7 @@ priv fn entries_shown(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit
 
 @timeout(ms: 600000)
 test "task-answer: an answer keeps its question, once, and only what may be committed" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-answers")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?

@@ -20,7 +20,7 @@ priv fn menu_line(root: str, commands: [clikit.CommandDoc], script: std.json.Val
     let answers: Vec<str> = []
     for one in items_of(script) { answers.push(compact_json(one)) }
     let owners: Map<str, u32> = Map.new()
-    provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet } {
+    provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
         provide { ScriptedSeat(answers, root, SEAT_COLUMNS) } {
             let ran = try open_menu(commands, false)
             let code: u8 = match ran { .Ok(own) => own, .Err(f) => f.code }
