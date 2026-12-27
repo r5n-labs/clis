@@ -11,6 +11,7 @@ priv struct CommandCall {
 /// The commands of this build, in the order of the help. Each has a line here and one in `run_named_command`.
 priv fn ari_commands() -> Vec<clikit.CommandDoc> {
     [
+        install_command_doc(),
         verify_command(),
     ]
 }
@@ -19,6 +20,7 @@ priv fn ari_commands() -> Vec<clikit.CommandDoc> {
 priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
     match name {
         "verify" => provide { Progress.Verifying, CommitAnswers.Kept } { run_verify(asked_verify_flags(call.options))? },
+        "install" => run_install(asked_install(call.options), VERSION, clikit.can_ask(call.json), colour_supported())?,
         _ => fail unported(name),
     }
 }
