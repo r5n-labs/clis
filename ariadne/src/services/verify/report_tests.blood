@@ -1,0 +1,95 @@
+namespace ariadne
+
+/// Stories of `tell_history` whose reports hold every member: failing checks, claims that git cannot prove,
+/// paths that no task covers, changes to the rules, and tasks that cannot be read.
+priv const REPORT_STORIES: [str; 9] = [
+    "finished", "forged after the push", "without ari", "erased", "accepted after the finish", "signers", "rules", "broken versions", "contract changed",
+]
+
+priv fn report_from(v: Option<view std.json.Value>, path: str) -> VerifyReport fails { ValidationError } {
+    let raw = read_object(v, path, ["configChanges", "failed", "mode", "ref", "tasks", "uncovered"])?
+    let config_changes = read_list(field(raw, "configChanges"), "configChanges", config_change_from)?
+    let failed = read_string_list(field(raw, "failed"), "failed")?
+    let mode = read_enum(VERIFY_MODES, field(raw, "mode"), "mode")?
+    let reference = text_or_null(raw, "ref")?
+    let tasks = read_list(field(raw, "tasks"), "tasks", task_verification_from)?
+    VerifyReport { mode, reference, tasks, failed, config_changes, uncovered: read_list(field(raw, "uncovered"), "uncovered", uncovered_from)? }
+}
+
+priv fn text_or_null(raw: std.json.Value, name: str) -> Option<str> fails { ValidationError } {
+    if is_null_member(raw, name) { .None } else { .Some(read_string(field(raw, name), name)?) }
+}
+
+priv fn config_change_from(v: Option<view std.json.Value>, path: str) -> ConfigChange fails { ValidationError } {
+    let raw = read_object(v, path, ["details", "path"])?
+    ConfigChange { path: read_string(field(raw, "path"), "path")?, details: read_string_list(field(raw, "details"), "details")? }
+}
+
+priv fn uncovered_from(v: Option<view std.json.Value>, path: str) -> UncoveredChange fails { ValidationError } {
+    let raw = read_object(v, path, ["commit", "path"])?
+    UncoveredChange { commit: read_string(field(raw, "commit"), "commit")?, path: read_string(field(raw, "path"), "path")? }
+}
+
+priv fn task_verification_from(v: Option<view std.json.Value>, path: str) -> TaskVerification fails { ValidationError } {
+    let raw = read_object(v, path, ["attested", "gates", "ok", "problems", "stage", "status", "task"])?
+    let attested = read_list(field(raw, "attested"), "attested", attested_from)?
+    let gates = read_list(field(raw, "gates"), "gates", gate_verification_from)?
+    let (ok, problems) = (read_boolean(field(raw, "ok"), "ok")?, read_string_list(field(raw, "problems"), "problems")?)
+    TaskVerification { task: read_string(field(raw, "task"), "task")?, status: read_string(field(raw, "status"), "status")?, stage: text_or_null(raw, "stage")?, ok, gates, problems, attested }
+}
+
+priv fn attested_from(v: Option<view std.json.Value>, path: str) -> AttestedGate fails { ValidationError } {
+    let raw = read_object(v, path, ["gate", "reason", "stage"])?
+    let gate: AttestedKind = if read_string(field(raw, "gate"), "gate")? == "decision" { .Decision } else { .Gate(read_enum(RECORDED_GATE_KINDS, field(raw, "gate"), "gate")?) }
+    AttestedGate { gate, stage: read_string(field(raw, "stage"), "stage")?, reason: read_string(field(raw, "reason"), "reason")? }
+}
+
+priv fn gate_verification_from(v: Option<view std.json.Value>, path: str) -> GateVerification fails { ValidationError } {
+    let raw = read_object(v, path, ["current", "details", "failing", "gate", "ok", "recorded"])?
+    let failing: Vec<CheckRun> = if field(raw, "failing").is_some() { read_list(field(raw, "failing"), "failing", check_run_from)? } else { [] }
+    let (recorded, current, ok) = (read_boolean(field(raw, "recorded"), "recorded")?, read_boolean(field(raw, "current"), "current")?, read_boolean(field(raw, "ok"), "ok")?)
+    GateVerification { gate: read_enum(RECORDED_GATE_KINDS, field(raw, "gate"), "gate")?, recorded, current, ok, details: read_string_list(field(raw, "details"), "details")?, failing }
+}
+
+priv fn check_run_from(v: Option<view std.json.Value>, path: str) -> CheckRun fails { ValidationError } {
+    let raw = read_object(v, path, ["command", "exitCode", "expect", "name", "ok", "outputTail", "timedOut"])?
+    let exit_code: Option<u64> = if is_null_member(raw, "exitCode") { .None } else { .Some(read_non_negative_integer(field(raw, "exitCode"), "exitCode")?) }
+    CheckRun {
+        name: read_string(field(raw, "name"), "name")?, command: read_string(field(raw, "command"), "command")?, expect: read_enum(STAGE_EXPECTATIONS, field(raw, "expect"), "expect")?,
+        ok: read_boolean(field(raw, "ok"), "ok")?, exit_code, timed_out: read_boolean(field(raw, "timedOut"), "timedOut")?, output_tail: read_string(field(raw, "outputTail"), "outputTail")?,
+    }
+}
+
+test "verify: the document of a report has the bytes of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-report")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        let r = recording("verify-report")?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let (seen, members): (u64, Vec<str>) = (0, ["\"failing\":[{", "\"attested\":[{", "\"uncovered\":[{", "\"configChanges\":[{", "\"status\":\"invalid\"", "\"stage\":null"])
+            for story in REPORT_STORIES {
+                let name = story.replace(" ", "-")
+                let w = new_world(std.path.join(dir, name))?
+                let place = LookedAt { name: name.clone(), looks: tell_history(mut w, story)? }
+                let told = answer(mut r, story, dir, "verify-report", [given_json(dir, looked_at_json([place]))?])?
+                for line in told.split("\n") {
+                    if !line.starts_with("ok ") { continue }
+                    let read = parse_js_loosely(line[3..]) ?? .Null
+                    let text = read.as_str() ?? ""
+                    let document = parse_js_loosely(text) ?? .Null
+                    let report = with_validation("report", "", try report_from(.Some(document), "report")) catch { clikit.Fault { message, .. } => {
+                        std.sys.Stdio.eprintln("$story: $message")
+                        fail plain_fault(message)
+                    } }
+                    assert compact_json(verify_report_json(report)) == text
+                    seen += 1
+                    members = members.filter({ member => !text.contains(member) })
+                }
+            }
+            if !members.is_empty() { std.sys.Stdio.eprintln("No report holds ${std.text.join(members, ", ")}") }
+            assert seen > REPORT_STORIES.len && members.is_empty()
+        }
+        close_recording(r)?
+    }
+}

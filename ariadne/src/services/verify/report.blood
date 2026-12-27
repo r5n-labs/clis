@@ -1,0 +1,115 @@
+namespace ariadne
+
+/// `VerifyReport`: what `ari verify` found. `failed` names the tasks that are not `ok`; a run also fails
+/// when `uncovered` is not empty.
+@derive(std.Eq, std.Show)
+priv struct VerifyReport {
+    mode: VerifyModeKind
+    /// The reference that `--base` named.
+    reference: Option<str> = .None
+    tasks: Vec<TaskVerification> = []
+    failed: Vec<str> = []
+    config_changes: Vec<ConfigChange> = []
+    uncovered: Vec<UncoveredChange> = []
+}
+
+/// `TaskVerification`.
+@derive(std.Eq, std.Show)
+priv struct TaskVerification {
+    task: str
+    /// The status of the record, or `invalid` for a task whose files cannot be read.
+    status: str
+    stage: Option<str> = .None
+    ok: bool
+    gates: Vec<GateVerification> = []
+    problems: Vec<str> = []
+    attested: Vec<AttestedGate> = []
+}
+
+/// `GateVerification`: a gate as the record holds it and as it is now.
+@derive(std.Eq, std.Show)
+priv struct GateVerification {
+    gate: GateKind
+    recorded: bool
+    current: bool
+    ok: bool
+    details: Vec<str> = []
+    failing: Vec<CheckRun> = []
+}
+
+/// `AttestedGate`: what the record claims and git cannot prove, and why.
+@derive(std.Eq, std.Show)
+priv struct AttestedGate {
+    gate: AttestedKind
+    stage: str
+    reason: str
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum AttestedKind {
+    Gate(GateKind),
+    /// A signed decision of a person.
+    Decision,
+}
+
+/// `ConfigChange`: a file of ari's configuration that the range changes.
+@derive(std.Eq, std.Show)
+priv struct ConfigChange {
+    path: str
+    details: Vec<str> = []
+}
+
+/// `UncoveredChange`: a path of a commit that no task covers.
+@derive(std.Eq, std.Show)
+priv struct UncoveredChange {
+    commit: str
+    path: str
+}
+
+/// The document of `ari verify --json`, with its members in the order in which TypeScript writes them.
+priv fn verify_report_json(report: VerifyReport) -> std.json.Value {
+    let (changes, tasks, uncovered): (Vec<std.json.Value>, Vec<std.json.Value>, Vec<std.json.Value>) = ([], [], [])
+    for change in report.config_changes { changes.push(js_object([("details", texts_json(change.details)), ("path", clikit.str_json(change.path))])) }
+    for task in report.tasks { tasks.push(task_verification_json(task)) }
+    for path in report.uncovered { uncovered.push(js_object([("commit", clikit.str_json(path.commit)), ("path", clikit.str_json(path.path))])) }
+    js_object([
+        ("configChanges", js_list(move changes)), ("failed", texts_json(report.failed)), ("mode", clikit.str_json(name_of(VERIFY_MODES, report.mode))),
+        ("ref", clikit.opt_json(report.reference)), ("tasks", js_list(move tasks)), ("uncovered", js_list(move uncovered)),
+    ])
+}
+
+priv fn task_verification_json(task: TaskVerification) -> std.json.Value {
+    let (attested, gates): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for one in task.attested { attested.push(attested_gate_json(one)) }
+    for one in task.gates { gates.push(gate_verification_json(one)) }
+    js_object([
+        ("status", clikit.str_json(task.status)), ("task", clikit.str_json(task.task)), ("attested", js_list(move attested)), ("gates", js_list(move gates)),
+        ("ok", .Bool(task.ok)), ("problems", texts_json(task.problems)), ("stage", clikit.opt_json(task.stage)),
+    ])
+}
+
+priv fn attested_gate_json(one: AttestedGate) -> std.json.Value {
+    js_object([("gate", clikit.str_json(attested_name(one.gate))), ("reason", clikit.str_json(one.reason)), ("stage", clikit.str_json(one.stage))])
+}
+
+/// What a report calls `kind`.
+priv fn attested_name(kind: AttestedKind) -> str {
+    match kind {
+        .Gate(gate) => name_of(GATE_KINDS, gate),
+        .Decision => "decision",
+    }
+}
+
+/// `failing` is there only when a check failed.
+priv fn gate_verification_json(one: GateVerification) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("current", .Bool(one.current)), ("details", texts_json(one.details)), ("gate", clikit.str_json(name_of(GATE_KINDS, one.gate))), ("ok", .Bool(one.ok)),
+        ("recorded", .Bool(one.recorded)),
+    ]
+    if !one.failing.is_empty() {
+        let runs: Vec<std.json.Value> = []
+        for run in one.failing { runs.push(check_run_json(run)) }
+        members.push(("failing", js_list(move runs)))
+    }
+    js_object(move members)
+}

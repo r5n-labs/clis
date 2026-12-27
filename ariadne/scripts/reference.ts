@@ -38,6 +38,7 @@ import { textQueries } from "./reference-text";
 import { trustQueries } from "./reference-trust";
 import { updateQueries } from "./reference-update";
 import { valueQueries } from "./reference-values";
+import { verifyQueries } from "./reference-verify";
 import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
@@ -81,6 +82,7 @@ const queries: Record<string, Query> = {
   ...refreshQueries,
   ...updateQueries,
   ...valueQueries,
+  ...verifyQueries,
   ...workflowQueries,
   ...yamlQueries,
 };
