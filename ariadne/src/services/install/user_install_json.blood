@@ -1,0 +1,35 @@
+namespace ariadne
+
+/// A row as `ari install --scope user --json` gives it.
+priv fn user_row_json(row: UserRow) -> std.json.Value {
+    let (kind, agent, skill) = user_subject_names(row.subject)
+    js_object([
+        ("action", clikit.str_json(name_of(TARGET_ACTIONS, row.action))),
+        ("agent", clikit.opt_json(agent)),
+        ("file", clikit.str_json(row.file)),
+        ("hint", clikit.opt_json(row.hint)),
+        ("id", clikit.str_json(user_subject_id(row.subject))),
+        ("kind", clikit.str_json(kind)),
+        ("link", clikit.opt_json(row.link)),
+        ("reason", clikit.opt_json(row.reason)),
+        ("skill", clikit.opt_json(skill)),
+        ("undo", clikit.opt_json(row.undo)),
+    ])
+}
+
+/// A file that a preview would change.
+priv fn user_file_json(file: UserFile) -> std.json.Value {
+    js_object([("diff", texts_json(file.diff)), ("file", clikit.str_json(file.file)), ("text", clikit.str_json(file.text))])
+}
+
+priv fn user_warning_json(warning: UserWarning) -> std.json.Value {
+    js_object([("code", clikit.str_json(name_of(USER_WARNING_CODES, warning.code))), ("fix", clikit.str_json(warning.fix)), ("message", clikit.str_json(warning.message))])
+}
+
+/// `kind`, `agent` and `skill` of `subject`.
+priv fn user_subject_names(subject: UserSubject) -> (str, Option<str>, Option<str>) {
+    match subject {
+        .Hooks(agent) => ("hooks", .Some(name_of(HOOK_AGENTS, agent)), .None),
+        .Skill(skill) => ("skill", .None, .Some(name_of(USER_SKILLS, skill))),
+    }
+}

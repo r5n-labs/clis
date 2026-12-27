@@ -1,0 +1,123 @@
+namespace ariadne
+
+/// Where a fence notes what it refused, in the directory that it stands around.
+priv const FENCE_NOTES: str = ".fence-refusals"
+/// EPERM, which is 1 on every system.
+priv const NOT_PERMITTED: i32 = 1
+
+/// `std.sys.Fs` that changes nothing outside of `dir`, a temporary directory of a test. It stands below everything
+/// that writes, so it holds however the path was found: through a variable, a link, a receipt, or a rule that is
+/// broken. A path that is not absolute counts as outside. Programs that ari starts are not behind it.
+priv layer FencedFiles(dir: str): std.sys.Fs needs { std.sys.Fs } {
+    fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
+        fence_place(dir, "write", path)?
+        std.sys.Fs.write(path, bytes)?
+    }
+    fn write_os(path: std.path.OsPath, bytes: Vec<u8>) fails { std.sys.IoError } {
+        fence_place(dir, "write", path.to_str_lossy())?
+        std.sys.Fs.write_os(path, bytes)?
+    }
+    fn open(path: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } {
+        if !only_reads(how) { fence_place(dir, "open", path)? }
+        std.sys.Fs.open(path, how)?
+    }
+    fn open_mode_os(path: std.path.OsPath, how: std.sys.OpenHow, mode: u32) -> std.os.Fd fails { std.sys.IoError } {
+        if !only_reads(how) { fence_place(dir, "open", path.to_str_lossy())? }
+        std.sys.Fs.open_mode_os(path, how, mode)?
+    }
+    fn copy_file_with(from: str, to: str, opts: std.sys.CopyOptions) -> u64 fails { std.sys.IoError } {
+        fence_place(dir, "copy", to)?
+        std.sys.Fs.copy_file_with(from, to, opts)?
+    }
+    fn create_dir_mode(path: str, mode: u32) fails { std.sys.IoError } {
+        fence_place(dir, "make", path)?
+        std.sys.Fs.create_dir_mode(path, mode)?
+    }
+    fn create_dir_mode_os(path: std.path.OsPath, mode: u32) fails { std.sys.IoError } {
+        fence_place(dir, "make", path.to_str_lossy())?
+        std.sys.Fs.create_dir_mode_os(path, mode)?
+    }
+    fn make_dir_all(path: str) fails { std.sys.IoError } {
+        fence_place(dir, "make", path)?
+        std.sys.Fs.make_dir_all(path)?
+    }
+    fn set_times(path: str, atime: std.sys.FileTime, mtime: std.sys.FileTime) fails { std.sys.IoError } {
+        fence_place(dir, "touch", path)?
+        std.sys.Fs.set_times(path, atime, mtime)?
+    }
+    fn set_times_nofollow(path: str, atime: std.sys.FileTime, mtime: std.sys.FileTime) fails { std.sys.IoError } {
+        fence_entry(dir, "touch", path)?
+        std.sys.Fs.set_times_nofollow(path, atime, mtime)?
+    }
+    fn remove(path: str) fails { std.sys.IoError } {
+        fence_entry(dir, "remove", path)?
+        std.sys.Fs.remove(path)?
+    }
+    fn remove_os(path: std.path.OsPath) fails { std.sys.IoError } {
+        fence_entry(dir, "remove", path.to_str_lossy())?
+        std.sys.Fs.remove_os(path)?
+    }
+    fn remove_tree(path: str) fails { std.sys.IoError } {
+        fence_entry(dir, "remove", path)?
+        std.sys.Fs.remove_tree(path)?
+    }
+    fn rename(from: str, to: str) fails { std.sys.IoError } {
+        fence_entry(dir, "rename", from)?
+        fence_entry(dir, "rename", to)?
+        std.sys.Fs.rename(from, to)?
+    }
+    fn rename_os(from: std.path.OsPath, to: std.path.OsPath) fails { std.sys.IoError } {
+        for path in [from.to_str_lossy(), to.to_str_lossy()] { fence_entry(dir, "rename", path)? }
+        std.sys.Fs.rename_os(from, to)?
+    }
+    fn exchange(from: str, to: str) fails { std.sys.IoError } {
+        fence_entry(dir, "rename", from)?
+        fence_entry(dir, "rename", to)?
+        std.sys.Fs.exchange(from, to)?
+    }
+    fn link_os(from: std.path.OsPath, to: std.path.OsPath) fails { std.sys.IoError } {
+        for path in [from.to_str_lossy(), to.to_str_lossy()] { fence_entry(dir, "link", path)? }
+        std.sys.Fs.link_os(from, to)?
+    }
+    fn symlink(target: str, link: str) fails { std.sys.IoError } {
+        fence_entry(dir, "symlink", link)?
+        std.sys.Fs.symlink(target, link)?
+    }
+    ..
+}
+
+/// Fails when a fence around `dir` refused something. The code that asked may have taken the refusal for one of the
+/// failures that it passes over, so whatever provides `FencedFiles` asks this afterwards.
+priv fn require_unfenced(dir: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if read_file_if_there(join_path(dir, FENCE_NOTES))? is .Some(told) { fail plain_fault("A test must not change anything outside $dir: $told") }
+}
+
+priv fn only_reads(how: std.sys.OpenHow) -> bool {
+    match how {
+        .Read | .ReadNonBlock | .ReadNonBlockNoFollow => true,
+        _ => false,
+    }
+}
+
+/// For what changes the file at the end of the links from `path`.
+priv fn fence_place(dir: str, doing: str, path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if goes_up(path) || !lies_in(canonical_path(dir), canonical_path(path)) { fail fence_refusal(dir, "$doing $path")? }
+}
+
+/// Whether `path` goes up on its way. Behind a link the system arrives elsewhere than the text says, and
+/// `canonical_path` goes by the text, as Node does. ari takes such steps out of a path before it uses it.
+priv fn goes_up(path: str) -> bool { path.split("/").any({ part => part == ".." }) }
+
+/// For what changes `path` itself, also when it is a link.
+priv fn fence_entry(dir: str, doing: str, path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let name = base_name(path, "")
+    if goes_up(path) || name == "." || !lies_in(canonical_path(dir), join_path(canonical_path(dir_name(path)), name)) { fail fence_refusal(dir, "$doing $path")? }
+}
+
+/// Notes that a fence around `dir` refused `change`, and gives the failure for it.
+priv fn fence_refusal(dir: str, change: str) -> std.sys.IoError needs { std.sys.Fs } fails { std.sys.IoError } {
+    let notes = join_path(dir, FENCE_NOTES)
+    let before = std.sys.Fs.read_text(notes) ?? ""
+    std.sys.Fs.write(notes, std.bytes.of_str("$before$change\n"))?
+    std.sys.io_of(NOT_PERMITTED, change)
+}
