@@ -1,0 +1,541 @@
+=== broken
+put ["files/project/.claude/settings.json",""]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+pending ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+install ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+uninstall ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","no json"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+pending ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+install ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+uninstall ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","[]"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+pending ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+install ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+uninstall ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","null"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+pending ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+install ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+uninstall ["claude"]
+refused ".claude/settings.json does not hold a JSON object" | "Fix .claude/settings.json, then run the command again"
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"hooks\":null}"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json has a \"hooks\" value that is not an object" | "Fix .claude/settings.json"
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+refused ".claude/settings.json has a \"hooks\" value that is not an object" | "Fix .claude/settings.json"
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"hooks\":[]}"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json has a \"hooks\" value that is not an object" | "Fix .claude/settings.json"
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+refused ".claude/settings.json has a \"hooks\" value that is not an object" | "Fix .claude/settings.json"
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"hooks\":\"x\"}"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json has a \"hooks\" value that is not an object" | "Fix .claude/settings.json"
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+refused ".claude/settings.json has a \"hooks\" value that is not an object" | "Fix .claude/settings.json"
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"hooks\":{\"Stop\":{}}}"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json has a hooks.Stop that is not a list" | "Fix .claude/settings.json"
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+refused ".claude/settings.json has a hooks.Stop that is not a list" | "Fix .claude/settings.json"
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"hooks\":{\"Stop\":null,\"Mine\":null}}"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"updated","next":"{\"hooks\":{\"Stop\":[\n  {\n    \"hooks\": [\n      {\n        \"command\": \"ari hook claude stop\",\n        \"timeout\": 120,\n        \"type\": \"command\"\n      }\n    ]\n  }\n],\"Mine\":[],\n  \"PreToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-edit\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit\"\n    },\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-shell\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PostToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude after-tool\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PreCompact\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude pre-compact\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"manual|auto\"\n    }\n  ],\n  \"SessionStart\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude session-start\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"startup|resume|clear|compact|fork\"\n    }\n  ]\n},\n  \"autoMemoryEnabled\": false\n}","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"hooks\":{\"Stop\":7}}"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json has a hooks.Stop that is not a list" | "Fix .claude/settings.json"
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+refused ".claude/settings.json has a hooks.Stop that is not a list" | "Fix .claude/settings.json"
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"a\":1,}"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+pending ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+install ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+uninstall ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"hooks\":{\"Stop\":[null,7,\"ari hook claude stop\",[],{\"hooks\":{}},{\"hooks\":[7,null,\"ari hook claude stop\"]}]}}"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"updated","next":"{\"hooks\":{\"Stop\":[null,7,\"ari hook claude stop\",[],{\"hooks\":{}},{\"hooks\":[7,null,\"ari hook claude stop\"]},\n  {\n    \"hooks\": [\n      {\n        \"command\": \"ari hook claude stop\",\n        \"timeout\": 120,\n        \"type\": \"command\"\n      }\n    ]\n  }\n],\n  \"PreToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-edit\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit\"\n    },\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-shell\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PostToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude after-tool\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PreCompact\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude pre-compact\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"manual|auto\"\n    }\n  ],\n  \"SessionStart\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude session-start\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"startup|resume|clear|compact|fork\"\n    }\n  ]\n},\n  \"autoMemoryEnabled\": false\n}","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","﻿{}"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+pending ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+install ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+uninstall ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+remove ["files/state"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"a\",\"model\":\"b\",\"hooks\":{},\"hooks\":{\"Stop\":[]}}"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"updated","next":"{\"model\":\"b\",\"model\":\"b\",\"hooks\":{\n  \"Stop\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude stop\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ]\n    }\n  ],\n  \"PreToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-edit\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit\"\n    },\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-shell\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PostToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude after-tool\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PreCompact\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude pre-compact\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"manual|auto\"\n    }\n  ],\n  \"SessionStart\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude session-start\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"startup|resume|clear|compact|fork\"\n    }\n  ]\n},\"hooks\":{\"Stop\":[\n  {\n    \"hooks\": [\n      {\n        \"command\": \"ari hook claude stop\",\n        \"timeout\": 120,\n        \"type\": \"command\"\n      }\n    ]\n  }\n],\n  \"PreToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-edit\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit\"\n    },\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-shell\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PostToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude after-tool\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PreCompact\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude pre-compact\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"manual|auto\"\n    }\n  ],\n  \"SessionStart\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude session-start\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"startup|resume|clear|compact|fork\"\n    }\n  ]\n},\n  \"autoMemoryEnabled\": false\n}","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok true
+installed ["claude"]
+ok false
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
+put ["files/project/.cursor/hooks.json","{\"version\":null,\"hooks\":{\"stop\":\"ari hook cursor stop\"}}"]
+ok nothing
+plan ["cursor"]
+refused ".cursor/hooks.json has a hooks.stop that is not a list" | "Fix .cursor/hooks.json"
+installed ["cursor"]
+ok false
+install ["cursor"]
+refused ".cursor/hooks.json has a hooks.stop that is not a list" | "Fix .cursor/hooks.json"
+uninstall ["cursor"]
+ok {"action":"unchanged","agent":"cursor","file":".cursor/hooks.json"}
+put ["files/project/.cursor/hooks.json","{\"hooks\":{\"stop\":{\"command\":\"ari hook cursor stop\"}},\"version\":2}"]
+ok nothing
+plan ["cursor"]
+refused ".cursor/hooks.json has a hooks.stop that is not a list" | "Fix .cursor/hooks.json"
+installed ["cursor"]
+ok true
+install ["cursor"]
+refused ".cursor/hooks.json has a hooks.stop that is not a list" | "Fix .cursor/hooks.json"
+uninstall ["cursor"]
+refused ".cursor/hooks.json has a hooks.stop that is not a list" | "Fix .cursor/hooks.json"
+put ["files/project/.cursor/hooks.json","{\"version\":\"1\",\"hooks\":{}}"]
+ok nothing
+plan ["cursor"]
+ok {"added":{},"hooks":"updated","next":"{\"version\":\"1\",\"hooks\":{\n  \"beforeShellExecution\": [\n    {\n      \"command\": \"ari hook cursor before-shell\",\n      \"failClosed\": true,\n      \"timeout\": 30\n    }\n  ],\n  \"afterFileEdit\": [\n    {\n      \"command\": \"ari hook cursor after-tool\",\n      \"timeout\": 30\n    }\n  ],\n  \"stop\": [\n    {\n      \"command\": \"ari hook cursor stop\",\n      \"timeout\": 120\n    }\n  ],\n  \"preCompact\": [\n    {\n      \"command\": \"ari hook cursor pre-compact\",\n      \"timeout\": 120\n    }\n  ],\n  \"sessionStart\": [\n    {\n      \"command\": \"ari hook cursor session-start\",\n      \"timeout\": 30\n    }\n  ]\n}}","settings":[]}
+installed ["cursor"]
+ok false
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+remove ["files/project/.claude/settings.json"]
+ok nothing
+makeDirectory ["files/project/.claude/settings.json"]
+ok nothing
+plan ["claude"]
+refused ".claude/settings.json is not a regular file" | "Replace .claude/settings.json with a regular file, then run the command again"
+installed ["claude"]
+refused ".claude/settings.json is not a regular file" | "Replace .claude/settings.json with a regular file, then run the command again"
+install ["claude"]
+refused ".claude/settings.json is not a regular file" | "Replace .claude/settings.json with a regular file, then run the command again"
+uninstall ["claude"]
+refused ".claude/settings.json is not a regular file" | "Replace .claude/settings.json with a regular file, then run the command again"
+remove ["files/project/.claude/settings.json"]
+ok nothing
+put ["files/project/team.json","{ \"model\": \"opus\" }"]
+ok nothing
+link ["files/project/.claude/settings.json","../team.json"]
+ok nothing
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+remove ["files/project/team.json"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"created","next":"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+uninstall ["claude"]
+ok {"action":"removed","agent":"claude","file":".claude/settings.json"}
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+removeAgent ["claude","links",true]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+put ["files/state/settings-keys.json","{"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+forgetKeys ["more"]
+ok nothing
+forgetKeys ["none"]
+ok nothing
+put ["files/state/settings-keys.json","[]"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+forgetKeys ["more"]
+ok nothing
+forgetKeys ["none"]
+ok nothing
+put ["files/state/settings-keys.json","[{\"a\":1}]"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+forgetKeys ["more"]
+ok nothing
+forgetKeys ["none"]
+ok nothing
+put ["files/state/settings-keys.json","{\".claude/settings.json\":[false]}"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {"0":false}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+forgetKeys ["more"]
+ok nothing
+forgetKeys ["none"]
+ok nothing
+put ["files/state/settings-keys.json","{\".claude/settings.json\":7}"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+forgetKeys ["more"]
+ok nothing
+forgetKeys ["none"]
+ok nothing
+put ["files/state/settings-keys.json","{\"other\":{\"a\":{\"b\":1}},\"__proto__\":{\"x\":1}}"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+forgetKeys ["more"]
+ok nothing
+forgetKeys ["none"]
+ok nothing
+put ["files/state/settings-keys.json","{\".claude/settings.json\":{\"autoMemoryEnabled\":true,\"model\":\"opus\"}}"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {"autoMemoryEnabled":true,"model":"opus"}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+forgetKeys ["more"]
+ok nothing
+forgetKeys ["none"]
+ok nothing
+put ["files/state/hooks.json","{"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","state":"unreadable"}
+readReceipt ["a","hooks.json"]
+ok null
+writeReceipt ["none",null,"hooks.json"]
+ok nothing
+writeReceipt ["c",{"installed":"é\n","original":null},"hooks.json"]
+ok nothing
+writeReceipt ["a",null,"hooks.json"]
+ok nothing
+put ["files/state/hooks.json","[]"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{},"state":"readable"}
+readReceipt ["a","hooks.json"]
+ok null
+writeReceipt ["none",null,"hooks.json"]
+ok nothing
+writeReceipt ["c",{"installed":"é\n","original":null},"hooks.json"]
+ok nothing
+writeReceipt ["a",null,"hooks.json"]
+ok nothing
+put ["files/state/hooks.json","[{\"installed\":\"x\",\"original\":null}]"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{"0":{"installed":"x","original":null}},"state":"readable"}
+readReceipt ["a","hooks.json"]
+ok null
+writeReceipt ["none",null,"hooks.json"]
+ok nothing
+writeReceipt ["c",{"installed":"é\n","original":null},"hooks.json"]
+ok nothing
+writeReceipt ["a",null,"hooks.json"]
+ok nothing
+put ["files/state/hooks.json","{\"a\":{\"installed\":\"x\"}}"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","state":"unreadable"}
+readReceipt ["a","hooks.json"]
+ok null
+writeReceipt ["none",null,"hooks.json"]
+ok nothing
+writeReceipt ["c",{"installed":"é\n","original":null},"hooks.json"]
+ok nothing
+writeReceipt ["a",null,"hooks.json"]
+ok nothing
+put ["files/state/hooks.json","{\"a\":{\"installed\":7,\"original\":null}}"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","state":"unreadable"}
+readReceipt ["a","hooks.json"]
+ok null
+writeReceipt ["none",null,"hooks.json"]
+ok nothing
+writeReceipt ["c",{"installed":"é\n","original":null},"hooks.json"]
+ok nothing
+writeReceipt ["a",null,"hooks.json"]
+ok nothing
+put ["files/state/hooks.json","{\"a\":{\"installed\":\"x\",\"original\":null,\"more\":1},\"b\":{\"original\":\"o\",\"installed\":\"i\"}}"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{"a":{"installed":"x","original":null},"b":{"installed":"i","original":"o"}},"state":"readable"}
+readReceipt ["a","hooks.json"]
+ok {"installed":"x","original":null}
+writeReceipt ["none",null,"hooks.json"]
+ok nothing
+writeReceipt ["c",{"installed":"é\n","original":null},"hooks.json"]
+ok nothing
+writeReceipt ["a",null,"hooks.json"]
+ok nothing
+put ["files/state/hooks.json","{\"a\":{\"installed\":\"x\",\"original\":false}}"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","state":"unreadable"}
+readReceipt ["a","hooks.json"]
+ok null
+writeReceipt ["none",null,"hooks.json"]
+ok nothing
+writeReceipt ["c",{"installed":"é\n","original":null},"hooks.json"]
+ok nothing
+writeReceipt ["a",null,"hooks.json"]
+ok nothing
+makeDirectory ["files/state/folder.json"]
+ok nothing
+inspect ["folder.json"]
+ok {"path":"<dir>/files/state/folder.json","state":"unreadable"}
+writeReceipt ["a",{"installed":"x","original":null},"folder.json"]
+refused "EISDIR: illegal operation on a directory, rename '<dir>/files/state/<temporary>' -> '<dir>/files/state/folder.json'"
+put ["files/elsewhere/real.json","{}"]
+ok nothing
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.codex/hooks.json","../../elsewhere/real.json"]
+ok nothing
+installUser ["codex"]
+ok "updated"
+removeLink ["codex",false,"overlay",false]
+ok {"action":"unchanged","restored":null}
+removeLink ["codex",true,"overlay",true]
+ok {"action":"removed","restored":null}
+removeLink ["codex",false,"canonical",false]
+ok {"action":"unchanged","restored":null}
+removeLink ["codex",true,"canonical",true]
+ok {"action":"removed","restored":null}
+removeLink ["codex",false,"links",false]
+ok {"action":"unchanged","restored":null}
+removeLink ["codex",true,"links",true]
+ok {"action":"removed","restored":null}
+removeLink ["codex",true,"links",false]
+refused "ENOENT: no such file or directory, lstat '<dir>/files/home/.codex/hooks.json'"
+removeLink ["codex",true,"disk",false]
+refused "ENOENT: no such file or directory, lstat '<dir>/files/home/.codex/hooks.json'"
+link ["files/home/.gemini","../elsewhere"]
+ok nothing
+userPath ["gemini"]
+ok "<dir>/files/elsewhere/settings.json"
+installUser ["gemini"]
+ok "created"
+userState ["gemini"]
+ok true
+removeUser ["gemini","canonical",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+removeUser ["gemini","disk",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+install ["git"]
+refused "git hooks run 'ari scope --staged' and 'ari verify' directly" | "Run 'ari install --git-hooks'"
+install ["amp"]
+refused "Amp hooks run only as in-process plugins, which ari does not ship" | "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI"
+install ["nobody"]
+refused "Unknown agent \"nobody\"" | "Choose one of: claude, codex, gemini, cursor, copilot"
+files/elsewhere open directory
+files/elsewhere/real.json open "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook codex session-start'\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}"
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{}\n"
+files/home/.codex open directory
+files/home/.gemini link ../elsewhere
+files/project open directory
+files/project/.claude open directory
+files/project/.claude/settings.json open "{\"autoMemoryEnabled\":false}"
+files/project/.cursor open directory
+files/project/.cursor/hooks.json open "{\"version\":\"1\",\"hooks\":{}}"
+files/project/team.json open "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n"
+files/state open directory
+files/state/folder.json open directory
+files/state/hooks.json private "{\"c\":{\"installed\":\"é\\n\",\"original\":null}}\n"
+files/state/settings-keys.json private "{}\n"

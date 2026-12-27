@@ -6,6 +6,7 @@ import { hookQueries } from "./reference-hooks";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
+import { managedQueries } from "./reference-managed";
 import { markdownQueries } from "./reference-markdown";
 import { patternQueries } from "./reference-patterns";
 import { processQueries } from "./reference-processes";
@@ -25,6 +26,7 @@ const queries: Record<string, Query> = {
   ...hookQueries,
   ...journalQueries,
   ...lockQueries,
+  ...managedQueries,
   ...markdownQueries,
   ...patternQueries,
   ...processQueries,

@@ -8,6 +8,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 ///   `<control>/<name>.release` exists, and stops on the way where `pauses` says.
 /// - `lock-race <lock> <counter> <rounds>` adds one to the number in the file `<counter>` under the lock.
 /// - `record-race <root> <state> <task> <rounds>` adds one to the attempts of a task under its lock.
+/// - `receipt-race <state> <name> <rounds>` writes receipts for `<name>-0`, `<name>-1` and so on.
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
@@ -21,6 +22,9 @@ priv fn help(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } fail
         "lock-hold" => hold_lock(args[1..])?,
         "lock-race" => race_for_lock(args[1], args[2], std.num.parse_u64(args[3]) ?? 0)?,
         "record-race" => race_for_record(args[1], args[2], args[3], std.num.parse_u64(args[4]) ?? 0)?,
+        "receipt-race" => {
+            for i in 0..std.num.parse_u64(args[3]) ?? 0 { write_receipt(args[1], "${args[2]}-$i", .Some(InstallReceipt { original: .None, installed: args[2].clone() }), "race.json")? }
+        },
         "read" => {
             if args.len > 2 { write_text(args[2], "")? }
             std.sys.Stdio.eprintln("${read_input(std.num.parse_u64(args[1]) ?? 0)?.len()}")

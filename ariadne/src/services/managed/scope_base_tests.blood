@@ -1,0 +1,21 @@
+namespace ariadne
+
+test "managed: the scope of an installation is named as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("install-scopes")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-scopes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let given: Vec<Option<str>> = [.None, .Some("project"), .Some("user"), .Some(""), .Some("Project")]
+        let lines: Vec<str> = []
+        for name in given {
+            let scope = try require_scope(name)
+            lines.push(match scope {
+                .Ok(s) => "ok ${js_string(name_of(INSTALL_SCOPES, s))}",
+                .Err(f) => thrown_line(.Err(f.clone())),
+            })
+        }
+        for (_, scope) in INSTALL_SCOPES { lines.push(display_path(scope, "a/b")) }
+        assert_same("scopes", answer(mut r, "scopes", t.path(), "scopes", [])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}

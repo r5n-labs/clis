@@ -1,0 +1,8 @@
+=== scopes
+ok "project"
+ok "project"
+ok "user"
+refused "Unknown scope \"\"" | "Choose one of: project, user"
+refused "Unknown scope \"Project\"" | "Choose one of: project, user"
+a/b
+~/a/b

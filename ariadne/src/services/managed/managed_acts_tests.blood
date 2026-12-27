@@ -1,0 +1,183 @@
+namespace ariadne
+
+priv const TEST_PROJECT: str = "files/project"
+priv const TEST_STATE: str = "files/state"
+priv const TEST_HOME: str = "files/home"
+
+/// What Blood gives for the step `name` of the query `managed` below `root`, or nothing for a step that only
+/// changes files.
+priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let (project, state) = (join_path(root, TEST_PROJECT), join_path(root, TEST_STATE))
+    let (first, second) = (text_at(args, 0), text_at(args, 1))
+    let path = join_path(root, first)
+    match name {
+        "agentsBlock" => .Some(action_json(upsert_agents_block(project)?)),
+        "configure" => .Some(action_json(initialise_config(project, given_text(args, 0), given_words(args, 1))?)),
+        "edit" => {
+            let before = read_file(path) ?? ""
+            if (try before.find(second)) is .Ok(at) { put_text(path, "${before[..at]}${text_at(args, 2)}${before[at + second.len()..]}") }
+            .None
+        },
+        "forgetKeys" => {
+            forget_keys(state, first)?
+            .None
+        },
+        "inspect" => .Some(store_json(inspect_receipts(state, first))),
+        "install" => .Some(installed_json(install_agent_hooks(project, hook_adapter(first)?, state)?)),
+        "installed" => .Some(.Bool(agent_hooks_installed(project, hook_adapter(first)?)?)),
+        "installUser" => .Some(action_json(install_managed_file(user_hooks_file(hook_adapter(first)?.agent)?)?)),
+        "link" => {
+            std.sys.Fs.symlink(second.replace("<root>", root), path) ?? ()
+            .None
+        },
+        "makeDirectory" => {
+            make_dirs(path, DIRECTORY_MODE) ?? ()
+            .None
+        },
+        "mode" => .Some(clikit.str_json(octal_mode(path))),
+        "pending" => .Some(.Bool(settings_pending(hook_adapter(first)?, settings_text(project, hook_adapter(first)?.file)?)?)),
+        "plan" => {
+            let adapter = hook_adapter(first)?
+            let plan = plan_hook_file(adapter, settings_text(project, adapter.file)?)?
+            .Some(js_object([("added", js_object(plan.added.clone())), ("hooks", action_json(plan.hooks)), ("next", clikit.str_json(plan.next)), ("settings", changes_json(plan.settings))]))
+        },
+        "put" => {
+            make_dirs(dir_name(path), DIRECTORY_MODE) ?? ()
+            put_text(path, second)
+            .None
+        },
+        "readReceipt" => .Some(receipt_json(read_receipt(state, first, second))),
+        "recordedKeys" => .Some(js_object(recorded_keys(state, first))),
+        "recordKeys" => {
+            record_keys(state, first, members_of(args[1]))?
+            .None
+        },
+        "remove" => {
+            std.sys.Fs.remove_tree(path) ?? ()
+            .None
+        },
+        "removeAgent" => {
+            let view = view_named(second)
+            let adapter = hook_adapter(first)?
+            let removed = remove_agent_hooks(project, adapter, state, mut view, args[2].as_bool() ?? false)?
+            let shown = js_object([("hooks", removed_json(removed.hooks)), ("keys", action_json(removed.keys))])
+            .Some(js_object([("removed", shown), ("text", clikit.opt_json(view_text(view, project, adapter.file)?))]))
+        },
+        "removeLink" => {
+            let view = view_named(text_at(args, 2))
+            .Some(removed_json(remove_managed_link(user_hooks_file(hook_adapter(first)?.agent)?.place(), args[1].as_bool() ?? false, mut view, args[3].as_bool() ?? false)?))
+        },
+        "removeUser" => {
+            let view = view_named(second)
+            let file = user_hooks_file(hook_adapter(first)?.agent)?
+            let removed = remove_managed_file(file, mut view, args[2].as_bool() ?? false)?
+            .Some(js_object([("removed", removed_json(removed)), ("text", clikit.opt_json(view_text(view, SEPARATOR, file.file)?))]))
+        },
+        "uninstall" => {
+            let gone = uninstall_agent_hooks(project, hook_adapter(first)?, state)?
+            .Some(js_object([("action", action_json(gone.action)), ("agent", clikit.str_json(gone.agent)), ("file", clikit.str_json(gone.file))]))
+        },
+        "userPath" => .Some(clikit.str_json(user_hook_path(hook_adapter(first)?.agent)?)),
+        "userState" => .Some(.Bool(managed_state(user_hooks_file(hook_adapter(first)?.agent)?)?)),
+        "writeReceipt" => {
+            let made: Option<InstallReceipt> = if args[1] is .Null { .None } else { .Some(InstallReceipt { original: string_field(args[1], "original"), installed: string_field(args[1], "installed") ?? "" }) }
+            write_receipt(state, first, made, text_at(args, 2))?
+            .None
+        },
+        _ => fail plain_fault("No step $name"),
+    }
+}
+
+priv fn put_text(path: str, text: str) needs { std.sys.Fs } {
+    write_in_place(path, text) ?? ()
+}
+
+priv fn given_text(args: [std.json.Value], at: u64) -> Option<str> {
+    if at < args.len && args[at] is .Str(text) { .Some(text.clone()) } else { .None }
+}
+
+priv fn given_words(args: [std.json.Value], at: u64) -> Option<Vec<str>> {
+    if at >= args.len || !(args[at] is .List { .. }) { return .None }
+    let out: Vec<str> = []
+    for item in items_of(args[at]) { out.push(item.as_str() ?? "") }
+    .Some(out)
+}
+
+priv fn view_named(name: str) -> FileView {
+    match name {
+        "disk" => disk_view(),
+        "links" => link_safe_view(),
+        "canonical" => canonical_overlay_view(),
+        _ => overlay_view(),
+    }
+}
+
+priv fn action_json(action: InstallAction) -> std.json.Value {
+    clikit.str_json(name_of(INSTALL_ACTIONS, action))
+}
+
+priv fn changes_json(changes: [KeyChange]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for change in changes { out.push(js_object([("action", clikit.str_json(name_of(KEY_ACTIONS, change.action))), ("key", clikit.str_json(change.key))])) }
+    js_list(out)
+}
+
+priv fn installed_json(done: InstalledHooks) -> std.json.Value {
+    let events: Vec<str> = []
+    for event in done.events { events.push(name_of(HOOK_EVENTS, event)) }
+    js_object([("action", action_json(done.action)), ("agent", clikit.str_json(done.agent)), ("events", texts_json(events)), ("file", clikit.str_json(done.file)), ("settings", changes_json(done.settings))])
+}
+
+priv fn removed_json(removed: Removed) -> std.json.Value {
+    let restored: std.json.Value = if removed.restored is .Some(from) { clikit.str_json(name_of(RESTORED_FROM, from)) } else { .Null }
+    js_object([("action", action_json(removed.action)), ("restored", restored)])
+}
+
+priv fn receipt_json(receipt: Option<InstallReceipt>) -> std.json.Value {
+    let .Some(r) = receipt else { return .Null }
+    js_object([("installed", clikit.str_json(r.installed)), ("original", clikit.opt_json(r.original))])
+}
+
+priv fn store_json(store: ReceiptStore) -> std.json.Value {
+    match store {
+        .Absent => js_object([("state", clikit.str_json("absent"))]),
+        .Unreadable { path } => js_object([("path", clikit.str_json(path)), ("state", clikit.str_json("unreadable"))]),
+        .Readable { path, receipts } => {
+            let members: Vec<(str, std.json.Value)> = []
+            for (file, receipt) in receipts { members.push((file.clone(), receipt_json(.Some(receipt.clone())))) }
+            js_object([("path", clikit.str_json(path)), ("receipts", js_object(members)), ("state", clikit.str_json("readable"))])
+        },
+    }
+}
+
+/// Fails unless every file of a user that ari may write lies below `root`: no test may touch the settings of
+/// the person who runs it.
+priv fn require_home_below(root: str) needs { UserPlaces } fails { clikit.Fault } {
+    let places: Vec<str> = [user_receipts()?]
+    for (_, agent) in HOOK_AGENTS {
+        places.push(user_hook_location(agent)?)
+        places.push(user_hook_path(agent)?)
+    }
+    for place in places {
+        if !place.starts_with("$root/") { fail plain_fault("This test would write outside of its own home $root") }
+    }
+}
+
+/// What Blood does below `root` for `steps`: two lines for each, and then every file.
+priv fn managed_lines(root: str, steps: [std.json.Value]) -> str needs { Store, clikit.Sys } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
+    require_home_below(root)?
+    let lines: Vec<str> = []
+    for step in steps {
+        let words = items_of(step)
+        let (name, args) = (text_at(words, 0), words[1..].to_vec())
+        lines.push("$name ${compact_json(js_list(args.clone()))}")
+        let line: str = match (try managed_step(root, name, args)) {
+            .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+            .Err(f) => thrown_line(.Err(f.clone())),
+        }
+        lines.push(without_reasons(line))
+    }
+    for file in files_under(root, "files")? { lines.push(file.clone()) }
+    let text = std.text.join(lines, "\n").replace(root, "<dir>")
+    js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), text, "/<temporary>")?
+}
