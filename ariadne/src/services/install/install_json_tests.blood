@@ -4,7 +4,7 @@ priv fn opt_agent_json(agent: Option<HookAgent>) -> std.json.Value {
     if agent is .Some(a) { clikit.str_json(name_of(HOOK_AGENTS, a)) } else { .Null }
 }
 
-priv fn agents_json(agents: [HookAgent]) -> std.json.Value {
+priv fn hook_agents_json(agents: [HookAgent]) -> std.json.Value {
     let out: Vec<std.json.Value> = []
     for agent in agents { out.push(opt_agent_json(.Some(agent))) }
     js_list(out)
@@ -87,13 +87,13 @@ priv fn install_state_json(state: InstallState) -> std.json.Value {
 
 priv fn routing_choice_json(routing: Option<RoutingChoice>) -> std.json.Value {
     let .Some(choice) = routing else { return .Null }
-    js_object([("review", agent_ref_json(.Some(choice.review))), ("task", agent_ref_json(.Some(choice.task)))])
+    js_object([("review", agent_ref_json(.Some(choice.review.clone()))), ("task", agent_ref_json(.Some(choice.task.clone())))])
 }
 
 /// `answers` as TypeScript holds them. The setup of the signatures only passes through a plan, so it is a mark.
 priv fn install_answers_json(answers: InstallAnswers) -> std.json.Value {
     let members: Vec<(str, std.json.Value)> = [
-        ("agents", agents_json(answers.agents)), ("init", .Bool(answers.init)), ("pack", clikit.opt_json(answers.pack)), ("recommended", .Bool(answers.recommended)),
+        ("agents", hook_agents_json(answers.agents)), ("init", .Bool(answers.init)), ("pack", clikit.opt_json(answers.pack)), ("recommended", .Bool(answers.recommended)),
         ("routing", routing_choice_json(answers.routing)), ("targets", texts_json(answers.targets)),
     ]
     if answers.signing.is_some() { members.push(("signing", .Bool(true))) }
@@ -149,7 +149,7 @@ priv fn planned_json(state: InstallState, answers: InstallAnswers) -> std.json.V
     for d in duplicate_drops(state, answers.targets) { drops.push(js_object([("id", clikit.str_json(d.id)), ("reason", clikit.str_json(d.reason))])) }
     js_object([
         ("candidates", texts_json(candidate_targets(state, answers.agents, answers.init))), ("drops", js_list(drops)), ("options", target_options_json(target_options(state, answers.agents, answers.init))),
-        ("preselected", texts_json(preselected_targets(state, answers.agents, answers.init))), ("relevant", agents_json(relevant_agents(state))), ("routing", js_list(candidates)),
+        ("preselected", texts_json(preselected_targets(state, answers.agents, answers.init))), ("relevant", hook_agents_json(relevant_agents(state))), ("routing", js_list(candidates)),
         ("warnings", install_warnings_json(install_warnings(state, answers))),
     ])
 }
