@@ -1,0 +1,73 @@
+namespace ariadne
+
+/// Where ari remembers which directories it made for a user, beside the receipts.
+priv const DIRECTORIES_FILE: str = "user-directories.json"
+
+/// `missingDirectories`: the directories that ari will have to make for `files`, up to the home of the user,
+/// and those for its own files.
+priv fn missing_directories(files: [str]) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let home = canonical_path(user_home()?)
+    let out: Vec<str> = []
+    for file in files {
+        let directory = dir_name(file)
+        while directory != home && dir_name(directory) != directory && !exists_at(directory) {
+            add_once(mut out, directory)
+            directory = dir_name(directory)
+        }
+    }
+    for directory in [user_state()?, user_receipts()?] { if !exists_at(directory) { add_once(mut out, directory) } }
+    out.sort_by(utf16_cmp)
+    out
+}
+
+/// `recordCreatedDirectories`: remembers `directories` beside those that ari knows already.
+priv fn record_created_directories(directories: [str]) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    if directories.is_empty() { return }
+    let recorded = created_directories()?
+    let merged: Vec<str> = []
+    for directory in recorded { add_once(mut merged, directory) }
+    for directory in directories { add_once(mut merged, directory) }
+    if merged.len() == recorded.len() { return }
+    merged.sort_by(utf16_cmp)
+    write_through_links(directories_path()?, std.bytes.of_str("${compact_json(texts_json(merged))}\n"), .Some(PRIVATE_FILE_MODE))?
+}
+
+/// `takeCreatedDirectories`: what ari remembered, which it forgets, and with it the stores of receipts that are
+/// empty.
+priv fn take_created_directories() -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let directories = created_directories()?
+    remove_file(directories_path()?)?
+    for store in [USER_RECEIPTS_STORE, USER_SKILLS_STORE] {
+        let path = join_path(user_receipts()?, store)
+        let empty = read_state(path) is .Some(value) && value.is_object() && json_members(value).is_empty()
+        if empty { remove_file(path)? }
+    }
+    directories
+}
+
+/// `removeEmptyCreated`: removes those of `directories` that hold nothing, the longest path first. One that
+/// ari cannot remove stays.
+priv fn remove_empty_created(directories: [str]) needs { std.sys.Fs } {
+    let deepest_first = directories.to_vec()
+    deepest_first.sort_by({ a, b => utf16_len(b).cmp(utf16_len(a)) })
+    for directory in deepest_first {
+        let names = try names_in(directory)
+        if names is .Ok(inside) && inside.is_empty() { remove_empty_directory(directory) ?? () }
+    }
+}
+
+/// `createdDirectories`.
+priv fn created_directories() -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(value) = read_state(directories_path()?) else { return [] }
+    let read = try read_string_list(.Some(value), "directories")
+    if read is .Ok(known) { known.clone() } else { [] }
+}
+
+/// `directoriesPath`.
+priv fn directories_path() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_receipts()?, DIRECTORIES_FILE)
+}
+
+priv fn add_once(mut list: Vec<str>, text: str) {
+    if !list.contains(text) { list.push(text.clone()) }
+}

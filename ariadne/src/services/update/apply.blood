@@ -7,8 +7,6 @@ priv struct ManagerRun {
     cwd: str
 }
 
-/// The file in ari's own directory of the user that says what the user-scope install wrote.
-pub const USER_MANIFEST_FILE: str = "user-install.json"
 priv const USER_INSTALL_ARGS: [str; 3] = ["install", "--scope", "user"]
 priv const LATEST_TAG: str = "latest"
 priv const NEXT_TAG: str = "next"
@@ -18,7 +16,7 @@ priv const COMMON_METHODS: [InstallMethod; 2] = [.Bun, .Npm]
 
 /// `userInstallPresent`.
 priv fn user_install_present() -> bool needs { UserPlaces } fails { clikit.Fault } {
-    exists_at(join_path(user_state()?, USER_MANIFEST_FILE))
+    exists_at(user_manifest_path()?)
 }
 
 /// `targetVersion`: what to install when the newest release is `latest`, or a tag when nobody knows it.
