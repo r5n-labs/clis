@@ -65,7 +65,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
-| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`) |
+| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`); `ari install --scope user` (`install_user.blood`) and its texts (`user_report.blood`) |
 | `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`), `ari verify` (`verify.blood`, `verify_render.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
@@ -86,7 +86,7 @@ What the TypeScript Ariadne does and this build does not. Whoever finishes an en
 - The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
 - The help does not suggest `ari run --report` when tasks of the last run wait for a person. That row of `suggest.ts` (`reportRow`) needs the saved reports of the queue; its place is behind the state of the task in `project_rows`.
 - `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
-- `ari install` refuses `--scope user` and `--presence` with `unported`; the parts that write files for a user are there.
+- `ari install` refuses `--presence` with `unported`.
 - `ari uninstall` has the parts that remove files, and no plan, no questions and no command.
 
 ## Text
@@ -856,6 +856,7 @@ What a person and an installation write below `agents`, `routing` and `review` o
 |------------|-------|
 | the command `install`, `ctx.args` | `install_command_doc()`, `asked_install(options)`, which gives an `InstallRequest` |
 | `runInstall(ctx)` | `run_install(request, version, visual, colours)?` gives a `clikit.Outcome` |
+| `runUserInstall(ctx)`, `renderUserReport(report)` | `run_user_install(request, version, visual, colours)?`, which `run_install` calls for `--scope user`; `render_user_install(report)` |
 | `flagAnswers`, `unattendedAnswers`, `needsSetup` | the same names in snake case, in `answers.blood`; `kind_flags` holds the targets that the flags name |
 | `promptAnswers(state, fixed)` | `ask_answers(state, fixed, colours)?` |
 | `executePlan(root, plan, mode, events)` | `execute_plan(root, plan, mode, tell)?` gives an `Execution`; `tell` hears an `ExecutionStep` after each target |
@@ -867,8 +868,9 @@ What a person and an installation write below `agents`, `routing` and `review` o
 - **A run that stops half way says what it has written.** `execute_plan` stops at the first target that fails: the rows before it keep what was done, its own says why it failed, and all others are `pending`. A target of several files fails as a whole, so its row does not name those of its files that were written before.
 - **`carry_trust` surrounds the writing, not the preview.** Without it every change of ari itself would take the trust of a person away. `--run-setup` alone never gives trust.
 - **`--signing` needs a person who confirms the plan.** `--yes`, a stream that is no terminal and an unattended run are refused before ari reads anything.
+- **`--scope user` changes the home of a person, so it writes only at a terminal**, and never inside an unattended run; `--yes` leaves out the question, not the terminal. `--dry-run` and `--check` work everywhere. An option that belongs to a repository is refused, `--no-signing` and its like are not.
 - What a person sees goes to stderr in the layouts of `look.blood`: nothing is wider than the terminal, and a cut never splits a character or a colour.
-- A story of an installation runs with `install_lines_at_home`: its search path holds git and the programs of the story, and it proves before every step that could lead out that the home and the hooks of git lie in its own directory.
+- A story of an installation runs with `install_lines_at_home`: its search path holds git and the programs of the story, and it proves before every step that could lead out that the home and the hooks of git lie in its own directory. `FencedFiles` stands around each step. For a user ari shows whole paths, so those stories run in `user_trees`, whose paths all have the same length: a line then breaks at the same word on every machine.
 
 ## The setup of a user and of a project
 
