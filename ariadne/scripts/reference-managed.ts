@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { type Ask, answersTo } from "./reference-git";
+import { installationActs } from "./reference-installation";
 import { inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 import { answeredAtHome, setupActs } from "./reference-setup";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
@@ -53,6 +54,7 @@ async function acts(root: string): Promise<Record<string, Act>> {
   };
   const text = (adapter: Adapter): string | null => settingsText(project, adapter.file);
   return {
+    ...(await installationActs(root, home)),
     ...(await setupActs({ home, project, root, state }, viewOf)),
     agentsBlock: () => agents.upsertAgentsBlock(project).action,
     configure: (pack, setup) => agents.initialiseConfig(project, pack, setup),

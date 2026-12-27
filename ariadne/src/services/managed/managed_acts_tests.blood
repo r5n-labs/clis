@@ -156,13 +156,8 @@ priv fn store_json(store: ReceiptStore) -> std.json.Value {
 /// Fails unless the home and every file of a user that ari may write lie in `root`, the tree of a story: no test
 /// may touch the settings of the person who runs it.
 priv fn require_user_files_inside(root: str) needs { UserPlaces } fails { clikit.Fault } {
-    require_own_home(root)?
-    require_inside(root, user_receipts()?)?
-    for (_, skill) in USER_SKILLS { require_inside(root, user_skill_path(skill)?)? }
-    for (_, agent) in HOOK_AGENTS {
-        require_inside(root, user_hook_location(agent)?)?
-        require_inside(root, user_hook_path(agent)?)?
-    }
+    require_installation_inside(root)?
+    for (_, agent) in HOOK_AGENTS { require_inside(root, user_hook_location(agent)?)? }
 }
 
 /// What Blood does below `root` for `steps`: two lines for each, and then every file.
