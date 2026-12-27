@@ -14,6 +14,7 @@ import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
+import { trustQueries } from "./reference-trust";
 import { valueQueries } from "./reference-values";
 import { yamlQueries } from "./reference-yaml";
 
@@ -33,6 +34,7 @@ const queries: Record<string, Query> = {
   ...shellQueries,
   ...storeQueries,
   ...textQueries,
+  ...trustQueries,
   ...valueQueries,
   ...yamlQueries,
 };
