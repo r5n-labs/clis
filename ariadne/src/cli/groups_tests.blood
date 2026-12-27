@@ -90,7 +90,7 @@ priv fn program_at_home(program: str, root: str, words: [str]) -> str needs { st
     cmd.cwd = root.clone()
     cmd.env = .Some(["HOME=$root", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$root", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$root"])
     let ran = std.sys.Process.run_status(cmd) catch { std.sys.IoError { kind, .. } => fail plain_fault("Could not run ari: ${kind.message()}") }
-    "exit ${exit_code(ran.status)}\n${ran.stdout}--- stderr\n${ran.stderr}"
+    "exit ${exit_code(ran.status)}\n${ran.stdout}--- stderr\n${ran.stderr}".replace(VERSION, "<version>")
 }
 
 /// The member of `commands` in the document of `ari --help --json` that describes `name`.
