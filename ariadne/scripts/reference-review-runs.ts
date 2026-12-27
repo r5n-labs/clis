@@ -1,13 +1,25 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { requireOwnHome } from "./own-home";
+import { NO_NETWORK, unframed } from "./reference-cli";
 import type { Act } from "./reference-guard";
-import { loadSource } from "./reference-kit";
+import { NO_UPDATE_CHECK } from "./reference-hook-events";
+import { inputFile, inputs, loadSource, type Query, sourceRoot } from "./reference-kit";
 import { lineShown } from "./reference-run";
 
 type Json = Record<string, unknown>;
 type Rendered = [document: string, text: string];
+type Streams = { err: string; out: string };
 
 const COMMON_DIRECTORY = ".git";
+const DURATION = /("durationMs":) *\d+/g;
+const TOLD_MEANWHILE = /^│\n● {2}(argus \(mode run\) may send .*\n)/gm;
+
+/** The streams of `ari review` with what it tells meanwhile as a plain line on standard error. */
+export function besideTheAnswer({ err, out }: Streams): Streams {
+  const told = [...`${out}${err}`.matchAll(TOLD_MEANWHILE)].map(([, line]) => line);
+  return { err: `${told.join("")}${err.replace(TOLD_MEANWHILE, "")}`, out: out.replace(TOLD_MEANWHILE, "") };
+}
 
 async function quietly<T>(root: string, run: () => Promise<T>): Promise<T> {
   const home = process.cwd();
@@ -51,3 +63,23 @@ export async function reviewActs(root: string): Promise<Record<string, Act>> {
     },
   };
 }
+
+export const reviewProgramQueries: Record<string, Query> = {
+  "review-program": () => {
+    const [, root = ""] = inputs;
+    const home = process.cwd();
+    const env = { ...process.env, ...NO_UPDATE_CHECK, HOME: dirname(root) };
+    requireOwnHome(home, env);
+    const program = ["bun", "--no-env-file", "--preload", NO_NETWORK, join(sourceRoot, "cli.ts")];
+    const scripts = JSON.parse(inputFile(0)) as string[];
+    const told = scripts.map((script) => {
+      const ran = Bun.spawnSync(["sh", "-c", script, ...program], { cwd: root, env });
+      const { err, out } = besideTheAnswer({ err: ran.stderr.toString(), out: ran.stdout.toString() });
+      return `exit ${ran.exitCode}\n${out}--- stderr\n${unframed(err)}`;
+    });
+    const places = [root, dirname(root), home];
+    const marks = ["<root>", "<beside>", "<home>"];
+    const timeless = told.join("\n").replaceAll(DURATION, (_, mark: string) => `${mark}0`);
+    return places.reduce((text, place, at) => text.replaceAll(place, marks[at] ?? ""), timeless);
+  },
+};

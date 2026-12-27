@@ -29,6 +29,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mupdate[0m     Check for a newer ari, or update it with --apply
   [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
   [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
   [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -75,6 +76,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mupdate[0m     Check for a newer ari, or update it with --apply
   [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
   [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
   [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -121,6 +123,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mupdate[0m     Check for a newer ari, or update it with --apply
   [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
   [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
   [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -167,6 +170,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mupdate[0m     Check for a newer ari, or update it with --apply
   [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
   [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
   [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mInternal commands:[0m[0m
@@ -1182,6 +1186,55 @@ exit 0 {
         "ari run --all --watch --interval 30",
         "ari run --report",
         "ari run --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "review",
+      "path": "ari review",
+      "description": "Have a review agent judge a task's change in a temporary copy; any doubt fails the review",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Review agent from config.agents (default: routing.review, then review.agent)"
+        },
+        {
+          "name": "argus",
+          "flag": "--argus",
+          "type": "boolean",
+          "description": "Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus"
+        },
+        {
+          "name": "argusVerdicts",
+          "flag": "--argus-verdicts",
+          "type": "boolean",
+          "description": "Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts"
+        },
+        {
+          "name": "model",
+          "flag": "--model",
+          "type": "string",
+          "description": "Model for the review agent"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "Task id (default: the active task)"
+        }
+      ],
+      "examples": [
+        "ari review",
+        "ari review --agent codex --model gpt-5.5 --json",
+        "ari review --argus",
+        "ari review --argus-verdicts"
       ],
       "commands": []
     },
@@ -2469,6 +2522,55 @@ exit 0 {
       "commands": []
     },
     {
+      "name": "review",
+      "path": "ari review",
+      "description": "Have a review agent judge a task's change in a temporary copy; any doubt fails the review",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Review agent from config.agents (default: routing.review, then review.agent)"
+        },
+        {
+          "name": "argus",
+          "flag": "--argus",
+          "type": "boolean",
+          "description": "Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus"
+        },
+        {
+          "name": "argusVerdicts",
+          "flag": "--argus-verdicts",
+          "type": "boolean",
+          "description": "Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts"
+        },
+        {
+          "name": "model",
+          "flag": "--model",
+          "type": "string",
+          "description": "Model for the review agent"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "Task id (default: the active task)"
+        }
+      ],
+      "examples": [
+        "ari review",
+        "ari review --agent codex --model gpt-5.5 --json",
+        "ari review --argus",
+        "ari review --argus-verdicts"
+      ],
+      "commands": []
+    },
+    {
       "name": "agents",
       "path": "ari agents",
       "description": "Configure the agents that 'ari run' and 'ari review' start",
@@ -2792,6 +2894,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mupdate[0m     Check for a newer ari, or update it with --apply
   [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
   [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
   [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -3804,6 +3907,55 @@ exit 0 {
         "ari run --all --watch --interval 30",
         "ari run --report",
         "ari run --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "review",
+      "path": "ari review",
+      "description": "Have a review agent judge a task's change in a temporary copy; any doubt fails the review",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Review agent from config.agents (default: routing.review, then review.agent)"
+        },
+        {
+          "name": "argus",
+          "flag": "--argus",
+          "type": "boolean",
+          "description": "Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus"
+        },
+        {
+          "name": "argusVerdicts",
+          "flag": "--argus-verdicts",
+          "type": "boolean",
+          "description": "Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts"
+        },
+        {
+          "name": "model",
+          "flag": "--model",
+          "type": "string",
+          "description": "Model for the review agent"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "Task id (default: the active task)"
+        }
+      ],
+      "examples": [
+        "ari review",
+        "ari review --agent codex --model gpt-5.5 --json",
+        "ari review --argus",
+        "ari review --argus-verdicts"
       ],
       "commands": []
     },
@@ -5450,6 +5602,85 @@ Drive a task headlessly with agents until it is done, blocked, waiting for a per
   [36mari run --all --watch --interval 30[0m
   [36mari run --report[0m
   [36mari run --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== review
+$ ari ["help","review"]
+exit 0 [1m[36mari review[0m[0m
+Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+
+[1m[33mUsage:[0m[0m
+  [36mari review[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m   Review agent from config.agents (default: routing.review, then review.agent)
+      [32m--argus[0m           Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus
+      [32m--argus-verdicts[0m  Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts
+      [32m--model[0m [35m<value>[0m   Model for the review agent
+      [32m--task[0m [35m<value>[0m    Task id (default: the active task)
+  [32m-j[0m, [32m--json[0m            Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari review[0m
+  [36mari review --agent codex --model gpt-5.5 --json[0m
+  [36mari review --argus[0m
+  [36mari review --argus-verdicts[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","review"]
+exit 0 [1m[36mari review[0m[0m
+Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+
+[1m[33mUsage:[0m[0m
+  [36mari review[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m   Review agent from config.agents (default: routing.review, then review.agent)
+      [32m--argus[0m           Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus
+      [32m--argus-verdicts[0m  Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts
+      [32m--model[0m [35m<value>[0m   Model for the review agent
+      [32m--task[0m [35m<value>[0m    Task id (default: the active task)
+  [32m-j[0m, [32m--json[0m            Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari review[0m
+  [36mari review --agent codex --model gpt-5.5 --json[0m
+  [36mari review --argus[0m
+  [36mari review --argus-verdicts[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["review","--help"]
+exit 0 [1m[36mari review[0m[0m
+Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+
+[1m[33mUsage:[0m[0m
+  [36mari review[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m   Review agent from config.agents (default: routing.review, then review.agent)
+      [32m--argus[0m           Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus
+      [32m--argus-verdicts[0m  Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts
+      [32m--model[0m [35m<value>[0m   Model for the review agent
+      [32m--task[0m [35m<value>[0m    Task id (default: the active task)
+  [32m-j[0m, [32m--json[0m            Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari review[0m
+  [36mari review --agent codex --model gpt-5.5 --json[0m
+  [36mari review --argus[0m
+  [36mari review --argus-verdicts[0m
 
 [1m[33mExit codes:[0m[0m
   0  success

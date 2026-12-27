@@ -84,9 +84,9 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 
 ## Unfinished
 
-What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
+What the TypeScript Ariadne does and this build does not. Whoever finds a gap writes it down here, and whoever closes it takes the entry out. The section itself stays: checks of closed tasks look for it.
 
-- The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
+No gap is known: every command of TypeScript is in `ari_commands()` in `cli/commands.blood`, in the same order.
 
 ## Text
 
@@ -371,7 +371,7 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 | `reviewTask(root, options)` | `review_task(root, ReviewOptions { .. })` gives `ReviewReport { task, stage, outcome }`; what `notify` hears goes to `Progress` |
 | `runReview(target, agent, ledger)`, `agentReviewGate` | `run_review(ReviewTarget { .. }, agent, mut ledger)`, `agent_review_gate(input, stage, mut ledger)` |
 | `storedReview` | `stored_review(root, task, stage, reviewer)` |
-| `commands/review.ts` | `review_report_json(report)` gives the document, `render_review(report)` the text; exit code 1 unless `report.outcome.ok` |
+| `commands/review.ts` | `review_command()` and `run_review_command(asked)` in `commands/review.blood`, with `asked_review_options` in `commands/options.blood`; `review_report_json(report)` gives the document, `render_review(report)` the text; exit code 1 unless `report.outcome.ok` |
 | `collectArgusEvidence`, `summarise`, `argusLines` | `collect_argus_evidence(ArgusQuestion { .. })`, `argus_summary(found, section, sending)`, `argus_lines(summary)` |
 | `sendVerdicts`, `startArgus` | `send_verdicts(VerdictsRequest { .. })`, `start_argus(context, step, argv, seconds)` |
 | `importedPaths(text)` | `imported_paths(text)` |
@@ -397,6 +397,7 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 - A verdict of `fail` stands for the gate until the tree, the command of the reviewer, the stage or the history of the task changes. `review_task` always asks the reviewer.
 - `run_review` hands the ledger to `note_recorded` after the reviewer, also when the reviewer failed to start or ran out of time.
 - The stories in `review_runs_tests.blood` and `review_argus_runs_tests.blood` start a stand-in reviewer and a stand-in argus. Both are shell scripts that do what files below `.git` say, so a step changes their answer without changing the configuration and its trust. `review_steps_of` explains the short forms of the steps.
+- `ari review` stores no verdict: only the gate of `ari done` does. `commands/review_tests.blood` compares its command lines with the same stand-ins, and the released program with a signal in the middle of a review.
 - A course in `copy_courses()` is a repository and a change of it; both versions make the copy, and the recording holds its files, its tree, every git command and what is left. `thrown_copies` makes more of them. Those that are recorded have no names that differ in case or normal form only, because a file system may know the difference or not; `ARIADNE_ROUNDS=<count>` compares more, with such names.
 
 ## Workflow

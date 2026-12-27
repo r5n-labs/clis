@@ -1091,515 +1091,512 @@ error: --json can only be provided once
 ["context","-=h","-=j","-=h","--help"] exit 2 error: --help can only be provided once
 
 === thrown
-["done","true","-"] exit 2 error: Unexpected argument: true
-hint: Run "ari done --help" for usage.
+["memory","--import","0b2"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":true,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["0b2"]}
 
-["install","1.5","1e3","-"] exit 2 error: Unexpected argument: 1.5
-hint: Run "ari install --help" for usage.
+["memory","two words","--no-apply"] exit 2 error: --apply needs a value
+hint: Use --apply=<value>
 
-["note","-_","--stdin=1.5","--json=maybe"] exit 2 error: Invalid value for --stdin: "1.5"
-hint: Use --stdin=true or --stdin=false
+["uninstall","-_","--git-hooks=1.5","--json=maybe"] exit 2 error: Invalid value for --git-hooks: "1.5"
+hint: Use --git-hooks=true or --git-hooks=false
 
-["hook"] exit 2 error: Missing required argument: <agent>
-hint: Run "ari hook --help" for usage.
+["doctor"] exit 0 {"args":{},"operands":[]}
 
-["update","--notify"] exit 2 error: --notify needs a value
-hint: Use --notify=<value>
+["check","é"] exit 2 error: Unexpected argument: é
+hint: Run "ari check --help" for usage.
 
-["run","","-hj"] exit 0 {
-  "name": "run",
-  "path": "ari run",
-  "description": "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [],
-  "options": [
-    {
-      "name": "agent",
-      "flag": "--agent",
-      "type": "string",
-      "description": "Agent name from config.agents (default: the routing for each stage)"
-    },
-    {
-      "name": "all",
-      "flag": "--all",
-      "type": "boolean",
-      "default": false,
-      "description": "Run every ready task, each in its own worktree and branch, and integrate it on run.branch"
-    },
-    {
-      "name": "interval",
-      "flag": "--interval",
-      "type": "number",
-      "description": "With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)"
-    },
-    {
-      "name": "model",
-      "flag": "--model",
-      "type": "string",
-      "description": "Model for the agent, overriding its model and the routing's"
-    },
-    {
-      "name": "report",
-      "flag": "--report",
-      "type": "boolean",
-      "default": false,
-      "description": "Print the newest report of 'ari run --all' in this clone, live while a run is going"
-    },
-    {
-      "name": "task",
-      "flag": "--task",
-      "type": "string",
-      "description": "Task id (defaults to the active task, then the next startable one)"
-    },
-    {
-      "name": "watch",
-      "flag": "--watch",
-      "type": "boolean",
-      "default": false,
-      "description": "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there"
-    },
-    {
-      "name": "workers",
-      "flag": "--workers",
-      "type": "number",
-      "description": "With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)"
-    }
-  ],
-  "examples": [
-    "ari run --agent claude",
-    "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json",
-    "ari run --all --agent claude",
-    "ari run --all --workers 2",
-    "ari run --all --watch --interval 30",
-    "ari run --report",
-    "ari run --json"
-  ],
-  "commands": []
-}
+["doctor","","x","0b2","true"] exit 2 error: Unexpected argument: 
+hint: Run "ari doctor --help" for usage.
 
-["--","done","a=b"] exit 2 error: Unexpected argument: a=b
-hint: Run "ari done --help" for usage.
+["done"] exit 0 {"args":{},"operands":[]}
 
-["approve","0x10","0","1e999"] exit 2 error: Unexpected argument: 0
-hint: Run "ari approve --help" for usage.
+["task","0x10","0","1e999"] exit 2 error: Unexpected argument: 0
+hint: Run "ari task --help" for usage.
 
-["memory","0x10","-jd"] exit 2 {
+["verify","0x10","-jd"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -d",
-    "hint": "Run \"ari memory --help\" for usage.",
+    "hint": "Run \"ari verify --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: -d
-hint: Run "ari memory --help" for usage.
+hint: Run "ari verify --help" for usage.
 
-["hook","true",""] exit 2 error: Missing required argument: <event>
-hint: Run "ari hook --help" for usage.
+["memory","--no-browse","--import"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":true,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
 
-["run","-5","é","1.5","a=b"] exit 2 error: Unknown option: -5
-hint: Run "ari run --help" for usage.
+["-v","doctor","0b2","--bas","x"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
 
-["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+["approve","--no-accept","--revoke","-y"] exit 2 error: --accept needs a value
+hint: Use --accept=<value>
 
-["approve","-=x","-fj"] exit 2 {
+["--json","task","---x","--priority","--é=ü"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unknown option: -=",
-    "hint": "Run \"ari approve --help\" for usage.",
+    "message": "--priority needs a value",
+    "hint": "Use --priority=<value>",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unknown option: -=
-hint: Run "ari approve --help" for usage.
+error: --priority needs a value
+hint: Use --priority=<value>
 
-["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+["propose","--answer=true"] exit 0 {"args":{"answer":"true","contract":false,"withdraw":false},"operands":[]}
 
-["--no-help","memory","--kind","--é=ü","--dryRun"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
+["uninstall","","--skills"] exit 2 error: Unexpected argument: 
+hint: Run "ari uninstall --help" for usage.
 
-["next","1e999"] exit 2 error: Unexpected argument: 1e999
-hint: Run "ari next --help" for usage.
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
 
-["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
+["context","--budget=true","1.5","1.5"] exit 2 error: Invalid number for --budget: "true"
+hint: Use --budget=<number> with a finite numeric value
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["update","--no-dry-run"] exit 0 {"args":{"dryRun":false},"operands":[]}
 
-["check"] exit 0 {"args":{},"operands":[]}
-
-["run","--agent=true","1.5","1.5"] exit 2 error: Unexpected argument: 1.5
-hint: Run "ari run --help" for usage.
-
-["memory","--no-reason"] exit 2 error: --reason needs a value
-hint: Use --reason=<value>
-
-["update","-5","-h","--notify=a=b"] exit 0 ari update
-Check for a newer ari, or update it with --apply
+["approve","-5","-h","--yes=a=b"] exit 0 ari approve
+Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
 
 Usage:
-  ari update [options]
+  ari approve [id] [options]
+
+Arguments:
+  id  Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal (optional)
 
 Options:
-      --apply           Update ari through the package manager that installed it; a person runs it in a terminal
-  -d, --dry-run         Show the command that --apply would run, and run nothing
-      --notify <value>  Turn the update notices and the daily check on or off: on or off
+      --accept <value>  Record the listed decisions with these codes, comma-separated, after one confirmation
+      --answer <value>  Answer a blocked task's question, record it as a decision and resume it
+      --config          Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke
+      --contract        Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)
+      --onto <value>    With --contract: move the base to the merge base of HEAD and this ref
+      --reason <value>  With --contract: why the contract or locked files changed
+      --revoke          With --config: forget the trust record of this repository
+  -y, --yes             With --config: trust the commands without asking
   -j, --json            Write one JSON document to stdout
 
 Examples:
-  ari update
-  ari update --json
-  ari update --dry-run
-  ari update --apply
-  ari update --notify off
+  ari approve
+  ari approve --accept 7K2M9QXA
+  ari approve --accept 7K2M9QXA,3FW8R1TB
+  ari approve add-profile-inheritance
+  ari approve add-profile-inheritance --answer "No; secrets stay per profile"
+  ari approve add-profile-inheritance --contract --reason "Widen scope to the loader"
+  ari approve --config
+  ari approve --config --yes
+  ari approve --config --revoke --json
 
 Exit codes:
   0  success
   1  failure
   2  usage error
 
-["doctor"] exit 0 {"args":{},"operands":[]}
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["propose","--answer","--constructor"] exit 2 error: --answer needs a value
-hint: Use --answer=<value>
+["review","--agent","--constructor"] exit 2 error: --agent needs a value
+hint: Use --agent=<value>
 
-["verify","--no-replay"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["scope","--no-staged"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["check","0","a=b",""] exit 2 error: Unexpected argument: 0
-hint: Run "ari check --help" for usage.
+["note","--force","two words","--force"] exit 2 error: --force can only be provided once
 
-["hook"] exit 2 error: Missing required argument: <agent>
-hint: Run "ari hook --help" for usage.
+["done","é","a=b"] exit 2 error: Unexpected argument: é
+hint: Run "ari done --help" for usage.
 
-["--jsn","doctor","a=b","1e3","1.5","0x10"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
+["run","x","--no-agent"] exit 2 error: --agent needs a value
+hint: Use --agent=<value>
 
-["hook","-é",""," 7 ","--"] exit 2 error: Unknown option: -é
-hint: Run "ari hook --help" for usage.
-
-["run","--interval","--no-watch","--agent","1e999"] exit 2 error: --interval needs a value
-hint: Use --interval=<number>
-
-["scope","-=x"] exit 2 error: Unknown option: -=
-hint: Run "ari scope --help" for usage.
-
-["install","-j","--_","--dry-run=0b2"] exit 2 {
+["uninstall","-j","--","--no-"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Invalid value for --dry-run: \"0b2\"",
-    "hint": "Use --dry-run=true or --dry-run=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --dry-run: "0b2"
-hint: Use --dry-run=true or --dry-run=false
-
-["--json","uninstall","-d","é","--JSON","--presence"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: --JSON",
+    "message": "Unexpected argument: --no-",
     "hint": "Run \"ari uninstall --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unknown option: --JSON
+error: Unexpected argument: --no-
 hint: Run "ari uninstall --help" for usage.
 
-["context"] exit 0 {"args":{},"operands":[]}
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
 
-["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
+["uninstall"] exit 0 {"args":{},"operands":[]}
 
-["scope","---x","--staged"] exit 2 error: Unknown option: ---x
-hint: Run "ari scope --help" for usage.
+["approve","--contract","--no-yes"] exit 0 {"args":{"config":false,"contract":true,"revoke":false,"yes":false},"operands":[]}
 
-["context","0b2","--budget","-","--json=true"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--budget needs a value",
-    "hint": "Use --budget=<number>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --budget needs a value
-hint: Use --budget=<number>
-
-["install"] exit 0 {"args":{},"operands":[]}
-
-["note","--JSON","--supersedes=1e3","--file","--no-local"] exit 2 error: --file needs a value
-hint: Use --file=<value>
-
-["run","--model","--report","-jd","--jsn"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--model needs a value",
-    "hint": "Use --model=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --model needs a value
-hint: Use --model=<value>
-
-["run","--all","--agent=true"] exit 0 {"args":{"agent":"true","all":true,"report":false,"watch":false},"operands":[]}
-
-["propose","--onto"] exit 2 error: --onto needs a value
-hint: Use --onto=<value>
-
-["--no-help","context","1e999","--JSON","--budget","--no-budget"] exit 2 error: --budget can only be provided once
-
-["hook","1e3","1",""] exit 2 error: Unexpected argument: 
-hint: Run "ari hook --help" for usage.
-
-["doctor","-","1e999","1e3","é"] exit 2 error: Unexpected argument: -
-hint: Run "ari doctor --help" for usage.
-
-["memory","1e999","1e999"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["1e999","1e999"]}
-
-["done"," 7 "] exit 2 error: Unexpected argument:  7 
-hint: Run "ari done --help" for usage.
-
-["done","x","false","1"] exit 2 error: Unexpected argument: x
-hint: Run "ari done --help" for usage.
-
-["--","run","--no-workers"] exit 2 error: Invalid number for --workers: "false"
-hint: Use --workers=<number> with a finite numeric value
-
-["done","","1e999","0b2"] exit 2 error: Unexpected argument: 
-hint: Run "ari done --help" for usage.
-
-["uninstall","0x10"] exit 2 error: Unexpected argument: 0x10
-hint: Run "ari uninstall --help" for usage.
-
-["memory","--snapshot","--browse"] exit 0 {"args":{"all":false,"archive":false,"browse":true,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":true,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["-j","doctor","-5"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -5",
-    "hint": "Run \"ari doctor --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -5
-hint: Run "ari doctor --help" for usage.
-
-["context","--budget=0b2","--budget=é"] exit 2 error: --budget can only be provided once
-
-["context","--no-budget","1e3","1e3"] exit 2 error: Invalid number for --budget: "false"
-hint: Use --budget=<number> with a finite numeric value
-
-["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
-
-["check","0","1e999"] exit 2 error: Unexpected argument: 0
-hint: Run "ari check --help" for usage.
+["propose","--reason=0x10"] exit 0 {"args":{"contract":false,"reason":"0x10","withdraw":false},"operands":[]}
 
 ["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
 
-["update","-hj","--no-apply","-xd"] exit 0 {
-  "name": "update",
-  "path": "ari update",
-  "description": "Check for a newer ari, or update it with --apply",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [],
-  "options": [
-    {
-      "name": "apply",
-      "flag": "--apply",
-      "type": "boolean",
-      "description": "Update ari through the package manager that installed it; a person runs it in a terminal"
-    },
-    {
-      "name": "dryRun",
-      "flag": "--dry-run",
-      "alias": "-d",
-      "type": "boolean",
-      "description": "Show the command that --apply would run, and run nothing"
-    },
-    {
-      "name": "notify",
-      "flag": "--notify",
-      "type": "string",
-      "description": "Turn the update notices and the daily check on or off: on or off"
-    }
-  ],
-  "examples": [
-    "ari update",
-    "ari update --json",
-    "ari update --dry-run",
-    "ari update --apply",
-    "ari update --notify off"
-  ],
-  "commands": []
-}
+["approve","--reason","0b2","--contract","--onto"] exit 2 error: --onto needs a value
+hint: Use --onto=<value>
 
-["done","0","-"] exit 2 error: Unexpected argument: 0
-hint: Run "ari done --help" for usage.
+["uninstall","--json=false","--agent"] exit 2 error: --agent needs a value
+hint: Use --agent=<value>
 
-["propose","--no-withdraw","1e999"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":["1e999"]}
+["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
 
-["doctor"] exit 0 {"args":{},"operands":[]}
+["run","---x","--task"] exit 2 error: --task needs a value
+hint: Use --task=<value>
 
-["uninstall","a=b","-jd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unexpected argument: a=b",
-    "hint": "Run \"ari uninstall --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unexpected argument: a=b
-hint: Run "ari uninstall --help" for usage.
-
-["next"] exit 0 {"args":{},"operands":[]}
-
-["note","--no-file","-5"] exit 2 error: --file needs a value
-hint: Use --file=<value>
-
-["hook","a=b","-5"] exit 2 error: Unknown option: -5
+["hook","0b2","0x10","","true"] exit 2 error: Unexpected argument: 
 hint: Run "ari hook --help" for usage.
 
-["update","--no-","--apply=a=b","-","false"] exit 2 error: Invalid value for --apply: "a=b"
-hint: Use --apply=true or --apply=false
-
-["task","--label","--help=false","-fj","--scop=x"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--label needs a value",
-    "hint": "Use --label=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --label needs a value
-hint: Use --label=<value>
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["uninstall"," 7 ","a=b"] exit 2 error: Unexpected argument:  7 
-hint: Run "ari uninstall --help" for usage.
-
-["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
-
-["doctor","1e3","0x10","---x"] exit 2 error: Unknown option: ---x
+["doctor","--constructor","1","--JSON",""] exit 2 error: Unknown option: --constructor
 hint: Run "ari doctor --help" for usage.
 
-["doctor","1e3"] exit 2 error: Unexpected argument: 1e3
-hint: Run "ari doctor --help" for usage.
+["run"," 7 ","--model=a=b"] exit 2 error: Unexpected argument:  7 
+hint: Run "ari run --help" for usage.
 
-["context","--no-budget","--budget=1.5","--no-budget","--budget"] exit 2 error: --budget can only be provided once
+["--no-help","memory","-no-x"] exit 2 error: Unknown option: -no-x
+hint: Run "ari memory --help" for usage.
 
-["note","--no-json","-_","--supersedes=-5"," 7 "] exit 2 error: Unknown option: -_
-hint: Run "ari note --help" for usage.
-
-["uninstall","-jd","--hooks= 7 ","-_","--agent"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid value for --hooks: \" 7 \"",
-    "hint": "Use --hooks=true or --hooks=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --hooks: " 7 "
-hint: Use --hooks=true or --hooks=false
-
-["uninstall","--hooks=-","--JSON","-fjy","--no-skills"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid value for --hooks: \"-\"",
-    "hint": "Use --hooks=true or --hooks=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --hooks: "-"
-hint: Use --hooks=true or --hooks=false
-
-["hook","0"," 7 ","--json=true","é"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "ari hook does not support --json",
-    "hint": "Run \"ari hook --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: ari hook does not support --json
-hint: Run "ari hook --help" for usage.
+["check","1","0","1"] exit 2 error: Unexpected argument: 1
+hint: Run "ari check --help" for usage.
 
 ["--jsn","scope"] exit 2 error: Unknown option: --jsn
 hint: Did you mean "--json"? Place command options after the command name
 
-["verify","--base=true","-fj","--since"] exit 2 {
+["run","--no-agent","--no-nothing","0b2","-fj"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "--since needs a value",
-    "hint": "Use --since=<value>",
+    "message": "--agent needs a value",
+    "hint": "Use --agent=<value>",
     "exitCode": 2,
     "causes": []
   }
 }
-error: --since needs a value
-hint: Use --since=<value>
+error: --agent needs a value
+hint: Use --agent=<value>
 
-["run","--model","-x","--model"] exit 2 error: --model can only be provided once
+["next"] exit 0 {"args":{},"operands":[]}
 
-["next","1e999"] exit 2 error: Unexpected argument: 1e999
+["scope","","--staged=1e3","--staged","--staged=1"] exit 2 error: --staged can only be provided once
+
+["done","a=b","-","1e999","1e3"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari done --help" for usage.
+
+["next","--constructor","1e999"] exit 2 error: Unknown option: --constructor
 hint: Run "ari next --help" for usage.
 
-["context","--budget= 7 "] exit 0 {"args":{"budget":"7"},"operands":[]}
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
 
-["-j","done","1.5","1","-","0b2"] exit 2 {
+["--","note","--no-global","-x"] exit 2 error: Unknown option: -x
+hint: Run "ari note --help" for usage.
+
+["--jsn","task"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
+
+["propose","--reason"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
+
+["done","é","-jx"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unexpected argument: 1.5",
+    "message": "Unknown option: -x",
     "hint": "Run \"ari done --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unexpected argument: 1.5
+error: Unknown option: -x
 hint: Run "ari done --help" for usage.
 
-["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+["verify","-_","--no-since","1.5"] exit 2 error: --since needs a value
+hint: Use --since=<value>
 
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["doctor"] exit 0 {"args":{},"operands":[]}
 
-["memory","--snapshot","--search"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":true,"sleep":false,"snapshot":true,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["hook","false"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
 
-["next","1","two words","1e999"] exit 2 error: Unexpected argument: 1
-hint: Run "ari next --help" for usage.
+["--json","task","--block=a=b","0b2","--ready=é","x"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid value for --ready: \"é\"",
+    "hint": "Use --ready=true or --ready=false",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Invalid value for --ready: "é"
+hint: Use --ready=true or --ready=false
 
-["note","-=x","--file=1.5","-x"] exit 2 error: -x can only be provided once
+["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
 
-["uninstall","-fj","--_","--presence"] exit 2 {
+["done"] exit 0 {"args":{},"operands":[]}
+
+["context","-h","1.5","--budget"] exit 0 ari context
+Print the context pack of a task within a token budget
+
+Usage:
+  ari context [id] [options]
+
+Arguments:
+  id  Task id (default: the active task of this worktree) (optional)
+
+Options:
+      --budget <number>  Token budget (default: context.budget from .ari/config.json)
+  -j, --json             Write one JSON document to stdout
+
+Examples:
+  ari context
+  ari context add-profile-inheritance --budget 2000
+  ari context --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
+["approve","-hj","--no-revoke","-x"] exit 0 {
+  "name": "approve",
+  "path": "ari approve",
+  "description": "Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "id",
+      "required": false,
+      "variadic": false,
+      "description": "Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal"
+    }
+  ],
+  "options": [
+    {
+      "name": "accept",
+      "flag": "--accept",
+      "type": "string",
+      "description": "Record the listed decisions with these codes, comma-separated, after one confirmation"
+    },
+    {
+      "name": "answer",
+      "flag": "--answer",
+      "type": "string",
+      "description": "Answer a blocked task's question, record it as a decision and resume it"
+    },
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "boolean",
+      "default": false,
+      "description": "Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke"
+    },
+    {
+      "name": "contract",
+      "flag": "--contract",
+      "type": "boolean",
+      "default": false,
+      "description": "Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)"
+    },
+    {
+      "name": "onto",
+      "flag": "--onto",
+      "type": "string",
+      "description": "With --contract: move the base to the merge base of HEAD and this ref"
+    },
+    {
+      "name": "reason",
+      "flag": "--reason",
+      "type": "string",
+      "description": "With --contract: why the contract or locked files changed"
+    },
+    {
+      "name": "revoke",
+      "flag": "--revoke",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: forget the trust record of this repository"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: trust the commands without asking"
+    }
+  ],
+  "examples": [
+    "ari approve",
+    "ari approve --accept 7K2M9QXA",
+    "ari approve --accept 7K2M9QXA,3FW8R1TB",
+    "ari approve add-profile-inheritance",
+    "ari approve add-profile-inheritance --answer \"No; secrets stay per profile\"",
+    "ari approve add-profile-inheritance --contract --reason \"Widen scope to the loader\"",
+    "ari approve --config",
+    "ari approve --config --yes",
+    "ari approve --config --revoke --json"
+  ],
+  "commands": []
+}
+
+["verify","--base=-5","--all"] exit 0 {"args":{"all":true,"base":"-5","replay":false},"operands":[]}
+
+["-v","task","1e999","--ready=1e999","--no-pack","a=b"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["check","0x10","0","--no-"] exit 2 error: Unknown option: --no-
+hint: Run "ari check --help" for usage.
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
+["update","--notify","a=b","--apply","--é=ü"] exit 2 error: Unknown option: --é
+hint: Run "ari update --help" for usage.
+
+["context","-jd","false","--budget=x","--budget"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--budget can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --budget can only be provided once
+
+["approve","-j","--accept=-","--contract"] exit 0 {
+  "args": {
+    "accept": "-",
+    "config": false,
+    "contract": true,
+    "revoke": false,
+    "yes": false
+  },
+  "operands": []
+}
+
+["uninstall","a=b","--é=ü"] exit 2 error: Unknown option: --é
+hint: Run "ari uninstall --help" for usage.
+
+["note","-fj","--constructor","--supersedes","--bas"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--supersedes needs a value",
+    "hint": "Use --supersedes=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --supersedes needs a value
+hint: Use --supersedes=<value>
+
+["update","--notify",""] exit 0 {"args":{"notify":""},"operands":[]}
+
+["run","-jd"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -d",
+    "hint": "Run \"ari run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -d
+hint: Run "ari run --help" for usage.
+
+["check","0x10","0","a=b"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari check --help" for usage.
+
+["doctor","-xj=1","--no-nothing","1"] exit 2 error: Invalid value for --json: "1"
+hint: Use --json=true or --json=false
+
+["task","--ready","--no-priority","--start=x","--scope"] exit 2 error: Invalid value for --start: "x"
+hint: Use --start=true or --start=false
+
+["install","-fjd"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -f",
-    "hint": "Run \"ari uninstall --help\" for usage.",
+    "hint": "Run \"ari install --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: -f
-hint: Run "ari uninstall --help" for usage.
+hint: Run "ari install --help" for usage.
 
-["note","--no-scope","1","a=b","1e999"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
+["-v","note","--stdin","--constructor","-h","--global=1"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
 
-["install","--task-agent=1e3","-h","0b2"] exit 0 ari install
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["note","--global","--scope","--kind","--no-scope"] exit 2 error: --scope can only be provided once
+
+["propose","-x"] exit 2 error: Unknown option: -x
+hint: Run "ari propose --help" for usage.
+
+["doctor"] exit 0 {"args":{},"operands":[]}
+
+["update","1e999"] exit 2 error: Unexpected argument: 1e999
+hint: Run "ari update --help" for usage.
+
+["task","--priority= 7 "] exit 0 {"args":{"priority":" 7 ","ready":false,"start":false},"operands":[]}
+
+["-j","next","1.5","1","-","0b2"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: 1.5",
+    "hint": "Run \"ari next --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unexpected argument: 1.5
+hint: Run "ari next --help" for usage.
+
+["install"] exit 0 {"args":{},"operands":[]}
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["check","0x10",""] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari check --help" for usage.
+
+["review","-"] exit 2 error: Unexpected argument: -
+hint: Run "ari review --help" for usage.
+
+["--bogus","check","1e999"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["propose","-=x","--answer=1.5","-x"] exit 2 error: -x can only be provided once
+
+["hook","-","-","--_"] exit 2 error: Unknown option: --_
+hint: Run "ari hook --help" for usage.
+
+["done","line\nbreak","1","-no-x","1"] exit 2 error: Unknown option: -no-x
+hint: Run "ari done --help" for usage.
+
+["doctor","1.5","0"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari doctor --help" for usage.
+
+["next","é","--no-json","0b2"] exit 2 error: Unexpected argument: é
+hint: Run "ari next --help" for usage.
+
+["install"] exit 0 {"args":{},"operands":[]}
+
+["note","-jd"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -d",
+    "hint": "Run \"ari note --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -d
+hint: Run "ari note --help" for usage.
+
+["uninstall","--mcp"] exit 0 {"args":{"mcp":true},"operands":[]}
+
+["install","--agent","--no-nothing","-hd","-x"] exit 0 ari install
 Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
 
 Usage:
@@ -1642,80 +1639,23 @@ Exit codes:
   1  failure
   2  usage error
 
-["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+["install","--bas","-5","--no-nothing"] exit 2 error: Unknown option: -5
+hint: Run "ari install --help" for usage.
 
-["approve","-jd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -d",
-    "hint": "Run \"ari approve --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -d
-hint: Run "ari approve --help" for usage.
-
-["done","1"] exit 2 error: Unexpected argument: 1
+["done","x"] exit 2 error: Unexpected argument: x
 hint: Run "ari done --help" for usage.
 
-["run","--workers","--model","-h"] exit 0 ari run
-Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+["doctor"] exit 0 {"args":{},"operands":[]}
 
-Usage:
-  ari run [options]
+["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
 
-Options:
-      --agent <value>      Agent name from config.agents (default: the routing for each stage)
-      --all                Run every ready task, each in its own worktree and branch, and integrate it on run.branch
-      --interval <number>  With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)
-      --model <value>      Model for the agent, overriding its model and the routing's
-      --report             Print the newest report of 'ari run --all' in this clone, live while a run is going
-      --task <value>       Task id (defaults to the active task, then the next startable one)
-      --watch              With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there
-      --workers <number>   With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)
-  -j, --json               Write one JSON document to stdout
+["--bogus","update","--apply=0b2"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
 
-Examples:
-  ari run --agent claude
-  ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json
-  ari run --all --agent claude
-  ari run --all --workers 2
-  ari run --all --watch --interval 30
-  ari run --report
-  ari run --json
+["task","--status"] exit 2 error: --status needs a value
+hint: Use --status=<value>
 
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["memory","0","1e999"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["0","1e999"]}
-
-["verify","--no-all","--_"] exit 2 error: Unknown option: --_
-hint: Run "ari verify --help" for usage.
-
-["propose","--withdraw","-xj=1","--answer"] exit 2 error: Invalid value for --json: "1"
-hint: Use --json=true or --json=false
-
-["done","-hj","é","0b2","true"] exit 0 {
-  "name": "done",
-  "path": "ari done",
-  "description": "Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt",
-  "tier": "primary",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [],
-  "options": [],
-  "examples": [
-    "ari done",
-    "ari done --json"
-  ],
-  "commands": []
-}
-
-["run","--no-help","-jh","--watch","--model"] exit 2 {
+["context","--no-help","-jh","--budget","--budget"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "--help can only be provided once",
@@ -1725,87 +1665,77 @@ hint: Use --json=true or --json=false
 }
 error: --help can only be provided once
 
-["hook","0x10","---x","-_"] exit 2 error: Unknown option: ---x
+["install","--run-setup","--scope","-fj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--run-setup needs a value",
+    "hint": "Use --run-setup=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --run-setup needs a value
+hint: Use --run-setup=<value>
+
+["update","--no-notify"] exit 2 error: --notify needs a value
+hint: Use --notify=<value>
+
+["memory","--snapshots","--snapshot","","--no-dry-run"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":true,"snapshots":true,"unarchive":false,"undo":false},"operands":[""]}
+
+["hook","false"] exit 2 error: Missing required argument: <event>
 hint: Run "ari hook --help" for usage.
 
-["--help=false","approve","--no-config","--no-revoke","-fjy","--yes=1e999"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--yes can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --yes can only be provided once
+["run","--no-","0","--no-model","--no-workers"] exit 2 error: --model needs a value
+hint: Use --model=<value>
 
-["propose","--contract","1e3"] exit 0 {"args":{"contract":true,"withdraw":false},"operands":["1e3"]}
-
-["verify","-_","false","--no-"] exit 2 error: Unknown option: -_
-hint: Run "ari verify --help" for usage.
-
-["hook","1e999"] exit 2 error: Missing required argument: <event>
+["hook",""] exit 2 error: Missing required argument: <agent>
 hint: Run "ari hook --help" for usage.
 
-["uninstall","-jd","--hooks","--git-hooks"] exit 0 {
-  "args": {
-    "dryRun": true,
-    "gitHooks": true,
-    "hooks": true
-  },
-  "operands": []
-}
+["done","--constructor","-"] exit 2 error: Unknown option: --constructor
+hint: Run "ari done --help" for usage.
 
-["verify","--since","--no-since"] exit 2 error: --since can only be provided once
-
-["task","--label=1.5","é"] exit 0 {"args":{"label":"1.5","ready":false,"start":false},"operands":["é"]}
-
-["install","--git-hooks=0b2","--runSetup"] exit 2 error: Invalid value for --git-hooks: "0b2"
-hint: Use --git-hooks=true or --git-hooks=false
-
-["install","--taskAgent","-j","--check=a=b"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--task-agent needs a value",
-    "hint": "Use --task-agent=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --task-agent needs a value
-hint: Use --task-agent=<value>
-
-["approve","--no-answer"] exit 2 error: --answer needs a value
-hint: Use --answer=<value>
-
-["propose","x","-5","--no-contract","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -5",
-    "hint": "Run \"ari propose --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -5
-hint: Run "ari propose --help" for usage.
-
-["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
-
-["context","1","--no-help"] exit 0 {"args":{},"operands":["1"]}
-
-["--no-help","done"] exit 0 {"args":{},"operands":[]}
-
-["scope","--staged","--staged","--staged","two words"] exit 2 error: --staged can only be provided once
-
-["verify","--all"] exit 0 {"args":{"all":true,"replay":false},"operands":[]}
-
-["note","--é=ü"] exit 2 error: Unknown option: --é
-hint: Run "ari note --help" for usage.
-
-["update"," 7 "] exit 2 error: Unexpected argument:  7 
+["update","--no-apply","--notify=é","1","--dry-run"] exit 2 error: Unexpected argument: 1
 hint: Run "ari update --help" for usage.
 
-["propose","-é","-j","-jd"] exit 2 {
+["-v","update","--apply=0b2","--apply"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["propose","--onto","-j","--contract=a=b"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--onto needs a value",
+    "hint": "Use --onto=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --onto needs a value
+hint: Use --onto=<value>
+
+["update","--no-apply"] exit 0 {"args":{"apply":false},"operands":[]}
+
+["done","x","-5","é","-5"] exit 2 error: -5 can only be provided once
+
+["approve","--contract","--help=false","1e3",""] exit 2 error: Unexpected argument: 
+hint: Run "ari approve --help" for usage.
+
+["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
+
+["approve","--no-json","--answer"] exit 2 error: --answer needs a value
+hint: Use --answer=<value>
+
+["scope","--staged","two words"] exit 2 error: Unexpected argument: two words
+hint: Run "ari scope --help" for usage.
+
+["run","--agent"] exit 2 error: --agent needs a value
+hint: Use --agent=<value>
+
+["next","--é=ü"] exit 2 error: Unknown option: --é
+hint: Run "ari next --help" for usage.
+
+["propose"," 7 "] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[" 7 "]}
+
+["verify","-é","-j","-jd"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "--json can only be provided once",
@@ -1815,38 +1745,33 @@ hint: Run "ari update --help" for usage.
 }
 error: --json can only be provided once
 
-["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
+["install"] exit 0 {"args":{},"operands":[]}
 
-["task","--new","--scope=-","--no-scope"] exit 2 error: --scope can only be provided once
+["doctor","1","--no-help","-"] exit 2 error: Unexpected argument: 1
+hint: Run "ari doctor --help" for usage.
 
-["--help=false","check","-5","-no-x","-","false"] exit 2 error: Unknown option: -5
-hint: Run "ari check --help" for usage.
+["uninstall","--dryRun","--skills=-5","-no-x","--skills=1"] exit 2 error: --skills can only be provided once
 
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["verify","--é=ü"] exit 2 error: Unknown option: --é
+hint: Run "ari verify --help" for usage.
 
-["-j","verify","x","--since","x","a=b"] exit 2 {
+["--","run","--task","--no-all"] exit 2 error: --task needs a value
+hint: Use --task=<value>
+
+["next","1","--=x"] exit 2 error: Unknown option: --=x
+hint: Run "ari next --help" for usage.
+
+["task","-jd","--no-scope","-j","--new"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unexpected argument: x",
-    "hint": "Run \"ari verify --help\" for usage.",
+    "message": "--json can only be provided once",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unexpected argument: x
-hint: Run "ari verify --help" for usage.
+error: --json can only be provided once
 
-["install","--=x","--dryRun"] exit 2 error: Unknown option: --=x
-hint: Run "ari install --help" for usage.
-
-["task","0x10","--pack"] exit 2 error: --pack needs a value
-hint: Use --pack=<value>
-
-["--","verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["install"] exit 0 {"args":{},"operands":[]}
-
-["note","-hj","--stdin","--no-global"] exit 0 {
+["note","-j","--supersedes=é","-h","true"] exit 0 {
   "name": "note",
   "path": "ari note",
   "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
@@ -1926,113 +1851,205 @@ hint: Use --pack=<value>
   "commands": []
 }
 
-["done","-a_b","1e3"] exit 2 error: Unknown option: -a_b
+["--no-json","memory","--sleep"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":true,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+
+["verify","0x10","--all","--JSON"] exit 2 error: Unknown option: --JSON
+hint: Run "ari verify --help" for usage.
+
+["review"] exit 0 {"args":{},"operands":[]}
+
+["done","x","1.5","true"] exit 2 error: Unexpected argument: x
 hint: Run "ari done --help" for usage.
 
-["install","0b2","-jx"] exit 2 {
+["uninstall","--jsn"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Run "ari uninstall --help" for usage.
+
+["propose","0b2","--json=false","---x",""] exit 2 error: Unknown option: ---x
+hint: Run "ari propose --help" for usage.
+
+["approve","-","--é=ü","-x"] exit 2 error: Unknown option: --é
+hint: Run "ari approve --help" for usage.
+
+["verify","--all","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari verify --help" for usage.
+
+["propose","--reason","--answer","0b2","--no-withdraw"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
+
+["--bogus","update"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+
+["--no-help","note","--global=true","--stdin","---x"] exit 2 error: Unknown option: ---x
+hint: Run "ari note --help" for usage.
+
+["doctor","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari doctor --help" for usage.
+
+["update","--notify","0b2","--no-dry-run","-d"] exit 2 error: --dry-run can only be provided once
+
+["done"] exit 0 {"args":{},"operands":[]}
+
+["next"," 7 ","1e999"] exit 2 error: Unexpected argument:  7 
+hint: Run "ari next --help" for usage.
+
+["-v","approve","--accept","0x10","--yes","--answer"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["check","1","é","a=b","1e3"] exit 2 error: Unexpected argument: 1
+hint: Run "ari check --help" for usage.
+
+["verify","--json=true","-x","--no-base","a=b"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari install --help\" for usage.",
+    "message": "--base needs a value",
+    "hint": "Use --base=<value>",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unknown option: -x
-hint: Run "ari install --help" for usage.
+error: --base needs a value
+hint: Use --base=<value>
 
-["uninstall","--no-agent","--scope"] exit 2 error: --scope needs a value
+["install","--signing","--no-yes","--yes"] exit 2 error: --yes can only be provided once
+
+["hook","1e3","false"] exit 0 {"args":{},"operands":["1e3","false"]}
+
+["install","--scope","--json=maybe","--jsn"] exit 2 error: --scope needs a value
 hint: Use --scope=<value>
 
-["next"] exit 0 {"args":{},"operands":[]}
-
-["uninstall","1.5"] exit 2 error: Unexpected argument: 1.5
-hint: Run "ari uninstall --help" for usage.
-
-["propose","-xj=1","--jsn","1e999"] exit 2 error: Invalid value for --json: "1"
-hint: Use --json=true or --json=false
-
-["approve","--json=false","---x","","-x"] exit 2 error: Unknown option: ---x
-hint: Run "ari approve --help" for usage.
-
-["install","-x","--pack"] exit 2 error: --pack needs a value
-hint: Use --pack=<value>
-
-["--no-help","task","--ready","--status=x"] exit 0 {"args":{"ready":true,"start":false,"status":"x"},"operands":[]}
-
-["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
-
-["hook","0b2","--=x"," 7 "] exit 2 error: Unknown option: --=x
-hint: Run "ari hook --help" for usage.
-
-["--no-json","install"] exit 0 {"args":{},"operands":[]}
-
-["--no-help","next","-5","x","1"] exit 2 error: Unknown option: -5
-hint: Run "ari next --help" for usage.
-
-["install","1.5"] exit 2 error: Unexpected argument: 1.5
-hint: Run "ari install --help" for usage.
-
-["verify","--all","--since","--replay","--since"] exit 2 error: --since can only be provided once
-
-["update","--help=false","--apply",""] exit 2 error: Unexpected argument: 
-hint: Run "ari update --help" for usage.
-
-["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
-
-["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
-
-["--help=false","uninstall"] exit 0 {"args":{},"operands":[]}
-
-["approve","--answer"] exit 2 error: --answer needs a value
-hint: Use --answer=<value>
-
-["note","--file","1","-","--no-force"] exit 0 {"args":{"file":"1","force":false,"global":false,"local":false,"stdin":false},"operands":["-"]}
-
-["memory","-x","--no-dry-run"] exit 2 error: Unknown option: -x
-hint: Run "ari memory --help" for usage.
-
-["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
-
-["run","two words","--no-workers","--model","a=b"] exit 2 error: Invalid number for --workers: "false"
-hint: Use --workers=<number> with a finite numeric value
-
-["scope"] exit 0 {"args":{"staged":false},"operands":[]}
-
-["task","true"] exit 0 {"args":{"ready":false,"start":false},"operands":["true"]}
-
-["propose","--json=maybe"] exit 2 error: Invalid value for --json: "maybe"
-hint: Use --json=true or --json=false
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["approve","--onto=é"] exit 0 {"args":{"config":false,"contract":false,"onto":"é","revoke":false,"yes":false},"operands":[]}
-
-["--jsn","approve","x","--accept","--reason","--config"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
-
-["uninstall","-=x"] exit 2 error: Unknown option: -=
-hint: Run "ari uninstall --help" for usage.
-
-["uninstall"] exit 0 {"args":{},"operands":[]}
-
-["next","é"] exit 2 error: Unexpected argument: é
-hint: Run "ari next --help" for usage.
-
-["doctor"] exit 0 {"args":{},"operands":[]}
-
-["task","--new","1e3"] exit 0 {"args":{"new":"1e3","ready":false,"start":false},"operands":[]}
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["check"] exit 0 {"args":{},"operands":[]}
-
-["task","--new=false","--new","--scop=x"] exit 2 error: --new can only be provided once
+["doctor","true"] exit 2 error: Unexpected argument: true
+hint: Run "ari doctor --help" for usage.
 
 ["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
 
-["--help=false","verify","--replay","1e999","-x","--no-since"] exit 2 error: --since needs a value
-hint: Use --since=<value>
+["approve","x","--accept","--reason","--config"] exit 2 error: --accept needs a value
+hint: Use --accept=<value>
+
+["hook","-=x"] exit 2 error: Unknown option: -=
+hint: Run "ari hook --help" for usage.
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
+["memory","--import=0b2"] exit 2 error: Invalid value for --import: "0b2"
+hint: Use --import=true or --import=false
+
+["--bogus","uninstall","1.5","","1e3"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["hook","1e999","-","x"] exit 2 error: Unexpected argument: x
+hint: Run "ari hook --help" for usage.
+
+["hook","a=b","--json=false"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
+
+["update","--dry-run= 7 ","-jh","-","é"] exit 0 {
+  "name": "update",
+  "path": "ari update",
+  "description": "Check for a newer ari, or update it with --apply",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "apply",
+      "flag": "--apply",
+      "type": "boolean",
+      "description": "Update ari through the package manager that installed it; a person runs it in a terminal"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "alias": "-d",
+      "type": "boolean",
+      "description": "Show the command that --apply would run, and run nothing"
+    },
+    {
+      "name": "notify",
+      "flag": "--notify",
+      "type": "string",
+      "description": "Turn the update notices and the daily check on or off: on or off"
+    }
+  ],
+  "examples": [
+    "ari update",
+    "ari update --json",
+    "ari update --dry-run",
+    "ari update --apply",
+    "ari update --notify off"
+  ],
+  "commands": []
+}
+
+["--","verify","--base","--all"] exit 2 error: --base needs a value
+hint: Use --base=<value>
+
+["install","1e3","--help=false","--git-hooks","0x10"] exit 2 error: Unexpected argument: 1e3
+hint: Run "ari install --help" for usage.
+
+["propose","--no-answer"] exit 2 error: --answer needs a value
+hint: Use --answer=<value>
+
+["--help=false","check","0b2","1.5","1.5","--_"] exit 2 error: Unknown option: --_
+hint: Run "ari check --help" for usage.
+
+["context"] exit 0 {"args":{},"operands":[]}
+
+["check","1","0b2"] exit 2 error: Unexpected argument: 1
+hint: Run "ari check --help" for usage.
+
+["context","--no-budget","--budget","1e3"] exit 2 error: --budget can only be provided once
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
+["install","--check"] exit 0 {"args":{"check":true},"operands":[]}
+
+["hook","x","0","false"] exit 2 error: Unexpected argument: false
+hint: Run "ari hook --help" for usage.
+
+["done","0x10","--jsn","é"," 7 "] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Run "ari done --help" for usage.
+
+["-v","verify","--replay","--replay","--since","0"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["install","1e999","--no-task-agent","--task-agent=1e3"] exit 2 error: --task-agent can only be provided once
+
+["update","--notify","0","0x10"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari update --help" for usage.
+
+["--bogus","memory","--path","1e999"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["task","--no-priority"] exit 2 error: --priority needs a value
+hint: Use --priority=<value>
+
+["propose","--answer"] exit 2 error: --answer needs a value
+hint: Use --answer=<value>
+
+["next","--scop=x","0x10",""] exit 2 error: Unknown option: --scop
+hint: Run "ari next --help" for usage.
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["next","1e999","true","0x10","1e3"] exit 2 error: Unexpected argument: 1e999
+hint: Run "ari next --help" for usage.
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["install","-j"] exit 0 {
+  "args": {},
+  "operands": []
+}
 
 ["-j","task"] exit 0 {
   "args": {
@@ -2042,573 +2059,355 @@ hint: Use --since=<value>
   "operands": []
 }
 
-["hook","line\nbreak","1e3","1e3","--help=false"] exit 2 error: Unexpected argument: 1e3
-hint: Run "ari hook --help" for usage.
+["doctor"] exit 0 {"args":{},"operands":[]}
 
-["install","0x10","--signing","--no-pack","1"] exit 2 error: --pack needs a value
-hint: Use --pack=<value>
+["done","1e3"] exit 2 error: Unexpected argument: 1e3
+hint: Run "ari done --help" for usage.
 
-["run","x","--all"] exit 2 error: Unexpected argument: x
-hint: Run "ari run --help" for usage.
-
-["next","0b2","--é=ü","0"] exit 2 error: Unknown option: --é
-hint: Run "ari next --help" for usage.
-
-["doctor","--json=maybe","true","1e3","é"] exit 2 error: Invalid value for --json: "maybe"
-hint: Use --json=true or --json=false
-
-["note","--kind= 7 ","","-hj"] exit 0 {
-  "name": "note",
-  "path": "ari note",
-  "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "text",
-      "required": false,
-      "variadic": true,
-      "description": "The note text, unless --file or --stdin gives it"
-    }
-  ],
-  "options": [
-    {
-      "name": "file",
-      "flag": "--file",
-      "type": "string",
-      "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
-    },
-    {
-      "name": "force",
-      "flag": "--force",
-      "type": "boolean",
-      "default": false,
-      "description": "With --supersedes: allow superseding a constraint or decision"
-    },
-    {
-      "name": "global",
-      "flag": "--global",
-      "type": "boolean",
-      "default": false,
-      "description": "Write a project knowledge entry instead of a task note"
-    },
-    {
-      "name": "kind",
-      "flag": "--kind",
-      "type": "string",
-      "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
-    },
-    {
-      "name": "local",
-      "flag": "--local",
-      "type": "boolean",
-      "default": false,
-      "description": "Write a local knowledge entry that stays in this clone and is never committed"
-    },
-    {
-      "name": "scope",
-      "flag": "--scope",
-      "type": "string",
-      "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
-    },
-    {
-      "name": "stdin",
-      "flag": "--stdin",
-      "type": "boolean",
-      "default": false,
-      "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
-    },
-    {
-      "name": "supersedes",
-      "flag": "--supersedes",
-      "type": "string",
-      "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
-    }
-  ],
-  "examples": [
-    "ari note \"The fixture needs a real git repository\"",
-    "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
-    "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
-    "ari note --local \"The staging database answers on a private host\"",
-    "ari note --global --kind gotcha --file notes/finding.md"
-  ],
-  "commands": []
-}
-
-["context","--budget","--budget"] exit 2 error: --budget can only be provided once
-
-["task","--ready","-jd","-j"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["verify","--replay","--replay","--since","0"] exit 2 error: --replay can only be provided once
-
-["hook","1e999","x","true"] exit 2 error: Unexpected argument: true
-hint: Run "ari hook --help" for usage.
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["run","é","0","0x10",""] exit 2 error: Unexpected argument: é
-hint: Run "ari run --help" for usage.
-
-["-j","propose","--onto","--onto","--no-contract"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--onto can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --onto can only be provided once
-
-["memory","--import"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":true,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["task","--scop=x","0x10","--no-scope"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
-
-["--json","propose","--onto=1e999"] exit 0 {
-  "args": {
-    "contract": false,
-    "onto": "1e999",
-    "withdraw": false
-  },
-  "operands": []
-}
-
-["doctor","-","1e3",""] exit 2 error: Unexpected argument: -
+["doctor","-","--é=ü"] exit 2 error: Unknown option: --é
 hint: Run "ari doctor --help" for usage.
 
-["install","-j"] exit 0 {
-  "args": {},
-  "operands": []
-}
+["memory","0x10","-","1"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["0x10","-","1"]}
 
-["-j","context"] exit 0 {
-  "args": {},
-  "operands": []
+["context"] exit 0 {"args":{},"operands":[]}
+
+["next","-",""] exit 2 error: Unexpected argument: -
+hint: Run "ari next --help" for usage.
+
+["update","--no-apply","a=b"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari update --help" for usage.
+
+["uninstall","--skills=x","--_","--no-presence"] exit 2 error: Invalid value for --skills: "x"
+hint: Use --skills=true or --skills=false
+
+["run","--watch"] exit 0 {"args":{"all":false,"report":false,"watch":true},"operands":[]}
+
+["task","-h","--json=false"] exit 0 ari task
+List, show, create, ready, start and block tasks
+
+Usage:
+  ari task [id] [options]
+
+Arguments:
+  id  Task id (default: list the tasks) (optional)
+
+Options:
+      --block <value>     Block the task with this question for a person
+      --label <value>     With --new: labels, comma-separated; without an id or a mode: list only tasks with one of these labels
+      --new <value>       Create a task contract from this title
+      --pack <value>      With --new: the methodology pack (default: config.pack)
+      --priority <value>  With --new: the priority (critical, high, normal, low; default normal)
+      --ready             Validate the draft contract and mark the task ready
+      --scope <value>     With --new: scope globs, comma-separated
+      --start             Start the task in this worktree (a draft is made ready first), or adopt one no worktree holds
+      --status <value>    Without an id: list only these statuses, comma-separated (draft,ready,active,blocked,done)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  ari task
+  ari task --status ready,active --json
+  ari task --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance
+  ari task --new "Add profile inheritance" --pack tdd --scope "src/profiles/**"
+  ari task --new "Fix the login redirect" --priority high --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance --start
+  ari task add-profile-inheritance --block "Should child profiles inherit secrets?"
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["next","false"," 7 ","true"] exit 2 error: Unexpected argument: false
+hint: Run "ari next --help" for usage.
+
+["note","--supersedes","a=b"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false,"supersedes":"a=b"},"operands":[]}
+
+["verify","--replay"] exit 0 {"args":{"all":false,"replay":true},"operands":[]}
+
+["next","1","","é","1e3"] exit 2 error: Unexpected argument: 1
+hint: Run "ari next --help" for usage.
+
+["update","-","--scop=x"] exit 2 error: Unknown option: --scop
+hint: Run "ari update --help" for usage.
+
+["task","--_","--new"] exit 2 error: --new needs a value
+hint: Use --new=<value>
+
+["review","-fj","--agent","--no-agent","--argus=a=b"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--agent can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
 }
+error: --agent can only be provided once
+
+["context","--no-budget","--budget= 7 ","--no-budget"] exit 2 error: --budget can only be provided once
 
 ["hook"] exit 2 error: Missing required argument: <agent>
 hint: Run "ari hook --help" for usage.
 
-["check","1e3"] exit 2 error: Unexpected argument: 1e3
-hint: Run "ari check --help" for usage.
-
-["check","-","--é=ü"] exit 2 error: Unknown option: --é
-hint: Run "ari check --help" for usage.
-
-["hook","0x10","-","1"] exit 2 error: Unexpected argument: 1
-hint: Run "ari hook --help" for usage.
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["memory","-","--notes=true"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":true,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["-"]}
-
-["propose","0x10"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":["0x10"]}
-
-["check","x","1e3","1.5"] exit 2 error: Unexpected argument: x
-hint: Run "ari check --help" for usage.
-
-["next","-5","é","a=b","1e999"] exit 2 error: Unknown option: -5
-hint: Run "ari next --help" for usage.
-
-["verify","--base","--json=false","--json=true"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["--json","update","-j","--help=false","--dryRun"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["uninstall","--dry-run","--no-mcp","--hooks","-"] exit 2 error: Unexpected argument: -
-hint: Run "ari uninstall --help" for usage.
-
-["doctor","1e3","1e3"] exit 2 error: Unexpected argument: 1e3
-hint: Run "ari doctor --help" for usage.
-
-["--jsn","verify"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
-
-["done","1.5"] exit 2 error: Unexpected argument: 1.5
-hint: Run "ari done --help" for usage.
-
-["next","0b2"] exit 2 error: Unexpected argument: 0b2
-hint: Run "ari next --help" for usage.
-
-["--bogus","check","--json=maybe"] exit 2 error: Invalid value for --json: "maybe"
-hint: Use --json=true or --json=false
-
-["propose","--no-answer","--contract=a=b","--reason"] exit 2 error: Invalid value for --contract: "a=b"
-hint: Use --contract=true or --contract=false
-
-["scope"] exit 0 {"args":{"staged":false},"operands":[]}
-
-["install","--no-check","-=x","-jh"] exit 0 {
-  "name": "install",
-  "path": "ari install",
-  "description": "Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step",
-  "tier": "advanced",
-  "json": true,
-  "prompts": true,
-  "passthrough": false,
-  "positionals": [],
-  "options": [
-    {
-      "name": "agent",
-      "flag": "--agent",
-      "type": "string",
-      "description": "Agents to set up, comma-separated: claude, codex, gemini, cursor, copilot"
-    },
-    {
-      "name": "check",
-      "flag": "--check",
-      "type": "boolean",
-      "description": "Write nothing and exit 1 unless the plan is up to date and every check passes (for CI)"
-    },
-    {
-      "name": "dryRun",
-      "flag": "--dry-run",
-      "alias": "-d",
-      "type": "boolean",
-      "description": "Show the plan and write nothing"
-    },
-    {
-      "name": "gitHooks",
-      "flag": "--git-hooks",
-      "type": "boolean",
-      "description": "Install the pre-commit and pre-push git hooks"
-    },
-    {
-      "name": "hooks",
-      "flag": "--hooks",
-      "type": "boolean",
-      "description": "Install each agent's hooks"
-    },
-    {
-      "name": "pack",
-      "flag": "--pack",
-      "type": "string",
-      "description": "Default methodology pack for new tasks, written to .ari/config.json"
-    },
-    {
-      "name": "presence",
-      "flag": "--presence",
-      "type": "boolean",
-      "description": "Let agents on this machine start the approval dialog, which then only a security key or Touch ID confirms; takes no other option"
-    },
-    {
-      "name": "reviewAgent",
-      "flag": "--review-agent",
-      "type": "string",
-      "description": "Agent for the review gate and 'ari review' (with --task-agent)"
-    },
-    {
-      "name": "reviewModel",
-      "flag": "--review-model",
-      "type": "string",
-      "description": "Model for the review agent (default: the agent CLI's own)"
-    },
-    {
-      "name": "runSetup",
-      "flag": "--run-setup",
-      "type": "string",
-      "description": "One command that prepares each run worktree, split into argv without a shell and written to run.setup in .ari/config.json; a person then trusts it"
-    },
-    {
-      "name": "scope",
-      "flag": "--scope",
-      "type": "string",
-      "description": "Where to set ari up: project, this repository (default), or user, the session start hook and agent guidance in your home directory for every repository"
-    },
-    {
-      "name": "signing",
-      "flag": "--signing",
-      "type": "boolean",
-      "description": "Require signed decisions: set decisions.signing to required and list your SSH signing key in .ari/allowed_signers"
-    },
-    {
-      "name": "taskAgent",
-      "flag": "--task-agent",
-      "type": "string",
-      "description": "Agent that 'ari run' gives tasks to (with --review-agent)"
-    },
-    {
-      "name": "taskModel",
-      "flag": "--task-model",
-      "type": "string",
-      "description": "Model for the task agent (default: the agent CLI's own)"
-    },
-    {
-      "name": "yes",
-      "flag": "--yes",
-      "alias": "-y",
-      "type": "boolean",
-      "description": "Accept the recommended defaults: found agents, every supported target, no questions"
-    }
-  ],
-  "examples": [
-    "ari install",
-    "ari install --pack tdd",
-    "ari install --yes",
-    "ari install --agent claude --hooks",
-    "ari install --git-hooks",
-    "ari install --agent claude,codex --yes --check",
-    "ari install --signing",
-    "ari install --presence",
-    "ari install --run-setup \"bun install\"",
-    "ari install --dry-run --json",
-    "ari install --scope user --dry-run",
-    "ari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5"
-  ],
-  "commands": []
-}
-
-["install","--scope","--pack","a=b"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
-
-["verify","-fj","a=b"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -f",
-    "hint": "Run \"ari verify --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -f
-hint: Run "ari verify --help" for usage.
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["hook","1.5"] exit 2 error: Missing required argument: <event>
-hint: Run "ari hook --help" for usage.
-
-["--json","propose","--contract","a=b"] exit 0 {
+["memory","-j","--import","a=b"] exit 0 {
   "args": {
-    "contract": true,
-    "withdraw": false
+    "all": false,
+    "archive": false,
+    "browse": false,
+    "dryRun": false,
+    "force": false,
+    "ifDue": false,
+    "import": true,
+    "notes": false,
+    "restore": false,
+    "search": false,
+    "sleep": false,
+    "snapshot": false,
+    "snapshots": false,
+    "unarchive": false,
+    "undo": false
   },
   "operands": [
     "a=b"
   ]
 }
 
-["context","","line\nbreak","0b2","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
+["scope","-fj","a=b"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -f",
+    "hint": "Run \"ari scope --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -f
+hint: Run "ari scope --help" for usage.
 
-["memory","--no-import","-x"] exit 2 error: Unknown option: -x
-hint: Run "ari memory --help" for usage.
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
 
-["update"] exit 0 {"args":{},"operands":[]}
+["done","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari done --help" for usage.
 
-["-j","context","é","--jsn","é","a=b"] exit 2 {
+["--json","run","--watch","a=b"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: a=b",
+    "hint": "Run \"ari run --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unexpected argument: a=b
+hint: Run "ari run --help" for usage.
+
+["done","","line\nbreak","0b2","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari done --help" for usage.
+
+["uninstall","0x10","--dry-run=é","--no-agent"] exit 2 error: Invalid value for --dry-run: "é"
+hint: Use --dry-run=true or --dry-run=false
+
+["uninstall"] exit 0 {"args":{},"operands":[]}
+
+["-j","next","é","--jsn","é","a=b"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: --jsn",
-    "hint": "Did you mean \"--json\"? Run \"ari context --help\" for usage.",
+    "hint": "Did you mean \"--json\"? Run \"ari next --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: --jsn
-hint: Did you mean "--json"? Run "ari context --help" for usage.
+hint: Did you mean "--json"? Run "ari next --help" for usage.
 
-["hook","1.5"] exit 2 error: Missing required argument: <event>
+["scope","--staged=0b2"] exit 2 error: Invalid value for --staged: "0b2"
+hint: Use --staged=true or --staged=false
+
+["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+
+["--no-help","note","é"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["é"]}
+
+["scope","--staged","0","--staged"] exit 2 error: --staged can only be provided once
+
+["note","-h","--no-stdin"] exit 0 ari note
+Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+
+Usage:
+  ari note [text...] [options]
+
+Arguments:
+  text...  The note text, unless --file or --stdin gives it (optional)
+
+Options:
+      --file <value>        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
+      --force               With --supersedes: allow superseding a constraint or decision
+      --global              Write a project knowledge entry instead of a task note
+      --kind <value>        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
+      --local               Write a local knowledge entry that stays in this clone and is never committed
+      --scope <value>       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
+      --stdin               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
+      --supersedes <value>  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
+  -j, --json                Write one JSON document to stdout
+
+Examples:
+  ari note "The fixture needs a real git repository"
+  ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"
+  ari note --global --supersedes builds-use-npm "Builds use Bun, not npm"
+  ari note --local "The staging database answers on a private host"
+  ari note --global --kind gotcha --file notes/finding.md
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["uninstall","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari uninstall --help" for usage.
+
+["hook","é"] exit 2 error: Missing required argument: <event>
 hint: Run "ari hook --help" for usage.
 
-["install","--gitHooks","--json=maybe","é","true"] exit 2 error: Invalid value for --json: "maybe"
+["hook","-"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
+
+["memory","--dry-run","-xj=1"] exit 2 error: Invalid value for --json: "1"
 hint: Use --json=true or --json=false
 
-["verify","-5","--base","--replay=a=b","--all"] exit 2 error: --base needs a value
-hint: Use --base=<value>
+["--no-help","context","-no-x","0x10"] exit 2 error: Unknown option: -no-x
+hint: Run "ari context --help" for usage.
 
-["note","--global=0x10"] exit 2 error: Invalid value for --global: "0x10"
-hint: Use --global=true or --global=false
-
-["done","-jh","true"] exit 0 {
-  "name": "done",
-  "path": "ari done",
-  "description": "Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt",
-  "tier": "primary",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [],
-  "options": [],
-  "examples": [
-    "ari done",
-    "ari done --json"
-  ],
-  "commands": []
-}
-
-["next","1e999"] exit 2 error: Unexpected argument: 1e999
-hint: Run "ari next --help" for usage.
-
-["uninstall","--no-skills"] exit 0 {"args":{"skills":false},"operands":[]}
-
-["done","-"] exit 2 error: Unexpected argument: -
-hint: Run "ari done --help" for usage.
-
-["check","-no-x","0x10"] exit 2 error: Unknown option: -no-x
-hint: Run "ari check --help" for usage.
-
-["done","0x10",""] exit 2 error: Unexpected argument: 0x10
-hint: Run "ari done --help" for usage.
+["install","0x10",""] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari install --help" for usage.
 
 ["install","","false","--task-model","--run-setup"] exit 2 error: --task-model needs a value
 hint: Use --task-model=<value>
 
 ["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["--no-json","done","a=b","-=x","0x10","1.5"] exit 2 error: Unknown option: -=
-hint: Run "ari done --help" for usage.
+["--no-json","uninstall","--scope","--hooks","--mcp","--presence"] exit 2 error: --scope needs a value
+hint: Use --scope=<value>
 
-["verify","1e3"] exit 2 error: Unexpected argument: 1e3
-hint: Run "ari verify --help" for usage.
+["uninstall","1e3","--dry-run=a=b","","--yes=1.5"] exit 2 error: Invalid value for --dry-run: "a=b"
+hint: Use --dry-run=true or --dry-run=false
 
-["update","1","--no-apply","0x10"] exit 2 error: Unexpected argument: 1
-hint: Run "ari update --help" for usage.
+["scope","1e999","é","--no-json"] exit 2 error: Unexpected argument: 1e999
+hint: Run "ari scope --help" for usage.
 
-["propose","-x","é"] exit 2 error: Unknown option: -x
-hint: Run "ari propose --help" for usage.
+["--jsn","note"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
 
-["memory","--no-from"] exit 2 error: --from needs a value
-hint: Use --from=<value>
-
-["--bogus","propose","--onto","true","--withdraw","--reason"] exit 2 error: Unknown option: --bogus
+["--bogus","check","-","1","","x"] exit 2 error: Unknown option: --bogus
 hint: Place command options after the command name
 
-["approve","false","--=x"] exit 2 error: Unknown option: --=x
-hint: Run "ari approve --help" for usage.
+["scope","0b2","--staged","--=x","1e999"] exit 2 error: Unknown option: --=x
+hint: Run "ari scope --help" for usage.
 
-["note","line\nbreak"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["line\nbreak"]}
-
-["update","--dryRun","-jdd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--dry-run can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --dry-run can only be provided once
-
-["check","-5","two words","--é=ü"] exit 2 error: Unknown option: -5
+["check","-"] exit 2 error: Unexpected argument: -
 hint: Run "ari check --help" for usage.
 
-["update","-jd","--=x"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: --=x",
-    "hint": "Run \"ari update --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
+["install","-j"] exit 0 {
+  "args": {},
+  "operands": []
 }
-error: Unknown option: --=x
-hint: Run "ari update --help" for usage.
-
-["doctor","0b2"," 7 "] exit 2 error: Unexpected argument: 0b2
-hint: Run "ari doctor --help" for usage.
-
-["context","--budget","false","--budget= 7 ","-no-x"] exit 2 error: --budget can only be provided once
-
-["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
-
-["hook","1e999","false"] exit 0 {"args":{},"operands":["1e999","false"]}
-
-["scope","--staged","--no-staged","--staged"] exit 2 error: --staged can only be provided once
-
-["done","--no-","0"] exit 2 error: Unknown option: --no-
-hint: Run "ari done --help" for usage.
-
-["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
-
-["context","--json=false","--budget","--budget","--budget=false"] exit 2 error: --budget can only be provided once
-
-["context","--bas","-_"] exit 2 error: Unknown option: --bas
-hint: Run "ari context --help" for usage.
-
-["verify","1.5","--help=false"] exit 2 error: Unexpected argument: 1.5
-hint: Run "ari verify --help" for usage.
-
-["hook","--no-help","0"] exit 2 error: Missing required argument: <event>
-hint: Run "ari hook --help" for usage.
-
-["done"," 7 "] exit 2 error: Unexpected argument:  7 
-hint: Run "ari done --help" for usage.
-
-["doctor","","0b2"] exit 2 error: Unexpected argument: 
-hint: Run "ari doctor --help" for usage.
-
-["install","--hooks","--review-model","--yes=1e3","--no-task-model"] exit 2 error: --review-model needs a value
-hint: Use --review-model=<value>
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["install","--signing","--no-review-agent","0x10","--scop=x"] exit 2 error: --review-agent needs a value
-hint: Use --review-agent=<value>
-
-["uninstall"] exit 0 {"args":{},"operands":[]}
-
-["approve","a=b","a=b","-y","--onto"] exit 2 error: --onto needs a value
-hint: Use --onto=<value>
-
-["note","a=b","--local"] exit 0 {"args":{"force":false,"global":false,"local":true,"stdin":false},"operands":["a=b"]}
-
-["check","1","0b2"," 7 "] exit 2 error: Unexpected argument: 1
-hint: Run "ari check --help" for usage.
 
 ["next"] exit 0 {"args":{},"operands":[]}
 
-["memory","a=b"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["a=b"]}
+["done","two words","--é=ü","1.5"] exit 2 error: Unknown option: --é
+hint: Run "ari done --help" for usage.
 
-["--bogus","approve","--yes","--yes","1","1e999"] exit 2 error: Unknown option: --bogus
-hint: Place command options after the command name
+["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
+
+["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
 
 ["hook"] exit 2 error: Missing required argument: <agent>
 hint: Run "ari hook --help" for usage.
 
-["doctor","0x10"] exit 2 error: Unexpected argument: 0x10
-hint: Run "ari doctor --help" for usage.
+["run"," 7 ","--interval="] exit 2 error: Invalid number for --interval: ""
+hint: Use --interval=<number> with a finite numeric value
 
-["doctor"] exit 0 {"args":{},"operands":[]}
+["review","false","--task= 7 ","-no-x","é"] exit 2 error: Unknown option: -no-x
+hint: Run "ari review --help" for usage.
 
-["run","--task=-5","--no-","x"] exit 2 error: Unknown option: --no-
-hint: Run "ari run --help" for usage.
+["propose","--answer","false","--json=maybe","0b2"] exit 2 error: Invalid value for --json: "maybe"
+hint: Use --json=true or --json=false
 
-["run","-no-x","--watch","--workers=0"] exit 2 error: Unknown option: -no-x
-hint: Run "ari run --help" for usage.
+["verify","--replay"] exit 0 {"args":{"all":false,"replay":true},"operands":[]}
 
-["task","--scope","0b2","-j"] exit 0 {
-  "args": {
-    "ready": false,
-    "scope": "0b2",
-    "start": false
-  },
-  "operands": []
+["scope","--staged","--staged=0","x","---x"] exit 2 error: --staged can only be provided once
+
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["update","1.5","-5","--dry-run=false","-"] exit 2 error: Unknown option: -5
+hint: Run "ari update --help" for usage.
+
+["next","-_","-","1e3","a=b"] exit 2 error: Unknown option: -_
+hint: Run "ari next --help" for usage.
+
+["run","--interval","--no-all","-x","--_"] exit 2 error: --interval needs a value
+hint: Use --interval=<number>
+
+["update","--dry-run=0b2","--apply","--apply=false"] exit 2 error: --apply can only be provided once
+
+["propose","--onto=1e3","-fj","--_","false"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -f",
+    "hint": "Run \"ari propose --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
 }
+error: Unknown option: -f
+hint: Run "ari propose --help" for usage.
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["uninstall","0x10"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari uninstall --help" for usage.
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["run","--no-help","a=b","a=b"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari run --help" for usage.
+
+["task","--priority","--no-help"] exit 2 error: --priority needs a value
+hint: Use --priority=<value>
+
+["memory","--reason","--browse=0x10"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
+
+["--no-help","done"] exit 0 {"args":{},"operands":[]}
+
+["-v","install","-no-x","-no-x","a=b","-a_b"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["note","--kind","--json=maybe","1","1e999"] exit 2 error: --kind needs a value
+hint: Use --kind=<value>
+
+["next"] exit 0 {"args":{},"operands":[]}
+
+["approve","0x10"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":["0x10"]}
+
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["review","--task=-5","--no-","x"] exit 2 error: Unknown option: --no-
+hint: Run "ari review --help" for usage.
+
+["note","-no-x","--stdin","--supersedes=0"] exit 2 error: Unknown option: -no-x
+hint: Run "ari note --help" for usage.
+
+["scope","--staged","0b2","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: 0b2",
+    "hint": "Run \"ari scope --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unexpected argument: 0b2
+hint: Run "ari scope --help" for usage.
 
 ["uninstall","--yes=1","--yes","--agent","-h"] exit 0 ari uninstall
 Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
@@ -2641,53 +2440,131 @@ Exit codes:
   1  failure
   2  usage error
 
-["propose","a=b","--answer","--answer","--answer"] exit 2 error: --answer can only be provided once
+["hook","a=b","true","0","false"] exit 2 error: Unexpected argument: 0
+hint: Run "ari hook --help" for usage.
 
-["next"] exit 0 {"args":{},"operands":[]}
+["propose","false"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":["false"]}
 
-["next","-","0x10"] exit 2 error: Unexpected argument: -
-hint: Run "ari next --help" for usage.
-
-["check"] exit 0 {"args":{},"operands":[]}
-
-["install","--hooks"] exit 0 {"args":{"hooks":true},"operands":[]}
-
-["check","1e999","-5"," 7 ","false"] exit 2 error: Unknown option: -5
-hint: Run "ari check --help" for usage.
-
-["approve","--constructor","false","--no-reason","--yes"] exit 2 error: --reason needs a value
-hint: Use --reason=<value>
-
-["update","1","--=x"] exit 2 error: Unknown option: --=x
+["update","0","--apply","--help=false"] exit 2 error: Unexpected argument: 0
 hint: Run "ari update --help" for usage.
 
-["run","--task"] exit 2 error: --task needs a value
-hint: Use --task=<value>
+["run","--bas","--all","-no-x"] exit 2 error: Unknown option: --bas
+hint: Did you mean "--task"? Run "ari run --help" for usage.
 
-["--help=false","context"] exit 0 {"args":{},"operands":[]}
+["run","--model= 7 ","--model"] exit 2 error: --model can only be provided once
 
-["propose","--no-"] exit 2 error: Unknown option: --no-
-hint: Run "ari propose --help" for usage.
+["scope","--no-staged"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["hook","","0b2"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
 
-["--no-help","install"] exit 0 {"args":{},"operands":[]}
+["verify","0","","a=b"] exit 2 error: Unexpected argument: 0
+hint: Run "ari verify --help" for usage.
 
-["done","x"] exit 2 error: Unexpected argument: x
-hint: Run "ari done --help" for usage.
-
-["check","a=b","1e3","x"] exit 2 error: Unexpected argument: a=b
-hint: Run "ari check --help" for usage.
-
-["doctor","a=b","x"] exit 2 error: Unexpected argument: a=b
+["doctor"," 7 ","x"] exit 2 error: Unexpected argument:  7 
 hint: Run "ari doctor --help" for usage.
 
-["propose","--withdraw=-","--no-withdraw","--contract","--contract=0b2"] exit 2 error: --withdraw can only be provided once
+["uninstall","--no-"] exit 2 error: Unknown option: --no-
+hint: Run "ari uninstall --help" for usage.
 
-["next","--scop=x","--no-help"] exit 2 error: Unknown option: --scop
-hint: Run "ari next --help" for usage.
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
 
-["--bogus","memory","-jx","--search","--restore","0x10"] exit 2 {
+["--no-help","check"] exit 0 {"args":{},"operands":[]}
+
+["hook","x"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
+
+["done","a=b","1e3","x"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari done --help" for usage.
+
+["scope","a=b","--staged=0x10"] exit 2 error: Invalid value for --staged: "0x10"
+hint: Use --staged=true or --staged=false
+
+["note","--scope=a=b","--supersedes","--no-file","-hj"] exit 0 {
+  "name": "note",
+  "path": "ari note",
+  "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "text",
+      "required": false,
+      "variadic": true,
+      "description": "The note text, unless --file or --stdin gives it"
+    }
+  ],
+  "options": [
+    {
+      "name": "file",
+      "flag": "--file",
+      "type": "string",
+      "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
+    },
+    {
+      "name": "force",
+      "flag": "--force",
+      "type": "boolean",
+      "default": false,
+      "description": "With --supersedes: allow superseding a constraint or decision"
+    },
+    {
+      "name": "global",
+      "flag": "--global",
+      "type": "boolean",
+      "default": false,
+      "description": "Write a project knowledge entry instead of a task note"
+    },
+    {
+      "name": "kind",
+      "flag": "--kind",
+      "type": "string",
+      "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
+    },
+    {
+      "name": "local",
+      "flag": "--local",
+      "type": "boolean",
+      "default": false,
+      "description": "Write a local knowledge entry that stays in this clone and is never committed"
+    },
+    {
+      "name": "scope",
+      "flag": "--scope",
+      "type": "string",
+      "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
+    },
+    {
+      "name": "stdin",
+      "flag": "--stdin",
+      "type": "boolean",
+      "default": false,
+      "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
+    },
+    {
+      "name": "supersedes",
+      "flag": "--supersedes",
+      "type": "string",
+      "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
+    }
+  ],
+  "examples": [
+    "ari note \"The fixture needs a real git repository\"",
+    "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
+    "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
+    "ari note --local \"The staging database answers on a private host\"",
+    "ari note --global --kind gotcha --file notes/finding.md"
+  ],
+  "commands": []
+}
+
+["verify","--scop=x","--no-help"] exit 2 error: Unknown option: --scop
+hint: Run "ari verify --help" for usage.
+
+["--bogus","context","-jx","--budget","--budget","0x10"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: --bogus",
@@ -2699,313 +2576,479 @@ hint: Run "ari next --help" for usage.
 error: Unknown option: --bogus
 hint: Place command options after the command name
 
-["install","-","--scope","--presence"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
+["next","-","-","0b2"] exit 2 error: Unexpected argument: -
+hint: Run "ari next --help" for usage.
 
-["context","-x","--no-budget","--budget"] exit 2 error: --budget can only be provided once
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["context","-jd","--budget","--no-"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--budget needs a value",
-    "hint": "Use --budget=<number>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --budget needs a value
-hint: Use --budget=<number>
-
-["note","--global=1e999","","--json=false","--force"] exit 2 error: Invalid value for --global: "1e999"
-hint: Use --global=true or --global=false
-
-["uninstall","--no-presence","--scope","--no-yes"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
-
-["memory","-j","--unarchive","-no-x"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -no-x",
-    "hint": "Run \"ari memory --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -no-x
-hint: Run "ari memory --help" for usage.
-
-["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
-
-["scope","--staged=1.5","--help=false","-fj","--=x"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid value for --staged: \"1.5\"",
-    "hint": "Use --staged=true or --staged=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --staged: "1.5"
-hint: Use --staged=true or --staged=false
-
-["run","--model","0b2","--task"] exit 2 error: --task needs a value
-hint: Use --task=<value>
-
-["doctor","1","0x10","0"] exit 2 error: Unexpected argument: 1
-hint: Run "ari doctor --help" for usage.
-
-["-j","note","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["check","1.5","-5","é"," 7 "] exit 2 error: Unknown option: -5
-hint: Run "ari check --help" for usage.
-
-["done","1e3","true","0b2"," 7 "] exit 2 error: Unexpected argument: 1e3
-hint: Run "ari done --help" for usage.
-
-["task","--é=ü","-fj","-h","é"] exit 0 {
-  "name": "task",
-  "path": "ari task",
-  "description": "List, show, create, ready, start and block tasks",
-  "tier": "primary",
+["note","-h","--no-stdin","-xj=1"] exit 0 {
+  "name": "note",
+  "path": "ari note",
+  "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
+  "tier": "advanced",
   "json": true,
   "prompts": false,
   "passthrough": false,
   "positionals": [
     {
-      "name": "id",
+      "name": "text",
       "required": false,
-      "variadic": false,
-      "description": "Task id (default: list the tasks)"
+      "variadic": true,
+      "description": "The note text, unless --file or --stdin gives it"
     }
   ],
   "options": [
     {
-      "name": "block",
-      "flag": "--block",
+      "name": "file",
+      "flag": "--file",
       "type": "string",
-      "description": "Block the task with this question for a person"
+      "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
     },
     {
-      "name": "label",
-      "flag": "--label",
-      "type": "string",
-      "description": "With --new: labels, comma-separated; without an id or a mode: list only tasks with one of these labels"
-    },
-    {
-      "name": "new",
-      "flag": "--new",
-      "type": "string",
-      "description": "Create a task contract from this title"
-    },
-    {
-      "name": "pack",
-      "flag": "--pack",
-      "type": "string",
-      "description": "With --new: the methodology pack (default: config.pack)"
-    },
-    {
-      "name": "priority",
-      "flag": "--priority",
-      "type": "string",
-      "description": "With --new: the priority (critical, high, normal, low; default normal)"
-    },
-    {
-      "name": "ready",
-      "flag": "--ready",
+      "name": "force",
+      "flag": "--force",
       "type": "boolean",
       "default": false,
-      "description": "Validate the draft contract and mark the task ready"
+      "description": "With --supersedes: allow superseding a constraint or decision"
+    },
+    {
+      "name": "global",
+      "flag": "--global",
+      "type": "boolean",
+      "default": false,
+      "description": "Write a project knowledge entry instead of a task note"
+    },
+    {
+      "name": "kind",
+      "flag": "--kind",
+      "type": "string",
+      "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
+    },
+    {
+      "name": "local",
+      "flag": "--local",
+      "type": "boolean",
+      "default": false,
+      "description": "Write a local knowledge entry that stays in this clone and is never committed"
     },
     {
       "name": "scope",
       "flag": "--scope",
       "type": "string",
-      "description": "With --new: scope globs, comma-separated"
+      "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
     },
     {
-      "name": "start",
-      "flag": "--start",
+      "name": "stdin",
+      "flag": "--stdin",
       "type": "boolean",
       "default": false,
-      "description": "Start the task in this worktree (a draft is made ready first), or adopt one no worktree holds"
+      "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
     },
     {
-      "name": "status",
-      "flag": "--status",
+      "name": "supersedes",
+      "flag": "--supersedes",
       "type": "string",
-      "description": "Without an id: list only these statuses, comma-separated (draft,ready,active,blocked,done)"
+      "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
     }
   ],
   "examples": [
-    "ari task",
-    "ari task --status ready,active --json",
-    "ari task --label ticket:tracker:ABC-123",
-    "ari task add-profile-inheritance",
-    "ari task --new \"Add profile inheritance\" --pack tdd --scope \"src/profiles/**\"",
-    "ari task --new \"Fix the login redirect\" --priority high --label ticket:tracker:ABC-123",
-    "ari task add-profile-inheritance --start",
-    "ari task add-profile-inheritance --block \"Should child profiles inherit secrets?\""
+    "ari note \"The fixture needs a real git repository\"",
+    "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
+    "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
+    "ari note --local \"The staging database answers on a private host\"",
+    "ari note --global --kind gotcha --file notes/finding.md"
   ],
   "commands": []
 }
 
-["memory","--search"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":true,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["install","--no-agent","--yes"] exit 2 error: --agent needs a value
+hint: Use --agent=<value>
 
-["hook","1e3","1"] exit 0 {"args":{},"operands":["1e3","1"]}
-
-["hook","--json=false","0b2","x"] exit 0 {"args":{},"operands":["0b2","x"]}
-
-["--jsn","note","a=b","a=b","true","--no-file"] exit 2 error: Unknown option: --jsn
+["--jsn","update","--notify","--no-"] exit 2 error: Unknown option: --jsn
 hint: Did you mean "--json"? Place command options after the command name
 
-["update"] exit 0 {"args":{},"operands":[]}
+["verify","--replay=1e999","","--json=false","--base"] exit 2 error: Invalid value for --replay: "1e999"
+hint: Use --replay=true or --replay=false
 
-["--json","context"] exit 0 {
+["update","--no-notify","--apply","--no-notify"] exit 2 error: --notify can only be provided once
+
+["note","-j","--force","-no-x"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -no-x",
+    "hint": "Run \"ari note --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -no-x
+hint: Run "ari note --help" for usage.
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["done","0x10"," 7 ","é","1e999"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari done --help" for usage.
+
+["--json","note","-h","---x","0b2"] exit 0 {
+  "name": "note",
+  "path": "ari note",
+  "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "text",
+      "required": false,
+      "variadic": true,
+      "description": "The note text, unless --file or --stdin gives it"
+    }
+  ],
+  "options": [
+    {
+      "name": "file",
+      "flag": "--file",
+      "type": "string",
+      "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
+    },
+    {
+      "name": "force",
+      "flag": "--force",
+      "type": "boolean",
+      "default": false,
+      "description": "With --supersedes: allow superseding a constraint or decision"
+    },
+    {
+      "name": "global",
+      "flag": "--global",
+      "type": "boolean",
+      "default": false,
+      "description": "Write a project knowledge entry instead of a task note"
+    },
+    {
+      "name": "kind",
+      "flag": "--kind",
+      "type": "string",
+      "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
+    },
+    {
+      "name": "local",
+      "flag": "--local",
+      "type": "boolean",
+      "default": false,
+      "description": "Write a local knowledge entry that stays in this clone and is never committed"
+    },
+    {
+      "name": "scope",
+      "flag": "--scope",
+      "type": "string",
+      "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
+    },
+    {
+      "name": "stdin",
+      "flag": "--stdin",
+      "type": "boolean",
+      "default": false,
+      "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
+    },
+    {
+      "name": "supersedes",
+      "flag": "--supersedes",
+      "type": "string",
+      "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
+    }
+  ],
+  "examples": [
+    "ari note \"The fixture needs a real git repository\"",
+    "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
+    "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
+    "ari note --local \"The staging database answers on a private host\"",
+    "ari note --global --kind gotcha --file notes/finding.md"
+  ],
+  "commands": []
+}
+
+["done","é"] exit 2 error: Unexpected argument: é
+hint: Run "ari done --help" for usage.
+
+["--jsn","update","-d","--no-notify","-fj","--JSON"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --jsn",
+    "hint": "Did you mean \"--json\"? Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
+
+["task","-5","-h"] exit 0 ari task
+List, show, create, ready, start and block tasks
+
+Usage:
+  ari task [id] [options]
+
+Arguments:
+  id  Task id (default: list the tasks) (optional)
+
+Options:
+      --block <value>     Block the task with this question for a person
+      --label <value>     With --new: labels, comma-separated; without an id or a mode: list only tasks with one of these labels
+      --new <value>       Create a task contract from this title
+      --pack <value>      With --new: the methodology pack (default: config.pack)
+      --priority <value>  With --new: the priority (critical, high, normal, low; default normal)
+      --ready             Validate the draft contract and mark the task ready
+      --scope <value>     With --new: scope globs, comma-separated
+      --start             Start the task in this worktree (a draft is made ready first), or adopt one no worktree holds
+      --status <value>    Without an id: list only these statuses, comma-separated (draft,ready,active,blocked,done)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  ari task
+  ari task --status ready,active --json
+  ari task --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance
+  ari task --new "Add profile inheritance" --pack tdd --scope "src/profiles/**"
+  ari task --new "Fix the login redirect" --priority high --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance --start
+  ari task add-profile-inheritance --block "Should child profiles inherit secrets?"
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["next","1e3","true","0b2"," 7 "] exit 2 error: Unexpected argument: 1e3
+hint: Run "ari next --help" for usage.
+
+["uninstall","--é=ü","-fj","-h","é"] exit 0 {
+  "name": "uninstall",
+  "path": "ari uninstall",
+  "description": "Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was",
+  "tier": "advanced",
+  "json": true,
+  "prompts": true,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "agent",
+      "flag": "--agent",
+      "type": "string",
+      "description": "Only these agents, comma-separated: claude, codex, gemini, cursor, copilot"
+    },
+    {
+      "name": "dryRun",
+      "flag": "--dry-run",
+      "alias": "-d",
+      "type": "boolean",
+      "description": "Show what would be removed and write nothing"
+    },
+    {
+      "name": "gitHooks",
+      "flag": "--git-hooks",
+      "type": "boolean",
+      "description": "Remove the pre-commit and pre-push git hooks"
+    },
+    {
+      "name": "hooks",
+      "flag": "--hooks",
+      "type": "boolean",
+      "description": "Remove each agent's hooks, and the auto memory setting ari added for Claude Code"
+    },
+    {
+      "name": "mcp",
+      "flag": "--mcp",
+      "type": "boolean",
+      "description": "Remove the MCP server entries that ari 0.7 registered"
+    },
+    {
+      "name": "presence",
+      "flag": "--presence",
+      "type": "boolean",
+      "description": "Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option"
+    },
+    {
+      "name": "scope",
+      "flag": "--scope",
+      "type": "string",
+      "description": "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there"
+    },
+    {
+      "name": "skills",
+      "flag": "--skills",
+      "type": "boolean",
+      "description": "Remove the skills that ari 0.7 installed, and at user scope ari's own skill"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "description": "Remove without asking"
+    }
+  ],
+  "examples": [
+    "ari uninstall --dry-run",
+    "ari uninstall --yes",
+    "ari uninstall --agent claude --yes",
+    "ari uninstall --mcp --skills --scope user --yes",
+    "ari uninstall --scope user --dry-run",
+    "ari uninstall --presence"
+  ],
+  "commands": []
+}
+
+["next","0x10"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari next --help" for usage.
+
+["check","0x10"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari check --help" for usage.
+
+["check","-","1e999"] exit 2 error: Unexpected argument: -
+hint: Run "ari check --help" for usage.
+
+["note","x"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["x"]}
+
+["--jsn","memory","a=b","a=b","true","--no-apply"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["--json","scope"] exit 0 {
+  "args": {
+    "staged": false
+  },
+  "operands": []
+}
+
+["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
+
+["done","1.5","true"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari done --help" for usage.
+
+["propose","-j","--contract","--no-onto","-=x"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--onto needs a value",
+    "hint": "Use --onto=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --onto needs a value
+hint: Use --onto=<value>
+
+["next","0x10","1.5"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari next --help" for usage.
+
+["--no-help","approve","--jsn","true","-=x","--no-reason"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
+
+["doctor","-5","false","a=b"] exit 2 error: Unknown option: -5
+hint: Run "ari doctor --help" for usage.
+
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["context","--budget","1e999"] exit 2 error: Invalid number for --budget: "1e999"
+hint: Use --budget=<number> with a finite numeric value
+
+["run","--_"] exit 2 error: Unknown option: --_
+hint: Run "ari run --help" for usage.
+
+["next","a=b"," 7 ","--constructor","a=b"] exit 2 error: Unknown option: --constructor
+hint: Run "ari next --help" for usage.
+
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["note","--stdin","--no-file",""] exit 2 error: --file needs a value
+hint: Use --file=<value>
+
+["run","--task","--","--agent","--=x"] exit 2 error: --task needs a value
+hint: Use --task=<value>
+
+["update","--apply=é","-5","--help=false"] exit 2 error: Invalid value for --apply: "é"
+hint: Use --apply=true or --apply=false
+
+["review","--no-task","--no-model","a=b"] exit 2 error: --model needs a value
+hint: Use --model=<value>
+
+["note","--supersedes","-j","--jsn","--global="] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--supersedes needs a value",
+    "hint": "Use --supersedes=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --supersedes needs a value
+hint: Use --supersedes=<value>
+
+["task","--no-scope"] exit 2 error: --scope needs a value
+hint: Use --scope=<value>
+
+["check","é","-5","1","1e999"] exit 2 error: Unknown option: -5
+hint: Run "ari check --help" for usage.
+
+["-v","review","--argus","--task","--argus-verdicts","--scop=x"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["--json","done"] exit 0 {
   "args": {},
   "operands": []
 }
 
+["next","0","x","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari next --help" for usage.
+
+["update","-é","--dryRun"] exit 2 error: Unknown option: -é
+hint: Run "ari update --help" for usage.
+
+["scope"," 7 ","--jsn"," 7 ","--staged"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Run "ari scope --help" for usage.
+
+["install","--hooks","--no-pack"] exit 2 error: --pack needs a value
+hint: Use --pack=<value>
+
 ["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
 
-["verify","--since","-=x"] exit 2 error: --since needs a value
-hint: Use --since=<value>
+["uninstall","-5","--dryRun","-5"] exit 2 error: -5 can only be provided once
 
-["doctor","1e3","x","-_"] exit 2 error: Unknown option: -_
-hint: Run "ari doctor --help" for usage.
-
-["-v","verify"] exit 2 error: --version cannot be combined with a command
-hint: Run "ari --version" on its own.
-
-["done","-","-5","0x10"] exit 2 error: Unknown option: -5
-hint: Run "ari done --help" for usage.
-
-["verify","--jsn","true","-=x","--no-base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["update","--notify","--notify","-"] exit 2 error: --notify can only be provided once
-
-["approve",""] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[""]}
-
-["task","--ready","line\nbreak","-jx"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari task --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -x
-hint: Run "ari task --help" for usage.
-
-["done","0x10","--é=ü","--jsn","-"] exit 2 error: Unknown option: --é
-hint: Run "ari done --help" for usage.
-
-["--no-help","done","0x10","","a=b","--=x"] exit 2 error: Unknown option: --=x
-hint: Run "ari done --help" for usage.
-
-["uninstall","--presence","--presence","--scop=x"] exit 2 error: --presence can only be provided once
-
-["next","0b2","0x10","1e999"] exit 2 error: Unexpected argument: 0b2
-hint: Run "ari next --help" for usage.
-
-["next"] exit 0 {"args":{},"operands":[]}
-
-["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
-
-["memory","-x","--no-search","a=b","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari memory --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -x
-hint: Run "ari memory --help" for usage.
-
-["--jsn","run"] exit 2 error: Unknown option: --jsn
+["--jsn","approve"] exit 2 error: Unknown option: --jsn
 hint: Did you mean "--json"? Place command options after the command name
 
-["--no-json","next","true"] exit 2 error: Unexpected argument: true
-hint: Run "ari next --help" for usage.
+["verify","--all"] exit 0 {"args":{"all":true,"replay":false},"operands":[]}
 
-["verify","--no-all"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
 
-["--jsn","scope","--staged","-é","--staged=1e999","--staged"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
+["scope","--staged","--staged=1.5","--staged"] exit 2 error: --staged can only be provided once
 
-["hook","1e999"] exit 2 error: Missing required argument: <event>
-hint: Run "ari hook --help" for usage.
-
-["scope","--staged","--staged=1","--staged","--no-staged"] exit 2 error: --staged can only be provided once
-
-["task","--new","-j","--start"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--new needs a value",
-    "hint": "Use --new=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --new needs a value
-hint: Use --new=<value>
-
-["install"," 7 ","--jsn"," 7 ","--taskModel"] exit 2 error: --task-model needs a value
-hint: Use --task-model=<value>
-
-["task","--label","--no-new"] exit 2 error: --label needs a value
-hint: Use --label=<value>
-
-["next"] exit 0 {"args":{},"operands":[]}
-
-["propose","-5","--reason","-5"] exit 2 error: -5 can only be provided once
-
-["--jsn","next"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
-
-["context","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["install"] exit 0 {"args":{},"operands":[]}
-
-["task","--new","--priority=1.5","--priority"] exit 2 error: --priority can only be provided once
-
-["memory","-j","--JSON","false"] exit 2 {
+["update","-jd","--JSON","false"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: --JSON",
-    "hint": "Run \"ari memory --help\" for usage.",
+    "hint": "Run \"ari update --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: --JSON
-hint: Run "ari memory --help" for usage.
+hint: Run "ari update --help" for usage.
 
-["doctor","-jx","a=b"] exit 2 {
+["review","-jx","a=b"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -x",
-    "hint": "Run \"ari doctor --help\" for usage.",
+    "hint": "Run \"ari review --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: -x
-hint: Run "ari doctor --help" for usage.
+hint: Run "ari review --help" for usage.
 
 ["uninstall","-h"] exit 0 ari uninstall
 Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
@@ -3038,121 +3081,99 @@ Exit codes:
   1  failure
   2  usage error
 
-["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
+["review"] exit 0 {"args":{},"operands":[]}
 
-["next"] exit 0 {"args":{},"operands":[]}
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
 
-["doctor","-","-hj","0b2","1"] exit 0 {
-  "name": "doctor",
-  "path": "ari doctor",
-  "description": "Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory",
-  "tier": "advanced",
+["next","-","-hj","0b2","1"] exit 0 {
+  "name": "next",
+  "path": "ari next",
+  "description": "Print the one next action",
+  "tier": "primary",
   "json": true,
   "prompts": false,
   "passthrough": false,
   "positionals": [],
   "options": [],
   "examples": [
-    "ari doctor",
-    "ari doctor --json"
+    "ari next",
+    "ari next --json"
   ],
   "commands": []
 }
 
-["update","two words","--dry-run=a=b"] exit 2 error: Invalid value for --dry-run: "a=b"
-hint: Use --dry-run=true or --dry-run=false
+["propose","two words","--onto=a=b"] exit 0 {"args":{"contract":false,"onto":"a=b","withdraw":false},"operands":["two words"]}
 
-["memory","--reason","-h","0b2","--no-sleep"] exit 0 ari memory
-Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+["review","--agent","-h","0b2","--no-agent"] exit 0 ari review
+Have a review agent judge a task's change in a temporary copy; any doubt fails the review
 
 Usage:
-  ari memory [operands...] [options]
-
-Arguments:
-  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
+  ari review [options]
 
 Options:
-      --all                    With the list or --search: include archived entries
-      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
-      --archive                Archive the knowledge entry <id>
-      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
-      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
-      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
-      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
-      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
-      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
-      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
-      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
-      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
-      --reason <value>         With --snapshot: why the snapshot is taken
-      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
-      --search                 Rank the knowledge entries against the words with BM25
-      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
-      --snapshot               Save the plan and context pack of a task
-      --snapshots              List saved snapshots and restores, or show snapshot <id>
-      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
-      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
-      --tier <value>           With the list or --search: only committed or only local entries
-      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
-      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
-  -j, --json                   Write one JSON document to stdout
+      --agent <value>   Review agent from config.agents (default: routing.review, then review.agent)
+      --argus           Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus
+      --argus-verdicts  Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts
+      --model <value>   Model for the review agent
+      --task <value>    Task id (default: the active task)
+  -j, --json            Write one JSON document to stdout
 
 Examples:
-  ari memory
-  ari memory --browse
-  ari memory --kind constraint,decision --path src/profile.ts
-  ari memory --search profile resolution
-  ari memory --notes
-  ari memory --notes add-profile-inheritance
-  ari memory build-uses-bun
-  ari memory --snapshot --reason "Before the design review"
-  ari memory --snapshots
-  ari memory --snapshots 20261202T101530123Z --json
-  ari memory --sleep --dry-run
-  ari memory --sleep --undo
-  ari memory --import
-  ari memory --import --apply /tmp/import-proposal.json
+  ari review
+  ari review --agent codex --model gpt-5.5 --json
+  ari review --argus
+  ari review --argus-verdicts
 
 Exit codes:
   0  success
   1  failure
   2  usage error
 
-["run","--watch=false","-=x"] exit 2 error: Unknown option: -=
-hint: Run "ari run --help" for usage.
+["scope","--staged=false","-=x"] exit 2 error: Unknown option: -=
+hint: Run "ari scope --help" for usage.
 
-["note","1.5"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["1.5"]}
+["scope","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari scope --help" for usage.
 
-["context","-h"] exit 0 ari context
-Print the context pack of a task within a token budget
+["scope","-h"] exit 0 ari scope
+Check that changed files lie inside the active task's scope
 
 Usage:
-  ari context [id] [options]
-
-Arguments:
-  id  Task id (default: the active task of this worktree) (optional)
+  ari scope [options]
 
 Options:
-      --budget <number>  Token budget (default: context.budget from .ari/config.json)
-  -j, --json             Write one JSON document to stdout
+      --staged  Check only staged files (the pre-commit hook)
+  -j, --json    Write one JSON document to stdout
 
 Examples:
-  ari context
-  ari context add-profile-inheritance --budget 2000
-  ari context --json
+  ari scope
+  ari scope --staged
 
 Exit codes:
   0  success
   1  failure
   2  usage error
 
-["-v","doctor"] exit 2 error: --version cannot be combined with a command
+["-v","install"] exit 2 error: --version cannot be combined with a command
 hint: Run "ari --version" on its own.
 
-["propose","-j"] exit 0 {
+["memory","-j"] exit 0 {
   "args": {
-    "contract": false,
-    "withdraw": false
+    "all": false,
+    "archive": false,
+    "browse": false,
+    "dryRun": false,
+    "force": false,
+    "ifDue": false,
+    "import": false,
+    "notes": false,
+    "restore": false,
+    "search": false,
+    "sleep": false,
+    "snapshot": false,
+    "snapshots": false,
+    "unarchive": false,
+    "undo": false
   },
   "operands": []
 }
@@ -3160,21 +3181,43 @@ hint: Run "ari --version" on its own.
 ["approve","--revoke","--accept=1e3","--answer"] exit 2 error: --answer needs a value
 hint: Use --answer=<value>
 
-["check","1e999"," 7 ","1"] exit 2 error: Unexpected argument: 1e999
-hint: Run "ari check --help" for usage.
+["scope","--no-staged","---x","-h"] exit 0 ari scope
+Check that changed files lie inside the active task's scope
 
-["task","--no-priority"] exit 2 error: --priority needs a value
-hint: Use --priority=<value>
+Usage:
+  ari scope [options]
 
-["doctor","true"] exit 2 error: Unexpected argument: true
-hint: Run "ari doctor --help" for usage.
+Options:
+      --staged  Check only staged files (the pre-commit hook)
+  -j, --json    Write one JSON document to stdout
 
-["task","--ready=1.5"] exit 2 error: Invalid value for --ready: "1.5"
-hint: Use --ready=true or --ready=false
+Examples:
+  ari scope
+  ari scope --staged
 
-["doctor"] exit 0 {"args":{},"operands":[]}
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
 
-["context","-jh","--json=maybe","--budget"] exit 2 {
+["update","--=x"] exit 2 error: Unknown option: --=x
+hint: Run "ari update --help" for usage.
+
+["context","-jx","--no-"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari context --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari context --help" for usage.
+
+["run","--no-help"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
+
+["task","-jh","--json=maybe","--ready"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "--json can only be provided once",
@@ -3184,151 +3227,255 @@ hint: Use --ready=true or --ready=false
 }
 error: --json can only be provided once
 
-["hook"] exit 2 error: Missing required argument: <agent>
-hint: Run "ari hook --help" for usage.
+["install"] exit 0 {"args":{},"operands":[]}
 
 ["doctor"] exit 0 {"args":{},"operands":[]}
 
-["approve","--config=false","--JSON","é","--accept"] exit 2 error: --accept needs a value
-hint: Use --accept=<value>
+["review","--argus=false","--JSON","é","--task"] exit 2 error: --task needs a value
+hint: Use --task=<value>
 
-["scope","--staged"," 7 "] exit 2 error: Unexpected argument:  7 
-hint: Run "ari scope --help" for usage.
+["uninstall","--agent"," 7 "] exit 0 {"args":{"agent":" 7 "},"operands":[]}
 
 ["install","-é","--task-model=a=b","1e999"] exit 2 error: Unknown option: -é
 hint: Run "ari install --help" for usage.
 
-["--json","context","--budget","false"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid number for --budget: \"false\"",
-    "hint": "Use --budget=<number> with a finite numeric value",
-    "exitCode": 2,
-    "causes": []
-  }
+["--json","note","--local","false"] exit 0 {
+  "args": {
+    "force": false,
+    "global": false,
+    "local": true,
+    "stdin": false
+  },
+  "operands": [
+    "false"
+  ]
 }
-error: Invalid number for --budget: "false"
-hint: Use --budget=<number> with a finite numeric value
 
-["verify","--since=0x10","-fj","é"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -f",
-    "hint": "Run \"ari verify --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -f
-hint: Run "ari verify --help" for usage.
-
-["done","0x10","0b2"] exit 2 error: Unexpected argument: 0x10
-hint: Run "ari done --help" for usage.
-
-["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
-
-["install","-_","","--review-agent=é"] exit 2 error: Unknown option: -_
-hint: Run "ari install --help" for usage.
-
-["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
-
-["context","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["--","context","1e3"] exit 0 {"args":{},"operands":["1e3"]}
-
-["note","1.5","0x10","-é","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -é",
-    "hint": "Run \"ari note --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -é
-hint: Run "ari note --help" for usage.
-
-["approve","1e999"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":["1e999"]}
-
-["update","--no-notify","--dry-run"] exit 2 error: --notify needs a value
-hint: Use --notify=<value>
-
-["context","x"] exit 0 {"args":{},"operands":["x"]}
-
-["--help=false","next","--jsn"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Run "ari next --help" for usage.
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["verify","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -f",
-    "hint": "Run \"ari verify --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -f
-hint: Run "ari verify --help" for usage.
-
-["hook","1.5","-"] exit 0 {"args":{},"operands":["1.5","-"]}
-
-["-v","context"] exit 2 error: --version cannot be combined with a command
-hint: Run "ari --version" on its own.
-
-["update","--é=ü","--no-help","-a_b"] exit 2 error: Unknown option: --é
-hint: Run "ari update --help" for usage.
-
-["update","-d","-jdd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--dry-run can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --dry-run can only be provided once
-
-["--","verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["doctor","1"] exit 2 error: Unexpected argument: 1
-hint: Run "ari doctor --help" for usage.
-
-["memory","1.5","-5","--if-due=1e999"] exit 2 error: Invalid value for --if-due: "1e999"
-hint: Use --if-due=true or --if-due=false
-
-["propose","--onto","--onto"] exit 2 error: --onto can only be provided once
-
-["install","0x10","--presence=0x10","--no-help"] exit 2 error: Invalid value for --presence: "0x10"
-hint: Use --presence=true or --presence=false
-
-["propose","--no-"] exit 2 error: Unknown option: --no-
-hint: Run "ari propose --help" for usage.
-
-["hook"] exit 2 error: Missing required argument: <agent>
+["hook","1e999","--no-","-5"] exit 2 error: Unknown option: -5
 hint: Run "ari hook --help" for usage.
+
+["verify","0","--since","0b2"] exit 2 error: Unexpected argument: 0
+hint: Run "ari verify --help" for usage.
+
+["run"] exit 0 {"args":{"all":false,"report":false,"watch":false},"operands":[]}
+
+["approve","-_","","--accept=é"] exit 2 error: Unknown option: -_
+hint: Run "ari approve --help" for usage.
+
+["install"] exit 0 {"args":{},"operands":[]}
+
+["check","é"] exit 2 error: Unexpected argument: é
+hint: Run "ari check --help" for usage.
+
+["hook"," 7 ","1.5","false"] exit 2 error: Unexpected argument: false
+hint: Run "ari hook --help" for usage.
+
+["--no-json","approve","1.5","0x10","-é","-fj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["uninstall","1e999"] exit 2 error: Unexpected argument: 1e999
+hint: Run "ari uninstall --help" for usage.
+
+["review","--no-argus","--agent"] exit 2 error: --agent needs a value
+hint: Use --agent=<value>
+
+["uninstall","x"] exit 2 error: Unexpected argument: x
+hint: Run "ari uninstall --help" for usage.
+
+["--help=false","task","--jsn"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Run "ari task --help" for usage.
 
 ["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["check",""," 7 "," 7 ","1e999"] exit 2 error: Unexpected argument: 
-hint: Run "ari check --help" for usage.
-
-["next","--no-nothing","0x10","-",""] exit 2 error: Unknown option: --no-nothing
-hint: Run "ari next --help" for usage.
-
-["check","-jx","two words"] exit 2 {
+["review","-fj"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari check --help\" for usage.",
+    "message": "Unknown option: -f",
+    "hint": "Run \"ari review --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unknown option: -x
+error: Unknown option: -f
+hint: Run "ari review --help" for usage.
+
+["update","1.5","--apply=a=b"] exit 2 error: Invalid value for --apply: "a=b"
+hint: Use --apply=true or --apply=false
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["doctor","--é=ü","--no-help","-a_b"] exit 2 error: Unknown option: --é
+hint: Run "ari doctor --help" for usage.
+
+["done","-"," 7 "] exit 2 error: Unexpected argument: -
+hint: Run "ari done --help" for usage.
+
+["verify","","-fj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -f",
+    "hint": "Run \"ari verify --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -f
+hint: Run "ari verify --help" for usage.
+
+["done","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari done --help" for usage.
+
+["verify","-5","--replay=1e999"] exit 2 error: Invalid value for --replay: "1e999"
+hint: Use --replay=true or --replay=false
+
+["done","0b2","--bas"] exit 2 error: Unknown option: --bas
+hint: Run "ari done --help" for usage.
+
+["doctor","0","0x10"] exit 2 error: Unexpected argument: 0
+hint: Run "ari doctor --help" for usage.
+
+["next"] exit 0 {"args":{},"operands":[]}
+
+["approve","a=b","--no-","--no-reason","-jh"] exit 0 {
+  "name": "approve",
+  "path": "ari approve",
+  "description": "Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "id",
+      "required": false,
+      "variadic": false,
+      "description": "Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal"
+    }
+  ],
+  "options": [
+    {
+      "name": "accept",
+      "flag": "--accept",
+      "type": "string",
+      "description": "Record the listed decisions with these codes, comma-separated, after one confirmation"
+    },
+    {
+      "name": "answer",
+      "flag": "--answer",
+      "type": "string",
+      "description": "Answer a blocked task's question, record it as a decision and resume it"
+    },
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "boolean",
+      "default": false,
+      "description": "Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke"
+    },
+    {
+      "name": "contract",
+      "flag": "--contract",
+      "type": "boolean",
+      "default": false,
+      "description": "Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)"
+    },
+    {
+      "name": "onto",
+      "flag": "--onto",
+      "type": "string",
+      "description": "With --contract: move the base to the merge base of HEAD and this ref"
+    },
+    {
+      "name": "reason",
+      "flag": "--reason",
+      "type": "string",
+      "description": "With --contract: why the contract or locked files changed"
+    },
+    {
+      "name": "revoke",
+      "flag": "--revoke",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: forget the trust record of this repository"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: trust the commands without asking"
+    }
+  ],
+  "examples": [
+    "ari approve",
+    "ari approve --accept 7K2M9QXA",
+    "ari approve --accept 7K2M9QXA,3FW8R1TB",
+    "ari approve add-profile-inheritance",
+    "ari approve add-profile-inheritance --answer \"No; secrets stay per profile\"",
+    "ari approve add-profile-inheritance --contract --reason \"Widen scope to the loader\"",
+    "ari approve --config",
+    "ari approve --config --yes",
+    "ari approve --config --revoke --json"
+  ],
+  "commands": []
+}
+
+["--no-json","memory","","-jd","--force","--import= 7 "] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["install","--run-setup=0x10","a=b","--scop=x","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --scop",
+    "hint": "Did you mean \"--scope\"? Run \"ari install --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --scop
+hint: Did you mean "--scope"? Run "ari install --help" for usage.
+
+["check"," 7 ","1e999","x"] exit 2 error: Unexpected argument:  7 
 hint: Run "ari check --help" for usage.
+
+["note"," 7 ","--help=false","--file"] exit 2 error: --file needs a value
+hint: Use --file=<value>
+
+["context","--no-help","0x10","-fj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -f",
+    "hint": "Run \"ari context --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -f
+hint: Run "ari context --help" for usage.
+
+["run","--JSON","--workers"] exit 2 error: --workers needs a value
+hint: Use --workers=<number>
+
+["doctor","a=b","0x10",""] exit 2 error: Unexpected argument: a=b
+hint: Run "ari doctor --help" for usage.
+
+["install","--gitHooks","--scope","--review-agent"] exit 2 error: --scope needs a value
+hint: Use --scope=<value>
+
+["note","--no-json","--force"] exit 0 {"args":{"force":true,"global":false,"local":false,"stdin":false},"operands":[]}
 

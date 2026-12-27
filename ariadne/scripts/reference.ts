@@ -38,6 +38,7 @@ import { queueQueries } from "./reference-queue";
 import { recordQueries } from "./reference-records";
 import { refreshQueries } from "./reference-refresh";
 import { reviewQueries } from "./reference-review";
+import { reviewProgramQueries } from "./reference-review-runs";
 import { runQueries } from "./reference-run";
 import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
@@ -97,6 +98,7 @@ const queries: Record<string, Query> = {
   ...queueQueries,
   ...recordQueries,
   ...reviewQueries,
+  ...reviewProgramQueries,
   ...runQueries,
   ...searchQueries,
   ...settingsQueries,
