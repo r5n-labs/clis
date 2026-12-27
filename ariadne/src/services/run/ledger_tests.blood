@@ -17,6 +17,20 @@ priv const LEDGER_NAMES: [str; 10] = ["v", "type", "n", "role", "turn", "extra",
 /// What else may stand in a turns file, hexadecimal. The last is a line with bytes that are not UTF-8.
 priv const LEDGER_NOISE: [str; 7] = ["", "0d", "7b2276223a312c2262726f6b656e", "6e756c6c", "5b5d", "efbbbf7b7d", "7b2276223a312c2274797065223a22ff22"]
 
+/// A turns file in hexadecimal with most of `lines`, some of `changed` instead of them, and some noise.
+priv fn thrown_ledger(mut g: std.rand.Rng, lines: [str], changed: [str]) -> str {
+    let hex = ""
+    for line in lines {
+        if g.below(6) == 0 { continue }
+        if g.below(5) == 0 { hex.push("${LEDGER_NOISE[g.below(LEDGER_NOISE.len())]}0a") }
+        let own: str = if g.below(5) == 0 { changed[g.below(changed.len)].clone() } else { line.clone() }
+        hex.push(std.enc.hex_str(std.bytes.of_str(own)))
+        hex.push(if g.below(8) == 0 { "0d0a" } else { "0a" })
+    }
+    if g.below(3) == 0 { hex.push("7b2276223a31") }
+    hex
+}
+
 /// `count` turns files in hexadecimal, some with changed lines, and what Blood reads from each.
 priv fn ledger_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, Vec<str>) needs { std.sys.Fs } fails { clikit.Fault, std.json.Bad, std.sys.IoError } {
     let g = std.rand.seeded(seed)
@@ -25,15 +39,7 @@ priv fn ledger_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, 
     let asked: Vec<std.json.Value> = []
     let given: Vec<str> = []
     for _ in 0..count {
-        let hex = ""
-        for line in LEDGER_LINES {
-            if g.below(6) == 0 { continue }
-            if g.below(5) == 0 { hex.push("${LEDGER_NOISE[g.below(LEDGER_NOISE.len())]}0a") }
-            let own: str = if g.below(5) == 0 { changed[g.below(changed.len())].clone() } else { line.clone() }
-            hex.push(std.enc.hex_str(std.bytes.of_str(own)))
-            hex.push(if g.below(8) == 0 { "0d0a" } else { "0a" })
-        }
-        if g.below(3) == 0 { hex.push("7b2276223a31") }
+        let hex = thrown_ledger(mut g, LEDGER_LINES, changed)
         std.sys.Fs.make_dir_all(paths.turns)?
         std.sys.Fs.write(turns_file(paths, CASE_RUN), std.enc.hex_decode_vec(hex) ?? [])?
         let lines = read_turns(paths, CASE_RUN)?

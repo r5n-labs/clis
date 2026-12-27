@@ -246,6 +246,21 @@ export const runQueries: Record<string, Query> = {
       return stableLine([lines, openTaskTurn(lines, "a")?.n ?? null]).trimEnd();
     });
   },
+  "ledger-totals": async () => {
+    const { interruptedLog, taskTotals, totalsLines } = await loadSource("services/run-ledger/totals.ts");
+    const { pathsUnder } = await queuePaths();
+    const { turnsFile } = await turns();
+    const root = join(process.cwd(), "typescript");
+    const paths = pathsUnder(root, root);
+    mkdirSync(paths.turns, { recursive: true });
+    const lines = inputLines(([hex, unavailable]: [string, boolean]) => {
+      writeFileSync(turnsFile(paths, RUN), bytesOf(hex));
+      const interrupted = interruptedLog(paths, RUN, "a");
+      const totals = { ...taskTotals(paths, RUN, "a", unavailable), interruptedLog: interrupted };
+      return JSON.stringify([totals, totalsLines(totals)]);
+    });
+    return plain(lines);
+  },
   "ledger-writes": async () => {
     const { closeOpenReviews, recordSettled, reviewRecorder, runLedger, taskRecorder } = await ledgers();
     const { pathsUnder } = await queuePaths();
@@ -300,6 +315,10 @@ export const runQueries: Record<string, Query> = {
         return JSON.stringify([bytes.length, log.cut(), bytes.subarray(-SHOWN_TAIL).toString()]);
       })
       .join("\n");
+  },
+  "totals-lines": async () => {
+    const { totalsLines } = await loadSource("services/run-ledger/totals.ts");
+    return inputLines((totals: unknown) => JSON.stringify(totalsLines(totals)));
   },
   usages: async () => {
     const { usageParser } = await loadSource("services/run-ledger/usage.ts");
