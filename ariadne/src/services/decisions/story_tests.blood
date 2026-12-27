@@ -79,7 +79,7 @@ priv fn local_task(place: str, id: str) -> LocalDecisions needs { std.sys.Fs } f
 }
 
 /// The operations that change a task or ask about one; the others are in `decision_told`.
-priv fn decision_answer(s: DecisionStory, place: str, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError } {
+priv fn decision_answer(s: DecisionStory, place: str, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault } {
     match name {
         "answer" => decide_in(place, .Answer, words) { record => resolve_record(record, decision_text(s, words[4..]), words[2])? }?,
         "approve" => decide_in(place, .Stage, words) { record => approve_record(record, decision_reviewed(words[4]), words[2])? }?,
