@@ -1,0 +1,356 @@
+namespace ariadne
+
+/// The options of `ari memory`, as the command line gives them.
+@derive(std.Eq, std.Show)
+priv struct MemoryFlags {
+    all: bool = false
+    apply: Option<str> = .None
+    archive: bool = false
+    browse: bool = false
+    dry_run: bool = false
+    force: bool = false
+    from: Option<str> = .None
+    if_due: bool = false
+    import_: bool = false
+    kind: Option<str> = .None
+    notes: bool = false
+    path: Option<str> = .None
+    reason: Option<str> = .None
+    restore: bool = false
+    search: bool = false
+    sleep: bool = false
+    snapshot: bool = false
+    snapshots: bool = false
+    superseded_by: Option<str> = .None
+    task: Option<str> = .None
+    tier: Option<str> = .None
+    unarchive: bool = false
+    undo: bool = false
+}
+
+/// What a person asks of the sleep pass.
+@derive(std.Eq, std.Show)
+priv struct SleepRequest {
+    apply: Option<str> = .None
+    dry_run: bool = false
+    force: bool = false
+    if_due: bool = false
+    undo: bool = false
+    /// The entry of the sleep ledger to undo, the last one when there is none.
+    ledger: Option<str> = .None
+}
+
+/// What a person asks of the import of Claude Code's memory.
+@derive(std.Eq, std.Show)
+priv enum ImportRequest {
+    Candidates { from: Option<str> },
+    Apply { file: str, from: Option<str>, dry_run: bool },
+    Undo { ledger: Option<str>, dry_run: bool },
+}
+
+/// What `ari memory` is asked to do.
+@derive(std.Eq, std.Show)
+priv enum MemoryRequest {
+    List { all: bool, filter: EntryFilter },
+    Show { id: str },
+    Search { query: str, all: bool, filter: EntryFilter },
+    Notes { id: Option<str> },
+    Browse,
+    Archive { id: str, force: bool, superseded_by: Option<str> },
+    Unarchive { id: str },
+    Snapshot { reason: Option<str>, task: Option<str> },
+    Snapshots { task: Option<str> },
+    SnapshotView { id: str },
+    Restore { id: str, dry_run: bool },
+    Sleep(SleepRequest),
+    Import(ImportRequest),
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum MemoryMode {
+    Search,
+    Archive,
+    Unarchive,
+    Snapshot,
+    Snapshots,
+    Restore,
+    Sleep,
+    Import,
+    Notes,
+    Browse,
+}
+
+priv const MEMORY_MODES: [(str, MemoryMode); 10] = [
+    ("search", .Search), ("archive", .Archive), ("unarchive", .Unarchive), ("snapshot", .Snapshot), ("snapshots", .Snapshots), ("restore", .Restore), ("sleep", .Sleep), ("import", .Import), ("notes", .Notes),
+    ("browse", .Browse),
+]
+priv const LIST_FORM: str = "ari memory [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]"
+priv const SHOW_FORM: str = "ari memory <id>"
+priv const IMPORT_UNDO_ADVICE: str = "Run 'ari memory --import --undo [<ledger-id>]'"
+priv const BROWSE_TERMINAL_HINT: str = "Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'."
+
+/// `FORMS`: how `mode` is written.
+priv fn memory_form(mode: MemoryMode) -> str {
+    match mode {
+        .Archive => "ari memory <id> --archive [--force] [--superseded-by <id>]",
+        .Browse => "ari memory --browse",
+        .Import => "ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]",
+        .Notes => "ari memory --notes [<task>]",
+        .Restore => "ari memory --restore <snapshot-id> [--dry-run]",
+        .Search => "ari memory --search <words...> [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]",
+        .Sleep => "ari memory --sleep [--dry-run] [--if-due | --apply <file> [--force] | --undo [<ledger-id>]]",
+        .Snapshot => "ari memory --snapshot [--reason \"<why>\"] [--task <id>]",
+        .Snapshots => "ari memory --snapshots [--task <id>] or ari memory --snapshots <snapshot-id>",
+        .Unarchive => "ari memory <id> --unarchive",
+    }
+}
+
+priv fn mode_error(message: str, mode: MemoryMode) -> clikit.Fault {
+    clikit.usage_error(message, "Run '${memory_form(mode)}'")
+}
+
+/// `memoryRequest`: what `flags` and `operands` ask for. `json` says whether stdout is kept for a document.
+priv fn memory_request(flags: MemoryFlags, operands: [str], json: bool) -> MemoryRequest fails { clikit.Fault } {
+    let mode = single_mode(flags)?
+    if mode == .Some(.Browse) { return browse_request(flags, operands, json)? }
+    if mode == .Some(.Notes) && operands.len > 1 {
+        fail clikit.usage_error("ari memory --notes takes at most one task id", "Run 'ari memory --notes' to list the tasks or 'ari memory --notes <task>' for one task.")
+    }
+    let filter = filter_request(flags, mode, operands)?
+    if flags.from.is_some() && mode != .Some(.Import) { fail clikit.usage_error("--from applies only with --import", "Run 'ari memory --import --from <dir>'") }
+    if flags.superseded_by.is_some() && mode != .Some(.Archive) { fail mode_error("--superseded-by applies only with --archive", .Archive) }
+    if mode != .Some(.Import) { require_dependent_options(flags, mode, operands)? }
+    let .Some(chosen) = mode else { return entry_request(flags, operands, filter)? }
+    match chosen {
+        .Search => {
+            if operands.len == 0 { fail mode_error("--search needs at least one word", .Search) }
+            .Search { query: std.text.join(operands.to_vec(), " "), all: flags.all, filter }
+        },
+        .Archive => archive_request(flags, one_operand(operands, chosen, "entry id")?)?,
+        .Unarchive => .Unarchive { id: one_operand(operands, chosen, "entry id")? },
+        .Snapshot => snapshot_request(flags, operands)?,
+        .Snapshots => snapshots_request(flags, operands)?,
+        .Restore => .Restore { id: one_operand(operands, chosen, "snapshot id")?, dry_run: flags.dry_run },
+        .Sleep => .Sleep(sleep_request(flags, operands)?),
+        .Notes => .Notes { id: operand_at(operands, 0) },
+        .Import => .Import(import_request(flags, operands)?),
+        .Browse => .Browse,
+    }
+}
+
+priv fn operand_at(operands: [str], at: u64) -> Option<str> {
+    if at < operands.len { .Some(operands[at].clone()) } else { .None }
+}
+
+priv fn is_given(flags: MemoryFlags, mode: MemoryMode) -> bool {
+    match mode {
+        .Search => flags.search,
+        .Archive => flags.archive,
+        .Unarchive => flags.unarchive,
+        .Snapshot => flags.snapshot,
+        .Snapshots => flags.snapshots,
+        .Restore => flags.restore,
+        .Sleep => flags.sleep,
+        .Import => flags.import_,
+        .Notes => flags.notes,
+        .Browse => flags.browse,
+    }
+}
+
+priv fn single_mode(flags: MemoryFlags) -> Option<MemoryMode> fails { clikit.Fault } {
+    let given: Vec<(str, MemoryMode)> = []
+    for (name, mode) in MEMORY_MODES { if is_given(flags, mode) { given.push((name.clone(), mode)) } }
+    if given.is_empty() { return .None }
+    let (first, mode) = given[0]
+    if given.len() == 1 { return .Some(mode) }
+    let (second, other) = given[1]
+    fail clikit.usage_error("--$first and --$second exclude each other", "Pass at most one mode, as in '${memory_form(mode)}' or '${memory_form(other)}'")
+}
+
+/// `requireDependentOptions`: refuses an option that `mode` does not have.
+priv fn require_dependent_options(flags: MemoryFlags, mode: Option<MemoryMode>, operands: [str]) fails { clikit.Fault } {
+    if flags.all && !filters_entries(mode, operands) {
+        let message = "--all applies only to the list of entries and to --search"
+        fail if mode.is_none() { clikit.usage_error(message, "Run '$LIST_FORM'") } else { mode_error(message, .Search) }
+    }
+    if flags.force && !(mode == .Some(.Archive) || (mode == .Some(.Sleep) && flags.apply.is_some())) {
+        let forced = "'ari memory --sleep --apply <file> --force'"
+        fail clikit.usage_error("--force applies only with --archive or --sleep --apply", if mode == .Some(.Sleep) { "Run $forced" } else { "Run '${memory_form(.Archive)}', or $forced" })
+    }
+    if flags.reason.is_some() && mode != .Some(.Snapshot) {
+        let near = if mode == .Some(.Snapshots) { "; --snapshots lists or shows snapshots, --snapshot saves one" } else { "" }
+        fail mode_error("--reason applies only with --snapshot$near", .Snapshot)
+    }
+    if flags.task.is_some() && !(filters_entries(mode, operands) || takes_snapshot_task(mode, operands)) { fail task_usage() }
+    if flags.dry_run && !(mode == .Some(.Restore) || mode == .Some(.Sleep)) {
+        fail clikit.usage_error("--dry-run applies only with --restore, --sleep, --import --apply or --import --undo", "Run '${memory_form(.Restore)}', 'ari memory --sleep --dry-run' or 'ari memory --import --apply <file> --dry-run'")
+    }
+    if mode == .Some(.Sleep) { return }
+    if flags.if_due { fail mode_error("--if-due applies only with --sleep", .Sleep) }
+    let stray = if flags.apply.is_some() { "--apply" } else if flags.undo { "--undo" } else { return }
+    fail clikit.usage_error("$stray applies only with --sleep or --import", "Run '${memory_form(.Sleep)}' or '${memory_form(.Import)}'")
+}
+
+priv fn browse_request(flags: MemoryFlags, operands: [str], json: bool) -> MemoryRequest fails { clikit.Fault } {
+    if json { fail clikit.usage_error("ari memory --browse cannot be combined with --json", BROWSE_TERMINAL_HINT) }
+    let switches = flags.all || flags.dry_run || flags.force || flags.if_due || flags.undo
+    let values = flags.apply.is_some() || flags.from.is_some() || flags.kind.is_some() || flags.path.is_some() || flags.reason.is_some() || flags.superseded_by.is_some() || flags.task.is_some() || flags.tier.is_some()
+    if operands.len > 0 || switches || values {
+        fail clikit.usage_error("ari memory --browse takes no operand or other option", "Open it with 'ari memory --browse' and filter inside it, or pass the filters to 'ari memory' without --browse.")
+    }
+    .Browse
+}
+
+/// `filterRequest`: which entries the list or a search shows.
+priv fn filter_request(flags: MemoryFlags, mode: Option<MemoryMode>, operands: [str]) -> EntryFilter fails { clikit.Fault } {
+    if !filters_entries(mode, operands) {
+        if flags.kind.is_none() && flags.path.is_none() && flags.tier.is_none() { return EntryFilter {} }
+        fail clikit.usage_error("--kind, --path and --tier filter only the list and --search", "Run 'ari memory --kind <kinds> --task <id> --path <globs>' or add them to 'ari memory --search <words>'.")
+    }
+    EntryFilter {
+        kinds: if flags.kind is .Some(value) { asked_kinds(value)? } else { [] },
+        paths: if flags.path is .Some(value) { asked_paths(value)? } else { [] },
+        task: if flags.task is .Some(value) { .Some(asked_task(value)?) } else { .None },
+        tier: if flags.tier is .Some(value) { .Some(asked_tier(value)?) } else { .None },
+    }
+}
+
+/// `takesTaskFilter`: whether a list of entries comes out, which a filter can make shorter.
+priv fn filters_entries(mode: Option<MemoryMode>, operands: [str]) -> bool {
+    mode == .Some(.Search) || (mode.is_none() && operands.len == 0)
+}
+
+priv fn takes_snapshot_task(mode: Option<MemoryMode>, operands: [str]) -> bool {
+    mode == .Some(.Snapshot) || (mode == .Some(.Snapshots) && operands.len == 0)
+}
+
+priv fn asked_kinds(value: str) -> Vec<KnowledgeKind> fails { clikit.Fault } {
+    let out: Vec<KnowledgeKind> = []
+    for part in value.split(",") {
+        let name = js_trimmed(part)
+        let known = value_named(KNOWLEDGE_KINDS, name)
+        let .Some(kind) = known else {
+            let names: Vec<str> = []
+            for (kind_name, _) in KNOWLEDGE_KINDS { names.push(kind_name.clone()) }
+            let last = names.pop() ?? ""
+            fail clikit.usage_error("Unknown kind \"$name\" in --kind", "Use one or more of ${std.text.join(names, ", ")} and $last, separated by commas.")
+        }
+        out.push(kind)
+    }
+    out
+}
+
+/// `parsePaths`: the paths and globs of a filter.
+priv fn asked_paths(value: str) -> Vec<str> fails { clikit.Fault } {
+    let globs = split_glob_list(value)
+    let problem: Option<str> = if globs.is_empty() { .Some("it names no path") } else { .None }
+    for glob in globs {
+        if problem.is_none() && glob_problem(glob) is .Some(wrong) { problem = .Some("\"$glob\" $wrong") }
+    }
+    let .Some(wrong) = problem else { return globs }
+    fail clikit.usage_error("--path holds an invalid glob: $wrong", "Pass paths or globs separated by commas, for example 'src/**,docs/*.md'.")
+}
+
+priv fn asked_task(value: str) -> str fails { clikit.Fault } {
+    if is_task_id(value) { return value.clone() }
+    fail clikit.usage_error("--task needs a task id, not \"$value\"", "Task ids are lower-case words joined by hyphens; run 'ari task'.")
+}
+
+priv fn asked_tier(value: str) -> Tier fails { clikit.Fault } {
+    if value_named(TIERS, value) is .Some(tier) { return tier }
+    fail clikit.usage_error("Unknown tier \"$value\" in --tier", "Use committed or local; leave --tier out for both.")
+}
+
+/// The value that `table` calls `name`.
+priv fn value_named<T: Copy>(table: [(str, T)], name: str) -> Option<T> {
+    for (known, value) in table { if known == name { return .Some(value) } }
+    .None
+}
+
+priv fn task_usage() -> clikit.Fault {
+    clikit.usage_error("--task applies only to the list, --search, --snapshot and a bare --snapshots", "Run 'ari memory --task <id>', 'ari memory --search <words> --task <id>' or 'ari memory --snapshots --task <id>'")
+}
+
+priv fn entry_request(flags: MemoryFlags, operands: [str], filter: EntryFilter) -> MemoryRequest fails { clikit.Fault } {
+    if operands.len == 0 { return .List { all: flags.all, filter: filter.clone() } }
+    if operands.len == 1 { return .Show { id: operands[0].clone() } }
+    fail clikit.usage_error("ari memory shows one entry, but got ${operands.len} words", "Run '${memory_form(.Search)}' to search, or '$SHOW_FORM' to show one entry")
+}
+
+priv fn archive_request(flags: MemoryFlags, id: str) -> MemoryRequest fails { clikit.Fault } {
+    let superseded_by = optional_text(flags.superseded_by, "--superseded-by")?
+    if superseded_by is .Some(successor) {
+        if successor == id { fail mode_error("--superseded-by names the entry that it archives", .Archive) }
+        if is_local_id(id) || is_local_id(successor) {
+            fail mode_error("--superseded-by links committed entries only, but \"${if is_local_id(id) { id } else { successor }}\" is a local entry", .Archive)
+        }
+    }
+    .Archive { id: id.clone(), force: flags.force, superseded_by }
+}
+
+priv fn snapshot_request(flags: MemoryFlags, operands: [str]) -> MemoryRequest fails { clikit.Fault } {
+    if operand_at(operands, 0) is .Some(id) {
+        fail clikit.usage_error("--snapshot saves a new snapshot and takes no id", "Run 'ari memory --snapshots $id' to show snapshot $id")
+    }
+    if flags.reason is .Some(reason) && is_js_blank(reason) { fail mode_error("--reason must not be empty", .Snapshot) }
+    .Snapshot { reason: flags.reason.clone(), task: flags.task.clone() }
+}
+
+priv fn snapshots_request(flags: MemoryFlags, operands: [str]) -> MemoryRequest fails { clikit.Fault } {
+    if operands.len > 1 { fail mode_error("--snapshots shows at most one snapshot", .Snapshots) }
+    if operand_at(operands, 0) is .Some(id) { .SnapshotView { id: id.clone() } } else { .Snapshots { task: flags.task.clone() } }
+}
+
+priv fn sleep_request(flags: MemoryFlags, operands: [str]) -> SleepRequest fails { clikit.Fault } {
+    if operands.len > 1 { fail mode_error("--sleep takes at most one ledger id, with --undo", .Sleep) }
+    let ledger = operand_at(operands, 0)
+    if ledger is .Some(id) && !flags.undo { fail clikit.usage_error("A ledger id needs --undo", "Run 'ari memory --sleep --undo $id'") }
+    if flags.undo {
+        let clashing = given_flags([("--apply", flags.apply.is_some()), ("--force", flags.force), ("--if-due", flags.if_due)])
+        if !clashing.is_empty() { fail clikit.usage_error("--undo cannot be combined with ${std.text.join(clashing, " or ")}", "Run 'ari memory --sleep --undo [<ledger-id>]'") }
+    }
+    if flags.apply is .Some(file) {
+        if flags.if_due { fail clikit.usage_error("--if-due cannot be combined with --apply", "Run 'ari memory --sleep --if-due' or --apply alone") }
+        if is_js_blank(file) { fail mode_error("--apply needs a proposal file", .Sleep) }
+    }
+    SleepRequest { apply: flags.apply.clone(), dry_run: flags.dry_run, force: flags.force, if_due: flags.if_due, undo: flags.undo, ledger }
+}
+
+/// The names of the options that are there.
+priv fn given_flags(flags: [(str, bool)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for (name, given) in flags { if given { out.push(name.clone()) } }
+    out
+}
+
+priv fn import_request(flags: MemoryFlags, operands: [str]) -> ImportRequest fails { clikit.Fault } {
+    if flags.reason.is_some() { fail mode_error("--reason applies only with --snapshot", .Snapshot) }
+    if flags.task.is_some() { fail task_usage() }
+    let clashing = given_flags([("--force", flags.force), ("--all", flags.all), ("--if-due", flags.if_due)])
+    if !clashing.is_empty() { fail mode_error("${std.text.join(clashing, " and ")} never apply with --import", .Import) }
+    if flags.apply.is_some() && flags.undo {
+        fail clikit.usage_error("--apply and --undo exclude each other", "Run 'ari memory --import --apply <file>' or 'ari memory --import --undo [<ledger-id>]'")
+    }
+    let ledger = operand_at(operands, 0)
+    if flags.undo {
+        if flags.from.is_some() { fail clikit.usage_error("--from names where Claude Code's memory is; an undo reads only ari's ledger", IMPORT_UNDO_ADVICE) }
+        if operands.len > 1 { fail clikit.usage_error("--import --undo takes at most one ledger id", IMPORT_UNDO_ADVICE) }
+        return .Undo { ledger, dry_run: flags.dry_run }
+    }
+    if ledger is .Some(id) {
+        fail clikit.usage_error("--import takes a ledger id only with --undo", "Run 'ari memory --import --undo $id', or 'ari memory --import' without operands")
+    }
+    if flags.apply is .Some(file) {
+        if is_js_blank(file) { fail mode_error("--apply needs a proposal file", .Import) }
+        return .Apply { file: file.clone(), from: flags.from.clone(), dry_run: flags.dry_run }
+    }
+    if flags.dry_run {
+        fail clikit.usage_error("--dry-run applies to --import only with --apply or --undo; a bare --import writes nothing", "Run 'ari memory --import --apply <file> --dry-run' or 'ari memory --import --undo --dry-run'")
+    }
+    .Candidates { from: flags.from.clone() }
+}
+
+priv fn one_operand(operands: [str], mode: MemoryMode, what: str) -> str fails { clikit.Fault } {
+    if operands.len == 1 { return operands[0].clone() }
+    fail mode_error("--${name_of(MEMORY_MODES, mode)} needs exactly one $what", mode)
+}

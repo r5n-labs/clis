@@ -13,6 +13,11 @@ export const INITIAL = "<initial>";
 
 const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
 const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
+export const FRAMED_PROMPTS_PATH = resolve(PACKAGE_ROOT, "../core/src/framed-prompts.ts");
+const MOCK_FRAMED_PROMPTS = `mock.module(${JSON.stringify(FRAMED_PROMPTS_PATH)}, () => ({
+      confirm: answer("confirm"),
+      text: answer("text"),
+    }));`;
 const IN_TERMINAL = `await import(${JSON.stringify(TERMINAL_ENTRY)});`;
 
 export function spawnInTerminal(
@@ -68,11 +73,10 @@ export async function inTerminal(
     };
     mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({
       ...original,
-      confirm: answer("confirm"),
       multiselect: answer("multiselect"),
       select: answer("select"),
-      text: answer("text"),
     }));
+    ${MOCK_FRAMED_PROMPTS}
     process.on("exit", () => writeFileSync(${JSON.stringify(shownFile)}, JSON.stringify(shown)));
     process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
     ${IN_TERMINAL}
@@ -138,13 +142,12 @@ export async function inTerminalSteps(
     const logged = (level) => (text) => events.push({ level, text, type: "log" });
     mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({
       ...original,
-      confirm: answer("confirm"),
       log: { ...original.log, error: logged("error"), info: logged("info"), success: logged("success"), warn: logged("warn"), warning: logged("warn") },
       multiselect: answer("multiselect"),
       note: (text, title) => events.push({ text: text ?? "", title: title ?? "", type: "note" }),
       select: answer("select"),
-      text: answer("text"),
     }));
+    ${MOCK_FRAMED_PROMPTS}
     process.on("exit", save);
     process.argv = [process.execPath, "ari", ...${JSON.stringify(argv)}];
     ${IN_TERMINAL}

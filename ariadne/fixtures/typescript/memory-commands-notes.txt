@@ -1,0 +1,370 @@
+=== lines
+["put","../notes/finding.md","Read\nfrom the file.\n"]
+ok nothing
+["put","../notes/deep/x.md","From below."]
+ok nothing
+["ari",{},"note"]
+ok {"code":2,"out":""}
+["ari",{},"note","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass the text as arguments, with --file <path> or with --stdin","message":"ari note needs text"}}
+["ari",{},"note","--global"]
+ok {"code":2,"out":""}
+["ari",{},"note","--global","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass the text as arguments, with --file <path> or with --stdin","message":"ari note needs text"}}
+["ari",{},"note","--local"]
+ok {"code":2,"out":""}
+["ari",{},"note","--local","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass the text as arguments, with --file <path> or with --stdin","message":"ari note needs text"}}
+["ari",{},"note","--global","--kind","gotcha"]
+ok {"code":2,"out":""}
+["ari",{},"note","--global","--kind","gotcha","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass the text as arguments, with --file <path> or with --stdin","message":"ari note needs text"}}
+["ari",{},"note","--global","--local","--file","<home>/notes/missing.md"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--local","--file","<home>/notes/missing.md","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass --global for a committed entry or --local for one that stays in this clone","message":"--global and --local exclude each other"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--file","<home>/notes/finding.md","--stdin"]
+ok {"code":2,"out":""}
+["ari",{},"note","--file","<home>/notes/finding.md","--stdin","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass one of them","message":"--file and --stdin exclude each other"}}
+["ari",{},"note","--file","<home>/notes/missing.md","Positional","words"]
+ok {"code":2,"out":""}
+["ari",{},"note","--file","<home>/notes/missing.md","Positional","words","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass the text as arguments, with --file <path> or with --stdin, only one of them","message":"--file and --stdin take the place of the note text"}}
+["ari",{},"note","--stdin","Positional","words"]
+ok {"code":2,"out":""}
+["ari",{},"note","--stdin","Positional","words","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass the text as arguments, with --file <path> or with --stdin, only one of them","message":"--file and --stdin take the place of the note text"}}
+["ari",{},"note","--local","--global","Text"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--local","--global","Text","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass --global for a committed entry or --local for one that stays in this clone","message":"--global and --local exclude each other"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--kind","fact","Text"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--kind","fact","Text","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Add --global or --local, or drop them","message":"--kind and --scope apply only to knowledge entries"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--scope","src/**","Text"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--scope","src/**","Text","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Add --global or --local, or drop them","message":"--kind and --scope apply only to knowledge entries"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","Without","a","task"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","Without","a","task","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari next' to see what to do","message":"No task is active in this worktree"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/finding.md"]
+ok {"code":0,"err":"","out":"Added fact read-from-the-file to .ari/knowledge\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/read-from-the-file.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nRead\nfrom the file.\n"
+.git/ari/local/locks private directory
+["ari",{},"note","--global","--file","<home>/notes/finding.md","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"read-from-the-file-2\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Read\\nfrom the file.\"\n  },\n  \"target\": \"knowledge\"\n}\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/read-from-the-file-2.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nRead\nfrom the file.\n"
+["ari",{},"note","--local","--file","<home>/notes/finding.md"]
+ok {"code":0,"err":"","out":"Added fact local:4b33bdd1b70d to local knowledge (this clone only, never committed)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge private directory
+.git/ari/local/knowledge/4b33bdd1b70d.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nRead\nfrom the file.\n"
+["ari",{},"note","--local","--file","<home>/notes/finding.md","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"local:4b33bdd1b70d-2\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Read\\nfrom the file.\"\n  },\n  \"target\": \"local\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/4b33bdd1b70d-2.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nRead\nfrom the file.\n"
+["ari",{},"note","--global","--file","<home>/notes/missing.md"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/missing.md","--json"]
+ok {"code":1,"failure":{"_tag":"NoteFileUnreadable","causes":["ENOENT: no such file or directory, open '<home>/notes/missing.md'"],"exitCode":1,"hint":"Check the path: --file reads a regular text file","message":"ari note cannot read <home>/notes/missing.md: ENOENT: no such file or directory, open '<home>/notes/missing.md'"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes","--json"]
+ok {"code":1,"failure":{"_tag":"NoteFileUnreadable","causes":[],"exitCode":1,"hint":"Check the path: --file reads a regular text file","message":"ari note cannot read <home>/notes: it is not a regular file"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/none/x.md"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/none/x.md","--json"]
+ok {"code":1,"failure":{"_tag":"NoteFileUnreadable","causes":["ENOENT: no such file or directory, open '<home>/notes/none/x.md'"],"exitCode":1,"hint":"Check the path: --file reads a regular text file","message":"ari note cannot read <home>/notes/none/x.md: ENOENT: no such file or directory, open '<home>/notes/none/x.md'"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--kind","nope","Text"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--kind","nope","Text","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass --kind fact","message":"--kind must be one of fact, decision, constraint, pattern, gotcha, got \"nope\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--kind","constraint","--scope","src/**,docs/{a,b}.md","Profiles","resolve","synchronously."]
+ok {"code":0,"err":"","out":"Added constraint profiles-resolve-synchronously to .ari/knowledge\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/profiles-resolve-synchronously.md open "---\nkind: \"constraint\"\nscope: [\"src/**\", \"docs/{a,b}.md\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nProfiles resolve synchronously.\n"
+["ari",{},"note","--global","--kind","constraint","--scope","src/**,docs/{a,b}.md","Profiles","resolve","synchronously.","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"profiles-resolve-synchronously-2\",\n    \"kind\": \"constraint\",\n    \"scope\": [\n      \"src/**\",\n      \"docs/{a,b}.md\"\n    ],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Profiles resolve synchronously.\"\n  },\n  \"target\": \"knowledge\"\n}\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/profiles-resolve-synchronously-2.md open "---\nkind: \"constraint\"\nscope: [\"src/**\", \"docs/{a,b}.md\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nProfiles resolve synchronously.\n"
+["ari",{},"note","--global","Builds use","npm,","","not make."]
+ok {"code":0,"err":"","out":"Added fact builds-use-npm-not-make to .ari/knowledge\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/builds-use-npm-not-make.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use npm,  not make.\n"
+["ari",{},"note","--global","Builds use","npm,","","not make.","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"builds-use-npm-not-make-2\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Builds use npm,  not make.\"\n  },\n  \"target\": \"knowledge\"\n}\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/builds-use-npm-not-make-2.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use npm,  not make.\n"
+["ari",{},"note","--global","--supersedes","builds-use-npm-not-make","Builds","use","Bun."]
+ok {"code":0,"err":"","out":"Added fact builds-use-bun to .ari/knowledge; it supersedes builds-use-npm-not-make, now archived. Undo both with 'ari memory --sleep --undo 20260105T100000000Z'\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"builds-use-npm-not-make\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use Bun.\n"
+.ari/knowledge/builds-use-npm-not-make.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-05\"\n---\nBuilds use npm,  not make.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-npm-not-make\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nBuilds use npm,  not make.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"c20f9e2d68cfdf14c880e4ca9b1ab670d6d785f8c92a663d3d402ccf98126c26\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"892eac54713473875bf62b582147fef5eec85768b7ab02b2caa70d6e4e5e1186\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"builds-use-npm-not-make\"\n      ],\n      \"sha256\": \"f306cdcf7990d08f50a4a46a74d4769d4b4e34ddeae3cf0ff5a0430de32e4a62\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes builds-use-npm-not-make\",\n  \"version\": 1\n}\n"
+["ari",{},"note","--global","--supersedes","builds-use-npm-not-make","Builds","use","Bun.","--json"]
+ok {"code":1,"failure":{"_tag":"KnowledgeArchived","causes":[],"exitCode":1,"hint":"It is superseded by \"builds-use-bun\"; pass --supersedes builds-use-bun to correct the entry that holds now","message":"Knowledge entry \"builds-use-npm-not-make\" is already archived"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--supersedes","profiles-resolve-synchronously","Profiles","resolve","late."]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--supersedes","profiles-resolve-synchronously","Profiles","resolve","late.","--json"]
+ok {"code":1,"failure":{"_tag":"KnowledgeProtected","causes":[],"exitCode":1,"hint":"Add --force to the same 'ari note --global --supersedes profiles-resolve-synchronously' command if the new entry replaces it on purpose","message":"Knowledge entry \"profiles-resolve-synchronously\" is a constraint; constraint entries are superseded only on purpose"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--supersedes","profiles-resolve-synchronously","--force","Profiles","resolve","late."]
+ok {"code":0,"err":"","out":"Added constraint profiles-resolve-late to .ari/knowledge; it supersedes profiles-resolve-synchronously, now archived. Undo both with 'ari memory --sleep --undo 20260105T100000000Z-2'\n"}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/profiles-resolve-late.md open "---\nkind: \"constraint\"\nscope: [\"src/**\", \"docs/{a,b}.md\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"profiles-resolve-synchronously\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nProfiles resolve late.\n"
+.ari/knowledge/profiles-resolve-synchronously.md open "---\nkind: \"constraint\"\nscope: [\"src/**\", \"docs/{a,b}.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"profiles-resolve-late\"\ncreated: \"2026-01-05\"\n---\nProfiles resolve synchronously.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"profiles-resolve-synchronously\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"constraint\\\"\\nscope: [\\\"src/**\\\", \\\"docs/{a,b}.md\\\"]\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nProfiles resolve synchronously.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"a6947b7d330451f3cf58f0fcdc26b759f6049d37fc5f96f9586430e84ca89454\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"c854a7d5d909cbe5f73d60f6951d155ace6fa9345416b70a529661840f825dd1\",\n      \"supersededBy\": \"profiles-resolve-late\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"profiles-resolve-late\",\n      \"kind\": \"constraint\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"profiles-resolve-synchronously\"\n      ],\n      \"sha256\": \"4ac54cb93f0cf735e3c26c82ddd61fe04d155cefb4a19335941bf71e1995218c\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes profiles-resolve-synchronously\",\n  \"version\": 1\n}\n"
+["ari",{},"note","--global","--supersedes","profiles-resolve-synchronously","--force","Profiles","resolve","late.","--json"]
+ok {"code":1,"failure":{"_tag":"KnowledgeArchived","causes":[],"exitCode":1,"hint":"It is superseded by \"profiles-resolve-late\"; pass --supersedes profiles-resolve-late to correct the entry that holds now","message":"Knowledge entry \"profiles-resolve-synchronously\" is already archived"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--supersedes","builds-use-bun","Text"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--supersedes","builds-use-bun","Text","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Add --global to correct a committed knowledge entry; archive a local entry with 'ari memory <id> --archive'","message":"--supersedes applies only with --global"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--force","Text"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--force","Text","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Add --supersedes <id> to replace a constraint or decision on purpose, or drop --force","message":"--force applies only with --supersedes"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--supersedes","","Text"]
+ok {"code":2,"out":""}
+["ari",{},"note","--global","--supersedes","","Text","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --supersedes out, or give it a value","message":"--supersedes must not be empty"}}
+["ari",{},"note","--local","--scope","../x","Text"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--local","--scope","../x","Text","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Shorten the text or fix the --kind and --scope values","message":"Invalid note: note.scope[0] must not contain a .. segment"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/tasks/design-it.md","---\ntitle: \"Design it\"\npack: \"sdlc\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The change is done\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/design-it.md open "---\ntitle: \"Design it\"\npack: \"sdlc\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The change is done\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/design-it.json","{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"]
+ok nothing
+.ari/tasks/design-it.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"design-it\"}"]
+ok nothing
+["ari",{},"note","Found","it"]
+ok {"code":0,"err":"","out":"Added note 0 to design-it\n"}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/tasks/design-it.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Found it\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"
+["ari",{},"note","Found","it","--json"]
+ok {"code":0,"err":"","out":"{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"index\": 1,\n  \"target\": \"task\",\n  \"task\": \"design-it\",\n  \"text\": \"Found it\"\n}\n"}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/tasks/design-it.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Found it\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Found it\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"
+["ari",{},"note","--file","<home>/notes/finding.md"]
+ok {"code":1,"out":""}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--file","<home>/notes/finding.md","--json"]
+ok {"code":1,"failure":{"_tag":"LocalCopyRefused","causes":[],"exitCode":1,"hint":"Read the local entry with 'ari memory local:4b33bdd1b70d' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'","message":"The note repeats the local entry local:4b33bdd1b70d; local entries stay in this clone"}}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","",""]
+ok {"code":1,"out":""}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","","","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Pass the note text as an argument","message":"A note needs text"}}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--local","The VPN host","answers","slowly"]
+ok {"code":0,"err":"","out":"Added fact local:cd03174912af to local knowledge (this clone only, never committed)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/cd03174912af.md private "---\nkind: \"fact\"\nscope: []\nsources: [\"design-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN host answers slowly\n"
+["ari",{},"note","--local","The VPN host","answers","slowly","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"local:cd03174912af-2\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [\n      \"design-it\"\n    ],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"The VPN host answers slowly\"\n  },\n  \"target\": \"local\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/cd03174912af-2.md private "---\nkind: \"fact\"\nscope: []\nsources: [\"design-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN host answers slowly\n"
+["ari",{},"memory","--tier","local"]
+ok {"code":0,"err":"","out":"local:4b33bdd1b70d-2 (fact) (local: never copy into a committed file): Read\nlocal:4b33bdd1b70d (fact) (local: never copy into a committed file): Read\nlocal:cd03174912af-2 (fact) (local: never copy into a committed file): The VPN host answers slowly\nlocal:cd03174912af (fact) (local: never copy into a committed file): The VPN host answers slowly\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--tier","local","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:4b33bdd1b70d-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Read\\nfrom the file.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:4b33bdd1b70d\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Read\\nfrom the file.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:cd03174912af-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"design-it\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN host answers slowly\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:cd03174912af\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"design-it\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN host answers slowly\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","The vpn","","host answers","slowly"]
+ok {"code":1,"out":""}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","The vpn","","host answers","slowly","--json"]
+ok {"code":1,"failure":{"_tag":"LocalCopyRefused","causes":[],"exitCode":1,"hint":"Read the local entry with 'ari memory local:cd03174912af' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'","message":"The note repeats the local entry local:cd03174912af; local entries stay in this clone"}}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put","../notes/empty.md"," \n"]
+ok nothing
+["sh","ln -sf finding.md ../notes/link.md; head -c 70000 /dev/zero | tr '\\0' a >../notes/large.md; printf 'a\\377b' >../notes/bytes.md"]
+ok nothing
+["put","docs/a.md","a"]
+ok nothing
+docs/a.md open "a"
+["ari",{"in":"docs"},"note","--global","--file","<home>/notes/deep/x.md"]
+ok {"code":0,"err":"","out":"Added fact from-below to .ari/knowledge\n"}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/from-below.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"design-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nFrom below.\n"
+["ari",{},"note","--global","--file","<home>/notes/empty.md"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/empty.md","--json"]
+ok {"code":1,"failure":{"_tag":"NoteTextInvalid","causes":[],"exitCode":1,"hint":"Write the note into it, or pass the text as arguments","message":"<home>/notes/empty.md holds no note text"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/link.md"]
+ok {"code":1,"out":""}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/link.md","--json"]
+ok {"code":1,"failure":{"_tag":"LocalCopyRefused","causes":[],"exitCode":1,"hint":"Read the local entry with 'ari memory local:4b33bdd1b70d' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'","message":"The entry repeats the local entry local:4b33bdd1b70d; local entries stay in this clone"}}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/large.md"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/large.md","--json"]
+ok {"code":1,"failure":{"_tag":"NoteTextInvalid","causes":[],"exitCode":1,"hint":"Shorten the note, or keep the long text in a file of the repository and note where it is","message":"<home>/notes/large.md holds more than 65536 bytes, more than a note takes"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/bytes.md"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--file","<home>/notes/bytes.md","--json"]
+ok {"code":1,"failure":{"_tag":"NoteTextInvalid","causes":[],"exitCode":1,"hint":"Save the text as UTF-8, then run ari note again","message":"<home>/notes/bytes.md is not UTF-8 text"}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":70,\"maxEntryBytes\":70}}"]
+ok nothing
+["ari",{},"note","--local","The","staging","database","answers","on","another","private","port","than","the","one","of","today."]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--local","The","staging","database","answers","on","another","private","port","than","the","one","of","today.","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Shorten the text or fix the --kind and --scope values","message":"Invalid note: note.text is 75 bytes, but a knowledge entry holds at most 70"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","The","staging","database","answers","on","another","port","than","the","one","of","today,","I","think."]
+ok {"code":1,"out":""}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","The","staging","database","answers","on","another","port","than","the","one","of","today,","I","think.","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Shorten the text or fix the --kind and --scope values","message":"Invalid note: note.text is 76 bytes, but a knowledge entry holds at most 70"}}
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |

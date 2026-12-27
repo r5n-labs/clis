@@ -217,17 +217,36 @@ priv struct StepQuery {
     named: bool = false
 }
 
+/// The words of `step` in the project `root`: the name of the act and what it is about.
+priv fn step_words(root: str, step: std.json.Value, query: StepQuery) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let whole = sample(compact_json(step))
+    if query.named { for (mark, value) in import_names(root) { whole = whole.replace(mark, value) } }
+    items_of(parse_js(whole)?)
+}
+
+/// What a step left behind: the git commands that it ran, and the files that it changed since `before`.
+priv fn step_traces(root: str, query: StepQuery, mut before: Vec<str>) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let log = join_path(dir_name(root), "git.log")
+    let traces: Vec<str> = []
+    for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
+        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { traces.push("git${halves.after}") }
+    }
+    if query.sorted { traces.sort_by { a, b => utf16_cmp(a, b) } }
+    std.sys.Fs.remove(log) ?? ()
+    let after = files_in(root, query.places)?
+    traces.append_move(file_changes(before, after))
+    before = after
+    traces
+}
+
 /// The lines of the query `query` for `steps`: each step, what Blood gives, the git commands that it runs
 /// and the files that it changes. The step `at` sets the time.
 priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<str> needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
-    let log = join_path(dir_name(root), "git.log")
     let lines: Vec<str> = []
     let time = std.time.parse_rfc3339(FIRST_TIME)?
     let before = files_in(root, query.places)?
     for step in steps {
-        let whole = sample(compact_json(step))
-        if query.named { for (mark, value) in import_names(root) { whole = whole.replace(mark, value) } }
-        let words = items_of(parse_js(whole)?)
+        let words = step_words(root, step, query)?
         let name = words[0].as_str() ?? ""
         lines.push(compact_json(step))
         if name == "at" {
@@ -236,16 +255,7 @@ priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<
             continue
         }
         provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try import_act(root, name, words[1..].to_vec())))) }
-        let commands: Vec<str> = []
-        for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
-            if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { commands.push("git${halves.after}") }
-        }
-        if query.sorted { commands.sort_by { a, b => utf16_cmp(a, b) } }
-        lines.append_move(commands)
-        std.sys.Fs.remove(log) ?? ()
-        let after = files_in(root, query.places)?
-        lines.append_move(file_changes(before, after))
-        before = after
+        lines.append_move(step_traces(root, query, mut before)?)
     }
     lines
 }
@@ -259,15 +269,28 @@ priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.j
 /// `kept` says whether the answers belong to the recording.
 priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
-    let mine = std.path.join(home, "blood")
     std.sys.Fs.make_dir_all(home)?
     provide { std.sys.Env.Fixed(logged_git(home)?) } {
-        for root in [std.path.join(home, "typescript"), mine.clone()] { build_fixture(root, "git init -q; git commit -q --allow-empty -m first; git tag base; mkdir .ari; echo '{}' >.ari/config.json")? }
-        std.sys.Fs.remove(std.path.join(home, "git.log"))?
-        let given = given_json(home, js_list(steps.to_vec()))?
-        let expected = if kept { answer(mut r, title, home, query.name, [given])? } else { reference_text(r, home, query.name, [given])? }
-        let given_back = std.text.join(step_lines(mine, steps, query)?, "\n").replace(mine, "<root>")
-        if query.named { for (mark, value) in import_names(mine) { given_back = given_back.replace(value, mark) } }
-        assert_same(title, expected, given_back)
+        let mine = new_projects(home)?
+        let lines = step_lines(mine, steps, query)?
+        assert_same_told(mut r, title, home, steps, kept, query, lines)?
     }
+}
+
+/// Makes a repository for each version in `home`, and returns that of Blood.
+priv fn new_projects(home: str) -> str needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let mine = std.path.join(home, "blood")
+    for root in [std.path.join(home, "typescript"), mine.clone()] { build_fixture(root, "git init -q; git commit -q --allow-empty -m first; git tag base; mkdir .ari; echo '{}' >.ari/config.json")? }
+    std.sys.Fs.remove(std.path.join(home, "git.log"))?
+    mine
+}
+
+/// Compares `lines`, what Blood gave for `steps` in `home`, with the answer of TypeScript.
+priv fn assert_same_told(mut r: Recording, title: str, home: str, steps: [std.json.Value], kept: bool, query: StepQuery, lines: Vec<str>) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let mine = std.path.join(home, "blood")
+    let given = given_json(home, js_list(steps.to_vec()))?
+    let expected = if kept { answer(mut r, title, home, query.name, [given])? } else { reference_text(r, home, query.name, [given])? }
+    let given_back = std.text.join(lines, "\n").replace(mine, "<root>")
+    if query.named { for (mark, value) in import_names(mine) { given_back = given_back.replace(value, mark) } }
+    assert_same(title, expected, given_back)
 }

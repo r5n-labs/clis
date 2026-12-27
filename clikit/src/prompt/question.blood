@@ -14,8 +14,14 @@ pub struct Choice {
 }
 
 /// Asks `message` with the two answers `yes` and `no`, the pointer on the one `initial` names.
+///
+/// `multiline`, here and in the other questions, makes a line break in `message` start a new row. A
+/// message that names files or shows other data it was given must leave it out, unless it has escaped
+/// the line breaks in them: a name could draw rows of its own. Without it a line break is shown as an
+/// escape, as every other control character always is.
 pub struct Confirm {
     pub message: str
+    pub multiline: bool = false
     pub yes: str = "Yes"
     pub no: str = "No"
     pub initial: bool = true
@@ -26,6 +32,7 @@ pub struct Confirm {
 /// a blank answer is accepted when it is empty.
 pub struct Text {
     pub message: str
+    pub multiline: bool = false
     pub initial: str = ""
     pub placeholder: str = ""
     pub needed: str = ""
@@ -34,6 +41,7 @@ pub struct Text {
 /// Asks `message` for one of `choices`, the pointer on the one at `initial`.
 pub struct Select {
     pub message: str
+    pub multiline: bool = false
     pub choices: Vec<Choice>
     pub initial: u64 = 0
 }
@@ -42,6 +50,7 @@ pub struct Select {
 /// the complaint about choosing none, and choosing none is accepted when it is empty.
 pub struct SelectMany {
     pub message: str
+    pub multiline: bool = false
     pub choices: Vec<Choice>
     pub ticked: Vec<u64> = []
     pub needed: str = ""
@@ -56,7 +65,7 @@ pub fn can_ask(json: bool) -> bool needs { Console } {
 pub fn ask_confirm(q: Confirm) -> bool needs { Console } fails { Fault } {
     let choices: Vec<Choice> = [Choice { label: q.yes.clone() }, Choice { label: q.no.clone() }]
     let list = ListState { count: choices.len(), at: if q.initial { 0 } else { 1 }, yes_no: true }
-    let a = Asked { message: q.message.clone(), keys: CONFIRM_KEYS, choices, list }
+    let a = Asked { message: q.message.clone(), multiline: q.multiline, keys: CONFIRM_KEYS, choices, list }
     converse(mut a)?
     a.list.at == 0
 }
@@ -64,7 +73,7 @@ pub fn ask_confirm(q: Confirm) -> bool needs { Console } fails { Fault } {
 /// The line the person typed.
 pub fn ask_text(q: Text) -> str needs { Console } fails { Fault } {
     let line = LineState { text: q.initial.clone(), at: q.initial.len(), needed: q.needed.clone() }
-    let a = Asked { message: q.message.clone(), keys: TEXT_KEYS, placeholder: q.placeholder.clone(), line }
+    let a = Asked { message: q.message.clone(), multiline: q.multiline, keys: TEXT_KEYS, placeholder: q.placeholder.clone(), line }
     converse(mut a)?
     a.line.text
 }
@@ -74,7 +83,7 @@ pub fn ask_select(q: Select) -> u64 needs { Console } fails { Fault } {
     reject_no_choices(q.message, q.choices)?
     let off = disabled_of(q.choices)
     let at = enabled_from(off, if q.initial < off.len() { q.initial } else { 0 }, true)
-    let a = Asked { message: q.message.clone(), keys: SELECT_KEYS, choices: q.choices.clone(), list: ListState { count: off.len(), at, off } }
+    let a = Asked { message: q.message.clone(), multiline: q.multiline, keys: SELECT_KEYS, choices: q.choices.clone(), list: ListState { count: off.len(), at, off } }
     converse(mut a)?
     a.list.at
 }
@@ -87,7 +96,7 @@ pub fn ask_many(q: SelectMany) -> Vec<u64> needs { Console } fails { Fault } {
     let off = disabled_of(q.choices)
     let at = enabled_from(off, 0, true)
     let list = ListState { count: off.len(), at, many: true, ticked, off, needed: q.needed.clone() }
-    let a = Asked { message: q.message.clone(), keys: MANY_KEYS, choices: q.choices.clone(), list }
+    let a = Asked { message: q.message.clone(), multiline: q.multiline, keys: MANY_KEYS, choices: q.choices.clone(), list }
     converse(mut a)?
     let picked: Vec<u64> = []
     for i in 0..a.list.ticked.len() {

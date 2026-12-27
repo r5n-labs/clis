@@ -34,16 +34,19 @@ export async function propose(repo: TestRepo, id: string, ...args: readonly stri
   return code;
 }
 
-export async function twoBlockedTasks(repo: TestRepo): Promise<TwoTasks> {
+export async function twoBlockedTasks(
+  repo: TestRepo,
+  questions: readonly [string, string] = ["Which format?", "Which markup?"],
+): Promise<TwoTasks> {
   const first = await featureTask(repo, featureContract({ title: FIRST_TITLE }));
   const second = await featureTask(repo, featureContract({ title: SECOND_TITLE }));
   await repo.commitAll("two ready tasks");
   const side = join(repo.parent, "side");
   await repo.git("worktree", "add", "--quiet", side, "-b", "side");
   await okIn(repo, repo.root, ["task", first, "--start"]);
-  await okIn(repo, repo.root, ["task", first, "--block", "Which format?"]);
+  await okIn(repo, repo.root, ["task", first, "--block", questions[0]]);
   await okIn(repo, side, ["task", second, "--start"]);
-  await okIn(repo, side, ["task", second, "--block", "Which markup?"]);
+  await okIn(repo, side, ["task", second, "--block", questions[1]]);
   return { first, second, side };
 }
 

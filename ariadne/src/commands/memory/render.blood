@@ -1,0 +1,69 @@
+namespace ariadne
+
+priv const SCORE_DECIMALS: u64 = 2
+
+/// `renderEntries`: a line for each of `entries`.
+priv fn render_entries(entries: [KnowledgeEntry]) -> str {
+    if entries.len == 0 { return "No knowledge entries" }
+    let lines: Vec<str> = []
+    for entry in entries { lines.push(entry_summary(entry)) }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderSearch`: a line for each of `matches`, which answer `query`.
+priv fn render_search(query: str, matches: [KnowledgeMatch]) -> str {
+    if matches.len == 0 { return escape_hidden("No knowledge entry matches \"$query\"") }
+    let lines: Vec<str> = []
+    for one in matches { lines.push("${js_fixed(one.score, SCORE_DECIMALS)} ${entry_summary(one.entry)}") }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderEntry`: everything that ari knows about an entry.
+priv fn render_entry(view: KnowledgeView) -> str {
+    let entry = view.entry
+    let lines: Vec<str> = [
+        "${entry.id} (${name_of(KNOWLEDGE_KINDS, entry.kind)}, ${name_of(KNOWLEDGE_STATUSES, entry.status)})${entry_marks(entry.id, entry.sources)}",
+        "Scope: ${listed_or_none(entry.scope)}",
+        "Sources: ${listed_or_none(entry.sources)}",
+        "Created: ${entry.created}",
+        "Used by done tasks: ${view.uses}",
+    ]
+    if !entry.supersedes.is_empty() { lines.push("Supersedes: ${listed_or_none(entry.supersedes)}") }
+    if entry.superseded_by is .Some(successor) { lines.push("Superseded by: $successor") }
+    lines.push("")
+    let imported = entry.sources.any({ source => is_imported_source(source) })
+    lines.push(if imported { "$ITEM_MARGIN${indented(fenced(entry.text), ITEM_MARGIN)}" } else { entry.text.clone() })
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderArchived`.
+priv fn render_archived(entry: KnowledgeEntry) -> str {
+    let successor = if entry.superseded_by is .Some(id) { ", superseded by $id" } else { "" }
+    "Archived ${kind_and_id(entry)}$successor"
+}
+
+/// `renderUnarchived`.
+priv fn render_unarchived(entry: KnowledgeEntry) -> str {
+    "Restored ${kind_and_id(entry)}"
+}
+
+/// The kind and the id of `entry`, with the mark of a local one.
+priv fn kind_and_id(entry: KnowledgeEntry) -> str {
+    "${name_of(KNOWLEDGE_KINDS, entry.kind)} ${entry.id}${if is_local_id(entry.id) { LOCAL_MARK } else { "" }}"
+}
+
+priv fn entry_summary(entry: KnowledgeEntry) -> str {
+    let status = if entry.status is .Active { "" } else { " [${name_of(KNOWLEDGE_STATUSES, entry.status)}]" }
+    "${entry.id} (${name_of(KNOWLEDGE_KINDS, entry.kind)})$status${entry_marks(entry.id, entry.sources)}: ${first_line_of(entry.text)}"
+}
+
+/// `firstLine`: `text` up to its first line feed.
+priv fn first_line_of(text: str) -> str {
+    let end: u64 = 0
+    while end < text.len() && text.byte(end) != '\n' { end += 1 }
+    text[..end].clone()
+}
+
+priv fn listed_or_none(values: Vec<str>) -> str {
+    if values.is_empty() { NOTHING_LISTED.clone() } else { std.text.join(values, ", ") }
+}

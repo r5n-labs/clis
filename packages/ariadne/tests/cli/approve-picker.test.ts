@@ -26,6 +26,8 @@ const ALL = "a";
 const YES = "y";
 const TOUCH_ID = testPresence("accept");
 const REPORT = ["approve"];
+const NEEDS_ANSWER = "needs a typed answer; ";
+const NEEDS_REASON = "needs a typed reason; ";
 
 const repo = perTestRepo(() => seededRepo({ "README.md": "# fixture\n" }));
 
@@ -56,6 +58,26 @@ describe("the picker of the bare form, with scripted prompts", () => {
     expect(session.stderr).toContain("Confirm with Touch ID.");
   });
 
+  test("lists what can be recorded as it is before what needs a typed text, each in the order of the inbox", async () => {
+    const { first, second } = await twoBlockedTasks(repo);
+    widenScope(repo, first);
+    await propose(repo, second, "--answer", SECOND_ANSWER);
+    untrustedCommands(repo);
+
+    const session = await inTerminalSteps(repo, REPORT, [pick(CANCEL)], { env: UNTRUSTED });
+
+    const options = prompts(session, PICK)[0]?.options ?? [];
+    expect(options.map(({ label, value }) => [value, label])).toEqual([
+      ["0", `Trust the commands of ${repo.root}`],
+      ["3", `Answer ${second}`],
+      ["1", `Accept the changed contract of ${first}`],
+      ["2", `Answer ${first}`],
+    ]);
+    expect(options.slice(0, 2).filter(({ hint }) => hint?.includes("needs a typed"))).toEqual([]);
+    expect(options[2]?.hint).toStartWith(`${NEEDS_REASON}contract `);
+    expect(options[3]?.hint).toBe(`${NEEDS_ANSWER}question: Which format?`);
+  });
+
   test("asks for the texts that nobody proposed, and shows them as the person's own", async () => {
     const { first, second, side } = await twoBlockedTasks(repo);
     const steps = [
@@ -81,7 +103,8 @@ describe("the picker of the bare form, with scripted prompts", () => {
       `^Why do you accept the changed contract of ${id}\\?\ncontract [0-9a-f]{12} -> [0-9a-f]{12}$`,
     );
     const seen = await inTerminalSteps(repo, REPORT, [pick(CANCEL)]);
-    const contract = prompts(seen, PICK)[0]?.options[0]?.hint ?? "";
+    const hint = prompts(seen, PICK)[0]?.options.find(({ value }) => value === "0")?.hint ?? "";
+    const contract = hint.replace(NEEDS_REASON, "");
 
     const session = await inTerminalSteps(
       repo,

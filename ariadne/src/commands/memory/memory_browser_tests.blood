@@ -1,0 +1,227 @@
+namespace ariadne
+
+priv const RECORDED_TOURS: u64 = 40
+priv const LIVE_TOURS: u64 = 60
+/// The most answers of a made-up tour, and what they are counted in.
+priv const TOUR_LENGTH: u64 = 22
+priv const TOUR_ANSWERS: u64 = 5040
+priv const ALL_KINDS: str = "fact,decision,constraint,pattern,gotcha"
+
+/// Tours of the browser over entries of every kind. The answers stand between `;`: `<` is Escape, and
+/// `<path>` in brackets in front of an answer removes this file of the project first.
+priv const ENTRY_TOURS: [str; 26] = [
+    "Exit", "<", "Knowledge;<;Exit", "Knowledge;Back;Exit",
+    "Knowledge;Filter;Kinds;constraint,decision;Back;Filter;Clear;Status;Active and;Back;Filter;Clear;Paths;docs/**;Back;Filter;Kinds;fact,gotcha;Status;Active and;Tier;Committed only;Tier;Local only;Back;Filter;Tier;Committed and;Back;Back;Exit",
+    "Knowledge;Filter;Kinds;$ALL_KINDS;Kinds;;Kinds;fact;Kinds;fact,pattern;Clear;Kinds;<;Back;Back;Exit", "Knowledge;Filter;Paths;src/{a,b}/**,docs/*.md;Paths;/etc/**;Paths;<;Paths;,;Paths;  ;Paths;../x;Back;Back;Exit",
+    "Knowledge;Filter;Status;<;Tier;<;<;<;<", "Search;builds cache;Back;Knowledge;Filter;Status;Active and;Kinds;fact;Back;Back;Search;builds cache;<;Search;;Search;  ;Exit", "Search;<;Exit", "Search;nothing matches this;Exit", "Search;gateway;fact local;Back;constraint local;Archive;Yes;Back;Back;Exit",
+    "Search;builds;fact builds;Archive;Unarchive;Back;Back;Exit", "Knowledge;constraint profile-rule;Archive;No;Archive;<;Archive;Yes;Unarchive;Back;Back;Exit", "Knowledge;decision store;Archive;Yes;Back;Filter;Status;Active and;Back;decision store;Unarchive;Back;Back;Exit", "Knowledge;fact builds;Archive;<;<;<",
+    "Knowledge;Filter;Status;Active and;Back;fact builds;Unarchive;Archive;Unarchive;Back;Back;Exit", "Knowledge;constraint rule-imported;Back;constraint hidden;Back;fact task-fact;Back;Back;Exit", "Knowledge;Filter;Tier;Local only;Back;fact local;Archive;Unarchive;Back;Back;Exit",
+    "Knowledge;[.ari/knowledge/cache.md]gotcha cache;Back;Exit", "Knowledge;pattern retry-b;[.ari/knowledge/retry-b.md]Archive;Back;Exit", "Knowledge;fact search;Archive;[.ari/knowledge/search.md]Unarchive;Back;Exit", "Knowledge;Filter;Clear;<;<;<", "Knowledge;Filter;Paths;src/app/main.ts;Kinds;constraint;Back;Back;Search;hand;Back;Exit",
+    "Knowledge;Filter;Paths;docs/guide.md;Paths;README.md;Back;Back;Exit", "Knowledge;pattern retry;Archive;Back;Filter;Status;Active and;Back;pattern retry;Back;Back;Exit",
+]
+/// Tours over the snapshots of a plan.
+priv const SNAPSHOT_TOURS: [str; 7] = [
+    "Snapshots;Back;Exit", "Snapshots;<;Exit", "Snapshots;20260105T100000000Z-2;20260105T100000000Z;<;<", "Snapshots;20260105T100000000Z-3;Back;Knowledge;Back;Exit", "Snapshots;20260105T100000000Z-4;Back;Exit", "Snapshots;[.git/ari/snapshots/20260105T100000000Z-2.json]20260105T100000000Z-2;Back;Exit", "Snapshots;Back;<",
+]
+
+/// The step that gives the answers of `tour` to the browser in the working tree `place`.
+priv fn tour_step(tour: str, place: str) -> std.json.Value {
+    let answers: Vec<std.json.Value> = []
+    for word in tour.split(";") {
+        if word == "<" {
+            answers.push(.Null)
+            continue
+        }
+        if !word.starts_with("[") {
+            answers.push(clikit.str_json(word))
+            continue
+        }
+        let end = word.find("]") ?? 0
+        answers.push(texts_object([("answer", word[end + 1..].clone()), ("gone", word[1..end].clone())]))
+    }
+    step("browse", [if place.is_empty() { js_object([]) } else { texts_object([("in", place.clone())]) }, js_list(answers)])
+}
+
+/// What the tests of TypeScript check of the browser over entries.
+priv fn entry_tours_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = []
+    for tour in ["Knowledge;Filter;Back;Back;Search;x;Snapshots;Back;Exit", "Knowledge;Filter;Paths;src/**;Back;Back;Exit"] { story.push(tour_step(tour, "")) }
+    story.append_move(kinds_steps())
+    story.push(hidden_entry())
+    story.append_move(line_steps(["note --local The~VPN~gateway~is~db.example.internal.", "note --local --kind constraint Ask~before~the~gateway~restarts."], []))
+    for tour in ENTRY_TOURS { story.push(tour_step(tour, "")) }
+    story.append_move([told(["put", ".ari/knowledge/broken.md", "x"]), tour_step("Knowledge;Exit", ""), tour_step("Snapshots;Back;Search", "")])
+    story
+}
+
+/// What the tests of TypeScript check of the browser over snapshots.
+priv fn snapshot_tours_story() -> Vec<std.json.Value> {
+    let story = planned_task("sdlc")
+    story.append_move([design_step(PLAN_PATH, "v1"), told(["sh", COMMIT_ALL])])
+    story.append_move(line_steps(["memory --snapshot --reason Before~the~review", "memory --snapshot --reason red\u{1b}[31m~and\u{202e}~more"], []))
+    story.append_move([design_step(PLAN_PATH, "v2"), ran(["memory", "--restore", "20260105T100000000Z"]), told(["sh", "git worktree add -q -b linked ../linked; mkdir -p ../linked/.ari"])])
+    for tour in SNAPSHOT_TOURS {
+        story.push(tour_step(tour, ""))
+        story.push(tour_step(tour, "../linked"))
+    }
+    story.append_move([told(["put", ".git/ari/snapshots/20260105T100000000Z.json", "{"]), tour_step("Snapshots;Back;Exit", ""), told(["put", ".git/ari/snapshots/20260105T100000000Z.json", "{\"id\":\"x\"}"]), tour_step("Snapshots;Back;Exit", "")])
+    story.append_move([told(["sh", "rm -rf .git/ari/snapshots; echo x >.git/ari/snapshots"]), tour_step("Snapshots;Exit", ""), tour_step("Knowledge;Back;Exit", ""), told(["sh", "git worktree remove --force ../linked; git branch -q -D linked"])])
+    story
+}
+
+/// `count` made-up tours over made-up entries, plans and passes.
+priv fn thrown_tours(seed: u64, count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<std.json.Value> = kinds_steps()
+    for i in 0..count {
+        out.append_move(as_commands(thrown_steps(g.below(3), g.below(1_000_000), 1 + g.below(6))))
+        if i % 16 == 15 { out.append_move([told(["sh", "rm -rf .ari/knowledge"]), told(["put", ".ari/config.json", "{}"])]); out.append_move(kinds_steps()) }
+        let answers: Vec<std.json.Value> = []
+        for _ in 0..3 + g.below(TOUR_LENGTH - 2) { answers.push(if g.below(12) == 0 { .Null } else { count_json(g.below(TOUR_ANSWERS)) }) }
+        out.push(step("browse", [js_object([]), js_list(answers)]))
+    }
+    out
+}
+
+priv fn compare_tours() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("memory-browser")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    assert_same_commands(mut r, "entries", dir, entry_tours_story(), true)?
+    assert_same_commands(mut r, "snapshots", dir, snapshot_tours_story(), true)?
+    close_recording(r)?
+}
+
+priv fn compare_thrown_tours() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("memory-browser-made")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    assert_same_commands(mut r, "made", dir, thrown_tours(71, RECORDED_TOURS), true)?
+    if is_live(r) {
+        let rounds = live_rounds(LIVE_TOURS)
+        assert_same_commands(mut r, "more", dir, thrown_tours(rounds + 9, rounds), false)?
+    }
+    close_recording(r)?
+}
+
+test "command: a person who browses memory sees and changes what they do in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_tours()? } } }
+}
+
+test "command: made-up tours of the browser end as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_thrown_tours()? } } }
+}
+
+priv const CHOICE_PIECES: [str; 14] = ["a", "bc", " ", "  ", "\t", "\n", "ż", "\u{4E2D}", "\u{6587}", "\u{1F600}", "e\u{301}", "constraint x: ", "\u{1b}[31m", "\u{202e}"]
+priv const CHOICE_WIDTHS: [u64; 6] = [7, 8, 11, 20, 40, 80]
+priv const RECORDED_LABELS: u64 = 200
+priv const LIVE_LABELS: u64 = 4000
+
+/// Compares the labels of `texts` without a hint, each in a terminal of one of `CHOICE_WIDTHS`.
+priv fn compare_labels(mut r: Recording, dir: str, title: str, texts: [str]) needs { std.sys.Host, clikit.Console } fails { clikit.Fault, std.sys.IoError } {
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    for i in 0..texts.len {
+        let columns = CHOICE_WIDTHS[i % CHOICE_WIDTHS.len]
+        asked.push(js_object([("columns", count_json(columns)), ("label", clikit.str_json(texts[i]))]))
+        provide { ScriptedSeat([], dir, columns) } { own.push(compact_json(clikit.str_json(browse_choice(texts[i], "", false).label))) }
+    }
+    compare_lines(mut r, dir, title, "memory-labels", asked, own)?
+}
+
+test "command: a label of the browser is cut where TypeScript cuts it, and at half of the terminal beside a hint" {
+    provide { std.sys.Host, clikit.Console.Live } {
+        let r = recording("memory-labels")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        compare_labels(mut r, t.path(), "labels", thrown_texts(81, RECORDED_LABELS, CHOICE_PIECES, 12))?
+        compare_labels(mut r, t.path(), LIVE_TITLE, thrown_texts(82, live_rounds(LIVE_LABELS), CHOICE_PIECES, 30))?
+        provide { ScriptedSeat([], t.path(), 20) } {
+            assert browse_choice("a label of 21 letters", "a hint", false).label == "a label o…"
+            assert browse_choice("ten cells!", "a hint", false).label == "ten cells!" && browse_choice("ten cells!!", "a hint", false).label == "ten cells…"
+        }
+        close_recording(r)?
+    }
+}
+
+/// What the scripted person sees of the browser in `root` after the answers of `tour`.
+priv fn toured(root: str, tour: str) -> str needs { Seated } fails { clikit.Fault } {
+    let args = items_of(tour_step(tour, ""))
+    compact_json(command_act(root, "browse", args[1..].to_vec())? ?? .Null)
+}
+
+priv fn check_unfinished() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let home = real_path(t.path())?
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        let root = new_projects(home)?
+        prepared(root, kinds_steps())?
+        let before = files_in(root, COMMAND_PLACES)?
+        let hint = "\"say\":\"hint: Use the released Ariadne; the port to Blood is not finished.\""
+        for (tour, command) in [("Knowledge;Filter;=Task;Back;Back;Exit", "ari memory --notes"), ("Knowledge;fact task-fact;=Open task guarded;Back;Back;Exit", "ari memory --notes guarded")] {
+            let seen = toured(root, tour)?
+            assert seen.contains("warning: This build of ari cannot answer \\\"$command\\\": it cannot read the notes of tasks yet\"}") && seen.contains(hint)
+            assert seen.starts_with("{\"code\":0,") && seen.contains("\"say\":\"Closed ari memory\"") && seen.contains("\"answer\":\"Exit\"")
+        }
+        assert toured(root, "=Tasks;Exit")?.contains("\"disabled\":true,\"hint\":\"$UNFINISHED_HINT\",\"label\":\"Tasks\"")
+        for line in ["memory --notes", "memory --notes guarded"] {
+            let told = compact_json(command_act(root, "ari", items_of(line_steps([line.clone()], [])[1])[1..].to_vec())? ?? .Null)
+            assert told.contains("\"code\":1") && told.contains("cannot answer \\\"ari $line\\\"") && told.contains("the port to Blood is not finished")
+        }
+        assert files_in(root, COMMAND_PLACES)? == before
+    }
+}
+
+test "command: what needs the notes of the tasks is refused with a clear message, and the browser goes on" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { check_unfinished()? } } }
+}
+
+/// What people type at the terminal of the browser, each time once a text appears, and whether a list of entries opens.
+priv fn seated_browsers() -> Vec<Vec<clikit.Move>> {
+    let escape = clikit.ESCAPE
+    [
+        [
+            clikit.typed("Memory", clikit.ENTER), clikit.typed("Knowledge entries", "${clikit.DOWN}${clikit.ENTER}"), clikit.typed("Entry long-constraint", escape), clikit.typed("Knowledge entries", escape),
+            clikit.typed("Memory", escape),
+        ],
+        [clikit.typed("Memory", "\u{4}")],
+        [clikit.typed("Memory", "\u{3}")],
+    ]
+}
+
+priv fn check_terminal() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let home = real_path(t.path())?
+    let helper = "${package_root()?}/.build/helper"
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        let root = new_projects(home)?
+        let text = "Keep every line short"
+        for _ in 0u64..22 { text = "$text and readable" }
+        let entries: Vec<std.json.Value> = [plain_entry("long-constraint", .Constraint, text)]
+        for i in 1u64..40 { entries.push(plain_entry("fact-$i", .Fact, "Fact number $i of the fixture.")) }
+        prepared(root, entries)?
+        let before = files_in(root, COMMAND_PLACES)?
+        for moves in seated_browsers() {
+            let session = seated_at(root, SeatedPerson { title: "a browser" }, clikit.Seat { rows: 24, columns: 80 }, [helper.clone(), "browse"], moves)?
+            let ended = session.code == 0 && session.restored && session.screen.contains("Closed ari memory")
+            if !ended { std.sys.Stdio.eprintln("exit ${session.code}, restored: ${session.restored}\n${session.screen}") }
+            assert ended
+            if moves.len() == 1 { continue }
+            assert session.screen.contains("constraint long-constraint: Keep") && session.screen.contains("…") && session.screen.contains("Used by done tasks: 0")
+            for line in session.screen.replace("\r", "\n").split("\n") {
+                let fits = line.contains(text) || std.text.str_width(line) <= 80
+                if !fits { std.sys.Stdio.eprintln("${std.text.str_width(line)} columns: $line") }
+                assert fits
+            }
+        }
+        assert files_in(root, COMMAND_PLACES)? == before
+    }
+}
+
+test "command: a person at a real terminal browses the memory in 80 columns and leaves with Escape, Ctrl-D or Ctrl-C" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { check_terminal()? } } }
+}
