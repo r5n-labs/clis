@@ -327,23 +327,15 @@ The guard of `privacy-guard.ts` stands on them, and everything that ari writes i
 | `renderReport`, `renderDue`, `renderApplied`, `renderUndone` | `render_sleep` and `render_sleep_preview`, `render_due` and `render_not_due`, `render_proposal` and `render_proposal_preview`, `render_sleep_undo(report, dry_run)` |
 | `renderCandidates`, `renderImportApplied`, `renderImportUndone` | `render_import_candidates`, `render_import`, `render_import_undo` |
 | `renderSave`, `renderListing`, `renderView`, `renderRestore` | `render_saved_snapshot`, `render_snapshots`, `render_snapshot`, `render_restore` |
+| `renderNotesListing`, `renderTaskNotes` | `render_notes_listing(listing)`, `render_task_notes(notes)`, over what `task_notes_listing` and `task_notes` of `services/workflow/` give |
 
 - Each `run_` function gives a `clikit.Outcome`. In JSON mode the program writes `doc`, otherwise `text` with a line break behind it, or as it is when `raw` is set. Failures are for `clikit.report_fault`. Nothing calls these functions yet.
 - `run_memory` needs `clikit.Console`: provide `JsonConsole` when stdout is kept for a document. On a terminal the list writes itself, because the pointer to the browser comes on stderr behind it.
 - `memory_request` decides before anything is read. A new mode or option belongs into `MEMORY_MODES`, into `memory_command()` and into the query `memory-requests`, whose live run asks every set of options.
 - **Only people run `ari memory --restore`.** It refuses inside of an `ari run`, as do `--superseded-by` and `ari note --supersedes`. A test runs it only in a fixture with a home of its own. The browser neither offers nor names it.
-- The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser.
+- The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser. One `BrowseSession` goes through all lists, because the filter that a person sets in one of them, or that the view of a task sets, holds in the others.
 - The query `memory-commands` works like the query `import` and knows its steps too. Its step `ari` runs a command line, for example `["ari",{},"memory","--all","--json"]`: `in` names another working tree, `env` sets variables and `tty` puts a terminal on the standard streams. Its step `browse` gives a list of answers to the browser: a number that every question can take, the start of a label, a text, `null` for Escape, or an object that removes the file `gone` first. `as_commands` turns steps of the services into command lines, so every story of the services runs through the commands as well.
 - `ScriptedSeat` is a person at a terminal: it reads each question from what `clikit` draws and types the keys of the answer. One test opens the browser at a real terminal, through the act `browse` of the helper program.
-
-### Unfinished
-
-The notes of the tasks cannot be read yet, because `task_notes` and `task_notes_listing` are not ported. These are gaps, not differences that shall stay. Each fails with `This build of ari cannot answer "<command>": it cannot read the notes of tasks yet`:
-
-- `ari memory --notes` and `ari memory --notes <task>`, with their texts `renderNotesListing` and `renderTaskNotes`;
-- in the browser the list `Tasks`, which is shown but cannot be picked, the view of a task behind `Open task <id>`, and the filter `Task`.
-
-`browse_tasks.blood` and `task_notes_missing` are the places to fill. The steps of the browser leave these choices alone (`is_unfinished`, and `UNFINISHED` in `scripts/reference-browser.ts`): remove both with the gaps.
 
 ## Waits and signals
 
@@ -400,7 +392,7 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 
 - **Never write or remove with `std.sys.Fs` directly.** Its `write` gives a new file to the user alone, where Node leaves that to the umask, and its `remove` deletes an empty directory, where Node refuses. `scripts/waits.test.ts` holds this rule too.
 - Take the functions of `domain/files/paths.blood` and never `std.path`, whose `join` lets an absolute second path win.
-- Compare two paths, or look one up, only after `real_path` or `canonical_path`. They give the spelling of the file system (`platform/spelling.blood`): macOS finds a file by a name in another case, too, and a guard that compares the text would let it pass. They list every directory on the way, about 1 ms for a path of 18 names, so keep the answer instead of asking again. Their tests probe the file system and have a recording for each kind.
+- Compare two paths, or look one up, only after `real_path` or `canonical_path`. They give the spelling of the file system (`platform/spelling.blood`): macOS finds a file by a name in another case, too, and a guard that compares the text would let it pass. They list every directory on the way, about 1 ms for a path of 18 names. A question about more than one path makes one `KnownPlaces` (`platform/known_places.blood`) and asks `known_place(mut known, path)` or `known_real_path(mut known, path)`, which give the same answers and list no directory twice. It lasts for that question only, because files change between two of them; a `ProjectFinder` has its own in `finder.known`. `path: known places` counts the listings. Their tests probe the file system and have a recording for each kind.
 - A failure of a file reads as Node writes it (`ENOENT: no such file or directory, open '<path>'`), because some of these texts end up in records and messages.
 - `GitOptions.allowed` without an entry means only exit code 0. The working directory of git is always given.
 - The tests of git ask both versions the same questions about small repositories that shell scripts build, and a `git` in front of the search path writes down each command, so both must also run the same ones. Add a repository to `git_scenarios()` for a new question.
@@ -502,22 +494,9 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 | `taskNotesListing(root)`, `taskNotes(root, id)` of `services/task-notes.ts` | `task_notes_listing(root)`, `task_notes(root, id)`, then `task_notes_listing_json`, `task_notes_json`. Notes, status, pack and used entries stand in `task` of a row and of the notes, so read them there; the place of a note is its number, and `unpromoted_notes(record)` counts those that are no entry yet |
 | `requireDoneChange` of `services/done-amendment.ts` | `require_done_change(root, config, task, contract_text)` |
 | `newTaskDocument`, `readyDocument`, `blockDocument`, `listDocument`, `viewDocument`, `checkDocument` | the function that gives the result, then `created_task_json`, `ready_task_json`, `blocked_task_json`, `task_list_json`, `task_view_json`, `stage_check_json` |
-| `doneDocument` | so far `completed_stage_json(completion, snapshot)`, which writes its members |
+| `finishStage(root, options)`, `doneDocument(root)` | `finish_stage(root, options, mut ledger)`, `done_document(root)` give `FinishedStage { completion, snapshot }`, then `completed_stage_json(completion, snapshot)`; the warnings of both stand in `completion.warnings` |
 | `noteDocument(root, input, readText)` | `note_document(root, NoteInput { .. }) { => .. }`, then `note_document_json`; name the failure of a closure that cannot fail: `note_document<clikit.Fault>` |
 | `contextDocument`, `parseStatuses` | `context_document(root, id, budget)`, then `context_pack_json`; `parse_statuses(values)` |
-
-These wait for the snapshots; leave the call out and say so in the contract of your task:
-
-```blood
-priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> FinishedStage needs { Workflow } fails { clikit.Fault }
-priv fn done_document(root: str) -> FinishedStage needs { Workflow } fails { clikit.Fault }
-
-/// A completion, and the snapshot that ari made because the stage advanced.
-priv struct FinishedStage {
-    completion: StageCompletion
-    snapshot: Option<str>
-}
-```
 
 - `Workflow` is the bundle of all that changing a task takes. A caller writes `needs { Workflow }`, so that a new service in it changes no other part. What only reads asks for `Programs`, and `context_document` for `FileMode` too, because it writes to the journal.
 - A stage that did not pass is `!check.ok` or `!is_completed(outcome)`, and the command turns it into its exit code. `CompletionOutcome.Unavailable` and `CompletionOutcome.Waiting` are not failures of the task and cost no attempt.
@@ -561,7 +540,7 @@ priv struct FinishedStage {
 | `tokensOf(text, code)`, `runnerScript(runner)` | `shell_parts(text, code)`, `shell_runner_script(runner)` |
 | `flowOf(placed, i)`, `isQuiet(placed, i)` | `let flows = shell_flows(placed)` once for a list, then `shell_flow(placed, flows, i)`, `is_shell_quiet(placed, flows, i, flow)` |
 | `feedsLater(placed, i, flow.outputs)`, `fedRunner(placed)` | `shell_feeds_later(flows, i)`, `shell_fed_runner(placed, flows)` |
-| `shellSteps(commands, cwd)` | `shell_steps(commands, cwd)?` gives `ShellSteps { directory, bases, steps }` |
+| `shellSteps(commands, cwd)` | `shell_steps(mut known, commands, cwd)?` gives `ShellSteps { directory, bases, steps }` |
 | `placeCommands(commands, startAt(cwd, roots))`, `childNames(from, assigned, inherits)` | `place_shell_commands(mut placer, commands, shell_start(cwd))?` with one `ShellPlacer { roots }` for everything on a command line, `shell_child_names(..)` |
 | `ariName(path, globs)` | `shell_ari_name(path, globs)` gives `ShellAriName { prefix, suffix, loose }` |
 | `commandLines(text)` of home-guard.ts | `shell_command_lines_in(text)?` |
@@ -727,7 +706,7 @@ priv struct FinishedStage {
 | `openActiveWorkspace(root, located)`, `contractDrift(task, text)` | `open_active_workspace(root)`, or `open_active_workspace_at(root, place)`, which runs no git; `contract_drift(task, text)` |
 | `checkScope(root, { staged })`, `artifactsOf(root, contract)` | `check_scope(root, staged)` gives `ScopeReport`, with `scope_report_json` for the document; `artifacts_of(root, contract)` |
 | `projectFinder()`, `finder.governing(path)`, `finder.at(path)`, `finder.opened()` | `ProjectFinder {}`, `governing_projects(mut finder, path)`, `project_at(mut finder, path)`, `finder.projects`; the first two give places in the last |
-| `holdsProject`, `inside`, `isDirectory`, `faultOf` of `projects.ts`; `relative(from, to)` | `holds_project`, `inside`, `is_directory_at`, `fault_text`; `relative_path(from, to)` |
+| `holdsProject`, `inside`, `isDirectory`, `faultOf` of `projects.ts`; `relative(from, to)` | `holds_project(mut known, directory)`, `inside`, `is_directory_at`, `fault_text`; `relative_path(from, to)` |
 
 - `hook_input` and `governing_projects` fail when they cannot tell what an agent is about to do. A hook that asks for permission denies then; never turn such a failure into "nothing found".
 - Add a repository to `scope_scenarios()` or `project_scenarios()` for a new question. Both versions also have to run the same git commands. A question whose answer depends on the letter case of file names goes into `live`.
@@ -818,6 +797,34 @@ Everything that ari starts because the repository names it, agents, review tools
 - The totals count in doubles, and `two_digits_after_point` is `toFixed(2)`: Blood's own formatting rounds a tie to the even digit.
 - Agents in tests are shell scripts in the directory of the test. **Never start a real agent**, and give each fixture a home of its own. A stand-in that is killed says nothing (`exec 2>/dev/null`), because shells report that in their own words.
 
+## The run of one task
+
+| TypeScript | Here |
+|------------|------|
+| `runAgent(root, options)` | `run_agent(root, RunOptions { agent, model, task, output, run, resume, unattended })` gives `RunReport { task, agent, ending, settles, turns }`, then `run_report_json(report)` |
+| `options.hooks` | the service `RunHooks`: `holds_agents()`, `on_spawn(group, mark)`, `on_exit()`, `on_settled(settled)` |
+| `options.hooks.onInterrupt` | no call: `run_agent` fails with an interruption, see below |
+| `RunOutcome`, `WaitsFor`; `report.outcome`, `reason`, `waitsFor` | `WorkerOutcome`, `WaitsFor`; `report.ending`, a `WorkerReport`, which is also what a worker leaves behind |
+| `RunResume` | `RunResume.Interrupted`, `.Settle`, `.Recorded`, `.Gone`, with the names in `RUN_RESUMES` |
+| `plannedRoutes(config, { agent })` | `planned_routes(config, agent)` |
+| `recordedResult(view, mark)`, `newestFailure(view)` | `recorded_result(view, TurnMark { history, last_failure_at })`, `newest_failure(view)` give a `StageAttempt` |
+| `runPrompt(root, id, lead)`, `unattendedBlock(id)` | `run_prompt(root, id, PromptLead)`, `unattended_block(id)` |
+
+```blood
+priv fn run_agent(root: str, options: RunOptions) -> RunReport needs { Workflow, RunHooks } fails { clikit.Fault }
+priv fn planned_routes(config: AriConfig, agent: Option<str>) -> Vec<Option<AgentRef>>
+priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt>
+```
+
+- **`RunHooks` has no default layer.** Whoever starts a run says who takes note of its agents: a layer of its own that writes the lease or the owner of the checkout, or `RunHooks.Nobody`. With `holds_agents()` an agent runs only after `on_spawn` has returned, so its group is known before it does anything.
+- **A signal is no outcome.** `run_agent` ends the agent, then fails with an interruption (`is_interruption(f)`), and records nothing. The caller marks its lease in `catch`, inside `provide { Interrupts.Unheard }`, because every wait of the interrupted ari ends at once, also that for the lock of the lease.
+- `run_agent` checks the routes of every stage and the trust in the repository before it starts the task. A refusal leaves the task as it was.
+- The settings are those from the start of the run, for the agents, the limits and the retries. The gates read their own each time, as `ari done` does.
+- A turn has a result of its own when the agent ran `ari done` or blocked the task; `recorded_result` finds it by the mark that was taken before the turn. Otherwise ari judges the gates itself, unless the agent failed and changed nothing.
+- **The end of a stage writes in this order:** the line of the journal, the record, then the snapshot; at the last stage the record, the removal of the journal, then the active task. A stop in between leaves what TypeScript leaves. The story `writes-order` in `workflow/finish_tests.blood` pins it: a stand-in for git notes the files at each command.
+- **A story with agents** goes through `assert_same_runs`. `["agents", {name: script}, {settings}]` configures shell scripts as agents, and the step `runAgent` gives the report, the prompts, the calls of the hooks and the new lines of the turns file. An agent that needs ari calls `"$HOME/bin/ari" <time> done`, `block <id> <question>` or `note <text>`, a stand-in of the fixture (`testing/loop_helper.blood`); never let one call `ari` from PATH, which is the ari of the user.
+- **What someone else does between two turns** cannot come from the agent, whose group ends with it. `MEANWHILE_STORY` in `run/run_silent_story_tests.blood` starts it from the stand-in for git (`.git/meddle`) and lets it wait for the line `settled` in the turns file, so the order depends on no clock.
+
 ## Leases, locks and branches
 
 | TypeScript | Here |
@@ -853,8 +860,10 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `policy:` for what an agent may write and run, `trust:` for the trust in the commands of a repository, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task, `review:` for the copy, the prompt and the verdict of a review and for what argus says, `launch:` for the path by which the system finds a program, `agent:` for agents and the other programs of a repository, `ledger:` for turns files, logs and totals, `usage:` for what an agent used, `decision:` for signed decisions and the records of earlier commits, `lease:` for leases and the lock of a run, `queue:` for git, places, branches and commands of a run, `claim:` for who holds a task, `worker:` for the ari that works on one, `hookfile:` for the hooks in settings files, `managed:` for installing, removing and receipts, `home-guard:` for the refusal to write outside of a fixture, `git-hooks:`, `agents-md:` for the block of ari and the first configuration, `sleep:` for the pass, proposals and what takes them back, `task:` for the life of a task, `document:` for what its commands print, `presence:` for how a person confirms, `verify:` for what `ari verify` judges, `approvals-proposals:` and `approvals-decisions:` for what a person decides about a task, `approvals-inbox:` for what waits for one, `decide:` for `ari approve`, `propose:` for `ari propose`, `task-notes:` for what a task left behind, `snapshot:` for saved plans, `import:` for the memory of Claude Code, `command:` for `ari note`, `ari context` and `ari memory` with its browser.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `policy:` for what an agent may write and run, `trust:` for the trust in the commands of a repository, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task, `review:` for the copy, the prompt and the verdict of a review and for what argus says, `launch:` for the path by which the system finds a program, `agent:` for agents and the other programs of a repository, `ledger:` for turns files, logs and totals, `usage:` for what an agent used, `decision:` for signed decisions and the records of earlier commits, `lease:` for leases and the lock of a run, `queue:` for git, places, branches and commands of a run, `claim:` for who holds a task, `worker:` for the ari that works on one, `run:` for the prompt, the turns and the end of a run on one task, `hookfile:` for the hooks in settings files, `managed:` for installing, removing and receipts, `home-guard:` for the refusal to write outside of a fixture, `git-hooks:`, `agents-md:` for the block of ari and the first configuration, `sleep:` for the pass, proposals and what takes them back, `task:` for the life of a task, `document:` for what its commands print, `presence:` for how a person confirms, `approvals-proposals:` and `approvals-decisions:` for what a person decides about a task, `approvals-inbox:` for what waits for one, `decide:` for `ari approve`, `propose:` for `ari propose`, `task-notes:` for what a task left behind, `verify:` for what `ari verify` judges, `snapshot:` for saved plans, `import:` for the memory of Claude Code, `command:` for `ari note`, `ari context` and `ari memory` with its browser.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
-- **No test may reach the home of a person.** A test that writes below a home, a state directory or a user configuration first calls `require_own_home(dir)`, in the block that provides the environment; it fails unless all those places lie in the fixture. A query of `scripts/` calls `requireOwnHome(root)` of `own-home.ts`. Provide that environment directly around the code that needs it, never around the call of a closure that was passed in, because a closure keeps the services of the place where it was written. The second barrier is `scripts/test.sh`, and `scripts/record.sh` with it: it runs the tests with an empty temporary directory as HOME (`scripts/throwaway-home.sh`).
+- **No test may reach the home of a person.** A test that writes below a home, a state directory or a user configuration first calls `require_own_home(dir)`, in the block that provides the environment; it fails unless all those places lie in the fixture. A query of `scripts/` calls `requireOwnHome(root)` of `own-home.ts`. Provide that environment directly around the code that needs it, never around the call of a closure that was passed in, because a closure keeps the services of the place where it was written. The second barrier is `scripts/test.sh`, and `scripts/record.sh` with it: it runs the tests with a temporary directory as HOME (`scripts/throwaway-home.sh`), in which git refuses a commit without a named author, as on the Linux runners.
+- **An answer must not depend on where the temporary directory lies.** It is below `/var/folders` on macOS and in `/tmp` on Linux, so a path such as `/tmp/*` names the fixture on one of them only. Run a new recording with `TMPDIR` below `/tmp` too.
+- The test runner names only the type of the failure that ends a test. Let a test whose fixture or subject can fail end in `ends_with(message, hint)?`, which shows what the fault says.
 - Pin every bug fix with a test that fails without it.

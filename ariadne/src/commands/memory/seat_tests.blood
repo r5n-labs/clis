@@ -8,8 +8,8 @@ priv const SEAT_POINTER: str = "›"
 priv const DOWN_KEY: str = "\u{1b}[B"
 priv const CLEAR_KEY: str = "\u{15}"
 priv const ENTER_KEY: str = "\r"
-/// What stands for the hint of a choice that this build of ari cannot offer yet.
-priv const UNFINISHED_HINT: str = "<unfinished>"
+/// What `clikit` shows beside a choice that cannot be picked and has no hint of its own.
+priv const CLOSED_HINT: str = "not available"
 /// What a scripted person types when the answer is a number.
 priv const TYPED_WORDS: [str; 12] = ["builds", "bun npm", "", "  ", "src/**", "src/a/x.ts,docs/*.md", "/etc/**", "../x", "nothing matches this", "cache, scope", ",", "the"]
 
@@ -168,7 +168,7 @@ priv fn seat_question(frame: str) -> SeatQuestion {
     for i in 0..gaps.len() {
         let gap = 2 + widest - std.text.str_width(q.choices[i].label)
         if !gaps[i].is_empty() { q.choices[i].hint = gaps[i][gap..].clone() }
-        if q.choices[i].label == "Tasks" { q.choices[i].hint = UNFINISHED_HINT.clone() }
+        if q.choices[i].disabled && q.choices[i].hint == CLOSED_HINT { q.choices[i].hint = "" }
     }
     q
 }
@@ -184,14 +184,8 @@ priv fn question_line(question: SeatQuestion, answer: str) -> str {
     ]))
 }
 
-/// Whether `label` leads to a part of the browser that this build of ari does not have yet.
-priv fn leads_to_gap(label: str) -> bool {
-    label == "Tasks" || label == "Task" || label.starts_with("Open task ")
-}
-
 /// The keys that answer `question` with `answer`: a number, which every question can take, or the start of a
 /// label, a list of labels or a text. Anything else is Escape.
-/// A label with `=` in front is taken even when it leads to an unfinished part.
 priv fn seat_keys(question: SeatQuestion, answer: str) -> str {
     let given: std.json.Value = parse_js(answer) ?? .Null
     if given is .Null { return "\u{1b}" }
@@ -210,9 +204,8 @@ priv fn seat_keys(question: SeatQuestion, answer: str) -> str {
         },
         .Select | .Confirm => {
             let open: Vec<u64> = []
-            for i in 0..question.choices.len() { if !question.choices[i].disabled && !leads_to_gap(question.choices[i].label) { open.push(i) } }
+            for i in 0..question.choices.len() { if !question.choices[i].disabled { open.push(i) } }
             let picked: Option<u64> = if number is .Some(n) { .Some(open[n % open.len()]) } else { .None }
-            for i in 0..question.choices.len() { if words == "=${question.choices[i].label}" { picked = .Some(i) } }
             if number is .None { for i in open { if picked is .None && question.choices[i].label.starts_with(words) { picked = .Some(i) } } }
             let .Some(target) = picked else { return "\u{1b}" }
             let keys = ""

@@ -23,8 +23,10 @@ priv struct Repository {
 }
 
 /// `projectFinder`: finds the projects that govern a path and asks git once for each repository.
-/// `projects` holds those found so far, in the order in which they were opened.
+/// `projects` holds those found so far, in the order in which they were opened. A finder serves one decision,
+/// because it keeps what it found: `known` has the places of the paths that were asked about.
 priv struct ProjectFinder {
+    known: KnownPlaces = KnownPlaces {}
     projects: Vec<Project> = []
     opened: Map<str, u64> = Map.new()
     governed: Map<str, Vec<u64>> = Map.new()
@@ -40,7 +42,7 @@ priv fn project_at(mut finder: ProjectFinder, path: str) -> Option<u64> needs { 
 /// inside out. A repository that the one around it does not ignore is part of it. A path that names its file
 /// by numbers is refused, because the file may be one that a project guards.
 priv fn governing_projects(mut finder: ProjectFinder, path: str) -> Vec<u64> needs { UserPlaces } fails { clikit.Fault } {
-    let place = canonical_path(path)
+    let place = known_place(mut finder.known, path)
     if is_numbered_file(place) { fail exit_fault("ari cannot tell which file $path is", "Name the file by its path") }
     let directory = existing_directory(place)
     if finder.governed.lookup(directory) is .Some(known) { return known }
@@ -63,9 +65,9 @@ priv fn is_directory_at(path: str) -> bool needs { std.sys.Fs } {
 
 /// `holdsProject`: whether `directory` is a repository with a project of ari. The home directory holds
 /// ari's own state, so there it takes a configuration too.
-priv fn holds_project(directory: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
+priv fn holds_project(mut known: KnownPlaces, directory: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
     if !exists_at(join_path(directory, GIT_ENTRY)) || !exists_at(join_path(directory, ARI_DIRECTORY)) { return false }
-    exists_at(join_path(directory, CONFIG_PATH)) || directory != canonical_path(user_home()?)
+    exists_at(join_path(directory, CONFIG_PATH)) || directory != known_place(mut known, user_home()?)
 }
 
 /// `faultOf`: the message of `f` and its hint.
@@ -78,7 +80,7 @@ priv fn governing_directory(mut finder: ProjectFinder, directory: str) -> Vec<u6
     let above = directories_above(directory)
     let holding: Set<str> = Set.new()
     for place in above {
-        if holds_project(place)? { holding.insert(place.clone()) }
+        if holds_project(mut finder.known, place)? { holding.insert(place.clone()) }
     }
     if holding.is_empty() { return out }
     let inner: Option<Repository> = .None
@@ -113,21 +115,21 @@ priv fn existing_directory(path: str) -> str needs { std.sys.Fs } {
 /// The repository whose working tree starts at `directory`, or `.None` when git finds another one there.
 priv fn repository_at(mut finder: ProjectFinder, directory: str) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
     if finder.repositories.lookup(directory) is .Some(known) { return known }
-    let out = describe_repository(directory)?
+    let out = describe_repository(mut finder.known, directory)?
     finder.repositories.insert(directory.clone(), out.clone())
     out
 }
 
-priv fn describe_repository(directory: str) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
+priv fn describe_repository(mut known: KnownPlaces, directory: str) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
     let answer = run_git(directory, DESCRIBE_REPOSITORY, GitOptions { allowed: [SUCCESS, FATAL] })?
     if answer.exit_code != SUCCESS {
         return .Some(Repository { root: directory.clone(), git_directories: [join_path(directory, GIT_ENTRY)], fault: .Some("git cannot read the repository at $directory") })
     }
     let lines = answer.stdout.split("\n")
-    if canonical_path(lines.get_cloned(0) ?? "") != directory { return .None }
+    if known_place(mut known, lines.get_cloned(0) ?? "") != directory { return .None }
     let common = resolve_path(directory, lines.get_cloned(2) ?? "")
-    let git_directories: Vec<str> = [canonical_path(lines.get_cloned(1) ?? "")]
-    let shared = canonical_path(common)
+    let git_directories: Vec<str> = [known_place(mut known, lines.get_cloned(1) ?? "")]
+    let shared = known_place(mut known, common)
     if !git_directories.contains(shared) { git_directories.push(shared) }
     .Some(Repository { root: directory.clone(), git_directories, place: .Some(GitPlace { state: resolve_path(directory, lines.get_cloned(3) ?? ""), common }) })
 }

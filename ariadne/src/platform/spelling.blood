@@ -7,38 +7,30 @@ priv const DATA_VOLUME: str = "/System/Volumes/Data"
 priv const NUMBERED_FILES: str = "/.vol/"
 priv const ASCII_CASE_BIT: u8 = 0x20
 
-/// The absolute `path`, which stands and has no links, as the file system spells it. macOS finds a file by
-/// a name in another case or another normal form too, and `realpathSync` gives the stored name.
-priv fn stored_path(path: str) -> str needs { std.sys.Fs } {
-    let out = ""
-    for name in path.split(SEPARATOR) {
-        if !name.is_empty() { out = "$out/${stored_name(out, name)}" }
-    }
-    if out.is_empty() { return SEPARATOR.clone() }
-    without_data_volume(out)
-}
-
 /// Whether `path` names a file by numbers. No call that ari has tells which path that is.
 priv fn is_numbered_file(path: str) -> bool {
     path.starts_with(NUMBERED_FILES)
 }
 
-/// The name in the directory `parent` that `name` finds. The one that is spelled the same wins, since two
-/// names can be one file; otherwise it is the only one that differs in case or normal form alone and is the
-/// same file. `name` stays when there is no such name, or when `parent` cannot be listed.
-priv fn stored_name(parent: str, name: str) -> str needs { std.sys.Fs } {
-    if !has_other_spelling(parent, name) { return name.clone() }
-    let listed = try std.sys.Fs.list(if parent.is_empty() { SEPARATOR } else { parent })
-    let .Ok(entries) = listed else { return name.clone() }
-    if entries.any({ e => e.name == name }) { return name.clone() }
+/// The one of `names`, which stand in the directory `parent`, that `name` finds. The one that is spelled the
+/// same wins, since two names can be one file; otherwise it is the only one that differs in case or normal
+/// form alone and is the same file. `name` stays when there is no such name.
+priv fn spelling_among(names: [str], parent: str, name: str) -> str needs { std.sys.Fs } {
+    if names.any({ stored => stored == name }) { return name.clone() }
     let folded = folded_name(name)
     let found: Option<str> = .None
-    for e in entries {
-        if folded_name(e.name) != folded || !is_same_file("$parent/$name", "$parent/${e.name}") { continue }
+    for stored in names {
+        if folded_name(stored) != folded || !is_same_file("$parent/$name", "$parent/$stored") { continue }
         if found.is_some() { return name.clone() }
-        found = .Some(e.name.clone())
+        found = .Some(stored.clone())
     }
     found ?? name.clone()
+}
+
+/// The names in the directory `parent`, empty for the root, or nothing when it cannot be listed.
+priv fn listed_names(parent: str) -> Vec<str> needs { std.sys.Fs } {
+    let listed = try std.sys.Fs.list(if parent.is_empty() { SEPARATOR } else { parent })
+    if listed is .Ok(entries) { entries.map({ e => e.name.clone() }) } else { [] }
 }
 
 /// Whether `parent` may hold the file `name` under another spelling: always with characters beyond ASCII,

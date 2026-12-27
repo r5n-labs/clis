@@ -28,7 +28,7 @@ priv struct ProjectRules {
 /// `editProblem`: why an agent must not change the file at the absolute `path`, or none.
 priv fn edit_problem(mut finder: ProjectFinder, path: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     if home_problem(mut finder, path)? is .Some(reason) { return .Some(reason) }
-    let target = canonical_path(path)
+    let target = known_place(mut finder.known, path)
     let governing = governing_projects(mut finder, target)?
     if git_problem(finder.projects, target) is .Some(reason) { return .Some(reason) }
     for at in governing {
@@ -49,7 +49,7 @@ priv fn write_problems(mut finder: ProjectFinder, targets: [WriteTarget]) -> Vec
         stop_if_interrupted()?
         let removes = given.kind is .Removed
         let link = removes && link_at(given.path).is_some()
-        let target = if link { join_path(canonical_path(dir_name(given.path)), base_name(given.path, "")) } else { canonical_path(given.path) }
+        let target = if link { join_path(known_place(mut finder.known, dir_name(given.path)), base_name(given.path, "")) } else { known_place(mut finder.known, given.path) }
         let touched = governing_projects(mut finder, target)?
         if git_problem(finder.projects, target) is .Some(reason) { out.push(reason) }
         if removes { for at in 0..finder.projects.len() { if inside(target, finder.projects[at].root).is_some() && !touched.contains(at) { touched.push(at) } } }

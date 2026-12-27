@@ -128,10 +128,10 @@ priv fn shell_union(places: [ShellPlace]) -> ShellPlace {
 }
 
 /// `workTreePlace`: where git, which runs in `place`, looks for paths when `work_tree` is its working tree.
-priv fn shell_work_tree_place(place: ShellPlace, work_tree: str) -> ShellPlace needs { std.sys.Fs } {
+priv fn shell_work_tree_place(mut known: KnownPlaces, place: ShellPlace, work_tree: str) -> ShellPlace needs { std.sys.Fs } {
     if is_shell_dynamic_word(work_tree) { return ShellPlace { directories: place.directories.clone(), unknown: true } }
     let directories: Vec<str> = []
-    for directory in place.directories { directories.push(pathspec_base(directory, work_tree)) }
+    for directory in place.directories { directories.push(pathspec_base(mut known, directory, work_tree)) }
     if place.unknown && work_tree.starts_with("/") { directories.push(resolve_path("/", work_tree)) }
     ShellPlace { directories: unique_texts(directories), unknown: place.unknown }
 }

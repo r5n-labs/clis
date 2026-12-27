@@ -97,21 +97,11 @@ async function memoryCommandActs(root: string): Promise<Record<string, Act>> {
   };
 }
 
-/** `lines` without the git commands of the browser, which also counts the notes of the tasks in TypeScript. */
-function withoutBrowserGit(lines: readonly string[]): string[] {
-  let isBrowser = false;
-  return lines.filter((line) => {
-    if (line.startsWith("[")) isBrowser = line.startsWith('["browse"');
-    return !(isBrowser && line.startsWith("git "));
-  });
-}
-
 export const memoryCommandQueries: Record<string, Query> = {
   ...browserQueries,
   "memory-commands": async () => {
     await takeQuestions();
-    const lines = await stepsQuery({ acts: memoryCommandActs, named: importNames, places: PLACES, sorted: true })();
-    return withoutBrowserGit(lines.split("\n")).join("\n");
+    return stepsQuery({ acts: memoryCommandActs, named: importNames, places: PLACES, sorted: true })();
   },
   "memory-documents": async () => {
     const { describeCommand } = await import(join(checkout, "packages/core/src/cli/describe.ts"));

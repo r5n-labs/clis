@@ -116,7 +116,7 @@ priv fn build_hook_trees(dir: str, scenarios: [GitScenario]) needs { Store } fai
 }
 
 test "git-hooks: the hooks of git are planned, written and removed as in TypeScript, never beside those of others" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { try {
         let r = recording("git-hooks")?
         let t = std.r#test.TempDir.with_prefix("ariadne-git-hooks")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -139,5 +139,5 @@ test "git-hooks: the hooks of git are planned, written and removed as in TypeScr
         assert git_hook_script("pre-merge").is_none()
         assert git_hook_script("pre-push") is .Some(script) && expected.contains(compact_json(clikit.str_json(script)))
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

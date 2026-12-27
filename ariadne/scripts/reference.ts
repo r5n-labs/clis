@@ -13,6 +13,7 @@ import { importQueries } from "./reference-import";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
+import { loopQueries } from "./reference-loop";
 import { managedQueries } from "./reference-managed";
 import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
@@ -61,6 +62,7 @@ const queries: Record<string, Query> = {
   ...importQueries,
   ...journalQueries,
   ...lockQueries,
+  ...loopQueries,
   ...managedQueries,
   ...markdownQueries,
   ...memoryQueries,

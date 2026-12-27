@@ -64,6 +64,13 @@ priv fn entry_choice(entry: KnowledgeEntry, prefix: str) -> clikit.Choice needs 
     browse_choice(label, "$prefix${name_of(KNOWLEDGE_STATUSES, entry.status)}, $tier, scope $scope, from ${listed_or_none(entry.sources)}", false)
 }
 
+/// `taskOption`.
+priv fn task_choice(row: TaskNotesRow) -> clikit.Choice needs { clikit.Console } {
+    let record = row.task.record
+    let hint = "${counted(record.notes.len(), "note")}, ${unpromoted_notes(record)} unpromoted, ${counted(row.answers, "answer")}, ${counted_as(row.entries, "entry", "entries")}"
+    browse_choice("${row.task.contract.id}  ${name_of(TASK_STATUSES, record.status)}  ${row.task.contract.title}", hint, false)
+}
+
 /// `snapshotOption`.
 priv fn snapshot_choice(entry: SnapshotEntry) -> clikit.Choice needs { clikit.Console } {
     let hint = match entry.work {

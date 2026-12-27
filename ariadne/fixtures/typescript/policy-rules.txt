@@ -467,6 +467,8 @@ ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home direc
 ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
@@ -516,6 +518,8 @@ ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home direc
 ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -565,6 +569,8 @@ ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home dir
 ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -614,6 +620,8 @@ ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home dir
 ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -663,6 +671,8 @@ ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home dir
 ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -712,6 +722,8 @@ ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home dir
 ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -761,6 +773,8 @@ ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home direc
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -810,6 +824,8 @@ ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home direc
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":":y/z is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); pass the paths to change instead of their directory"}
