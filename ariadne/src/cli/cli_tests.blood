@@ -56,9 +56,9 @@ test "cli: a command is refused with exit 1 and never answered as if it were don
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let text = ari_transcript(["task"], t.path())?
-        assert text.starts_with("exit 1\n--- stderr\nerror: This build of ari cannot answer \"task\"")
-        let document = ari_transcript(["task", "--json"], t.path())?
+        let text = ari_transcript(["no-such-command"], t.path())?
+        assert text.starts_with("exit 1\n--- stderr\nerror: This build of ari cannot answer \"no-such-command\"")
+        let document = ari_transcript(["no-such-command", "--json"], t.path())?
         assert document.starts_with("exit 1\n{\n  \"error\": {\n    \"_tag\": \"Exit\",")
     }
 }

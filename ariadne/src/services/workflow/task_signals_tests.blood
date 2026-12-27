@@ -45,7 +45,7 @@ priv fn temporary_leftovers(home: str) -> Vec<str> needs { std.sys.Fs } fails { 
 /// Only the journal may tell of gates that ran. The end of the last stage is recorded before ari forgets the
 /// active task, so a signal in between leaves a pointer to a task that is done.
 test "task: a signal at any git command of an operation is no answer and changes nothing of the task" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-signals")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
@@ -102,7 +102,7 @@ priv fn shot_at(place: str, here: str, run: str) -> str {
 }
 
 test "gate: a signal while a command of a gate runs is neither a pass nor a failure" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-shots")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

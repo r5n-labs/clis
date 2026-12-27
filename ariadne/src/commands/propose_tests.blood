@@ -157,7 +157,7 @@ priv fn sampled(seed: u64, lines: [Vec<str>]) -> Vec<Vec<str>> {
 
 @timeout(ms: 1200000)
 test "propose: a proposal is filed, replaced, refused and withdrawn as in TypeScript, and names its command" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("propose")?
         let t = std.r#test.TempDir.with_prefix("ariadne-propose")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -170,7 +170,7 @@ test "propose: a proposal is filed, replaced, refused and withdrawn as in TypeSc
 
 @timeout(ms: 1200000)
 test "propose: every combination of the options of both commands is refused or taken as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("propose-usage")?
         let t = std.r#test.TempDir.with_prefix("ariadne-usage")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -188,7 +188,7 @@ test "propose: every combination of the options of both commands is refused or t
 }
 
 test "propose: a file that the inbox could not read is not written, and the earlier proposal stays" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-too-long")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

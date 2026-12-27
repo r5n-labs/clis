@@ -12,14 +12,6 @@ priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, 
     (copied(call.options), call.operands.clone())
 }
 
-/// Runs the command line `words`, without the name of the program.
-priv fn run_words(words: [str]) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
-    match read_request(words, ari_commands())? {
-        .Run(name, call) => run_named_command(name, call)?,
-        .Say(_) => fail plain_fault("No command in ${std.text.join(words.to_vec(), " ")}"),
-    }
-}
-
 /// What a caller sees of the command line `args[1..]` in the working tree that `args[0]` names: the exit
 /// code, stdout and stderr, or the failure that JSON mode writes.
 priv fn ari_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { Seated } fails { clikit.Fault } {
@@ -28,7 +20,7 @@ priv fn ari_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { 
     let json = words.contains(JSON_FLAG)
     let is_terminal = args[0].get_view("tty") is .Some(.Bool(true))
     let owners: Map<str, u32> = Map.new()
-    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet } {
+    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
         let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words) } } else { provide { JsonConsole } { try run_words(words) } }
         let seen = clikit.captured(0)
         match ran {
@@ -52,7 +44,7 @@ priv fn browse_answer(root: str, args: [std.json.Value]) -> std.json.Value needs
     let script: Vec<str> = []
     for answer in items_of(args[1]) { script.push(compact_json(answer)) }
     let owners: Map<str, u32> = Map.new()
-    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet } {
+    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
             let ran = try run_words(["memory", "--browse"])
             let seen: Vec<std.json.Value> = []

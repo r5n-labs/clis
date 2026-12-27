@@ -255,14 +255,14 @@ priv const IMPORT_STORY: str = r#"
 
 @timeout(ms: 900000)
 test "review: argus gives the reviewer its candidates as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         assert_same_reviews("review-argus-evidence", [("evidence", EVIDENCE_STORY), ("guarded", GUARDED_STORY)])?
     }
 }
 
 @timeout(ms: 900000)
 test "review: argus hears of the answers as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         assert_same_reviews("review-argus-answers", [("verdicts", VERDICTS_STORY), ("imports", IMPORT_STORY)])?
     }
 }

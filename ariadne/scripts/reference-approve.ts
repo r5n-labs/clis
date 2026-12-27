@@ -141,8 +141,11 @@ export async function approveActs(root: string): Promise<Record<string, Act>> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { approve } = await loadSource("commands/approve.ts");
   const { propose } = await loadSource("commands/propose.ts");
+  const { task } = await loadSource("commands/task.ts");
+  const { check, done, next, scope } = await loadSource("commands/gates.ts");
   const { collectInbox } = await loadSource("services/approvals/inbox.ts");
-  const cli = defineCli({ bin: "ari", commands: [approve, propose], description: "x", name: "x", version: "0" });
+  const commands = [approve, propose, task, next, check, done, scope];
+  const cli = defineCli({ bin: "ari", commands, description: "x", name: "x", version: "0" });
 
   const names = async (): Promise<Names> => {
     try {
@@ -233,8 +236,10 @@ export const approveQueries: Record<string, Query> = {
     const { describeCommand } = await import(join(checkout, "packages/core/src/cli/describe.ts"));
     const { approve } = await loadSource("commands/approve.ts");
     const { propose } = await loadSource("commands/propose.ts");
+    const { task } = await loadSource("commands/task.ts");
+    const { check, done, next, scope } = await loadSource("commands/gates.ts");
     const { stableStringify } = await loadSource("domain/json.ts");
-    return [approve, propose]
+    return [approve, propose, task, next, check, done, scope]
       .map((command) => describedCommand(describeCommand(command, command.name) as Described, stableStringify))
       .join("\n");
   },

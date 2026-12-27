@@ -73,7 +73,7 @@ priv const RELEASED_STORY: str = r#"
 "#
 
 test "task: what others change while ari works is seen under the lock, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("task-meddled")?
         let t = std.r#test.TempDir.with_prefix("ariadne-meddled")?
         defer std.r#test.TempDir.close_quiet(move t)

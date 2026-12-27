@@ -81,13 +81,13 @@ priv const ENVIRONMENT_STORY: str = r#"
 "#
 
 test "run: each stage goes to its agent, and a run without one starts nothing, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-routing", [("routed", ROUTED_STORY), ("unrouted", UNROUTED_STORY), ("later-stages", LATER_STAGES_STORY)])?
     }
 }
 
 test "run: what an agent gets from the environment and from its settings, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-environment", [("environment", ENVIRONMENT_STORY)])?
     }
 }
@@ -148,7 +148,7 @@ priv const RUN_FILES_STORY: str = r#"
 "#
 
 test "run: how a run goes on after another, what it tells its caller and which files it keeps, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-resumed", [("resumed", RESUMED_STORY), ("hooks", HOOKS_STORY), ("files", RUN_FILES_STORY)])?
     }
 }

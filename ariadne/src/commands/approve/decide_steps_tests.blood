@@ -3,39 +3,6 @@ namespace ariadne
 /// The columns of a terminal whose size nobody knows.
 priv const USUAL_COLUMNS: u64 = 80
 
-priv fn asked_approve_flags(flags: std.json.Value) -> ApproveFlags {
-    ApproveFlags {
-        accept: flag_text(flags, "accept"),
-        answer: flag_text(flags, "answer"),
-        config: is_on(flags, "config"),
-        contract: is_on(flags, "contract"),
-        onto: flag_text(flags, "onto"),
-        reason: flag_text(flags, "reason"),
-        revoke: is_on(flags, "revoke"),
-        yes: is_on(flags, "yes"),
-    }
-}
-
-priv fn asked_propose_flags(flags: std.json.Value) -> ProposeFlags {
-    ProposeFlags { answer: flag_text(flags, "answer"), contract: is_on(flags, "contract"), onto: flag_text(flags, "onto"), reason: flag_text(flags, "reason"), withdraw: is_on(flags, "withdraw") }
-}
-
-/// Runs the command line `words`, without the name of the program.
-priv fn run_deciding_words(words: [str], json: bool) -> clikit.Outcome needs { Deciding } fails { clikit.Fault } {
-    let rest = words[1..].to_vec()
-    match words[0] {
-        "approve" => {
-            let (flags, operands) = command_words(approve_command(), rest)?
-            run_approve(asked_approve_flags(flags), operand_at(operands, 0), json)?
-        },
-        "propose" => {
-            let (flags, operands) = command_words(propose_command(), rest)?
-            run_propose(asked_propose_flags(flags), operand_at(operands, 0))?
-        },
-        _ => fail plain_fault("No command ${words[0]}"),
-    }
-}
-
 /// The codes that the inbox of `root` has now, each with the kind and the subject that it stands for.
 priv fn code_names(root: str) -> Vec<(str, str)> needs { Store, clikit.Sys } {
     let out: Vec<(str, str)> = []
@@ -94,7 +61,7 @@ priv fn reasons_said() -> Vec<std.json.Value> needs { std.sys.Fs, std.sys.Env } 
 /// What a caller sees of the command line `args[1..]` in `root`: the exit code, what stands on the standard streams or
 /// the failure that JSON mode writes, the reasons of the dialog and what a person at a terminal saw. A person answers
 /// when `args[0]` says so.
-priv fn decided_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { Workflow } fails { clikit.Fault } {
+priv fn decided_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { Storied } fails { clikit.Fault } {
     let names = code_names(root)
     let words = with_codes(args[1..], names, root)
     let json = words.contains(JSON_FLAG)
@@ -106,8 +73,8 @@ priv fn decided_answer(root: str, args: [std.json.Value]) -> std.json.Value need
     let members: Vec<(str, std.json.Value)> = []
     provide { std.sys.Stdio.Capture } {
         std.sys.Stdio.Capture.set_tty(is_terminal)
-        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, ScriptedSeat(script, root, columns) } {
-            let ran = if json || !is_terminal { provide { JsonConsole } { try run_deciding_words(words, json) } } else { try run_deciding_words(words, json) }
+        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, std.os.Libc, ScriptedSeat(script, root, columns) } {
+            let ran = if json || !is_terminal { provide { JsonConsole } { try run_words(words) } } else { try run_words(words) }
             let seen = clikit.captured(0)
             let err = ("err", clikit.str_json(without_breaks(unpainted(seen.err), root)))
             match ran {
@@ -167,19 +134,19 @@ priv fn pictured_texts(root: str, words: [str]) -> Vec<str> needs { Deciding } f
 }
 
 /// The exit code of the command line `words` in JSON mode, and its failure.
-priv fn usage_answer(words: [str]) -> std.json.Value needs { Deciding } {
-    match (try run_deciding_words(words, true)) {
+priv fn usage_answer(words: [str]) -> std.json.Value needs { Deciding, std.os.Libc } {
+    match (try run_words(words)) {
         .Ok(outcome) => js_list([count_json(outcome.code.to_u64())]),
         .Err(f) => js_list([count_json(f.code.to_u64()), clikit.str_json(f.tag), clikit.str_json(f.message), clikit.str_json(f.hint)]),
     }
 }
 
 /// What Blood gives for the step `name` of the query `tasks` that runs one of the two commands in `root`.
-priv fn deciding_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+priv fn deciding_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     if name == "ari" { return .Some(decided_answer(root, args)?) }
     let owners: Map<str, u32> = Map.new()
     provide { std.sys.Stdio.Capture } {
-        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, JsonConsole } {
+        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, std.os.Libc, JsonConsole } {
             if name == "pictured" { return .Some(texts_json(pictured_texts(root, with_codes(args, code_names(root), root))?)) }
             let out: Vec<std.json.Value> = []
             for line in args { out.push(usage_answer(texts_of(line))) }

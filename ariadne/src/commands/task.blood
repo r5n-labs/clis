@@ -1,0 +1,245 @@
+namespace ariadne
+
+/// The options of `ari task`, as the command line gives them.
+@derive(std.Eq, std.Show)
+priv struct TaskFlags {
+    block: Option<str> = .None
+    label: Option<str> = .None
+    title: Option<str> = .None
+    pack: Option<str> = .None
+    priority: Option<str> = .None
+    ready: bool = false
+    scope: Option<str> = .None
+    start: bool = false
+    status: Option<str> = .None
+}
+
+/// `TaskMode`: what `ari task` changes.
+@derive(Copy, std.Eq, std.Show)
+priv enum TaskMode {
+    Block,
+    Create,
+    Ready,
+    Start,
+}
+
+/// Each mode with its option, in the order in which a message names them.
+priv const TASK_MODES: [(str, TaskMode); 4] = [("--block", .Block), ("--new", .Create), ("--ready", .Ready), ("--start", .Start)]
+priv const NEW_TASK_FORM: str = "ari task --new <title>"
+priv const TASK_LIST_FORM: str = "ari task [--status <list>] [--label <list>]"
+priv const NO_TASKS_YET: str = "No tasks yet. Run ari task --new \"<title>\""
+
+priv fn task_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "task",
+        description: "List, show, create, ready, start and block tasks",
+        options: [
+            clikit.OptionDoc { flag: "--block", value: "value", description: "Block the task with this question for a person" },
+            clikit.OptionDoc { flag: "--label", value: "value", description: "With --new: labels, comma-separated; without an id or a mode: list only tasks with one of these labels" },
+            clikit.OptionDoc { flag: "--new", value: "value", description: "Create a task contract from this title" },
+            clikit.OptionDoc { flag: "--pack", value: "value", description: "With --new: the methodology pack (default: config.pack)" },
+            clikit.OptionDoc { flag: "--priority", value: "value", description: "With --new: the priority (${table_names(PRIORITIES)}; default ${name_of(PRIORITIES, DEFAULT_PRIORITY)})" },
+            clikit.OptionDoc { flag: "--ready", description: "Validate the draft contract and mark the task ready" },
+            clikit.OptionDoc { flag: "--scope", value: "value", description: "With --new: scope globs, comma-separated" },
+            clikit.OptionDoc { flag: "--start", description: "Start the task in this worktree (a draft is made ready first), or adopt one no worktree holds" },
+            clikit.OptionDoc { flag: "--status", value: "value", description: "Without an id: list only these statuses, comma-separated (${table_names(TASK_STATUSES).replace(", ", ",")})" },
+        ],
+        positionals: [clikit.PositionalDoc { name: "id", description: "Task id (default: list the tasks)" }],
+        examples: [
+            "ari task",
+            "ari task --status ready,active --json",
+            "ari task --label ticket:tracker:ABC-123",
+            "ari task add-profile-inheritance",
+            "ari task --new \"Add profile inheritance\" --pack tdd --scope \"src/profiles/**\"",
+            "ari task --new \"Fix the login redirect\" --priority high --label ticket:tracker:ABC-123",
+            "ari task add-profile-inheritance --start",
+            "ari task add-profile-inheritance --block \"Should child profiles inherit secrets?\"",
+        ],
+    }
+}
+
+/// `ari task`: lists the tasks, shows one, or takes it one step on.
+priv fn run_task(flags: TaskFlags, id: Option<str>, json: bool) -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let asked = task_mode(flags, id)?
+    let root = project_root()?
+    let target = id ?? ""
+    let .Some(mode) = asked else {
+        if id.is_some() {
+            let view = show_task(root, target)?
+            return clikit.Outcome { doc: task_view_json(view), text: render_task_view(view) }
+        }
+        let labels = wanted_labels(flags.label)?
+        let statuses = parse_statuses(comma_list(flags.status))?
+        let listing = tasks_matching(root, TaskFilter { statuses: if statuses.is_empty() { .None } else { .Some(statuses) }, labels })?
+        return clikit.Outcome { doc: task_list_json(listing), text: render_task_list(listing) }
+    }
+    match mode {
+        .Create => {
+            let options = CreateOptions {
+                labels: wanted_labels(flags.label)?,
+                pack: flags.pack.clone(),
+                priority: wanted_priority(flags.priority)?,
+                scope: if flags.scope is .Some(globs) { split_glob_list(globs) } else { [] },
+            }
+            let created = create_task(root, flags.title.clone() ?? "", options)?
+            clikit.Outcome { doc: created_task_json(created), text: if json { "" } else { render_created_task(root, created)? } }
+        },
+        .Ready => {
+            let task = ready_task(root, target)?
+            let own = task.contract.id
+            clikit.Outcome { doc: ready_task_json(task), text: if json { "" } else { "Task \"$own\" is ready; run '${start_command(own)}'\n${commit_hint(root, own)?}" } }
+        },
+        .Start => {
+            let started = start_draft_task(root, target)?
+            let next = started.next
+            clikit.Outcome { doc: started_task_json(started), text: "Task \"${started.task.record.id}\" is active at stage ${next.stage}\n${next.instruction}\nThen: ari check, ari done" }
+        },
+        .Block => {
+            let blocked = block_task(root, target, flags.block.clone() ?? "", false)?
+            if !json { write_warnings(withheld_warnings(blocked.withheld)) }
+            let own = blocked.task.contract.id
+            clikit.Outcome { doc: blocked_task_json(blocked), text: "Task \"$own\" is blocked; a person answers with '${answer_command(own, "<text>")}'" }
+        },
+    }
+}
+
+/// `taskMode`: what `flags` change, nothing for a list or one task, or what is wrong with them.
+priv fn task_mode(flags: TaskFlags, id: Option<str>) -> Option<TaskMode> fails { clikit.Fault } {
+    let modes = TASK_MODES.to_vec().filter({ own => is_mode_given(flags, own.1) })
+    if modes.len() > 1 {
+        let names: Vec<str> = []
+        for (flag, _) in TASK_MODES { names.push(flag.clone()) }
+        fail clikit.usage_error("${modes[0].0} and ${modes[1].0} exclude each other", "Pass at most one of ${std.text.join(names, ", ")}, as in '${task_form(modes[0].1)}'")
+    }
+    let mode: Option<TaskMode> = if modes.is_empty() { .None } else { .Some(modes[0].1) }
+    if flags.status.is_some() && (mode.is_some() || id.is_some()) { fail clikit.usage_error("--status filters the list of tasks", "Run '$TASK_LIST_FORM' without an id or a mode") }
+    if flags.label.is_some() && (id.is_some() || (mode.is_some() && !(mode is .Some(.Create)))) {
+        fail clikit.usage_error("--label goes with --new or filters the list of tasks", "Run 'ari task --new <title> --label <list>' or '$TASK_LIST_FORM' without an id")
+    }
+    if !(mode is .Some(.Create)) && flag_of_new(flags) is .Some(extra) { fail clikit.usage_error("$extra applies only with --new", "Run 'ari task --new <title> $extra <value>'") }
+    let .Some(own) = mode else { return .None }
+    if own is .Create {
+        if id.is_some() { fail clikit.usage_error("--new takes a title, not a task id", "Run '$NEW_TASK_FORM'") }
+        require_mode_text(flags.title, own)?
+        return mode
+    }
+    if id.is_none() { fail clikit.usage_error("${name_of(TASK_MODES, own)} needs a task id", "Run '${task_form(own)}'") }
+    if own is .Block { require_mode_text(flags.block, own)? }
+    mode
+}
+
+priv fn is_mode_given(flags: TaskFlags, mode: TaskMode) -> bool {
+    match mode {
+        .Block => flags.block.is_some(),
+        .Create => flags.title.is_some(),
+        .Ready => flags.ready,
+        .Start => flags.start,
+    }
+}
+
+/// `MODE_FORMS`: how `mode` is written on the command line.
+priv fn task_form(mode: TaskMode) -> str {
+    match mode {
+        .Block => "ari task <id> --block <question>",
+        .Create => NEW_TASK_FORM,
+        .Ready => "ari task <id> --ready",
+        .Start => "ari task <id> --start",
+    }
+}
+
+/// The first option of `flags` that only a new task takes.
+priv fn flag_of_new(flags: TaskFlags) -> Option<str> {
+    if flags.pack.is_some() { return .Some("--pack") }
+    if flags.scope.is_some() { return .Some("--scope") }
+    if flags.priority.is_some() { return .Some("--priority") }
+    .None
+}
+
+priv fn require_mode_text(value: Option<str>, mode: TaskMode) fails { clikit.Fault } {
+    if value is .Some(text) && !is_js_blank(text) { return }
+    fail clikit.usage_error("${name_of(TASK_MODES, mode)} needs a non-empty text", "Run '${task_form(mode)}'")
+}
+
+/// `parsePriority`.
+priv fn wanted_priority(value: Option<str>) -> Option<Priority> fails { clikit.Fault } {
+    let .Some(given) = value else { return .None }
+    for (name, priority) in PRIORITIES { if name == given { return .Some(priority) } }
+    fail clikit.usage_error("Unknown priority \"$given\"", "Choose from ${table_names(PRIORITIES)}")
+}
+
+/// `parseLabels`.
+priv fn wanted_labels(value: Option<str>) -> Option<Vec<str>> fails { clikit.Fault } {
+    if value.is_none() { return .None }
+    let labels = comma_list(value)
+    if labels.is_empty() { fail clikit.usage_error("--label needs at least one label", "Pass --label <label>[,<label>]") }
+    let problems = label_problems(labels)
+    if !problems.is_empty() { fail clikit.usage_error("--label is invalid: ${std.text.join(problems, "; ")}", "Pass distinct labels without whitespace") }
+    .Some(labels)
+}
+
+/// `withheldWarnings`: what ari left out of a question, a line for local knowledge and one for private data.
+priv fn withheld_warnings(withheld: [str]) -> Vec<str> {
+    let (kinds, local): (Vec<str>, Vec<str>) = ([], [])
+    for item in withheld { if is_flag_description(item) { kinds.push(item.clone()) } else { local.push(item.clone()) } }
+    let out: Vec<str> = []
+    if !local.is_empty() { out.push("warning: the question held local knowledge (${std.text.join(local, "; ")}), so ari recorded <local text> or <local id> in its place") }
+    if !kinds.is_empty() { out.push("warning: the question held private data (${std.text.join(kinds, "; ")}), so ari recorded <redacted KIND> or ~ in its place") }
+    out
+}
+
+priv fn render_created_task(root: str, created: CreatedTask) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let id = created.task.contract.id
+    let lines: Vec<str> = ["Created task \"$id\" at ${created.contract_path}"]
+    for design in created.designs { lines.push(if design.created { "Wrote the design template to ${design.path}" } else { "Kept the existing design at ${design.path}" }) }
+    lines.push("Complete its scope, criteria and checks, then run '${start_command(id)}'")
+    lines.push(commit_hint(root, id)?)
+    std.text.join(lines, "\n")
+}
+
+/// `commitHint`: what has to be committed before `ari run --all` takes the task `id`.
+priv fn commit_hint(root: str, id: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let branch = read_ari_config(root)?.run.branch
+    "'ari run --all' runs only committed tasks: commit .ari/tasks/$id.md and .ari/tasks/$id.json on this branch (merge $branch into it first if it holds work you have not merged), and the next run carries them onto $branch"
+}
+
+/// `renderList`: a line for each task, then one for each that cannot be read.
+priv fn render_task_list(listing: TaskListing) -> str {
+    if listing.tasks.is_empty() && listing.invalid.is_empty() { return NO_TASKS_YET.clone() }
+    let lines: Vec<str> = []
+    for task in listing.tasks {
+        let c = task.contract
+        lines.push("${c.id}  ${name_of(TASK_STATUSES, task.record.status)}  ${c.pack}  ${c.title}${task_marks(c)}")
+    }
+    for one in listing.invalid { lines.push("${one.id}  unreadable  ${one.problem}") }
+    std.text.join(lines, "\n")
+}
+
+/// `rowMarks`: the priority and the labels of a task, when it has any that say something.
+priv fn task_marks(contract: Contract) -> str {
+    let marks: Vec<str> = []
+    if priority_of(contract) != DEFAULT_PRIORITY { marks.push("priority ${name_of(PRIORITIES, priority_of(contract))}") }
+    let labels = labels_of(contract)
+    if !labels.is_empty() { marks.push("labels ${std.text.join(labels, ", ")}") }
+    if marks.is_empty() { "" } else { "  [${std.text.join(marks, "; ")}]" }
+}
+
+/// `renderShow`.
+priv fn render_task_view(view: TaskView) -> str {
+    let (contract, record) = (view.task.contract.clone(), view.task.record.clone())
+    let lines: Vec<str> = [
+        "${contract.id}: ${contract.title}",
+        "Status: ${name_of(TASK_STATUSES, record.status)}  Pack: ${contract.pack}  Attempts: ${record.attempts}/${contract.attempts}",
+    ]
+    if view.next is .Some(next) {
+        lines.push("Stage: ${next.stage}${if view.active { " (active here)" } else { "" }}")
+        lines.push("Instruction: ${next.instruction}")
+    }
+    if record.question is .Some(question) { lines.push("Question: $question") }
+    if priority_of(contract) != DEFAULT_PRIORITY { lines.push("Priority: ${name_of(PRIORITIES, priority_of(contract))}") }
+    let labels = labels_of(contract)
+    if !labels.is_empty() { lines.push("Labels: ${std.text.join(labels, ", ")}") }
+    lines.push("Scope: ${if contract.scope.is_empty() { "none" } else { std.text.join(contract.scope, ", ") }}")
+    for criterion in contract.criteria { lines.push("${criterion.id}: ${criterion.text} [${std.text.join(criterion.checks, ", ")}]") }
+    for check in contract.checks { lines.push("check ${check.name} (expect ${name_of(CHECK_EXPECTATIONS, check.expect)}): ${check.run}") }
+    std.text.join(lines, "\n")
+}

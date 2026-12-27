@@ -283,7 +283,7 @@ priv const EVENT_COMMANDS_STEPS: str = r#"
 "#
 
 test "event: an event runs the git commands of TypeScript, and none where ari has no project" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("hook-commands")?
         let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -293,7 +293,7 @@ test "event: an event runs the git commands of TypeScript, and none where ari ha
 }
 
 test "event: a stop, a tool and a compaction change what TypeScript changes" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("hook-reactions")?
         let t = std.r#test.TempDir.with_prefix("ariadne-reactions")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -305,7 +305,7 @@ test "event: a stop, a tool and a compaction change what TypeScript changes" {
 }
 
 test "event: every agent gets the decision about an edit and a command in its own form" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("hook-events")?
         let t = std.r#test.TempDir.with_prefix("ariadne-events")?
         defer std.r#test.TempDir.close_quiet(move t)
