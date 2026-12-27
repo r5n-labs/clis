@@ -268,6 +268,16 @@ ok nothing
 ok [1,"Review of \"guard-it\" by critic (judge-1): FAIL\n  ~ argus (run): 1 candidates in the changed files, 1 added to the prompt; 1 checks answered, 0 without an answer, 0 blocked\n  ~ argus (run) was allowed to send the source of the changed files to its model endpoint"]
 ["read",".git/argus/calls"]
 ok "run|run|--config|<dir>/argus/config.json|--base|6cdc78b919c84100bb3b6aabf31a5cc0b523bbf7|--limit|7|--only|.ari/config.json\n.ari/tasks/guard-it.md\n.gitignore\nsrc/app.txt\nsrc/done.txt\ntools/argus/config.json|--json|CLEF_API_KEY CLOUDFLARE_API_TOKEN TYPESAFE_API_KEY TYPESAFE_API_URL \nrun|run|--config|<dir>/argus/config.json|--base|6cdc78b919c84100bb3b6aabf31a5cc0b523bbf7|--limit|7|--only|.ari/config.json\n.ari/tasks/guard-it.md\n.gitignore\nsrc/app.txt\nsrc/done.txt\ntools/argus/config.json|--json|CLEF_API_KEY CLOUDFLARE_API_TOKEN TYPESAFE_API_KEY TYPESAFE_API_URL \nrun|run|--config|<dir>/argus/config.json|--base|6cdc78b919c84100bb3b6aabf31a5cc0b523bbf7|--limit|7|--only|.ari/config.json\n.ari/tasks/guard-it.md\n.gitignore\nsrc/app.txt\nsrc/done.txt\ntools/argus/config.json|--json|CLEF_API_KEY CLOUDFLARE_API_TOKEN TYPESAFE_API_KEY TYPESAFE_API_URL \nrun|run|--config|<dir>/argus/config.json|--base|6cdc78b919c84100bb3b6aabf31a5cc0b523bbf7|--limit|7|--only|.ari/config.json\n.ari/tasks/guard-it.md\n.gitignore\nsrc/\\[a\\]\\{b\\}\\,\\(c\\)\\!\\@\\+\\#\\*\\?.txt\nsrc/app.txt\nsrc/done.txt\ntools/argus/config.json|--json|CLEF_API_KEY CLOUDFLARE_API_TOKEN TYPESAFE_API_KEY TYPESAFE_API_URL \n"
+["put",".git/argus/calls",""]
+ok nothing
+["sh","echo two >\"src/two$(printf '\\nlines').txt\""]
+ok nothing
+["review",{}]
+ok [1,"Review of \"guard-it\" by critic (judge-1): FAIL\n  ~ argus (run): 1 candidates in the changed files, 1 added to the prompt; 1 checks answered, 0 without an answer, 0 blocked\n  ~ argus (run) was allowed to send the source of the changed files to its model endpoint"]
+["read",".git/argus/calls"]
+ok "run|run|--config|<dir>/argus/config.json|--base|6cdc78b919c84100bb3b6aabf31a5cc0b523bbf7|--limit|7|--only|.ari/config.json\n.ari/tasks/guard-it.md\n.gitignore\nsrc/\\[a\\]\\{b\\}\\,\\(c\\)\\!\\@\\+\\#\\*\\?.txt\nsrc/app.txt\nsrc/done.txt\ntools/argus/config.json|--json|CLEF_API_KEY CLOUDFLARE_API_TOKEN TYPESAFE_API_KEY TYPESAFE_API_URL \n"
+["sh","rm src/two*"]
+ok nothing
 ["sh","for i in $(seq 1001 1510); do echo $i >src/many-$i.txt; done"]
 ok nothing
 ["put",".git/argus/calls",""]
