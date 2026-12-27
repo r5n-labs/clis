@@ -1,0 +1,115 @@
+namespace ariadne
+
+priv const RUN_GIT_FAILED: str = "RunGitFailed"
+priv const QUEUE_RUN_HINT: str = "Fix the repository state there, then run 'ari run --all' again"
+priv const QUEUE_QUERY_HINT: str = "Fix the repository state there, then run the command again"
+/// The exit code of a command that did not start.
+priv const NOT_STARTED: u64 = 127
+priv const LIMITED_TAIL_LINES: u64 = 20
+
+/// `LimitedOutput`: how a command of the configuration ended.
+@derive(std.Eq, std.Show)
+priv struct LimitedOutput {
+    exit_code: u64
+    started: bool
+    timed_out: bool
+    /// The last lines that it wrote, or why it did not start.
+    tail: str
+}
+
+/// `git` of the queue: `run_git` in a worktree of the run, whatever ari's own environment says about
+/// the place of the repository.
+priv fn queue_git(cwd: str, args: [str], options: GitOptions) -> GitOutput needs { Programs } fails { clikit.Fault } {
+    let vars = without_git_location()
+    for v in options.vars { vars.push(v.clone()) }
+    run_git(cwd, args, GitOptions { vars, allowed: options.allowed.clone(), input: options.input.clone() })?
+}
+
+/// `taskGit`: the same with a failure that says what a person does about it, `RunGitFailed`.
+priv fn task_git(cwd: str, args: [str], options: GitOptions) -> GitOutput needs { Programs } fails { clikit.Fault } {
+    queue_git(cwd, args, options) catch { f => fail queue_git_failure(cwd, args, f, QUEUE_RUN_HINT) }
+}
+
+/// `gitFailure`: the failure `f` of git with `args` in `cwd`, for a person. An interruption stays one.
+priv fn queue_git_failure(cwd: str, args: [str], f: clikit.Fault, hint: str) -> clikit.Fault {
+    if is_interruption(f) { return f.clone() }
+    let word: str = if args.len == 0 { "" } else { args[0] }
+    let out = clikit.fault(RUN_GIT_FAILED, "git $word failed in $cwd: ${f.message}", hint)
+    out.causes = [f.message.clone()]
+    for cause in f.causes { out.causes.push(cause.clone()) }
+    out
+}
+
+/// A question to git that it answers with 0 or 1.
+priv fn ask_queue_git(cwd: str, args: [str]) -> GitOutput needs { Programs } fails { clikit.Fault } {
+    queue_git(cwd, args, GitOptions { allowed: [SUCCESS, GIT_NO] }) catch { f => fail queue_git_failure(cwd, args, f, QUEUE_QUERY_HINT) }
+}
+
+/// `taskStateDirectory`: where ari keeps the state of `worktree`.
+priv fn task_state_directory(worktree: str) -> str needs { Programs } fails { clikit.Fault } {
+    resolve_path(worktree, js_trimmed(task_git(worktree, ["rev-parse", "--git-path", STATE_DIRECTORY], GitOptions {})?.stdout))
+}
+
+/// `taskHead`: the commit that `worktree` stands on.
+priv fn task_head(worktree: str) -> str needs { Programs } fails { clikit.Fault } {
+    js_trimmed(task_git(worktree, ["rev-parse", "--verify", "HEAD^{commit}"], GitOptions {})?.stdout)
+}
+
+/// `revision`: the commit that `ref` names, or none.
+priv fn queue_revision(cwd: str, ref: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let found = ask_queue_git(cwd, ["rev-parse", "--verify", "--quiet", "--end-of-options", "$ref^{commit}"])?
+    if found.exit_code == SUCCESS { .Some(js_trimmed(found.stdout)) } else { .None }
+}
+
+/// `ancestor`: whether `newer` is `older` or grew from it.
+priv fn is_queue_ancestor(cwd: str, older: str, newer: str) -> bool needs { Programs } fails { clikit.Fault } {
+    ask_queue_git(cwd, ["merge-base", "--is-ancestor", older.clone(), newer.clone()])?.exit_code == SUCCESS
+}
+
+/// A ref that is about to name another commit.
+priv struct RefMove {
+    ref: str
+    from: str
+    to: str
+}
+
+/// `moveRef`: lets the ref of `m` name its new commit, but only while it names the old one.
+priv fn move_ref(cwd: str, m: RefMove) -> bool needs { Programs } fails { clikit.Fault } {
+    queue_git(cwd, ["update-ref", m.ref.clone(), m.to.clone(), m.from.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?.exit_code == SUCCESS
+}
+
+/// `deleteRef`: removes `ref`, but only while it names `expected`.
+priv fn delete_ref(cwd: str, ref: str, expected: str) -> bool needs { Programs } fails { clikit.Fault } {
+    queue_git(cwd, ["update-ref", "-d", ref.clone(), expected.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?.exit_code == SUCCESS
+}
+
+/// `runLimited`: runs the command `argv` of the configuration in `cwd`, for `seconds` at the most, and
+/// repeats what it wrote on the standard error. Nothing that it started runs on. The caller has asked
+/// whether a person trusts the configuration.
+priv fn run_limited(cwd: str, argv: [str], seconds: f64) -> LimitedOutput needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let vars = absolute_path_vars()
+    for v in without_git_location() { vars.push(v.clone()) }
+    let program = spawned_program(absolute_entries(std.sys.Env.var(PATH_VARIABLE) ?? ""), cwd, argv[0]) catch { f => return not_started(f.message) }
+    let p = Program { argv: argv.to_vec(), cwd: cwd.clone(), vars, limit_ms: std.num.max(timer_ns(seconds) / NS_PER_MS, 1), apart: true }
+    let child = start_child_as(p, program) catch { e => return not_started(spawn_words(e, program)) }
+    let done = finish_program(move child, p)?
+    let output = "${decoded(done.stdout.view_of())}${decoded(done.stderr.view_of())}"
+    if !output.is_empty() { std.sys.Stdio.write_err_bytes_no_sigpipe(std.bytes.of_str(if output.ends_with("\n") { output } else { "$output\n" })) ?? () }
+    LimitedOutput { exit_code: exit_number(done.exit), started: true, timed_out: done.timed_out, tail: last_lines(output, LIMITED_TAIL_LINES) }
+}
+
+priv fn not_started(why: str) -> LimitedOutput {
+    LimitedOutput { exit_code: NOT_STARTED, started: false, timed_out: false, tail: why.clone() }
+}
+
+/// `lastLines`: the last `count` lines of `text` that hold something.
+priv fn last_lines(text: str, count: u64) -> str {
+    let lines = text.split("\n").filter({ line => !is_js_blank(line) })
+    std.text.join(lines[lines.len() - std.num.min(count, lines.len())..].to_vec(), "\n")
+}
+
+/// `reasonOf`: what `f` says and what to do about it, on one line.
+priv fn reason_of(f: clikit.Fault) -> str {
+    if f.hint.is_empty() { f.message.clone() } else { "${f.message}; ${f.hint}" }
+}

@@ -1,0 +1,89 @@
+namespace ariadne
+
+priv const TIP_TASKS_PREFIX: str = "$ARI_DIRECTORY/$TASKS_DIRECTORY/"
+priv const TIP_PACKS_PREFIX: str = "$ARI_DIRECTORY/$PACKS_DIRECTORY/"
+priv const BLOB_TYPE: str = "blob"
+
+/// `TipState`: what the branch of the run says about the configuration and the tasks.
+priv struct TipState {
+    config: AriConfig
+    project_packs: Vec<Pack>
+    tasks: Vec<Task>
+    invalid: Vec<InvalidTask>
+}
+
+/// `readTip`: the state of ari in `commit`.
+priv fn read_tip(root: str, commit: str) -> TipState needs { Programs } fails { clikit.Fault } {
+    let files = tip_files(root, commit, ARI_DIRECTORY)?
+    let config = parse_config(if tip_text(files, CONFIG_PATH) is .Some(text) { tip_json(text, CONFIG_PATH)? } else { js_object([]) })?
+    let state = TipState { config, project_packs: [], tasks: [], invalid: [] }
+    for (path, text) in files {
+        if path.starts_with(TIP_PACKS_PREFIX) && path.ends_with(PACK_EXTENSION) { state.project_packs.push(parse_pack(text, path)?) }
+    }
+    for id in tip_ids(files, CONTRACT_EXTENSION) {
+        match (try read_tip_task(files, commit, id, state.config)) {
+            .Ok(task) => state.tasks.push(task.clone()),
+            .Err(f) => {
+                if !is_exit(f) { fail f }
+                state.invalid.push(InvalidTask { id: id.clone(), problem: f.message.clone(), hint: f.hint.clone() })
+            },
+        }
+    }
+    state
+}
+
+priv fn read_tip_task(files: [(str, str)], commit: str, id: str, config: AriConfig) -> Task fails { clikit.Fault } {
+    let contract = parse_contract(id, tip_text(files, "$TIP_TASKS_PREFIX$id$CONTRACT_EXTENSION") ?? "", config)?
+    let path = "$TIP_TASKS_PREFIX$id$RECORD_EXTENSION"
+    let .Some(text) = tip_text(files, path) else { fail exit_fault("Task \"$id\" has no record at $commit", "Commit its record") }
+    Task { contract, record: parse_record(id, tip_json(text, path)?)? }
+}
+
+/// `statusesAt`: what the record of each task in `commit` says about its status; none for a record that
+/// ari cannot read, or that says something else than a text.
+priv fn statuses_at(root: str, commit: str) -> Vec<(str, Option<str>)> needs { Programs } fails { clikit.Fault } {
+    let files = tip_files(root, commit, "$ARI_DIRECTORY/$TASKS_DIRECTORY")?
+    let out: Vec<(str, Option<str>)> = []
+    for id in tip_ids(files, RECORD_EXTENSION) {
+        let record = parse_js_loosely(tip_text(files, "$TIP_TASKS_PREFIX$id$RECORD_EXTENSION") ?? "")
+        out.push((id.clone(), if record is .Some(value) { text_member(value, "status") } else { .None }))
+    }
+    out
+}
+
+/// `filesAt`: the path and the text of each file below `prefix` in `commit`.
+priv fn tip_files(root: str, commit: str, prefix: str) -> Vec<(str, str)> needs { Programs } fails { clikit.Fault } {
+    let listed = queue_git(root, ["ls-tree", "-r", "-z", "--full-tree", commit.clone(), "--", prefix.clone()], GitOptions {})?
+    let paths: Vec<str> = []
+    let objects: Vec<str> = []
+    for line in split_nul(listed.stdout) {
+        let parts = line.split("\t")
+        let head = parts[0].split(" ")
+        if head.len() < TREE_FIELDS || head[1] != BLOB_TYPE { continue }
+        paths.push(parts.get_cloned(1) ?? "")
+        objects.push(head[2].clone())
+    }
+    let texts = read_blobs_with(root, objects, without_git_location())?
+    let out: Vec<(str, str)> = []
+    for i in 0..paths.len() { out.push((paths[i].clone(), texts[i].clone())) }
+    out
+}
+
+priv fn tip_text(files: [(str, str)], path: str) -> Option<str> {
+    for file in files { if file.0 == path { return .Some(file.1.clone()) } }
+    .None
+}
+
+/// The ids of the tasks that have a file with `extension`.
+priv fn tip_ids(files: [(str, str)], extension: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for file in files {
+        let id = base_name(file.0, extension)
+        if file.0.starts_with(TIP_TASKS_PREFIX) && file.0.ends_with(extension) && is_task_id(id) { out.push(id) }
+    }
+    out
+}
+
+priv fn tip_json(text: str, label: str) -> std.json.Value fails { clikit.Fault } {
+    parse_js(text) catch { e => fail exit_fault("$label is not valid JSON (${e.format_in(std.bytes.of_str(text))})", "Fix $label on the branch") }
+}

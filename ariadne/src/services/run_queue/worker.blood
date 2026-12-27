@@ -1,0 +1,128 @@
+namespace ariadne
+
+/// How long the workers have to stop their agents and to write down where they are.
+priv const WORKER_GRACE_NS: u64 = 15_000_000_000
+
+/// `WorkerOptions`: what the person who started the run asked for.
+priv struct WorkerOptions {
+    agent: Option<str> = .None
+    model: Option<str> = .None
+}
+
+/// `StartedWorker`: an ari that works on one task for this one.
+priv linear struct StartedWorker {
+    child: std.sys.IoChild
+    pid: i64
+    start: Option<str>
+    files: WorkerFiles
+}
+
+/// `selfArgv`: the words that start this ari with `args`.
+priv fn self_argv(args: [str]) -> Vec<str> needs { std.sys.Process } fails { clikit.Fault } {
+    let out: Vec<str> = [std.sys.Process.self_path() catch { e => fail plain_fault("Cannot tell where this ari is: ${system_words(e.kind)}") }]
+    for word in args { out.push(word.clone()) }
+    out
+}
+
+/// `workerArgv` without the ari in front.
+priv fn worker_words(id: str, options: WorkerOptions) -> Vec<str> {
+    let out: Vec<str> = ["run", "--task", id.clone(), "--json"]
+    if options.agent is .Some(agent) {
+        out.push("--agent")
+        out.push(agent.clone())
+    }
+    if options.model is .Some(model) {
+        out.push("--model")
+        out.push(model.clone())
+    }
+    out
+}
+
+/// `workerEnvironment`: the variables of ari without those that say where it works and for which run.
+priv fn worker_environment() -> Vec<(str, str)> needs { std.sys.Env } {
+    own_environment().filter({ v => !is_withheld(v.0) })
+}
+
+/// The task `id` of `run` for a worker in `worktree`.
+priv struct WorkerTask {
+    run: str
+    id: str
+    worktree: str
+}
+
+/// `startWorker`: starts an ari for `task`.
+priv fn start_worker(paths: RunPaths, task: WorkerTask, options: WorkerOptions) -> StartedWorker needs { Programs, FileMode } fails { clikit.Fault } {
+    start_worker_as(paths, task, self_argv(worker_words(task.id, options))?)?
+}
+
+/// Starts `argv` for `task`. It stays in the group of this ari, so that a key of the terminal reaches
+/// both.
+priv fn start_worker_as(paths: RunPaths, task: WorkerTask, argv: [str]) -> StartedWorker needs { Programs, FileMode } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    private_directory(worker_directory(paths, task.run))?
+    let files = worker_files(paths, task.run, task.id)
+    make_private_file(files.result, .Truncate)?
+    make_private_file(files.log, .Append)?
+    let child = start_beside(argv, task.worktree, worker_environment(), files.result, files.log) catch {
+        e => {
+            let cause = spawn_words(e, argv[0])
+            let f = exit_fault("ari run could not start the worker for task \"${task.id}\": $cause", "Run 'ari run --all' again, or with --workers 1")
+            f.causes = [cause]
+            fail f
+        },
+    }
+    let worker = StartedWorker { pid: child.pid().to_i64(), child: move child, start: .None, files }
+    match (try start_token(worker.pid)) {
+        .Ok(start) => { worker.start = start.clone() },
+        .Err(f) => {
+            let started: Vec<StartedWorker> = Vec.new_linear()
+            started.push_linear(move worker)
+            stop_workers(move started)
+            fail f
+        },
+    }
+    worker
+}
+
+/// Makes the file `path`, or opens it as `how` says, for the user alone.
+priv fn make_private_file(path: str, how: std.sys.OpenHow) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), how, PRIVATE_FILE_MODE) catch { e => fail file_fault("open", path, e) }
+    let changed = try FileMode.set(fd.borrow(), PRIVATE_FILE_MODE)
+    std.sys.Fs.close_quiet(move fd)
+    if changed is .Err(e) { fail file_fault("fchmod", path, e) }
+}
+
+/// `stopWorkers`: tells `workers` to end, gives them fifteen seconds for it and kills those that still
+/// run. It hears no signal, since a signal is what it runs for.
+priv fn stop_workers(move workers: Vec<StartedWorker>) needs { Programs } {
+    provide { Interrupts.Unheard } {
+        for worker in mut workers { signal_worker(mut worker, std.os.SIGTERM) }
+        let deadline = std.sys.Clock.now() + WORKER_GRACE_NS
+        while std.sys.Clock.now() < deadline && any_worker_runs(mut workers) { pause(LOOK_NS / NS_PER_MS) ?? () }
+        for worker in mut workers { signal_worker(mut worker, std.sys.SIGKILL) }
+    }
+    workers.drain_with { move worker =>
+        let StartedWorker { child, .. } = move worker
+        let _ = std.sys.IoChild.wait(move child) ?? .Unknown
+    }
+}
+
+priv fn any_worker_runs(mut workers: Vec<StartedWorker>) -> bool {
+    for worker in mut workers { if worker_runs(mut worker) { return true } }
+    false
+}
+
+/// Whether `worker` has not ended yet. Its number belongs to it only as long.
+priv fn worker_runs(mut worker: StartedWorker) -> bool {
+    (worker.child.try_wait() ?? .None).is_none()
+}
+
+priv fn signal_worker(mut worker: StartedWorker, sig: i32) needs { Groups } {
+    if worker_runs(mut worker) { Groups.signal(worker.pid.to_i32(), sig) ?? () }
+}
+
+/// `readWorkerResult`: what the worker wrote into the file `path`.
+priv fn read_worker_result(path: str) -> WorkerResult needs { std.sys.Fs } {
+    let read = try read_file(path)
+    if read is .Ok(text) { parse_worker_result(text) } else { .Nothing }
+}

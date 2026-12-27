@@ -1,0 +1,11 @@
+=== acts
+work doneOnBranch ["main"]
+ok ["a","b","c"]
+work doneOnBranch ["ari/integration"]
+ok ["a","b"]
+work doneOnBranch ["empty"]
+ok []
+work doneOnBranch ["missing"]
+ok []
+work doneOnBranch ["main~1"]
+ok ["a","b"]

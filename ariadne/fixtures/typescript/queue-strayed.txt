@@ -1,0 +1,27 @@
+=== acts
+work revision ["main"]
+ok "948f010b3a261038356895a20f629610c1809079"
+work revision ["side"]
+ok "b479dab98c716c240af98f73b62164758d3d0263"
+work ancestor ["at-one","main"]
+ok true
+work taskHead []
+ok "948f010b3a261038356895a20f629610c1809079"
+linked taskHead []
+ok "b479dab98c716c240af98f73b62164758d3d0263"
+linked taskStateDirectory []
+ok "<dir>/work/.git/worktrees/linked/ari"
+work readTip ["main"]
+ok {"config":{"agents":{},"checkTimeoutSeconds":300,"context":{"briefBytes":2000,"budget":6000,"journalTail":20},"hooks":{"brief":true},"knowledge":{"decayAfterTasks":25,"duplicateSimilarity":0.95,"maxBytes":60000,"maxEntryBytes":1200,"mergeSimilarity":0.75,"rehearsalTasks":10,"sleepOnStop":false},"pack":"done","regression":{"setup":[]},"requireTask":false,"review":{"command":null},"routing":{"default":null,"review":null,"stages":{}},"run":{"branch":"ari/integration","copy":[],"retries":2,"retryDelaySeconds":60,"setup":[],"turnTimeoutSeconds":3600,"usage":{},"watchIntervalSeconds":60,"workers":1,"worktrees":".ari-worktrees"},"snapshots":{"auto":true,"keep":25},"testGlobs":["**/*.test.*","**/*.spec.*","**/*_test.*","**/*-test.{js,cjs,mjs,ts,cts,mts}","**/test-*.{js,cjs,mjs,ts,cts,mts}","**/test.{js,cjs,mjs,ts,cts,mts}","**/test_*.py","**/test/**","**/tests/**","**/__tests__/**"]},"invalid":[],"projectPacks":[],"tasks":[]}
+work statusesAt ["main"]
+ok [["done","done"]]
+work doneOnBranch ["main"]
+ok ["done"]
+work checkedOutIn ["side"]
+ok "<dir>/linked"
+work claimsElsewhere []
+ok []
+work holderOf ["held"]
+ok "<dir>/work"
+work paths []
+ok {"branch":"<dir>/other/.git/ari/run/branch.json","common":"<dir>/other/.git","lock":"<dir>/other/.git/ari/run/lock.json","locks":"<dir>/other/.git/ari/run/locks","logs":"<dir>/other/.git/ari/run/logs","mainCheckout":"<dir>/other","reports":"<dir>/other/.git/ari/run/reports","run":"<dir>/other/.git/ari/run","tasks":"<dir>/other/.git/ari/run/tasks","turns":"<dir>/other/.git/ari/run/turns","workers":"<dir>/other/.git/ari/run/workers"}

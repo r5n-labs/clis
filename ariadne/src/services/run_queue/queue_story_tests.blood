@@ -1,0 +1,464 @@
+namespace ariadne
+
+/// What happens to repositories of one user, who has nothing else. `script` makes them in the home of the
+/// user. Each line of `acts` is a JSON list: the directory, what happens there, and its arguments. What
+/// git itself says differs between its versions, so the acts of `live` happen only while recording. `vars`
+/// is what the environment has beside the one of a fixture, with `<dir>` for the home of the user.
+priv struct QueueStory {
+    script: str
+    acts: str
+    live: str = ""
+    vars: Vec<(str, str)> = []
+}
+
+/// The parts of an answer that no two runs share.
+priv struct QueueScene {
+    home: str
+    here: LockPlace
+    pid: u64
+    start: str
+}
+
+/// The environment that is there, on a machine with the name `host`.
+priv layer OnHost(host: str): std.sys.Env needs { std.sys.Env } {
+    fn hostname() -> str fails { std.sys.IoError } { host.clone() }
+    fn var(name: str) -> Option<str> { std.sys.Env.var(name) }
+    fn var_bytes(name: str) -> Option<std.bytes.Bytes> { std.sys.Env.var_bytes(name) }
+    fn vars_bytes() -> Vec<std.sys.EnvEntryBytes> { std.sys.Env.vars_bytes() }
+    fn arg(i: u64) -> Option<str> { std.sys.Env.arg(i) }
+    fn arg0_bytes() -> Option<std.bytes.Bytes> { std.sys.Env.arg0_bytes() }
+    fn arg_bytes(i: u64) -> Option<std.bytes.Bytes> { std.sys.Env.arg_bytes(i) }
+}
+
+/// Lets `story` happen under TypeScript and under Blood, each in a home of its own, and compares what
+/// comes of every act.
+priv fn assert_same_queue_story(name: str, story: QueueStory) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let vars: Vec<std.json.Value> = []
+    for v in story.vars { vars.push(texts_json([v.0.clone(), v.1.clone()])) }
+    let inputs: Vec<str> = ["input.json", compact_json(js_list(move vars))]
+    let t = std.r#test.TempDir.with_prefix("ariadne-queue")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    let theirs = std.path.join(dir, "typescript")
+    let own = std.path.join(dir, "blood")
+    provide { std.sys.Env.Fixed(story_env(own, story.vars)?) } { refuse_places_outside(own, story_roots(own, "${story.acts}\n${story.live}")?)? }
+    put(std.path.join(theirs, "input.json"), "[${acts_json(story.acts)}]")?
+    if is_live(r) { make_scene(theirs, story.script)? }
+    make_scene(own, story.script)?
+    let expected = provide { std.sys.Env.Fixed(story_env(theirs, story.vars)?) } { answer(mut r, "acts", theirs, "queue-acts", inputs)? }
+    assert_same_acts(name, story, story.acts, expected, own)?
+    if is_live(r) && !story.live.is_empty() {
+        put(std.path.join(theirs, "input.json"), "[${acts_json(story.live)}]")?
+        let more = provide { std.sys.Env.Fixed(story_env(theirs, story.vars)?) } { reference_text(r, theirs, "queue-acts", inputs)? }
+        assert_same_acts(name, story, story.live, more, own)?
+    }
+    close_recording(r)?
+}
+
+/// The environment of the user whose home is `home`, whose own programs win, with `vars`.
+priv fn story_env(home: str, vars: [(str, str)]) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
+    let more: Vec<(str, str)> = [("PATH", "$home/bin:${std.sys.Env.var("PATH") ?? ""}")]
+    for v in vars { more.push((v.0.clone(), v.1.replace("<dir>", home))) }
+    fixture_env(home, more)?
+}
+
+/// The directories in which `acts` happen.
+priv fn story_roots(home: str, acts: str) -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for act in items_of(parse_js("[${acts_json(acts)}]")?) { out.push(resolve_path(home, items_of(act)[0].as_str() ?? "/")) }
+    out
+}
+
+/// Refuses to go on unless `roots` and every place that ari takes from its user lie in `home`, the home of
+/// a fixture. It asks for paths only, so it comes before the first thing that writes. It names no path,
+/// since one outside belongs to the person who runs the tests.
+priv fn refuse_places_outside(home: str, roots: [str]) needs { UserPlaces } fails { clikit.Fault } {
+    let places: Vec<(str, str)> = [
+        ("home", user_home()?), ("state of ari", user_state()?), ("home of Claude", claude_home()?), ("home of Codex", codex_home()?), ("home of Copilot", copilot_home()?),
+        ("home of Cursor", cursor_home()?), ("home of Gemini", gemini_home()?), ("directory for temporary files", temporary_root()),
+    ]
+    for root in roots { places.push(("directory of an act", root.clone())) }
+    for place in places {
+        if !in_fixture(home, place.1) { fail plain_fault("The ${place.0} lies outside the fixture") }
+    }
+    if account_home()? is .Some(real) && in_fixture(home, real) { fail plain_fault("The fixture holds the home of the account") }
+}
+
+priv fn in_fixture(home: str, path: str) -> bool {
+    let whole = resolve_path(SEPARATOR, path)
+    whole == home || whole.starts_with("$home/")
+}
+
+priv fn acts_json(acts: str) -> str {
+    std.text.join(acts.split("\n").filter({ line => !line.is_empty() }), ",")
+}
+
+priv fn make_scene(home: str, script: str) needs { Store } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    put(std.path.join(home, ".gitconfig"), FIXTURE_CONFIG)?
+    provide { std.sys.Env.Fixed(fixture_env(home, [])?) } { build_fixture(home, script)? }
+}
+
+priv fn assert_same_acts(name: str, story: QueueStory, acts: str, expected: str, home: str) needs { TrustPrompt } fails { clikit.Fault, std.Malformed, std.json.Bad } {
+    let here = current_place()?
+    let pid = std.sys.Process.pid().to_u64()
+    let scene = QueueScene { home: home.clone(), here, pid, start: start_token(pid.to_i64())? ?? "" }
+    let lines: Vec<str> = []
+    provide { std.sys.Env.Fixed(story_env(home, story.vars)?), OnHost(scene.here.host.clone()), JsonConsole } {
+        for act in items_of(parse_js("[${acts_json(acts)}]")?) {
+            let words = items_of(act)
+            let (place, what) = (words[0].as_str() ?? "", words[1].as_str() ?? "")
+            let args = js_list(words[2..].to_vec())
+            let root = std.path.join(home, place)
+            lines.push("$place $what ${compact_json(args)}")
+            lines.push(masked_text(told_line(try queue_act(root, what, items_of(act_value(args, root, scene)?))), scene))
+        }
+    }
+    assert_same(name, expected, std.text.join(lines, "\n"))
+}
+
+/// What comes of an act: its value, or the tag, the message, the hint and the cause of its failure.
+priv fn told_line(outcome: Result<std.json.Value, clikit.Fault>) -> str {
+    match outcome {
+        .Ok(v) => "ok ${js_trimmed(stable_line(v))}",
+        .Err(f) => "${if f.tag == ERROR_TAG { "" } else { f.tag }} ${f.message} | ${f.hint} | ${f.causes.get_cloned(0) ?? ""}",
+    }
+}
+
+/// `v` with what only this run knows: `<dir>`, the home, stands anywhere in a text, `<pid>`, `<start>`,
+/// `<host>` and `<space>` alone, and `@<revision>` for the name of a commit.
+priv fn act_value(v: std.json.Value, root: str, s: QueueScene) -> std.json.Value needs { Programs } fails { clikit.Fault } {
+    match v {
+        .List { items } => {
+            let out: Vec<std.json.Value> = []
+            for i in 0..items.len() { out.push(act_value(items[i], root, s)?) }
+            js_list(move out)
+        },
+        .Object { keys, values } => {
+            let out: Vec<(str, std.json.Value)> = []
+            for i in 0..keys.len() { out.push((keys[i].clone(), act_value(values[i], root, s)?)) }
+            js_object(move out)
+        },
+        .Str(text) => match text {
+            "<pid>" => count_json(s.pid),
+            "<start>" => clikit.str_json(s.start),
+            "<space>" => clikit.opt_json(s.here.process_space),
+            "<host>" => clikit.str_json(s.here.host),
+            _ => clikit.str_json(if text.starts_with("@") { queue_revision(root, text[1..])? ?? "" } else { text.replace("<dir>", s.home) }),
+        },
+        _ => copied(v),
+    }
+}
+
+priv fn masked_text(text: str, s: QueueScene) -> str {
+    text.replace(s.home, "<dir>")
+        .replace(js_string(s.here.host), "\"<host>\"")
+        .replace(s.here.process_space ?? "\0", "<space>")
+        .replace(s.start, "<start>")
+        .replace("\\\"${s.here.host}\\\"", "\\\"<host>\\\"")
+        .replace("\"pid\":${s.pid},", "\"pid\":<pid>,")
+        .replace("pid\\\": ${s.pid},", "pid\\\": <pid>,")
+        .replace("(pid ${s.pid},", "(pid <pid>,")
+}
+
+/// The acts that ask nothing about the place of the files of the runs.
+priv const PATHLESS_ACTS: [str; 13] = [
+    "ancestor", "checkedOutIn", "claimsElsewhere", "deleteRef", "doneOnBranch", "holderOf", "moveRef", "readTip", "revision", "statusesAt", "taskGit", "taskHead", "taskStateDirectory",
+]
+
+priv fn queue_act(root: str, what: str, args: [std.json.Value]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
+    match what {
+        "files" => {
+            let lines: Vec<str> = []
+            add_contents_under(std.path.join(root, text_at(args, 0)), "", mut lines)?
+            texts_json(lines)
+        },
+        "paths" => {
+            let p = run_paths(root)?
+            js_object([
+                ("branch", clikit.str_json(p.branch)), ("common", clikit.str_json(p.common)), ("lock", clikit.str_json(p.lock)), ("locks", clikit.str_json(p.locks)), ("logs", clikit.str_json(p.logs)),
+                ("mainCheckout", clikit.str_json(p.main_checkout)), ("reports", clikit.str_json(p.reports)), ("run", clikit.str_json(p.run)), ("tasks", clikit.str_json(p.tasks)),
+                ("turns", clikit.str_json(p.turns)), ("workers", clikit.str_json(p.workers)),
+            ])
+        },
+        "program" | "put" => {
+            let path = std.path.join(root, text_at(args, 0))
+            put(path, if args[1] is .Str(text) { text.clone() } else { compact_json(args[1]) }) catch { e => fail file_fault("open", path, e) }
+            change_mode(path, if what == "program" { 0o755 } else { 0o644 }) catch { e => fail file_fault("chmod", path, e) }
+            .Null
+        },
+        "pruneRunFiles" => {
+            prune_run_files(run_paths(root)?, text_at(args, 0))?
+            .Null
+        },
+        "sh" => {
+            let p = Program { argv: ["sh", "-euc", text_at(args, 0)], cwd: root.clone() }
+            p.vars = [("GIT_AUTHOR_DATE", .Some(FIXTURE_DATE.clone())), ("GIT_COMMITTER_DATE", .Some(FIXTURE_DATE.clone()))]
+            let ran = run_program(p)?
+            if exit_number(ran.exit) != SUCCESS { fail plain_fault("The act failed: ${text_at(args, 0)}\n${decoded(ran.stderr.view_of())}") }
+            clikit.str_json(decoded(ran.stdout.view_of()))
+        },
+        "runAgent" => run_story_agent(root, args[0], text_at(args, 1), args[2])?,
+        "trustConfig" => {
+            let config = read_ari_config(root)?
+            let _ = grant_trust(root, config, trust_status(root, config)?)?
+            .Null
+        },
+        "readWorkerResult" => worker_result_json(read_worker_result(std.path.join(root, text_at(args, 0)))),
+        "startWorker" => {
+            let options = WorkerOptions { agent: text_member(args[3], "agent"), model: text_member(args[3], "model") }
+            let task = WorkerTask { run: text_at(args, 1), id: text_at(args, 2), worktree: root.clone() }
+            let StartedWorker { child, files, .. } = start_worker_as(run_paths(root)?, task, stand_in_argv(text_at(args, 0), task.id, options))?
+            let exit = std.sys.IoChild.wait(move child) ?? .Unknown
+            js_object([("exitCode", count_json(exit_number(exit))), ("log", clikit.str_json(files.log)), ("result", clikit.str_json(files.result))])
+        },
+        "stopWorkers" => {
+            let ids = texts_of(args[2])
+            let paths = run_paths(root)?
+            let started: Vec<StartedWorker> = Vec.new_linear()
+            let failed: Option<clikit.Fault> = .None
+            for id in ids {
+                match move (try start_worker_as(paths, WorkerTask { run: text_at(args, 1), id: id.clone(), worktree: root.clone() }, stand_in_argv(text_at(args, 0), id, WorkerOptions {}))) {
+                    .Ok(worker) => started.push_linear(move worker),
+                    .Err(f) => { failed = .Some(f) },
+                }
+            }
+            for id in ids { let _ = appears(std.path.join(root, "$id.ready"), LOOKS_FOR_FILE) }
+            stop_workers(move started)
+            if failed is .Some(f) { fail f.clone() }
+            .Null
+        },
+        _ => if PATHLESS_ACTS.any({ act => act == what }) { git_act(run_paths_under("", ""), root, what, args)? } else { lease_act(root, what, args)? },
+    }
+}
+
+/// Runs the agent that `request` gets in `root` with `prompt`, and gives what its caller gets. `how` says
+/// how long it may take, whether its group is written down first and whether the prompt is a huge one.
+priv fn run_story_agent(root: str, request: std.json.Value, prompt: str, how: std.json.Value) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let role = if text_member(request, "role") == .Some("review") { AgentRole.Review } else { AgentRole.Task }
+    let agent = select_agent(config, AgentRequest { agent: text_member(request, "agent"), role })?
+    let o = AgentProcess { root: root.clone(), config, cwd: root.clone(), vars: agent_environment(agent.config), stdout: .Capture }
+    o.seconds = if field(how, "seconds") is .Some(own) { own.as_f64() } else { .None }
+    let whole: str = if field(how, "huge").is_some() { std.text.repeat("h", HUGE_ARGUMENT) } else { prompt.clone() }
+    let recorder = no_recorder()
+    let ran = if field(how, "held").is_some() {
+        run_held_agent(agent, whole, o, mut recorder) { _ => note_group(root) }?
+    } else { run_agent_process(agent, whole, o, mut recorder)? }
+    let shown: str = if ran.stdout.len() > LONGEST_SHOWN { "${ran.stdout.len()} bytes" } else { ran.stdout.clone() }
+    js_list([count_json(ran.exit_code), .Bool(ran.timed_out), clikit.str_json(shown), .Bool(ran.overflowed)])
+}
+
+priv const LONGEST_SHOWN: u64 = 1000
+
+priv fn note_group(root: str) -> Result<(), clikit.Fault> needs { std.sys.Fs } {
+    match (try put(std.path.join(root, "held"), "")) {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err(file_fault("open", root, e)),
+    }
+}
+
+/// The words that start `program` of the user instead of ari for the task `id`.
+priv fn stand_in_argv(program: str, id: str, options: WorkerOptions) -> Vec<str> needs { std.sys.Env } {
+    let out: Vec<str> = [std.path.join(std.sys.Env.var("HOME") ?? "", program)]
+    for word in worker_words(id, options) { out.push(word.clone()) }
+    out
+}
+
+/// Adds every file below `directory` with its permissions and what it holds.
+priv fn add_contents_under(directory: str, from: str, mut lines: Vec<str>) needs { std.sys.Fs } fails { clikit.Fault } {
+    let names = names_in(join_path(directory, from))?
+    names.sort()
+    for name in names {
+        let path = if from.is_empty() { name.clone() } else { "$from/$name" }
+        let .Some(found) = target_at(join_path(directory, path))? else { continue }
+        let mode = permission_digits(found)
+        if found.kind is .Dir {
+            lines.push("$path/ $mode")
+            add_contents_under(directory, path, mut lines)?
+        } else { lines.push("$path $mode ${read_file(join_path(directory, path))?}") }
+    }
+}
+
+priv fn worker_result_json(result: WorkerResult) -> std.json.Value {
+    match result {
+        .Report(report) => js_object([
+            ("outcome", clikit.str_json(name_of(WORKER_OUTCOMES, report.outcome))),
+            ("reason", clikit.opt_json(report.reason)),
+            ("waitsFor", if report.waits_for is .Some(what) { clikit.str_json(name_of(WAITS_FOR, what)) } else { std.json.Value.Null }),
+        ]),
+        .Failed(f) => js_object([("hint", clikit.str_json(f.hint)), ("message", clikit.str_json(f.message)), ("tag", clikit.str_json(f.tag))]),
+        .Nothing => .Null,
+    }
+}
+
+priv fn lease_act(root: str, what: str, args: [std.json.Value]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
+    let paths = run_paths(root)?
+    match what {
+        "leaseIds" => texts_json(lease_ids(paths)?),
+        "listLeases" => leases_json(list_leases(paths)?),
+        "ownedHere" => .Bool(owned_here(place_of(args[0]), place_of(args[1]))),
+        "readableLeases" => leases_json(readable_leases(paths)?),
+        "readLease" => if read_lease(paths, text_at(args, 0))? is .Some(lease) { whole_lease_json(lease) } else { .Null },
+        "readRunLock" => run_lock_json(read_run_lock(paths)?),
+        "refuseLiveLock" => {
+            refuse_live_lock(paths)?
+            .Null
+        },
+        "releaseRunLock" => {
+            release_run_lock(paths, text_at(args, 0))?
+            .Null
+        },
+        "removeLease" => {
+            remove_lease(paths, text_at(args, 0))?
+            .Null
+        },
+        "takeFreeRunLock" => .Bool(take_free_run_lock(paths, claim_of(args[0]))?),
+        "takeRunLock" => {
+            let taken = take_run_lock(paths, claim_of(args[0]))?
+            js_object([("lock", run_lock_json(.Some(taken.lock))), ("tookOver", run_lock_json(taken.took_over))])
+        },
+        "updateLease" => {
+            let state = read_enum(LEASE_STATES, .Some(args[1]), "state") catch { e => fail plain_fault(e.message) }
+            let changed = update_lease(paths, text_at(args, 0)) { lease =>
+                let next = lease.clone()
+                next.state = state
+                next.skipped_runs = args[2].as_u64() ?? 0
+                next
+            }?
+            if changed is .Some(lease) { whole_lease_json(lease) } else { .Null }
+        },
+        "writeLease" => {
+            let lease = parse_lease(args[0], "given")?
+            write_lease(paths, lease)?
+            whole_lease_json(lease)
+        },
+        _ => git_act(paths, root, what, args)?,
+    }
+}
+
+priv fn leases_json(leases: [Lease]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for lease in leases { out.push(whole_lease_json(lease)) }
+    js_list(move out)
+}
+
+/// `lease` with the members that its file leaves out.
+priv fn whole_lease_json(lease: Lease) -> std.json.Value {
+    let bare = lease.clone()
+    bare.skipped_runs = 0
+    bare.interrupted = false
+    bare.interrupted_runs = 0
+    let out: Vec<(str, std.json.Value)> = [("interrupted", std.json.Value.Bool(lease.interrupted)), ("interruptedRuns", count_json(lease.interrupted_runs)), ("skippedRuns", count_json(lease.skipped_runs))]
+    if lease_json(bare) is .Object { keys, values } {
+        for i in 0..keys.len() { out.push((keys[i].clone(), copied(values[i]))) }
+    }
+    js_object(move out)
+}
+
+priv fn run_lock_json(lock: Option<RunLock>) -> std.json.Value {
+    let .Some(own) = lock else { return .Null }
+    parse_js_loosely(run_lock_text(own)) ?? .Null
+}
+
+priv fn place_of(v: std.json.Value) -> LockPlace {
+    LockPlace { host: text_member(v, "host") ?? "", process_space: text_member(v, "processSpace") }
+}
+
+priv fn claim_of(v: std.json.Value) -> RunClaim {
+    let pid = if field(v, "pid") is .Some(own) { own.as_u64() ?? 0 } else { 0 }
+    RunClaim { run: text_member(v, "run") ?? "", pid, start: text_member(v, "start"), root: text_member(v, "root") ?? "", branch: text_member(v, "branch") ?? "", started_at: text_member(v, "startedAt") ?? "" }
+}
+
+priv fn git_act(paths: RunPaths, root: str, what: str, args: [std.json.Value]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
+    let (a, b, c) = (text_at(args, 0), text_at(args, 1), text_at(args, 2))
+    match what {
+        "ancestor" => .Bool(is_queue_ancestor(root, a, b)?),
+        "createLocation" => {
+            create_location(a)?
+            .Null
+        },
+        "deleteRef" => .Bool(delete_ref(root, a, b)?),
+        "ensureExcluded" => {
+            ensure_excluded(paths, resolve_location(paths, a)?)?
+            .Null
+        },
+        "insideLocation" => .Bool(inside_location(resolve_location(paths, a)?, b)?),
+        "linkedPathOf" => clikit.str_json(linked_path_of(a)?),
+        "moveRef" => .Bool(move_ref(root, RefMove { ref: a, to: b, from: c })?),
+        "realPathOf" => clikit.str_json(real_path_of(a)?),
+        "requireUsableLocation" => {
+            require_usable_location(paths, resolve_location(paths, a)?)?
+            .Null
+        },
+        "resolveLocation" => {
+            let place = resolve_location(paths, a)?
+            js_object([("isDefault", std.json.Value.Bool(place.is_default)), ("path", clikit.str_json(place.path)), ("relative", clikit.opt_json(place.relative))])
+        },
+        "revision" => clikit.opt_json(queue_revision(root, a)?),
+        "taskGit" => {
+            let allowed: Vec<u64> = []
+            for code in items_of(args[1]) { allowed.push(code.as_u64() ?? 0) }
+            let out = task_git(root, texts_of(args[0]), GitOptions { allowed, input: if args.len > 2 { .Some(c) } else { .None } })?
+            js_object([("exitCode", count_json(out.exit_code)), ("stderr", clikit.str_json(out.stderr)), ("stdout", clikit.str_json(out.stdout))])
+        },
+        "taskHead" => clikit.str_json(task_head(root)?),
+        "taskStateDirectory" => clikit.str_json(task_state_directory(root)?),
+        _ => branch_act(paths, root, what, args)?,
+    }
+}
+
+priv fn branch_act(paths: RunPaths, root: str, what: str, args: [std.json.Value]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
+    let (a, b, c) = (text_at(args, 0), text_at(args, 1), text_at(args, 2))
+    match what {
+        "applyStartRule" => {
+            let rule = apply_start_rule(paths, root, RunStart { branch: a, head: b, run: c })?
+            js_object([("backup", clikit.opt_json(rule.backup)), ("diverged", std.json.Value.Bool(rule.diverged)), ("tip", clikit.str_json(rule.tip))])
+        },
+        "checkedOutIn" => clikit.opt_json(checked_out_in(root, a)?),
+        "claimsElsewhere" => {
+            let out: Vec<std.json.Value> = []
+            for (task, worktree) in claims_elsewhere(root)?.entries() { out.push(texts_json([task.clone(), worktree.clone()])) }
+            js_list(move out)
+        },
+        "doneOnBranch" => texts_json(done_on_branch(root, a)?),
+        "holderOf" => clikit.str_json(holder_of(root, a)?),
+        "moveBranch" => {
+            move_branch(paths, root, BranchMove { branch: a, from: b, to: c })?
+            .Null
+        },
+        "readBranchFile" => {
+            let .Some(file) = read_branch_file(paths)? else { return .Null }
+            js_object([("branch", clikit.str_json(file.branch)), ("next", clikit.opt_json(file.next)), ("tip", clikit.opt_json(file.tip)), ("version", count_json(BRANCH_FILE_VERSION))])
+        },
+        "readTip" => tip_state_json(read_tip(root, a)?),
+        "requireUsableBranch" => {
+            require_usable_branch(paths, root, a)?
+            .Null
+        },
+        "statusesAt" => {
+            let out: Vec<std.json.Value> = []
+            for task in statuses_at(root, a)? { out.push(js_list([clikit.str_json(task.0), clikit.opt_json(task.1)])) }
+            js_list(move out)
+        },
+        "writeBranchFile" => {
+            write_branch_file(paths, BranchFile { branch: a, tip: act_text(args[1]), next: act_text(args[2]) })?
+            .Null
+        },
+        _ => fail plain_fault("No act $what"),
+    }
+}
+
+priv fn act_text(v: std.json.Value) -> Option<str> {
+    if v is .Str(text) { .Some(text.clone()) } else { .None }
+}
+
+priv fn tip_state_json(state: TipState) -> std.json.Value {
+    let packs: Vec<std.json.Value> = []
+    for pack in state.project_packs { packs.push(pack_json(pack)) }
+    let tasks: Vec<std.json.Value> = []
+    for task in state.tasks { tasks.push(js_object([("contract", contract_json(task.contract)), ("record", record_json(task.record))])) }
+    let refused: Vec<std.json.Value> = []
+    for task in state.invalid { refused.push(js_object([("hint", clikit.str_json(task.hint)), ("id", clikit.str_json(task.id)), ("problem", clikit.str_json(task.problem))])) }
+    js_object([("config", config_json(state.config)), ("invalid", js_list(move refused)), ("projectPacks", js_list(move packs)), ("tasks", js_list(move tasks))])
+}

@@ -1,0 +1,79 @@
+=== commands
+[8,{},"sh","-c","echo out; echo err >&2; exit 3"]
+[3,true,false,"out\nerr"]
+"out\nerr\n"
+[8,{},"sh","-c","printf half"]
+[0,true,false,"half"]
+"half\n"
+[8,{},"sh","-c",":"]
+[0,true,false,""]
+""
+[8,{},"sh","-c","printf '\\n\\n'"]
+[0,true,false,""]
+"\n\n"
+[8,{},"sh","-c","echo err >&2; sleep 0.2; echo out"]
+[0,true,false,"out\nerr"]
+"out\nerr\n"
+[8,{},"sh","-c","i=0; while [ $i -lt 30 ]; do i=$((i + 1)); echo line $i; echo; done"]
+[0,true,false,"line 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30"]
+"line 1\n\nline 2\n\nline 3\n\nline 4\n\nline 5\n\nline 6\n\nline 7\n\nline 8\n\nline 9\n\nline 10\n\nline 11\n\nline 12\n\nline 13\n\nline 14\n\nline 15\n\nline 16\n\nline 17\n\nline 18\n\nline 19\n\nline 20\n\nline 21\n\nline 22\n\nline 23\n\nline 24\n\nline 25\n\nline 26\n\nline 27\n\nline 28\n\nline 29\n\nline 30\n\n"
+[8,{},"sh","-c","kill -TERM $$"]
+[143,true,false,""]
+""
+[8,{},"sh","-c","kill -KILL $$"]
+[137,true,false,""]
+""
+[0.4,{},"sh","-c","echo begun; sleep 8; echo over"]
+[137,true,true,"begun"]
+"begun\n"
+[0.4,{},"sh","-c","trap '' TERM; echo deaf; sleep 8; echo over"]
+[137,true,true,"deaf"]
+"deaf\n"
+[0,{},"sh","-c","sleep 8"]
+[137,true,true,""]
+""
+[8,{},"sh","-c","(sleep 0.4; echo late) & echo first"]
+[0,true,false,"first\nlate"]
+"first\nlate\n"
+[0.6,{},"sh","-c","sleep 8 & echo first"]
+[0,true,true,"first"]
+"first\n"
+[8,{},"sh","-c","sleep 8 >/dev/null 2>&1 & echo $! >left; echo first"]
+[0,true,false,"first"]
+"first\n"
+[8,{},"sh","-c","sleep 0.1; kill -0 $(cat left) 2>/dev/null && echo alive || echo gone"]
+[0,true,false,"gone"]
+"gone\n"
+[8,{},"sh","-c","cat; echo no input"]
+[0,true,false,"no input"]
+"no input\n"
+[8,{},"sh","-c","head -c 200000 /dev/zero | tr '\\0' a; echo; head -c 200000 /dev/zero | tr '\\0' b >&2"]
+[0,true,false,"<200000 a>\n<200000 b>"]
+"<200000 a>\n<200000 b>\n"
+[8,{},"sh","-c","printf '\\377\\303'; printf '\\251' >&2"]
+[0,true,false,"���"]
+"���\n"
+[8,{},"missing-command","x"]
+[127,false,false,"Executable not found in $PATH: \"missing-command\""]
+""
+[8,{},"./missing-command"]
+[127,false,false,"ENOENT: no such file or directory, posix_spawn './missing-command'"]
+""
+[8,{},"bin"]
+[127,false,false,"Executable not found in $PATH: \"bin\""]
+""
+[8,{},"bin/plain"]
+[127,false,false,"EACCES: permission denied, posix_spawn 'bin/plain'"]
+""
+[8,{},"bin/own","a b",""]
+[0,true,false,"<a b><>\n<dir>"]
+"<a b><>\n<dir>\n"
+[8,{"PATH":"bin:/usr/bin:/bin"},"own"]
+[127,false,false,"Executable not found in $PATH: \"own\""]
+""
+[8,{"PATH":"::/usr/bin:/bin"},"sh","-c","echo \"$PATH\""]
+[0,true,false,"/usr/bin:/bin"]
+"/usr/bin:/bin\n"
+[8,{"GIT_DIR":"/elsewhere","GIT_WORK_TREE":"/x","GIT_INDEX_FILE":"/y","GIT_PREFIX":"p","GIT_AUTHOR_NAME":"kept","ARI_RUN":"r"},"sh","-c","env | grep -E '^(GIT|ARI)_' | grep -v CEILING | sort"]
+[0,true,false,"ARI_RUN=r\nGIT_AUTHOR_NAME=kept\nGIT_CONFIG_NOSYSTEM=1"]
+"ARI_RUN=r\nGIT_AUTHOR_NAME=kept\nGIT_CONFIG_NOSYSTEM=1\n"

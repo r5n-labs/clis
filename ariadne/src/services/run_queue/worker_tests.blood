@@ -1,0 +1,115 @@
+namespace ariadne
+
+/// A stand-in for the ari that works on one task. It says what it was given, what of the environment
+/// reached it, and where its outputs and its input lead.
+priv const WORKER_STAND_IN: str = r#"mkdir bin; cat >bin/worker <<'END'
+#!/bin/sh
+while [ "$1" != run ]; do shift; done
+printf '<%s>' "$@"; echo; pwd -P; cat; echo "input over"
+env | cut -d= -f1 | grep -vxE '_|PWD|OLDPWD|SHLVL' | sort | tr '\n' ' '
+echo "to the log" >&2
+[ "$3" != failing ] || exit 7
+END
+cat >bin/lasting <<'END'
+#!/bin/sh
+while [ "$1" != run ]; do shift; done
+id=$3
+trap 'echo "told to end"; : >"$id.ended"; exit 0' TERM
+: >"$id.ready"
+while :; do sleep 0.05; done
+END
+echo text >bin/plain; chmod 755 bin/worker bin/lasting; "#
+
+test "worker: ari starts itself for each task and stops what it started, as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("worker-acts", QueueStory {
+            script: "$WORKER_STAND_IN$LEASE_REPOSITORY",
+            acts: r#"["work","startWorker","bin/worker","run-1","a",{}]
+["work","files",".git/ari/run"]
+["work","startWorker","bin/worker","run-1","a",{"agent":"stand-in"}]
+["work","startWorker","bin/worker","run-1","b",{"model":"m 1"}]
+["work","startWorker","bin/worker","run-1","failing",{"agent":"","model":""}]
+["work","sh","chmod 644 .git/ari/run/workers/run-1/*; chmod 755 .git/ari/run/workers .git/ari/run/workers/run-1"]
+["work","startWorker","bin/worker","run-1","a",{"model":"m","agent":"x"}]
+["work","files",".git/ari/run"]
+["work","stopWorkers","bin/lasting","run-2",["c","d"]]
+["work","stopWorkers","bin/lasting","run-2",[]]
+["work","files",".git/ari/run/workers/run-2"]
+["work","sh","ls *.ended"]
+["work","readWorkerResult","none.json"]
+["work","put","result.json",{"outcome":"done","reason":null,"waitsFor":null}]
+["work","readWorkerResult","result.json"]
+["work","readWorkerResult",".git"]"#,
+            live: r#"["work","startWorker","bin/missing","run-3","a",{}]"#,
+        })?
+    }
+}
+
+test "worker: a program that does not start is a failure that says what to do" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-worker")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { std.sys.Env.Fixed(fixture_env(t.path(), [])?) } {
+            let paths = run_paths_under(t.path(), t.path())
+            let task = WorkerTask { run: CASE_RUN.clone(), id: "a", worktree: t.path().clone() }
+            match move (try start_worker_as(paths, task, [std.path.join(t.path(), "missing")])) {
+                .Ok(worker) => {
+                    let started: Vec<StartedWorker> = Vec.new_linear()
+                    started.push_linear(move worker)
+                    stop_workers(move started)
+                    assert false
+                },
+                .Err(f) => {
+                    assert f.message.starts_with("ari run could not start the worker for task \"a\": ") && f.message.contains("missing")
+                    assert f.hint == "Run 'ari run --all' again, or with --workers 1"
+                },
+            }
+            assert self_argv(["run", "x y"])? == [std.sys.Process.self_path()?, "run", "x y"]
+        }
+    }
+}
+
+test "worker: one that does not end when it is told to is killed after fifteen seconds" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-deaf")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { std.sys.Env.Fixed(fixture_env(t.path(), [])?) } {
+            let program = std.path.join(t.path(), "deaf")
+            put(program, "#!/bin/sh\ntrap '' TERM\n: >\"$$3.ready\"\nsleep 0.3\n: >\"$$3.lived\"\nsleep 20\n: >\"$$3.survived\"\n")?
+            change_mode(program, 0o755)?
+            let paths = run_paths_under(t.path(), t.path())
+            let started: Vec<StartedWorker> = Vec.new_linear()
+            let begun = match move (try start_worker_as(paths, WorkerTask { run: CASE_RUN.clone(), id: "a", worktree: t.path().clone() }, [program, "run", "--task", "a"])) {
+                .Ok(worker) => {
+                    started.push_linear(move worker)
+                    true
+                },
+                .Err(_) => false,
+            }
+            let ready = appears(std.path.join(t.path(), "a.ready"), LOOKS_FOR_FILE)
+            let from = std.sys.Clock.now()
+            stop_workers(move started)
+            let took = std.sys.Clock.now() - from
+            assert begun && ready && exists_at(std.path.join(t.path(), "a.lived")) && !exists_at(std.path.join(t.path(), "a.survived"))
+            assert took >= WORKER_GRACE_NS && took < WORKER_GRACE_NS + 4_000_000_000
+        }
+    }
+}
+
+test "worker: each variable that reaches a worker is one that TypeScript gives it" {
+    provide { std.sys.Host } {
+        let r = recording("worker-environment")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-worker-environment")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let members: Vec<(str, std.json.Value)> = []
+        for v in OWN_VARIABLES { members.push((v.0.clone(), clikit.str_json(v.1))) }
+        let expected = answer(mut r, "environment", t.path(), "worker-environment", [compact_json(js_object(members))])?
+        let given: Vec<(str, std.json.Value)> = []
+        provide { std.sys.Env.Fixed(std.sys.EnvMap.from(OWN_VARIABLES)?) } {
+            for v in worker_environment() { given.push((v.0.clone(), clikit.str_json(v.1))) }
+        }
+        assert given.len() > 20 && given.len() < OWN_VARIABLES.len()
+        assert_same("environment", expected, js_trimmed(stable_line(js_object(given))))
+        close_recording(r)?
+    }
+}

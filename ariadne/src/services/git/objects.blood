@@ -48,9 +48,14 @@ priv fn checkout_hash(cwd: str, path: str, blob: str) -> str needs { Programs } 
 
 /// `readBlobs`: the texts of the blobs `objects`, in their order.
 priv fn read_blobs(cwd: str, objects: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    read_blobs_with(cwd, objects, [])?
+}
+
+/// `read_blobs` by a git whose environment differs from the one of ari in `vars`.
+priv fn read_blobs_with(cwd: str, objects: [str], vars: [(str, Option<str>)]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let out: Vec<str> = []
     if objects.len == 0 { return out }
-    let written = git_bytes(cwd, ["cat-file", "--batch"], GitOptions { input: .Some("${std.text.join(objects.to_vec(), "\n")}\n") })?
+    let written = git_bytes(cwd, ["cat-file", "--batch"], GitOptions { input: .Some("${std.text.join(objects.to_vec(), "\n")}\n"), vars: vars.to_vec() })?
     let bytes = written.view_of()
     let at: u64 = 0
     for object in objects {
