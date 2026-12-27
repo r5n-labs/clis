@@ -9,6 +9,7 @@ priv const UNHEARD_STORY: str = r#"
 ["trust"]
 ["readied","Judge it","judge-it",{"pack":"judged","budget":{"attempts":3},"checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
 ["runAgent",{"agent":"fake","task":"judge-it"}]
+["put",".git/critic.sh","exit 3"]
 ["agents",{"fake":"n=$(cat .git/turns 2>/dev/null || echo 0); echo $((n+1)) >.git/turns; case $n in 0) exit 2 ;; *) echo $n >>src/tries.txt ;; esac","critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"},"run":{"retries":2,"retryDelaySeconds":0}}]
 ["trust"]
 ["runAgent",{"agent":"fake"}]
