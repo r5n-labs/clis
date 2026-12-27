@@ -18,10 +18,10 @@ priv const METHOD_PLACES: [(InstallMethod, str); 6] = [
 ]
 priv const FALLBACK_METHOD: InstallMethod = .Bun
 
-/// `runningEntry`: where the program of this ari is, behind every link.
-priv fn running_entry() -> str needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
+/// `runningEntry`: where the program of this ari is. The system tells it with every link resolved.
+priv fn running_entry() -> str needs { std.sys.Process } fails { clikit.Fault } {
     let own = self_argv([])?
-    real_path(own[0]) ?? own[0].clone()
+    own[0].clone()
 }
 
 /// `installMethod`: the package manager that installed the ari at `entry`, or `.None` for a copy that none
