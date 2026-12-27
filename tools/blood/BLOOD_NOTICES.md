@@ -1,6 +1,6 @@
-# Licences of Blood 0.0.23
+# Licences of Blood 0.0.25
 
-The binary in this package is written in Blood and compiles in parts of Blood's library. This file holds the licence of Blood, its third-party notices and the Unicode licence, as Blood 0.0.23 ships them. Not every part that they name is in the binary.
+The binary in this package is written in Blood and compiles in parts of Blood's library. This file holds the licence of Blood, its third-party notices and the Unicode licence, as Blood 0.0.25 ships them. Not every part that they name is in the binary.
 
 ## LICENSE
 
@@ -90,7 +90,7 @@ The following tables and vectors are derived from Ghostty / `libghostty-vt` (MIT
   `RGB` from `terminfo/Source.zig`).
 - `pkg/vt/protocol/osc_ext.blood`: 782-entry X11 named color table and color parsing matching
   `terminal/color.zig` and `terminal/x11_color.zig`.
-- `pkg/vt/kitty/unicode.blood`: 297-entry Kitty graphics protocol Unicode placeholder diacritic
+- `pkg/ui/tokens/kitty.blood`: 297-entry Kitty graphics protocol Unicode placeholder diacritic
   table, sourced from MIT-licensed `libghostty-vt` 1.1.0 (`terminal/kitty/graphics_unicode.zig`).
 
 - Copyright (c) Mitchell Hashimoto and Ghostty contributors

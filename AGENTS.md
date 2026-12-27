@@ -70,7 +70,7 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packagi
 | `.github/workflows/*.yml` `BUN_VERSION` | `1.4.5` (exact: every job installs the same release through `tools/github/setup`, which wraps the pinned `oven-sh/setup-bun`) |
 | Release workflow `NPM_VERSION` | `11.21.3` (latest npm 11), bootstrapped into `$RUNNER_TEMP` |
 | `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` 1.2.20, 1.3.2 (the last release before `--no-env-file`) and `BUN_VERSION`; move the last with `BUN_VERSION` |
-| `workspace.blood` `toolchain` | Blood `0.0.23` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together, then run `sh tools/blood/notices.sh`, and `blood pkg update` in `sisyphus/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
+| `workspace.blood` `toolchain` | Blood `0.0.25` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together, then run `sh tools/blood/notices.sh`, and `blood pkg update` in `sisyphus/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
 | Everything else | the root `workspaces.catalog`, also of `@r5n/sisyphus` and `@r5n/argus`, the versions that release and review this repository; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
 
 ## Code Style

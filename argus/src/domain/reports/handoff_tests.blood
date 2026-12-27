@@ -54,7 +54,7 @@ test "handoff: parts and entries are those of TypeScript for every queue" {
             let shown: Vec<str> = []
             for queue in [NO_QUEUE, "findings", "context", "documentation"] { shown.push(parts_answer(c, queue)) }
             for id in ids { shown.push(entry_answer(c, id)) }
-            let expected = answer(mut r, case.0, dir, "handoff-parts", ["plan", verdicts, HASH_C, "${case.1}", case.2, compact_json(texts_json(ids))])?
+            let expected = answer(mut r, case.0, dir, "handoff-parts", ["plan", verdicts, HASH_C, "${case.1}", case.2.clone(), compact_json(texts_json(ids))])?
             assert_same(case.0, expected, joined(shown, "\n"))
         }
         close_recording(r)?

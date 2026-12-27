@@ -41,7 +41,7 @@ test "viewer: the page is that of TypeScript, and foreign text in it stays data"
             let style = case.1.replace("script", "style")
             let page = ""
             emit_viewer_page(report, "a-nonce", case.1, style) { piece => page.push(piece) }
-            assert_same(case.0, answer(mut r, case.0, dir, "viewer-page", ["plan", verdicts_text(report), "a-nonce", case.1, style])?, page)
+            assert_same(case.0, answer(mut r, case.0, dir, "viewer-page", ["plan", verdicts_text(report), "a-nonce", case.1.clone(), style])?, page)
             assert page.split("</script>").len() == 3 && page.split("</style>").len() == 2 && !page.contains("<img") && !page.contains("\u{2028}")
         }
         close_recording(r)?
