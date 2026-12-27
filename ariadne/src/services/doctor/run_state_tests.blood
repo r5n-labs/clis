@@ -18,9 +18,9 @@ priv fn shell_act(script: str) -> str {
     "[\"work\",\"sh\",${js_string(script)}]"
 }
 
-/// The lease of the task `id` in the worktree `place`, whose run has ended.
+/// The lease of the task `id` in the worktree `place`. Its run and its agent have ended, whatever else runs on the system.
 priv fn lease_text(id: str, place: str) -> str {
-    let lease = FULL_LEASE.replace("\"task\":\"a\"", "\"task\":\"$id\"").replace("<dir>/work/a", place).replace("\"pid\":41,\"start\":\"s\"", "\"pid\":2147483647,\"start\":null")
+    let lease = FULL_LEASE.replace("\"task\":\"a\"", "\"task\":\"$id\"").replace("<dir>/work/a", place).replace("\"pid\":41,\"start\":\"s\"", "\"pid\":2147483647,\"start\":null").replace("\"pid\":42,\"pgid\":43", "\"pid\":2147483647,\"pgid\":2147483647")
     "[\"work\",\"put\",\".git/ari/run/tasks/$id.json\",$lease]"
 }
 
@@ -30,7 +30,7 @@ priv fn run_state_acts() -> Vec<str> {
     let acts: Vec<str> = [look.clone(), shell_act("mkdir -p .git/ari/run"), look.clone(), doctor_line("linked", "{}", "run")]
     for members in [
         NOBODY, "\"pid\":\"<pid>\",\"host\":\"<host>\",\"start\":\"<start>\",\"processSpace\":\"<space>\"", "\"pid\":\"<pid>\",\"host\":\"<host>\",\"start\":\"another start\",\"processSpace\":\"<space>\"",
-        "\"pid\":\"<pid>\",\"host\":\"renamed\",\"start\":\"<start>\",\"processSpace\":\"<space>\"", "\"pid\":7,\"host\":\"elsewhere\",\"start\":null", "\"pid\":7,\"host\":\"<host>\",\"start\":null,\"processSpace\":\"$LOCK_OTHER_SPACE\"",
+        "\"pid\":\"<pid>\",\"host\":\"renamed\",\"start\":\"<start>\",\"processSpace\":\"<space>\"", "\"pid\":2147483647,\"host\":\"elsewhere\",\"start\":null", "\"pid\":2147483647,\"host\":\"<host>\",\"start\":null,\"processSpace\":\"$LOCK_OTHER_SPACE\"",
     ] { acts.append_move([lock_line(members), look.clone()]) }
     for text in ["", "{", "{\"version\":2}"] { acts.append_move([put_line(".git/ari/run/lock.json", text), look.clone()]) }
     acts.append_move([
