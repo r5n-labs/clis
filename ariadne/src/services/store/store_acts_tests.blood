@@ -140,7 +140,7 @@ priv fn without_reason(line: str, mark: str) -> str {
             continue
         }
         let end = from
-        while end < rest.len() && !rest[end..].starts_with(")\"") && !rest[end..].starts_with(")\\\"") && !rest[end..].starts_with("), so ") { end = next_char(rest, end) }
+        while end < rest.len() && !rest[end..].starts_with(")\"") && !rest[end..].starts_with(")\\\"") && !rest[end..].starts_with(")\\n") && !rest[end..].starts_with("), so ") { end = next_char(rest, end) }
         out.push("${rest[..from]}<reason>")
         rest = rest[end..].clone()
     }
