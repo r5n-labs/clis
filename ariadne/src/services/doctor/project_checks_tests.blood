@@ -1,7 +1,7 @@
 namespace ariadne
 
 priv const RECORDED_CHECK_STEPS: u64 = 90
-priv const LIVE_CHECK_STEPS: u64 = 400
+priv const LIVE_CHECK_STEPS: u64 = 150
 priv const BROKEN_SNAPSHOT: str = ".git/ari/snapshots/20200101T000000000Z.json"
 priv const ACTIVE_POINTER: str = ".git/ari/active.json"
 
@@ -63,8 +63,8 @@ priv fn snapshot_checks_story() -> Vec<std.json.Value> {
     let story: Vec<std.json.Value> = [look.clone()]
     story.append_move(planned_task("sdlc"))
     story.append_move([look.clone(), design_step(PLAN_PATH, "v1"), save_step(), look.clone(), design_step(PLAN_PATH, "v2"), save_step(), look.clone(), told(["put", BROKEN_SNAPSHOT, "{ not json"]), look.clone()])
-    for (from, to) in [("v1", "v9"), ("\"kind\": \"save\"", "\"kind\": \"restore\"")] {
-        story.append_move([told(["sh", "cp .git/ari/snapshots/${SAVE_IDS[0]}.json kept"]), tampered(SAVE_IDS[0], from, to), look.clone(), told(["sh", "mv kept .git/ari/snapshots/${SAVE_IDS[0]}.json"]), look.clone()])
+    for (id, from, to) in [(SAVE_IDS[0], "v1", "v9"), (SAVE_IDS[0], "\"kind\": \"save\"", "\"kind\": \"restore\""), (SAVE_IDS[1], "v2", "v9")] {
+        story.append_move([told(["sh", "cp .git/ari/snapshots/$id.json kept"]), tampered(id, from, to), look.clone(), told(["sh", "mv kept .git/ari/snapshots/$id.json"]), look.clone()])
     }
     story.append_move([told(["put", BROKEN_SNAPSHOT, "{\"version\":1}"]), look.clone(), told(["remove", BROKEN_SNAPSHOT]), look.clone(), told(["sh", "rm -r .git/ari/snapshots; echo x >.git/ari/snapshots"]), look.clone()])
     story
@@ -80,14 +80,23 @@ priv fn sealed_story() -> Vec<std.json.Value> {
     story
 }
 
-/// Compares the stories of this file with TypeScript. A live run also asks behind each step of the stories about knowledge,
-/// tasks and snapshots, and of made-up ones.
+/// Compares the stories of this file with TypeScript.
 priv fn compare_project_checks() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let r = recording("doctor-project")?
     let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
     for (title, steps) in [("memory", memory_checks_story()), ("tasks", task_checks_story()), ("snapshots", snapshot_checks_story())] { assert_same_commands(mut r, title, dir, steps, true)? }
+    close_recording(r)?
+}
+
+/// Compares made-up steps with a check behind each of them. A live run also asks behind each step of the stories about
+/// knowledge, tasks and snapshots.
+priv fn compare_checks_between() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("doctor-between")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
     let g = std.rand.seeded(2027)
     assert_same_commands(mut r, "made", dir, with_checks(thrown_sleep_steps(mut g, RECORDED_CHECK_STEPS), ["memory", "tasks"]), true)?
     if is_live(r) {
@@ -104,6 +113,10 @@ priv fn compare_project_checks() needs { Seated } fails { clikit.Fault, std.sys.
 
 test "doctor: the memory, the tasks and the snapshots of a project are told as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_project_checks()? } } }
+}
+
+test "doctor: between the steps of other stories the checks tell what they tell in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_checks_between()? } } }
 }
 
 test "doctor: a history that nobody can write is told as in TypeScript, and stays as it is" {

@@ -47,7 +47,7 @@ priv fn run_state_acts() -> Vec<str> {
     acts
 }
 
-test "doctor: the state of the runs is told as in TypeScript, and stays as it is" {
+test "doctor: the state of the runs is told as in TypeScript" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         assert_same_queue_story("doctor-runs", QueueStory {
             script: DOCTOR_PROJECT,
