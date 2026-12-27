@@ -58,6 +58,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`), the hooks of ari in a settings file (`hook_set.blood`), in those of a project (`install.blood`) and of a user (`user_hooks.blood`), the hooks of git (`git_hooks.blood`), and what an agent may do: which files it may write (`write_policy.blood`), those of ari in its home (`home_guard.blood`), which commands it may run (`shell_policy.blood`, `approve_policy.blood`), and the guarded paths that a command only names (`shell_mentions.blood`); the answer to an event: its frame (`respond.blood`), the decision or what else happens (`evaluate.blood`), what an agent reads when a session starts (`session_start.blood`, `session_outcome.blood`, `session_texts.blood`, `brief.blood`), the notice for the person (`notice.blood`) and the hook of the user (`user_scope.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
+| `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
 | `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), and the types of all of them (`types.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
@@ -744,6 +745,21 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 - The document of `--json` keeps the output as it was, without its private parts, in the bytes that TypeScript writes: CI compares the two.
 - The tests start the built program in a fixture and compare standard output, standard error and the exit code with the query `verify-command`. The query takes the frame off what TypeScript says about a failure.
 
+## The agents of a repository
+
+What a person and an installation write below `agents`, `routing` and `review` of `.ari/config.json`. Which program an agent of the configuration starts is in "Agent processes and the ledger".
+
+| TypeScript | Here |
+|------------|------|
+| `AGENT_PRESETS`, `requirePreset`, `requirePresetRole`, `presetRoles(preset)`, `isTaskOnlyPreset(name)`, `taskOnlyPresetError(name, subject)`, `presetEntry(preset, role, model)` | `agent_presets()` and `preset_named(name)`, `require_preset`, `require_preset_role`, `preset_roles(preset)`, `is_task_only_preset(name)`, `task_only_preset_fault(name, subject)`, `preset_entry(preset, role, model)` |
+| `detectBinary(binaries)`, and several of them with `Promise.all` | `detect_binary(binaries)`, and `detect_binaries(lists)`, which asks all programs at the same time |
+| `addAgent(root, options)`, `removeAgent(root, name)`, `listAgents(root)`, `describeRef(ref)` | `add_agent(root, NewAgent { preset, name, role, model })`, `remove_agent(root, name)`, `list_agents(root)`, `describe_ref(ref)` |
+| `routingEdit(text, choice)`, `describeModel(ref)` | `routing_edit(text, RoutingChoice { task, review })` gives `RoutingEdit { changes, next }` and writes nothing; `describe_model(ref)` |
+
+- **A configuration that ari would refuse is never written.** `add_agent`, `remove_agent` and `routing_edit` check the next configuration first. They know nothing of trust: a caller that writes for a person does it inside `carry_trust`, as `commands/agents.blood` does, so that trust goes on only where it was before.
+- A program that is asked for its version gets the base variables only, no input, and five seconds. Whatever it started ends with it, also when a signal ends ari.
+- Tests name their stand-ins `ari-stand-in-<name>` and put them on a search path of their own. Never look for the program of a real agent in a test.
+
 ## Agents, the active task and its scope
 
 | TypeScript | Here |
@@ -939,17 +955,20 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 |------------|------|
 | `defineCommand({ name, args, positionals, .. })` | `<name>_command()` gives a `clikit.CommandDoc`, and `run_<name>(..)?` a `clikit.Outcome` with the document, the text and the exit code |
 | `defineCli({ commands })` | `ari_commands()` and `run_named_command` in `cli/commands.blood` |
+| `defineCommand({ name, subcommands })` | a `CommandDoc` for the command itself, and one for each below it, whose name is the whole path: `agents` and `agents list`. `commands_below(commands, above)` gives them |
 | `execute`, `route` | `exec`, `read_request(args, commands)?`, which answers for help and the version and starts nothing |
+| `walkCommands`, `locate` | `located(commands, command, words)?` |
 | `parseGlobalArgs`; `parseCommandArgs` and what `runCommand` checks | `open_words(args)?`; `command_call(command, words, json)?` |
 | `ctx.args`, `ctx.positionals`, `ctx.json` | `CommandCall { options, operands, json }` |
 
 - **A command joins the program with two lines in `cli/commands.blood`:** its `CommandDoc` in `ari_commands()`, in the order of `packages/ariadne/src/cli.ts`, and its call in `run_named_command`, for example `"context" => run_context(operand_at(call.operands, 0), ..)?`. Help, `--help --json`, the options and every refusal follow from the `CommandDoc`. A layer that only one command needs, such as `Progress.Verifying`, is provided in the line of that command. Add the command to `known_commands()` in `cli/words_tests.blood` too: that compares its help and its words with TypeScript.
+- **A command with others below it takes no words of its own:** alone it prints its help, as in TypeScript, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and the calls that both whole programs answer. A removed command below another stands in `REMOVED_BELOW`, so that ari does not call it unknown.
 - `options` is a JSON object with the names of TypeScript, `dryRun` for `--dry-run`. It holds only what was given: a flag as a boolean, and everything else as text, a number in JavaScript's spelling. Defaults belong to the function of the command. `commands/options.blood` turns the object into the flags of a command with `is_on(flags, name)` and `flag_text(flags, name)`.
 - With `--json`, `answered` runs the command under `JsonConsole`, so nobody is asked anywhere below it.
 - **Compare a command as a whole program too.** The query `program` runs a list of command lines, each with its standard input and its directory, and `program_tests.blood` starts the built `ari` for the same list. A function that is right can still get the wrong options or write to the wrong stream.
 - In a `CommandDoc`, `value` is empty for a flag, `"number"` for a number and `"value"` for a text. `negatable` marks a flag that has no default in TypeScript, so that the command can tell `--no-x` from nothing.
 - **A test starts the built program with `ari_transcript`, or with the path that `released_program(args)` gives for the words of one call.** It refuses words that can open a real dialog, so ask it again for each call, and never read the path yourself: `safety_tests.blood` looks for that. The environment of a fixture does not hold the path, so ask outside `Env.Fixed`.
-- A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. Commands below commands (`ari agents`), the removed ones (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
+- A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. The removed commands (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
 
 ## Recordings
 

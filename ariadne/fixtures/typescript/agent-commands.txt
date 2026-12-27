@@ -1,0 +1,1030 @@
+=== lines
+["put",".ari/config.json","{\n  \"agents\": {},\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"]
+ok nothing
+.ari/config.json open "{\n  \"agents\": {},\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"No agents are configured; run 'ari agents add <preset>'\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"claude\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"claude\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--model","opus"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--model","opus","--json"]
+ok {"code":1,"failure":{"_tag":"AgentExists","causes":[],"exitCode":1,"hint":"Choose another name with --name, or run 'ari agents remove claude' first","message":"agents.claude already exists with other settings"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","claude-review","--role","review"]
+ok {"code":0,"err":"","out":"Agent \"claude-review\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","claude","--name","claude-review","--role","review","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--tools\",\n      \"Read,Grep,Glob\",\n      \"--permission-mode\",\n      \"dontAsk\",\n      \"--strict-mcp-config\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"review\"\n    ]\n  },\n  \"name\": \"claude-review\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","claude-both","--role","both","--model","opus"]
+ok {"code":0,"err":"","out":"Agent \"claude-both\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","claude","--name","claude-both","--role","both","--model","opus","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"reviewCommand\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--tools\",\n      \"Read,Grep,Glob\",\n      \"--permission-mode\",\n      \"dontAsk\",\n      \"--strict-mcp-config\"\n    ],\n    \"model\": \"opus\",\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\",\n      \"review\"\n    ]\n  },\n  \"name\": \"claude-both\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":0,"err":"","out":"Agent \"codex\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","codex","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"codex\",\n  \"preset\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--name","codex-review","--role","review","--model","gpt-5.5"]
+ok {"code":0,"err":"","out":"Agent \"codex-review\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","codex","--name","codex-review","--role","review","--model","gpt-5.5","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"read-only\",\n      \"{prompt}\"\n    ],\n    \"model\": \"gpt-5.5\",\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"review\"\n    ]\n  },\n  \"name\": \"codex-review\",\n  \"preset\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--name","codex-both","--role","both"]
+ok {"code":0,"err":"","out":"Agent \"codex-both\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","codex","--name","codex-both","--role","both","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"reviewCommand\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"read-only\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\",\n      \"review\"\n    ]\n  },\n  \"name\": \"codex-both\",\n  \"preset\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--role","task"]
+ok {"code":0,"err":"","out":"Agent \"gemini\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","gemini","--role","task","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"gemini\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","gemini-review","--role","review"]
+ok {"code":0,"err":"","out":"Agent \"gemini-review\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","gemini","--name","gemini-review","--role","review","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"plan\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"review\"\n    ]\n  },\n  \"name\": \"gemini-review\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","gemini-both","--role","both"]
+ok {"code":0,"err":"","out":"Agent \"gemini-both\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","gemini","--name","gemini-both","--role","both","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"reviewCommand\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"plan\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\",\n      \"review\"\n    ]\n  },\n  \"name\": \"gemini-both\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--model","anthropic/claude-sonnet-4-5#high"]
+ok {"code":0,"err":"","out":"Agent \"opencode\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","opencode","--model","anthropic/claude-sonnet-4-5#high","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"opencode\",\n      \"run\",\n      \"--standalone\",\n      \"--agent\",\n      \"build\",\n      \"{prompt}\"\n    ],\n    \"model\": \"anthropic/claude-sonnet-4-5#high\",\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"opencode\",\n  \"preset\": \"opencode\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--name","open-review","--role","review"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--name","open-review","--role","review","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself","message":"--role review: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--name","open-both","--role","both"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--name","open-both","--role","both","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself","message":"--role both: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"claude  task: claude -p {prompt} --permission-mode acceptEdits\nclaude-both  task+review, model opus: claude -p {prompt} --permission-mode acceptEdits\nclaude-review  review: claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config\ncodex  task: codex exec --sandbox workspace-write {prompt}\ncodex-both  task+review: codex exec --sandbox workspace-write {prompt}\ncodex-review  review, model gpt-5.5: codex exec --sandbox read-only {prompt}\ngemini  task: gemini --approval-mode auto_edit -p {prompt}\ngemini-both  task+review: gemini --approval-mode auto_edit -p {prompt}\ngemini-review  review: gemini --approval-mode plan -p {prompt}\nopencode  task, model anthropic/claude-sonnet-4-5#high: opencode run --standalone --agent build {prompt}\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude-both\",\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex-both\",\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini-both\",\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"opencode\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","aider"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","aider","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself","message":"ari has no agent preset \"aider\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","aider","--role","admin"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","aider","--role","admin","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: task, review, both","message":"Unknown role \"admin\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--role","admin"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--role","admin","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: task, review, both","message":"Unknown role \"admin\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--role",""]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--role","","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: task, review, both","message":"Unknown role \"\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","Gemini"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","Gemini","--json"]
+ok {"code":1,"failure":{"_tag":"InvalidConfig","causes":[],"exitCode":1,"hint":"Choose another name with --name","message":"ari cannot add agent \"Gemini\": agent name must be lower-case letters and digits separated by single hyphens, got \"Gemini\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name"," "]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name"," ","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --name out, or give it a value","message":"--name must not be empty"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--model"," "]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--model"," ","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --model out, or give it a value","message":"--model must not be empty"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--model","two words"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--model","two words","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4","message":"--model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--model","two words","--role","admin"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","x","--model","two words","--role","admin","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4","message":"--model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","10"]
+ok {"code":0,"err":"","out":"Agent \"10\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"10\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","gemini","--name","10","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"10\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","9"]
+ok {"code":0,"err":"","out":"Agent \"9\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"10\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"9\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","gemini","--name","9","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"9\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","a--b"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","a--b","--json"]
+ok {"code":1,"failure":{"_tag":"InvalidConfig","causes":[],"exitCode":1,"hint":"Choose another name with --name","message":"ari cannot add agent \"a--b\": agent name must be lower-case letters and digits separated by single hyphens, got \"a--b\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"10\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"9\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","Not A Name"]
+ok {"code":0,"err":"","out":"Agent \"Not A Name\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","Not A Name","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"Not A Name\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","10"]
+ok {"code":0,"err":"","out":"Agent \"10\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"codex-both\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"9\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","remove","10","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"10\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex-both"]
+ok {"code":0,"err":"","out":"Agent \"codex-both\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"9\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","remove","codex-both","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"codex-both\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"9  task: gemini --approval-mode auto_edit -p {prompt}\nclaude-both  task+review, model opus: claude -p {prompt} --permission-mode acceptEdits\nclaude-review  review: claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config\ncodex  task: codex exec --sandbox workspace-write {prompt}\ncodex-review  review, model gpt-5.5: codex exec --sandbox read-only {prompt}\ngemini  task: gemini --approval-mode auto_edit -p {prompt}\ngemini-both  task+review: gemini --approval-mode auto_edit -p {prompt}\ngemini-review  review: gemini --approval-mode plan -p {prompt}\nopencode  task, model anthropic/claude-sonnet-4-5#high: opencode run --standalone --agent build {prompt}\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"9\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude-both\",\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini-both\",\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"opencode\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","claude","--role","both"]
+ok {"code":0,"err":"","out":"Agent \"claude\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"9\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","claude","--name","claude","--role","both","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"reviewCommand\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--tools\",\n      \"Read,Grep,Glob\",\n      \"--permission-mode\",\n      \"dontAsk\",\n      \"--strict-mcp-config\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\",\n      \"review\"\n    ]\n  },\n  \"name\": \"claude\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","gemini"]
+ok {"code":0,"err":"","out":"Agent \"gemini\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"9\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","remove","gemini","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","gemini"]
+ok {"code":0,"err":"","out":"Agent \"gemini\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude-review\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"claude-both\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex-review\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-review\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"review\"\n      ]\n    },\n    \"gemini-both\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"9\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  },\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+["ari",{},"agents","add","gemini","--name","gemini","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"gemini\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"9  task: gemini --approval-mode auto_edit -p {prompt}\nclaude  task+review: claude -p {prompt} --permission-mode acceptEdits\nclaude-both  task+review, model opus: claude -p {prompt} --permission-mode acceptEdits\nclaude-review  review: claude -p {prompt} --tools Read,Grep,Glob --permission-mode dontAsk --strict-mcp-config\ncodex  task: codex exec --sandbox workspace-write {prompt}\ncodex-review  review, model gpt-5.5: codex exec --sandbox read-only {prompt}\ngemini  task: gemini --approval-mode auto_edit -p {prompt}\ngemini-both  task+review: gemini --approval-mode auto_edit -p {prompt}\ngemini-review  review: gemini --approval-mode plan -p {prompt}\nopencode  task, model anthropic/claude-sonnet-4-5#high: opencode run --standalone --agent build {prompt}\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"9\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude\",\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"opus\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude-both\",\n      \"reviewCommand\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--tools\",\n        \"Read,Grep,Glob\",\n        \"--permission-mode\",\n        \"dontAsk\",\n        \"--strict-mcp-config\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"gpt-5.5\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini-both\",\n      \"reviewCommand\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"plan\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"gemini-review\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"opencode\",\n        \"run\",\n        \"--standalone\",\n        \"--agent\",\n        \"build\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": \"anthropic/claude-sonnet-4-5#high\",\n      \"modelFlag\": \"--model\",\n      \"name\": \"opencode\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\n    \"$schema\": \"./node_modules/@r5n/ariadne/schema.json\",\n    \"pack\": \"basic\",\n    // ours\n    \"agents\": {},\n    \"requireTask\": false\n}\n"]
+ok nothing
+.ari/config.json open "{\n    \"$schema\": \"./node_modules/@r5n/ariadne/schema.json\",\n    \"pack\": \"basic\",\n    // ours\n    \"agents\": {},\n    \"requireTask\": false\n}\n"
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\r\n\t\"agents\": { \"mine\": { \"command\": [\"mine\", \"{prompt}\"], \"roles\": [\"task\", \"review\"], \"env\": [\"B\", \"A\"], \"timeoutSeconds\": 1.5 } }, // mine\r\n\t\"routing\": { \"default\": \"mine\", \"stages\": { \"plan\": \"mine:fast\", \"a\": { \"agent\": \"mine\" } }, \"review\": { \"agent\": \"mine\", \"model\": \"deep\" } }\r\n}\r\n"]
+ok nothing
+.ari/config.json open "{\r\n\t\"agents\": { \"mine\": { \"command\": [\"mine\", \"{prompt}\"], \"roles\": [\"task\", \"review\"], \"env\": [\"B\", \"A\"], \"timeoutSeconds\": 1.5 } }, // mine\r\n\t\"routing\": { \"default\": \"mine\", \"stages\": { \"plan\": \"mine:fast\", \"a\": { \"agent\": \"mine\" } }, \"review\": { \"agent\": \"mine\", \"model\": \"deep\" } }\r\n}\r\n"
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"claude\"}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"claude\"}}"
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"10  task: a {prompt}\n9  task: a {prompt}\na  task: a {prompt}\na-1  task: a {prompt}\na1  task: a {prompt}\nclaude  review: c {prompt}\nz  task, model m, inherits the whole environment: z {prompt}\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"10\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"9\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"a\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"a-1\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"a1\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"c\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"claude\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"z\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": true,\n      \"model\": \"m\",\n      \"modelFlag\": null,\n      \"name\": \"z\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":0,"err":"","out":"Agent \"codex\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]},\n  \"codex\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"model\": \"gpt-5.5\",\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  }\n},\"review\":{\"agent\":\"claude\"}}"
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"model\": \"gpt-5.5\",\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"codex\",\n  \"preset\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"AgentExists","causes":[],"exitCode":1,"hint":"Choose another name with --name, or run 'ari agents remove codex' first","message":"agents.codex already exists with other settings"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":0,"err":"","out":"Agent \"mine\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]},\n  \"codex\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"model\": \"gpt-5.5\",\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"mine\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  }\n},\"review\":{\"agent\":\"claude\"}}"
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"mine\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":0,"err":"","out":"Agent \"mine\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]},\n  \"codex\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"model\": \"gpt-5.5\",\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  }\n},\"review\":{\"agent\":\"claude\"}}"
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"mine\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"InvalidConfig","causes":[],"exitCode":1,"hint":"Change the routing and review settings that name \"claude\" in .ari/config.json first","message":"ari cannot remove agent \"claude\": review.agent names agent \"claude\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":0,"err":"","out":"Agent \"codex\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]}\n},\"review\":{\"agent\":\"claude\"}}"
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"10  task: a {prompt}\n9  task: a {prompt}\na  task: a {prompt}\na-1  task: a {prompt}\na1  task: a {prompt}\nclaude  review: c {prompt}\nz  task, model m, inherits the whole environment: z {prompt}\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"10\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"9\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"a\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"a-1\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"a\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"a1\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"c\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": null,\n      \"name\": \"claude\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"z\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": true,\n      \"model\": \"m\",\n      \"modelFlag\": null,\n      \"name\": \"z\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{ \"agents\": null }"]
+ok nothing
+.ari/config.json open "{ \"agents\": null }"
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: agents must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\"routing\":{\"default\":\"ghost\"}}"]
+ok nothing
+.ari/config.json open "{\"routing\":{\"default\":\"ghost\"}}"
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: routing.default names agent \"ghost\", which agents does not define"}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{ broken"]
+ok nothing
+.ari/config.json open "{ broken"
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","[]"]
+ok nothing
+.ari/config.json open "[]"
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\"run\":{\"setup\":[[\"bun\",\"install\"]]},\"agents\":{\"codex\":{\"roles\":[\"task\"],\"modelFlag\":\"--model\",\"command\":[\"codex\",\"exec\",\"--sandbox\",\"workspace-write\",\"{prompt}\"]}}}\n"]
+ok nothing
+.ari/config.json open "{\"run\":{\"setup\":[[\"bun\",\"install\"]]},\"agents\":{\"codex\":{\"roles\":[\"task\"],\"modelFlag\":\"--model\",\"command\":[\"codex\",\"exec\",\"--sandbox\",\"workspace-write\",\"{prompt}\"]}}}\n"
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"codex  task: codex exec --sandbox workspace-write {prompt}\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"AgentExists","causes":[],"exitCode":1,"hint":"Choose another name with --name, or run 'ari agents remove codex' first","message":"agents.codex already exists with other settings"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":0,"err":"","out":"Agent \"codex\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"codex\",\n  \"preset\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":0,"err":"","out":"Agent \"mine\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"run\":{\"setup\":[[\"bun\",\"install\"]]},\"agents\":{\"codex\":{\"roles\":[\"task\"],\"modelFlag\":\"--model\",\"command\":[\"codex\",\"exec\",\"--sandbox\",\"workspace-write\",\"{prompt}\"]},\n  \"mine\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  }\n}}\n"
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"mine\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":0,"err":"","out":"Agent \"mine\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"run\":{\"setup\":[[\"bun\",\"install\"]]},\"agents\":{\"codex\":{\"roles\":[\"task\"],\"modelFlag\":\"--model\",\"command\":[\"codex\",\"exec\",\"--sandbox\",\"workspace-write\",\"{prompt}\"]}\n}}\n"
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"mine\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":0,"err":"","out":"Agent \"codex\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"run\":{\"setup\":[[\"bun\",\"install\"]]},\"agents\":{\n}}\n"
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"No agents are configured; run 'ari agents add <preset>'\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json",""]
+ok nothing
+.ari/config.json open ""
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--model","gpt-5.5","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["remove",".ari/config.json"]
+ok nothing
+gone .ari/config.json
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"No agents are configured; run 'ari agents add <preset>'\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" created in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["ari",{},"agents","add","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"claude\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"claude  task: claude -p {prompt} --permission-mode acceptEdits\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["remove",".ari"]
+ok nothing
+gone .ari/config.json
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari install'","message":"Ariadne is not initialised in this repository"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari install'","message":"Ariadne is not initialised in this repository"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","claude","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari install'","message":"Ariadne is not initialised in this repository"}}
+git <rev-parse> <--show-toplevel> |
+=== trust
+["trustState"]
+ok "not-required"
+["ari",{},"agents","add","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["trustState"]
+ok "trusted"
+["ari",{},"agents","add","claude","--model","opus"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["trustState"]
+ok "trusted"
+["ari",{},"agents","remove","claude"]
+ok {"code":0,"err":"","out":"Agent \"claude\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n  }\n}\n"
+["trustState"]
+ok "not-required"
+["put",".ari/config.json","{\"agents\":{\"mine\":{\"command\":[\"mine\",\"{prompt}\"]}},\"run\":{\"setup\":[[\"bun\",\"install\"]]}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"mine\":{\"command\":[\"mine\",\"{prompt}\"]}},\"run\":{\"setup\":[[\"bun\",\"install\"]]}}"
+["trustState"]
+ok "changed"
+["ari",{},"agents","add","codex"]
+ok {"code":0,"err":"","out":"Agent \"codex\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{\"mine\":{\"command\":[\"mine\",\"{prompt}\"]},\n  \"codex\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  }\n},\"run\":{\"setup\":[[\"bun\",\"install\"]]}}"
+["trustState"]
+ok "changed"
+["grantTrust"]
+ok "trusted"
+["ari",{},"agents","add","gemini"]
+ok {"code":0,"err":"","out":"Agent \"gemini\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{\"mine\":{\"command\":[\"mine\",\"{prompt}\"]},\n  \"codex\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"gemini\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  }\n},\"run\":{\"setup\":[[\"bun\",\"install\"]]}}"
+["trustState"]
+ok "trusted"
+["ari",{},"agents","remove","mine"]
+ok {"code":0,"err":"","out":"Agent \"mine\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{\n  \"codex\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"gemini\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  }\n},\"run\":{\"setup\":[[\"bun\",\"install\"]]}}"
+["trustState"]
+ok "trusted"
+["put",".ari/config.json","{\"agents\":{\"mine\":{\"command\":[\"mine\",\"{prompt}\"]}},\"run\":{\"setup\":[[\"npm\",\"install\"]]}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"mine\":{\"command\":[\"mine\",\"{prompt}\"]}},\"run\":{\"setup\":[[\"npm\",\"install\"]]}}"
+["trustState"]
+ok "changed"
+["ari",{},"agents","remove","mine"]
+ok {"code":0,"err":"","out":"Agent \"mine\" removed in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\"agents\":{},\"run\":{\"setup\":[[\"npm\",\"install\"]]}}"
+["trustState"]
+ok "changed"
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"No agents are configured; run 'ari agents add <preset>'\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["trustState"]
+ok "changed"
+=== thrown
+["ari",{},"agents","add","mine","--name","mine","--role","task","--model","opus","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself","message":"ari has no agent preset \"mine\""}}
+git <rev-parse> <--show-toplevel> |
+["trustState"]
+ok "not-required"
+["ari",{},"agents","remove","gemini"]
+ok {"code":0,"err":"","out":"Agent \"gemini\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name"," ","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --name out, or give it a value","message":"--name must not be empty"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","claude","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"updated\",\n  \"entry\": {\n    \"command\": [\n      \"claude\",\n      \"-p\",\n      \"{prompt}\",\n      \"--permission-mode\",\n      \"acceptEdits\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"claude\",\n  \"preset\": \"claude\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["ari",{},"agents","add","opencode","--name","z","--role","both","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself","message":"--role both: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer"}}
+git <rev-parse> <--show-toplevel> |
+["trustState"]
+ok "trusted"
+["ari",{},"agents","remove","10","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"10\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","gemini","--role","review","--model"," "]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","mine"]
+ok {"code":0,"err":"","out":"Agent \"mine\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","mine"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--name","opencode"]
+ok {"code":0,"err":"","out":"Agent \"opencode\" updated in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["ari",{},"agents","add","claude","--role","both","--model"," "]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","10"]
+ok {"code":0,"err":"","out":"Agent \"10\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--name","Codex","--role","both","--json"]
+ok {"code":1,"failure":{"_tag":"InvalidConfig","causes":[],"exitCode":1,"hint":"Choose another name with --name","message":"ari cannot add agent \"Codex\": agent name must be lower-case letters and digits separated by single hyphens, got \"Codex\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex-review"]
+ok {"code":0,"err":"","out":"Agent \"codex-review\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--role","both","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"updated\",\n  \"entry\": {\n    \"command\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"workspace-write\",\n      \"{prompt}\"\n    ],\n    \"reviewCommand\": [\n      \"codex\",\n      \"exec\",\n      \"--sandbox\",\n      \"read-only\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\",\n      \"review\"\n    ]\n  },\n  \"name\": \"codex\",\n  \"preset\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"codex\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ]\n    }\n  }\n}\n"
+["ari",{},"agents","remove"," "]
+ok {"code":0,"err":"","out":"Agent \" \" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"codex\",\n      \"reviewCommand\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"read-only\",\n        \"{prompt}\"\n      ],\n      \"roles\": [\n        \"task\",\n        \"review\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"opencode\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["grantTrust"]
+ok "trusted"
+["ari",{},"agents","remove","codex","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"removed\",\n  \"name\": \"codex\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["ari",{},"agents","remove","codex-review"]
+ok {"code":0,"err":"","out":"Agent \"codex-review\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["trustState"]
+ok "trusted"
+["ari",{},"agents","remove","mine","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"unchanged\",\n  \"name\": \"mine\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","gemini"]
+ok {"code":0,"err":"","out":"Agent \"gemini\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","z"]
+ok {"code":0,"err":"","out":"Agent \"z\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["trustState"]
+ok "trusted"
+["ari",{},"agents","list","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agents\": [\n    {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"claude\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    },\n    {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"env\": [],\n      \"inheritEnv\": false,\n      \"model\": null,\n      \"modelFlag\": \"--model\",\n      \"name\": \"opencode\",\n      \"reviewCommand\": null,\n      \"roles\": [\n        \"task\"\n      ],\n      \"timeoutSeconds\": null\n    }\n  ],\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  }\n}\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","opencode","--role","task","--json"]
+ok {"code":1,"failure":{"_tag":"AgentExists","causes":[],"exitCode":1,"hint":"Choose another name with --name, or run 'ari agents remove opencode' first","message":"agents.opencode already exists with other settings"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","gemini"]
+ok {"code":0,"err":"","out":"Agent \"gemini\" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"updated\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"gemini\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["ari",{},"agents","remove"," "]
+ok {"code":0,"err":"","out":"Agent \" \" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","codex-review","--model","two words","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4","message":"--model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","10","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"updated\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"10\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"10\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["ari",{},"agents","add","claude","--role","review","--model","gpt-5.5"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--role","task"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["trustState"]
+ok "trusted"
+["ari",{},"agents","add","gemini","--name","z","--json"]
+ok {"code":0,"err":"","out":"{\n  \"action\": \"updated\",\n  \"entry\": {\n    \"command\": [\n      \"gemini\",\n      \"--approval-mode\",\n      \"auto_edit\",\n      \"-p\",\n      \"{prompt}\"\n    ],\n    \"modelFlag\": \"--model\",\n    \"roles\": [\n      \"task\"\n    ]\n  },\n  \"name\": \"z\",\n  \"preset\": \"gemini\"\n}\n"}
+git <rev-parse> <--show-toplevel> |
+.ari/config.json open "{\n  \"agents\": {\n    \"claude\": {\n      \"command\": [\n        \"claude\",\n        \"-p\",\n        \"{prompt}\",\n        \"--permission-mode\",\n        \"acceptEdits\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"opencode\": {\n      \"command\": [\n        \"codex\",\n        \"exec\",\n        \"--sandbox\",\n        \"workspace-write\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"gemini\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"10\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    },\n    \"z\": {\n      \"command\": [\n        \"gemini\",\n        \"--approval-mode\",\n        \"auto_edit\",\n        \"-p\",\n        \"{prompt}\"\n      ],\n      \"modelFlag\": \"--model\",\n      \"roles\": [\n        \"task\"\n      ]\n    }\n  }\n}\n"
+["trustState"]
+ok "trusted"
+["ari",{},"agents","add","claude","--name","Codex","--model","opus","--json"]
+ok {"code":1,"failure":{"_tag":"InvalidConfig","causes":[],"exitCode":1,"hint":"Choose another name with --name","message":"ari cannot add agent \"Codex\": agent name must be lower-case letters and digits separated by single hyphens, got \"Codex\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":0,"err":"","out":"10  task: gemini --approval-mode auto_edit -p {prompt}\nclaude  task: claude -p {prompt} --permission-mode acceptEdits\ngemini  task: gemini --approval-mode auto_edit -p {prompt}\nopencode  task: codex exec --sandbox workspace-write {prompt}\nz  task: gemini --approval-mode auto_edit -p {prompt}\nrouting default: none\nrouting review: none\n"}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","claude","--role","none","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: task, review, both","message":"Unknown role \"none\""}}
+git <rev-parse> <--show-toplevel> |
+["grantTrust"]
+ok "trusted"
+["ari",{},"agents","add","opencode","--name"," ","--role","review","--model","anthropic/claude-sonnet-4-5#high","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --name out, or give it a value","message":"--name must not be empty"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove"," "]
+ok {"code":0,"err":"","out":"Agent \" \" unchanged in .ari/config.json\n"}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"claude\"}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"claude\"}}"
+["put",".ari/config.json","[]"]
+ok nothing
+.ari/config.json open "[]"
+["ari",{},"agents","add","codex","--role","task"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","z","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--model","opus","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","10","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","a-1"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--role","none","--model","anthropic/claude-sonnet-4-5#high"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--name","Codex","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","mine","--role","none"]
+ok {"code":2,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","a-1"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","gemini","--name","a-1","--model","opus","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: config must be an object"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","codex","--role","none","--model","opus","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: task, review, both","message":"Unknown role \"none\""}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--name","Codex"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","opencode","--name","opencode","--model","two words","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4","message":"--model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","list"]
+ok {"code":1,"out":""}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","gemini","--role","none","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: task, review, both","message":"Unknown role \"none\""}}
+git <rev-parse> <--show-toplevel> |
+["put",".ari/config.json","{\r\n\t\"agents\": { \"mine\": { \"command\": [\"mine\", \"{prompt}\"], \"roles\": [\"task\", \"review\"], \"env\": [\"B\", \"A\"], \"timeoutSeconds\": 1.5 } }, // mine\r\n\t\"routing\": { \"default\": \"mine\", \"stages\": { \"plan\": \"mine:fast\", \"a\": { \"agent\": \"mine\" } }, \"review\": { \"agent\": \"mine\", \"model\": \"deep\" } }\r\n}\r\n"]
+ok nothing
+.ari/config.json open "{\r\n\t\"agents\": { \"mine\": { \"command\": [\"mine\", \"{prompt}\"], \"roles\": [\"task\", \"review\"], \"env\": [\"B\", \"A\"], \"timeoutSeconds\": 1.5 } }, // mine\r\n\t\"routing\": { \"default\": \"mine\", \"stages\": { \"plan\": \"mine:fast\", \"a\": { \"agent\": \"mine\" } }, \"review\": { \"agent\": \"mine\", \"model\": \"deep\" } }\r\n}\r\n"
+["ari",{},"agents","add","gemini","--name","claude","--role","review","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","remove","codex-review","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","codex","--name","gemini","--role","task","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{},"agents","add","claude","--name","gemini","--role","none","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Choose one of: task, review, both","message":"Unknown role \"none\""}}
+git <rev-parse> <--show-toplevel> |
