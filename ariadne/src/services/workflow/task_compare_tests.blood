@@ -1,13 +1,13 @@
 namespace ariadne
 
 /// Runs the script `.git/meddle` once, before the first git command whose words hold those in
-/// `.git/meddle.when`: what another program does while ari works.
+/// `.git/meddle.when`: what another program does while ari works. The git command fails when the script does.
 priv const MEDDLE: str = r#"if [ -f .git/meddle ]; then
   when=$(cat .git/meddle.when)
   case " $* " in
     *"$when"*)
       mv .git/meddle .git/meddled
-      sh .git/meddled >/dev/null 2>&1
+      sh .git/meddled >/dev/null 2>&1 || { echo "the stand-in refuses" >&2; exit 3; }
       ;;
   esac
 fi
