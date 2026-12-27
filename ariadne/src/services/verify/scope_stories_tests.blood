@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// The stories of `tell_scope`: what tasks changed, by their scopes and their locks.
-priv const SCOPE_STORIES: [str; 46] = [
+priv const SCOPE_STORIES: [str; 55] = [
     "outside the scope", "two tasks in one squash", "squash that finishes one of two", "squash with a companion outside", "squash with a design", "squash with a broken companion", "squash that changes a lock of the other",
     "squash without a parent", "base that is gone", "base that is gone in one commit", "base on another branch", "no base", "finish inside another task", "branch that took main", "branch that took main before the start",
     "active outside the scope", "active in the range", "blocked outside the scope", "accepted wider scope",
@@ -10,6 +10,8 @@ priv const SCOPE_STORIES: [str; 46] = [
     "lock pushed in a squash", "scope of nothing",
     "lock added by an earlier task", "lock added by an earlier task without a base", "lock deleted on main", "lock deleted in a merge", "lock turned back in a merge", "lock changed after the merge",
     "lock resolved by hand and then taken by main", "lock changed and finished in the working tree",
+    "outside the scope and then forged", "base before another finish", "two tasks whose bases are gone",
+    "active with an older base", "active with a gone base in the working tree", "active branch that took main", "finish on a longer side branch", "two finishes at the same distance", "gone base in a shallow clone",
 ]
 
 /// Works on the task `id` in the branch of `w` until it is done, in a commit of its own for each step.
@@ -107,6 +109,101 @@ priv fn tell_scope(mut w: World, name: str) -> Vec<VerifyMode> needs { Store } f
             if name == "squash with a broken companion" { write_in(mut w, contract_file("two")?, "no contract\n") }
             save_world(mut w, "work on two", [])?
             looks.push(.Base(squash_onto(mut w, "main", seed)?))
+        },
+        "outside the scope and then forged" => {
+            looks.push(.Base(work_on(mut w, "one", WorldContract {}, [done, docs_done])?))
+            let record = world_record(w, "one")?
+            record.evidence[0].gates[0].summary = "all is well"
+            keep_record(mut w, record)?
+            save_world(mut w, "forge the evidence", [])?
+        },
+        "base before another finish" | "two tasks whose bases are gone" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            for (id, own, file) in [("one", docs_contract(), docs_done), ("two", WorldContract {}, done)] {
+                plan_in(mut w, id, own)?
+                start_in(mut w, id)?
+                let record = world_record(w, id)?
+                record.base = .Some(if name == "base before another finish" { seed.commit.clone() } else { repeated("f", 40) })
+                keep_record(mut w, record)?
+                save_world(mut w, "start $id", [])?
+                write_in(mut w, file.0, file.1)
+                finish_in(mut w, id)?
+                save_world(mut w, "finish $id", [])?
+            }
+            looks = [.Base("main"), .All, .Local]
+        },
+        "active with an older base" | "active with a gone base in the working tree" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            write_in(mut w, "docs/before.md", "before\n")
+            save_world(mut w, "work before", [])?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(if name.contains("gone") { repeated("f", 40) } else { seed.commit.clone() })
+            keep_record(mut w, record)?
+            write_in(mut w, "src/wip.txt", "work\n")
+            if !name.contains("gone") { save_world(mut w, "start one", [])? }
+            looks = [.Base("main"), .All, .Local]
+        },
+        "active branch that took main" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            let upstream = commit_world(mut w, "upstream", [])?
+            let theirs = world_tip(w, "main")?
+            switch_world(mut w, "feature", .None)?
+            merge_files(mut w, seed, theirs)
+            write_in(mut w, "src/wip.txt", "work\n")
+            save_world(mut w, "merge main", [upstream])?
+            looks = [.Base("main"), .Base(seed.commit.clone()), .All, .Local]
+        },
+        "finish on a longer side branch" | "two finishes at the same distance" => {
+            let even = name == "two finishes at the same distance"
+            let sides: Vec<WorldTip> = []
+            let ids: Vec<str> = if even { ["one", "three"] } else { ["one"] }
+            for id in ids {
+                switch_world(mut w, "side-$id", .Some(seed.clone()))?
+                if !even { for i in 0..3 { save_world(mut w, "wait $i", [])? } }
+                let own = docs_contract()
+                own.run = "test -f docs/$id.md"
+                let _finish = work_on(mut w, id, own, [("docs/$id.md", "done\n")])?
+                sides.push(world_tip(w, "side-$id")?)
+            }
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            write_in(mut w, "docs/feature.md", "feature\n")
+            let base = if even { seed.commit.clone() } else { commit_world(mut w, "work before", [])? }
+            for side in sides {
+                merge_files(mut w, seed, side)
+                save_world(mut w, "merge a side", [side.commit.clone()])?
+            }
+            plan_in(mut w, "two", WorldContract {})?
+            start_in(mut w, "two")?
+            let record = world_record(w, "two")?
+            record.base = .Some(base)
+            keep_record(mut w, record)?
+            save_world(mut w, "start two", [])?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "two")?
+            save_world(mut w, "finish two", [])?
+            looks = [.Base("main"), .All, .Local]
+        },
+        "gone base in a shallow clone" => {
+            write_in(mut w, "src/more.txt", "more\n")
+            let more = commit_world(mut w, "more", [])?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(repeated("f", 40))
+            keep_record(mut w, record)?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+            put(join_path(w.root, ".git/shallow"), "$more\n")?
+            looks = [.All, .Local]
         },
         "squash without a parent" => {
             let _one = work_on(mut w, "one", WorldContract { lock: ["config/**"] }, [done])?

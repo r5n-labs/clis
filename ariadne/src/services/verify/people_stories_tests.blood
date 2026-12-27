@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// The stories of `tell_people`: designs, the gates that people pass, and evidence that does not fit.
-priv const PEOPLE_STORIES: [str; 54] = [
+priv const PEOPLE_STORIES: [str; 64] = [
     "design", "short design", "no design", "design without a section", "design that traces nothing", "design that git ignores", "design ignored in the range",
     "design ignored further down", "design dropped later", "design added later", "design in the working tree only", "design with private data", "design ignored in the working tree",
     "traced before a change", "traced before a change that git never held", "criteria lost after a change", "bare amended event", "criterion of an unknown check", "expected failures",
@@ -10,11 +10,15 @@ priv const PEOPLE_STORIES: [str; 54] = [
     "gates that no commit holds", "gates left out of unknown ones", "gates left out", "stage left out", "stage renamed", "one stage too many", "failing gate", "failing check", "other command", "other invariants",
     "review of a side branch", "gates that only the base has", "evidence of a pack that changed", "evidence of a pack that changed under its hash",
     "pack gone", "no evidence", "no gates hash", "evidence without checks", "check that the contract lacks", "active with unknown gates", "active in the second stage", "accepted with failing stages",
+    "active without a gates hash", "active after the red stage", "accepted with a last stage that has to fail", "accepted with unknown gates", "failing gate of unknown ones", "other command of unknown ones",
+    "other invariants of unknown ones", "only failures of unknown ones", "last stage renamed with another command", "gates of other kinds",
 ]
 
 priv const REVIEW_BY_COMMAND: str = "{\"review\":{\"command\":\"sh tools/review.sh\"}}\n"
 priv const REVIEW_BY_AGENT: str = "{\"agents\":{\"judge\":{\"command\":[\"sh\",\"-c\",\"true\",\"judge\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"judge\",\"command\":null}}\n"
 priv const SHORT_DESIGN: str = "# Short\n"
+/// A pack whose last stage expects its checks to fail.
+priv const FAILING_PACK: str = "name: failing\ndescription: Build, then see it fail\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: \"expect:pass\", expect: pass }\n  - name: fail\n    instruction: See it fail.\n    gates:\n      - { kind: checks, select: \"expect:fail\", expect: fail }\n"
 
 /// A design with every section, whose acceptance criteria are `traced`.
 priv fn whole_design(traced: str) -> str {
@@ -194,13 +198,37 @@ priv fn tell_people(mut w: World, name: str) -> Vec<VerifyMode> needs { Programs
             keep_record(mut w, record)?
             save_world(mut w, "finish one", [])?
         },
-        "active with unknown gates" | "active in the second stage" => {
+        "active after the red stage" => {
+            plan_in(mut w, "one", WorldContract { pack: "tdd" })?
+            start_in(mut w, "one")?
+            pass_in(mut w, "one")?
+            write_in(mut w, "src/done.txt", "done\n")
+            save_world(mut w, "work on one", [])?
+        },
+        "accepted with a last stage that has to fail" => {
+            write_in(mut w, ".ari/packs/failing.yaml", FAILING_PACK)
+            looks.push(.Base(commit_world(mut w, "add a pack", [])?))
+            let own = WorldContract { pack: "failing", run: "test -f src/gone.txt", expect: "fail", more: [("more", "test -f src/app.txt")] }
+            finished_one(mut w, own)?
+            own.more = [("later", "test -f src/app.txt")]
+            accept_in(mut w, "one", own, .None)?
+            save_world(mut w, "accept a change", [])?
+        },
+        "accepted with unknown gates" => {
+            finished_one(mut w, WorldContract {})?
+            accept_in(mut w, "one", WorldContract { more: [("more", "test -f src/app.txt")] }, .None)?
+            let record = world_record(w, "one")?
+            record.gates_hash = .Some(repeated("e", DIGEST_DIGITS))
+            keep_record(mut w, record)?
+            save_world(mut w, "accept a change", [])?
+        },
+        "active with unknown gates" | "active in the second stage" | "active without a gates hash" => {
             design_one(mut w, sdlc, .Some(traced_design()))?
             write_in(mut w, "src/done.txt", "done\n")
             write_in(mut w, "docs/readme.md", "# Docs, changed outside the scope\n")
-            if name == "active with unknown gates" {
+            if name != "active in the second stage" {
                 let record = world_record(w, "one")?
-                record.gates_hash = .Some(repeated("e", DIGEST_DIGITS))
+                record.gates_hash = if name == "active with unknown gates" { .Some(repeated("e", DIGEST_DIGITS)) } else { .None }
                 keep_record(mut w, record)?
             }
             save_world(mut w, "work on one", [])?
@@ -280,11 +308,21 @@ priv fn forge_evidence(mut record: TaskRecord, name: str) fails { clikit.Fault }
         "stage left out" => record.evidence = without_item(record.evidence, 1),
         "stage renamed" => record.evidence[1].stage = "build",
         "one stage too many" => record.evidence.push(record.evidence[2].clone()),
-        "failing gate" => record.evidence[1].gates[0].ok = false,
+        "failing gate" | "failing gate of unknown ones" => record.evidence[1].gates[0].ok = false,
+        "gates of other kinds" => record.evidence[1].gates[0].gate = .Approval,
+        "only failures of unknown ones" => {
+            for s in 0..record.evidence.len() {
+                for i in 0..record.evidence[s].gates.len() { for j in 0..record.evidence[s].gates[i].checks.len() { record.evidence[s].gates[i].checks[j].expect = .Fail } }
+            }
+        },
         "failing check" => { for i in 0..record.evidence[2].gates.len() { for j in 0..record.evidence[2].gates[i].checks.len() { record.evidence[2].gates[i].checks[j].ok = false } } },
-        "other command" | "other invariants" => {
-            let kind: GateKind = if name == "other command" { .Checks } else { .Invariants }
-            for i in 0..record.evidence[2].gates.len() { if record.evidence[2].gates[i].gate == kind { record.evidence[2].gates[i].checks[0].outcome.command = "echo \"another\"" } }
+        "other command" | "other invariants" | "other command of unknown ones" | "other invariants of unknown ones" | "last stage renamed with another command" => {
+            let kind: GateKind = if name.contains("invariants") { .Invariants } else { .Checks }
+            let first: u64 = if name.contains("unknown") { 1 } else { 2 }
+            for s in first..record.evidence.len() {
+                for i in 0..record.evidence[s].gates.len() { if record.evidence[s].gates[i].gate == kind { record.evidence[s].gates[i].checks[0].outcome.command = "echo \"another\"" } }
+            }
+            if name.starts_with("last") { record.evidence[2].stage = "build" }
         },
         "no evidence" => record.evidence = [],
         "no gates hash" => record.gates_hash = .None,

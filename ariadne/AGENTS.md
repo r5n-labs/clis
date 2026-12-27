@@ -601,7 +601,7 @@ priv struct FinishedStage {
 - TypeScript leaves out a file of an earlier commit that is not valid. Go through `stored_json` and `readable` for that: they let through what both versions refuse, and fail for what only this one cannot read. `contract_at` fails in the same way for a glob that this version cannot match for certain, because parsing a contract does not judge its globs.
 - **The rules of a range come from the commit that it is compared with.** A configuration there that cannot be read is refused with `VerifyRefConfigInvalid`. `decision_policy` falls back to the working tree in the same case, on purpose and in both versions: do not make one like the other.
 - `World` of `world_tests.blood` makes a history without a program of ari: `plan_in`, `start_in`, `pass_in`, `finish_in`, `accept_in` and the others write what ari would have written, `write_in` and `keep_record` write what somebody forged, `commit_world` commits it with any parents, and `check_out_world` puts the branch into the working tree. A commit has a time that the world gives it, so its hash is the same on every machine.
-- Add a history to `HISTORY_STORIES` and `tell_history` for a new question; the recording `verify-history` keeps every answer about it in full. `made_histories_tests.blood` throws histories and forges them, with a digest in the recording: `ARIADNE_ROUNDS=<n>` with `record.sh` compares n more.
+- Add a history to `HISTORY_STORIES` and `tell_history` for a new question; the recordings `verify-history*` keep every answer about it in full. `made_histories_tests.blood` throws histories and forges them, with a digest in the recording: `ARIADNE_ROUNDS=<n>` with `record.sh` compares n more.
 
 ### Recomputing
 

@@ -37,10 +37,18 @@ priv fn story_path(dir: str, group: StoryGroup, story: str) -> str needs { std.s
     "$dir/bin:$path"
 }
 
+/// `tell_story`, which also prints why a story cannot be made.
+priv fn told_story(group: StoryGroup, mut w: World, story: str) -> Vec<VerifyMode> needs { TrustStore, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    tell_story(group, mut w, story) catch { clikit.Fault { message, .. } => {
+        std.sys.Stdio.eprintln("The story \"$story\" cannot be made: $message")
+        fail plain_fault(message)
+    }, _ => ? }
+}
+
 /// Compares what both versions report about `stories`, and keeps the answers in the recording `file`. A story
 /// of `.History` also compares what they read before they judge. Each version gets a repository of its own
 /// when the commands of a story may change it.
-priv fn assert_same_reports(group: StoryGroup, file: str, stories: [str]) needs { Workflow, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+priv fn assert_same_reports(group: StoryGroup, file: str, stories: [str]) needs { Workflow, UserPlaces, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let t = std.r#test.TempDir.with_prefix("ariadne-$file")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = canonical_path(t.path())
@@ -53,7 +61,7 @@ priv fn assert_same_reports(group: StoryGroup, file: str, stories: [str]) needs 
             let name = story.replace(" ", "-")
             let root = std.path.join(dir, name)
             let w = new_world(root)?
-            let place = LookedAt { name, looks: tell_story(group, mut w, story)? }
+            let place = LookedAt { name, looks: told_story(group, mut w, story)? }
             let given = given_json(dir, looked_at_json([place.clone()]))?
             if group is .History {
                 let read = answer(mut r, "$story, read", dir, "verify-history", [given.clone()])?
@@ -63,7 +71,7 @@ priv fn assert_same_reports(group: StoryGroup, file: str, stories: [str]) needs 
             if group is .Command && is_live(r) {
                 std.sys.Fs.remove_tree(root)?
                 w = new_world(root)?
-                let _looks = tell_story(group, mut w, story)?
+                let _looks = told_story(group, mut w, story)?
             }
             if !is_same_report(story, told, run_lines(dir, [place])?) { differing.push(story.clone()) }
         }
@@ -128,7 +136,13 @@ test "verify: review commands and gates that a record leaves out are judged as i
 
 test "verify: evidence that somebody wrote by hand is judged as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        assert_same_reports(.People, "verify-run-evidence", PEOPLE_STORIES[41..])?
+        assert_same_reports(.People, "verify-run-evidence", PEOPLE_STORIES[41..54])?
+    }
+}
+
+test "verify: evidence of stages and of unknown gates is judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.People, "verify-run-stages", PEOPLE_STORIES[54..])?
     }
 }
 
@@ -152,7 +166,7 @@ test "verify: changes of locked files are judged as in TypeScript" {
 
 test "verify: locked files in squashes and merges are judged as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        assert_same_reports(.Scope, "verify-run-lock-merges", SCOPE_STORIES[35..])?
+        assert_same_reports(.Scope, "verify-run-lock-merges", SCOPE_STORIES[35..46])?
     }
 }
 
@@ -213,5 +227,11 @@ test "verify: signed decisions that somebody changed are judged as in TypeScript
 test "verify: signed decisions that moved or that nobody asked for are judged as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         assert_same_reports(.Signed, "verify-run-signatures", SIGNED_STORIES[23..])?
+    }
+}
+
+test "verify: the work between two commits is judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Scope, "verify-run-windows", SCOPE_STORIES[46..])?
     }
 }
