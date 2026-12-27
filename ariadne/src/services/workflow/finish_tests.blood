@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// Every end of a stage that needs no reviewer: refused, advanced with a snapshot, waiting, failed with and
+/// Every end of a stage without a reviewer: refused, advanced with a snapshot, waiting, failed with and
 /// without an attempt, out of attempts, a contract and a pack that changed, and the last stage. One snapshot is
 /// kept, so the second one removes the first.
 priv const FINISH_STORY: str = r#"
@@ -113,13 +113,45 @@ priv const WRITES_ORDER_STORY: str = r#"
 ["doneDocument"]
 "#
 
+/// The ends that a reviewer brings: no verdict, a verdict against the stage and a question for a person, each
+/// also when only a success counts. `ari done` runs inside a run here, so its reviews stand in the turns file.
+priv const REVIEWED_ENDS_STORY: str = r#"
+["put",".ari/packs/reviewed.yaml","name: reviewed\nstages:\n  - { name: build, instruction: Build., gates: [{ kind: review }] }\n  - { name: close, instruction: Close., gates: [{ kind: review }] }\n"]
+["agents",{"critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"}}]
+["trust"]
+["begun","Review it","review-it",{"pack":"reviewed","budget":{"attempts":3}}]
+["put",".git/ari/run/turns/20260105T120000000Z.jsonl","{\"agent\":\"worker\",\"at\":\"2026-01-05T12:00:00.000Z\",\"attempts\":0,\"command\":[\"{prompt}\"],\"cwd\":\"/r\",\"log\":\"/r/log\",\"model\":null,\"n\":1,\"role\":\"task\",\"run\":\"20260105T120000000Z\",\"stage\":\"build\",\"task\":\"review-it\",\"turn\":null,\"type\":\"launch\",\"v\":1}\n"]
+["run","20260105T120000000Z"]
+["put",".git/critic.sh","exit 3"]
+["doneDocument"]
+["finishStage","review-it",true]
+["put",".git/critic.sh","echo '{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\"src/app.txt\",\"line\":1,\"summary\":\"Say more\"}]}'"]
+["finishStage","review-it",true]
+["doneDocument"]
+["put","src/more.txt","more\n"]
+["put",".git/critic.sh","echo '{\"verdict\":\"escalate\",\"question\":\"Which API?\",\"findings\":[]}'"]
+["finishStage","review-it",true]
+["resolveTask","review-it","The new one",false]
+["put","src/more.txt","still more\n"]
+["doneDocument"]
+["run",null]
+["resolveTask","review-it","The old one",false]
+["run","20260105T120000000Z"]
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["at","2026-01-05T10:01:00.000Z"]
+["doneDocument"]
+["at","2026-01-05T10:02:00.000Z"]
+["doneDocument"]
+["turns","20260105T120000000Z"]
+"#
+
 test "run: the end of a stage, with its snapshot and what stands when a write fails, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("run-finish")?
         let t = std.r#test.TempDir.with_prefix("ariadne-finish")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let stories: [(str, str); 4] = [("finish", FINISH_STORY), ("snapshot-fails", SNAPSHOT_FAILS_STORY), ("writes-fail", WRITES_FAIL_STORY), ("writes-order", WRITES_ORDER_STORY)]
+        let stories: [(str, str); 5] = [("finish", FINISH_STORY), ("snapshot-fails", SNAPSHOT_FAILS_STORY), ("writes-fail", WRITES_FAIL_STORY), ("writes-order", WRITES_ORDER_STORY), ("reviewed", REVIEWED_ENDS_STORY)]
         for (title, story) in stories { assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, .Kept)? }
         close_recording(r)?
     }
