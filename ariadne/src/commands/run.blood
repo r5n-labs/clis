@@ -5,8 +5,6 @@ priv const WORKERS_HINT: str = "Pass --workers <1-$MAX_RUN_WORKERS>, or leave it
 priv const INTERVAL_RANGE: str = "--interval takes a whole number of seconds from $MIN_WATCH_INTERVAL_SECONDS to $MAX_WATCH_INTERVAL_SECONDS"
 priv const INTERVAL_HINT: str = "Pass --interval <$MIN_WATCH_INTERVAL_SECONDS-$MAX_WATCH_INTERVAL_SECONDS>, or leave it out to use run.watchIntervalSeconds (default 60)"
 
-priv const ONE_PASS_HINT: str = "Run 'ari run --all' again whenever new work may be there"
-
 /// What a person asked `ari run` for.
 priv struct RunFlags {
     /// `--all`: "Run every ready task, each in its own worktree and branch, and integrate it on run.branch".
@@ -40,11 +38,12 @@ priv enum RunMode {
     One,
 }
 
-/// What `ari run` answers: how one task went, or the report of a run over all of them. `ahead` tells whether the
-/// branch of the run holds work that the checkout does not have.
+/// What `ari run` answers: how one task went, the report of a run over all of them, or how a watch ended. `ahead`
+/// tells whether the branch of the run holds work that the checkout does not have.
 priv enum RunAnswer {
     One(RunReport),
     Queue { report: QueueReport, order: ReportOrder, ahead: bool },
+    Watch(WatchResult),
 }
 
 /// `ari run`: "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable;
@@ -63,9 +62,12 @@ priv fn perform_run(flags: RunFlags) -> RunAnswer needs { Workflow, std.sys.Stdi
     let model = model_option(flags.model, "--model")?
     let root = project_root()?
     let output: AgentOutput = if flags.json { .Stderr } else { .Inherit }
-    if mode == .Watch { fail not_yet_in_blood("'ari run --all --watch'", ONE_PASS_HINT) }
+    let workers: Option<u64> = if flags.workers is .Some(n) { .Some(n.to_u64()) } else { .None }
+    if mode == .Watch {
+        let interval_seconds: Option<u64> = if flags.interval is .Some(n) { .Some(n.to_u64()) } else { .None }
+        return .Watch(run_watch(root, WatchOptions { pass: PassOptions { agent, model, workers }, interval_seconds })?)
+    }
     if mode == .All {
-        let workers: Option<u64> = if flags.workers is .Some(n) { .Some(n.to_u64()) } else { .None }
         let report = run_queue(root, QueueOptions { agent, model, output, workers })?
         let ahead = is_ahead_of_head(root, report)?
         return .Queue { report, order: .Made, ahead }
@@ -73,11 +75,6 @@ priv fn perform_run(flags: RunFlags) -> RunAnswer needs { Workflow, std.sys.Stdi
     let task = optional_text(flags.task, "--task")?
     let held = hold_run(root, task)?
     .One(run_held_agents(root, held, RunOptions { agent, model, task, output })?)
-}
-
-/// A part of `ari run` that this version does not have.
-priv fn not_yet_in_blood(what: str, hint: str) -> clikit.Fault {
-    clikit.fault("NotInThisVersion", "$what is not in this version of ari yet", hint)
 }
 
 /// `runMode`: what `flags` ask for, or why they do not go together.
@@ -112,14 +109,17 @@ priv fn run_answer_text(answer: RunAnswer, json: bool) -> str {
     match answer {
         .One(report) => if json { clikit.pretty(run_report_json(report)) } else { "${render_run(report)}\n" },
         .Queue { report, order, ahead } => if json { clikit.pretty(queue_report_json(report, order)) } else { "${render_queue(report, ahead)}\n" },
+        .Watch(result) => if json { clikit.pretty(watch_result_json(result)) } else { "${render_watch(result)}\n" },
     }
 }
 
-/// Whether ari ends with 0 after `answer`: the task is done, or all of them are, or it only showed a report.
+/// Whether ari ends with 0 after `answer`: the task is done, or all of them are, or it only showed a report. A watch
+/// ends by itself only when it needs a person.
 priv fn is_run_success(answer: RunAnswer) -> bool {
     match answer {
         .One(report) => report.ending.outcome == .Done,
         .Queue { report, order, .. } => order == .ReadBack || is_queue_success(report),
+        .Watch(_) => false,
     }
 }
 

@@ -46,6 +46,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/run/` | the files of the runs: their paths (`paths.blood`), the ledger (`ledger.blood`, `turns_file.blood`), the logs (`log.blood`), the totals (`totals.blood`), and how long they stay (`retention.blood`); who holds a checkout (`checkout_owner.blood`), and an agent that waits until that is written down (`handshake.blood`) |
 | `services/run_queue/` | the runs that share a repository: leases (`lease.blood`), the lock (`lock.blood`), git in a worktree of the run (`queue_git.blood`), the place of the worktrees (`location.blood`), the branch and what stands on it (`branch.blood`, `tip.blood`), who holds a task (`claims.blood`), and the ari that works on one (`worker.blood`); the run over all tasks (`queue.blood`) and its parts, which the section "Every ready task" names |
 | `services/run_notify/` | what a run tells a person: what waits for that and what they know already (`outbox.blood`), the command that tells them (`send.blood`), the notifier of a run (`notifier.blood`) and the delivery between two runs (`deliver.blood`) |
+| `services/run_watch/` | `ari run --all --watch`: the loop (`watch_loop.blood`), what it does in earnest (`watch.blood`), one run of it and what its output means (`watch_pass.blood`), and what tells that there may be new work (`watch_signature.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
 | `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`); the gates of a stage (`gates.blood`) and those that a review or a person decides (`review_gates.blood`); the life of a task: what each step reads first (`workspace.blood`), its contract (`create_task.blood`), its start (`start.blood`), what comes next in a worktree (`next_task.blood`), the end of a stage (`complete.blood`), what a person decides (`decide.blood`) also about a finished task (`done_amendment.blood`), lists and views (`task_lists.blood`), what a task left behind (`task_notes.blood`) and what the commands print (`documents.blood`) |
@@ -930,6 +931,20 @@ priv fn note_interrupted_queue(mut q: Queue) needs { Store, std.sys.Stdio } fail
 - **An event is written down before it is sent and again after it.** A run that dies in between sends it twice, never not at all. The first event that nobody takes ends a flush, so the order stays.
 - A signal ends the command and leaves its event in the outbox without an attempt. `notify_interrupted` takes the end of the run out again, since the next run goes on.
 - In a story `notified` configures `$HOME/notify.sh`, `notifier` writes it, and `notices` prints what it heard and what waits. It appends to a file and reaches nobody; never let a test start a real notifier.
+
+## The watch
+
+| TypeScript | Here |
+|------------|------|
+| `runWatch(launch, options)` | `run_watch(launch, WatchOptions { pass, interval_seconds })` gives a `WatchResult`; `watch_result_json(result)`, `render_watch(result)` |
+| `watchLoop(deps)`, `WatchDeps` | `watch_loop(interval)` and the service `WatchDeps`; `WatchDeps.Live(root, paths, options)` is the real one |
+| `startPass`, `readPassResult`, `classifyPass`, `didWork` | `run_pass(root, options)`, which also waits for the end, `read_pass_result(text, exit_code)`, `classify_pass(result)`, `did_work(report)` |
+| `watchSignature(inputs)`, `signatureLines(inputs)` | `watch_signature(WatchedState { root, paths, branch, diverged })`, `watch_signature_lines(watched)` |
+
+- **A pass is an ordinary `ari run --all --json`** in a process of its own. Between two passes the watch holds no lock and no lease, except the lock of the runs while it delivers what waits.
+- The watch starts a pass only when a line of the signature changed, when a failed pass is due again, or fifteen minutes after a pass that left a task without an agent. Put whatever a new pass may have to do with into the signature.
+- **A signal ends the watch only after its pass has ended.** The pass gets the fifteen seconds of a worker to stop its agents, and the lock of a delivery is given back.
+- `watch_loop` asks the clock and `WatchDeps` for everything, so its tests play it with a script on a simulated clock (`watch_loop_tests.blood`). The stories wait for a line of the watch with `said <name> <text> [<count>]`; `person watched` and `person delivers` do one step of it without the five seconds of a wait.
 
 ## Recordings
 

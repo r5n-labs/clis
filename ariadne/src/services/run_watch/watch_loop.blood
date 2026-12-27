@@ -1,0 +1,227 @@
+namespace ariadne
+
+/// How long a watch waits before it asks an agent again that was unavailable.
+priv const UNAVAILABLE_RETRY_MS: i64 = 900_000
+/// The longest that a watch waits after a pass that failed.
+priv const WATCH_BACKOFF_CAP_SECONDS: u64 = 3600
+/// The seconds between two looks before a configuration has loaded.
+priv const DEFAULT_WATCH_INTERVAL_SECONDS: u64 = 60
+priv const WATCH_FIRST_PASS: str = "first pass"
+priv const WATCH_STATE_CHANGED: str = "the watched state changed"
+priv const WATCH_UNAVAILABLE_DUE: str = "unavailable tasks are due a retry"
+priv const WATCH_TRYING_AGAIN: str = "trying again"
+
+/// `WatchDeps`: all that a watch reads and does.
+priv service WatchDeps {
+    /// `settings`: reads the configuration again.
+    fn settings() -> WatchSettings fails { clikit.Fault };
+    /// `signature`: a text that changes with everything a new pass may have to do with.
+    fn signature(branch: str, diverged: bool) -> str fails { clikit.Fault };
+    /// `startPass`: runs one pass to its end.
+    fn pass() -> PassResult fails { clikit.Fault };
+    fn has_notifications_due() -> bool fails { clikit.Fault };
+    /// `deliver`: sends the notifications that wait, as `config` says.
+    fn deliver(config: AriConfig) -> Option<Delivery> fails { clikit.Fault };
+    fn wait(ms: u64) fails { clikit.Fault };
+    fn tell(line: str);
+}
+
+/// `WatchSettings`: the configuration, or why it does not load.
+priv enum WatchSettings {
+    Loaded(AriConfig),
+    Problem(str),
+}
+
+/// `WatchSummary` and the newest report: what `ari run --all --watch` prints at its end.
+priv struct WatchResult {
+    passes: Vec<str>
+    started_at: str
+    ended_at: str
+    reason: str
+    report: Option<QueueReport>
+}
+
+/// `WatchState` and `Known`: what a watch remembers from one look to the next.
+priv struct Watch {
+    /// The seconds between two looks that the person asked for.
+    asked_interval: Option<u64> = .None
+    /// The values of the last configuration that loaded.
+    branch: str = DEFAULT_RUN_BRANCH
+    interval: u64 = DEFAULT_WATCH_INTERVAL_SECONDS
+    passes: Vec<str> = []
+    report: Option<QueueReport> = .None
+    count: u64 = 0
+    /// How many passes failed since the last one that did not.
+    failed: u64 = 0
+    /// The last trouble that it told about, so that it tells it once.
+    notice: Option<str> = .None
+    baseline: Option<str> = .None
+    unavailable_at: Option<i64> = .None
+    retry_at: Option<i64> = .None
+    idle: bool = false
+    undelivered: Vec<NotifyCause> = []
+}
+
+/// `watchLoop`: runs one pass after another until the queue stops for a reason that needs a person, or an ari refuses
+/// for a reason that nobody can lift meanwhile.
+priv fn watch_loop(asked_interval: Option<u64>) -> WatchResult needs { WatchDeps, std.sys.Clock } fails { clikit.Fault } {
+    let w = Watch { asked_interval }
+    let started_at = iso_now()
+    let pending: Option<str> = .Some(WATCH_FIRST_PASS)
+    loop {
+        let settings = WatchDeps.settings()?
+        let config = match settings {
+            .Problem(why) => {
+                let seconds = watch_seconds(w)
+                tell_once(mut w, "the configuration does not load: $why; checking again in ${seconds}s")
+                WatchDeps.wait(seconds * MS_PER_SECOND)?
+                continue
+            },
+            .Loaded(own) => own.clone(),
+        }
+        w.branch = config.run.branch.clone()
+        w.interval = config.run.watch_interval_seconds
+        let seconds = watch_seconds(w)
+        let due: Option<str> = if pending.is_some() { pending.clone() } else { next_watch_cause(w)? }
+        let .Some(cause) = due else {
+            deliver_due(mut w, config)?
+            if !w.idle { WatchDeps.tell("watching; next check in ${seconds}s") }
+            w.idle = true
+            WatchDeps.wait(idle_step(w, seconds * MS_PER_SECOND))?
+            continue
+        }
+        pending = .None
+        w.idle = false
+        let before = watched_signature(w)?
+        w.count += 1
+        WatchDeps.tell("watch pass ${w.count} ($cause)")
+        let verdict = classify_pass(WatchDeps.pass()?)
+        if settle_pass(mut w, verdict, before, seconds)? is .Some(reason) {
+            return WatchResult { passes: w.passes.clone(), started_at, ended_at: iso_now(), reason: reason.clone(), report: w.report.clone() }
+        }
+        if verdict is .Retry(_) {
+            WatchDeps.wait(seconds * MS_PER_SECOND)?
+            pending = .Some(WATCH_TRYING_AGAIN)
+        }
+    }
+}
+
+/// The seconds between two looks.
+priv fn watch_seconds(w: Watch) -> u64 {
+    w.asked_interval ?? w.interval
+}
+
+priv fn watched_signature(w: Watch) -> str needs { WatchDeps } fails { clikit.Fault } {
+    WatchDeps.signature(w.branch, w.report is .Some(report) && report.diverged)?
+}
+
+/// `settle`: takes in how a pass ended, and gives the reason when the watch ends with it.
+priv fn settle_pass(mut w: Watch, verdict: PassVerdict, before: str, seconds: u64) -> Option<str> needs { WatchDeps, std.sys.Clock } fails { clikit.Fault } {
+    match verdict {
+        .Refused(error) => fail clikit.Fault { tag: error.tag.clone(), message: error.message.clone(), hint: error.hint.clone() ?? "", code: exit_byte(error.exit_code) },
+        .Retry(cause) => tell_once(mut w, "the pass was refused with $cause; trying again in ${seconds}s"),
+        .Failed { report, cause } => {
+            if report is .Some(own) { record_pass(mut w, own) }
+            w.failed += 1
+            let delay = watch_backoff(seconds, w.failed)
+            tell_once(mut w, "$cause; trying again in ${delay}s")
+            w.retry_at = .Some(wall_ms() + (delay * MS_PER_SECOND).to_i64())
+            w.baseline = .Some(watched_signature(w)?)
+        },
+        .Stopped { report, reason } => {
+            take_in_pass(mut w, report)
+            return .Some("the queue stopped: $reason")
+        },
+        .Ran(report) => {
+            take_in_pass(mut w, report)
+            w.baseline = .Some(if did_work(report) { before.clone() } else { watched_signature(w)? })
+            w.unavailable_at = if left_unavailable(report) { .Some(wall_ms()) } else { .None }
+        },
+    }
+    .None
+}
+
+/// Takes in the report of a pass that finished.
+priv fn take_in_pass(mut w: Watch, report: QueueReport) needs { WatchDeps } {
+    record_pass(mut w, report)
+    w.failed = 0
+    w.retry_at = .None
+    w.notice = .None
+    for line in pass_summary(w.count, report) { WatchDeps.tell(line) }
+}
+
+/// `record`.
+priv fn record_pass(mut w: Watch, report: QueueReport) {
+    w.report = .Some(report.clone())
+    w.passes.push(report.run.clone())
+}
+
+/// The seconds until the next pass after `failed` that failed in a row.
+priv fn watch_backoff(seconds: u64, failed: u64) -> u64 {
+    let delay = seconds
+    for _ in 1..failed {
+        delay *= 2
+        if delay >= WATCH_BACKOFF_CAP_SECONDS { break }
+    }
+    std.num.min(delay, WATCH_BACKOFF_CAP_SECONDS)
+}
+
+/// `nextCause`: why another pass starts now, if one does.
+priv fn next_watch_cause(w: Watch) -> Option<str> needs { WatchDeps, std.sys.Clock } fails { clikit.Fault } {
+    let seen = watched_signature(w)?
+    if !(w.baseline is .Some(known) && known == seen) { return .Some(WATCH_STATE_CHANGED) }
+    let now = wall_ms()
+    if w.retry_at is .Some(at) && now >= at { return .Some(WATCH_TRYING_AGAIN) }
+    if w.unavailable_at is .Some(at) && now - at >= UNAVAILABLE_RETRY_MS { return .Some(WATCH_UNAVAILABLE_DUE) }
+    .None
+}
+
+/// `deliverDue`: sends the notifications that wait, and tells of each kind of failure once.
+priv fn deliver_due(mut w: Watch, config: AriConfig) needs { WatchDeps } fails { clikit.Fault } {
+    if config.run.notify.is_none() || !WatchDeps.has_notifications_due()? { return }
+    let .Some(delivery) = WatchDeps.deliver(config)? else { return }
+    if delivery.delivered > 0 { WatchDeps.tell("delivered ${delivery.delivered} queued notification(s)") }
+    if delivery.failures.is_empty() { w.undelivered = [] }
+    for failure in delivery.failures {
+        if w.undelivered.any({ cause => cause == failure.cause }) { continue }
+        w.undelivered.push(failure.cause)
+        WatchDeps.tell("a queued notification was not delivered: ${failure.warning}")
+    }
+}
+
+/// `idleStep`: the milliseconds until the next look.
+priv fn idle_step(w: Watch, interval: u64) -> u64 needs { std.sys.Clock } {
+    let .Some(at) = w.retry_at else { return interval }
+    let left = at - wall_ms()
+    if left <= 0 { 0 } else { std.num.min(interval, left.to_u64()) }
+}
+
+/// `summary`: how a pass went, and what a person does next.
+priv fn pass_summary(count: u64, report: QueueReport) -> Vec<str> {
+    let counts: Vec<(QueueOutcome, u64)> = []
+    for task in report.tasks {
+        if counts.find_index({ own => own.0 == task.outcome }) is .Some(i) { counts[i].1 += 1 } else { counts.push((task.outcome, 1)) }
+    }
+    let tasks: Vec<str> = []
+    for (outcome, n) in counts { tasks.push("$n ${name_of(QUEUE_OUTCOMES, outcome)}") }
+    let out: Vec<str> = ["watch pass $count: run ${report.run} ${name_of(QUEUE_STATES, report.state)}, ${if tasks.is_empty() { "no tasks" } else { std.text.join(tasks, ", ") }}"]
+    for task in tasks_waiting_for_people(report) { if task.action is .Some(action) { out.push("In ${action.cwd}: ${action.command}") } }
+    out
+}
+
+/// `notify`: tells `line`, unless it was the last trouble that the watch told of.
+priv fn tell_once(mut w: Watch, line: str) needs { WatchDeps } {
+    if w.notice is .Some(told) && told == line { return }
+    w.notice = .Some(line.clone())
+    WatchDeps.tell(line)
+}
+
+/// The time of the clock on the wall in milliseconds.
+priv fn wall_ms() -> i64 needs { std.sys.Clock } {
+    std.sys.Clock.wall().ns / NS_PER_MS.to_i64()
+}
+
+/// The exit code `code` as the system keeps it.
+priv fn exit_byte(code: i64) -> u8 {
+    (code & 255).to_u8()
+}

@@ -64,18 +64,3 @@ told commits git log --format=%s main..ari/integration
         }
     }
 }
-
-test "queue: what this version leaves out is refused before anything runs" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
-        let t = std.r#test.TempDir.with_prefix("ariadne-left-out")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        for (name, members, words) in [
-            ("watch", "", "--watch"),
-        ] {
-            let told = own_story(dir, name, "project '$members'\nagent \"$$WORK\"\nready a\ncommit tasks\nari run --all $words --json\nturns\ntold branches git branch --format='%(refname)'\ntold files run_files\n")?
-            let end = "\n= 1\n-- branches\nrefs/heads/main\n-- files\nexit 0"
-            if !(told.contains("\"_tag\": \"NotInThisVersion\"") && told.ends_with(end)) { assert_same(name, end, told) }
-        }
-    }
-}
