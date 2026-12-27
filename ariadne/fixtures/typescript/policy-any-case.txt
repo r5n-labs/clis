@@ -2,6 +2,9 @@
 ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/tasks/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
 ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
@@ -35,6 +38,9 @@ ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
@@ -56,6 +62,9 @@ ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
 ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/tasks/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
 ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
@@ -83,6 +92,9 @@ ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
 ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/tasks/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
 ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
@@ -116,6 +128,9 @@ ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
@@ -137,6 +152,9 @@ ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
 ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"deny","reason":"the command names .ari/tasks/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
 ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
 ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
