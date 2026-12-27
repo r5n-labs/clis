@@ -54,9 +54,14 @@ priv fn pack_file(name: str) -> str {
     ".ari/packs/$name$PACK_EXTENSION"
 }
 
+/// The file of the entry `id`, relative to the project.
+priv fn entry_file(id: str) -> str {
+    ".ari/knowledge/$id$KNOWLEDGE_EXTENSION"
+}
+
 /// `knowledgePath`.
 priv fn knowledge_path(root: str, id: str) -> str {
-    join_path(root, ".ari/knowledge/$id$KNOWLEDGE_EXTENSION")
+    join_path(root, entry_file(id))
 }
 
 /// The lock of the record of the task `id` in the state directory `state`.

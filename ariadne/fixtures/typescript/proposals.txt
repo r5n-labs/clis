@@ -1,0 +1,1049 @@
+=== applied
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["put",".ari/knowledge/fact-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"]
+ok nothing
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+["put",".ari/knowledge/fact-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"]
+ok nothing
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/fact-a.md >a.md; mv a.md .ari/knowledge/fact-a.md"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"pattern\",\"text\":\"Bun installs are fast and quick.\"},\"replace\":[\"fact-a\",\"fact-b\"]}],\"promotions\":[{\"entry\":{\"kind\":\"gotcha\",\"scope\":[\"src/**\"],\"text\":\"Notes need a task.\"},\"notes\":[1],\"task\":\"take-notes\"}],\"archive\":[\"fact-c\"],\"reason\":\"  Two tasks read the same install fact twice\\n\"}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[{"id":"fact-a","supersededBy":"bun-installs-are-fast-and-quick"},{"id":"fact-b","supersededBy":"bun-installs-are-fast-and-quick"},{"id":"fact-c","supersededBy":null}],"changes":[{"change":"created","diff":["+---","+kind: \"pattern\"","+scope: []","+sources: [\"one\", \"two\"]","+status: \"active\"","+supersedes: [\"fact-a\", \"fact-b\"]","+supersededBy: null","+created: \"2026-01-05\"","+---","+Bun installs are fast and quick."],"id":"bun-installs-are-fast-and-quick","reason":"merge","supersededBy":null},{"change":"created","diff":["+---","+kind: \"gotcha\"","+scope: [\"src/**\"]","+sources: [\"take-notes\"]","+status: \"active\"","+supersedes: []","+supersededBy: null","+created: \"2026-01-05\"","+---","+Notes need a task."],"id":"notes-need-a-task","reason":"promotion","supersededBy":null},{"change":"replaced","diff":["----\r","-kind: \"fact\"\r","-scope: []\r","-sources: [\"one\"]\r","-status: \"active\"\r","-supersedes: []\r","-supersededBy: null\r","-created: \"2026-01-01\"\r","----\r","-Bun installs are fast.\r","+---","+kind: \"fact\"","+scope: []","+sources: [\"one\"]","+status: \"archived\"","+supersedes: []","+supersededBy: \"bun-installs-are-fast-and-quick\"","+created: \"2026-01-01\"","+---","+Bun installs are fast."],"id":"fact-a","reason":"merge","supersededBy":"bun-installs-are-fast-and-quick"},{"change":"replaced","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"bun-installs-are-fast-and-quick\""],"id":"fact-b","reason":"merge","supersededBy":"bun-installs-are-fast-and-quick"},{"change":"archived","diff":["-status: \"active\"","+status: \"archived\""],"id":"fact-c","reason":"proposal","supersededBy":null}],"created":[{"id":"bun-installs-are-fast-and-quick","kind":"pattern","origin":"merge"},{"id":"notes-need-a-task","kind":"gotcha","origin":"promotion"}],"dryRun":true,"promoted":[{"notes":[1],"task":"take-notes"}]}
+git <rev-parse> <--git-common-dir> |
+["applyProposal","proposal.json",false]
+ok {"archived":[{"id":"fact-a","supersededBy":"bun-installs-are-fast-and-quick"},{"id":"fact-b","supersededBy":"bun-installs-are-fast-and-quick"},{"id":"fact-c","supersededBy":null}],"created":[{"id":"bun-installs-are-fast-and-quick","kind":"pattern","origin":"merge"},{"id":"notes-need-a-task","kind":"gotcha","origin":"promotion"}],"ledger":"20260105T100000000Z","promoted":[{"notes":[1],"task":"take-notes"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/bun-installs-are-fast-and-quick.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"one\", \"two\"]\nstatus: \"active\"\nsupersedes: [\"fact-a\", \"fact-b\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBun installs are fast and quick.\n"
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-installs-are-fast-and-quick\"\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-installs-are-fast-and-quick\"\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+.ari/knowledge/notes-need-a-task.md open "---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"take-notes\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNotes need a task.\n"
+.ari/tasks/take-notes.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"take-notes\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"first note\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"second note\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"fact-a\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: \\\"fact\\\"\\r\\nscope: []\\r\\nsources: [\\\"one\\\"]\\r\\nstatus: \\\"active\\\"\\r\\nsupersedes: []\\r\\nsupersededBy: null\\r\\ncreated: \\\"2026-01-01\\\"\\r\\n---\\r\\nBun installs are fast.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"f4a481bf3851c101b1f86b04cb23d90dac276c559355119bde724202cbe41175\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"e3fe0487eab80d2880a88122e335611514e0ad7d0ff56104311e57f4b73c6782\",\n      \"supersededBy\": \"bun-installs-are-fast-and-quick\"\n    },\n    {\n      \"id\": \"fact-b\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: [\\\"two\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBun installs are quick.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"a5a43d331e1dbefe12ea129e6645ddf71917b6ab5b35e83307272a8a13aa2bea\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"6c53e26b34c71807f9d8748e223c108155e3bc78a839e2f9203391cb6086e160\",\n      \"supersededBy\": \"bun-installs-are-fast-and-quick\"\n    },\n    {\n      \"id\": \"fact-c\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nStale fact.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c818d1b21ad010dd136c6d8b2f31417529517cee956b3537db88e26f4fbc015\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"a4075b3fc06ea78aa71990d2c613c85386a141bfb250832975ef8b07c6db8222\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"bun-installs-are-fast-and-quick\",\n      \"kind\": \"pattern\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"fact-a\",\n        \"fact-b\"\n      ],\n      \"sha256\": \"e0190d1eb18e76b6e01f25dbc10f94f78ed938908ea1c9648e1c86534fd1e1f8\",\n      \"task\": null\n    },\n    {\n      \"id\": \"notes-need-a-task\",\n      \"kind\": \"gotcha\",\n      \"notes\": [\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"b372622bc7ed5e8af08518cbb6f2942846953d9d8ec1a084bff2209e7a1b812f\",\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"e42b0585b5879ee8e0a9b4ae460e18a0b560361fa965972b170d349a28165790\"\n  },\n  \"pruned\": [],\n  \"reason\": \"Two tasks read the same install fact twice\",\n  \"version\": 1\n}\n"
+["readLedger"]
+ok [{"archived":[{"id":"fact-a","original":{"content":"---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n","encoding":"utf8","sha256":"f4a481bf3851c101b1f86b04cb23d90dac276c559355119bde724202cbe41175"},"reason":"merge","sha256":"e3fe0487eab80d2880a88122e335611514e0ad7d0ff56104311e57f4b73c6782","supersededBy":"bun-installs-are-fast-and-quick"},{"id":"fact-b","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n","encoding":"utf8","sha256":"a5a43d331e1dbefe12ea129e6645ddf71917b6ab5b35e83307272a8a13aa2bea"},"reason":"merge","sha256":"6c53e26b34c71807f9d8748e223c108155e3bc78a839e2f9203391cb6086e160","supersededBy":"bun-installs-are-fast-and-quick"},{"id":"fact-c","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n","encoding":"utf8","sha256":"1c818d1b21ad010dd136c6d8b2f31417529517cee956b3537db88e26f4fbc015"},"reason":"proposal","sha256":"a4075b3fc06ea78aa71990d2c613c85386a141bfb250832975ef8b07c6db8222","supersededBy":null}],"at":"2026-01-05T10:00:00.000Z","created":[{"id":"bun-installs-are-fast-and-quick","kind":"pattern","notes":[],"origin":"merge","replaces":["fact-a","fact-b"],"sha256":"e0190d1eb18e76b6e01f25dbc10f94f78ed938908ea1c9648e1c86534fd1e1f8","task":null},{"id":"notes-need-a-task","kind":"gotcha","notes":[1],"origin":"promotion","replaces":[],"sha256":"b372622bc7ed5e8af08518cbb6f2942846953d9d8ec1a084bff2209e7a1b812f","task":"take-notes"}],"forced":false,"id":"20260105T100000000Z","kind":"apply","promoted":[{"notes":[1],"task":"take-notes"}],"proposal":{"sha256":"e42b0585b5879ee8e0a9b4ae460e18a0b560361fa965972b170d349a28165790"},"pruned":[],"reason":"Two tasks read the same install fact twice","version":1}]
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 4 problem(s):\n  - merges[0].replace[0] names the archived entry \"fact-a\"\n  - merges[0].replace[1] names the archived entry \"fact-b\"\n  - archive[0] names the archived entry \"fact-c\"\n  - promotions[0].notes names note 1, which is already promoted" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 4 problem(s):\n  - merges[0].replace[0] names the archived entry \"fact-a\"\n  - merges[0].replace[1] names the archived entry \"fact-b\"\n  - archive[0] names the archived entry \"fact-c\"\n  - promotions[0].notes names note 1, which is already promoted" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[],"changes":[],"created":[],"dryRun":true,"promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[],"created":[],"ledger":"20260105T100000000Z-2","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put","proposal.json","{\"archive\":[]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+ok {"archived":[],"changes":[],"created":[],"dryRun":true,"promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+ok {"archived":[],"created":[],"ledger":"20260105T100000000Z-3","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/sleep/20260105T100000000Z-3.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"d170dd36b108e712200b27bf48542e652e34dd19fff94972cc5c58d5915cb2d2\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/bun-installs-are-fast-and-quick.md
+gone .ari/knowledge/fact-a.md
+gone .ari/knowledge/fact-b.md
+gone .ari/knowledge/fact-c.md
+gone .ari/knowledge/notes-need-a-task.md
+gone .ari/knowledge/rule.md
+gone .ari/tasks/take-notes.json
+gone .ari/tasks/take-notes.md
+gone .git/ari/sleep/20260105T100000000Z-2.json
+gone .git/ari/sleep/20260105T100000000Z-3.json
+gone .git/ari/sleep/20260105T100000000Z.json
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["put",".ari/knowledge/fact-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"]
+ok nothing
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+["put",".ari/knowledge/fact-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"]
+ok nothing
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/fact-a.md >a.md; mv a.md .ari/knowledge/fact-a.md"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/knowledge/bun-installs-are-fast-and-quick.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nTaken.\n"]
+ok nothing
+.ari/knowledge/bun-installs-are-fast-and-quick.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nTaken.\n"
+["put",".ari/knowledge/bun-installs-are-fast-and-quick-2.md","x"]
+ok nothing
+.ari/knowledge/bun-installs-are-fast-and-quick-2.md open "x"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"pattern\",\"text\":\"Bun installs are fast and quick.\"},\"replace\":[\"fact-a\",\"fact-b\"]}],\"promotions\":[{\"entry\":{\"kind\":\"gotcha\",\"scope\":[\"src/**\"],\"text\":\"Notes need a task.\"},\"notes\":[1],\"task\":\"take-notes\"}],\"archive\":[\"fact-c\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "Invalid knowledge entry \"bun-installs-are-fast-and-quick-2\": the file must start with a \"---\" line that opens the front matter" | "Restore .ari/knowledge/bun-installs-are-fast-and-quick-2.md from git"
+git <rev-parse> <--git-common-dir> |
+["applyProposal","proposal.json",false]
+refused Exit "Invalid knowledge entry \"bun-installs-are-fast-and-quick-2\": the file must start with a \"---\" line that opens the front matter" | "Restore .ari/knowledge/bun-installs-are-fast-and-quick-2.md from git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["remove",".ari/knowledge/bun-installs-are-fast-and-quick-2.md"]
+ok nothing
+gone .ari/knowledge/bun-installs-are-fast-and-quick-2.md
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Bun installs are fast and quick.\"},\"replace\":[\"fact-c\"]},{\"entry\":{\"kind\":\"fact\",\"text\":\"Bun installs are fast and quick.\"},\"replace\":[\"fact-a\",\"fact-b\"]}],\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Bun installs are fast and quick.\"},\"notes\":[1,0],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[{"id":"fact-c","supersededBy":"bun-installs-are-fast-and-quick-2"},{"id":"fact-a","supersededBy":"bun-installs-are-fast-and-quick-3"},{"id":"fact-b","supersededBy":"bun-installs-are-fast-and-quick-3"}],"changes":[{"change":"created","diff":["+---","+kind: \"fact\"","+scope: []","+sources: []","+status: \"active\"","+supersedes: [\"fact-c\"]","+supersededBy: null","+created: \"2026-01-05\"","+---","+Bun installs are fast and quick."],"id":"bun-installs-are-fast-and-quick-2","reason":"merge","supersededBy":null},{"change":"created","diff":["+---","+kind: \"fact\"","+scope: []","+sources: [\"one\", \"two\"]","+status: \"active\"","+supersedes: [\"fact-a\", \"fact-b\"]","+supersededBy: null","+created: \"2026-01-05\"","+---","+Bun installs are fast and quick."],"id":"bun-installs-are-fast-and-quick-3","reason":"merge","supersededBy":null},{"change":"created","diff":["+---","+kind: \"fact\"","+scope: []","+sources: [\"take-notes\"]","+status: \"active\"","+supersedes: []","+supersededBy: null","+created: \"2026-01-05\"","+---","+Bun installs are fast and quick."],"id":"bun-installs-are-fast-and-quick-4","reason":"promotion","supersededBy":null},{"change":"replaced","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"bun-installs-are-fast-and-quick-2\""],"id":"fact-c","reason":"merge","supersededBy":"bun-installs-are-fast-and-quick-2"},{"change":"replaced","diff":["----\r","-kind: \"fact\"\r","-scope: []\r","-sources: [\"one\"]\r","-status: \"active\"\r","-supersedes: []\r","-supersededBy: null\r","-created: \"2026-01-01\"\r","----\r","-Bun installs are fast.\r","+---","+kind: \"fact\"","+scope: []","+sources: [\"one\"]","+status: \"archived\"","+supersedes: []","+supersededBy: \"bun-installs-are-fast-and-quick-3\"","+created: \"2026-01-01\"","+---","+Bun installs are fast."],"id":"fact-a","reason":"merge","supersededBy":"bun-installs-are-fast-and-quick-3"},{"change":"replaced","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"bun-installs-are-fast-and-quick-3\""],"id":"fact-b","reason":"merge","supersededBy":"bun-installs-are-fast-and-quick-3"}],"created":[{"id":"bun-installs-are-fast-and-quick-2","kind":"fact","origin":"merge"},{"id":"bun-installs-are-fast-and-quick-3","kind":"fact","origin":"merge"},{"id":"bun-installs-are-fast-and-quick-4","kind":"fact","origin":"promotion"}],"dryRun":true,"promoted":[{"notes":[1,0],"task":"take-notes"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[{"id":"fact-c","supersededBy":"bun-installs-are-fast-and-quick-2"},{"id":"fact-a","supersededBy":"bun-installs-are-fast-and-quick-3"},{"id":"fact-b","supersededBy":"bun-installs-are-fast-and-quick-3"}],"created":[{"id":"bun-installs-are-fast-and-quick-2","kind":"fact","origin":"merge"},{"id":"bun-installs-are-fast-and-quick-3","kind":"fact","origin":"merge"},{"id":"bun-installs-are-fast-and-quick-4","kind":"fact","origin":"promotion"}],"ledger":"20260105T100000000Z","promoted":[{"notes":[1,0],"task":"take-notes"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/bun-installs-are-fast-and-quick-2.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"fact-c\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBun installs are fast and quick.\n"
+.ari/knowledge/bun-installs-are-fast-and-quick-3.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\", \"two\"]\nstatus: \"active\"\nsupersedes: [\"fact-a\", \"fact-b\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBun installs are fast and quick.\n"
+.ari/knowledge/bun-installs-are-fast-and-quick-4.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"take-notes\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBun installs are fast and quick.\n"
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-installs-are-fast-and-quick-3\"\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-installs-are-fast-and-quick-3\"\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-installs-are-fast-and-quick-2\"\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+.ari/tasks/take-notes.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"take-notes\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"first note\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"second note\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"fact-c\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nStale fact.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c818d1b21ad010dd136c6d8b2f31417529517cee956b3537db88e26f4fbc015\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"1252dcb953420237331f0afc9d7a64ccd6b71a709bb5c4099efeab008bd54df4\",\n      \"supersededBy\": \"bun-installs-are-fast-and-quick-2\"\n    },\n    {\n      \"id\": \"fact-a\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: \\\"fact\\\"\\r\\nscope: []\\r\\nsources: [\\\"one\\\"]\\r\\nstatus: \\\"active\\\"\\r\\nsupersedes: []\\r\\nsupersededBy: null\\r\\ncreated: \\\"2026-01-01\\\"\\r\\n---\\r\\nBun installs are fast.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"f4a481bf3851c101b1f86b04cb23d90dac276c559355119bde724202cbe41175\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"0e4738b8dc44e154e64611b8ab74f38f12b18a356cc031adb4ec34774881abd1\",\n      \"supersededBy\": \"bun-installs-are-fast-and-quick-3\"\n    },\n    {\n      \"id\": \"fact-b\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: [\\\"two\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBun installs are quick.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"a5a43d331e1dbefe12ea129e6645ddf71917b6ab5b35e83307272a8a13aa2bea\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"df3909dddadc79e7033253096b6c8330e8d28c829a0dc670171a32e6d812be15\",\n      \"supersededBy\": \"bun-installs-are-fast-and-quick-3\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"bun-installs-are-fast-and-quick-2\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"fact-c\"\n      ],\n      \"sha256\": \"3ad85ea48cdadb07d65d990b7998ae614c2d07e21b9d90c21fddc2eb719a5970\",\n      \"task\": null\n    },\n    {\n      \"id\": \"bun-installs-are-fast-and-quick-3\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"fact-a\",\n        \"fact-b\"\n      ],\n      \"sha256\": \"2a324ce461ecea3c3000e8f65904146ba88b56d4d373715552ece6f1bc124c02\",\n      \"task\": null\n    },\n    {\n      \"id\": \"bun-installs-are-fast-and-quick-4\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        1,\n        0\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"c89ff3140f70811e3d096c63610e45ab286b73b5fc85721bd1a3c76132205bcb\",\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        1,\n        0\n      ],\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"d5887065fd173dacfff28a4b7a62577d2d7c101fcc99e2c00f98ea14b4976084\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["readLedger"]
+ok [{"archived":[{"id":"fact-c","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n","encoding":"utf8","sha256":"1c818d1b21ad010dd136c6d8b2f31417529517cee956b3537db88e26f4fbc015"},"reason":"merge","sha256":"1252dcb953420237331f0afc9d7a64ccd6b71a709bb5c4099efeab008bd54df4","supersededBy":"bun-installs-are-fast-and-quick-2"},{"id":"fact-a","original":{"content":"---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n","encoding":"utf8","sha256":"f4a481bf3851c101b1f86b04cb23d90dac276c559355119bde724202cbe41175"},"reason":"merge","sha256":"0e4738b8dc44e154e64611b8ab74f38f12b18a356cc031adb4ec34774881abd1","supersededBy":"bun-installs-are-fast-and-quick-3"},{"id":"fact-b","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n","encoding":"utf8","sha256":"a5a43d331e1dbefe12ea129e6645ddf71917b6ab5b35e83307272a8a13aa2bea"},"reason":"merge","sha256":"df3909dddadc79e7033253096b6c8330e8d28c829a0dc670171a32e6d812be15","supersededBy":"bun-installs-are-fast-and-quick-3"}],"at":"2026-01-05T10:00:00.000Z","created":[{"id":"bun-installs-are-fast-and-quick-2","kind":"fact","notes":[],"origin":"merge","replaces":["fact-c"],"sha256":"3ad85ea48cdadb07d65d990b7998ae614c2d07e21b9d90c21fddc2eb719a5970","task":null},{"id":"bun-installs-are-fast-and-quick-3","kind":"fact","notes":[],"origin":"merge","replaces":["fact-a","fact-b"],"sha256":"2a324ce461ecea3c3000e8f65904146ba88b56d4d373715552ece6f1bc124c02","task":null},{"id":"bun-installs-are-fast-and-quick-4","kind":"fact","notes":[1,0],"origin":"promotion","replaces":[],"sha256":"c89ff3140f70811e3d096c63610e45ab286b73b5fc85721bd1a3c76132205bcb","task":"take-notes"}],"forced":false,"id":"20260105T100000000Z","kind":"apply","promoted":[{"notes":[1,0],"task":"take-notes"}],"proposal":{"sha256":"d5887065fd173dacfff28a4b7a62577d2d7c101fcc99e2c00f98ea14b4976084"},"pruned":[],"reason":null,"version":1}]
+["sleep"]
+ok {"activeBytes":60,"archived":[{"id":"bun-installs-are-fast-and-quick-3","reason":"duplicate","supersededBy":"bun-installs-are-fast-and-quick-2"},{"id":"bun-installs-are-fast-and-quick-4","reason":"duplicate","supersededBy":"bun-installs-are-fast-and-quick-2"}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z-2","maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/bun-installs-are-fast-and-quick-3.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\", \"two\"]\nstatus: \"archived\"\nsupersedes: [\"fact-a\", \"fact-b\"]\nsupersededBy: \"bun-installs-are-fast-and-quick-2\"\ncreated: \"2026-01-05\"\n---\nBun installs are fast and quick.\n"
+.ari/knowledge/bun-installs-are-fast-and-quick-4.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"take-notes\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-installs-are-fast-and-quick-2\"\ncreated: \"2026-01-05\"\n---\nBun installs are fast and quick.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"bun-installs-are-fast-and-quick-3\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: [\\\"one\\\", \\\"two\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: [\\\"fact-a\\\", \\\"fact-b\\\"]\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nBun installs are fast and quick.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"2a324ce461ecea3c3000e8f65904146ba88b56d4d373715552ece6f1bc124c02\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"e1c220cf3bb68798317415563766aa2526102ad7346a73839ce9e12db1ca769a\",\n      \"supersededBy\": \"bun-installs-are-fast-and-quick-2\"\n    },\n    {\n      \"id\": \"bun-installs-are-fast-and-quick-4\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: [\\\"take-notes\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nBun installs are fast and quick.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"c89ff3140f70811e3d096c63610e45ab286b73b5fc85721bd1a3c76132205bcb\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"d1110a9d154c86edf665b21934989ce44a1d5154a6e014d977484fa6c5330dfe\",\n      \"supersededBy\": \"bun-installs-are-fast-and-quick-2\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+=== refused
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["put",".ari/knowledge/fact-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"]
+ok nothing
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+["put",".ari/knowledge/fact-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"]
+ok nothing
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/fact-a.md >a.md; mv a.md .ari/knowledge/fact-a.md"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["applyProposal","proposal.json",false]
+refused Exit "The proposal file <root>/proposal.json does not exist" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["previewProposal","proposal.json",false]
+refused Exit "The proposal file <root>/proposal.json does not exist" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The proposal file <root>/proposal.json is not valid JSON (<reason>)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","[]"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: proposal must be an object" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","7"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: proposal must be an object" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","null"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: proposal must be an object" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","\"x\""]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: proposal must be an object" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"extra\":true,\"archive\":[\"fact-a\"]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: proposal has unknown key \"extra\"; expected merges, promotions, archive, reason" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"archive\":\"fact-a\"}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: archive must be a list" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"archive\":[7]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: archive[0] must be a string" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"archive\":null,\"merges\":null,\"promotions\":null,\"reason\":null}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: archive must be a list" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":{}}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges must be a list" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[7]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0] must be an object" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry is required" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"}}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].replace is required" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"replace\":[\"fact-a\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry is required" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"replace\":\"fact-a\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].replace must be a list" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"replace\":[],\"more\":1}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0] has unknown key \"more\"; expected replace, entry" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"rumour\",\"text\":\"x\"},\"replace\":[\"fact-a\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry.kind must be one of fact, decision, constraint, pattern, gotcha" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\" \"},\"replace\":[\"fact-a\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry.text must not be empty" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"id\":\"y\"},\"replace\":[\"fact-a\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry has unknown key \"id\"; expected kind, scope, text" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"scope\":7},\"replace\":[\"fact-a\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry.scope must be a list" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"scope\":[\"../x\"]},\"replace\":[\"fact-a\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry.scope[0] must not contain a .. segment" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"scope\":null},\"replace\":[\"fact-a\",\"nobody\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - merges[0].replace[1] names the unknown entry \"nobody\"" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"notes\":[0]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: promotions[0].task is required" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"task\":\"take-notes\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: promotions[0].notes is required" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"task\":7,\"notes\":[0]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: promotions[0].task must be a string" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"task\":\"take-notes\",\"notes\":[-1]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: promotions[0].notes[0] must be a non-negative integer" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"task\":\"take-notes\",\"notes\":[0.5]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: promotions[0].notes[0] must be a non-negative integer" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"task\":\"take-notes\",\"notes\":7}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: promotions[0].entry is required" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"task\":\"take-notes\",\"notes\":[],\"x\":1}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: promotions[0] has unknown key \"x\"; expected task, notes, entry" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"reason\":\" \"}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: reason must not be empty" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"reason\":7}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: reason must be a string" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"reason\":7,\"archive\":7,\"merges\":7}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: archive must be a list" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":7,\"replace\":7}],\"promotions\":7}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid sleep proposal: merges[0].entry must be an object" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["sh","printf '{\"archive\":[\"fact-\\377\"]}' >proposal.json"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - archive[0] names the unknown entry \"fact-�\"" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["sh","rm proposal.json; mkdir proposal.json"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Error "EISDIR: illegal operation on a directory, read" | ""
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["remove","proposal.json"]
+ok nothing
+["remove",".ari/knowledge/claude.md"]
+ok nothing
+["put",".ari/knowledge/claude.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nClaude reviews the designs.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nClaude reviews the designs.\n"
+["put",".ari/knowledge/old-fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nOld.\n"]
+ok nothing
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nOld.\n"
+["put",".ari/knowledge/old-rule.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nOld.\n"]
+ok nothing
+.ari/knowledge/old-rule.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nOld.\n"
+["put",".ari/tasks/promoted.md","---\ntitle: \"Task promoted\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/promoted.md open "---\ntitle: \"Task promoted\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/promoted.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"promoted\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":true,\"text\":\"one\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"two\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/promoted.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"promoted\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":true,\"text\":\"one\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"two\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[]},{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[\"fact-a\",\"missing\"]},{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[\"fact-a\",\"claude\",\"old-fact\",\"rule\"]},{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[\"fact-b\",\"fact-b\"]}],\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[5,0,0],\"task\":\"take-notes\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[0,1],\"task\":\"take-notes\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[],\"task\":\"take-notes\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[0],\"task\":\"nobody\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[],\"task\":\"nobody\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[0,1,1],\"task\":\"promoted\"}],\"archive\":[\"rule\",\"fact-a\",\"missing\",\"claude\",\"old-rule\",\"rule\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 25 problem(s):\n  - merges[0].replace is empty\n  - merges[1].replace[1] names the unknown entry \"missing\"\n  - merges[2].replace[0] names \"fact-a\", which merges[1].replace[0] already retires\n  - merges[2].replace[1] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - merges[2].replace[2] names the archived entry \"old-fact\"\n  - merges[2].replace[3] retires the constraint \"rule\"; pass --force to retire constraint entries\n  - merges[3].replace[1] names \"fact-b\", which merges[3].replace[0] already retires\n  - archive[0] retires the constraint \"rule\"; pass --force to retire constraint entries\n  - archive[0] names \"rule\", which merges[2].replace[3] already retires\n  - archive[1] names \"fact-a\", which merges[2].replace[0] already retires\n  - archive[2] names the unknown entry \"missing\"\n  - archive[2] names \"missing\", which merges[1].replace[1] already retires\n  - archive[3] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - archive[3] names \"claude\", which merges[2].replace[1] already retires\n  - archive[4] names the archived entry \"old-rule\"\n  - archive[5] retires the constraint \"rule\"; pass --force to retire constraint entries\n  - archive[5] names \"rule\", which archive[0] already retires\n  - promotions[0].notes names note 5, but \"take-notes\" has none\n  - promotions[0].notes names note 0 of \"take-notes\" twice\n  - promotions[1].notes names note 0 of \"take-notes\" twice\n  - promotions[2].notes is empty\n  - promotions[3].task names the unknown or unreadable task \"nobody\"\n  - promotions[4].task names the unknown or unreadable task \"nobody\"\n  - promotions[5].notes names note 0, which is already promoted\n  - promotions[5].notes names note 1 of \"promoted\" twice" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 25 problem(s):\n  - merges[0].replace is empty\n  - merges[1].replace[1] names the unknown entry \"missing\"\n  - merges[2].replace[0] names \"fact-a\", which merges[1].replace[0] already retires\n  - merges[2].replace[1] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - merges[2].replace[2] names the archived entry \"old-fact\"\n  - merges[2].replace[3] retires the constraint \"rule\"; pass --force to retire constraint entries\n  - merges[3].replace[1] names \"fact-b\", which merges[3].replace[0] already retires\n  - archive[0] retires the constraint \"rule\"; pass --force to retire constraint entries\n  - archive[0] names \"rule\", which merges[2].replace[3] already retires\n  - archive[1] names \"fact-a\", which merges[2].replace[0] already retires\n  - archive[2] names the unknown entry \"missing\"\n  - archive[2] names \"missing\", which merges[1].replace[1] already retires\n  - archive[3] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - archive[3] names \"claude\", which merges[2].replace[1] already retires\n  - archive[4] names the archived entry \"old-rule\"\n  - archive[5] retires the constraint \"rule\"; pass --force to retire constraint entries\n  - archive[5] names \"rule\", which archive[0] already retires\n  - promotions[0].notes names note 5, but \"take-notes\" has none\n  - promotions[0].notes names note 0 of \"take-notes\" twice\n  - promotions[1].notes names note 0 of \"take-notes\" twice\n  - promotions[2].notes is empty\n  - promotions[3].task names the unknown or unreadable task \"nobody\"\n  - promotions[4].task names the unknown or unreadable task \"nobody\"\n  - promotions[5].notes names note 0, which is already promoted\n  - promotions[5].notes names note 1 of \"promoted\" twice" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[]},{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[\"fact-a\",\"missing\"]},{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[\"fact-a\",\"claude\",\"old-fact\",\"rule\"]},{\"entry\":{\"kind\":\"fact\",\"text\":\"Merged.\"},\"replace\":[\"fact-b\",\"fact-b\"]}],\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[5,0,0],\"task\":\"take-notes\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[0,1],\"task\":\"take-notes\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[],\"task\":\"take-notes\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[0],\"task\":\"nobody\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[],\"task\":\"nobody\"},{\"entry\":{\"kind\":\"fact\",\"text\":\"Promoted.\"},\"notes\":[0,1,1],\"task\":\"promoted\"}],\"archive\":[\"rule\",\"fact-a\",\"missing\",\"claude\",\"old-rule\",\"rule\"]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+refused Exit "The sleep proposal has 22 problem(s):\n  - merges[0].replace is empty\n  - merges[1].replace[1] names the unknown entry \"missing\"\n  - merges[2].replace[0] names \"fact-a\", which merges[1].replace[0] already retires\n  - merges[2].replace[1] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - merges[2].replace[2] names the archived entry \"old-fact\"\n  - merges[3].replace[1] names \"fact-b\", which merges[3].replace[0] already retires\n  - archive[0] names \"rule\", which merges[2].replace[3] already retires\n  - archive[1] names \"fact-a\", which merges[2].replace[0] already retires\n  - archive[2] names the unknown entry \"missing\"\n  - archive[2] names \"missing\", which merges[1].replace[1] already retires\n  - archive[3] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - archive[3] names \"claude\", which merges[2].replace[1] already retires\n  - archive[4] names the archived entry \"old-rule\"\n  - archive[5] names \"rule\", which archive[0] already retires\n  - promotions[0].notes names note 5, but \"take-notes\" has none\n  - promotions[0].notes names note 0 of \"take-notes\" twice\n  - promotions[1].notes names note 0 of \"take-notes\" twice\n  - promotions[2].notes is empty\n  - promotions[3].task names the unknown or unreadable task \"nobody\"\n  - promotions[4].task names the unknown or unreadable task \"nobody\"\n  - promotions[5].notes names note 0, which is already promoted\n  - promotions[5].notes names note 1 of \"promoted\" twice" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 22 problem(s):\n  - merges[0].replace is empty\n  - merges[1].replace[1] names the unknown entry \"missing\"\n  - merges[2].replace[0] names \"fact-a\", which merges[1].replace[0] already retires\n  - merges[2].replace[1] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - merges[2].replace[2] names the archived entry \"old-fact\"\n  - merges[3].replace[1] names \"fact-b\", which merges[3].replace[0] already retires\n  - archive[0] names \"rule\", which merges[2].replace[3] already retires\n  - archive[1] names \"fact-a\", which merges[2].replace[0] already retires\n  - archive[2] names the unknown entry \"missing\"\n  - archive[2] names \"missing\", which merges[1].replace[1] already retires\n  - archive[3] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - archive[3] names \"claude\", which merges[2].replace[1] already retires\n  - archive[4] names the archived entry \"old-rule\"\n  - archive[5] names \"rule\", which archive[0] already retires\n  - promotions[0].notes names note 5, but \"take-notes\" has none\n  - promotions[0].notes names note 0 of \"take-notes\" twice\n  - promotions[1].notes names note 0 of \"take-notes\" twice\n  - promotions[2].notes is empty\n  - promotions[3].task names the unknown or unreadable task \"nobody\"\n  - promotions[4].task names the unknown or unreadable task \"nobody\"\n  - promotions[5].notes names note 0, which is already promoted\n  - promotions[5].notes names note 1 of \"promoted\" twice" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"archive\":[\"rule\",\"fact-a\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - archive[0] retires the constraint \"rule\"; pass --force to retire constraint entries" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - archive[0] retires the constraint \"rule\"; pass --force to retire constraint entries" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"archive\":[\"rule\",\"fact-a\"]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+ok {"archived":[{"id":"rule","supersededBy":null},{"id":"fact-a","supersededBy":null}],"changes":[{"change":"archived","diff":["-status: \"active\"","+status: \"archived\""],"id":"rule","reason":"proposal","supersededBy":null},{"change":"archived","diff":["----\r","-kind: \"fact\"\r","-scope: []\r","-sources: [\"one\"]\r","-status: \"active\"\r","-supersedes: []\r","-supersededBy: null\r","-created: \"2026-01-01\"\r","----\r","-Bun installs are fast.\r","+---","+kind: \"fact\"","+scope: []","+sources: [\"one\"]","+status: \"archived\"","+supersedes: []","+supersededBy: null","+created: \"2026-01-01\"","+---","+Bun installs are fast."],"id":"fact-a","reason":"proposal","supersededBy":null}],"created":[],"dryRun":true,"promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"rule","supersededBy":null},{"id":"fact-a","supersededBy":null}],"created":[],"ledger":"20260105T100000000Z","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"rule\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"constraint\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nNever publish by hand.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c773f1b3a6ef09a367076915e7b60b2a9a45ddacdcfa97db52275c703cfa5e9\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"2deec397bbf3ad9cb9b91ca52a7918199ec568476abd5ac1fecb073288e18665\",\n      \"supersededBy\": null\n    },\n    {\n      \"id\": \"fact-a\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: \\\"fact\\\"\\r\\nscope: []\\r\\nsources: [\\\"one\\\"]\\r\\nstatus: \\\"active\\\"\\r\\nsupersedes: []\\r\\nsupersededBy: null\\r\\ncreated: \\\"2026-01-01\\\"\\r\\n---\\r\\nBun installs are fast.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"f4a481bf3851c101b1f86b04cb23d90dac276c559355119bde724202cbe41175\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"18544c8543919bd8950e08c57f358c76861935e86a7ada0f604e17a6e01720a9\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"841604b5605d4381c66e96faaa75abc22018223f9d5435632fc95f9a1aeee30c\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"Promoted from a task that is active.\"},\"notes\":[1],\"task\":\"promoted\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[],"changes":[{"change":"created","diff":["+---","+kind: \"fact\"","+scope: []","+sources: [\"promoted\"]","+status: \"active\"","+supersedes: []","+supersededBy: null","+created: \"2026-01-05\"","+---","+Promoted from a task that is active."],"id":"promoted-from-a-task-that-is","reason":"promotion","supersededBy":null}],"created":[{"id":"promoted-from-a-task-that-is","kind":"fact","origin":"promotion"}],"dryRun":true,"promoted":[{"notes":[1],"task":"promoted"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[],"created":[{"id":"promoted-from-a-task-that-is","kind":"fact","origin":"promotion"}],"ledger":"20260105T100000000Z-2","promoted":[{"notes":[1],"task":"promoted"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/promoted-from-a-task-that-is.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"promoted\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nPromoted from a task that is active.\n"
+.ari/tasks/promoted.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"promoted\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"one\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"two\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"promoted-from-a-task-that-is\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"9cf3db32e8b88728452d46182936e2a81c51df790becef1e89d8bef08b5f13fe\",\n      \"task\": \"promoted\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"promoted\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"0b996b89f63e33fece596edb8199c317909752a8979a3d1c8436c95bad802e8c\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+=== guarded
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["put",".ari/knowledge/fact-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"]
+ok nothing
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+["put",".ari/knowledge/fact-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"]
+ok nothing
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/fact-a.md >a.md; mv a.md .ari/knowledge/fact-a.md"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"CI uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA here\"},\"replace\":[\"fact-a\"]}],\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[\"db7.corp.internal/**\"],\"text\":\"Reach db7.corp.internal at 10.20.30.40\"},\"notes\":[0],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 3 problem(s):\n  - merges[0].entry holds a token or secret (line 1); it would be committed\n  - promotions[0].entry holds an IP address (line 1) and an internal host name (line 1); it would be committed\n  - promotions[0].entry.scope holds an internal host name (line 1); it would be committed" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <rev-parse> <--git-common-dir> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 3 problem(s):\n  - merges[0].entry holds a token or secret (line 1); it would be committed\n  - promotions[0].entry holds an IP address (line 1) and an internal host name (line 1); it would be committed\n  - promotions[0].entry.scope holds an internal host name (line 1); it would be committed" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"See local:0123456789ab.\"},\"replace\":[\"fact-a\"]}],\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[\"src/**\"],\"text\":\"Reach db7.corp.internal\"},\"notes\":[0],\"task\":\"nobody\"}]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+refused Exit "The sleep proposal has 3 problem(s):\n  - promotions[0].task names the unknown or unreadable task \"nobody\"\n  - merges[0].entry cites the local id local:0123456789ab; local ids stay in this clone\n  - promotions[0].entry holds an internal host name (line 1); it would be committed" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 3 problem(s):\n  - promotions[0].task names the unknown or unreadable task \"nobody\"\n  - merges[0].entry cites the local id local:0123456789ab; local ids stay in this clone\n  - promotions[0].entry holds an internal host name (line 1); it would be committed" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["addLocalNote",{"kind":"fact","scope":[],"text":"The staging database restarts every night at two in the morning"}]
+ok {"created":"2026-01-05","id":"local:8b3ef5061355","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The staging database restarts every night at two in the morning"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/local/knowledge/8b3ef5061355.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe staging database restarts every night at two in the morning\n"
+["at","2026-01-06T10:00:00.000Z"]
+ok nothing
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"The staging database restarts every night at two in the morning\"},\"replace\":[\"fact-a\"]}],\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"Remember that the staging database restarts every night at two in the morning, or so\"},\"notes\":[0],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].entry repeats the local entry local:8b3ef5061355; local entries stay in this clone\n  - promotions[0].entry repeats the local entry local:8b3ef5061355; local entries stay in this clone" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].entry repeats the local entry local:8b3ef5061355; local entries stay in this clone\n  - promotions[0].entry repeats the local entry local:8b3ef5061355; local entries stay in this clone" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","AGENTS.md","The staging database restarts every night at two in the morning\n"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"The staging database restarts every night at two in the morning\"},\"replace\":[\"fact-a\"]}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[{"id":"fact-a","supersededBy":"the-staging-database-restarts-every-night"}],"changes":[{"change":"created","diff":["+---","+kind: \"fact\"","+scope: []","+sources: [\"one\"]","+status: \"active\"","+supersedes: [\"fact-a\"]","+supersededBy: null","+created: \"2026-01-06\"","+---","+The staging database restarts every night at two in the morning"],"id":"the-staging-database-restarts-every-night","reason":"merge","supersededBy":null},{"change":"replaced","diff":["----\r","-kind: \"fact\"\r","-scope: []\r","-sources: [\"one\"]\r","-status: \"active\"\r","-supersedes: []\r","-supersededBy: null\r","-created: \"2026-01-01\"\r","----\r","-Bun installs are fast.\r","+---","+kind: \"fact\"","+scope: []","+sources: [\"one\"]","+status: \"archived\"","+supersedes: []","+supersededBy: \"the-staging-database-restarts-every-night\"","+created: \"2026-01-01\"","+---","+Bun installs are fast."],"id":"fact-a","reason":"merge","supersededBy":"the-staging-database-restarts-every-night"}],"created":[{"id":"the-staging-database-restarts-every-night","kind":"fact","origin":"merge"}],"dryRun":true,"promoted":[]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[{"id":"fact-a","supersededBy":"the-staging-database-restarts-every-night"}],"created":[{"id":"the-staging-database-restarts-every-night","kind":"fact","origin":"merge"}],"ledger":"20260106T100000000Z","promoted":[]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"the-staging-database-restarts-every-night\"\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+.ari/knowledge/the-staging-database-restarts-every-night.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: [\"fact-a\"]\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nThe staging database restarts every night at two in the morning\n"
+.git/ari/sleep/20260106T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"fact-a\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: \\\"fact\\\"\\r\\nscope: []\\r\\nsources: [\\\"one\\\"]\\r\\nstatus: \\\"active\\\"\\r\\nsupersedes: []\\r\\nsupersededBy: null\\r\\ncreated: \\\"2026-01-01\\\"\\r\\n---\\r\\nBun installs are fast.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"f4a481bf3851c101b1f86b04cb23d90dac276c559355119bde724202cbe41175\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"59698515c4e2aa5127ed0ba3e7ffc2348f180e8b39cea7d13df47bbd303ac43a\",\n      \"supersededBy\": \"the-staging-database-restarts-every-night\"\n    }\n  ],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-staging-database-restarts-every-night\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"fact-a\"\n      ],\n      \"sha256\": \"16d2e392f5f2aec4420fa19c7a2292dc8657ecf79a9e39b4dee98fe2bc8aa7c1\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260106T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"0e3add73107903137847508d3ed96c9ec2ef917f06303f0d5894349eccbe90c4\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/fact-a.md
+gone .ari/knowledge/fact-b.md
+gone .ari/knowledge/fact-c.md
+gone .ari/knowledge/rule.md
+gone .ari/knowledge/the-staging-database-restarts-every-night.md
+gone .ari/tasks/take-notes.json
+gone .ari/tasks/take-notes.md
+gone .git/ari/local/knowledge/8b3ef5061355.md
+gone .git/ari/sleep/20260106T100000000Z.json
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["put",".ari/knowledge/fact-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"]
+ok nothing
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+["put",".ari/knowledge/fact-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"]
+ok nothing
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/fact-a.md >a.md; mv a.md .ari/knowledge/fact-a.md"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":60}}"]
+ok nothing
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"constraint\",\"scope\":[],\"text\":\"Notes need a task to hold them until they are promoted.\"},\"notes\":[0],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - the proposal would take the active constraints and decisions to 77 bytes, over knowledge.maxBytes (60)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <rev-parse> <--git-common-dir> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - the proposal would take the active constraints and decisions to 77 bytes, over knowledge.maxBytes (60)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"constraint\",\"scope\":[],\"text\":\"Notes need a task to hold them until they are promoted.\"},\"notes\":[0],\"task\":\"take-notes\"}],\"archive\":[\"rule\"]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+ok {"archived":[{"id":"rule","supersededBy":null}],"changes":[{"change":"created","diff":["+---","+kind: \"constraint\"","+scope: []","+sources: [\"take-notes\"]","+status: \"active\"","+supersedes: []","+supersededBy: null","+created: \"2026-01-06\"","+---","+Notes need a task to hold them until they are promoted."],"id":"notes-need-a-task-to-hold","reason":"promotion","supersededBy":null},{"change":"archived","diff":["-status: \"active\"","+status: \"archived\""],"id":"rule","reason":"proposal","supersededBy":null}],"created":[{"id":"notes-need-a-task-to-hold","kind":"constraint","origin":"promotion"}],"dryRun":true,"promoted":[{"notes":[0],"task":"take-notes"}]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"rule","supersededBy":null}],"created":[{"id":"notes-need-a-task-to-hold","kind":"constraint","origin":"promotion"}],"ledger":"20260106T100000000Z","promoted":[{"notes":[0],"task":"take-notes"}]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/notes-need-a-task-to-hold.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"take-notes\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nNotes need a task to hold them until they are promoted.\n"
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+.ari/tasks/take-notes.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"take-notes\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"first note\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"second note\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260106T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"rule\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"constraint\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nNever publish by hand.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c773f1b3a6ef09a367076915e7b60b2a9a45ddacdcfa97db52275c703cfa5e9\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"2deec397bbf3ad9cb9b91ca52a7918199ec568476abd5ac1fecb073288e18665\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"notes-need-a-task-to-hold\",\n      \"kind\": \"constraint\",\n      \"notes\": [\n        0\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"19fffec3f8350bdcfae76822dbad5bc49c3f645b6b9754381af16a18297ce9ea\",\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260106T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        0\n      ],\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"2af091956acb9e9bb70314f3a9c2741c17f74c89f29920721308aa44f9f40d79\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"Notes need a task to hold them until they are promoted..\"},\"notes\":[1],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[],"changes":[{"change":"created","diff":["+---","+kind: \"fact\"","+scope: []","+sources: [\"take-notes\"]","+status: \"active\"","+supersedes: []","+supersededBy: null","+created: \"2026-01-06\"","+---","+Notes need a task to hold them until they are promoted.."],"id":"notes-need-a-task-to-hold-2","reason":"promotion","supersededBy":null}],"created":[{"id":"notes-need-a-task-to-hold-2","kind":"fact","origin":"promotion"}],"dryRun":true,"promoted":[{"notes":[1],"task":"take-notes"}]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[],"created":[{"id":"notes-need-a-task-to-hold-2","kind":"fact","origin":"promotion"}],"ledger":"20260106T100000000Z-2","promoted":[{"notes":[1],"task":"take-notes"}]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/notes-need-a-task-to-hold-2.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"take-notes\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nNotes need a task to hold them until they are promoted..\n"
+.ari/tasks/take-notes.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"take-notes\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"first note\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"second note\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260106T100000000Z-2.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"notes-need-a-task-to-hold-2\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"bffe0db6f8a7e44a0f849f1ee6573dd2e01498f2a00afa3fa81a2e433c1f2676\",\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260106T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"e5c6c39fc1296fd767be7478beef254e5eef584243a16550f9d1e15a61fe5e41\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/big-decision.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery release needs a signed tag and a changelog.\n"]
+ok nothing
+.ari/knowledge/big-decision.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery release needs a signed tag and a changelog.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"decision\",\"text\":\"Every release needs a signed tag and notes.\"},\"replace\":[\"big-decision\"]}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - merges[0].replace[0] retires the decision \"big-decision\"; pass --force to retire decision entries" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - merges[0].replace[0] retires the decision \"big-decision\"; pass --force to retire decision entries" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"decision\",\"text\":\"Every release needs a signed tag and notes.\"},\"replace\":[\"big-decision\"]}]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+ok {"archived":[{"id":"big-decision","supersededBy":"every-release-needs-a-signed-tag"}],"changes":[{"change":"created","diff":["+---","+kind: \"decision\"","+scope: []","+sources: []","+status: \"active\"","+supersedes: [\"big-decision\"]","+supersededBy: null","+created: \"2026-01-06\"","+---","+Every release needs a signed tag and notes."],"id":"every-release-needs-a-signed-tag","reason":"merge","supersededBy":null},{"change":"replaced","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"every-release-needs-a-signed-tag\""],"id":"big-decision","reason":"merge","supersededBy":"every-release-needs-a-signed-tag"}],"created":[{"id":"every-release-needs-a-signed-tag","kind":"decision","origin":"merge"}],"dryRun":true,"promoted":[]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"big-decision","supersededBy":"every-release-needs-a-signed-tag"}],"created":[{"id":"every-release-needs-a-signed-tag","kind":"decision","origin":"merge"}],"ledger":"20260106T100000000Z-3","promoted":[]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/big-decision.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"every-release-needs-a-signed-tag\"\ncreated: \"2026-01-01\"\n---\nEvery release needs a signed tag and a changelog.\n"
+.ari/knowledge/every-release-needs-a-signed-tag.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"big-decision\"]\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nEvery release needs a signed tag and notes.\n"
+.git/ari/sleep/20260106T100000000Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"big-decision\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"decision\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nEvery release needs a signed tag and a changelog.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"c4b29a4d6fae224093a5c42f24b0becf93ee90c66951e940f96782a2f42705d3\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"578a4543421172fb0ca7fa99da38ad5c23df8547a4eed012dd57788deb54f298\",\n      \"supersededBy\": \"every-release-needs-a-signed-tag\"\n    }\n  ],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"every-release-needs-a-signed-tag\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"big-decision\"\n      ],\n      \"sha256\": \"b15c2fcee1126c3f40195039ff10437b9fc99b963632d83ae820ddfb607587a6\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260106T100000000Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"1fe4042cce1d75bcd0955fd1f9f9e7123ebf0ebacb873512c4891390e4808eb4\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"constraint\",\"text\":\"Never publish a release by hand, ever.\"},\"replace\":[\"rule\"]}]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+refused Exit "The sleep proposal has 1 problem(s):\n  - the proposal would take the active constraints and decisions to 136 bytes, over knowledge.maxBytes (60)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 1 problem(s):\n  - the proposal would take the active constraints and decisions to 136 bytes, over knowledge.maxBytes (60)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/big-decision.md
+gone .ari/knowledge/every-release-needs-a-signed-tag.md
+gone .ari/knowledge/fact-a.md
+gone .ari/knowledge/fact-b.md
+gone .ari/knowledge/fact-c.md
+gone .ari/knowledge/notes-need-a-task-to-hold-2.md
+gone .ari/knowledge/notes-need-a-task-to-hold.md
+gone .ari/knowledge/rule.md
+gone .ari/tasks/take-notes.json
+gone .ari/tasks/take-notes.md
+gone .git/ari/sleep/20260106T100000000Z-2.json
+gone .git/ari/sleep/20260106T100000000Z-3.json
+gone .git/ari/sleep/20260106T100000000Z.json
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["put",".ari/knowledge/fact-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"]
+ok nothing
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+["put",".ari/knowledge/fact-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"]
+ok nothing
+.ari/knowledge/fact-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nStale fact.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/fact-a.md >a.md; mv a.md .ari/knowledge/fact-a.md"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: [\"one\"]\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2026-01-01\"\r\n---\r\nBun installs are fast.\r\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"first note\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"second note\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":28,\"maxEntryBytes\":28}}"]
+ok nothing
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"decision\",\"scope\":[],\"text\":\"Tag it.\"},\"notes\":[0],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - the proposal would take the active constraints and decisions to 29 bytes, over knowledge.maxBytes (28)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <rev-parse> <--git-common-dir> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - the proposal would take the active constraints and decisions to 29 bytes, over knowledge.maxBytes (28)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":29,\"maxEntryBytes\":28}}"]
+ok nothing
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"decision\",\"scope\":[],\"text\":\"Tag it.\"},\"notes\":[0],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[],"changes":[{"change":"created","diff":["+---","+kind: \"decision\"","+scope: []","+sources: [\"take-notes\"]","+status: \"active\"","+supersedes: []","+supersededBy: null","+created: \"2026-01-06\"","+---","+Tag it."],"id":"tag-it","reason":"promotion","supersededBy":null}],"created":[{"id":"tag-it","kind":"decision","origin":"promotion"}],"dryRun":true,"promoted":[{"notes":[0],"task":"take-notes"}]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[],"created":[{"id":"tag-it","kind":"decision","origin":"promotion"}],"ledger":"20260106T100000000Z","promoted":[{"notes":[0],"task":"take-notes"}]}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/tag-it.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"take-notes\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nTag it.\n"
+.ari/tasks/take-notes.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"take-notes\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"first note\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"second note\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260106T100000000Z.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"tag-it\",\n      \"kind\": \"decision\",\n      \"notes\": [\n        0\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"8ea564c7ecec52f83628dc4b9cb6f13f665428aa97ae6033dbeed4486e403f50\",\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260106T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        0\n      ],\n      \"task\": \"take-notes\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"17b01c402f00d4210786abcfc8e5360ecec31b2ce4a912dc54aff8f1616308cb\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/config.json","{"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json"
+["put",".ari/config.json","{}"]
+ok nothing
+["put",".git/ari/active.json","["]
+ok nothing
+["put",".ari/tasks/take-notes.json","{"]
+ok nothing
+.ari/tasks/take-notes.json open "{"
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"The record of its task is damaged.\"},\"notes\":[1],\"task\":\"take-notes\"}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - promotions[0].task names the unknown or unreadable task \"take-notes\"" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - promotions[0].task names the unknown or unreadable task \"take-notes\"" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+=== rehearsed
+["put",".ari/knowledge/used-fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs every script here.\n"]
+ok nothing
+.ari/knowledge/used-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs every script here.\n"
+["put",".ari/knowledge/quiet-fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLefthook formats staged files.\n"]
+ok nothing
+.ari/knowledge/quiet-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLefthook formats staged files.\n"
+["put",".ari/knowledge/build-a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-20\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/build-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-20\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/build-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-21\"\n---\nthe  build uses bun 1.4.\n"]
+ok nothing
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-21\"\n---\nthe  build uses bun 1.4.\n"
+["put",".ari/knowledge/lost-fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLost.\n"]
+ok nothing
+.ari/knowledge/lost-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLost.\n"
+["put",".ari/knowledge/two-steps.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"one-step\"\ncreated: \"2026-01-01\"\n---\nTwo.\n"]
+ok nothing
+.ari/knowledge/two-steps.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"one-step\"\ncreated: \"2026-01-01\"\n---\nTwo.\n"
+["put",".ari/knowledge/one-step.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"quiet-fact\"\ncreated: \"2026-01-01\"\n---\nOne.\n"]
+ok nothing
+.ari/knowledge/one-step.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"quiet-fact\"\ncreated: \"2026-01-01\"\n---\nOne.\n"
+["put",".ari/knowledge/behind.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBehind.\n"]
+ok nothing
+.ari/knowledge/behind.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBehind.\n"
+["put",".ari/knowledge/ahead.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"behind\"]\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nAhead.\n"]
+ok nothing
+.ari/knowledge/ahead.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"behind\"]\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nAhead.\n"
+["put",".ari/tasks/use-the-fact.md","---\ntitle: \"Task use-the-fact\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/use-the-fact.md open "---\ntitle: \"Task use-the-fact\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/use-the-fact.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"use-the-fact\",\"journalStats\":null,\"knowledgeUsed\":[\"used-fact\",\"lost-fact\",\"missing\",\"two-steps\",\"behind\",\"build-b\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/use-the-fact.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"use-the-fact\",\"journalStats\":null,\"knowledgeUsed\":[\"used-fact\",\"lost-fact\",\"missing\",\"two-steps\",\"behind\",\"build-b\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/tasks/use-it-too.md","---\ntitle: \"Task use-it-too\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/use-it-too.md open "---\ntitle: \"Task use-it-too\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/use-it-too.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-03T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-03T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"use-it-too\",\"journalStats\":null,\"knowledgeUsed\":[\"used-fact\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/use-it-too.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-03T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-03T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"use-it-too\",\"journalStats\":null,\"knowledgeUsed\":[\"used-fact\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/tasks/read-nothing.md","---\ntitle: \"Task read-nothing\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/read-nothing.md open "---\ntitle: \"Task read-nothing\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/read-nothing.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-09T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-09T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"read-nothing\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/read-nothing.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-09T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-09T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"read-nothing\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["sleep"]
+ok {"activeBytes":86,"archived":[{"id":"build-b","reason":"duplicate","supersededBy":"build-a"}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z","maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-12-21\"\n---\nthe  build uses bun 1.4.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"build-b\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-21\\\"\\n---\\nthe  build uses bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"ab6aaf2a9500be8ba6613845de7dea3c6924e46170ebe0d9ae550a2c6dc4a68d\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ef1e7daa5068036e6850a70fb69d42a0c5ed6e1738b1f1273e9529475e77b8cb\",\n      \"supersededBy\": \"build-a\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put","proposal.json","{\"archive\":[\"used-fact\",\"quiet-fact\",\"build-a\",\"ahead\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 2 done task(s):\n  - \"behind\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"build-b\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"two-steps\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"used-fact\" would no longer be active or replaced by an active entry, but tasks \"use-it-too\", \"use-the-fact\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <rev-parse> <--git-common-dir> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 2 done task(s):\n  - \"behind\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"build-b\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"two-steps\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"used-fact\" would no longer be active or replaced by an active entry, but tasks \"use-it-too\", \"use-the-fact\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"rehearsalTasks\":1}}"]
+ok nothing
+["put","proposal.json","{\"archive\":[\"used-fact\",\"quiet-fact\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 1 done task(s):\n  - \"used-fact\" would no longer be active or replaced by an active entry, but task \"use-it-too\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 1 done task(s):\n  - \"used-fact\" would no longer be active or replaced by an active entry, but task \"use-it-too\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"rehearsalTasks\":5}}"]
+ok nothing
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Bun runs every script here, lefthook formats.\"},\"replace\":[\"used-fact\",\"ahead\"]},{\"entry\":{\"kind\":\"pattern\",\"text\":\"Builds use Bun.\"},\"replace\":[\"build-a\"]}]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[{"id":"used-fact","supersededBy":"bun-runs-every-script-here-lefthook"},{"id":"ahead","supersededBy":"bun-runs-every-script-here-lefthook"},{"id":"build-a","supersededBy":"builds-use-bun"}],"changes":[{"change":"created","diff":["+---","+kind: \"fact\"","+scope: []","+sources: []","+status: \"active\"","+supersedes: [\"used-fact\", \"ahead\"]","+supersededBy: null","+created: \"2026-01-05\"","+---","+Bun runs every script here, lefthook formats."],"id":"bun-runs-every-script-here-lefthook","reason":"merge","supersededBy":null},{"change":"created","diff":["+---","+kind: \"pattern\"","+scope: []","+sources: []","+status: \"active\"","+supersedes: [\"build-a\"]","+supersededBy: null","+created: \"2026-01-05\"","+---","+Builds use Bun."],"id":"builds-use-bun","reason":"merge","supersededBy":null},{"change":"replaced","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"bun-runs-every-script-here-lefthook\""],"id":"used-fact","reason":"merge","supersededBy":"bun-runs-every-script-here-lefthook"},{"change":"replaced","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"bun-runs-every-script-here-lefthook\""],"id":"ahead","reason":"merge","supersededBy":"bun-runs-every-script-here-lefthook"},{"change":"replaced","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"builds-use-bun\""],"id":"build-a","reason":"merge","supersededBy":"builds-use-bun"}],"created":[{"id":"bun-runs-every-script-here-lefthook","kind":"fact","origin":"merge"},{"id":"builds-use-bun","kind":"pattern","origin":"merge"}],"dryRun":true,"promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[{"id":"used-fact","supersededBy":"bun-runs-every-script-here-lefthook"},{"id":"ahead","supersededBy":"bun-runs-every-script-here-lefthook"},{"id":"build-a","supersededBy":"builds-use-bun"}],"created":[{"id":"bun-runs-every-script-here-lefthook","kind":"fact","origin":"merge"},{"id":"builds-use-bun","kind":"pattern","origin":"merge"}],"ledger":"20260105T100000000Z-2","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/ahead.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: [\"behind\"]\nsupersededBy: \"bun-runs-every-script-here-lefthook\"\ncreated: \"2026-01-01\"\n---\nAhead.\n"
+.ari/knowledge/build-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2025-12-20\"\n---\nThe build uses Bun 1.4.\n"
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"build-a\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use Bun.\n"
+.ari/knowledge/bun-runs-every-script-here-lefthook.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"used-fact\", \"ahead\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBun runs every script here, lefthook formats.\n"
+.ari/knowledge/used-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-runs-every-script-here-lefthook\"\ncreated: \"2026-01-01\"\n---\nBun runs every script here.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"used-fact\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBun runs every script here.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"07f7a9e8adc7323269c0f4a1c162df8144e28fc027e23cdb9489fe0f68c4796f\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"0267bdbdda9e143420626dddf0fb2a730fedc5702f4cd2a983abc3cc1677693f\",\n      \"supersededBy\": \"bun-runs-every-script-here-lefthook\"\n    },\n    {\n      \"id\": \"ahead\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: [\\\"behind\\\"]\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nAhead.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"4f479625d630f9ce3d476bcea013366c50bfdad0ba1cab7bf70eb5e468ec44f4\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"eb48668c6d59c575dbbb0a405a0a383e74d8d99791c48a5429e2c0ae5386b91a\",\n      \"supersededBy\": \"bun-runs-every-script-here-lefthook\"\n    },\n    {\n      \"id\": \"build-a\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-20\\\"\\n---\\nThe build uses Bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"eba4269ec47c8be4b30c5f6b7fc7a2c0290793eb8c914a1ded58871806f5d0f0\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"42cae506b6caa616c110348db542c23a5ebbc63f6189392c9be5d3ddbbd5ec94\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"bun-runs-every-script-here-lefthook\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"used-fact\",\n        \"ahead\"\n      ],\n      \"sha256\": \"dd17b811b836cba5de9889d9e439bbc3192b45bb5838d545b4da5c74a21091c5\",\n      \"task\": null\n    },\n    {\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"pattern\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"build-a\"\n      ],\n      \"sha256\": \"d176149a5e52e8d72c60069bbd6e45a6ef3a7b60f2bbae5229ea9c10cf80057a\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"03ff8a1a9724d2ec91578c4aa908b8bf7c579af7e16ef436a09356c1e518725e\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put","proposal.json","{\"archive\":[\"builds-use-bun\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 2 done task(s):\n  - \"build-b\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 2 done task(s):\n  - \"build-b\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"archive\":[\"builds-use-bun\"]}"]
+ok nothing
+["previewProposal","proposal.json",true]
+ok {"archived":[{"id":"builds-use-bun","supersededBy":null}],"changes":[{"change":"archived","diff":["-status: \"active\"","+status: \"archived\""],"id":"builds-use-bun","reason":"proposal","supersededBy":null}],"created":[],"dryRun":true,"promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"builds-use-bun","supersededBy":null}],"created":[],"ledger":"20260105T100000000Z-3","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: [\"build-a\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use Bun.\n"
+.git/ari/sleep/20260105T100000000Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"pattern\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: [\\\"build-a\\\"]\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nBuilds use Bun.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"d176149a5e52e8d72c60069bbd6e45a6ef3a7b60f2bbae5229ea9c10cf80057a\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"bf83ea1d46c72b88d093977e20dde069f64b3e527e67f1f8f3661c3db03f2df1\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"cbb4726f406b95619fc6106965866530587846425abb84e039ff11631e3373ab\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put","proposal.json","{\"archive\":[\"bun-runs-every-script-here-lefthook\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 2 done task(s):\n  - \"behind\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"used-fact\" would no longer be active or replaced by an active entry, but tasks \"use-it-too\", \"use-the-fact\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 2 done task(s):\n  - \"behind\" would no longer be active or replaced by an active entry, but task \"use-the-fact\" used it\n  - \"used-fact\" would no longer be active or replaced by an active entry, but tasks \"use-it-too\", \"use-the-fact\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["readLedger"]
+ok [{"archived":[{"id":"build-b","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-21\"\n---\nthe  build uses bun 1.4.\n","encoding":"utf8","sha256":"ab6aaf2a9500be8ba6613845de7dea3c6924e46170ebe0d9ae550a2c6dc4a68d"},"reason":"duplicate","sha256":"ef1e7daa5068036e6850a70fb69d42a0c5ed6e1738b1f1273e9529475e77b8cb","supersededBy":"build-a"}],"at":"2026-01-05T10:00:00.000Z","created":[],"forced":false,"id":"20260105T100000000Z","kind":"pass","promoted":[],"proposal":null,"pruned":[],"reason":null,"version":1},{"archived":[{"id":"used-fact","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs every script here.\n","encoding":"utf8","sha256":"07f7a9e8adc7323269c0f4a1c162df8144e28fc027e23cdb9489fe0f68c4796f"},"reason":"merge","sha256":"0267bdbdda9e143420626dddf0fb2a730fedc5702f4cd2a983abc3cc1677693f","supersededBy":"bun-runs-every-script-here-lefthook"},{"id":"ahead","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"behind\"]\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nAhead.\n","encoding":"utf8","sha256":"4f479625d630f9ce3d476bcea013366c50bfdad0ba1cab7bf70eb5e468ec44f4"},"reason":"merge","sha256":"eb48668c6d59c575dbbb0a405a0a383e74d8d99791c48a5429e2c0ae5386b91a","supersededBy":"bun-runs-every-script-here-lefthook"},{"id":"build-a","original":{"content":"---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-20\"\n---\nThe build uses Bun 1.4.\n","encoding":"utf8","sha256":"eba4269ec47c8be4b30c5f6b7fc7a2c0290793eb8c914a1ded58871806f5d0f0"},"reason":"merge","sha256":"42cae506b6caa616c110348db542c23a5ebbc63f6189392c9be5d3ddbbd5ec94","supersededBy":"builds-use-bun"}],"at":"2026-01-05T10:00:00.000Z","created":[{"id":"bun-runs-every-script-here-lefthook","kind":"fact","notes":[],"origin":"merge","replaces":["used-fact","ahead"],"sha256":"dd17b811b836cba5de9889d9e439bbc3192b45bb5838d545b4da5c74a21091c5","task":null},{"id":"builds-use-bun","kind":"pattern","notes":[],"origin":"merge","replaces":["build-a"],"sha256":"d176149a5e52e8d72c60069bbd6e45a6ef3a7b60f2bbae5229ea9c10cf80057a","task":null}],"forced":false,"id":"20260105T100000000Z-2","kind":"apply","promoted":[],"proposal":{"sha256":"03ff8a1a9724d2ec91578c4aa908b8bf7c579af7e16ef436a09356c1e518725e"},"pruned":[],"reason":null,"version":1},{"archived":[{"id":"builds-use-bun","original":{"content":"---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"build-a\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use Bun.\n","encoding":"utf8","sha256":"d176149a5e52e8d72c60069bbd6e45a6ef3a7b60f2bbae5229ea9c10cf80057a"},"reason":"proposal","sha256":"bf83ea1d46c72b88d093977e20dde069f64b3e527e67f1f8f3661c3db03f2df1","supersededBy":null}],"at":"2026-01-05T10:00:00.000Z","created":[],"forced":true,"id":"20260105T100000000Z-3","kind":"apply","promoted":[],"proposal":{"sha256":"cbb4726f406b95619fc6106965866530587846425abb84e039ff11631e3373ab"},"pruned":[],"reason":null,"version":1}]
+["put",".ari/config.json","{\"knowledge\":{\"rehearsalTasks\":0}}"]
+ok nothing
+["put","proposal.json","{\"archive\":[\"bun-runs-every-script-here-lefthook\"]}"]
+ok nothing
+["previewProposal","proposal.json",false]
+ok {"archived":[{"id":"bun-runs-every-script-here-lefthook","supersededBy":null}],"changes":[{"change":"archived","diff":["-status: \"active\"","+status: \"archived\""],"id":"bun-runs-every-script-here-lefthook","reason":"proposal","supersededBy":null}],"created":[],"dryRun":true,"promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",false]
+ok {"archived":[{"id":"bun-runs-every-script-here-lefthook","supersededBy":null}],"created":[],"ledger":"20260105T100000000Z-4","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/bun-runs-every-script-here-lefthook.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: [\"used-fact\", \"ahead\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBun runs every script here, lefthook formats.\n"
+.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"archived\": [\n    {\n      \"id\": \"bun-runs-every-script-here-lefthook\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: [\\\"used-fact\\\", \\\"ahead\\\"]\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nBun runs every script here, lefthook formats.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"dd17b811b836cba5de9889d9e439bbc3192b45bb5838d545b4da5c74a21091c5\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"29c506416b48152817375ebea26b8a16b1b576510ee7f05bffc13a3ef3e8ee63\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"8575223423b3809101e084503702956c3068e595387488045c5f34dc814bac63\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"

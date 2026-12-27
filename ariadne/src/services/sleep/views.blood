@@ -1,0 +1,88 @@
+namespace ariadne
+
+/// What a sleep, a proposal and an undo tell, as `ari memory --json` writes it.
+priv fn sleep_report_json(report: SleepReport) -> std.json.Value {
+    let out = sleep_report_members(report)
+    out.push(("ledger", clikit.opt_json(report.ledger)))
+    out.append_move(warning_members(report.warnings))
+    js_object(out)
+}
+
+priv fn sleep_preview_json(preview: SleepPreview) -> std.json.Value {
+    let out = sleep_report_members(preview.report)
+    out.append_move(preview_members(preview.changes))
+    js_object(out)
+}
+
+priv fn applied_proposal_json(applied: AppliedProposal) -> std.json.Value {
+    let out = applied_members(applied)
+    out.push(("ledger", clikit.opt_json(applied.ledger)))
+    out.append_move(warning_members(applied.warnings))
+    js_object(out)
+}
+
+priv fn proposal_preview_json(preview: ProposalPreview) -> std.json.Value {
+    let out = applied_members(preview.applied)
+    out.append_move(preview_members(preview.changes))
+    js_object(out)
+}
+
+priv fn undo_report_json(report: UndoReport) -> std.json.Value {
+    let out = undo_members(report)
+    out.push(("ledger", clikit.opt_json(report.ledger)))
+    out.append_move(warning_members(report.warnings))
+    js_object(out)
+}
+
+priv fn undo_preview_json(report: UndoReport) -> std.json.Value {
+    let out = undo_members(report)
+    out.push(("dryRun", std.json.Value.Bool(true)))
+    js_object(out)
+}
+
+priv fn sleep_report_members(report: SleepReport) -> Vec<(str, std.json.Value)> {
+    let archived: Vec<std.json.Value> = []
+    for one in report.archived {
+        archived.push(js_object([("id", clikit.str_json(one.after.id)), ("reason", clikit.str_json(name_of(RETIRE_REASONS, one.reason))), ("supersededBy", clikit.opt_json(one.after.superseded_by))]))
+    }
+    let out: Vec<(str, std.json.Value)> = [
+        ("activeBytes", count_json(report.active_bytes)), ("archived", js_list(archived)), ("candidates", candidates_json(report.candidates)), ("maxBytes", count_json(report.max_bytes)), ("pruned", pruned_json(report.pruned)),
+    ]
+    if report.protected_bytes is .Some(held) { out.push(("protectedBytes", count_json(held))) }
+    out
+}
+
+priv fn applied_members(applied: AppliedProposal) -> Vec<(str, std.json.Value)> {
+    let archived: Vec<std.json.Value> = []
+    for one in applied.archived { archived.push(js_object([("id", clikit.str_json(one.after.id)), ("supersededBy", clikit.opt_json(one.after.superseded_by))])) }
+    let created: Vec<std.json.Value> = []
+    for one in applied.created {
+        created.push(js_object([("id", clikit.str_json(one.entry.id)), ("kind", clikit.str_json(name_of(KNOWLEDGE_KINDS, one.entry.kind))), ("origin", clikit.str_json(name_of(CREATION_ORIGINS, one.origin)))]))
+    }
+    [("archived", js_list(archived)), ("created", js_list(created)), ("promoted", promoted_json(applied.promoted))]
+}
+
+priv fn undo_members(report: UndoReport) -> Vec<(str, std.json.Value)> {
+    let undo = report.undo
+    [
+        ("journalsNotRestored", texts_json(report.journals_not_restored)), ("removed", ledger_files_json(undo.removed)), ("restored", ledger_files_json(undo.restored)), ("undoes", clikit.str_json(undo.undoes)),
+        ("unpromoted", promoted_json(undo.unpromoted)),
+    ]
+}
+
+/// The members that only a preview has.
+priv fn preview_members(changes: [EntryChange]) -> Vec<(str, std.json.Value)> {
+    let out: Vec<std.json.Value> = []
+    for one in changes {
+        out.push(js_object([
+            ("change", clikit.str_json(name_of(CHANGE_KINDS, one.change))), ("diff", texts_json(one.diff)), ("id", clikit.str_json(one.id)), ("reason", clikit.str_json(one.reason)),
+            ("supersededBy", clikit.opt_json(one.superseded_by)),
+        ]))
+    }
+    [("changes", js_list(out)), ("dryRun", std.json.Value.Bool(true))]
+}
+
+/// The member `warnings`, which is there only when something went wrong.
+priv fn warning_members(warnings: [str]) -> Vec<(str, std.json.Value)> {
+    if warnings.len == 0 { [] } else { [("warnings", texts_json(warnings))] }
+}
