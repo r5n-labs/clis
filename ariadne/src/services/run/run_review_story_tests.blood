@@ -58,7 +58,7 @@ test "run: a reviewer that gives no verdict, asks a person or is cut off, as in 
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let stories: [(str, str); 4] = [("unheard", UNHEARD_STORY), ("escalated", ESCALATED_STORY), ("cut-off", CUT_OFF_STORY), ("agent-review", AGENT_REVIEW_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
         close_recording(r)?
     }
 }

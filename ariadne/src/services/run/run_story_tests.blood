@@ -111,7 +111,7 @@ test "run: turns of an agent until the task is done, blocked or out of attempts,
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let stories: [(str, str); 6] = [("turns", RUN_TURNS_STORY), ("budget", RUN_BUDGET_STORY), ("blocks", RUN_BLOCKS_STORY), ("refused", RUN_REFUSED_STORY), ("pointer", RUN_POINTER_STORY), ("warnings", RUN_WARNINGS_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
         close_recording(r)?
     }
 }

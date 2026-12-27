@@ -199,9 +199,9 @@ priv fn stand_in_program(reference: str) -> str needs { std.sys.Env } fails { cl
 
 /// Runs a story with agents in a new repository for each version, and compares everything that `task_lines`
 /// gives.
-priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str, kind: StoryKind) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let program = std.path.join(dir, "$title/bin/ari")
     put(program, stand_in_program(r.reference)?)?
     change_mode(program, 0o755)?
-    assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, .Kept)?
+    assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, kind)?
 }

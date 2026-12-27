@@ -87,7 +87,7 @@ test "run: each stage goes to its agent, and a run without one starts nothing, a
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let stories: [(str, str); 4] = [("routed", ROUTED_STORY), ("unrouted", UNROUTED_STORY), ("later-stages", LATER_STAGES_STORY), ("environment", ENVIRONMENT_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
         close_recording(r)?
     }
 }
@@ -154,7 +154,7 @@ test "run: how a run goes on after another, what it tells its caller and which f
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let stories: [(str, str); 3] = [("resumed", RESUMED_STORY), ("hooks", HOOKS_STORY), ("files", RUN_FILES_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
         close_recording(r)?
     }
 }

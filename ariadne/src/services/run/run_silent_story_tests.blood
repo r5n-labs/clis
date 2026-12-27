@@ -60,7 +60,7 @@ test "run: an agent that gives no result, or gives it too late, as in TypeScript
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let stories: [(str, str); 3] = [("no-result", NO_RESULT_STORY), ("limit", LIMIT_STORY), ("own-result", OWN_RESULT_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
         close_recording(r)?
     }
 }

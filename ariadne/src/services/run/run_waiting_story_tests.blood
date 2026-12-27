@@ -116,7 +116,7 @@ test "run: a stage that waits for a person, and a contract that changed, as in T
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let stories: [(str, str); 5] = [("waiting", WAITING_STORY), ("approved", APPROVED_STORY), ("command-review", COMMAND_REVIEW_STORY), ("frozen", FROZEN_STORY), ("spec", SPEC_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
         close_recording(r)?
     }
 }
