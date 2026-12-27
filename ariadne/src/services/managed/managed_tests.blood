@@ -189,11 +189,13 @@ priv fn managed_story() -> Vec<std.json.Value> {
                 out.push(removal_step("removeAgent", name, view, false))
                 out.push(removal_step("removeUser", name, view, false))
             }
+            out.push(plain_step("recordedKeys", adapter_of(agent).file))
             out.push(plain_step("uninstall", name))
             out.push(removal_step("removeUser", name, "disk", true))
             for act in ["installed", "uninstall", "install", "installUser"] { out.push(plain_step(act, name)) }
             out.push(edit_step(project, "{", "{ \"later\": [1, 2],"))
             out.push(edit_step(user, "{", "{ \"later\": [1, 2],"))
+            out.push(removal_step("removeAgent", name, "overlay", false))
             out.push(plain_step("uninstall", name))
             out.push(removal_step("removeUser", name, "links", true))
             out.push(plain_step("remove", project))
@@ -207,7 +209,8 @@ priv fn managed_story() -> Vec<std.json.Value> {
 priv fn broken_story() -> Vec<std.json.Value> fails { std.json.Bad } {
     let out: Vec<std.json.Value> = []
     let claude = settings_place(.Claude, false)
-    let texts: [str; 14] = [
+    let texts: [str; 15] = [
+        "{\"hooks\":{\"PreToolUse\":[{\"hooks\":[{\"command\":\"ari hook claude before-shell\"},{\"command\":\"./mine\"}]},{\"hooks\":[{\"command\":\"./x\"}]},{\"hooks\":[{\"command\":\"ari hook claude before-edit\"}]},{\"hooks\":[{\"command\":\"./y\"}]}]}}",
         "", "no json", "[]", "null", "{\"hooks\":null}", "{\"hooks\":[]}", "{\"hooks\":\"x\"}", "{\"hooks\":{\"Stop\":{}}}", "{\"hooks\":{\"Stop\":null,\"Mine\":null}}", "{\"hooks\":{\"Stop\":7}}", "{\"a\":1,}",
         "{\"hooks\":{\"Stop\":[null,7,\"ari hook claude stop\",[],{\"hooks\":{}},{\"hooks\":[7,null,\"ari hook claude stop\"]}]}}", "\u{feff}{}", "{\"model\":\"a\",\"model\":\"b\",\"hooks\":{},\"hooks\":{\"Stop\":[]}}",
     ]
@@ -259,13 +262,23 @@ priv fn broken_story() -> Vec<std.json.Value> fails { std.json.Bad } {
         out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(false), clikit.str_json(view), .Bool(false)]))
         out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(true), clikit.str_json(view), .Bool(true)]))
     }
+    out.push(plain_step("installUser", "codex"))
     out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(true), clikit.str_json("links"), .Bool(false)]))
+    out.push(plain_step("inspect", "user-hooks.json"))
     out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(true), clikit.str_json("disk"), .Bool(false)]))
     out.push(text_step("link", "$TEST_HOME/.gemini", "../elsewhere"))
     for act in ["userPath", "installUser", "userState"] { out.push(plain_step(act, "gemini")) }
     out.push(removal_step("removeUser", "gemini", "canonical", false))
     out.push(removal_step("removeUser", "gemini", "disk", true))
     for name in ["git", "amp", "nobody"] { out.push(plain_step("install", name)) }
+    out.push(plain_step("remove", settings_place(.Cursor, false)))
+    out.push(text_step("link", settings_place(.Cursor, false), "../made-by-ari.json"))
+    for act in ["install", "uninstall"] { out.push(plain_step(act, "cursor")) }
+    out.push(plain_step("makeDirectory", "files/ways/first"))
+    out.push(text_step("link", "files/ways/second", "first"))
+    for view in VIEW_NAMES {
+        out.push(js_list([clikit.str_json("twoWays"), clikit.str_json(view), clikit.str_json("files/ways/first/a.json"), clikit.str_json("files/ways/second/a.json"), clikit.str_json("{}")]))
+    }
     out
 }
 
@@ -290,11 +303,14 @@ test "home-guard: a story starts only for a home inside its tree" {
         let t = std.r#test.TempDir.with_prefix("ariadne-home-guard")?
         defer std.r#test.TempDir.close_quiet(move t)
         let root = real_path(t.path())?
-        assert (try require_home_below(root)) is .Err(_)
-        provide { std.sys.Env.Fixed(fixture_env(root, [("HOME", join_path(root, TEST_HOME))])?) } { require_home_below(root)? }
-        provide { std.sys.Env.Fixed(fixture_env(root, [("CODEX_HOME", "/elsewhere")])?) } { assert (try require_home_below(root)) is .Err(_) }
         let (_, mine) = managed_trees(root, "home")?
-        assert !managed_lines_at_home(mine, [plain_step("userPath", "codex")])?.contains("refused")
+        assert refused(try require_user_files_inside(mine)).message.contains("which lies outside")
+        assert !managed_lines_at_home(mine, [plain_step("installUser", "codex")])?.contains("refused")
+        let elsewhere = join_path(root, "elsewhere")
+        std.sys.Fs.make_dir_all(elsewhere)?
+        std.sys.Fs.symlink(elsewhere, join_path(mine, "$TEST_HOME/.cursor"))?
+        let told: Option<str> = try managed_lines_at_home(mine, [plain_step("installUser", "cursor")])
+        assert told.is_none() && names_in(elsewhere)?.is_empty()
     }
 }
 
@@ -303,7 +319,14 @@ test "managed: broken files, links and state are treated as in TypeScript" {
         let r = recording("managed-files")?
         let t = std.r#test.TempDir.with_prefix("ariadne-managed")?
         defer std.r#test.TempDir.close_quiet(move t)
-        assert_same_managed(mut r, "broken", real_path(t.path())?, broken_story()?)?
+        let dir = real_path(t.path())?
+        assert_same_managed(mut r, "broken", dir, broken_story()?)?
+        let nothing: Vec<std.json.Value> = [plain_step("remove", TEST_STATE)]
+        for (name, _) in HOOK_AGENTS {
+            nothing.push(plain_step("uninstall", name))
+            nothing.push(removal_step("removeUser", name, "disk", true))
+        }
+        assert_same_managed(mut r, "never installed", dir, nothing)?
         close_recording(r)?
     }
 }

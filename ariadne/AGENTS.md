@@ -682,7 +682,7 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
 - A dry run takes the same steps through an overlay. Never write a second way that only tells what would happen.
 - The receipts and the settings have the same bytes in both versions, because one installs what the other removes. `assert_same_turns` lets both take turns on the same files.
 - `with_file_lock` judges a lock by its age, as cli-core does, and `with_lock` by the process that holds it. A file that the TypeScript CLIs lock with `withFileLock` needs the first one.
-- **A test that installs at user scope calls `require_home_below(root)` first**, and `acts` in `scripts/reference-managed.ts` refuses in the same way. One run without that has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
+- **A test that installs at user scope calls `require_user_files_inside(root)` first.** It calls `require_own_home(root)` and also looks at the settings file of each agent and at the receipts; `acts` in `scripts/reference-managed.ts` does the same. One run without such a check has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
 
 ## Agent processes and the ledger
 

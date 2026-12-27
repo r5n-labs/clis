@@ -73,6 +73,13 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
             let removed = remove_managed_file(file, mut view, args[2].as_bool() ?? false)?
             .Some(js_object([("removed", removed_json(removed)), ("text", clikit.opt_json(view_text(view, SEPARATOR, file.file)?))]))
         },
+        "twoWays" => {
+            let view = view_named(first)
+            write_view(mut view, root, second, text_at(args, 3))?
+            let written = view_text(view, root, text_at(args, 2))?
+            remove_from_view(mut view, root, second)?
+            .Some(js_list([clikit.opt_json(written), clikit.opt_json(view_text(view, root, text_at(args, 2))?)]))
+        },
         "uninstall" => {
             let gone = uninstall_agent_hooks(project, hook_adapter(first)?, state)?
             .Some(js_object([("action", action_json(gone.action)), ("agent", clikit.str_json(gone.agent)), ("file", clikit.str_json(gone.file))]))
@@ -146,22 +153,20 @@ priv fn store_json(store: ReceiptStore) -> std.json.Value {
     }
 }
 
-/// Fails unless every file of a user that ari may write lies below `root`: no test may touch the settings of
-/// the person who runs it.
-priv fn require_home_below(root: str) needs { UserPlaces } fails { clikit.Fault } {
-    let places: Vec<str> = [user_receipts()?]
+/// Fails unless the home and every file of a user that ari may write lie in `root`, the tree of a story: no test
+/// may touch the settings of the person who runs it.
+priv fn require_user_files_inside(root: str) needs { UserPlaces } fails { clikit.Fault } {
+    require_own_home(root)?
+    require_inside(root, user_receipts()?)?
     for (_, agent) in HOOK_AGENTS {
-        places.push(user_hook_location(agent)?)
-        places.push(user_hook_path(agent)?)
-    }
-    for place in places {
-        if !place.starts_with("$root/") { fail plain_fault("This test would write outside of its own home $root") }
+        require_inside(root, user_hook_location(agent)?)?
+        require_inside(root, user_hook_path(agent)?)?
     }
 }
 
 /// What Blood does below `root` for `steps`: two lines for each, and then every file.
 priv fn managed_lines(root: str, steps: [std.json.Value]) -> str needs { Store, clikit.Sys } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
-    require_home_below(root)?
+    require_user_files_inside(root)?
     let lines: Vec<str> = []
     for step in steps {
         let words = items_of(step)

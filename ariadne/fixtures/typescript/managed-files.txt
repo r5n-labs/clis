@@ -1,4 +1,20 @@
 === broken
+put ["files/project/.claude/settings.json","{\"hooks\":{\"PreToolUse\":[{\"hooks\":[{\"command\":\"ari hook claude before-shell\"},{\"command\":\"./mine\"}]},{\"hooks\":[{\"command\":\"./x\"}]},{\"hooks\":[{\"command\":\"ari hook claude before-edit\"}]},{\"hooks\":[{\"command\":\"./y\"}]}]}}"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"updated","next":"{\"hooks\":{\"PreToolUse\":[{\"hooks\":[{\"command\":\"./mine\"}]},{\"hooks\":[{\"command\":\"ari hook claude before-shell\",\n  \"onFailure\": \"block\",\n  \"timeout\": 30,\n  \"type\": \"command\"\n}],\n  \"matcher\": \"Bash|PowerShell|Monitor\"\n},{\"hooks\":[{\"command\":\"./x\"}]},{\"hooks\":[{\"command\":\"ari hook claude before-edit\",\n  \"onFailure\": \"block\",\n  \"timeout\": 30,\n  \"type\": \"command\"\n}],\n  \"matcher\": \"Edit|Write|NotebookEdit\"\n},\n  {\n    \"hooks\": [\n      {\n        \"command\": \"./y\"\n      }\n    ]\n  }\n],\n  \"PostToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude after-tool\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"Stop\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude stop\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ]\n    }\n  ],\n  \"PreCompact\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude pre-compact\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"manual|auto\"\n    }\n  ],\n  \"SessionStart\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude session-start\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"startup|resume|clear|compact|fork\"\n    }\n  ]\n},\n  \"autoMemoryEnabled\": false\n}","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok true
+installed ["claude"]
+ok true
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+remove ["files/state"]
+ok nothing
 put ["files/project/.claude/settings.json",""]
 ok nothing
 plan ["claude"]
@@ -499,8 +515,12 @@ removeLink ["codex",false,"links",false]
 ok {"action":"unchanged","restored":null}
 removeLink ["codex",true,"links",true]
 ok {"action":"removed","restored":null}
+installUser ["codex"]
+ok "created"
 removeLink ["codex",true,"links",false]
-refused "ENOENT: no such file or directory, lstat '<dir>/files/home/.codex/hooks.json'"
+ok {"action":"removed","restored":null}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
 removeLink ["codex",true,"disk",false]
 refused "ENOENT: no such file or directory, lstat '<dir>/files/home/.codex/hooks.json'"
 link ["files/home/.gemini","../elsewhere"]
@@ -521,21 +541,69 @@ install ["amp"]
 refused "Amp hooks run only as in-process plugins, which ari does not ship" | "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI"
 install ["nobody"]
 refused "Unknown agent \"nobody\"" | "Choose one of: claude, codex, gemini, cursor, copilot"
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+link ["files/project/.cursor/hooks.json","../made-by-ari.json"]
+ok nothing
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+uninstall ["cursor"]
+ok {"action":"removed","agent":"cursor","file":".cursor/hooks.json"}
+makeDirectory ["files/ways/first"]
+ok nothing
+link ["files/ways/second","first"]
+ok nothing
+twoWays ["disk","files/ways/first/a.json","files/ways/second/a.json","{}"]
+ok ["{}",null]
+twoWays ["links","files/ways/first/a.json","files/ways/second/a.json","{}"]
+ok ["{}",null]
+twoWays ["overlay","files/ways/first/a.json","files/ways/second/a.json","{}"]
+ok [null,null]
+twoWays ["canonical","files/ways/first/a.json","files/ways/second/a.json","{}"]
+ok ["{}",null]
 files/elsewhere open directory
 files/elsewhere/real.json open "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook codex session-start'\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}"
 files/home open directory
 files/home/.ari open directory
 files/home/.ari/receipts open directory
-files/home/.ari/receipts/user-hooks.json private "{}\n"
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.codex/hooks.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook codex session-start'\\\",\\n            \\\"statusMessage\\\": \\\"ari session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
 files/home/.codex open directory
 files/home/.gemini link ../elsewhere
 files/project open directory
 files/project/.claude open directory
 files/project/.claude/settings.json open "{\"autoMemoryEnabled\":false}"
 files/project/.cursor open directory
-files/project/.cursor/hooks.json open "{\"version\":\"1\",\"hooks\":{}}"
+files/project/.cursor/hooks.json link ../made-by-ari.json
 files/project/team.json open "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n"
 files/state open directory
 files/state/folder.json open directory
 files/state/hooks.json private "{\"c\":{\"installed\":\"é\\n\",\"original\":null}}\n"
 files/state/settings-keys.json private "{}\n"
+files/ways open directory
+files/ways/first open directory
+files/ways/second link first
+=== never installed
+remove ["files/state"]
+ok nothing
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+removeUser ["claude","disk",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+uninstall ["codex"]
+ok {"action":"unchanged","agent":"codex","file":".codex/hooks.json"}
+removeUser ["codex","disk",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+uninstall ["gemini"]
+ok {"action":"unchanged","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","disk",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+uninstall ["cursor"]
+ok {"action":"unchanged","agent":"cursor","file":".cursor/hooks.json"}
+removeUser ["cursor","disk",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+uninstall ["copilot"]
+ok {"action":"unchanged","agent":"copilot","file":".github/hooks/ari.json"}
+removeUser ["copilot","disk",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+files/home open directory
+files/project open directory

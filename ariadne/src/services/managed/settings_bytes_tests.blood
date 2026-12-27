@@ -17,7 +17,7 @@ test "managed: a settings file that is not UTF-8 is refused and stays byte for b
         let root = real_path(t.path())?
         let state = join_path(root, "state")
         provide { std.sys.Env.Fixed(fixture_env(root, [("HOME", join_path(root, TEST_HOME))])?) } {
-            require_home_below(root)?
+            require_user_files_inside(root)?
             for (_, agent) in HOOK_AGENTS {
                 let adapter = adapter_of(agent)
                 let user = user_hooks_file(agent)?

@@ -35,6 +35,8 @@ removeAgent ["claude","canonical",false]
 ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
 removeUser ["claude","canonical",false]
 ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".claude/settings.json"]
+ok {"autoMemoryEnabled":false}
 uninstall ["claude"]
 ok {"action":"removed","agent":"claude","file":".claude/settings.json"}
 removeUser ["claude","disk",true]
@@ -51,6 +53,8 @@ edit ["files/project/.claude/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.claude/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2]\n}\n"}
 uninstall ["claude"]
 ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
 removeUser ["claude","links",true]
@@ -99,6 +103,8 @@ removeAgent ["claude","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
 removeUser ["claude","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".claude/settings.json"]
+ok {"autoMemoryEnabled":false}
 uninstall ["claude"]
 ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
 removeUser ["claude","disk",true]
@@ -115,6 +121,8 @@ edit ["files/project/.claude/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.claude/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }\n    ]\n  } // the end\n}\n"}
 uninstall ["claude"]
 ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
 removeUser ["claude","links",true]
@@ -163,6 +171,8 @@ removeAgent ["claude","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 removeUser ["claude","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".claude/settings.json"]
+ok {"autoMemoryEnabled":false}
 uninstall ["claude"]
 ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
 removeUser ["claude","disk",true]
@@ -179,6 +189,8 @@ edit ["files/project/.claude/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.claude/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 uninstall ["claude"]
 ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
 removeUser ["claude","links",true]
@@ -223,6 +235,8 @@ removeAgent ["codex","canonical",false]
 ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
 removeUser ["codex","canonical",false]
 ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".codex/hooks.json"]
+ok {}
 uninstall ["codex"]
 ok {"action":"removed","agent":"codex","file":".codex/hooks.json"}
 removeUser ["codex","disk",true]
@@ -239,6 +253,8 @@ edit ["files/project/.codex/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.codex/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2]\n}\n"}
 uninstall ["codex"]
 ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
 removeUser ["codex","links",true]
@@ -287,6 +303,8 @@ removeAgent ["codex","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
 removeUser ["codex","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".codex/hooks.json"]
+ok {}
 uninstall ["codex"]
 ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
 removeUser ["codex","disk",true]
@@ -303,6 +321,8 @@ edit ["files/project/.codex/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.codex/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }\n    ]\n  } // the end\n}\n"}
 uninstall ["codex"]
 ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
 removeUser ["codex","links",true]
@@ -351,6 +371,8 @@ removeAgent ["codex","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 removeUser ["codex","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".codex/hooks.json"]
+ok {}
 uninstall ["codex"]
 ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
 removeUser ["codex","disk",true]
@@ -367,6 +389,8 @@ edit ["files/project/.codex/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.codex/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 uninstall ["codex"]
 ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
 removeUser ["codex","links",true]
@@ -411,6 +435,8 @@ removeAgent ["gemini","canonical",false]
 ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
 removeUser ["gemini","canonical",false]
 ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".gemini/settings.json"]
+ok {}
 uninstall ["gemini"]
 ok {"action":"removed","agent":"gemini","file":".gemini/settings.json"}
 removeUser ["gemini","disk",true]
@@ -427,6 +453,8 @@ edit ["files/project/.gemini/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.gemini/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2]\n}\n"}
 uninstall ["gemini"]
 ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
 removeUser ["gemini","links",true]
@@ -475,6 +503,8 @@ removeAgent ["gemini","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
 removeUser ["gemini","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".gemini/settings.json"]
+ok {}
 uninstall ["gemini"]
 ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
 removeUser ["gemini","disk",true]
@@ -491,6 +521,8 @@ edit ["files/project/.gemini/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.gemini/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
 uninstall ["gemini"]
 ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
 removeUser ["gemini","links",true]
@@ -539,6 +571,8 @@ removeAgent ["gemini","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 removeUser ["gemini","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".gemini/settings.json"]
+ok {}
 uninstall ["gemini"]
 ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
 removeUser ["gemini","disk",true]
@@ -555,6 +589,8 @@ edit ["files/project/.gemini/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.gemini/settings.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 uninstall ["gemini"]
 ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
 removeUser ["gemini","links",true]
@@ -599,6 +635,8 @@ removeAgent ["cursor","canonical",false]
 ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
 removeUser ["cursor","canonical",false]
 ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".cursor/hooks.json"]
+ok {}
 uninstall ["cursor"]
 ok {"action":"removed","agent":"cursor","file":".cursor/hooks.json"}
 removeUser ["cursor","disk",true]
@@ -615,6 +653,8 @@ edit ["files/project/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  \"version\": 1\n}\n"}
 uninstall ["cursor"]
 ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
 removeUser ["cursor","links",true]
@@ -663,6 +703,8 @@ removeAgent ["cursor","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
 removeUser ["cursor","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".cursor/hooks.json"]
+ok {}
 uninstall ["cursor"]
 ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
 removeUser ["cursor","disk",true]
@@ -679,6 +721,8 @@ edit ["files/project/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  }, // the end\n  \"version\": 1\n}\n"}
 uninstall ["cursor"]
 ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
 removeUser ["cursor","links",true]
@@ -727,6 +771,8 @@ removeAgent ["cursor","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 removeUser ["cursor","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".cursor/hooks.json"]
+ok {}
 uninstall ["cursor"]
 ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
 removeUser ["cursor","disk",true]
@@ -743,6 +789,8 @@ edit ["files/project/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }\r\n\t\t] // x\r\n\t},\r\n\t\"version\": 1\r\n}\r\n"}
 uninstall ["cursor"]
 ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
 removeUser ["cursor","links",true]
@@ -787,6 +835,8 @@ removeAgent ["copilot","canonical",false]
 ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
 removeUser ["copilot","canonical",false]
 ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".github/hooks/ari.json"]
+ok {}
 uninstall ["copilot"]
 ok {"action":"removed","agent":"copilot","file":".github/hooks/ari.json"}
 removeUser ["copilot","disk",true]
@@ -803,6 +853,8 @@ edit ["files/project/.github/hooks/ari.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.copilot/hooks/ari.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  \"version\": 1\n}\n"}
 uninstall ["copilot"]
 ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
 removeUser ["copilot","links",true]
@@ -851,6 +903,8 @@ removeAgent ["copilot","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
 removeUser ["copilot","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".github/hooks/ari.json"]
+ok {}
 uninstall ["copilot"]
 ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
 removeUser ["copilot","disk",true]
@@ -867,6 +921,8 @@ edit ["files/project/.github/hooks/ari.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.copilot/hooks/ari.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  }, // the end\n  \"version\": 1\n}\n"}
 uninstall ["copilot"]
 ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
 removeUser ["copilot","links",true]
@@ -915,6 +971,8 @@ removeAgent ["copilot","canonical",false]
 ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
 removeUser ["copilot","canonical",false]
 ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".github/hooks/ari.json"]
+ok {}
 uninstall ["copilot"]
 ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
 removeUser ["copilot","disk",true]
@@ -931,6 +989,8 @@ edit ["files/project/.github/hooks/ari.json","{","{ \"later\": [1, 2],"]
 ok nothing
 edit ["files/home/.copilot/hooks/ari.json","{","{ \"later\": [1, 2],"]
 ok nothing
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }] // x\r\n\t},\r\n\t\"version\": 1\r\n}\r\n"}
 uninstall ["copilot"]
 ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
 removeUser ["copilot","links",true]

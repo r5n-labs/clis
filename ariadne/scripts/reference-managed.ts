@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
+import { requireInside, requireOwnHome } from "./own-home";
 import { type Ask, answersTo } from "./reference-git";
 import { inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
@@ -38,10 +39,10 @@ async function acts(root: string): Promise<Record<string, Act>> {
   const { settingsText } = await loadSource("services/hooks/settings-file.ts");
   const [project, state, home] = [join(root, PROJECT), join(root, STATE), join(root, HOME)];
   const env = { HOME: home };
+  requireOwnHome(root, { ...process.env, ...env });
   for (const agent of USER_AGENTS) {
     const { file, receipts: kept } = user.userHooksFile(agent, env);
-    for (const path of [file, kept.directory])
-      if (!path.startsWith(`${root}/`)) throw new Error(`This test would write outside of its own home ${root}`);
+    for (const path of [file, kept.directory]) requireInside(root, path);
   }
   const place = (path: string): string => join(root, path);
   const viewOf = (name: string) => {
@@ -89,6 +90,13 @@ async function acts(root: string): Promise<Record<string, Act>> {
       const file = user.userHooksFile(agent, env);
       const removed = managed.removeManagedFile(file, seen, forget);
       return { removed, text: seen.read(file.base, file.file) };
+    },
+    twoWays: (name, path, other, given) => {
+      const view = viewOf(name);
+      view.write(root, path, given);
+      const written = view.read(root, other);
+      view.remove(root, path);
+      return [written, view.read(root, other)];
     },
     uninstall: (agent) => install.uninstallAgentHooks(project, hookAdapter(agent), state),
     userPath: (agent) => user.userHookPath(agent, env),
