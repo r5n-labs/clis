@@ -27,15 +27,21 @@ priv fn requires_signing(signing: Option<SigningPolicy>) -> bool {
 }
 
 /// `requiredAt`: whether the configuration in `commit` requires signatures. One that is no configuration
-/// requires nothing. One that only this version of ari refuses is a failure, because the answer would
-/// have to be a guess.
+/// requires nothing. One that asks for them and that only this version of ari refuses is a failure,
+/// because nobody may get out of signing by it.
 priv fn signing_required_at(root: str, commit: str) -> bool needs { Programs } fails { clikit.Fault } {
     let .Some(text) = file_at(root, commit, CONFIG_PATH)? else { return false }
     let .Some(value) = parse_js_loosely(text) else { return false }
     match (try parse_config(value)) {
         .Ok(config) => requires_signing(config.signing),
-        .Err(f) => if is_exit(f) && !is_refused_here_alone(f.message) { false } else { fail f },
+        .Err(f) => if is_exit(f) && !(asks_for_signing(value) && is_refused_here_alone(f.message)) { false } else { fail f },
     }
+}
+
+priv fn asks_for_signing(config: std.json.Value) -> bool {
+    let .Some(decisions) = field(config, "decisions") else { return false }
+    let .Some(signing) = field(decisions, "signing") else { return false }
+    signing.as_str() == .Some("required")
 }
 
 /// Whether the refusal `message` of a configuration is one that TypeScript does not know; docs/changes-from-ts.md

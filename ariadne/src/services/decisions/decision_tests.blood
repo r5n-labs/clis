@@ -1,5 +1,7 @@
 namespace ariadne
 
+priv const RECORDED_DECISION_STEPS: u64 = 120
+priv const LIVE_DECISION_STEPS: u64 = 1_500
 priv const DECISION_KEY: str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"
 priv const DECISION_OTHER_KEY: str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"
 priv const DECISION_REQUIRED: str = "{\"decisions\":{\"signing\":\"required\"}}"
@@ -361,6 +363,31 @@ priv const STORY_PAST: [str; 48] = [
     "contract-at main HEAD one",
 ]
 
+/// `count` random steps with one task: decisions made in every way, changes to its record by hand, and
+/// questions about what counts.
+priv fn thrown_decision_story(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for i in 0..count {
+        let at = "2026-01-05T${10 + i / 3600 % 14}:${signer_padded(i / 60 % 60, 2)}:${signer_padded(i % 60, 2)}.000Z"
+        let how = ["signed", "signed", "signed", "signed", "noted", "moved", "alone", "forged"][g.below(8)].clone()
+        out.push(match g.below(24) {
+            0 | 1 | 2 | 3 => "approve main one $at $how ${["design", "review"][g.below(2)]}",
+            4 | 5 => "contract main one $at $how ${["c", "d", "e"][g.below(3)]} ${["-", "-", "a"][g.below(3)]} Change ${g.below(3)}",
+            6 | 7 | 8 => "block main one $at Which?",
+            9 | 10 | 11 => "answer main one $at $how This one",
+            12 | 13 | 14 | 15 => "counted main one",
+            16 | 17 | 18 => "required main one",
+            19 => ["replace main/.ari/tasks/one.json \"by\": \"Ada\" => \"by\": \"Eve\"", "replace main/.ari/tasks/one.json \"type\": \"approved\" => \"type\": \"resolved\"", "replace main/.ari/tasks/one.json \"signer\": \"ari@ => \"signer\": \"eve@", "replace main/.ari/tasks/one.json \\\"index\\\":3 => \\\"index\\\":4"][g.below(4)].clone(),
+            20 => "put mode ${["right", "right", "refuse", "quiet", "none"][g.below(5)]}",
+            21 => "put main/.ari/config.json ${["{}", DECISION_REQUIRED][g.below(2)]}",
+            22 => "sh cd main; git add -A; git commit -qm 'step $i' --allow-empty",
+            _ => "task main one $at HEAD",
+        })
+    }
+    out
+}
+
 /// Compares what both versions tell about `lines`, each in a directory of its own.
 priv fn assert_same_decisions(mut r: Recording, title: str, dir: str, lines: [str]) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, PatternStopped } {
     let all = DECISION_START.to_vec()
@@ -368,6 +395,7 @@ priv fn assert_same_decisions(mut r: Recording, title: str, dir: str, lines: [st
     let theirs = decision_story(std.path.join(dir, "$title-theirs"))?
     let ours = decision_story(std.path.join(dir, "$title-ours"))?
     let expected = answer(mut r, title, theirs.dir, "decision-story", [given_json(dir, texts_json(all))?])?
+    assert !expected.contains("does not hold")
     assert_same(title, expected, std.text.join(decision_story_lines(mut ours, all)?, "\n"))
 }
 
@@ -384,6 +412,30 @@ test "decision: only what an allowed person signed counts, and every refusal has
         assert_same_decisions(mut r, "policy", dir, STORY_POLICY)?
         assert_same_decisions(mut r, "setup", dir, STORY_SETUP)?
         assert_same_decisions(mut r, "past", dir, STORY_PAST)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "decision: random steps end as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-steps")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let r = recording("decision-steps")?
+        for (name, seed, count) in [("recorded", 94u64, RECORDED_DECISION_STEPS), ("live", 95, live_rounds(LIVE_DECISION_STEPS))] {
+            if name == "live" && !is_live(r) { continue }
+            let lines = DECISION_START.to_vec()
+            lines.append_move(thrown_decision_story(seed, count))
+            let ours = decision_story(std.path.join(dir, "$name-ours"))?
+            let given = decision_story_lines(mut ours, lines)?
+            let theirs = decision_story(std.path.join(dir, "$name-theirs"))?
+            if name == "recorded" {
+                assert_same_digests(mut r, name, "decision-story", theirs.dir, texts_json(lines), given, given)?
+            } else {
+                assert_same(name, reference_text(r, theirs.dir, "decision-story", [given_json(dir, texts_json(lines))?])?, std.text.join(given, "\n"))
+            }
+        }
         close_recording(r)?
     }
 }

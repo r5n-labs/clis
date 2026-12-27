@@ -45,7 +45,7 @@ priv fn decision_act(mut s: DecisionStory, name: str, words: [str]) -> Option<st
     match name {
         "put" => put(place, decision_text(s, words[1..]))?,
         "remove" => std.sys.Fs.remove_tree(place) ?? (),
-        "replace" => replace_in(place, decision_text(s, words[1..]))?,
+        "replace" => replace_in(place, words[0], decision_text(s, words[1..]))?,
         "variable" => {
             s.vars = s.vars.filter({ own => own.0 != words[0] })
             if words.len > 1 { s.vars.push((words[0].clone(), decision_text(s, words[1..]))) }
@@ -65,11 +65,12 @@ priv fn decision_act(mut s: DecisionStory, name: str, words: [str]) -> Option<st
     .None
 }
 
-/// Puts the second part of `change`, which ` => ` divides, in place of the first one in the file `path`.
-priv fn replace_in(path: str, change: str) needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+/// Puts the second part of `change`, which ` => ` divides, in place of the first one in the file `path`,
+/// which a failure calls `name`.
+priv fn replace_in(path: str, name: str, change: str) needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
     let parts = change.split(" => ")
     let before = read_file(path)?
-    let at = before.find(parts[0]) catch { std.NotFound { .. } => fail plain_fault("$path does not hold ${parts[0]}") }
+    let at = before.find(parts[0]) catch { std.NotFound { .. } => fail plain_fault("$name does not hold ${parts[0]}") }
     put(path, "${before[..at]}${parts[1]}${before[at + parts[0].len()..]}")?
 }
 
@@ -129,7 +130,7 @@ priv fn decide_in(place: str, kind: DecisionKind, words: [str], apply: TaskRecor
     .Some(js_object([("count", count), ("signed", made), ("summary", clikit.opt_json(summary))]))
 }
 
-priv fn decision_told(s: DecisionStory, place: str, name: str, words: [str]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError } {
+priv fn decision_told(s: DecisionStory, place: str, name: str, words: [str]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
     match name {
         "contract-at" => {
             let .Some(found) = contract_at(place, words[1], words[2], read_ari_config(place)?)? else { return .Null }
