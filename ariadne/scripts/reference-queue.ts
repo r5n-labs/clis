@@ -1,7 +1,16 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { checkout, input, inputFile, inputLines, loadSource, plain, type Query } from "./reference-kit";
+import { checkout, input, inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 
 type Act = [place: string, name: string, ...args: unknown[]];
 type Run = (root: string, ...args: never[]) => unknown;
@@ -16,6 +25,7 @@ const OCTAL = 8;
 const COMMIT_MARK = "@";
 const HUGE_ARGUMENT = 3_000_000;
 const LONGEST_SHOWN = 1000;
+const DEAD_PID = 99_999_999;
 const LONG_REPETITION = /([ab])\1{999,}/g;
 const DATE = "2026-01-05T10:00:00Z";
 const DATES = { GIT_AUTHOR_DATE: DATE, GIT_COMMITTER_DATE: DATE };
@@ -346,6 +356,36 @@ export const queueQueries: Record<string, Query> = {
       return `${JSON.stringify(given)}\n${ran.stdout.toString().trimEnd()}\n${JSON.stringify(ran.stderr.toString())}`;
     });
     return plain(lines.join("\n")).replace(LONG_REPETITION, (run, letter) => `<${run.length} ${letter}>`);
+  },
+  "run-race": async () => {
+    const [common = "", counter = "", run = "", rounds = ""] = inputs;
+    const { pathsUnder } = await queue("paths");
+    const { releaseRunLock, takeRunLock } = await queue("lock");
+    const { startToken } = await loadSource("services/process-identity.ts");
+    const paths = pathsUnder(common, common);
+    const claim = { branch: "b", pid: process.pid, root: common, run, start: startToken(process.pid), startedAt: "s" };
+    const taken = async (): Promise<boolean> => {
+      try {
+        await takeRunLock(paths, claim);
+        return true;
+      } catch (error) {
+        if ((error as { _tag?: string })._tag !== "RunInProgress") throw error;
+        return false;
+      }
+    };
+    for (let round = 0; round < Number(rounds); round += 1) {
+      while (!(await taken())) await Bun.sleep(1);
+      const count = Number(readFileSync(counter, "utf8"));
+      await Bun.sleep(2);
+      writeFileSync(counter, String(count + 1));
+      if (round % 2 === 0) releaseRunLock(paths, run);
+      else {
+        const left = { ...JSON.parse(readFileSync(paths.lock, "utf8")), pid: DEAD_PID };
+        writeFileSync(`${paths.lock}.${run}`, JSON.stringify(left));
+        renameSync(`${paths.lock}.${run}`, paths.lock);
+      }
+    }
+    return "";
   },
   "worker-environment": async () => {
     const { workerEnvironment } = await loadSource("services/run-worker-process.ts");

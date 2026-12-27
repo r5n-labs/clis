@@ -17,6 +17,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `environment` prints every variable that it got as JSON, sorted, and `passed` those that ari would
 ///   pass on.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
+/// - `run-race <common> <counter> <run> <rounds>` takes the lock of the runs in turn with others.
 /// - `limited <directory> <seconds> <command>` runs a command of the configuration and prints how it ended.
 /// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
@@ -49,6 +50,7 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
         "environment" => std.sys.Stdio.write_out(std.bytes.of_str(environment_line())) ?? (),
         "passed" => std.sys.Stdio.eprintln(compact_json(texts_json(own_environment().map({ v => "${v.0}=${v.1}" })))),
         "clean" => clean_up_after(args[1])?,
+        "run-race" => race_for_run(args[1], args[2], args[3], std.num.parse_u64(args[4]) ?? 0)?,
         "limited" => std.sys.Stdio.write_out(std.bytes.of_str(limited_line(run_limited(args[1], args[3..], std.num.parse_f64(args[2]) ?? 0.0)?))) ?? (),
         "regression" => judge_regression(args[1], args[2], args[3])?,
         "trust" => return help_with_trust(args[1..])?,
@@ -60,6 +62,9 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
 priv fn limited_line(out: LimitedOutput) -> str {
     compact_json(js_list([count_json(out.exit_code), .Bool(out.started), .Bool(out.timed_out), clikit.str_json(out.tail)]))
 }
+
+/// A number that no process has.
+priv const DEAD_PID: u64 = 99_999_999
 
 /// A note or its refusal in a line.
 priv fn note_line(read: Result<str, clikit.Fault>) -> str {
@@ -138,6 +143,33 @@ priv fn race_for_lock(lock: str, counter: str, rounds: u64) needs { Programs } f
             let count: u64 = std.num.parse_u64(read_file(counter)?) ?? 0
             write_text(counter, "${count + 1}")?
         }?
+    }
+}
+
+/// Takes the lock of the runs below `common` for the run `name` and adds to `counter`, `rounds` times. It
+/// gives the lock back in every other round, and leaves it in the others as a run that died with it.
+priv fn race_for_run(common: str, counter: str, name: str, rounds: u64) needs { Store } fails { clikit.Fault } {
+    let paths = run_paths_under(common, common)
+    let pid = std.sys.Process.pid().to_u64()
+    let claim = RunClaim { run: name.clone(), pid, start: start_token(pid.to_i64())?, root: common.clone(), branch: "b", started_at: "s" }
+    for round in 0..rounds {
+        loop {
+            match (try take_run_lock(paths, claim)) {
+                .Ok(_) => break,
+                .Err(f) => if f.tag != "RunInProgress" { fail f },
+            }
+            pause(1)?
+        }
+        let count: u64 = std.num.parse_u64(read_file(counter)?) ?? 0
+        pause(2)?
+        write_text(counter, "${count + 1}")?
+        if round % 2 == 0 {
+            release_run_lock(paths, name)?
+            continue
+        }
+        let dead = claim.clone()
+        dead.pid = DEAD_PID
+        write_atomically(paths.lock, std.bytes.of_str(run_lock_text(placed_claim(dead, current_place()?))))?
     }
 }
 
