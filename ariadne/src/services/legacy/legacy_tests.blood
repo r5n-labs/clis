@@ -1,0 +1,253 @@
+namespace ariadne
+
+/// Whole lines and parts of lines, from which settings with the block of ari 0.7 are made.
+priv const TOML_PIECES: [str; 16] = [
+    "# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it", "# ari:begin", "# ari:end", "[mcp_servers.ari]", "command = \"ari\"", "model = \"o3\"", "", "", " ", "\t# ari:begin\u{a0}", "  # ari:end  ",
+    "# ari:beginning", "# ari:end of it", "x # ari:begin", "#ari:end", "\u{3000}",
+]
+priv const TOML_BREAKS: [str; 5] = ["\n", "\n", "\n", "\r\n", "\r"]
+
+/// The files of ari 0.7 in the project and in the home, below both.
+priv const LEGACY_PLACES: [(str, str); 7] = [
+    ("project", "files/project/.mcp.json"),
+    ("project", "files/project/.codex/config.toml"),
+    ("project", "files/project/.gemini/settings.json"),
+    ("project", "files/project/.cursor/mcp.json"),
+    ("user", "files/home/.codex/config.toml"),
+    ("user", "files/home/.gemini/settings.json"),
+    ("user", "files/home/.cursor/mcp.json"),
+]
+priv const LEGACY_MCP_TEXTS: [str; 22] = [
+    "{\n  \"mcpServers\": {\n    \"docs\": { \"command\": \"docs-server\", \"args\": [\"--stdio\"] },\n    \"ari\": {\n      \"command\": \"ari\",\n      \"args\": [\n        \"mcp\",\n        \"serve\"\n      ]\n    }\n  }\n}\n",
+    "{\n  \"theme\": \"Dracula\",\n  \"mcpServers\": {\n    \"ari\": {\n      \"command\": \"ari\",\n      \"args\": [\"mcp\", \"serve\"],\n      \"timeout\": 900000\n    }\n  }\n}\n",
+    "{ // mine\n  \"mcpServers\": { \"ari\": { \"command\": \"ari\", \"args\": [\"mcp\", \"serve\", \"--stdio\"] }, /* kept */ \"docs\": {} },\n  \"theme\": 1.0,\n}",
+    "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}",
+    "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\"]}}}",
+    "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"serve\",\"mcp\"]}}}",
+    "{\"mcpServers\":{\"ari\":{\"command\":\"./ari\",\"args\":[\"mcp\",\"serve\"]}}}",
+    "{\"mcpServers\":{\"ari\":{\"command\":[\"ari\"],\"args\":{\"0\":\"mcp\",\"1\":\"serve\"}}}}",
+    "{\"mcpServers\":{\"ari\":[\"ari\",\"mcp\",\"serve\"]}}",
+    "{\"mcpServers\":{\"Ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}",
+    "{\"mcpServers\":null}",
+    "{\"mcpServers\":[{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}]}",
+    "{\"mcpServers\":\"ari\"}",
+    "{\"mcpServers\":{}}",
+    "{}",
+    "[]",
+    "{\"mcpServers\":",
+    "",
+    "model = \"o3\"\n\n# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\n[mcp_servers.ari]\ncommand = \"ari\"\nargs = [\"mcp\", \"serve\"]\n# ari:end\n",
+    "# ari:begin\n[mcp_servers.ari]\n# ari:end\n",
+    "# ari:end\n# ari:begin\n",
+    "model = \"o3\"\n",
+]
+
+/// The steps in `text`, one JSON list on each line.
+priv fn steps_in(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for line in text.split("\n") { if !js_trimmed(line).is_empty() { out.push(parse_js(line)?) } }
+    out
+}
+
+/// A step with the texts that stand between the spaces of `line`.
+priv fn words_step(line: str) -> std.json.Value {
+    texts_json(line.split(" "))
+}
+
+/// The same with a truth value at the end, for the steps that take something away.
+priv fn forgetting_step(line: str, forget: bool) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for word in line.split(" ") { out.push(clikit.str_json(word)) }
+    out.push(.Bool(forget))
+    js_list(out)
+}
+
+/// Every text of `LEGACY_MCP_TEXTS` in every place, and what ari makes of it.
+priv fn legacy_mcp_story(agent: str) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for text in LEGACY_MCP_TEXTS {
+        for (_, path) in LEGACY_PLACES { if path.contains(agent) || agent == "claude" { out.push(text_step("put", path, text)) } }
+        for scope in ["project", "user"] {
+            out.push(words_step("detectLegacy $scope"))
+            out.push(words_step("legacyMcp $agent $scope"))
+            if agent == "claude" && scope == "user" { continue }
+            out.push(forgetting_step("removeMcp $agent $scope overlay", false))
+            out.push(forgetting_step("removeMcp $agent $scope disk", true))
+            out.push(words_step("legacyMcp $agent $scope"))
+        }
+    }
+    out
+}
+
+/// Old skills in both scopes: with the mark, without it, behind links of every kind.
+priv const LEGACY_SKILL_STORY: str = r##"
+["legacySkills","claude","project"]
+["legacySkills","copilot","project"]
+["put","files/project/.claude/skills/ariadne/SKILL.md","# a\n<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\n"]
+["put","files/project/.claude/skills/ariadne/notes.md","mine"]
+["put","files/project/.claude/skills/ariadne-setup/SKILL.md","x <!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it --> y"]
+["put","files/project/.claude/skills/ariadne-review/SKILL.md","# mine\n<!-- ari:managed -->\n"]
+["put","files/project/.agents/skills/ariadne-setup/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]
+["detectLegacy","project"]
+["detectLegacy","user"]
+["legacySkills","claude","project"]
+["legacySkills","codex","project"]
+["removeOldSkill","claude","project","ariadne","overlay",false]
+["removeOldSkill","claude","project","ariadne","disk",true]
+["removeOldSkill","claude","project","ariadne-setup","links",true]
+["removeOldSkill","claude","project","ariadne-review","disk",true]
+["emptyDirectories","project",".claude/skills/ariadne"]
+["emptyDirectories","project",".claude/skills/ariadne-setup"]
+["emptyDirectories","project",".claude/skills/gone"]
+["emptyDirectories","project","."]
+["makeDirectory","files/project/a/b/c"]
+["emptyDirectories","project","a/b/c"]
+["makeDirectory","files/home/a/b/c"]
+["put","files/home/a/kept","x"]
+["emptyDirectories","user","a/b/c"]
+["makeDirectory","files/away/empty"]
+["link","files/home/linked","../away/empty"]
+["emptyDirectories","user","linked"]
+["emptyDirectories","user","a/kept"]
+["put","files/home/.gemini/skills/ariadne-memory/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]
+["put","files/home/.cursor/skills/ariadne-design/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]
+["detectLegacy","user"]
+["link","files/home/.claude","<root>/files/home/.gemini"]
+["detectLegacy","user"]
+["legacySkills","claude","user"]
+["legacySkills","gemini","user"]
+["remove","files/home/.claude"]
+["makeDirectory","files/home/.claude/skills"]
+["makeDirectory","files/home/shared/ariadne"]
+["makeDirectory","files/away/ariadne-design"]
+["link","files/home/.claude/skills/ariadne","../../shared/ariadne"]
+["link","files/home/.claude/skills/ariadne-design","../../../away/ariadne-design"]
+["link","files/home/.claude/skills/ariadne-contract","../../nowhere"]
+["link","files/home/.claude/skills/ariadne-memory","../../.gemini/skills/ariadne-memory"]
+["legacySkills","claude","user"]
+["makeDirectory","files/home/.agents/skills"]
+["link","files/home/.agents/skills/ariadne","../../shared/ariadne"]
+["legacySkills","claude","user"]
+["legacySkills","codex","user"]
+["remove","files/home/.agents"]
+["link","files/home/.agents","shared"]
+["link","files/home/shared/skills","../.cursor/skills"]
+["legacySkills","codex","user"]
+["legacySkills","cursor","user"]
+["removeOldSkill","claude","user","ariadne-memory","disk",true]
+["removeOldSkill","codex","user","ariadne-design","canonical",true]
+["link","files/home/.gemini/skills/ariadne","../../../away/gone"]
+["legacySkills","gemini","user"]
+"##
+
+/// The file that Claude Code keeps for itself, in the home and where a variable puts it.
+priv const CLAUDE_STATE_STORY: str = r##"
+["claudeState"]
+["put","files/home/.claude.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}},\"projects\":{\"/a b\":{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}},\"/c\":{\"mcpServers\":{\"ari\":{\"command\":\"other\"}}},\"/d\":7,\"/e\":{},\"2\":{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\",\"x\"]}}}}}"]
+["claudeState"]
+["with","CLAUDE_CONFIG_DIR","<root>/files/claude","claudeState"]
+["put","files/claude/.claude.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}},\"projects\":[{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}]}"]
+["with","CLAUDE_CONFIG_DIR","<root>/files/claude","claudeState"]
+["with","CLAUDE_CONFIG_DIR","<root>/files/home","claudeState"]
+["with","CLAUDE_CONFIG_DIR","","claudeState"]
+["put","files/home/.claude.json","{\"projects\":null}"]
+["claudeState"]
+["put","files/home/.claude.json","{\"projects\":\"x\",\"mcpServers\":[]}"]
+["claudeState"]
+["put","files/home/.claude.json","[{\"mcpServers\":1}]"]
+["claudeState"]
+["put","files/home/.claude.json","null"]
+["claudeState"]
+["put","files/home/.claude.json","{ // no\n}"]
+["claudeState"]
+["remove","files/home/.claude.json"]
+["makeDirectory","files/home/.claude.json"]
+["claudeState"]
+"##
+
+/// A setting of a tool, of any shape, that may hold the server of ari 0.7.
+priv fn thrown_mcp_text(mut g: std.rand.Rng) -> str fails { std.json.Bad } {
+    let v = parse_js(LEGACY_MCP_TEXTS[[1u64, 3, 4, 13][g.below(4)]])?
+    for _ in 0..g.below(3) { v = mangled(mut g, v, EDIT_POOL, ["ari", "mcpServers", "docs", "command", "args", "theme", "0"])? }
+    let text = untidy(mut g, v, INDENTS[g.below(INDENTS.len)], ["\n", "\n", "\r\n"][g.below(3)], [0u64, 1, 5][g.below(3)], 0)
+    if g.below(3) == 0 { "$text\n" } else { text }
+}
+
+priv fn thrown_toml_text(mut g: std.rand.Rng) -> str {
+    let out = ""
+    for _ in 0..g.below(9) { out.push("${TOML_PIECES[g.below(TOML_PIECES.len)]}${TOML_BREAKS[g.below(TOML_BREAKS.len)]}") }
+    if g.below(2) == 0 { out.push(TOML_PIECES[g.below(TOML_PIECES.len)]) }
+    out
+}
+
+/// `count` steps that write old files, look at them and take them away.
+priv fn thrown_legacy_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let (scope, path) = LEGACY_PLACES[g.below(LEGACY_PLACES.len)].clone()
+        let agent = if path.contains("codex") { "codex" } else if path.contains("gemini") { "gemini" } else if path.contains("cursor") { "cursor" } else { "claude" }
+        let text = if agent == "codex" { thrown_toml_text(mut g) } else { thrown_mcp_text(mut g)? }
+        let view = VIEW_NAMES[g.below(VIEW_NAMES.len)]
+        let receipts = if scope == "user" { "files/home/.ari/receipts/mcp.json" } else { "files/state/mcp.json" }
+        let file = if scope == "user" { path["files/home/".len()..] } else { path["files/project/".len()..] }
+        out.push(text_step("put", path, text))
+        if g.below(2) == 0 {
+            let original: Option<str> = if g.below(3) == 0 { .None } else { .Some(thrown_toml_text(mut g)) }
+            let receipt = js_object([("installed", clikit.str_json(if g.below(3) == 0 { "old" } else { text })), ("original", clikit.opt_json(original))])
+            out.push(text_step("put", receipts, compact_json(js_object([(file.clone(), receipt)]))))
+        }
+        out.push(words_step("legacyMcp $agent $scope"))
+        out.push(words_step("detectLegacy $scope"))
+        out.push(forgetting_step("removeMcp $agent $scope $view", g.below(2) == 0))
+    }
+    out
+}
+
+test "legacy: the block of ari 0.7 is found in settings and taken out as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("legacy-blocks")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-legacy-blocks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let texts: Vec<str> = []
+        for text in LEGACY_MCP_TEXTS { texts.push(text.clone()) }
+        let g = std.rand.seeded(20261227)
+        for _ in 0..live_rounds(4_000) + 400 { texts.push(thrown_toml_text(mut g)) }
+        let given: Vec<str> = []
+        for text in texts {
+            let left: Result<std.json.Value, clikit.Fault> = try { clikit.opt_json(without_toml_block("a.toml", text)?) }
+            given.push("${has_toml_block(.Some(text.clone()))} ${fault_line(left)}")
+        }
+        assert !has_toml_block(.None)
+        assert_same_lines("blocks", texts[..400], answer(mut r, "blocks", t.path(), "toml-blocks", [given_json(t.path(), texts_json(texts[..400]))?])?, given[..400])
+        if is_live(r) {
+            let more = reference_text(r, t.path(), "toml-blocks", [given_json(t.path(), texts_json(texts[400..]))?])?
+            assert_same_lines("more blocks", texts[400..], more, given[400..])
+        }
+        close_recording(r)?
+    }
+}
+
+test "legacy: the files of ari 0.7 are found and taken away as in TypeScript, also behind links" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("legacy")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-legacy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for (agent, _) in HOOK_AGENTS { if agent != "copilot" { assert_same_managed(mut r, "servers of $agent", dir, legacy_mcp_story(agent))? } }
+        assert_same_managed(mut r, "skills", dir, steps_in(LEGACY_SKILL_STORY)?)?
+        assert_same_managed(mut r, "claude state", dir, steps_in(CLAUDE_STATE_STORY)?)?
+        let sizes: Vec<std.json.Value> = []
+        for size in [MAX_LEGACY_BYTES, MAX_LEGACY_BYTES + 1] {
+            sizes.push(js_list([clikit.str_json("fill"), clikit.str_json("files/project/.mcp.json"), clikit.str_json(LEGACY_MCP_TEXTS[3]), count_json(size)]))
+            sizes.push(words_step("detectLegacy project"))
+        }
+        sizes.push(words_step("remove files/project/.mcp.json"))
+        assert_same_managed(mut r, "sizes", dir, sizes)?
+        let g = std.rand.seeded(1007)
+        for i in 0..3u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_legacy_story(mut g, 20)?)? }
+        if is_live(r) {
+            for i in 0..live_rounds(40) { assert_same_turns(r, "more-$i", dir, thrown_legacy_story(mut g, 30)?, g.below(60))? }
+        }
+        close_recording(r)?
+    }
+}

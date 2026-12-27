@@ -91,7 +91,7 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
             write_receipt(state, first, made, text_at(args, 2))?
             .None
         },
-        _ => fail plain_fault("No step $name"),
+        _ => setup_step(root, name, args)?,
     }
 }
 
@@ -158,6 +158,7 @@ priv fn store_json(store: ReceiptStore) -> std.json.Value {
 priv fn require_user_files_inside(root: str) needs { UserPlaces } fails { clikit.Fault } {
     require_own_home(root)?
     require_inside(root, user_receipts()?)?
+    for (_, skill) in USER_SKILLS { require_inside(root, user_skill_path(skill)?)? }
     for (_, agent) in HOOK_AGENTS {
         require_inside(root, user_hook_location(agent)?)?
         require_inside(root, user_hook_path(agent)?)?

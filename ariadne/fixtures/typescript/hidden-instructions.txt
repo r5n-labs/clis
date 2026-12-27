@@ -1,0 +1,393 @@
+=== files
+hidden ["files/project"]
+ok []
+put ["files/project/CLAUDE.md","# Team notes\n"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","# Team notes\n"]
+ok nothing
+put ["files/project/CLAUDE.local.md","# Team notes\n"]
+ok nothing
+put ["files/CLAUDE.md","# Everything here\n"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"]]
+put ["files/project/CLAUDE.md","# Team notes\n\n@AGENTS.md\n"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@../AGENTS.md"]
+ok nothing
+put ["files/project/CLAUDE.local.md","see @docs/agents.md."]
+ok nothing
+put ["files/project/docs/agents.md","@../AGENTS.md\n"]
+ok nothing
+put ["files/CLAUDE.md","@project/AGENTS.md\n"]
+ok nothing
+hidden ["files/project"]
+ok []
+put ["files/project/CLAUDE.md","```\n@AGENTS.md\n```\n"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@AGENTS.md"]
+ok nothing
+put ["files/project/docs/agents.md","@../CLAUDE.local.md\n"]
+ok nothing
+put ["files/CLAUDE.md","@project/CLAUDE.md @project/docs/agents.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"]]
+put ["files/project/AGENTS.md","# Here\n"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@AGENTS.md"]
+ok nothing
+put ["files/project/.claude/AGENTS.md","@../AGENTS.md"]
+ok nothing
+put ["files/project/CLAUDE.md","@a1.md"]
+ok nothing
+put ["files/project/a1.md","@a2.md"]
+ok nothing
+put ["files/project/a2.md","@a3.md"]
+ok nothing
+put ["files/project/a3.md","@AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"]]
+put ["files/project/a3.md","@a4.md"]
+ok nothing
+put ["files/project/a4.md","@AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"]]
+put ["files/project/a4.md","@a5.md"]
+ok nothing
+put ["files/project/a5.md","@AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"]]
+put ["files/outside.md","@project/AGENTS.md"]
+ok nothing
+put ["files/project/CLAUDE.md","@../outside.md"]
+ok nothing
+put ["files/CLAUDE.md","@outside.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"]]
+remove ["files/project/CLAUDE.md"]
+ok nothing
+link ["files/project/CLAUDE.md","AGENTS.md"]
+ok nothing
+remove ["files/project/.claude/CLAUDE.md"]
+ok nothing
+link ["files/project/.claude/CLAUDE.md","../../outside.md"]
+ok nothing
+remove ["files/project/CLAUDE.local.md"]
+ok nothing
+link ["files/project/CLAUDE.local.md","gone.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"]]
+remove ["files/project/CLAUDE.md"]
+ok nothing
+makeDirectory ["files/project/CLAUDE.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"]]
+remove ["files/project/CLAUDE.md"]
+ok nothing
+fill ["files/project/CLAUDE.md","@AGENTS.md",4194304]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"]]
+fill ["files/project/CLAUDE.md","@AGENTS.md",4194305]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"]]
+remove ["files/project/CLAUDE.md"]
+ok nothing
+remove ["files/CLAUDE.md"]
+ok nothing
+put ["files/home/.claude/CLAUDE.md","# My preferences\n"]
+ok nothing
+put ["files/home/CLAUDE.md","# Mine\n"]
+ok nothing
+makeDirectory ["files/home/work/repo"]
+ok nothing
+hidden ["files/home/work/repo"]
+ok [[{"file":"<dir>/files/home/CLAUDE.md","line":"@work/repo/AGENTS.md"},"<dir>/files/home/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @work/repo/AGENTS.md to <dir>/files/home/CLAUDE.md"]]
+put ["files/claude/CLAUDE.md","# Mine\n"]
+ok nothing
+hidden ["files/claude/repo"]
+ok [[{"file":"<dir>/files/claude/CLAUDE.md","line":"@repo/AGENTS.md"},"<dir>/files/claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @repo/AGENTS.md to <dir>/files/claude/CLAUDE.md"]]
+with ["CLAUDE_CONFIG_DIR","<root>/files/claude","hidden","files/claude/repo"]
+ok []
+with ["CLAUDE_CONFIG_DIR","","hidden","files/claude/repo"]
+ok [[{"file":"<dir>/files/claude/CLAUDE.md","line":"@repo/AGENTS.md"},"<dir>/files/claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @repo/AGENTS.md to <dir>/files/claude/CLAUDE.md"]]
+remove ["files/project/.claude"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","# Team notes\n"]
+ok nothing
+with ["CLAUDE_CONFIG_DIR","<root>/files/project/.claude","hidden","files/project"]
+ok []
+put ["files/o d​d  　/𝅳é/CLAUDE.md","x"]
+ok nothing
+makeDirectory ["files/o d​d  　/𝅳é/repo"]
+ok nothing
+hidden ["files/o d​d  　/𝅳é/repo"]
+ok [[{"file":"<dir>/files/o\\u00a0d\\u200bd \\u2028\\u3000/\\ue000\\u{1d173}\\u007fé/CLAUDE.md","line":"@repo/AGENTS.md"},"<dir>/files/o\\u00a0d\\u200bd \\u2028\\u3000/\\ue000\\u{1d173}\\u007fé/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @repo/AGENTS.md to <dir>/files/o\\u00a0d\\u200bd \\u2028\\u3000/\\ue000\\u{1d173}\\u007fé/CLAUDE.md"]]
+files/claude open directory
+files/claude/CLAUDE.md open "# Mine\n"
+files/home open directory
+files/home/.claude open directory
+files/home/.claude/CLAUDE.md open "# My preferences\n"
+files/home/CLAUDE.md open "# Mine\n"
+files/home/work open directory
+files/home/work/repo open directory
+files/outside.md open "@project/AGENTS.md"
+files/o d​d  　 open directory
+files/o d​d  　/𝅳é open directory
+files/o d​d  　/𝅳é/CLAUDE.md open "x"
+files/o d​d  　/𝅳é/repo open directory
+files/project open directory
+files/project/.claude open directory
+files/project/.claude/CLAUDE.md open "# Team notes\n"
+files/project/AGENTS.md open "# Here\n"
+files/project/CLAUDE.local.md link gone.md
+files/project/a1.md open "@a2.md"
+files/project/a2.md open "@a3.md"
+files/project/a3.md open "@a4.md"
+files/project/a4.md open "@a5.md"
+files/project/a5.md open "@AGENTS.md"
+files/project/docs open directory
+files/project/docs/agents.md open "@../CLAUDE.local.md\n"
+files/state open directory
+=== thrown
+put ["files/project/.claude/CLAUDE.md","@c.md @AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.local.md","x@AGENTS.md"]
+ok nothing
+put ["files/out.md","`@AGENTS.md`"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"]]
+put ["files/project/.claude/CLAUDE.md","`@AGENTS.md` @b.md @./AGENTS.md#part"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"]]
+put ["files/project/AGENTS.md","@AGENTS.md"]
+ok nothing
+put ["files/project/docs/b.md","@AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"]]
+put ["files/project/CLAUDE.local.md",""]
+ok nothing
+remove ["files/out.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"]]
+put ["files/project/docs/b.md",""]
+ok nothing
+put ["files/project/CLAUDE.local.md",""]
+ok nothing
+put ["files/project/.claude/CLAUDE.md",""]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"]]
+put ["files/CLAUDE.md","@c.md\n@../out.md\n`@AGENTS.md`"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@docs/a.md\n@docs/a.md"]
+ok nothing
+put ["files/project/AGENTS.md","x@AGENTS.md\n@docs/a.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"]]
+put ["files/.claude/CLAUDE.md","@gone.md\n@AGENTS.md"]
+ok nothing
+remove ["files/out.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/.claude/CLAUDE.md",""]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/docs/a.md","x@AGENTS.md"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@project/AGENTS.md x@AGENTS.md"]
+ok nothing
+put ["files/project/CLAUDE.md",""]
+ok nothing
+put ["files/project/docs/a.md","@AGENTS.md"]
+ok nothing
+remove ["files/CLAUDE.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/.claude/CLAUDE.md","@docs/b.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/docs/b.md",""]
+ok nothing
+put ["files/project/CLAUDE.local.md","@../AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/CLAUDE.md",""]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/AGENTS.md","@c.md\n@b.md"]
+ok nothing
+put ["files/.claude/CLAUDE.md","@project/AGENTS.md"]
+ok nothing
+remove ["files/project/.claude/CLAUDE.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/AGENTS.md","@docs/b.md"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@../out.md"]
+ok nothing
+put ["files/project/AGENTS.md","@project/AGENTS.md x@AGENTS.md @gone.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.md","@project/AGENTS.md\n@docs/a.md"]
+ok nothing
+put ["files/project/docs/a.md","x@AGENTS.md\n@a.md\n@AGENTS.md"]
+ok nothing
+put ["files/out.md","@./AGENTS.md#part `@AGENTS.md`"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.local.md","@./AGENTS.md#part"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md",""]
+ok nothing
+put ["files/project/docs/b.md","@a.md @project/AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/out.md","`@AGENTS.md` x@AGENTS.md"]
+ok nothing
+put ["files/project/c.md","@../out.md @./AGENTS.md#part @b.md"]
+ok nothing
+put ["files/.claude/CLAUDE.md",""]
+ok nothing
+put ["files/CLAUDE.md","@AGENTS.md @c.md"]
+ok nothing
+remove ["files/out.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.md",""]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@../out.md @../c.md"]
+ok nothing
+remove ["files/project/.claude/CLAUDE.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.local.md","@docs/b.md"]
+ok nothing
+put ["files/CLAUDE.md","@c.md\n@a.md\n`@AGENTS.md`"]
+ok nothing
+put ["files/project/c.md","@docs/a.md\n@docs/b.md"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","`@AGENTS.md`\n@../AGENTS.md\n@../c.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/AGENTS.md","@docs/a.md"]
+ok nothing
+put ["files/out.md",""]
+ok nothing
+put ["files/CLAUDE.md","x@AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.local.md","@./AGENTS.md#part\n@./AGENTS.md#part"]
+ok nothing
+put ["files/project/c.md","@../c.md @./AGENTS.md#part x@AGENTS.md"]
+ok nothing
+put ["files/project/docs/a.md","@../c.md\n@../c.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/.claude/CLAUDE.md","@docs/b.md"]
+ok nothing
+put ["files/project/AGENTS.md","@./AGENTS.md#part\n@../AGENTS.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/c.md","@b.md x@AGENTS.md @b.md"]
+ok nothing
+put ["files/out.md","@docs/b.md @project/AGENTS.md"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@docs/a.md"]
+ok nothing
+put ["files/project/CLAUDE.md","`@AGENTS.md`"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/AGENTS.md","@../c.md @../AGENTS.md"]
+ok nothing
+put ["files/project/c.md","@b.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.md","@../out.md `@AGENTS.md` @project/AGENTS.md"]
+ok nothing
+put ["files/project/docs/a.md","@a.md\nx@AGENTS.md"]
+ok nothing
+remove ["files/project/c.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.local.md","@b.md"]
+ok nothing
+put ["files/.claude/CLAUDE.md",""]
+ok nothing
+put ["files/project/.claude/CLAUDE.md",""]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/.claude/CLAUDE.md",""]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/CLAUDE.md",""]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","@b.md\n@docs/a.md"]
+ok nothing
+put ["files/project/c.md",""]
+ok nothing
+remove ["files/project/docs/a.md"]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+put ["files/project/AGENTS.md","@b.md"]
+ok nothing
+put ["files/project/CLAUDE.md",""]
+ok nothing
+put ["files/project/docs/b.md",""]
+ok nothing
+put ["files/.claude/CLAUDE.md",""]
+ok nothing
+hidden ["files/project"]
+ok [[{"file":"CLAUDE.md","line":"@AGENTS.md"},"CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.md"],[{"file":".claude/CLAUDE.md","line":"@../AGENTS.md"},".claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../AGENTS.md to .claude/CLAUDE.md"],[{"file":"CLAUDE.local.md","line":"@AGENTS.md"},"CLAUDE.local.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @AGENTS.md to CLAUDE.local.md"],[{"file":"<dir>/files/CLAUDE.md","line":"@project/AGENTS.md"},"<dir>/files/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @project/AGENTS.md to <dir>/files/CLAUDE.md"],[{"file":"<dir>/files/.claude/CLAUDE.md","line":"@../project/AGENTS.md"},"<dir>/files/.claude/CLAUDE.md does not import AGENTS.md, so Claude Code skips AGENTS.md and the AGENTS.md block in it","Add the line @../project/AGENTS.md to <dir>/files/.claude/CLAUDE.md"]]
+files/.claude open directory
+files/.claude/CLAUDE.md open ""
+files/CLAUDE.md open "x@AGENTS.md"
+files/home open directory
+files/out.md open "@docs/b.md @project/AGENTS.md"
+files/project open directory
+files/project/.claude open directory
+files/project/.claude/CLAUDE.md open "@b.md\n@docs/a.md"
+files/project/AGENTS.md open "@b.md"
+files/project/CLAUDE.local.md open "@b.md"
+files/project/CLAUDE.md open ""
+files/project/c.md open ""
+files/project/docs open directory
+files/project/docs/b.md open ""
+files/state open directory

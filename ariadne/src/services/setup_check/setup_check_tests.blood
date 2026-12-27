@@ -1,0 +1,259 @@
+namespace ariadne
+
+/// The part of a user: what the manifest tells of, whole, missing, old, foreign and unreadable.
+priv const USER_SETUP_STORY: str = r##"
+["probes",["user"],{"agent":null,"workspace":false}]
+["writeManifest",["claude","codex","gemini","cursor","copilot"],["claude","agents"],"0.17.1",1767607200000]
+["probes",["user"],{"agent":null,"workspace":false}]
+["installUser","claude"]
+["installUser","codex"]
+["installUser","gemini"]
+["installUser","cursor"]
+["installUser","copilot"]
+["installSkill","claude"]
+["installSkill","agents"]
+["probes",["user","project","update"],{"agent":null,"workspace":false}]
+["edit","files/home/.claude/settings.json","\"timeout\"","\"timeOut\""]
+["probes",["user"],{"agent":null,"workspace":false}]
+["probes",["user"],{"agent":"claude","workspace":false}]
+["probes",["user"],{"agent":"codex","workspace":false}]
+["put","files/home/.codex/hooks.json","{}"]
+["probes",["user"],{"agent":"codex","workspace":false}]
+["put","files/home/.gemini/settings.json","{"]
+["put","files/home/.cursor/hooks.json","[]"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["remove","files/home/.agents"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["probes",["user"],{"agent":"copilot","workspace":false}]
+["probes",["user"],{"agent":"cursor","workspace":false}]
+["put","files/home/.agents/skills/ari/SKILL.md","# mine"]
+["probes",["user"],{"agent":"gemini","workspace":false}]
+["remove","files/home/.agents/skills/ari/SKILL.md"]
+["makeDirectory","files/home/.agents/skills/ari/SKILL.md"]
+["probes",["user"],{"agent":"gemini","workspace":false}]
+["writeManifest",["claude"],["claude","agents"],"0.17.1",1767607200000]
+["remove","files/home/.agents"]
+["remove","files/home/.claude"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["probes",["user"],{"agent":"claude","workspace":false}]
+["probes",["user"],{"agent":"gemini","workspace":false}]
+["probes",["user"],{"agent":"cursor","workspace":false}]
+["writeManifest",["cursor"],["claude","agents"],"0.17.1",1767607200000]
+["probes",["user"],{"agent":null,"workspace":false}]
+["probes",["user"],{"agent":"copilot","workspace":false}]
+["writeManifest",["gemini","claude"],[],"0.17.1",1767607200000]
+["probes",["user"],{"agent":null,"workspace":false}]
+["writeManifest",["claude","claude"],["claude","claude"],"0.17.1",1767607200000]
+["probes",["user"],{"agent":null,"workspace":false}]
+["fill","files/home/.ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}",262144]
+["probes",["user"],{"agent":null,"workspace":false}]
+["fill","files/home/.ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}",262145]
+["probes",["user"],{"agent":null,"workspace":false}]
+["remove","files/home/.ari/user-install.json"]
+["link","files/home/.ari/user-install.json","../gone.json"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["put","files/home/gone.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["remove","files/home/.ari/user-install.json"]
+["makeDirectory","files/home/.ari/user-install.json"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["remove","files/home/.ari/user-install.json"]
+["put","files/home/.ari/user-install.json","{"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["put","files/home/.ari/user-install.json","{\"agents\":[\"amp\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["put","files/home/.ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[\"claude\"],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"]
+["installUser","claude"]
+["chmod","files/home/.claude/settings.json","0"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["remove","files/home/.claude/settings.json"]
+["readSetup",2,["files/home/gone.json","files/home/none","files/home/gone.json","files/home/.ari","files/home/.claude","files/home/a","files/home/.gemini/settings.json","files/home/.cursor/hooks.json","files/home/.cursor/hooks.json","files/home/gone.json"]]
+["readSetup",0,["files/home/gone.json","files/home/none"]]
+"##
+
+/// The part of a project: its trust, its hooks, its block and the hooks of git.
+priv const PROJECT_SETUP_STORY: str = r##"
+["put","files/project/.git/HEAD","ref: refs/heads/main\n"]
+["put","files/project/.git/config","[core]\n\tbare = false\n"]
+["makeDirectory","files/project/.git/objects"]
+["makeDirectory","files/project/.git/refs"]
+["put","files/project/.ari/config.json","{}"]
+["probes",["user","project","update"],{"agent":null,"workspace":true}]
+["put","files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["probes",["user","update"],{"agent":null,"workspace":true}]
+["probes",["project"],{"agent":null,"workspace":false}]
+["with","ARI_TRUST_CONFIG","1","probes",["project"],{"agent":null,"workspace":true}]
+["with","ARI_TRUST_CONFIG","yes","probes",["project"],{"agent":null,"workspace":true}]
+["trust"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/.ari/packs/broken.yaml","{"]
+["put","files/project/.ari/config.json","{\"pack\":\"broken\"}"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/.ari/packs"]
+["put","files/project/.ari/config.json","{}"]
+["probes",["project"],{"agent":"claude","workspace":true}]
+["probes",["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+["install","claude"]
+["probes",["project"],{"agent":"claude","workspace":true}]
+["probes",["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"copilot","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"codex","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"gemini","userCopy":true,"workspace":true}]
+["edit","files/project/.claude/settings.json","\"timeout\"","\"timeOut\""]
+["probes",["project"],{"agent":"claude","workspace":true}]
+["probes",["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"codex","workspace":true}]
+["put","files/project/.claude/settings.json","{"]
+["probes",["project"],{"agent":"claude","workspace":true}]
+["probes",["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+["install","cursor"]
+["probes",["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+["probes",["project"],{"agent":"cursor","workspace":true}]
+["put","files/project/AGENTS.md","# Mine\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/AGENTS.md","# Notes\n\n```\n<!-- ari:begin -->\n<!-- ari:end -->\n```\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/AGENTS.md"]
+["agentsBlock"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["edit","files/project/AGENTS.md","ari next","ari then"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["agentsBlock"]
+["edit","files/project/AGENTS.md","<!-- ari:end -->",""]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/AGENTS.md"]
+["put","files/project/.git/hooks/pre-commit","#!/bin/sh\n# ari:managed\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\nmine\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/.git/hooks/pre-commit"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["gitHook","pre-commit","755"]
+["gitHook","pre-push","755"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["gitHook","pre-push","700"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["gitHook","pre-push","655"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["gitHook","pre-commit","600"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/.git/hooks/pre-push"]
+["put","files/project/lefthook.yml","a: 1\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/lefthook.yml"]
+["makeDirectory","files/project/.husky"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/.husky"]
+["put","files/project/.git/config","[core]\n\thooksPath = x\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["put","files/project/.git/config","[core]\n"]
+["put","files/project/.git/config.worktree","[Core]\nHOOKSPATH=x\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["probes",["project"],{"agent":null,"workspace":true,"worktree":true}]
+["put","files/project/.git/worktrees/tree/config.worktree","[include]\npath = x\n"]
+["probes",["project"],{"agent":null,"workspace":true,"worktree":true}]
+["remove","files/project/.git/config.worktree"]
+["remove","files/project/.git/config"]
+["makeDirectory","files/project/.git/config"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/project/.git/config"]
+["remove","files/project/.git/hooks/pre-push"]
+["makeDirectory","files/project/.git/hooks/pre-push"]
+["put","files/project/.git/hooks/pre-commit","#!/bin/sh\n# ari:managed\n"]
+["probes",["project"],{"agent":null,"workspace":true}]
+["remove","files/home/.ari"]
+"##
+
+/// Every problem at once, and then one less at each step, for an agent whose hook runs. No program is on the
+/// path: the check starts none.
+priv const ORDERED_SETUP_STORY: str = r##"
+["put","files/home/.ari/update.json","<cache>"]
+["writeManifest",["claude"],["claude"],"0.17.1",1767607200000]
+["put","files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+["install","claude"]
+["edit","files/project/.claude/settings.json","\"timeout\"","\"timeOut\""]
+["put","files/project/AGENTS.md","<!-- ari:begin -->\nold text\n<!-- ari:end -->\n"]
+["gitHook","pre-commit","755"]
+["with","PATH","<root>/files/none","probes",["user","project","update"],{"agent":"claude","workspace":true}]
+["installUser","claude"]
+["with","PATH","<root>/files/none","probes",["user","project","update"],{"agent":"claude","workspace":true}]
+["installSkill","claude"]
+["with","PATH","<root>/files/none","probes",["update","project","user"],{"agent":"claude","workspace":true}]
+["put","files/project/.ari/config.json","{}"]
+["probes",["user","project","update"],{"agent":"claude","workspace":true}]
+["put","files/project/.claude/settings.json","{}"]
+["probes",["user","project","update"],{"agent":"claude","workspace":true}]
+["remove","files/project/AGENTS.md"]
+["probes",["user","project","update"],{"agent":"claude","workspace":true}]
+["gitHook","pre-push","755"]
+["probes",["user","project","update"],{"agent":"claude","workspace":true}]
+"##
+
+/// A newer release, alone and beside another problem.
+priv const UPDATE_SETUP_STORY: str = r##"
+["put","files/home/.ari/update.json","<cache>"]
+["probes",["update"],{"agent":null,"workspace":false}]
+["probes",["user"],{"agent":null,"workspace":false}]
+["with","ARI_UPDATE_CHECK","0","probes",["update"],{"agent":null,"workspace":false}]
+["writeManifest",["claude"],["claude"],"0.17.1",1767607200000]
+["probes",["user","update"],{"agent":null,"workspace":false}]
+["put","files/home/.ari/cli-state.json","{\"updates\":\"off\"}"]
+["probes",["user","update"],{"agent":null,"workspace":false}]
+["remove","files/home/.ari/cli-state.json"]
+["link","files/home/.ari/cli-state.json","../state.json"]
+["fill","files/home/state.json","{\"updates\":\"off\"}",65536]
+["probes",["update"],{"agent":null,"workspace":false}]
+["fill","files/home/state.json","{\"updates\":\"off\"}",65537]
+["probes",["update"],{"agent":null,"workspace":false}]
+["remove","files/home/state.json"]
+"##
+
+/// Settings of git that put the hooks elsewhere, may do so, or only look like it.
+priv const GIT_SETTINGS: [str; 24] = [
+    "[core]\n\thooksPath = x\n", "[CORE]\nHooksPath=x", "# hookspath", "[include]", "  [ include ]", "\n\n\t[\n include", "[includeIf \"x\"]", "[INCLUDE]", "x [include]", "[core] [include]", "[core]\n\n[include]", "[core]\r[include]",
+    "[core]\u{2028}[include]", "[core]\u{2029} [include]", "[core]\u{b}[include]", "[[include]", "\n[\n[include]", "[ inclu", "include", "\u{a0}[include]", "a\n\u{3000}[\u{feff}include", "[\u{131}nclude]", "hook\u{17f}path", "",
+]
+
+test "setup: every problem of a user and of a project is told as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("setup-check")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-setup-check")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_managed(mut r, "user", dir, steps_in(USER_SETUP_STORY)?)?
+        assert_same_managed(mut r, "project", dir, steps_in(PROJECT_SETUP_STORY)?)?
+        let cache = js_string(cache_text("2026-01-05T10:00:00.000Z", .Some("2026-01-05T10:00:00.000Z"), "https://registry.npmjs.org/", .Some("99.0.0"), .None, .None, 0))
+        assert_same_managed(mut r, "update", dir, steps_in(UPDATE_SETUP_STORY.replace("\"<cache>\"", cache))?)?
+        assert_same_managed(mut r, "order", dir, steps_in(ORDERED_SETUP_STORY.replace("\"<cache>\"", cache))?)?
+        let settings: Vec<std.json.Value> = steps_in("[\"put\",\"files/project/.git/hooks/pre-commit\",\"# ari:managed\"]\n[\"makeDirectory\",\"files/project/.ari\"]")?
+        for text in GIT_SETTINGS {
+            settings.push(text_step("put", "files/project/.git/config", text))
+            settings.push(js_list([clikit.str_json("probes"), texts_json(["project"]), js_object([("agent", .Null), ("workspace", .Bool(true))])]))
+        }
+        assert_same_managed(mut r, "settings of git", dir, settings)?
+        close_recording(r)?
+    }
+}
+
+test "setup: the end of an interrupted wait is no file that cannot be read" {
+    let reader = SetupReader {}
+    for why in [Interruption.Signal { number: 15 }, .Late] {
+        let told: Result<(), clikit.Fault> = try note_unreadable(mut reader, "a", interruption_fault(why))
+        assert refused(told).tag != "OK" && reader.unreadable.is_empty()
+    }
+    note_unreadable(mut reader, "a", plain_fault("first")) ?? ()
+    note_unreadable(mut reader, "a", plain_fault("second")) ?? ()
+    assert reader.unreadable.len() == 1 && reader.unreadable[0].reason == "cannot be read: first"
+}

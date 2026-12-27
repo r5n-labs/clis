@@ -1,0 +1,102 @@
+namespace ariadne
+
+/// Texts for the columns: short and long ones, wide ones, and ones with what nobody sees.
+priv const SHOWN_TEXTS: [str; 14] = [
+    "", "git", "agent binaries", "a name of twenty-five cells", "a name of twenty-six cells.", "a name that is longer than its column", "\u{65e5}\u{672c}\u{8a9e}", "e\u{301}clair", "\u{1f468}\u{200d}\u{1f4bb} work", "tab\there", "two\nlines", "\u{1b}[31mred",
+    "\u{202e}hidden", "Run 'ari install'",
+]
+/// What a terminal shows in no cell, in one or in two.
+priv const WIDTH_PIECES: [str; 34] = [
+    "a", "Z", " ", "~", "\u{e9}", "e\u{301}", "\u{301}", "\u{200b}", "\u{a0}", "\u{b7}", "\u{2026}", "\u{2013}", "\u{2713}", "\u{2705}", "\u{26a0}", "\u{26a0}\u{fe0f}", "\u{2764}\u{fe0f}",
+    "\u{65e5}", "\u{ac00}", "\u{ff21}", "\u{ff71}", "\u{3000}", "\u{1f600}", "\u{1f468}\u{200d}\u{1f4bb}", "\u{1f1f5}\u{1f1f1}", "\u{1f44d}\u{1f3fd}", "1\u{fe0f}\u{20e3}", "\u{1d11e}", "\u{e000}", "\t", "\n",
+    "\u{1b}[31m", "\u{1b}[0m", "\u{7f}",
+]
+priv const RENDERED_REPORTS: u64 = 60
+
+/// Whether standard output is a terminal, for `colour_supported`.
+priv layer OutputAt(terminal: bool): std.sys.Stdio needs { std.sys.Stdio } {
+    fn read_in(mut into: std.bytes.Bytes) -> u64 fails { std.sys.IoError } { std.sys.Stdio.read_in(mut into)? }
+    fn write_out(bytes: [u8]) fails { std.sys.IoError } { std.sys.Stdio.write_out(bytes)? }
+    fn write_err_bytes(bytes: [u8]) fails { std.sys.IoError } { std.sys.Stdio.write_err_bytes(bytes)? }
+    fn eprintln(s: str) { std.sys.Stdio.eprintln(s) }
+    fn is_tty(fd: i32) -> bool { terminal && fd == 1 }
+}
+
+test "doctor: the checks are shown in the columns of TypeScript, with its colours in the same places" {
+    provide { std.sys.Host } {
+        let r = recording("doctor-renders")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-renders")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let g = std.rand.seeded(3)
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for i in 0..RENDERED_REPORTS {
+            let checks: Vec<DoctorCheck> = []
+            let given: Vec<std.json.Value> = []
+            for _ in 0..(if i < 2 { 0 } else { g.below(6) }) {
+                let (_, status) = DOCTOR_STATUSES[g.below(DOCTOR_STATUSES.len)].clone()
+                let check = DoctorCheck { name: thrown_shown_text(mut g), status, detail: thrown_shown_text(mut g), hint: if g.below(3) == 0 { .None } else { .Some(thrown_shown_text(mut g)) } }
+                given.push(doctor_check_json(check))
+                checks.push(check)
+            }
+            let skipped: Vec<DoctorSkip> = []
+            let left: Vec<std.json.Value> = []
+            for _ in 0..(if i == 0 { 0 } else { g.below(3) }) {
+                let skip = DoctorSkip { name: thrown_shown_text(mut g), reason: thrown_shown_text(mut g) }
+                left.push(js_object([("name", clikit.str_json(skip.name)), ("reason", clikit.str_json(skip.reason))]))
+                skipped.push(skip)
+            }
+            asked.push(js_list([js_list(given), js_list(left)]))
+            own.push(marked_colours(js_list([texts_json(render_checks(checks, true)), clikit.str_json(render_doctor(checks, skipped, true))])))
+            assert !render_doctor(checks, skipped, false).contains("\u{1b}[0m")
+        }
+        compare_lines(mut r, t.path(), "reports", "doctor-renders", asked, own)?
+        let (more, widths): (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for _ in 0..live_rounds(4_000) {
+            let name = ""
+            for _ in 0..g.below(6) { name.push(WIDTH_PIECES[g.below(WIDTH_PIECES.len)]) }
+            let check = DoctorCheck { name, status: .Ok, detail: "|" }
+            more.push(js_list([js_list([doctor_check_json(check)]), js_list([])]))
+            widths.push(marked_colours(js_list([texts_json(render_checks([check.clone()], true)), clikit.str_json(render_doctor([check], [], true))])))
+        }
+        compare_lines(mut r, t.path(), LIVE_TITLE, "doctor-renders", more, widths)?
+        close_recording(r)?
+    }
+}
+
+test "doctor: a terminal gets colours unless a variable says otherwise, as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("colour-switches")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-colours")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        let refusals: Vec<Option<str>> = [.None, .Some(""), .Some("1"), .Some("0")]
+        let forces: Vec<Option<str>> = [.None, .Some(""), .Some("1"), .Some("0"), .Some("false"), .Some("False")]
+        for refused in refusals {
+            for forced in forces {
+                for terminal in [true, false] {
+                    let vars: Vec<(str, str)> = []
+                    if refused is .Some(value) { vars.push(("NO_COLOR", value.clone())) }
+                    if forced is .Some(value) { vars.push(("FORCE_COLOR", value.clone())) }
+                    asked.push(js_list([clikit.opt_json(refused), clikit.opt_json(forced), .Bool(terminal)]))
+                    provide { std.sys.Env.Fixed(std.sys.EnvMap.from(vars)?), OutputAt(terminal) } { own.push("${colour_supported()}") }
+                }
+            }
+        }
+        compare_lines(mut r, t.path(), "switches", "colour-switches", asked, own)?
+        close_recording(r)?
+        assert coloured(.Green, "a") == "\u{1b}[32ma\u{1b}[0m" && coloured(.Yellow, "a") == "\u{1b}[33ma\u{1b}[0m" && coloured(.Red, "") == "\u{1b}[31m\u{1b}[0m"
+    }
+}
+
+priv fn thrown_shown_text(mut g: std.rand.Rng) -> str {
+    SHOWN_TEXTS[g.below(SHOWN_TEXTS.len)].clone()
+}
+
+/// `v` as one line, with a mark in the place of each code that starts a colour.
+priv fn marked_colours(v: std.json.Value) -> str {
+    let line = compact_json(v)
+    for code in [31u64, 32, 33] { line = line.replace("\\u001b[${code}m", "<colour>") }
+    line
+}
