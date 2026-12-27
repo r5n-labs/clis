@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { setupChecks } from "./reference-doctor";
+import { installationGuard } from "./reference-installation";
 import { inputLines, loadSource, outcome, type Query } from "./reference-kit";
 
 type Act = (...args: never[]) => unknown;
@@ -63,10 +64,10 @@ export async function setupActs(places: Places, viewOf: (name: string) => View):
   const { version } = await loadSource("../package.json");
   variable("HOME", home);
   let env: Record<string, string> = { HOME: home };
+  const guard = await installationGuard();
   const requireUserFiles = (): void => {
     requireOwnHome(root);
-    for (const name of skill.USER_SKILLS) requireInside(root, skill.userSkillPath(name, env));
-    requireInside(root, manifest.userManifestPath(env));
+    guard(root, { TMPDIR: root, ...env });
   };
   requireUserFiles();
   const scopeOf = (scope: Scope) =>

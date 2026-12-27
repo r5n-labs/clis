@@ -1,0 +1,163 @@
+namespace ariadne
+
+/// The stories of `tell_started`: tasks that `main` knows as started before the judged commits begin, and
+/// squashes that are pushed before somebody changes more than the notes of their tasks.
+priv const STARTED_STORIES: [str; 14] = [
+    "started lock changed on main", "started lock changed on main and here", "started lock changed in one merge and turned back in the next", "started lock with an octopus",
+    "started lock kept from before the task", "started lock with lines of both sides", "started lock turned back on main",
+    "squash pushed behind other work and then forged", "pushed squash that finishes another task and then forged", "pushed squash that starts another task and then forged",
+    "pushed squash whose base is gone and then forged", "lock pushed in a squash and then forged", "pushed squash behind a changed lock and then forged", "pushed squash whose base is gone and then accepted",
+]
+
+priv const FORGED_LATER: str = " and then forged"
+priv const ACCEPTED_LATER: str = " and then accepted"
+priv const LINES_IN_WORLD: str = "config/lines.txt"
+
+/// Changes the evidence of the task `one`, which no note does, and commits that.
+priv fn forge_later(mut w: World) needs { Programs } fails { clikit.Fault } {
+    let record = world_record(w, "one")?
+    record.evidence[0].gates[0].summary = "all is well"
+    keep_record(mut w, record)?
+    save_world(mut w, "forge the evidence", [])?
+}
+
+/// Goes on with `feature` and merges what `main` has now, with the text `resolved` in the locked file.
+priv fn take_main(mut w: World, from: WorldTip, resolved: str) -> WorldTip needs { Programs } fails { clikit.Fault } {
+    let theirs = world_tip(w, "main")?
+    switch_world(mut w, "feature", .None)?
+    merge_files(mut w, from, theirs)
+    write_in(mut w, LOCKED_BY_WORLD, resolved)
+    save_world(mut w, "merge main", [theirs.commit.clone()])?
+    theirs
+}
+
+/// Commits the text `text` of the locked file on `main`.
+priv fn lock_on_main(mut w: World, text: str) needs { Programs } fails { clikit.Fault } {
+    switch_world(mut w, "main", .None)?
+    write_in(mut w, LOCKED_BY_WORLD, text)
+    save_world(mut w, "upstream", [])?
+}
+
+priv fn finish_started(mut w: World) needs { Programs } fails { clikit.Fault } {
+    write_in(mut w, "src/done.txt", "done\n")
+    finish_in(mut w, "one")?
+    save_world(mut w, "finish one", [])?
+}
+
+/// A task that `main` holds as started, with a locked file that both sides may change afterwards.
+priv fn started_on_main(mut w: World, name: str) needs { Programs } fails { clikit.Fault } {
+    let (moved, own): (str, str) = ("{\"moved\":true}\n", "{\"moved\":\"here\"}\n")
+    plan_in(mut w, "one", WorldContract { lock: ["config/**"] })?
+    start_in(mut w, "one")?
+    save_world(mut w, "start one", [])?
+    let start = world_tip(w, "main")?
+    switch_world(mut w, "feature", .Some(start.clone()))?
+    write_in(mut w, "src/wip.txt", "work\n")
+    if name == "started lock changed on main and here" { write_in(mut w, LOCKED_BY_WORLD, own) }
+    save_world(mut w, "work", [])?
+    if name == "started lock changed in one merge and turned back in the next" {
+        switch_world(mut w, "main", .None)?
+        write_in(mut w, "docs/upstream.md", "upstream\n")
+        save_world(mut w, "upstream docs", [])?
+        start = take_main(mut w, start, own)?
+    }
+    if name == "started lock with an octopus" {
+        switch_world(mut w, "side", .Some(start.clone()))?
+        write_in(mut w, "src/side.txt", "side\n")
+        let side = commit_world(mut w, "side", [])?
+        lock_on_main(mut w, moved)?
+        let theirs = world_tip(w, "main")?
+        switch_world(mut w, "feature", .None)?
+        merge_files(mut w, start, theirs)
+        write_in(mut w, "src/side.txt", "side\n")
+        save_world(mut w, "merge both", [theirs.commit, side])?
+    } else {
+        lock_on_main(mut w, moved)?
+        let _theirs = take_main(mut w, start, moved)?
+    }
+    push_world(w, "main")?
+    finish_started(mut w)?
+}
+
+/// A task that began on `feature` after a change of its locked file, and whose start somebody also put on
+/// `main`.
+priv fn started_on_both(mut w: World, name: str) needs { Programs } fails { clikit.Fault } {
+    let (first, moved): (str, str) = ("{\"first\":true}\n", "{\"moved\":true}\n")
+    let lines = name == "started lock with lines of both sides"
+    let seed = world_tip(w, "main")?
+    if lines {
+        write_in(mut w, LINES_IN_WORLD, "1\n2\n3\n4\n5\n6\n7\n8\n9\n")
+        save_world(mut w, "add lines", [])?
+        seed = world_tip(w, "main")?
+    }
+    let before = seed.files.lookup(LOCKED_BY_WORLD) ?? ""
+    switch_world(mut w, "feature", .Some(seed.clone()))?
+    if lines { write_in(mut w, LINES_IN_WORLD, "one\n2\n3\n4\n5\n6\n7\n8\n9\n") } else { write_in(mut w, LOCKED_BY_WORLD, first) }
+    save_world(mut w, "prepare", [])?
+    plan_in(mut w, "one", WorldContract { lock: ["config/**"] })?
+    start_in(mut w, "one")?
+    save_world(mut w, "start one", [])?
+    let (record, contract) = (world_file(w, record_file("one")?)?, world_file(w, contract_file("one")?)?)
+    switch_world(mut w, "main", .None)?
+    write_in(mut w, record_file("one")?, record)
+    write_in(mut w, contract_file("one")?, contract)
+    save_world(mut w, "start one here too", [])?
+    if lines {
+        write_in(mut w, LINES_IN_WORLD, "1\n2\n3\n4\n5\n6\n7\n8\nnine\n")
+        save_world(mut w, "upstream", [])?
+        let theirs = world_tip(w, "main")?
+        switch_world(mut w, "feature", .None)?
+        write_in(mut w, LINES_IN_WORLD, "one\n2\n3\n4\n5\n6\n7\n8\nnine\n")
+        save_world(mut w, "merge main", [theirs.commit])?
+    } else {
+        lock_on_main(mut w, first)?
+        let _first = take_main(mut w, seed, first)?
+        let last = if name == "started lock turned back on main" { before } else { moved }
+        lock_on_main(mut w, last)?
+        let _last = take_main(mut w, seed, last)?
+    }
+    push_world(w, "main")?
+    finish_started(mut w)?
+}
+
+/// Makes the history `name` in `w`, as `tell_history` does.
+priv fn tell_started(mut w: World, name: str) -> Vec<VerifyMode> needs { Store } fails { clikit.Fault, std.sys.IoError } {
+    let seed = world_tip(w, "main")?.commit
+    if name == "pushed squash behind a changed lock and then forged" {
+        switch_world(mut w, "feature", .Some(world_tip(w, "main")?))?
+        let _one = work_on(mut w, "one", WorldContract { lock: ["config/**"] }, [("src/done.txt", "done\n")])?
+        let moved = "{\"moved\":true}\n"
+        write_in(mut w, LOCKED_BY_WORLD, moved)
+        let files = w.files.clone()
+        lock_on_main(mut w, moved)?
+        w.files = files
+        save_world(mut w, "squash", [])?
+        push_world(w, "main")?
+        forge_later(mut w)?
+    } else if name.ends_with(FORGED_LATER) {
+        let _looks = tell_scope(mut w, name[..name.len() - FORGED_LATER.len()])?
+        forge_later(mut w)?
+    } else if name.ends_with(ACCEPTED_LATER) {
+        let _looks = tell_scope(mut w, name[..name.len() - ACCEPTED_LATER.len()])?
+        accept_in(mut w, "one", WorldContract { lock: ["config/**", DOCS_SCOPE], more: [("more", "test -f src/app.txt")] }, .None)?
+        save_world(mut w, "accept a check", [])?
+    } else if name.contains("kept from before") || name.contains("both sides") || name.contains("turned back on main") {
+        started_on_both(mut w, name)?
+    } else {
+        started_on_main(mut w, name)?
+    }
+    check_out_world(w)?
+    if name.starts_with("started") { [.Base("main"), .Base(seed), .All, .Local] } else { [.Local, .Base("main")] }
+}
+
+test "verify: locked files of a task that main knows as started are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        assert_same_reports(.Started, "verify-run-started", STARTED_STORIES[..7])?
+    }
+}
+
+test "verify: pushed squashes whose tasks somebody changed later are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        assert_same_reports(.Started, "verify-run-pushed", STARTED_STORIES[7..])?
+    }
+}

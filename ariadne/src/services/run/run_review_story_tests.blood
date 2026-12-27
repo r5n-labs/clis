@@ -53,19 +53,19 @@ priv const AGENT_REVIEW_STORY: str = r#"
 "#
 
 test "run: a reviewer that gives no verdict is asked again, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-reviews", [("unheard", UNHEARD_STORY)])?
     }
 }
 
 test "run: a reviewer that asks a person, and a review that is no gate of a person, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-review-answers", [("escalated", ESCALATED_STORY), ("agent-review", AGENT_REVIEW_STORY)])?
     }
 }
 
 test "run: a reviewer that is cut off with its agent, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-review-cut-off", [("cut-off", CUT_OFF_STORY)])?
     }
 }

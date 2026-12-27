@@ -31,19 +31,6 @@ priv fn agents_commands() -> Vec<clikit.CommandDoc> {
     commands_below(ari_commands(), "agents")
 }
 
-/// The part of a command line behind `agents`.
-priv fn run_agents_words(words: [str]) -> clikit.Outcome needs { TrustStore } fails { clikit.Fault } {
-    let name = "agents ${words[0]}"
-    let docs = agents_commands().filter({ doc => doc.name == name })
-    if docs.len() != 1 { fail plain_fault("No command $name") }
-    let (flags, operands) = command_words(docs[0], words[1..])?
-    match words[0] {
-        "list" => run_agents_list()?,
-        "add" => run_agents_add(operands[0], AddAgentFlags { model: flag_text(flags, "model"), name: flag_text(flags, "name"), role: flag_text(flags, "role") })?,
-        _ => run_agents_remove(operands[0])?,
-    }
-}
-
 priv fn config_step(text: str) -> std.json.Value {
     told(["put", CONFIG_FILE, text.clone()])
 }

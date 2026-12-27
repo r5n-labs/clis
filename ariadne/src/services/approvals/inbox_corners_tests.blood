@@ -70,7 +70,7 @@ priv const LINKED_STORY: str = r#"
 
 @timeout(ms: 1200000)
 test "approvals-inbox: rare states of a task and of a working tree are listed as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-corners")?
         let t = std.r#test.TempDir.with_prefix("ariadne-corners")?
         defer std.r#test.TempDir.close_quiet(move t)

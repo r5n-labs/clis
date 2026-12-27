@@ -20,7 +20,6 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
 /// - `note` writes the note that its standard input gives, or why there is none.
 /// - `note-command [<file>]` runs `ari note --global` with the text of its standard input or of the file.
-/// - `hook <agent> <event>` is `ari hook`. It refuses to start unless the home is in a fixture.
 /// - `browse` runs `ari memory --browse` for the person at its terminal.
 /// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
 /// - `snapshots <root> <task> <design> <rounds>` changes a design of a task and saves it, again and again.
@@ -77,10 +76,6 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
             let file: Option<str> = if args.len > 1 { .Some(args[1].clone()) } else { .None }
             let flags = NoteFlags { global: true, stdin: file.is_none(), file }
             provide { LocalWarnings.Once, Progress.Quiet } { std.sys.Stdio.eprintln(run_note(flags, [])?.text) }
-        },
-        "hook" => {
-            require_own_home(user_home()?)?
-            provide { LocalWarnings.Once, Progress.Quiet } { return clikit.write_stdout(run_hook(args[1], args[2])?.text) }
         },
         "browse" => {
             require_own_home(clikit.Sys.cwd() ?? "")?

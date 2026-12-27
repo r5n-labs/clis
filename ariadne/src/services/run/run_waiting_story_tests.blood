@@ -110,13 +110,13 @@ priv const SPEC_STORY: str = r#"
 "#
 
 test "run: a stage that waits for a person, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-waiting", [("waiting", RUN_WAITING_STORY), ("approved", APPROVED_STORY)])?
     }
 }
 
 test "run: a contract that changed, and the review of a command, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-frozen", [("command-review", COMMAND_REVIEW_STORY), ("frozen", FROZEN_STORY), ("spec", SPEC_STORY)])?
     }
 }

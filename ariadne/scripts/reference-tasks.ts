@@ -239,10 +239,10 @@ export const taskQueries: Record<string, Query> = {
       place = name === null ? root : join(`${root}${OTHER_WORKTREES}`, name);
     };
     const lines: string[] = [];
-    await answersKeepTheirQuestion();
     let before = watched(root);
     const steps = JSON.parse(inputFile(0)) as Step[];
     if (steps.some(([name]) => COMMAND_STEPS.includes(String(name)))) await prepareApprovals();
+    await answersKeepTheirQuestion();
     for (const step of steps) {
       const told: string[] = [];
       await takeStep(step, { ...(await actsIn(place)), in: enter }, told);

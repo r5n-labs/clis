@@ -105,13 +105,13 @@ priv const RUN_WARNINGS_STORY: str = r#"
 "#
 
 test "run: turns of an agent until the task is done, blocked or out of attempts, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-turns", [("turns", RUN_TURNS_STORY), ("budget", RUN_BUDGET_STORY), ("blocks", RUN_BLOCKS_STORY)])?
     }
 }
 
 test "run: what a run refuses to start, and what it warns about, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         compare_runs("run-refusals", [("refused", RUN_REFUSED_STORY), ("pointer", RUN_POINTER_STORY), ("warnings", RUN_WARNINGS_STORY)])?
     }
 }
