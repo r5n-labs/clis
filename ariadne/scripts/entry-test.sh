@@ -41,7 +41,7 @@ my ($none, $blocked) = (POSIX::SigSet->new, POSIX::SigSet->new);
 POSIX::sigprocmask(POSIX::SIG_BLOCK(), $none, $blocked);
 my @ignored = grep { defined $SIG{$_} && $SIG{$_} eq 'IGNORE' } sort keys %SIG;
 my @blocked = grep { $blocked->ismember($_) } 1 .. 31;
-my @open = grep { my $copy = POSIX::dup($_); defined $copy and POSIX::close($copy) } 0 .. 40;
+my @open = grep { my $copy = POSIX::dup($_); defined $copy and POSIX::close($copy) } 0 .. 255;
 print "ignored [@ignored] blocked [@blocked] open [@open]\n";
 PERL
 # One process says that it is ready and waits. A shell that waits for a program takes SIGINT for itself.
@@ -128,6 +128,8 @@ for given in "$@"; do
   said=$(started none - "$bun" "$entry" identity)
   expect_eq "$name: process and parent" "$(printf '%s\n' "$said" | sed -n 1p)" "$(printf '%s\n' "$said" | sed -n 's/^child //p')"
   expect_eq "$name: signals and open files" "$(started none - "$bun" "$entry" signals < /dev/null | sed -n 1p)" "$(started none - "$native" signals < /dev/null | sed -n 1p)"
+  # Bun 1.2.20 leaves descriptors of its own open on Linux. Here the caller does it, for every Bun and system.
+  expect_eq "$name: descriptors that stay open" "$(started none - "$bun" "$entry" signals < /dev/null 3< /dev/null 9< /dev/null | sed -n 1p)" "$(started none - "$native" signals < /dev/null | sed -n 1p)"
 
   for pair in "HUP 1" "INT 2" "TERM 15"; do
     set -- $pair
