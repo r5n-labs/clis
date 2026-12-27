@@ -1,12 +1,12 @@
 namespace ariadne
 
 /// The stories of `tell_coverage`: which task covers what the commits of a range change.
-priv const COVERAGE_STORIES: [str; 32] = [
+priv const COVERAGE_STORIES: [str; 34] = [
     "stray commit", "stray commit under other rules", "names like those of a log", "state and configuration alone", "work under way", "work that the base knows", "work outside the window",
     "squash merged", "squash merged back", "squash merged and pulled", "note on an old task", "rebased onto main", "clean merge", "merge with more", "merge of three", "merge on an old git",
     "stray and pushed", "pushed by others", "rules in the unpushed commits", "contract changed at the head", "contract that nobody can read", "two tasks for one path", "design of the pack", "finished on two sides",
     "finished again", "base that nobody has", "deleted task", "draft that covers nothing", "stray after a finish elsewhere", "record without a contract",
-    "submodule that git ignores", "task erased with a strange name",
+    "submodule that git ignores", "task erased with a strange name", "path that an older task covers too", "ready task that claims a base",
 ]
 
 priv const REQUIRE_TASK: str = "{\"requireTask\":true}\n"
@@ -69,6 +69,25 @@ priv fn tell_coverage(mut w: World, name: str) -> Vec<VerifyMode> needs { Store 
             let tip = world_tip(w, "main")?
             push_world(w, "main")?
             switch_world(mut w, "feature", .Some(tip))?
+            let _stray = stray_commit(mut w, "src/evil.txt")?
+        },
+        "path that an older task covers too" => {
+            switch_world(mut w, "main", .None)?
+            plan_in(mut w, "two", WorldContract { title: "Another", run: "test -d src" })?
+            start_in(mut w, "two")?
+            save_world(mut w, "start two", [])?
+            let tip = world_tip(w, "main")?
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(tip))?
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+        },
+        "ready task that claims a base" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.status = .Ready
+            keep_record(mut w, record)?
+            save_world(mut w, "forge a start", [])?
             let _stray = stray_commit(mut w, "src/evil.txt")?
         },
         "squash merged" | "squash merged back" | "squash merged and pulled" => {
