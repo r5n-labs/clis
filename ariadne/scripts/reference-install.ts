@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { browsed, type Scripted, takeQuestions, takeSpinner } from "./reference-browser";
 import { unframed } from "./reference-cli";
+import { doctorSetupActs } from "./reference-doctor-setup";
 import { checkout, inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { managedActs } from "./reference-managed";
 import { described, told as printed } from "./reference-memory-commands";
@@ -125,6 +126,7 @@ async function installActs(root: string): Promise<Record<string, Act>> {
   const { grantTrust, needsTrust, trustStatus } = await loadSource("services/trust/status.ts");
   return {
     ...(await managedActs(root)),
+    ...(await doctorSetupActs(root)),
     ...(await commandActs(root)),
     commands: () =>
       TARGET_KINDS.flatMap((kind) =>

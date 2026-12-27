@@ -1,0 +1,69 @@
+=== homes
+shell ["git init -q"]
+ok nothing
+doctorSetup ["agents",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["agents",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["agents",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["approvals",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["approvals",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["approvals",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["configuration",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["configuration",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["configuration",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["executable",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["executable",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["executable",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["integrations",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["integrations",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["integrations",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["leftovers",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["leftovers",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["leftovers",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["localKnowledge",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["localKnowledge",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["localKnowledge",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["memoryImport",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["memoryImport",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["memoryImport",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["remember",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["remember",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["remember",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["trust",{"env":{"HOME":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["trust",{"env":{"CLAUDE_CONFIG_DIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+doctorSetup ["trust",{"env":{"TMPDIR":"/no/home/of/a/story"}}]
+refused "The home of this step lies outside the fixture"
+files/bin open directory
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/.git open directory
+files/state open directory
