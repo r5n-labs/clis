@@ -12,9 +12,11 @@ priv const RUN_SUPERVISOR: str = r#"/bin/sh -c 'echo $$ > "$2.new"; /bin/mv "$2.
 echo $? > "$2.new"; /bin/mv "$2.new" "$2.code""#
 
 /// Starts the built `hydra supervise --home <home>` for the site `root` and waits for its pid file.
+/// The log of a supervisor that ran before goes first, so what a test finds in it is of this one.
 priv fn spawn_supervisor(root: str) -> RunningSupervisor needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { clikit.Fault, std.sys.IoError } {
     let log = std.path.join(root, "supervisor.log")
     let pid_path = supervisor_pid_path(std.path.join(root, ".hydra"))
+    std.sys.Fs.remove(log) ?? ()
     std.sys.Fs.remove("$log.pid") ?? ()
     std.sys.Fs.remove("$log.code") ?? ()
     let words: Vec<str> = ["/usr/bin/env", "-i"]
@@ -81,11 +83,11 @@ test "supervise: the service's command starts the runners, ends on SIGTERM and S
             assert started && runner > 1
             assert refused.tag == "SupervisorRunning" && refused.message == "Another supervisor already runs for $root/.hydra (pid ${first.pid})"
             assert ended && text_at("${first.log}.code") == "0\n"
-            assert without_times(first_log) == "supervising $root/.hydra every 15s; runners keep running if this stops\nmain/r-1 was not running; started it (attempt 1)\nstopped\n"
+            assert_logged("the first supervisor", first_log, "supervising $root/.hydra every 15s; runners keep running if this stops\nmain/r-1 was not running; started it (attempt 1)\nstopped\n")
             assert is_iso_time(first_log[..ISO_LENGTH])
             assert first_left == []
             assert kept && quiet && interrupted && same
-            assert without_times(second_log) == "supervising $root/.hydra every 15s; runners keep running if this stops\nstopped\n"
+            assert_logged("the second supervisor", second_log, "supervising $root/.hydra every 15s; runners keep running if this stops\nstopped\n")
         }
     }
 }
@@ -128,9 +130,16 @@ test "supervise: runners outlive a supervisor that is killed, and the next one t
             assert started && killed && kept && left == "${first.pid}"
             assert taken.starts_with("taken true .pid ")
             assert running && changed && ended && same
-            assert !text_at(second.log).contains("r-1")
+            assert_logged("the second supervisor", text_at(second.log), "supervising $root/.hydra every 15s; runners keep running if this stops\nstopped\n")
         }
     }
+}
+
+/// Checks that `log` holds exactly the lines `expected` after their times, and prints it when not.
+priv fn assert_logged(who: str, log: str, expected: str) needs { std.sys.Stdio } {
+    let said = without_times(log)
+    if said != expected { std.sys.Stdio.eprintln("$who wrote:\n$log") }
+    assert said == expected
 }
 
 /// Whether the file at `path` gets another content than `old`.
