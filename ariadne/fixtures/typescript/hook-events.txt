@@ -1,7 +1,7 @@
 === decisions
 ["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
 ok nothing
-["sh","mkdir -p \"$$HOME\""]
+["sh","mkdir -p \"$HOME\""]
 ok nothing
 ["sh","echo a >src/app.ts; echo frozen >src/locked.txt; git add src; git commit -qm files"]
 ok nothing
@@ -119,7 +119,7 @@ ok []
 === payloads
 ["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
 ok nothing
-["sh","mkdir -p \"$$HOME\""]
+["sh","mkdir -p \"$HOME\""]
 ok nothing
 ["sh","echo a >src/app.ts; echo frozen >src/locked.txt; git add src; git commit -qm files"]
 ok nothing

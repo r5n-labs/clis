@@ -1,0 +1,129 @@
+namespace ariadne
+
+/// How much faster than the real one the clock of a test goes.
+priv const CLOCK_HURRY: u64 = 100
+/// A git that never answers and leaves its number in `git-pids` beside its directory.
+priv const STALLED_GIT: str = "#!/bin/sh\necho $$$$ >>\"$$(dirname \"$$0\")/../git-pids\"\nexec sleep 600\n"
+priv const NEEDLESS_LEVELS: u64 = 100_000
+
+/// A clock on which `CLOCK_HURRY` times as much time passes since `began`.
+priv layer HurriedClock(began: u64): std.sys.Clock needs { std.sys.Clock } {
+    fn now() -> u64 { began + (std.sys.Clock.now() - began) * CLOCK_HURRY }
+    ..
+}
+
+/// Hears SIGTERM at once.
+priv layer Interrupts.Terminated: Interrupts {
+    fn wait(_limit_ns: u64) -> Option<Interruption> { .Some(.Signal { number: 15 }) }
+    fn hears_signals() -> bool { true }
+}
+
+/// The project `dir/work` with an active task, and in `dir/bin` a git that never answers.
+priv fn stalled_project(dir: str) -> str needs { UserPlaces, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    require_own_home(dir)?
+    put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+    let work = std.path.join(dir, "work")
+    build_fixture(work, policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))?
+    put_program(std.path.join(dir, "bin/git"), STALLED_GIT)?
+    work
+}
+
+/// Checks that git was started in the stalled project below `dir` and that none of it is left.
+priv fn assert_no_git_left(dir: str) needs { std.sys.Fs, Groups } fails { clikit.Fault } {
+    let numbers = js_trimmed(read_file(std.path.join(dir, "git-pids"))?).split("\n")
+    assert numbers.len() > 0
+    for number in numbers {
+        let pid = std.num.parse_i32(number) ?? 0
+        assert pid > 1 && (try Groups.signal(pid, 0)).is_err()
+    }
+}
+
+/// The question of Claude Code whether it may do what `asked`, the members behind `cwd` in its payload, says.
+priv fn permission_question(event: str, cwd: str, asked: str) -> HookQuestion {
+    HookQuestion { agent: "claude", event: event.clone(), payload: "{\"cwd\":${js_string(cwd)},$asked}", cwd: cwd.clone() }
+}
+
+test "event: a decision that takes too long is a refusal, and no git stays behind" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-late")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let search = "$dir/bin:${std.sys.Env.var("PATH") ?? ""}"
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let work = stalled_project(dir)?
+            provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", search)])?) } {
+                let edit = HookInput { event: .BeforeEdit, cwd: work.clone(), paths: ["src/app.ts"] }
+                let command = HookInput { event: .BeforeShell, cwd: work.clone(), command: .Some("ls src") }
+                for (input, what) in [(edit, "edit"), (command, "command")] {
+                    let late = HookOutcome { decision: .Deny { reason: "ari could not check this in time; retry the $what" }, expired: true, warning: .Some("ari hook ran out of time") }
+                    assert decide_in_time(input, 300 * NS_PER_MS)? == late
+                    assert_no_git_left(dir)?
+                }
+                assert DECISION_LIMIT_NS == 20 * 1000 * NS_PER_MS
+                provide { HurriedClock(std.sys.Clock.now()) } {
+                    let began = std.sys.Clock.now()
+                    let told = respond_to_hook(permission_question("before-shell", work, "\"tool_input\":{\"command\":\"ls src\"}"))?
+                    assert std.sys.Clock.now() - began >= DECISION_LIMIT_NS
+                    assert_same("a late answer", r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"ari could not check this in time; retry the command"}}"#, told.stdout)
+                    assert told.warning == Option.Some("ari hook ran out of time")
+                }
+                assert_no_git_left(dir)?
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "event: a signal ends every event, and none of them takes it for an answer" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-ended")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let work = stalled_project(dir)?
+            provide { Interrupts.Terminated } {
+                for (event, _) in HOOK_EVENTS {
+                    let f = refused(try respond_to_hook(permission_question(event, work, "\"tool_input\":{\"command\":\"ls src\",\"file_path\":\"src/app.ts\"}")))
+                    assert f.tag == clikit.SIGNAL_TAG
+                }
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "event: a payload may hold more levels than ari follows" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-levels")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let work = stalled_project(dir)?
+            for (open, close) in [("[", "]"), ("{\"a\":", "}")] {
+                let deep = "${std.text.repeat(open, NEEDLESS_LEVELS)}1${std.text.repeat(close, NEEDLESS_LEVELS)}"
+                let allowed = respond_to_hook(permission_question("before-shell", work, "\"more\":$deep,\"tool_input\":{\"command\":\"ls\",\"deep\":$deep}"))?
+                assert allowed.stdout.is_empty() && allowed.warning.is_none()
+                let denied = respond_to_hook(permission_question("before-shell", work, "\"more\":$deep,\"tool_input\":{\"command\":\"rm .ari/config.json\"}"))?
+                assert denied.stdout.contains("\"deny\"")
+                let shapeless = respond_to_hook(permission_question("before-shell", work, "\"tool_input\":{\"command\":$deep}"))?
+                assert shapeless.stdout.contains(NO_COMMAND_REASON)
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "event: a file that is named by its numbers is not edited" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-numbers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let work = stalled_project(dir)?
+            let place = std.sys.Fs.stat("$work/.ari/config.json")?
+            let numbered = "/.vol/${place.dev}/${place.inode}"
+            std.sys.Fs.symlink(numbered, "$work/src/link.json")?
+            for file in [numbered, "src/link.json"] {
+                let told = respond_to_hook(permission_question("before-edit", work, "\"tool_input\":{\"file_path\":${js_string(file)}}"))?
+                assert told.stdout.contains("\"deny\"") && told.stdout.contains("ari cannot tell which file")
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

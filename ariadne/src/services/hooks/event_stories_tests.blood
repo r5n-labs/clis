@@ -216,6 +216,43 @@ priv const SLEEP_STEPS: str = r#"
 ["hook","claude","pre-compact",{"cwd":"<root>"}]
 "#
 
+/// Which commands of git an event runs: none where ari looks after nothing, as in projects-git-free.test.ts.
+priv const EVENT_COMMANDS_STEPS: str = r#"
+["hook","claude","before-edit",{"cwd":"<root>","tool_input":{"file_path":"src/app.ts"}}]
+["hook","claude","before-edit",{"cwd":"<root>","tool_input":{"file_path":"docs/notes.md"}}]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: src/a.ts\n+hi\n*** Add File: src/b.ts\n+hi\n*** Add File: src/c/d.ts\n+hi\n*** End Patch\n"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_input":{"command":"ls src"}}]
+["hook","claude","before-shell",{"cwd":"<root>/src","tool_input":{"command":"git status && git diff"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_input":{"command":"touch src/x.ts src/y.ts src/z.ts && rm src/x.ts src/y.ts src/z.ts"}}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/src/app.ts"}}]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put","src/app.ts","b\n"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["hook","claude","stop",{"cwd":"<root>"}]
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["sh","git init -q \"$HOME/plain\"; mkdir -p \"$HOME/none/deep\""]
+["hook","claude","before-edit",{"cwd":"<root>.home/plain","tool_input":{"file_path":"a.txt"}}]
+["hook","claude","before-shell",{"cwd":"<root>.home/plain","tool_input":{"command":"rm -rf a b && git commit --no-verify -m wip"}}]
+["hook","claude","after-tool",{"cwd":"<root>.home/plain","tool_input":{"file_path":"a.txt"}}]
+["hook","claude","stop",{"cwd":"<root>.home/plain"}]
+["hook","claude","pre-compact",{"cwd":"<root>.home/plain"}]
+["hook","claude","session-start",{"cwd":"<root>.home/plain"}]
+["hook","cursor","before-shell",{"cwd":"<root>.home/none/deep","command":"touch a b"}]
+["hook","claude","session-start",{"cwd":"<root>.home/none/deep"}]
+["hook","claude","before-edit",{"cwd":"<root>.home/plain","tool_input":{"file_path":"<root>/src/locked.txt"}}]
+"#
+
+test "event: an event runs the git commands of TypeScript, and none where ari has no project" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("hook-commands")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_tasks(mut r, "commands", real_path(t.path())?, task_steps_of("$HOME_STEPS$FEATURE_STEPS$EVENT_COMMANDS_STEPS")?, .Commands)?
+        close_recording(r)?
+    }
+}
+
 test "event: a stop, a tool and a compaction change what TypeScript changes" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("hook-reactions")?

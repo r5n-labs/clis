@@ -26,7 +26,7 @@ priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             let _ = hook_home(root)?
             let given: str = if given_text(args, 2) is .Some(text) { text } else { compact_json(args[2]) }
             let here: str = if given_text(args, 3) is .Some(place) { place.replace("<root>", root) } else { root.clone() }
-            let response = respond_to_hook(a, b, given.replace("<root>", root), here)?
+            let response = respond_to_hook(HookQuestion { agent: a.clone(), event: b.clone(), payload: given.replace("<root>", root), cwd: here })?
             .Some(js_list([clikit.str_json(response.stdout), clikit.opt_json(response.warning)]))
         },
         "own" => {

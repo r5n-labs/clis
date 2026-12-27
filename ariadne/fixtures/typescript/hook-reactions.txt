@@ -1,7 +1,7 @@
 === stop
 ["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
 ok nothing
-["sh","mkdir -p \"$$HOME\""]
+["sh","mkdir -p \"$HOME\""]
 ok nothing
 ["hook","claude","stop",{"cwd":"<root>"}]
 ok ["",null]
@@ -167,7 +167,7 @@ ok ["",null]
 === tool
 ["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
 ok nothing
-["sh","mkdir -p \"$$HOME\""]
+["sh","mkdir -p \"$HOME\""]
 ok nothing
 ["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/src/app.ts"}}]
 ok ["",null]
@@ -248,7 +248,7 @@ ok ["","ari hook skipped stop: .ari/tasks/add-the-feature.json is not valid JSON
 === sleep
 ["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
 ok nothing
-["sh","mkdir -p \"$$HOME\""]
+["sh","mkdir -p \"$HOME\""]
 ok nothing
 ["hook","claude","pre-compact",{"cwd":"<root>"}]
 ok ["",null]

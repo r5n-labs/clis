@@ -13,12 +13,24 @@ priv const DECISION_LIMIT_NS: u64 = 20_000_000_000
 /// How deep ari reads a payload. What it asks for lies above that, and deeper answers of tools are left out.
 priv const PAYLOAD_LEVELS: u64 = 8
 
-/// `respondToHook`: the answer for the event `name` of the agent `agent`, whose payload is `input`. `cwd` is the
-/// working directory of ari. A failure denies an edit and a command, and lets everything else go on with a warning.
-priv fn respond_to_hook(agent: str, name: str, input: str, cwd: str) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
-    let adapter = hook_adapter(agent)?
+/// What an agent asks through `ari hook`.
+priv struct HookQuestion {
+    /// The name of the agent and that of the event, as they stand in the command.
+    agent: str
+    event: str
+    /// What the agent wrote to the standard input.
+    payload: str
+    /// The working directory of ari.
+    cwd: str
+}
+
+/// `respondToHook`: the answer for the event of an agent. A failure denies an edit and a command, and lets everything
+/// else go on with a warning.
+priv fn respond_to_hook(asked: HookQuestion) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let adapter = hook_adapter(asked.agent)?
+    let name = asked.event.clone()
     let event = required_event(adapter, name)?
-    match (try answer_hook(adapter.agent, event, input, cwd)) {
+    match (try answer_hook(adapter.agent, event, asked.payload, asked.cwd)) {
         .Ok(response) => response,
         .Err(f) => {
             if is_interruption(f) { fail f }

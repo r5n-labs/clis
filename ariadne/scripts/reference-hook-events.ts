@@ -2,11 +2,13 @@ import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import type { Act } from "./reference-guard";
-import { loadSource } from "./reference-kit";
+import { inputFile, loadSource, plain, type Query, sourceRoot } from "./reference-kit";
 import { filesUnder } from "./reference-store";
 
 type Payload = string | object;
+type Asked = [agent: string, event: string, file: string];
 
+const NO_NETWORK = join(import.meta.dir, "reference-network.ts");
 const ROOT_MARK = "<root>";
 const HOME_SUFFIX = ".home";
 const USER_STATE = ".ari";
@@ -44,3 +46,29 @@ export async function hookActs(root: string): Promise<Record<string, Act>> {
     },
   };
 }
+
+const reported = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) => line.replace(/^[│▲●]\s*/, ""))
+    .filter((line) => line !== "")
+    .join("\n");
+
+function ranHook([agent, event, file]: Asked): string {
+  const input = join(process.cwd(), file);
+  requireInside(process.cwd(), input);
+  const words = ["bun", "--no-env-file", "--preload", NO_NETWORK, join(sourceRoot, "cli.ts"), "hook", agent, event];
+  const { exitCode, stderr, stdout } = Bun.spawnSync(words, {
+    cwd: join(process.cwd(), "work"),
+    stdin: Bun.file(input),
+  });
+  const warned = stderr.toString();
+  return JSON.stringify([agent, event, file, exitCode, stdout.toString(), exitCode === 0 ? warned : reported(warned)]);
+}
+
+export const hookEventQueries: Record<string, Query> = {
+  "hook-command": () => {
+    requireOwnHome(process.cwd());
+    return plain((JSON.parse(inputFile(0)) as Asked[]).map(ranHook).join("\n"));
+  },
+};
