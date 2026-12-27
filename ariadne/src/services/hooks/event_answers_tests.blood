@@ -1,0 +1,58 @@
+namespace ariadne
+
+/// What stands behind the path of a repository in that of the home that its story gives the user.
+priv const HOME_SUFFIX: str = ".home"
+/// The variables of a story of hooks: a home of its own for each version, because ari writes there, and no search for
+/// a new version.
+priv const HOME_STEPS: str = r#"
+["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
+["sh","mkdir -p \"$$HOME\""]
+"#
+
+/// The home of the user in a story, once it is clear that it is the one beside `root`.
+priv fn hook_home(root: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    require_own_home(dir_name(root))?
+    let own = user_home()?
+    require_inside("$root$HOME_SUFFIX", own)?
+    own
+}
+
+/// What Blood gives for the step `name` of the query `tasks` about the hooks of an agent: the answer to an event, a
+/// file in the home of the user, all files of ari there, or the hooks of a project.
+priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+    let (a, b) = (text_at(args, 0), text_at(args, 1))
+    match name {
+        "hook" => {
+            let _ = hook_home(root)?
+            let given: str = if given_text(args, 2) is .Some(text) { text } else { compact_json(args[2]) }
+            let here: str = if given_text(args, 3) is .Some(place) { place.replace("<root>", root) } else { root.clone() }
+            let response = respond_to_hook(a, b, given.replace("<root>", root), here)?
+            .Some(js_list([clikit.str_json(response.stdout), clikit.opt_json(response.warning)]))
+        },
+        "own" => {
+            let path = join_path(hook_home(root)?, a)
+            require_inside("$root$HOME_SUFFIX", path)?
+            if given_text(args, 1) is .Some(text) {
+                put(path, text.replace("<root>", root)) catch { e => fail io_fault(e) }
+            } else {
+                std.sys.Fs.remove(path) ?? ()
+            }
+            .None
+        },
+        "owned" => {
+            let home = hook_home(root)?
+            .Some(texts_json(files_under(home, ".ari") catch { _ => fail plain_fault("The step failed: there is no .ari in $home") }))
+        },
+        _ => {
+            let adapter = hook_adapter(a)?
+            let hooks = agent_hooks_text(adapter, .None)?
+            put(join_path(root, adapter.file), hooks) catch { e => fail io_fault(e) }
+            .None
+        },
+    }
+}
+
+/// The fault of a step that could not prepare its files.
+priv fn io_fault(e: std.sys.IoError) -> clikit.Fault {
+    plain_fault("The step failed: ${e.kind.message()}")
+}

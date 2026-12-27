@@ -161,6 +161,7 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
         },
         "read" | "review" | "reviewTask" | "turns" => review_act(root, name, args)?,
         "alter" | "decidable" | "decide" | "proposals" | "rehearse" | "sameState" | "settleProposal" | "show" | "withdrawProposals" | "writeProposal" => return approval_act(root, name, args)?,
+        "hook" | "own" | "owned" | "register" => return hook_act(root, name, args)?,
         _ => return document_act(root, name, args)?,
     })
 }

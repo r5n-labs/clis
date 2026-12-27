@@ -1,0 +1,102 @@
+namespace ariadne
+
+/// The active task of `hooks.test.ts`.
+priv const FEATURE_STEPS: str = r#"
+["sh","echo a >src/app.ts; echo frozen >src/locked.txt; git add src; git commit -qm files"]
+["begun","Add the feature","add-the-feature",{"checks":{"app":{"run":"test -f src/app.ts"}},"criteria":[{"id":"AC-1","text":"The app exists","checks":["app"]}],"lock":["src/locked.txt"]}]
+"#
+
+/// `DECISIONS` of hooks.test.ts, and the shapes of a payload that no other case has.
+priv const DECISION_STEPS: str = r#"
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/src/new.ts"}}]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/docs/notes.md"}}]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/src/locked.txt"}}]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/.ari/tasks/add-the-feature.json"}}]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/.ari/tasks/add-the-feature.md"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"cd src && ari approve add-the-feature"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"bun test 2> /dev/stdout | tee /dev/stderr > /dev/fd/2; echo x > /dev/tty"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"PowerShell","tool_input":{"command":"git commit --no-verify -m wip"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"git commit -m wip"}}]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"NotebookEdit","tool_input":{"notebook_path":"<root>/docs/notes.ipynb","new_source":"x"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Monitor","tool_input":{"command":"echo x > docs/notes.md"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"bash -c 'rm -rf .ari'"}}]
+["hook","codex","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"bash -c 'rm -rf .ari'"}}]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{}}]
+["hook","gemini","before-shell",{"cwd":"<root>","tool_name":"run_shell_command","tool_input":{"command":"echo x > notes.md","dir_path":"docs"}}]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: docs/notes.md\n+hi\n*** End Patch\n"}}]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n  *** Add File: docs/notes.md\n+hi\n*** End Patch\n"}}]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** End Patch\n"}}]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: docs/a.md\n+hi\n*** Update File: src/locked.txt\n@@\n-a\n+b\n*** Add File: src/b.ts\n+hi\n*** End Patch\n"}}]
+["hook","codex","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m wip"}}]
+["hook","gemini","before-edit",{"cwd":"<root>/src","tool_name":"write_file","tool_input":{"file_path":"../docs/notes.md"}}]
+["hook","gemini","before-shell",{"cwd":"<root>","tool_name":"run_shell_command","tool_input":{"command":"ari approve add-the-feature"}}]
+["hook","cursor","before-shell",{"cwd":"<root>","command":"git status"}]
+["hook","cursor","before-shell",{"cwd":"<root>","command":"git commit -anm wip"}]
+["hook","copilot","before-shell",{"cwd":"<root>","toolName":"bash","toolArgs":"{\"command\":\"ari approve add-the-feature\"}"}]
+["hook","copilot","before-shell",{"cwd":"<root>","toolName":"bash","toolArgs":"{\"command\":\"ls\"}"}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{}}]
+["hook","codex","before-shell",{"cwd":"<root>","tool_input":{}}]
+["hook","gemini","before-edit",{"cwd":"<root>","tool_input":{}}]
+["hook","cursor","before-shell",{"cwd":"<root>"}]
+["hook","copilot","before-shell",{"cwd":"<root>","toolArgs":"not json"}]
+["hook","claude","before-shell",{"cwd":"/","tool_name":"Bash","tool_input":{}}]
+["hook","claude","before-edit",{"cwd":"/","tool_name":"Edit","tool_input":{}}]
+["hook","claude","before-edit",{"cwd":"/","tool_name":"Edit","tool_input":{"file_path":"<root>/docs/notes.md"}}]
+["hook","claude","before-edit",{"tool_name":"Edit","tool_input":{"file_path":"docs/notes.md"}}]
+["hook","claude","before-edit",{"tool_name":"Edit","tool_input":{"file_path":"app.ts"}},"<root>/src"]
+["hook","claude","before-edit",{"cwd":7,"tool_name":"Edit","tool_input":{"file_path":"docs/notes.md"}}]
+["hook","claude","before-edit",{"cwd":"","tool_name":"Edit","tool_input":{"file_path":"docs/notes.md"}}]
+["hook","claude","before-edit",{"cwd":"<root>/gone/deep","tool_name":"Edit","tool_input":{"file_path":"notes.md"}}]
+["sh","echo '{' >.ari/config.json"]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/src/app.ts"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"ls"}}]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"rm src/app.ts"}}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"ls"}}]
+["hook","claude","stop",{"cwd":"<root>"}]
+["hook","cursor","pre-compact",{"cwd":"<root>"}]
+["owned"]
+"#
+
+/// Payloads that are none, and agents and events that ari does not know.
+priv const PAYLOAD_STEPS: str = r#"
+["hook","claude","before-shell","not json"]
+["hook","claude","before-edit","[]"]
+["hook","gemini","before-edit","null"]
+["hook","cursor","before-shell","\"text\""]
+["hook","copilot","before-shell","{\"cwd\":\"<root>\",}"]
+["hook","codex","before-shell","{\"cwd\":\"<root>\"} {}"]
+["hook","codex","before-shell",""]
+["hook","codex","before-edit"," \n\t"]
+["hook","codex","before-edit","\ufeff\u00a0"]
+["hook","claude","before-shell","\ufeff{\"cwd\":\"<root>\"}"]
+["hook","claude","before-shell","{\"cwd\":\"<root>\",\"tool_input\":{\"command\":\"ls\",\"command\":\"ari approve\"}}"]
+["hook","claude","before-shell","{\"cwd\":\"<root>\",\"tool_input\":{\"command\":\"echo \\ud800 >docs/a\"}}"]
+["hook","claude","before-edit","{\"cwd\":\"<root>\",\"tool_input\":{\"file_path\":\"docs/\\udc00.md\"}}"]
+["hook","claude","after-tool","not json"]
+["hook","claude","stop","[]"]
+["hook","cursor","stop","1"]
+["hook","gemini","session-start","{"]
+["hook","cursor","session-start","{"]
+["hook","claude","stop",""]
+["hook","claude","before-lunch",{}]
+["hook","copilot","before-edit",{}]
+["hook","cursor","before-edit",{}]
+["hook","vim","stop",{}]
+["hook","git","stop",{}]
+["hook","amp","session-start",{}]
+["hook","opencode","session-start",{}]
+["hook","","",{}]
+["hook","vim","before-lunch",{}]
+"#
+
+test "event: every agent gets the decision about an edit and a command in its own form" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("hook-events")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-events")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "decisions", dir, task_steps_of("$HOME_STEPS$FEATURE_STEPS$DECISION_STEPS")?, .Kept)?
+        assert_same_tasks(mut r, "payloads", dir, task_steps_of("$HOME_STEPS$FEATURE_STEPS$PAYLOAD_STEPS")?, .Kept)?
+        close_recording(r)?
+    }
+}

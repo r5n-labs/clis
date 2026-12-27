@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { requireOwnHome } from "./own-home";
 import { approvalActs } from "./reference-approvals";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
+import { hookActs } from "./reference-hook-events";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { memoryActs, StandingDate, standAt } from "./reference-memory";
 import { reviewActs } from "./reference-review-runs";
@@ -209,7 +210,8 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
 
 async function actsIn(root: string): Promise<Record<string, Act>> {
   const told = await recordTold();
-  const groups = [guardActs, memoryActs, taskActs, documentActs, reviewActs, (at: string) => approvalActs(at, told)];
+  const approvals = (at: string) => approvalActs(at, told);
+  const groups = [guardActs, memoryActs, taskActs, documentActs, reviewActs, hookActs, approvals];
   return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
 
