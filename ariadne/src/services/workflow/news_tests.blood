@@ -92,6 +92,25 @@ priv const LOST_STORY: str = r#"
 ["amendTask","keep-it","Another check",null,false]
 "#
 
+/// A start leaves the designs alone that the pack asks this task for, and no other file beside them. It names the files
+/// that git hides only when they changed. The task that the worktree held is gone, so it holds nobody back.
+priv const DESIGNED_STORY: str = r#"
+["put",".ari/packs/plain.yaml","name: plain\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.txt\" }\n"]
+["sh","git add -A; git commit -qm pack"]
+["createTask","Plan it",{"pack":"plain"}]
+["contract","plan-it",{"pack":"plain"}]
+["readyTask","plan-it"]
+["put",".ari/designs/plan-it.txt","a plan\n"]
+["put",".ari/designs/other.txt","another\n"]
+["startTask","plan-it"]
+["remove",".ari/designs/other.txt"]
+["sh","git update-index --skip-worktree src/app.txt .ari/config.json; echo v2 >src/app.txt"]
+["startTask","plan-it"]
+["sh","git update-index --no-skip-worktree src/app.txt .ari/config.json; git checkout -q src/app.txt"]
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T08:00:00.000Z\",\"task\":\"gone\"}\n"]
+["startTask","plan-it"]
+"#
+
 @timeout(ms: 600000)
 test "task: news during the gates, answers that break two rules and accepted changes go as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
@@ -102,6 +121,7 @@ test "task: news during the gates, answers that break two rules and accepted cha
         assert_same_tasks(mut r, "news", dir, task_steps_of(NEWS_STORY)?, .Kept)?
         assert_same_tasks(mut r, "answers", dir, task_steps_of(ANSWERS_STORY)?, .Kept)?
         assert_same_tasks(mut r, "lost", dir, task_steps_of(LOST_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "designed", dir, task_steps_of(DESIGNED_STORY)?, .Kept)?
         close_recording(r)?
     }
 }

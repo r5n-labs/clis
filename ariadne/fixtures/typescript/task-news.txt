@@ -272,3 +272,47 @@ ok nothing
 ["amendTask","keep-it","Another check",null,false]
 ok ["keep-it","done","75cec867f3a1"]
 .ari/tasks/keep-it.json open 75cec867f3a1 {"contractHash":"25af975845dec8bb9bd942464884feb0fd572a13846c1059a5584a9a6f8a817a","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"da36626be3d8675f3c175017146a50f02d6c2c7d","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Another check (contract 25af975845dec8bb9bd942464884feb0fd572a13846c1059a5584a9a6f8a817a, gates 58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+=== designed
+["put",".ari/packs/plain.yaml","name: plain\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.txt\" }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/plain.yaml open "name: plain\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.txt\" }\n"
+["sh","git add -A; git commit -qm pack"]
+ok nothing
+["createTask","Plan it",{"pack":"plain"}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"plan-it","invariants":[],"lock":[],"pack":"plain","scope":[],"title":"Plan it"},"contractPath":".ari/tasks/plan-it.md","designs":[],"id":"plan-it","task":["plan-it","draft","edd45234c32a"]}
+.ari/tasks open directory
+.ari/tasks/plan-it.json open edd45234c32a {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"plan-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/plan-it.md open "---\ntitle: \"Plan it\"\npack: \"plain\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/plan-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task plan-it\"\npack: \"plain\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task plan-it\"\npack: \"plain\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","plan-it"]
+ok ["plan-it","ready","64d50c08dbb5"]
+.ari/tasks/plan-it.json open 64d50c08dbb5 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["put",".ari/designs/plan-it.txt","a plan\n"]
+ok nothing
+.ari/designs open directory
+.ari/designs/plan-it.txt open "a plan\n"
+["put",".ari/designs/other.txt","another\n"]
+ok nothing
+.ari/designs/other.txt open "another\n"
+["startTask","plan-it"]
+refused TaskStrayAriFiles "Task \"plan-it\" cannot start with uncommitted files under .ari that are neither ari's state nor its configuration: .ari/designs/other.txt" | "Commit, move or delete them, then run 'ari task plan-it --start'; the scope gate checks them like any other file"
+["remove",".ari/designs/other.txt"]
+ok nothing
+gone .ari/designs/other.txt
+["sh","git update-index --skip-worktree src/app.txt .ari/config.json; echo v2 >src/app.txt"]
+ok nothing
+["startTask","plan-it"]
+refused Exit "Task \"plan-it\" cannot start with uncommitted changes outside .ari: src/app.txt" | "Commit, stash or ignore them, then run 'ari task plan-it --start'; the scope gate counts every change since the start commit; git hides src/app.txt until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead"
+["sh","git update-index --no-skip-worktree src/app.txt .ari/config.json; git checkout -q src/app.txt"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T08:00:00.000Z\",\"task\":\"gone\"}\n"]
+ok nothing
+.git/ari/active.json open "{\"since\":\"2026-01-05T08:00:00.000Z\",\"task\":\"gone\"}\n"
+["startTask","plan-it"]
+ok {"instruction":"Build it.","stage":"build","task":["plan-it","active","3cc496e04b1a"]}
+.ari/tasks/plan-it.json open 3cc496e04b1a {"base":"8b2b0b41b55fcc1572663202073e7cb8d1cc02c4","contractHash":"363410b16d42d246e24c97e0b7f7b84f424aaaa575de48eda27e81132fbbf8f0","gatesHash":"8ef09d7b09daa24e818a2f29bb4b745437b02f3fd25d298d77d67dc4074803ab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"8b2b0b41b55fcc1572663202073e7cb8d1cc02c4","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"plan-it\"\n}\n"

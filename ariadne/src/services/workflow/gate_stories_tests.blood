@@ -210,7 +210,7 @@ priv const LOCAL_STORY: str = r##"
 
 /// Commands that end in every way, and what a journal, a record or a pack that nobody can read does.
 priv const ENDS_STORY: str = r#"
-["begun","Every end","every-end",{"budget":{"attempts":30},"checks":{"fast":{"run":"true"},"slow":{"run":"exec sleep 20","timeout":1},"killed":{"run":"kill -9 $$"},"none":{"run":"/nonexistent/program"},"loud":{"run":"printf 'one\\ntwo\\n' >&2; exit 3"},"wanted":{"expect":"fail","run":"exit 1"},"unwanted":{"expect":"fail","run":"true"}},"criteria":[{"checks":["fast","slow","killed","none","loud","wanted","unwanted"],"id":"AC-1","text":"All"}],"invariants":["exit 4","true"]}]
+["begun","Every end","every-end",{"budget":{"attempts":30},"checks":{"fast":{"run":"true"},"slow":{"run":"exec sleep 20","timeout":1},"killed":{"run":"kill -9 $$"},"none":{"run":"/nonexistent/program 2>/dev/null"},"loud":{"run":"printf 'one\\ntwo\\n' >&2; exit 3"},"wanted":{"expect":"fail","run":"exit 1"},"unwanted":{"expect":"fail","run":"true"}},"criteria":[{"checks":["fast","slow","killed","none","loud","wanted","unwanted"],"id":"AC-1","text":"All"}],"invariants":["exit 4","true"]}]
 ["checkActive"]
 ["done"]
 ["put",".ari/config.json","{\"invariants\":[\"test -f src/invariant.txt\"]}"]
