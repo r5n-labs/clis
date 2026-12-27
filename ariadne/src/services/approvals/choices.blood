@@ -1,0 +1,150 @@
+namespace ariadne
+
+priv const WAITING_LIST_HINT: str = "Run 'ari approve' to see what waits for a person now, with the present codes"
+
+/// `TaskChoice`: a decision about a task that a person chose to record.
+priv struct TaskChoice {
+    code: Option<str> = .None
+    decision: PendingDecision
+    frozen: FrozenState
+    stage: Option<str> = .None
+    state: TaskState
+    author: Option<ProposalAuthor> = .None
+    after_contract: bool = false
+}
+
+/// `TrustChoice`.
+priv struct TrustChoice {
+    code: Option<str>
+    status: TrustStatus
+    worktrees: Vec<str>
+}
+
+/// `Choice`: what a person chose to record.
+priv enum Choice {
+    Task(TaskChoice),
+    Trust(TrustChoice),
+}
+
+/// `choiceOf`: the decision about a task that a person names on the command line, if it can be recorded.
+priv fn choice_of(root: str, decision: PendingDecision) -> TaskChoice needs { Store } fails { clikit.Fault } {
+    let state = read_task_state(root, decision.id)?
+    let stage = stage_to_decide(state, verdict_kind(decision.verdict))?
+    require_decidable(state, decision, stage, .None)?
+    let frozen = frozen_state(state, decision, stage)?
+    TaskChoice { decision: decision.clone(), frozen, stage: stage_name(stage), state }
+}
+
+/// `chosen`: `candidate` as a choice, with the text that the person `typed` for it.
+priv fn chosen(candidate: Candidate, typed: Option<str>) -> Choice {
+    match candidate {
+        .Trust(own) => .Trust(TrustChoice { code: own.item.code.clone(), status: own.status.clone(), worktrees: own.worktrees.clone() }),
+        .Task(own) => {
+            let verdict = own.decision.verdict.clone()
+            if typed is .Some(text) { verdict = with_text(verdict, text) }
+            .Task(TaskChoice {
+                code: own.item.code.clone(), decision: PendingDecision { id: own.decision.id.clone(), verdict }, frozen: own.frozen.clone(),
+                stage: if own.decision.verdict is .Stage { .. } { own.item.stage.clone() } else { .None }, state: own.held.state.clone(),
+                author: if own.proposal is .Some(proposal) { .Some(proposal.author) } else { .None }, after_contract: own.after_contract,
+            })
+        },
+    }
+}
+
+/// `inRecordingOrder`: the commands to trust, then contracts, answers and stages, each by task.
+priv fn in_recording_order(choices: [Choice]) -> Vec<Choice> {
+    let out = choices.to_vec()
+    out.sort_by { a, b =>
+        let order = item_rank(choice_kind(a)).cmp(item_rank(choice_kind(b)))
+        if order is .Equal { utf16_cmp(choice_subject(a), choice_subject(b)) } else { order }
+    }
+    out
+}
+
+/// `kindOf`.
+priv fn choice_kind(choice: Choice) -> ItemKind {
+    let .Task(own) = choice else { return .Config }
+    match own.decision.verdict {
+        .Stage { .. } => .Stage,
+        .Answer { .. } => .Answer,
+        .Contract { .. } => .Contract,
+    }
+}
+
+/// `rootOf`: the working tree that the choice is about.
+priv fn choice_root(choice: Choice) -> str {
+    match choice {
+        .Task(own) => own.state.root.clone(),
+        .Trust(own) => own.status.root.clone(),
+    }
+}
+
+/// `followsContract`: whether the changed contract that `choice` waits for is one of `choices`.
+priv fn follows_contract(choice: Choice, choices: [Choice]) -> bool {
+    let .Task(own) = choice else { return false }
+    if !own.after_contract { return false }
+    choices.any({ other => other is .Task(contract) && contract.decision.verdict is .Contract { .. } && contract.decision.id == own.decision.id && contract.state.root == own.state.root })
+}
+
+/// `requireContracts`: a stage whose contract changed can be approved only together with that contract.
+priv fn require_contracts(choices: [Choice]) fails { clikit.Fault } {
+    for choice in choices {
+        let .Task(own) = choice else { continue }
+        if !own.after_contract || follows_contract(choice, choices) { continue }
+        fail clikit.fault(
+            "ApproveContractFirst",
+            "The contract of task \"${own.decision.id}\" changed, so its stage can be approved only together with that contract, and nothing was recorded",
+            "Pick the changed contract as well, or accept it first",
+        )
+    }
+}
+
+/// `candidatesWith`: the candidates with the codes `codes`, in the order of the codes. Each code has to name one.
+priv fn candidates_with(candidates: [Candidate], codes: [str]) -> Vec<Candidate> fails { clikit.Fault } {
+    let out: Vec<Candidate> = []
+    let unknown: Vec<str> = []
+    let shared: Option<(str, u64)> = .None
+    for code in codes {
+        let matching = candidates.to_vec().filter({ own => item_of(own).code == .Some(code.clone()) })
+        if matching.is_empty() { unknown.push(code.clone()) }
+        if matching.len() > 1 && shared.is_none() { shared = .Some((code.clone(), matching.len())) }
+        out.append_move(matching)
+    }
+    if !unknown.is_empty() {
+        let words = std.text.join(unknown, " or ")
+        fail clikit.fault("ApproveCodeUnknown", "No decision that waits has the code $words: it was recorded, or something that it stands for changed, so nothing was recorded", WAITING_LIST_HINT)
+    }
+    if shared is .Some((code, count)) {
+        fail clikit.fault("ApproveCodeAmbiguous", "$count decisions have the code $code, so nothing was recorded", "Decide them one by one with 'ari approve <id>', or let an agent propose one of them again")
+    }
+    out
+}
+
+/// `requireComplete`: a decision that still lacks a text cannot be recorded by its code.
+priv fn require_complete(candidates: [Candidate]) fails { clikit.Fault } {
+    for candidate in candidates {
+        let item = item_of(candidate)
+        let .Some(need) = item.needs else { continue }
+        let words = if need is .Answer { "an answer" } else { "a reason" }
+        fail clikit.fault(
+            "ApproveItemIncomplete",
+            "The decision ${item.code.clone() ?? "null"} about task \"${item.task.clone() ?? "null"}\" still needs $words, so nothing was recorded",
+            "Run 'ari approve' at a terminal, which asks for it, or let an agent file it with 'ari propose'",
+        )
+    }
+}
+
+priv fn with_text(verdict: Verdict, text: str) -> Verdict {
+    match verdict {
+        .Stage { by } => .Stage { by: by.clone() },
+        .Answer { .. } => .Answer { text: text.clone() },
+        .Contract { onto, .. } => .Contract { reason: text.clone(), onto: onto.clone() },
+    }
+}
+
+priv fn choice_subject(choice: Choice) -> str {
+    match choice {
+        .Task(own) => own.decision.id.clone(),
+        .Trust(own) => own.status.root.clone(),
+    }
+}

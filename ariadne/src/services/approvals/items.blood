@@ -1,0 +1,262 @@
+namespace ariadne
+
+priv const VIEW_VERSION: u64 = 1
+/// What stands for a text that nobody gave yet, and for the commit that a base would move to.
+priv const PENDING: str = "pending"
+priv const SHORT_ITEM_HASH: u64 = 12
+priv const NO_HASH: str = "none"
+priv const NO_ONE: str = "nobody"
+priv const CONTRACT_FIRST: str = "accept the changed contract first: an approval needs the frozen contract and gates"
+priv const NO_APPROVER: str = "git user.name is not set in this worktree, so an approval would name nobody"
+priv const ASKED_BY_RUN: str = "asked by ari run: the answer becomes a task note"
+
+/// What waits for a person. The order is that in which decisions are listed for a task and recorded.
+@derive(Copy, std.Eq, std.Show)
+priv enum ItemKind {
+    Config,
+    Contract,
+    Answer,
+    Stage,
+}
+
+priv const ITEM_KINDS: [(str, ItemKind); 4] = [("config", .Config), ("contract", .Contract), ("answer", .Answer), ("stage", .Stage)]
+
+/// The text that a person still has to give.
+@derive(Copy, std.Eq, std.Show)
+priv enum ItemNeed {
+    Answer,
+    Reason,
+}
+
+priv const ITEM_NEEDS: [(str, ItemNeed); 2] = [("answer", .Answer), ("reason", .Reason)]
+
+/// `InboxProposal`.
+@derive(std.Eq, std.Show)
+priv struct ItemProposal {
+    author: ProposalAuthor
+    proposed_at: str
+}
+
+/// `InboxItem`: a decision that waits, as a person and a program see it. Without a code nobody can record it
+/// as it is, and `reason` says why.
+@derive(std.Eq, std.Show)
+priv struct InboxItem {
+    kind: ItemKind
+    worktree: str
+    code: Option<str> = .None
+    command: Option<str> = .None
+    task: Option<str> = .None
+    stage: Option<str> = .None
+    acceptable: bool = true
+    needs: Option<ItemNeed> = .None
+    reason: Option<str> = .None
+    lines: Vec<str> = []
+    /// A proposal is the source of the item when it is there, and the state of the task otherwise.
+    proposal: Option<ItemProposal> = .None
+}
+
+/// `HeldTask`: a task in the working tree that holds it, whose real path is `holder`.
+priv struct HeldTask {
+    state: TaskState
+    holder: str
+    proposals: TaskProposals
+}
+
+/// `TaskCandidate`: a decision about a task that waits for a person.
+priv struct TaskCandidate {
+    item: InboxItem
+    decision: PendingDecision
+    frozen: FrozenState
+    held: HeldTask
+    proposal: Option<DecisionProposal>
+    /// The stage can be approved only after the changed contract, which waits as well.
+    after_contract: bool
+}
+
+/// What the decisions about one task have in common.
+priv struct Classified {
+    held: HeldTask
+    stage: Option<Stage>
+    by: Option<str>
+}
+
+/// `isComplete`: whether a code alone records the decision.
+priv fn is_complete_item(item: InboxItem) -> bool {
+    item.acceptable && item.needs.is_none()
+}
+
+/// `isReadFailure`: whether `f` may become the reason why something is left out. An interruption may not.
+priv fn is_read_failure(f: clikit.Fault) -> bool {
+    !is_interruption(f) && f.tag != clikit.CANCEL_TAG
+}
+
+/// `taskCandidates`: the decisions about `held` that wait for a person, in the order of `ItemKind`.
+priv fn task_candidates(held: HeldTask) -> Vec<TaskCandidate> needs { Store } fails { clikit.Fault } {
+    let record = held.state.stored.task.record
+    let stage = item_stage(held)?
+    let changes = contract_changes(held)
+    let changed = !changes.is_empty()
+    let waiting = if stage is .Some(own) { is_waiting(record, own.name) } else { false }
+    let by: Option<str> = if waiting { git_user_name(held.state.root)? } else { .None }
+    let approval: Vec<str> = ["approve stage ${stage_name(stage) ?? ""} as ${by.clone() ?? NO_ONE}"]
+    if changed { approval.push(CONTRACT_FIRST.clone()) }
+    let of = Classified { held: held.clone(), stage, by }
+    let out: Vec<TaskCandidate> = []
+    if changed || held.proposals.contract.is_some() { out.push(task_candidate(of, .Contract, changes, held.proposals.contract, false)?) }
+    if record.status is .Blocked || held.proposals.answer.is_some() { out.push(task_candidate(of, .Answer, question_lines(record), held.proposals.answer, false)?) }
+    if waiting { out.push(task_candidate(of, .Stage, approval, .None, changed)?) }
+    out
+}
+
+/// `proposalRefusal`: why a person could not accept `suggestion` for the task, if so.
+priv fn proposal_refusal(held: HeldTask, suggestion: Suggestion) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let of = Classified { held: held.clone(), stage: .None, by: .None }
+    refusal_of_decision(of, PendingDecision { id: held.state.stored.task.record.id.clone(), verdict: suggested_verdict(suggestion) })?
+}
+
+/// `contractDrifted`: whether the contract is another one than the task was frozen with.
+priv fn contract_drifted(stored: StoredTask) -> bool {
+    let .Some(frozen) = stored.task.record.contract_hash else { return false }
+    hash_contract(stored.contract_text) != frozen
+}
+
+priv fn task_candidate(of: Classified, kind: ItemKind, lines: [str], proposal: Option<DecisionProposal>, after_contract: bool) -> TaskCandidate needs { Store } fails { clikit.Fault } {
+    let record = of.held.state.stored.task.record
+    let decision = PendingDecision { id: record.id.clone(), verdict: pending_verdict(kind, of.by, proposal) }
+    let item = InboxItem { kind, worktree: of.held.state.root.clone(), task: .Some(record.id.clone()), stage: stage_name(of.stage), lines: lines.to_vec() }
+    if proposal is .Some(own) {
+        item.lines.append_move(suggested_lines(own))
+        item.proposal = .Some(ItemProposal { author: own.author, proposed_at: own.proposed_at.clone() })
+    } else {
+        item.needs = needed_text(kind)
+    }
+    let out = TaskCandidate { item, decision, frozen: FrozenState {}, held: of.held.clone(), proposal: proposal.clone(), after_contract }
+    if proposal is .Some(own) && is_stale_proposal(own, record) { return refused_candidate(out, stale_reason(own)) }
+    if refusal_of_decision(of, out.decision)? is .Some(reason) { return refused_candidate(out, reason) }
+    match (try frozen_state(of.held.state, out.decision, of.stage)) {
+        .Ok(frozen) => { out.frozen = frozen.clone() },
+        .Err(f) => { return if is_read_failure(f) { refused_candidate(out, f.message) } else { fail f } },
+    }
+    out.item.code = .Some(item_code(candidate_view(of, out)))
+    out
+}
+
+/// What the code of a decision stands for: whatever changes one of its members changes the code.
+priv fn candidate_view(of: Classified, candidate: TaskCandidate) -> std.json.Value {
+    let record = of.held.state.stored.task.record
+    let (answer, reason, onto): (Option<str>, Option<str>, Option<str>) = (.None, .None, .None)
+    if candidate.proposal is .Some(proposal) {
+        match proposal.suggestion {
+            .Answer { text } => { answer = .Some(sha256_hex(std.bytes.of_str(text))) },
+            .Contract { reason: text, onto: target } => {
+                reason = .Some(sha256_hex(std.bytes.of_str(text)))
+                onto = target.clone()
+            },
+        }
+    }
+    let basis = js_object([
+        ("lastBlockedAt", clikit.opt_json(last_asked(record))), ("question", clikit.opt_json(record.question)), ("stage", count_json(record.stage)),
+        ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
+    ])
+    js_object([
+        ("answerSha256", clikit.opt_json(answer)), ("basis", basis), ("by", clikit.opt_json(of.by)), ("frozen", frozen_state_json(candidate.frozen)),
+        ("holder", clikit.str_json(of.held.holder)), ("kind", clikit.str_json(name_of(ITEM_KINDS, candidate.item.kind))), ("onto", clikit.opt_json(onto)),
+        ("reasonSha256", clikit.opt_json(reason)), ("stage", clikit.opt_json(candidate.item.stage)), ("task", clikit.str_json(record.id)), ("v", count_json(VIEW_VERSION)),
+    ])
+}
+
+priv fn refused_candidate(candidate: TaskCandidate, reason: str) -> TaskCandidate {
+    let out = candidate.clone()
+    out.item.acceptable = false
+    out.item.reason = .Some(reason.clone())
+    out
+}
+
+/// Why `decision` could not be recorded. Only a failure that ari explains is such a reason.
+priv fn refusal_of_decision(of: Classified, decision: PendingDecision) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if decision.verdict is .Stage { .. } && of.by.is_none() { return .Some(NO_APPROVER.clone()) }
+    let moves = if decision.verdict is .Contract { onto, .. } { onto.is_some() } else { false }
+    let asked = try require_decidable(of.held.state, decision, of.stage, if moves { .Some(PENDING.clone()) } else { .None })
+    let .Err(f) = asked else { return .None }
+    if is_exit(f) { .Some(f.message.clone()) } else { fail f }
+}
+
+priv fn needed_text(kind: ItemKind) -> Option<ItemNeed> {
+    match kind {
+        .Answer => .Some(.Answer),
+        .Contract => .Some(.Reason),
+        .Config | .Stage => .None,
+    }
+}
+
+priv fn pending_verdict(kind: ItemKind, by: Option<str>, proposal: Option<DecisionProposal>) -> Verdict {
+    if proposal is .Some(own) { return suggested_verdict(own.suggestion) }
+    match kind {
+        .Answer => .Answer { text: PENDING.clone() },
+        .Contract => .Contract { reason: PENDING.clone(), onto: .None },
+        .Config | .Stage => .Stage { by: by.clone() ?? "" },
+    }
+}
+
+priv fn suggested_verdict(suggestion: Suggestion) -> Verdict {
+    match suggestion {
+        .Answer { text } => .Answer { text: text.clone() },
+        .Contract { reason, onto } => .Contract { reason: reason.clone(), onto: onto.clone() },
+    }
+}
+
+priv fn suggested_lines(proposal: DecisionProposal) -> Vec<str> {
+    let out: Vec<str> = match proposal.suggestion {
+        .Answer { text } => ["answer: $text"],
+        .Contract { reason, onto } => if onto is .Some(name) { ["reason: $reason", "move the base to the merge base of HEAD and $name"] } else { ["reason: $reason"] },
+    }
+    out.push("proposed by ${name_of(PROPOSAL_AUTHORS, proposal.author)} at ${proposal.proposed_at}")
+    out
+}
+
+priv fn stale_reason(proposal: DecisionProposal) -> str {
+    "the proposal is stale: the task changed after ${name_of(PROPOSAL_AUTHORS, proposal.author)} proposed it at ${proposal.proposed_at}; propose again or withdraw it"
+}
+
+/// `contractChanges`: what differs from the contract and the gates that the task was frozen with.
+priv fn contract_changes(held: HeldTask) -> Vec<str> {
+    let stored = held.state.stored
+    let record = stored.task.record
+    let occupying = is_occupying(stored.task)
+    if !occupying && !(record.status is .Done) { return [] }
+    let .Some(frozen) = record.contract_hash else { return [] }
+    let contract = hash_contract(stored.contract_text)
+    let gates: Option<str> = if occupying { present_gates_hash(held.state) } else { record.gates_hash.clone() }
+    let out: Vec<str> = []
+    if contract != frozen { out.push("contract ${short_item_hash(record.contract_hash)} -> ${short_item_hash(.Some(contract))}") }
+    if gates != record.gates_hash { out.push("gates ${short_item_hash(record.gates_hash)} -> ${short_item_hash(gates)}") }
+    out
+}
+
+/// `stageOf`: the stage that the task is at, none when it holds no stage or its pack does not say.
+priv fn item_stage(held: HeldTask) -> Option<Stage> fails { clikit.Fault } {
+    let task = held.state.stored.task
+    if !is_occupying(task) { return .None }
+    match (try stage_in_pack(task, held.state.project_packs)) {
+        .Ok(stage) => .Some(stage),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+priv fn stage_in_pack(task: Task, project_packs: [Pack]) -> Stage fails { clikit.Fault } {
+    current_stage(task, resolve_pack(task.contract.pack, project_packs)?)?
+}
+
+priv fn stage_name(stage: Option<Stage>) -> Option<str> {
+    if stage is .Some(own) { .Some(own.name.clone()) } else { .None }
+}
+
+priv fn question_lines(record: TaskRecord) -> Vec<str> {
+    let question = "question: ${record.question.clone() ?? ""}"
+    if blocked_by_run(record) { [question, ASKED_BY_RUN] } else { [question] }
+}
+
+priv fn short_item_hash(hash: Option<str>) -> str {
+    let .Some(own) = hash else { return NO_HASH.clone() }
+    utf16_prefix(own, SHORT_ITEM_HASH)
+}
