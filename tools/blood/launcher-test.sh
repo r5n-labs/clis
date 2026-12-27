@@ -32,6 +32,8 @@ esac
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/$bin launcher.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT INT TERM
+mkdir "$scratch/home"
+export HOME="$scratch/home"
 
 stub=$scratch/stub
 cat > "$stub" <<'STUB'
@@ -146,6 +148,7 @@ environment_of() {
     "$1" environment | grep -Ev "$shell_vars" | sort
 }
 direct=$(environment_of "$stub")
+expect_eq "home of the programs" "$(printf '%s\n' "$direct" | grep '^HOME=')" "HOME=$scratch/home"
 for link in "$scratch/npm/bin/$bin" "$scratch/bun/bin/$bin"; do
   expect_eq "environment through $link" "$(environment_of "$link")" "$direct"
 done
@@ -210,6 +213,19 @@ chmod 644 "$scratch/bun-bare/install/global/node_modules/@r5n/$bin-$platform/bin
 expect_failure "platform binary without the executable bit" \
   "$bin: the package @r5n/$bin-$platform for $(uname -s) $(uname -m) is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional" \
   "$scratch/bun-bare/bin/$bin"
+
+# Some shells run an empty file as a script that succeeds.
+bun_global "$scratch/bun-empty" without "$platform"
+: > "$scratch/empty"
+platform_package "$scratch/bun-empty/install/global/node_modules/@r5n/$bin-$platform" "$scratch/empty"
+expect_failure "empty platform binary" \
+  "$bin: the package @r5n/$bin-$platform for $(uname -s) $(uname -m) is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional" \
+  "$scratch/bun-empty/bin/$bin"
+
+npm_global "$scratch/npm-empty" with "$platform"
+: > "$scratch/npm-empty/lib/node_modules/@r5n/$bin/node_modules/@r5n/$bin-$platform/bin/$bin"
+platform_package "$scratch/npm-empty/lib/node_modules/@r5n/$bin-$platform"
+check_runs "a whole platform package above an empty one" "$scratch/npm-empty/bin/$bin"
 
 if [ "$failures" -ne 0 ]; then
   echo "launcher-test: $failures failed" >&2
