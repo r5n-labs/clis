@@ -1,9 +1,10 @@
 # The C sources of the syntax engine
 
-Argus parses TypeScript, TSX, GDScript and Godot resources with tree-sitter's
-own C runtime and the same grammars that the TypeScript Argus runs as
-WebAssembly. `package.blood` compiles the sources in this directory into the
-program, so a build needs clang and no network access.
+Argus parses TypeScript, TSX, GDScript, Godot resources and Blood with
+tree-sitter's own C runtime. The grammars are the ones that the TypeScript Argus
+runs as WebAssembly, and for Blood, which that Argus does not read, the one of
+Blood's own repository. `package.blood` compiles the sources in this directory
+into the program, so a build needs clang and no network access.
 
 `syntax.c` is Argus's own file: the few calls that `src/domain/syntax/native.blood`
 makes. `signals.c` is Argus's own too and has nothing to do with syntax: it is the
@@ -19,20 +20,49 @@ patch or a version and generate them again.
 | `tree-sitter-gdscript/` | npm [tree-sitter-gdscript](https://www.npmjs.com/package/tree-sitter-gdscript/v/6.1.0) 6.1.0, the sources as published | MIT |
 | `musl/` | the table of letters of [musl](https://musl.libc.org) 1.2.5, as [Emscripten](https://github.com/emscripten-core/emscripten/tree/09f52557f0d48b65b8c724853ed8f4e8bf80e669/system/lib/libc/musl) 4.0.15 has it, revision `09f52557f0d48b65b8c724853ed8f4e8bf80e669` | MIT |
 | `tree-sitter-godot-resource/` | [tree-sitter-godot-resource](https://github.com/PrestonKnopp/tree-sitter-godot-resource/tree/302c1895f54bf74d53a08572f7b26a6614209adc), revision `302c1895f54bf74d53a08572f7b26a6614209adc`, with `patches/tree-sitter-godot-resource.patch` | MIT |
+| `tree-sitter-blood/` | [Blood](https://github.com/anomalyco/blood/tree/427981f4d5a53da52eaa1f70b75170bd23c2de46/editors/tree-sitter) 0.0.25, revision `427981f4d5a53da52eaa1f70b75170bd23c2de46`, `editors/tree-sitter/`, with `patches/tree-sitter-blood.patch` | MIT |
 
 The licence texts are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-The patches are the ones that the TypeScript Argus builds its WebAssembly
-grammars with. The one for TypeScript adds `export type * from` and `export type
-* as name from`, import types as array elements and in indexed types, variance
-annotations and auto-accessor fields. The one for Godot resources adds trailing
-commas in arrays and dictionaries, and dots in property paths.
+The patches for TypeScript and Godot resources are the ones that the TypeScript
+Argus builds its WebAssembly grammars with. The one for TypeScript adds `export
+type * from` and `export type * as name from`, import types as array elements and
+in indexed types, variance annotations and auto-accessor fields. The one for Godot
+resources adds trailing commas in arrays and dictionaries, and dots in property
+paths. The one for Blood adds `let assert <pattern> = <value>`.
+
+Take the Blood grammar from `anomalyco/blood` at the tag of a release, not from
+the mirror `anomalyco/tree-sitter-blood`, which can be older than the syntax in
+use. What it still refuses in the 6,248 sources of Blood 0.0.25 are eight files:
+tagged strings such as `sql"…"` where one expression is expected, type arguments
+that end an expression (`Option.None<f32>`), a pipe closure after a call,
+`${...}` in the title of a test, and the manifest of a migration.
 
 The port began with tree-sitter 0.27.2. The runtime moved to 0.27.3 because the
 two releases recover differently from some syntax errors, and argus names the place
 of the first one; `syntax-errors.txt` in the fixtures pins sources that 0.27.2 reads
 in another way. Keep the runtime on the version of `web-tree-sitter` that the
 recordings come from.
+
+## Sparse tables
+
+A generated parser finds its next step in two tables. In the dense one every
+state has a place for every symbol; in the sparse one a state lists only the
+symbols that it accepts. tree-sitter puts each state with more than 64 symbols
+into the dense table and offers no option for it. The Blood grammar has 369
+symbols and 4,137 such states, so 3 MB of its 3.45 MB were mostly zeros, and the
+release binary has a budget.
+
+`sparse-tables.ts` moves the rows of the dense table into the sparse one, all but
+the first two, which tree-sitter keeps dense itself. The runtime reads both
+(`ts_language_lookup` in `tree-sitter/lib/src/language.h`), so the steps and the
+trees stay the same; only a look into the table takes longer. The script writes
+the same bytes on every run and refuses a table of another form.
+
+`GENERATED` lists, for each parser that it changed, the SHA-256 of the file that
+tree-sitter had generated and the number of its dense states.
+`bun test argus/native` puts the rows back and fails unless the result has that
+SHA-256: every entry is there, and nothing else.
 
 ## White space, letters and digits
 
@@ -72,6 +102,10 @@ directory holds exactly those files. The downloads that they come from:
 | `tree-sitter-javascript-0.23.1.tgz` | `90e80b25a67517a4daf6ad751557bee21efbda7b7a5a554897933245d1734398` |
 | `tree-sitter-gdscript-6.1.0.tgz` | `dc6e293c6821c3790412f4c19ba18edda2ef72eacf0df1e6ba222f17c910f13f` |
 | tree-sitter-godot-resource `302c1895….tar.gz` | `ae3d52faab86c400e34d25a55df11b293dfce03a63f5c286df11d03bbd32de0d` |
+| Blood `427981f4…/LICENSE` | `b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021` |
+| Blood `427981f4…/editors/tree-sitter/grammar.js` | `1792cdb1db2dc0afef3741f0bc51abc34cf5a8d346ddc6511780e0123a85e8cd` |
+| Blood `427981f4…/editors/tree-sitter/tree-sitter.json` | `5b0a26d9658d6caae8764d983de1e23ee4a436672822b48b82a472a742af643b` |
+| Blood `427981f4…/editors/tree-sitter/src/scanner.c` | `ae50c9e04f2b242f8e51e84c4a003c520b2a2bb9ff4fcb2e7985e4c2c0c3001f` |
 | Emscripten `09f52557…/system/lib/libc/musl/src/ctype/alpha.h` | `bf14a0a8e2e3722e8d618d00f903be102a0214c4ab30d96dc8d7f3e15c5106e7` |
 
 ## Generating the sources again
@@ -84,11 +118,12 @@ sh argus/native/regenerate.sh <empty directory>
 
 It makes the downloads above, checks each against its SHA-256, applies the
 patches, runs `tree-sitter generate --abi 15 --js-runtime bun` with CLI 0.27.0 in
-`typescript/`, `tsx/` and the Godot resource grammar, and fails unless the result
-is byte for byte what is here. No install script of a package runs.
+`typescript/`, `tsx/` and the grammars of Godot resources and Blood, makes the
+[tables sparse](#sparse-tables), and fails unless the result is byte for byte what
+is here. No install script of a package runs.
 
 To move a version: change it and its SHA-256 in the script and in this file, run
-the script with `--write`, which replaces the files and `SHA256SUMS`, then record
-the syntax tests again (`argus/AGENTS.md`, Recordings), also with a list of real
+the script with `--write`, which replaces the files, `SHA256SUMS` and `GENERATED`,
+then record the syntax tests again (`argus/AGENTS.md`, Recordings), also with a list of real
 files. A runtime that needs another file fails to compile; `clang -M` names it,
 and a line for it in `SHA256SUMS` makes `--write` copy it.

@@ -23,6 +23,10 @@ priv fn tres(path: str, text: str) -> Sample {
     Sample { language: .GodotResource, path: path.clone(), text: text.clone() }
 }
 
+priv fn bl(path: str, text: str) -> Sample {
+    Sample { language: .Blood, path: path.clone(), text: text.clone() }
+}
+
 /// `samples` as the queries of `scripts/reference-syntax.ts` take them.
 priv fn samples_json(samples: [Sample]) -> str {
     let items: Vec<str> = []
