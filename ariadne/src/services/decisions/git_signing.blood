@@ -65,7 +65,7 @@ priv fn ready_setup(root: str) -> SigningSetup needs { UserPlaces } fails { clik
     let wanted = trimmed_setting(chosen)
     let name = if wanted.is_empty() { SIGNING_PROGRAM } else { wanted }
     let program_scope: Option<str> = if wanted.is_empty() { .None } else { scope_of(chosen) }
-    let .Some(program) = absolute_program(in_home(name)?) else { fail NotReady { why: "the signing program $name is not on an absolute PATH entry" } }
+    let .Some(program) = signing_program(in_home(name)?)? else { fail NotReady { why: "the signing program $name is not on an absolute PATH entry" } }
     let key = signing_key(root, configured)?
     let .Some(own) = signer_key(js_trimmed(key.public_key)) else { fail NotReady { why: "user.signingkey does not lead to an SSH public key" } }
     let public_key = "${own.key_type} ${own.key}"
@@ -80,6 +80,15 @@ priv fn ready_setup(root: str) -> SigningSetup needs { UserPlaces } fails { clik
         public_key,
         key_type: own.key_type,
     }
+}
+
+/// `absoluteProgram`, where a relative path such as `tools/sign` starts at the current directory, as it
+/// does for git.
+priv fn signing_program(name: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    if name.starts_with("/") || !name.contains("/") { return absolute_program(name) }
+    if absolute_entries(std.sys.Env.var(PATH_VARIABLE) ?? "").is_empty() { return .None }
+    let here = clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }
+    absolute_program("$here/${if name.starts_with("./") { name[2..] } else { name }}")
 }
 
 priv fn trimmed_setting(entry: Option<GitConfigEntry>) -> str {
