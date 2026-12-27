@@ -173,9 +173,44 @@ priv fn without_engine_words(text: str) -> str {
     out
 }
 
-/// Compares what both versions suggest in the states `cases`, each in a tree of its own that Blood makes.
+/// The programs that ari starts by their names, and the agents that it looks for.
+priv const WATCHED_PROGRAMS: [str; 12] = ["ari", "bun", "claude", "codex", "curl", "gemini", "git", "node", "npm", "ps", "sh", "ssh-keygen"]
+
+/// Puts a stand-in for each of them into `dir`, which writes down its start in `dir/starts` and fails. Gives the search
+/// path that holds nothing else.
+priv fn put_watch(dir: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    for name in WATCHED_PROGRAMS { put_program("$dir/bin/$name", "#!/bin/sh\necho \"$name $$*\" >>'$dir/starts'\nexit 1\n")? }
+    "$dir/bin"
+}
+
+/// Writes into the file `path` that ari asks for an interruption. It does so before it starts a program, also one with
+/// a whole path, for which no search path has a stand-in. Only `start_refresh` starts one without asking.
+priv layer Interrupts.Noted(path: str): Interrupts needs { std.sys.Fs } {
+    fn wait(_limit_ns: u64) -> Option<Interruption> {
+        std.sys.Fs.write(path, std.bytes.of_str("asked\n")) ?? ()
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+/// What ari suggests at `place`, and what the watch in `dir` saw of programs until then: nothing, or some lines.
+priv fn watched_suggestions(dir: str, place: str) -> (Vec<HelpSuggestion>, str) needs { UserPlaces } fails { clikit.Fault } {
+    let found = provide { Interrupts.Noted("$dir/asked") } { suggestions_at(place) }
+    let seen = ""
+    for path in ["$dir/asked", "$dir/starts"] {
+        if !exists_at(path) { continue }
+        seen.push(read_file(path)?)
+        remove_file(path)?
+    }
+    (found, seen)
+}
+
+/// Compares what both versions suggest in the states `cases`, each in a tree of its own that Blood makes, and fails when
+/// ari starts a program for it. `HOME` is set in all of them.
 priv fn compare_suggestions(mut r: Recording, title: str, dir: str, cases: [str]) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let base = std.path.join(dir, title)
+    let watch = "$base/watch"
+    let programs = put_watch(watch)?
     let asked: Vec<std.json.Value> = []
     let own: Vec<str> = []
     for i in 0..cases.len {
@@ -192,10 +227,12 @@ priv fn compare_suggestions(mut r: Recording, title: str, dir: str, cases: [str]
                 }
             }
         }
-        vars.push(("HOME", join_path(root, TEST_HOME)))
+        vars.append_move([("HOME", join_path(root, TEST_HOME)), ("PATH", programs.clone())])
         provide { std.sys.Env.Fixed(fixture_env(root, vars)?) } {
+            let (found, seen) = watched_suggestions(watch, join_path(root, place))?
+            if !seen.is_empty() { fail plain_fault("The suggestions for '${cases[i]}' start a program: $seen") }
             let shown: Vec<std.json.Value> = []
-            for one in suggestions_at(join_path(root, place)) { shown.push(texts_json([one.command.clone(), one.reason.clone()])) }
+            for one in found { shown.push(texts_json([one.command.clone(), one.reason.clone()])) }
             own.push(without_engine_words(without_own_version(compact_json(js_list(shown)).replace(base, "<dir>"))))
         }
     }
@@ -226,7 +263,26 @@ priv fn thrown_states(seed: u64, count: u64) -> Vec<str> {
     out
 }
 
-test "cli: the help suggests what TypeScript suggests for the same project, home and environment" {
+test "cli: the watch over the suggestions sees a program that ari starts by its name, and one with a whole path" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-watch")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let programs = put_watch(dir)?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", programs.clone())])?) } {
+            require_own_home(dir)?
+            assert watched_suggestions(dir, dir)?.1 == ""
+            let _ = output_of(Program { argv: ["git", "status"], cwd: dir.clone() })?
+            assert watched_suggestions(dir, dir)?.1 == "git status\n"
+        }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", programs), ("HOME", "")])?), NoPrograms } {
+            assert account_home()?.is_none()
+            assert watched_suggestions(dir, dir)?.1 == "asked\n"
+        }
+    }
+}
+
+test "cli: the help suggests what TypeScript suggests for the same project, home and environment, and starts no program" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
         let r = recording("suggestions")?
         let t = std.r#test.TempDir.with_prefix("ariadne-suggestions")?
