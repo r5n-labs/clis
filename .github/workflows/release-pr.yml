@@ -12,6 +12,10 @@ concurrency:
 env:
   BUN_VERSION: "1.4.5"
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 

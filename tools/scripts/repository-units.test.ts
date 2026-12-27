@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runProcess } from "./test-support";
+import { STEP_SHELL } from "./workflow-steps";
 
 type VersionFile = { path: string; pattern: string };
 type Unit = { members: string[]; root: string; versionFiles: VersionFile[] };
@@ -106,7 +107,7 @@ describe("the Blood CI job on Linux", () => {
         "docker",
         `if [ "$1" = pull ]; then touch '${pulled}'; exit; fi\n[ -e '${pulled}' ] || echo "Unable to find image locally" >&2\necho '${message}' >&2\nexit ${launcher}`,
       );
-      const result = await runProcess(["bash", "-e", "-c", alpine?.run ?? ""], {
+      const result = await runProcess([...STEP_SHELL, alpine?.run ?? ""], {
         env: { ...process.env, ...alpine?.env, PATH: shimmedPath() },
       });
       expect(result.exitCode, result.stdout).toBe(exitCode);
