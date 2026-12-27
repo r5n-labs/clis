@@ -1,13 +1,27 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { requireOwnHome } from "./own-home";
-import { checkout, inputFile, inputLines, loadSource, outcome, plain, type Query } from "./reference-kit";
+import { checkout, inputFile, inputLines, inputs, loadSource, outcome, plain, type Query } from "./reference-kit";
+import { allowLoopback } from "./reference-network";
 
 type Env = Record<string, string | undefined>;
 type Cache = Record<"attemptedAt" | "checkedAt" | "failure" | "latest" | "next" | "registry" | "schema", unknown>;
 type CacheStory = { cache: string | null; state: string | null; vars: Env; now: number; current: string };
 type StateStory = { text: string | null; link: string | null; mode: number; value: string };
 
+type CheckStory = {
+  registry: string;
+  vars: Env;
+  cache: string | null;
+  current: string;
+  blocked: boolean;
+  unheard: boolean;
+};
+
+const REFERENCE = join(import.meta.dir, "reference.ts");
+const REGISTRY_MARK = "<registry>";
+const TIME = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
+const WHY = /(could not be reached|could not write [^ ]+) \(.*?\)(?=\\?")/g;
 const STATE_NAME = "cli-state.json";
 const PERMISSIONS = 0o777;
 const OCTAL = 8;
@@ -32,7 +46,55 @@ function emptyState(home: string): string {
   return state;
 }
 
+const readOr = (path: string, missing: string) => (fs.existsSync(path) ? fs.readFileSync(path, "utf8") : missing);
+
+function asked(control: string): string[] {
+  const path = join(control, "requests");
+  const lines = readOr(path, "").split("\n").slice(0, -1);
+  fs.rmSync(path, { force: true });
+  return lines;
+}
+
+function inEnvironment(argv: string[], env: Env): { exitCode: number; stdout: string; stderr: string } {
+  const { exitCode, stderr, stdout } = Bun.spawnSync([process.execPath, "--no-env-file", ...argv], { env });
+  return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
+}
+
+function checkLine(story: CheckStory, control: string, url: string): string {
+  const { blocked, cache, current, registry, unheard, vars } = story;
+  const home = join(process.cwd(), "home");
+  const state = emptyState(home);
+  const own = (text: string) => text.replaceAll(REGISTRY_MARK, url);
+  if (cache !== null) fs.writeFileSync(join(state, "update.json"), own(cache));
+  if (blocked) {
+    fs.rmSync(state, { recursive: true });
+    fs.writeFileSync(state, "");
+  }
+  const named = Object.entries({ ARI_UPDATE_REGISTRY: registry, ...vars });
+  const env = { ...Object.fromEntries(named.map(([name, value]) => [name, own(value ?? "")])), HOME: home };
+  requireOwnHome(process.cwd(), { ...process.env, ...env });
+  const ran = inEnvironment([REFERENCE, checkout, "update-check", current], { PATH: process.env.PATH, ...env });
+  if (ran.exitCode !== 0) throw new Error(`The check of ${registry} ended with ${ran.exitCode}: ${ran.stderr}`);
+  const heard = asked(control);
+  const kept = blocked ? null : readOr(join(state, "update.json"), "");
+  const line = JSON.stringify([JSON.parse(ran.stdout), kept, unheard ? null : heard]);
+  return plain(line).replaceAll(url, REGISTRY_MARK).replaceAll(TIME, "<time>").replaceAll(WHY, "$1 (<why>)");
+}
+
 export const updateQueries: Record<string, Query> = {
+  "update-check": async () => {
+    const { checkNow } = await service("check");
+    allowLoopback();
+    const { checkedAt, latest, reason, tags, warning } = await checkNow(inputs[0] ?? "", process.env);
+    return JSON.stringify([latest, checkedAt, reason, tags.latest, tags.next, warning]);
+  },
+  "update-checks": () => {
+    const [stories = "", control = "", url = ""] = inputs;
+    const lines = (JSON.parse(fs.readFileSync(stories, "utf8")) as CheckStory[]).map((story) =>
+      checkLine(story, control, url),
+    );
+    return lines.join("\n");
+  },
   "text-members": async () => {
     const { updateJson } = await import(join(checkout, "packages/core/src/util/json-format.ts"));
     return inputLines(([text, key, value]: [string, string, string]) =>
