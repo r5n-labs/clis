@@ -93,10 +93,14 @@ work writeBranchFile ["another","@at-two",null]
 ok null
 work sh ["git update-ref refs/heads/ari/integration at-finished"]
 ok ""
+work requireUsableBranch ["ari/integration"]
+ok null
 work applyStartRule ["ari/integration","@at-aside","run-11"]
 ok {"backup":null,"diverged":true,"tip":"901bd7f452c3cdee82a702a618e0ff87e83c2892"}
 work readBranchFile []
 ok {"branch":"ari/integration","next":null,"tip":"901bd7f452c3cdee82a702a618e0ff87e83c2892","version":1}
+work applyStartRule ["ari/late","@at-one","run-late"]
+ git update-ref refs/heads/ari/late 228d0d8391a8192f1e4ed1285b25ec99b6982e67  failed in <dir>/work with exit code 6: 14 words |  | 
 work put [".git/ari/run/branch.json","{"]
 ok null
 work requireUsableBranch ["ari/none"]

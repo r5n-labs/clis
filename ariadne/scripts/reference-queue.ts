@@ -8,8 +8,9 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir, hostname, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { hostname } from "node:os";
+import { dirname, join } from "node:path";
+import { requireInside, requireOwnHome } from "./own-home";
 import { checkout, input, inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 
 type Act = [place: string, name: string, ...args: unknown[]];
@@ -32,20 +33,6 @@ const DATES = { GIT_AUTHOR_DATE: DATE, GIT_COMMITTER_DATE: DATE };
 
 const queue = (name: string) => loadSource(`services/run-queue/${name}.ts`);
 const home = () => process.cwd();
-
-const inFixture = (path: string) => `${resolve(path)}/`.startsWith(`${home()}/`);
-
-async function refusePlacesOutside(roots: string[]): Promise<void> {
-  const user = await loadSource("services/integrations/user-paths.ts");
-  const { accountHome } = await loadSource("services/presence/account-home.ts");
-  const { homeDirectory } = await loadSource("services/presence/account-home.ts");
-  const ofUser = [user.userHome, user.userState, user.claudeHome, user.codexHome, user.copilotHome, user.cursorHome];
-  const places = [homedir(), homeDirectory(), tmpdir(), user.geminiHome(), ...ofUser.map((place) => place()), ...roots];
-  const account = accountHome();
-  if (!places.every(inFixture) || (account !== null && inFixture(account))) {
-    throw new Error("A place of the user lies outside the fixture");
-  }
-}
 
 function failure(error: unknown): string {
   if (!(error instanceof Error)) throw error;
@@ -277,7 +264,8 @@ export const queueQueries: Record<string, Query> = {
     };
     const acts = JSON.parse(inputFile(0)) as Act[];
     for (const [name, value] of input(1) as [string, string][]) process.env[name] = value.replaceAll("<dir>", home());
-    await refusePlacesOutside(acts.map(([place]) => join(home(), place)));
+    requireOwnHome(home());
+    for (const [place] of acts) requireInside(home(), place);
     const here = await places();
     const lines: string[] = [];
     for (const [place, name, ...args] of acts) {
@@ -289,24 +277,8 @@ export const queueQueries: Record<string, Query> = {
     }
     return lines.join("\n");
   },
-  "queue-homes": async () => {
-    const answers: boolean[] = [];
-    for (const [name, value] of input(0) as [string, string][]) {
-      const before = process.env[name];
-      process.env[name] = value.replace("<dir>", home());
-      answers.push(
-        await refusePlacesOutside([]).then(
-          () => true,
-          () => false,
-        ),
-      );
-      if (before === undefined) delete process.env[name];
-      else process.env[name] = before;
-    }
-    return answers.join(" ");
-  },
   "queue-files": async () => {
-    await refusePlacesOutside([]);
+    requireOwnHome(home());
     const { readRunLock } = await queue("lock");
     const { readBranchFile } = await queue("branch");
     const { pathsUnder } = await queue("paths");
@@ -349,7 +321,7 @@ export const queueQueries: Record<string, Query> = {
     return JSON.stringify([exitCode, started, timedOut, tail]);
   },
   "limited-commands": async () => {
-    await refusePlacesOutside([]);
+    requireOwnHome(home());
     const reference = [process.execPath, "--no-env-file", "--config=/dev/null", Bun.main, checkout, "limited-alone"];
     const lines = (input(0) as LimitedCase[]).map((given) => {
       const env = { ...process.env, ...given[1] };

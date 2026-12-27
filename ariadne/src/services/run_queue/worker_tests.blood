@@ -52,6 +52,8 @@ test "worker: a program that does not start is a failure that says what to do" {
         provide { std.sys.Env.Fixed(fixture_env(t.path(), [])?) } {
             let paths = run_paths_under(t.path(), t.path())
             let task = WorkerTask { run: CASE_RUN.clone(), id: "a", worktree: t.path().clone() }
+            let result = worker_files(paths, task.run, task.id).result
+            put(result, "what an earlier worker said")?
             match move (try start_worker_as(paths, task, [std.path.join(t.path(), "missing")])) {
                 .Ok(worker) => {
                     let started: Vec<StartedWorker> = Vec.new_linear()
@@ -62,6 +64,7 @@ test "worker: a program that does not start is a failure that says what to do" {
                 .Err(f) => {
                     assert f.message.starts_with("ari run could not start the worker for task \"a\": ") && f.message.contains("missing")
                     assert f.hint == "Run 'ari run --all' again, or with --workers 1"
+                    assert read_file(result)?.is_empty()
                 },
             }
             assert self_argv(["run", "x y"])? == [std.sys.Process.self_path()?, "run", "x y"]
@@ -69,29 +72,37 @@ test "worker: a program that does not start is a failure that says what to do" {
     }
 }
 
-test "worker: one that does not end when it is told to is killed after fifteen seconds" {
+/// How long `stop_workers` takes for the program `script`, which makes `a.ready` once it listens.
+priv fn stopping_time(dir: str, script: str) -> u64 needs { Programs, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let program = std.path.join(dir, "worker")
+    put(program, script)?
+    change_mode(program, 0o755)?
+    let started: Vec<StartedWorker> = Vec.new_linear()
+    match move (try start_worker_as(run_paths_under(dir, dir), WorkerTask { run: CASE_RUN.clone(), id: "a", worktree: dir.clone() }, [program, "run", "--task", "a"])) {
+        .Ok(worker) => started.push_linear(move worker),
+        .Err(f) => {
+            stop_workers(move started)
+            fail f
+        },
+    }
+    let ready = appears(std.path.join(dir, "a.ready"), LOOKS_FOR_FILE)
+    let from = std.sys.Clock.now()
+    stop_workers(move started)
+    assert ready
+    std.sys.Clock.now() - from
+}
+
+test "worker: one that does not end when it is told to is killed after fifteen seconds, and nobody waits for one that does" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-deaf")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { std.sys.Env.Fixed(fixture_env(t.path(), [])?) } {
-            let program = std.path.join(t.path(), "deaf")
-            put(program, "#!/bin/sh\ntrap '' TERM\n: >\"$$3.ready\"\nsleep 0.3\n: >\"$$3.lived\"\nsleep 20\n: >\"$$3.survived\"\n")?
-            change_mode(program, 0o755)?
-            let paths = run_paths_under(t.path(), t.path())
-            let started: Vec<StartedWorker> = Vec.new_linear()
-            let begun = match move (try start_worker_as(paths, WorkerTask { run: CASE_RUN.clone(), id: "a", worktree: t.path().clone() }, [program, "run", "--task", "a"])) {
-                .Ok(worker) => {
-                    started.push_linear(move worker)
-                    true
-                },
-                .Err(_) => false,
-            }
-            let ready = appears(std.path.join(t.path(), "a.ready"), LOOKS_FOR_FILE)
-            let from = std.sys.Clock.now()
-            stop_workers(move started)
-            let took = std.sys.Clock.now() - from
-            assert begun && ready && exists_at(std.path.join(t.path(), "a.lived")) && !exists_at(std.path.join(t.path(), "a.survived"))
-            assert took >= WORKER_GRACE_NS && took < WORKER_GRACE_NS + 4_000_000_000
+            let (deaf, polite) = (std.path.join(t.path(), "deaf"), std.path.join(t.path(), "polite"))
+            for dir in [deaf.clone(), polite.clone()] { std.sys.Fs.make_dir_all(dir)? }
+            let took = stopping_time(deaf, "#!/bin/sh\ntrap '' TERM\n: >\"$$3.ready\"\nsleep 0.3\n: >\"$$3.lived\"\nsleep 20\n: >\"$$3.survived\"\n")?
+            assert exists_at(std.path.join(deaf, "a.lived")) && !exists_at(std.path.join(deaf, "a.survived"))
+            assert took >= 15_000_000_000 && took < 19_000_000_000
+            assert stopping_time(polite, "#!/bin/sh\ntrap 'exit 0' TERM\n: >\"$$3.ready\"\nwhile :; do sleep 0.05; done\n")? < 10_000_000_000
         }
     }
 }

@@ -3,7 +3,7 @@ namespace ariadne
 /// The files of runs, whose names are the days of a month. `turns`, `logs` and `results` leave the files of
 /// a run behind, `lease` a lease that names one.
 priv const RUNS_LEFT_BEHIND: str = r#"git init -q -b main work; cd work; git commit -q --allow-empty -m one
-run=.git/ari/run; day() { printf '2026-01-%02d-000000' $1; }
+run=.git/ari/run; day() { printf '202601%02dT000000000Z' $1; }
 turns() { mkdir -p $run/turns; echo x >$run/turns/$1.jsonl; }
 logs() { mkdir -p $run/logs/$1/deep; echo x >$run/logs/$1/deep/a.log; }
 results() { mkdir -p $run/workers/$1; echo x >$run/workers/$1/a.json; }
@@ -29,25 +29,25 @@ test "ledger: the files of old runs go as in TypeScript" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let begin = RUNS_LEFT_BEHIND.replace("LEASE", BARE_LEASE)
         for story in [
-            ("retention-none", false, "", "[\"work\",\"pruneRunFiles\",\"2026-01-28-000000\"]\n[\"work\",\"files\",\".git/ari\"]"),
-            ("retention-few", false, r#"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do turns $(day $i); done"#, left_acts(["2026-01-28-000000", "2026-01-28-000000"])),
-            ("retention-one-more", false, r#"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do logs $(day $i); done"#, left_acts(["2026-01-20-000000", "2026-01-28-000000"])),
-            ("retention-many", true, "", left_acts(["2026-01-28-000000", "2026-01-28-000000", "2026-02-01-000000"])),
-            ("retention-old-run", true, "", left_acts(["2026-01-02-000000"])),
-            ("retention-leased", true, r#"lease $(day 5)"#, left_acts(["2026-01-28-000000"])),
+            ("retention-none", false, "", "[\"work\",\"pruneRunFiles\",\"20260128T000000000Z\"]\n[\"work\",\"files\",\".git/ari\"]"),
+            ("retention-few", false, r#"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do turns $(day $i); done"#, left_acts(["20260128T000000000Z", "20260128T000000000Z"])),
+            ("retention-one-more", false, r#"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do logs $(day $i); done"#, left_acts(["20260120T000000000Z", "20260128T000000000Z"])),
+            ("retention-many", true, "", left_acts(["20260128T000000000Z", "20260128T000000000Z", "20260201T000000000Z"])),
+            ("retention-old-run", true, "", left_acts(["20260102T000000000Z"])),
+            ("retention-leased", true, r#"lease $(day 5)"#, left_acts(["20260128T000000000Z"])),
             (
                 "retention-locked",
                 true,
                 r#"lease $(day 5); printf '{"version":1,"run":"%s","pid":1,"start":null,"host":"h","processSpace":null,"root":"/","branch":"b","startedAt":"s"}' $(day 1) >$run/lock.json"#,
-                left_acts(["2026-01-28-000000"]),
+                left_acts(["20260128T000000000Z"]),
             ),
-            ("retention-unreadable", true, r#"lease $(day 5); echo '{' >$run/lock.json; echo '{' >$run/tasks/a.json"#, left_acts(["2026-01-28-000000"])),
+            ("retention-unreadable", true, r#"lease $(day 5); echo '{' >$run/lock.json; echo '{' >$run/tasks/a.json"#, left_acts(["20260128T000000000Z"])),
             (
                 "retention-foreign",
                 true,
                 r#"turns notes; logs notes; results x; echo x >$run/turns/$(day 1).txt; echo x >$run/logs/$(day 2); mkdir -p kept; echo x >kept/x
 ln -s ../../../../kept $run/logs/$(day 4); mv $run/logs/$(day 5) $run/deep; ln -s ../../../../../kept $run/logs/$(day 6)/link; mkdir $run/turns/$(day 11).jsonl.d"#,
-                "${left_acts(["2026-01-28-000000"])}\n[\"work\",\"files\",\"kept\"]",
+                "${left_acts(["20260128T000000000Z"])}\n[\"work\",\"files\",\"kept\"]",
             ),
         ] {
             assert_same_queue_story(story.0, QueueStory { script: "$begin${if story.1 { MANY_RUNS } else { "" }}${story.2}", acts: story.3.clone() })?
