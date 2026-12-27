@@ -1,4 +1,5 @@
 import type { Act } from "./reference-guard";
+import { inboxActs } from "./reference-inbox";
 import { inputLines, loadSource, outcome, type Query } from "./reference-kit";
 
 type Json = Record<string, unknown>;
@@ -52,6 +53,7 @@ export async function approvalActs(root: string, told: Told): Promise<Record<str
     }
   };
   return {
+    ...(await inboxActs(root)),
     alter: (path, ...value: unknown[]) => {
       shown = altered(known(), path, value[0]);
     },

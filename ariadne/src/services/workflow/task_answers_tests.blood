@@ -160,6 +160,7 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             return .None
         },
         "read" | "review" | "reviewTask" | "turns" => review_act(root, name, args)?,
+        "accept" | "choiceOf" | "choose" | "holder" | "inbox" | "proposed" | "refusal" => return inbox_act(root, name, args)?,
         "alter" | "decidable" | "decide" | "proposals" | "rehearse" | "sameState" | "settleProposal" | "show" | "withdrawProposals" | "writeProposal" => return approval_act(root, name, args)?,
         _ => return document_act(root, name, args)?,
     })
@@ -246,7 +247,10 @@ priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Workf
         }
         if name == "vars" {
             if words[1] is .Object { keys, values } {
-                for i in 0..keys.len() { more.push((keys[i].clone(), (values[i].as_str() ?? "").replace("<root>", root))) }
+                for i in 0..keys.len() {
+                    more = more.filter({ own => own.0 != keys[i] })
+                    more.push((keys[i].clone(), (values[i].as_str() ?? "").replace("<root>", root)))
+                }
             }
             lines.push("ok nothing")
             continue
