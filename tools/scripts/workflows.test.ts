@@ -14,6 +14,8 @@ import {
   REPOSITORY_ROOT,
   readYaml,
   SETUP_ACTION,
+  STEP_SHELL,
+  shellOf,
   type Workflow,
   type WorkflowStep,
 } from "./workflow-steps";
@@ -23,6 +25,8 @@ type SetupAction = { runs: { steps: WorkflowStep[] } };
 const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
 const SMOKE_TESTED_CLIS = ["ariadne"];
 const FILE_SIZE_COMMAND = "bun run lint:size";
+const BINARY_UNITS = ["atlas", "sisyphus", "hydra", "argus", "ariadne"];
+const OVER_BUDGET = "is 9 bytes, over the 8-byte budget";
 const readText = (path: string) => readFileSync(path, "utf8");
 const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
 const releasePrWorkflow = readYaml(".github/workflows/release-pr.yml") as Workflow;
@@ -76,7 +80,7 @@ afterEach(() => {
 });
 
 async function runShell(script: string, extraEnv: Record<string, string> = {}) {
-  return await runProcess(["bash", "-e", "-c", script], {
+  return await runProcess([...STEP_SHELL, script], {
     cwd: fixture,
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...extraEnv },
   });
@@ -382,6 +386,22 @@ describe("every action that the repository runs", () => {
   test.each([...workflowFiles, ...actionFiles])("%s pins what it uses to a full commit SHA", (path) => {
     for (const uses of usedActions(path)) expect(uses, `${path}: ${uses}`).toMatch(FULL_SHA);
   });
+
+  test.each(workflowFiles)("%s ends a step when any command of a pipe fails", (path) => {
+    const workflow = readYaml(path) as Workflow;
+    const lenient = Object.entries(workflow.jobs).flatMap(([job, { steps }]) =>
+      steps
+        .filter((step) => step.run !== undefined && !Bun.deepEquals(shellOf(workflow, job, step), STEP_SHELL))
+        .map((step) => `${job}: ${step.name ?? step.run}`),
+    );
+    expect(lenient).toEqual([]);
+  });
+
+  test.each(actionFiles)("%s ends a step when any command of a pipe fails", (path) => {
+    const { steps } = (readYaml(path) as SetupAction).runs;
+    const shells = steps.filter((step) => step.run !== undefined).map((step) => step.shell);
+    expect(shells).toEqual(shells.map(() => "bash"));
+  });
 });
 
 describe("repository CI workflow", () => {
@@ -429,6 +449,30 @@ describe("repository CI workflow", () => {
       chmodSync(executable, EXECUTABLE_MODE);
     }
     expect((await runShell(step.run)).exitCode).toBe(exitCode);
+  });
+
+  test.each(BINARY_UNITS)("fails when the release binary of %s cannot be built or is too large", async (unit) => {
+    const step = ciWorkflow.jobs.blood?.steps.find(({ run }) => run?.includes(`sh ${unit}/scripts/build-release.sh`));
+    if (step?.run === undefined) throw new Error(`No step builds the release binary of ${unit}`);
+    mkdirSync(join(fixture, unit, "scripts"), { recursive: true });
+    writeFileSync(join(fixture, unit, "scripts/build-release.sh"), `echo "error: $1 ${OVER_BUDGET}" >&2; exit 1\n`);
+    const summary = join(fixture, "step-summary.md");
+    writeFileSync(summary, "");
+    const shell = shellOf(ciWorkflow, "blood", step) ?? [];
+    const { exitCode, stderr } = await runProcess([...shell, step.run], {
+      cwd: fixture,
+      env: {
+        GITHUB_OUTPUT: join(fixture, "step-output"),
+        GITHUB_STEP_SUMMARY: summary,
+        PATH: "/usr/bin:/bin",
+        PLATFORM: "linux-arm64",
+        RUNNER_ARCH: "ARM64",
+        RUNNER_OS: "Linux",
+        RUNNER_TEMP: fixture,
+      },
+    });
+    expect({ exitCode, summary: readText(summary) }).toEqual({ exitCode: 1, summary: "" });
+    expect(stderr).toContain(OVER_BUDGET);
   });
 
   test("installs in Integration Tests the very packages that Build packs", () => {

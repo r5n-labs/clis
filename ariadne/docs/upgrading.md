@@ -19,8 +19,8 @@ Where this version cannot run, or where the package manager left out the package
 
 ### Steps
 
-1. Update the package: `bun add -g @r5n/ariadne@latest` or `npm install -g @r5n/ariadne@latest`, or let `ari update --apply` do it. Do not leave optional dependencies out (`--omit=optional`, `--no-optional`): the program is one of them.
-2. Run `ari doctor`. It names what is missing and the fix for it.
+1. Update the package: `bun add -g @r5n/ariadne@latest` or `npm install -g @r5n/ariadne@latest`, or let `ari update --apply` do it, which then also asks to renew the hooks that `ari install --scope user` wrote. Do not leave optional dependencies out (`--omit=optional`, `--no-optional`): the program is one of them.
+2. Run `ari doctor`, in a repository that uses ari. It warns when another version comes first on your `PATH`, which the hooks would start instead of this one, and names the fix for everything that it finds.
 3. If you linked `dist/cli.js` onto your `PATH` or start it from a script, use the command `ari` instead. The file is still there, but only for a run that started before the update.
 4. Update every machine that works on the repository when it suits you. Both versions read what the other wrote and respect each other's locks, so a colleague or a pipeline can stay on 0.18 for a while, and you can go back with `bun add -g @r5n/ariadne@0.18`.
 

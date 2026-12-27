@@ -14,7 +14,9 @@ export type WorkflowStep = {
   with?: Record<string, string>;
   "working-directory"?: string;
 };
+type RunDefaults = { run?: { shell?: string } };
 type WorkflowJob = {
+  defaults?: RunDefaults;
   environment?: string;
   if?: string;
   name?: string;
@@ -28,6 +30,7 @@ type WorkflowJob = {
 };
 export type Workflow = {
   concurrency: { group: string; "cancel-in-progress"?: boolean };
+  defaults?: RunDefaults;
   env: { BUN_VERSION: string };
   jobs: Record<string, WorkflowJob>;
   on: Record<string, unknown>;
@@ -48,8 +51,9 @@ export const REFUSED_EXIT_CODE = 97;
 const SYSTEM_PATH = "/usr/bin:/bin";
 const NETWORK_GUARD_VARIABLE = /^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)$/;
 const PLACE_VARIABLES = ["HOME", "TMPDIR", "BLOOD_CACHE_DIR", "GITHUB_OUTPUT", "GITHUB_PATH", "RUNNER_TEMP"];
-const DEFAULT_STEP_SHELL = ["bash", "-e", "-c"];
-const STEP_SHELLS: Record<string, string[]> = { bash: ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c"] };
+const UNDECLARED_SHELL = ["bash", "-e", "-c"];
+export const STEP_SHELL = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c"];
+const DECLARED_SHELLS: Record<string, string[]> = { bash: STEP_SHELL };
 const WORKFLOW_EXPRESSION = /\$\{\{\s*(.+?)\s*\}\}/g;
 export const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
 export const findStep = (steps: WorkflowStep[], name: string) => steps.find((step) => step.name === name);
@@ -118,10 +122,15 @@ export function fixtureEnvironment(fixture: string): Record<string, string> {
   };
 }
 
+export function shellOf(workflow: Workflow, job: string, step: WorkflowStep): string[] | undefined {
+  const declared = step.shell ?? workflow.jobs[job]?.defaults?.run?.shell ?? workflow.defaults?.run?.shell;
+  return declared === undefined ? UNDECLARED_SHELL : DECLARED_SHELLS[declared];
+}
+
 export async function runStep(steps: WorkflowStep[], name: string, context: StepContext, fixture: string) {
   const step = findStep(steps, name);
   if (!step?.run) throw new Error(`Missing step '${name}'`);
-  const shell = step.shell === undefined ? DEFAULT_STEP_SHELL : STEP_SHELLS[step.shell];
+  const shell = step.shell === undefined ? STEP_SHELL : DECLARED_SHELLS[step.shell];
   if (shell === undefined) throw new Error(`Step '${name}' uses the shell '${step.shell}', which no test runs`);
   const resolve = (text: string) => resolveExpressions(text, context.expressions);
   const stepEnv = Object.fromEntries(Object.entries(step.env ?? {}).map(([key, value]) => [key, resolve(value)]));
