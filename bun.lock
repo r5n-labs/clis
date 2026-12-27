@@ -29,7 +29,7 @@
     },
     "packages/ariadne": {
       "name": "@r5n/ariadne",
-      "version": "0.18.1",
+      "version": "0.18.2",
       "bin": {
         "ari": "dist/cli.js",
         "ariadne": "dist/cli.js",
@@ -43,7 +43,7 @@
     },
     "packages/core": {
       "name": "@r5n/cli-core",
-      "version": "0.8.7",
+      "version": "0.8.8",
       "dependencies": {
         "@clack/core": "catalog:",
         "@clack/prompts": "catalog:",
@@ -57,7 +57,7 @@
     },
     "tools": {
       "name": "@r5n/tools",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "devDependencies": {
         "banditypes": "catalog:",
       },
@@ -67,7 +67,7 @@
     "@biomejs/biome": "2.6.11",
     "@clack/core": "1.6.0",
     "@clack/prompts": "1.9.0",
-    "@r5n/argus": "0.8.0",
+    "@r5n/argus": "0.9.0",
     "@r5n/sisyphus": "0.18.2",
     "@types/bun": "1.5.0",
     "@types/prismjs": "1.26.6",
@@ -109,13 +109,13 @@
 
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
 
-    "@r5n/argus": ["@r5n/argus@0.8.0", "", { "optionalDependencies": { "@r5n/argus-darwin-arm64": "0.8.0", "@r5n/argus-linux-arm64": "0.8.0", "@r5n/argus-linux-x64": "0.8.0" }, "os": [ "linux", "darwin", ], "bin": { "argus": "bin/argus" } }, "sha512-lxy1tySZIqM3dCVVK4cgqDBBd2uVZXxODfhyHhUHZilEjRWCb7AVkk+EUPTs2ftnCNG9yD5Jxj7PhxVZDYkGWw=="],
+    "@r5n/argus": ["@r5n/argus@0.9.0", "", { "optionalDependencies": { "@r5n/argus-darwin-arm64": "0.9.0", "@r5n/argus-linux-arm64": "0.9.0", "@r5n/argus-linux-x64": "0.9.0" }, "os": [ "linux", "darwin", ], "bin": { "argus": "bin/argus" } }, "sha512-QbvE6P/9R719AcgpofdtQWC/0RiOAWQq0CUsD2ihUtjIHw//DYGV4q8LHDJocxqGn2tkReHqLWnvjMR9EiNSzw=="],
 
-    "@r5n/argus-darwin-arm64": ["@r5n/argus-darwin-arm64@0.8.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-V1zPDnPNOg8ve5Xfd1gf+pPRvlpjZl9N65dQB38yrt/UpbYXp9hFK/4gTES4d1ZFEyUWmicE9clanl0KmM12pw=="],
+    "@r5n/argus-darwin-arm64": ["@r5n/argus-darwin-arm64@0.9.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-2uuP9aWoHJk3CDvXoQAzIKwAzhae8+e481yDi6jzszIwJ94EJamOlZH+3Cq7OYgTb4tpXZT/wgsKl+Um5LRIMA=="],
 
-    "@r5n/argus-linux-arm64": ["@r5n/argus-linux-arm64@0.8.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-n3+5d4dko2AbBNw17qhPfeRSqAQyZMvMO7NTR9Ei/2yQn5FMykAE86loEt67IEJfnK6jtQEUuBSEiOkT3m2fng=="],
+    "@r5n/argus-linux-arm64": ["@r5n/argus-linux-arm64@0.9.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-b85YJvQFuodwRl6c6cdh84HViO4W0X2TbAnMGdyJHxgVufzcV+ITzf1mxwogM0VH/0IzrNxwihSfGW9OLJa3kw=="],
 
-    "@r5n/argus-linux-x64": ["@r5n/argus-linux-x64@0.8.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-hhgRInVxD/dGG9xc39TGNzGUwDQm0ySHuE9UdHMs9RfCKcXlIiA0DuKmqz12LemkWsNSEAA05lp5p+rW46vcvg=="],
+    "@r5n/argus-linux-x64": ["@r5n/argus-linux-x64@0.9.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-8bDBaYnsi5A8cDLgu/E3cpwdICRyR3iihTyRBCJx03nEkIEHqtBFHIlT2m3kjQpzoH7RueRJ8TsTixTUZ/LX4A=="],
 
     "@r5n/argus-viewer": ["@r5n/argus-viewer@workspace:argus/viewer"],
 
