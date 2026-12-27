@@ -107,7 +107,7 @@ gone .git/ari/local/imports/20260105T100000000Z.json
 gone .git/ari/local/knowledge
 gone .git/ari/local/knowledge/1c744821a880.md
 gone .git/ari/local/locks
-["sh","git rm -q -r .ari/knowledge; git commit -q -m gone; git worktree add -q -b linked ../linked"]
+["sh","git rm -q -r .ari/knowledge; git commit -q -m gone; git worktree add -q -b linked ../linked; mkdir -p ../linked/.ari"]
 ok nothing
 gone .ari/knowledge/run-the-whole-suite-before-a.md
 ["put","../proposals/p.json","{\"source\":\"claude\",\"entries\":[{\"kind\":\"constraint\",\"local\":false,\"text\":\"Run the whole suite.\",\"from\":[\"0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3\",\"0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3\",\"29c309a86c59fad8f612cbc472edd8a10dd328dfa829f575d3d28dbff44472c4\"]}],\"rejected\":[\"cb1b7e9a55e5ac097c9c3e7c99404aaba5710bf42ecdd46d060c903819a521da\",\"cb1b7e9a55e5ac097c9c3e7c99404aaba5710bf42ecdd46d060c903819a521da\"]}"]
@@ -1354,22 +1354,26 @@ ok {"by":"settings","decides":true,"label":"<home>/claude-config/settings.json",
 git <rev-parse> <--git-common-dir> |
 ["put",".claude/settings.json","{\"autoMemoryEnabled\":false}"]
 ok nothing
-["sh","git worktree add -q -b linked ../linked"]
+["sh","git worktree add -q -b linked ../linked; mkdir -p ../linked/.ari"]
 ok nothing
 ["autoMemory",{"in":"../linked"}]
-refused Exit "Ariadne is not initialised in this repository" | "Run 'ari install'"
+ok {"by":"nothing","decides":true,"off":false}
+git <rev-parse> <--git-common-dir> |
 ["put","../linked/.claude/settings.json","{\"autoMemoryEnabled\":false}"]
 ok nothing
 ["pendingImport",{"in":"../linked"}]
-refused Exit "Ariadne is not initialised in this repository" | "Run 'ari install'"
+ok 4
+git <rev-parse> <--git-common-dir> |
 ["put","../linked/.claude/settings.local.json","{\"autoMemoryEnabled\":true}"]
 ok nothing
 ["autoMemory",{"in":"../linked"}]
-refused Exit "Ariadne is not initialised in this repository" | "Run 'ari install'"
+ok {"by":"settings","decides":false,"label":".claude/settings.json","off":true,"scope":"project","value":false}
+git <rev-parse> <--git-common-dir> |
 ["put",".claude/settings.local.json","{\"autoMemoryEnabled\":true}"]
 ok nothing
 ["autoMemory",{"in":"../linked"}]
-refused Exit "Ariadne is not initialised in this repository" | "Run 'ari install'"
+ok {"by":"settings","decides":false,"label":".claude/settings.local.json","off":false,"scope":"local","value":true}
+git <rev-parse> <--git-common-dir> |
 ["remove",".claude/settings.local.json"]
 ok nothing
 ["sh","mkdir -p .git/ari/local/imports; i=100; while [ $i -lt 200 ]; do id=20250101T000000${i}Z; echo '{\"at\":\"x\",\"id\":\"ID\",\"kind\":\"undo\",\"removed\":[],\"reopened\":[],\"undoes\":\"none\",\"version\":1}' | sed \"s/ID/$id/\" >.git/ari/local/imports/$id.json; i=$((i+1)); done"]

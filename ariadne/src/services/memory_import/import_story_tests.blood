@@ -80,7 +80,7 @@ priv fn location_story() -> Vec<std.json.Value> {
     let story = fresh_home()
     let config: [(str, str); 1] = [("CLAUDE_CONFIG_DIR", "<home>/claude-config")]
     story.append_move([
-        asking("locateMemory", [], []), asking("importCandidates", [], []), told(["sh", "mkdir -p src; git worktree add -q -b linked ../linked"]), memory_step("fact.md", "A fact.\n"), asking("locateMemory", [], []), asking("locateMemory", [("in", "../linked")], []), asking("importCandidates", [("in", "../linked")], []),
+        asking("locateMemory", [], []), asking("importCandidates", [], []), told(["sh", "mkdir -p src; git worktree add -q -b linked ../linked; mkdir -p ../linked/.ari"]), memory_step("fact.md", "A fact.\n"), asking("locateMemory", [], []), asking("locateMemory", [("in", "../linked")], []), asking("importCandidates", [("in", "../linked")], []),
         asking_with("locateMemory", config, [], []), told(["put", "$OTHER_CONFIG/projects/<project>/memory/fact.md", "A fact.\n"]), asking_with("locateMemory", config, [], []), asking_with("locateMemory", [("CLAUDE_CONFIG_DIR", "")], [], []),
         told(["put", "$OTHER_CONFIG/projects/shared_Name-1/memory/shared.md", "Shared.\n"]), asking_with("locateMemory", [("CLAUDE_CODE_PROJECT_DIR_NAME", "shared_Name-1")], [], []), told(["put", "$OTHER_CONFIG/projects/${repeated("x", 64)}/memory/a.md", "x"]), told(["put", "$OTHER_CONFIG/projects/${repeated("x", 65)}/memory/a.md", "x"]),
         told(["put", "$OTHER_CONFIG/projects/has space/memory/a.md", "x"]), told(["put", "$OTHER_CONFIG/projects/dots.in.name/memory/a.md", "x"]),
@@ -94,7 +94,7 @@ priv fn location_story() -> Vec<std.json.Value> {
         story.append_move([told(["put", "../.claude/settings.json", text.clone()]), asking("locateMemory", [], [])])
     }
     story.append_move([
-        told(["sh", "head -c 262144 /dev/zero | tr '\\0' ' ' >../.claude/settings.json"]), asking("locateMemory", [], []), told(["sh", "echo >>../.claude/settings.json"]), asking("locateMemory", [], []), told(["sh", "rm ../.claude/settings.json; mkdir ../.claude/settings.json"]), asking("locateMemory", [], []), told(["remove", "../.claude/settings.json"]),
+        told(["sh", "head -c 262144 /dev/zero | tr '\\0' ' ' >../.claude/settings.json"]), asking("locateMemory", [], []), told(["sh", "echo >>../.claude/settings.json"]), asking("locateMemory", [], []), told(["sh", "rm ../.claude/settings.json; mkdir ../.claude/settings.json"]), asking("locateMemory", [], []), told(["sh", "rmdir ../.claude/settings.json; ln -s settings.json ../.claude/settings.json"]), asking("locateMemory", [], []), told(["remove", "../.claude/settings.json"]),
         told(["put", ".claude/settings.json", "{\"autoMemoryDirectory\":\"<home>/anywhere/memory\"}"]), asking("locateMemory", [], []), told(["put", ".claude/settings.local.json", "{\"autoMemoryDirectory\":\"<home>/anywhere/memory\"}"]), told(["put", "../linked/.claude/settings.json", "{\"autoMemoryDirectory\":\"x\"}"]), asking("locateMemory", [("in", "../linked")], []), asking("locateMemory", [], []),
         told(["put", ".claude/settings.json", "{"]), asking("locateMemory", [], []), asking("importCandidates", [], []), told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["remove", ".claude/settings.local.json"]), asking("importCandidates", [], []),
         told(["put", "../exported/fact.md", "A fact.\n"]), asking("locateMemory", [("from", "../exported")], []), asking("importCandidates", [("from", "<home>/exported")], []), asking("importCandidates", [("from", "<home>/exported/../exported/")], []), asking("importCandidates", [("from", "nowhere")], []), asking("importCandidates", [("from", "<home>/exported/fact.md")], []),
@@ -112,6 +112,8 @@ priv fn prefix_steps() -> Vec<std.json.Value> {
         if !directory.is_empty() { out.push(told(["put", "../.claude/projects/$directory/memory/long.md", "Long.\n"])) }
         if asks { for main in mains { out.push(asking("locateMemory", [("main", main.clone())], [])) } }
     }
+    let crowded = asking_with("locateMemory", [("CLAUDE_CONFIG_DIR", "<home>/many")], [("main", mains[1].clone())], [])
+    out.append_move([told(["sh", "mkdir -p ../many/projects/-srv-${repeated("a", 195)}-abc123/memory; cd ../many/projects; seq 2 4096 | xargs touch"]), copied(crowded), told(["sh", "touch ../many/projects/4097"]), crowded, told(["remove", "../many"])])
     out
 }
 
@@ -119,17 +121,17 @@ priv fn prefix_steps() -> Vec<std.json.Value> {
 priv fn candidates_story() -> Vec<std.json.Value> {
     let story = fresh_home()
     story.append_move(memory_steps())
-    story.append_move([asking("importCandidates", [], []), told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), asking("importCandidates", [], []), told(["remove", MEMORY_PLACE])])
-    let texts: [(str, str); 30] = [
+    story.append_move([stored("other-tool", .Fact, "Another tool kept this.") { entry => KnowledgeEntry { sources: ["cursor-memory:${hash_of(FEEDBACK)}"], ..entry.clone() } }, asking("importCandidates", [], []), told(["remove", ".ari/knowledge/other-tool.md"]), told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), asking("importCandidates", [], []), told(["remove", MEMORY_PLACE])])
+    let texts: [(str, str); 32] = [
         ("a.md", ""), ("b.md", "---"), ("c.md", "---\n---"), ("d.md", "---\n---\n"), ("e.md", "---\nname: x\n"), ("f.md", " --- \r\nname:  \"quoted\"  \r\ndescription : 'it''s'\r\ntype:user\r\nmodified: 2026-01-05\r\n---\t\r\nBody\r\nmore\r\n"), ("g.md", "---\nname: \"half\ntype: feedback \nname: again\nother: x\n9a: y\n_b: z\n name: no\ntype : \n---\nx"),
         ("h.md", "---\n${repeated("a: b\n", 48)}---\nlast fence that counts"), ("i.md", "---\n${repeated("a: b\n", 49)}---\nlate fence"), ("j.md", "---\ntype: \"user\"\n---\nmine"), ("k.md", "---\ntype: User\n---\nx"), ("l.md", "---\nname: a\rb\ntype: x\u{2028}y\ndescription: \"\u{A0}\"\n---\nx"), ("m.md", "\u{FEFF}---\nname: bom\n---\nx"), ("n.md", "----\nname: x\n---\n"),
         ("o.md", "Mail someone@example.org or 10.1.2.3.\nThe host is db.example.internal.\r\nSee /Users/someone/x and call +1 555 010 9999."), ("p.md", "---\ntype: project\n---\nsomeone@example.org"), ("q.md", "nothing private: 127.0.0.1, me@localhost, v1.2.3.4"), ("Z.md", "x"), ("ż.md", "x"), ("\u{1F600}.md", "x"), ("\u{FFEE}.md", "x"), (".md", "hidden"), ("a.txt", "x"), ("a.MD", "x"), ("sub/a.md", "x"),
-        ("with space.md", "x"), ("r.md", "---\nname: ''\ndescription: \"\ntype: \"'\n---\n"), ("s.md", "---\nname: \"a\" \"b\"\n---\n"), ("t.md", "\n---\nname: x\n---\n"), ("u.md", "---\nname:: x\ntype :: y\n---\n"),
+        ("with space.md", "x"), ("r.md", "---\nname: ''\ndescription: \"\ntype: \"'\n---\n"), ("s.md", "---\nname: \"a\" \"b\"\n---\n"), ("t.md", "\n---\nname: x\n---\n"), ("u.md", "---\nname:: x\ntype :: y\n---\n"), ("%C5.md", "x"), ("%zz.md", "x"),
     ]
     for (name, text) in texts { story.push(memory_step(name, text)) }
     story.append_move([
         memory_step("MEMORY.md", "[a](a.md) [again](a.md) [b](./b.md) [c](<c.md>) [d](d.md \"title\") [e]( e.md ) [f](f.md#part) [g](g.md?x=1) [h](h.md#a?b) [self](MEMORY.md) [none](none.md) [space](with%20space.md) [z](%C5%BC.md) [bad](%zz.md) [cut](j%2) [cut](k.md%) [half](%C5.md) [x](../x/l.md) [y](././m.md)\n[broken\n](n.md) [t](t.md 'single') [s](<s.md> \"a\") (q.md) ](p.md) ![i](o.md)\n---\ntype: user\n---\nsomeone@example.org"),
-        told(["link", "a.md", "$MEMORY_PLACE/link.md"]), told(["sh", "printf 'a\\377b\\n' >'$MEMORY_PLACE/bytes.md'"]), told(["scanMemory", MEMORY_PLACE]), asking("importCandidates", [], []), told(["remove", MEMORY_PLACE]),
+        told(["link", "a.md", "$MEMORY_PLACE/link.md"]), told(["sh", "printf 'a\\377b\\n' >'$MEMORY_PLACE/bytes.md'"]), told(["scanMemory", MEMORY_PLACE]), asking("importCandidates", [], []), told(["remove", MEMORY_PLACE]), memory_step("MEMORY.md", "---\ntype: user\n---\n- [a](a.md)\n"), told(["scanMemory", MEMORY_PLACE]), told(["remove", MEMORY_PLACE]),
         told(["sh", "rm -rf ../exported; mkdir ../exported; cd ../exported; yes aaaaaaa | head -c 262144 >a.md; cp a.md b.md; echo >>b.md; for i in c d e f g h; do cp a.md $$i.md; done; head -c 262143 a.md >i.md; echo x >j.md; printf x >k.md; printf x >l.md"]),
         told(["scanSizes", "../exported"]), told(["remove", "../exported"]), told(["sh", "mkdir ../exported; i=100; while [ $$i -lt 203 ]; do echo $$i >../exported/$$i.md; i=$$((i+1)); done; head -c 262145 /dev/zero >../exported/000.md; echo x >../exported/MEMORY.md"]), told(["scanSizes", "../exported"]), told(["scanMemory", "nowhere"]),
     ])

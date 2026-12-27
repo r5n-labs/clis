@@ -52,7 +52,7 @@ priv fn thrown_import_id(mut g: std.rand.Rng, second: u64) -> std.json.Value {
 /// them happen in a linked working tree.
 priv fn thrown_import_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
     let out = fresh_home()
-    out.append_move([told(["sh", "git worktree add -q -b linked ../linked"]), told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", "../linked/.claude/settings.json", NO_AUTO_MEMORY])])
+    out.append_move([told(["sh", "git worktree add -q -b linked ../linked; mkdir -p ../linked/.ari"]), told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", "../linked/.claude/settings.json", NO_AUTO_MEMORY])])
     let hashes: Vec<str> = []
     let second: u64 = 0
     while out.len() < count {
