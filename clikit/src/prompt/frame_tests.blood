@@ -13,6 +13,18 @@ priv fn lines_of(f: Frame) -> str {
     std.text.join(texts, "\n")
 }
 
+/// The rows that record what was asked and answered, one per line.
+priv fn record_text(a: Asked, step: Step, look: Look) -> str {
+    lines_of(Frame { rows: record_rows(a, step, look) })
+}
+
+/// The rows of `text` in `width` cells.
+priv fn wrapped(text: str, width: u64) -> Vec<str> {
+    let rows: Vec<str> = []
+    for part in wrap(text, width) { rows.push(text[part.from..part.to].clone()) }
+    rows
+}
+
 /// `a` without colour on a terminal of `width` cells and `height` rows.
 priv fn plain(a: Asked, width: u64, height: u64) -> str {
     lines_of(frame_of(a, Look { width, height, colour: false }))
@@ -61,7 +73,7 @@ test "clikit: prompt frames escape control characters in every text" {
     let line = Asked { message: "m", keys: "k", line: LineState { text: "a\nb", at: 3 } }
     let f = frame_of(line, Look { width: 40, height: 24, colour: false })
     assert lines_of(f) == "? m\n  › a\\u000ab\n  k" && f.cursor == .Some((1, 12))
-    assert record_row(line, .Answered, Look { width: 40, height: 24, colour: false }).text == "✓ m: a\\u000ab"
+    assert record_text(line, .Answered, Look { width: 40, height: 24, colour: false }) == "✓ m: a\\u000ab"
 }
 
 test "clikit: prompt frames fit any terminal" {
@@ -70,7 +82,9 @@ test "clikit: prompt frames fit any terminal" {
     for width in 1..50 {
         for height in 3..12 {
             for at in [0u64, 14, 29] {
-                let f = frame_of(list_of("A question that is longer than a narrow row", labels, at), Look { width, height, colour: false })
+                let a = list_of("A question that is longer than a narrow row", labels, at)
+                if at == 14 { a.list.complaint = "Pick another one" }
+                let f = frame_of(a, Look { width, height, colour: false })
                 assert f.rows.len() <= height
                 for r in f.rows { assert r.cells <= width && std.text.str_width(r.text) == r.cells }
                 if width > 14 { assert lines_of(f).contains("› package-$at") }
@@ -80,28 +94,74 @@ test "clikit: prompt frames fit any terminal" {
     assert plain(list_of("Pick", labels, 14), 60, 6) == "? Pick\n    package-12 with a long name\n    package-13 with a long name\n  › package-14 with a long name\n    package-15 with a long name\n  15 of 30 · KEYS"
 }
 
-test "clikit: prompt questions wrap between words and are cut at the last row" {
-    assert wrap("one two three", 7, 9) == ["one two", "three"]
-    assert wrap("one two three four", 7, 2) == ["one two", "three…"]
-    assert wrap("abcdefgh", 4, 9) == ["abc…"] && wrap("", 4, 1) == [""]
+/// The text of `rows` without the two cells in front of each row and without spaces.
+priv fn words_in(rows: [Row]) -> str {
+    let out = ""
+    for r in rows { out.push(r.text[std.text.next_grapheme(r.text, std.text.next_grapheme(r.text, 0))..]) }
+    out.replace(" ", "")
+}
+
+test "clikit: prompt questions and records keep every character at any width, inside the row" {
+    let a = list_of("Send 日本語のプロジェクト/packages to https://example.com/a/long/path?q=1 now?", ["no", "the 二番目 answer/with/a/long/path"], 1)
+    let asked = a.message.replace(" ", "")
+    for width in 4..90 {
+        let look = Look { width, height: 6, colour: false }
+        let rows = whole_question(a, look)
+        let record = record_rows(a, .Answered, look)
+        assert words_in(rows) == asked && words_in(record) == "${asked}the二番目answer/with/a/long/path"
+        for r in rows { assert r.cells <= width && std.text.str_width(r.text) == r.cells }
+        for r in record { assert r.cells <= width && std.text.str_width(r.text) == r.cells }
+        assert strip_vt(lines_of(Frame { rows: record_rows(a, .Answered, Look { width, height: 6, colour: true }) })) == lines_of(Frame { rows: record })
+        let f = frame_of(a, look)
+        assert f.rows.len() <= look.height && f.is_cut == (rows.len() > 4)
+        assert lines_of(f).starts_with(if f.is_cut { rows[0].text.clone() } else { lines_of(Frame { rows }) })
+    }
+}
+
+/// The allocations that drawing a list of `count` choices with hints takes on `height` rows.
+priv fn cost_of_list(count: u64, height: u64) -> u64 {
+    let a = list_of("Pick", [], 0)
+    for i in 0..count { a.choices.push(Choice { label: "a package with a long name $i", hint: "1.0.0" }) }
+    a.list.count = count
+    let before = std.perf.heap_allocs()
+    let f = frame_of(a, Look { width: 80, height, colour: false })
+    let cost = std.perf.heap_allocs() - before
+    assert f.rows.len() == std.num.min(count + 2, height)
+    cost
+}
+
+test "clikit: prompt lists measure every label once for a frame, not once for a row" {
+    assert cost_of_list(100, 200) < cost_of_list(50, 200) * 3
+    assert cost_of_list(100, 22) - cost_of_list(100, 12) < 100
+}
+
+test "clikit: prompt questions wrap between words, and inside a word wider than a row" {
+    assert wrapped("one two three", 7) == ["one two", "three"]
+    assert wrapped("abcdefghij", 4) == ["abcd", "efgh", "ij"] && wrapped("", 4) == [""] && wrapped("abcd", 4) == ["abcd"]
+    assert wrapped("to abcdefgh now", 5) == ["to", "abcde", "fgh", "now"]
+    assert wrapped("  a  b   ccc ", 6) == ["  a  b", "ccc "] && wrapped("ab   ", 3) == ["ab"]
+    assert wrapped("\u{4f60}\u{597d}\u{4f60} \u{597d}", 5) == ["\u{4f60}\u{597d}", "\u{4f60} \u{597d}"]
+    assert wrapped("e\u{301}e\u{301}e\u{301}", 2) == ["e\u{301}e\u{301}", "e\u{301}"] && wrapped("\u{4f60}a", 1) == ["\u{4f60}", "a"]
+    assert wrapped("one\n\n  two three\n", 6) == ["one", "", "  two", "three", ""]
     assert cut("żółw", 3) == "żó…" && cut("ab", 2) == "ab" && cut("ab", 0) == "" && cut("\u{4f60}\u{597d}", 3) == "\u{4f60}…"
 }
 
-test "clikit: prompt records say what was answered in one row" {
+test "clikit: prompt records say what was asked and what was answered" {
     let look = Look { width: 60, height: 24, colour: false }
     let a = list_of("Pick?", ["one", "two"], 1)
-    assert record_row(a, .Answered, look).text == "✓ Pick? two" && record_row(a, .Cancelled, look).text == "✗ Pick? cancelled"
+    assert record_text(a, .Answered, look) == "✓ Pick? two" && record_text(a, .Cancelled, look) == "✗ Pick? cancelled"
     a.list.many = true
     a.list.ticked = [true, true]
     a.message = "Pick"
-    assert record_row(a, .Answered, look).text == "✓ Pick: one, two"
+    assert record_text(a, .Answered, look) == "✓ Pick: one, two"
     a.list.ticked = [false, false]
-    assert record_row(a, .Answered, look).text == "✓ Pick: none"
+    assert record_text(a, .Answered, look) == "✓ Pick: none"
     let line = Asked { message: "Say", keys: "", line: LineState { text: " " } }
-    assert record_row(line, .Answered, look).text == "✓ Say: none"
+    assert record_text(line, .Answered, look) == "✓ Say: none"
     line.line.text = "hello there"
-    assert record_row(line, .Answered, look).text == "✓ Say: hello there"
-    assert record_row(line, .Answered, Look { width: 10, height: 24, colour: false }).text == "✓ Say: he…"
+    assert record_text(line, .Answered, look) == "✓ Say: hello there"
+    assert record_text(line, .Answered, Look { width: 10, height: 24, colour: false }) == "✓ Say:\n  hello\n  there"
+    assert record_text(line, .Cancelled, Look { width: 7, height: 24, colour: false }) == "✗ Say:\n  cance\n  lled"
 }
 
 test "clikit: prompt repaints replace the rows drawn before, also in a narrower window" {
