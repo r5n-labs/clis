@@ -293,9 +293,11 @@ jobs:
       - name: Install Blood
         uses: ./tools/github/blood
 
-      - name: Fetch the Blood dependencies of sisyphus
-        working-directory: sisyphus
-        run: ~/.blood/bin/blood pkg fetch
+      - name: Fetch the Blood dependencies
+        run: |
+          for member in sisyphus ariadne; do
+            (cd "$member" && ~/.blood/bin/blood pkg fetch)
+          done
 
       - name: Check and lint every Blood member
         run: |
@@ -324,6 +326,9 @@ jobs:
 
       - name: Run the argus tests
         run: sh argus/scripts/test.sh
+
+      - name: Run the ariadne tests
+        run: sh ariadne/scripts/test.sh
 
       - name: Test the npm launcher
         run: sh atlas/scripts/launcher-test.sh
@@ -496,9 +501,11 @@ jobs:
       - name: Install Blood
         uses: ./tools/github/blood
 
-      - name: Fetch the Blood dependencies of sisyphus
-        working-directory: sisyphus
-        run: ~/.blood/bin/blood pkg fetch
+      - name: Fetch the Blood dependencies
+        run: |
+          for member in sisyphus ariadne; do
+            (cd "$member" && ~/.blood/bin/blood pkg fetch)
+          done
 
       - name: Install npm 11
         env:
