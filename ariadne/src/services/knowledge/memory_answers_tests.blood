@@ -111,6 +111,12 @@ priv fn memory_act(root: str, name: str, args: [std.json.Value]) -> Option<std.j
         "archiveKnowledge" => entry_json(archive_knowledge(root, local, a, ArchiveOptions { force: args[1].get_view("force") is .Some(b) && (b.as_bool() ?? false), superseded_by: member_or_none(args[1], "supersededBy") })?),
         "budgetFor" => budget_json(budget_for(args[0].as_u64() ?? 0, texts_of(args[1]))),
         "buildContext" => shown_pack_json(build_context(root, context_options_of(args[0]))?),
+        "carryOutCauses" => {
+            let fault = plain_fault(text_at(args, 1))
+            fault.causes = [text_at(args, 2)]
+            let .Err(stopped) = (try carry_out_logged(LedgerEntry { id: "20260105T100000000Z", at: "x", work: ledger_work_of(args[0]) }, .Err(fault))) else { return .None }
+            texts_json(stopped.causes)
+        },
         "carryOutLogged" => {
             carry_out_logged(LedgerEntry { id: "20260105T100000000Z", at: "x", work: ledger_work_of(args[0]) }, if given_text(args, 1) is .Some(message) { .Err(plain_fault(message)) } else { .Ok(()) })?
             return .None

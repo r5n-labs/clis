@@ -134,6 +134,14 @@ refused Exit "Invalid knowledge entry \"local:0123456789ac\": the file must star
 ok {"entries":[{"created":"2026-01-05","id":"local:0123456789ab-10","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"0123456789ab-10.md"},{"created":"2026-01-05","id":"local:0123456789ab-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ünïcode ✨ 🎉"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."},{"created":"2026-01-05","id":"local:eeeeeeeeeeee","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"New."},{"created":"2026-01-05","id":"local:ffffffffffff","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"ffffffffffff.md"}],"unreadable":[{"id":"local:0123456789ac","path":"<root>/.git/ari/local/knowledge/0123456789ac.md","problem":"Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter","text":"not an entry\n"}]}
 ["readLocalEntry","local:0123456789ac"]
 refused Exit "Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ac.md; local entries are not in git"
+["sh","mv .git/ari/local/knowledge .git/ari/local/kept; echo x >.git/ari/local/knowledge"]
+ok nothing
+["readLocalEntry","builds-use-bun"]
+ok null
+["readLocalEntry","local:0123456789ab"]
+refused Error "ENOTDIR: not a directory, scandir '<root>/.git/ari/local/knowledge'" | ""
+["sh","rm .git/ari/local/knowledge; mv .git/ari/local/kept .git/ari/local/knowledge"]
+ok nothing
 .git/ari/local/knowledge private directory
 .git/ari/local/knowledge/.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n.md\n"
 .git/ari/local/knowledge/0123456789a.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789a.md\n"

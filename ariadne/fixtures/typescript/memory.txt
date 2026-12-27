@@ -33,7 +33,7 @@ ok []
 ok nothing
 ["activeSources"]
 ok []
-["put",".ari/tasks/greeting.md","---\ntitle: Task greeting\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
+["put",".ari/tasks/greeting.md","---\ntitle: \"Task greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
 ok nothing
 ["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
 ok nothing
@@ -148,22 +148,22 @@ ok {"entry":{"created":"2026-01-01","id":"profile-rule","kind":"constraint","sco
 refused Exit "Knowledge entry \"missing\" does not exist" | "Run 'ari memory --all' to see every entry"
 ["showKnowledge","local:0123456789ab"]
 refused Exit "Knowledge entry \"local:0123456789ab\" does not exist" | "Run 'ari memory --all' to see every entry"
-["put",".ari/tasks/first.md","---\ntitle: Task first\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
+["put",".ari/tasks/first.md","---\ntitle: \"Task first\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
 ok nothing
 ["put",".ari/tasks/first.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"first\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\",\"runner-fact\",\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
 ok nothing
-["put",".ari/tasks/second.md","---\ntitle: Task second\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
+["put",".ari/tasks/second.md","---\ntitle: \"Task second\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
 ok nothing
 ["put",".ari/tasks/second.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"second\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
 ok nothing
-["put",".ari/tasks/third.md","---\ntitle: Task third\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
+["put",".ari/tasks/third.md","---\ntitle: \"Task third\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
 ok nothing
 ["put",".ari/tasks/third.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"third\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"ready\"}"]
 ok nothing
 ["showKnowledge","profile-rule"]
-ok {"entry":{"created":"2026-01-01","id":"profile-rule","kind":"constraint","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Profile resolution stays synchronous."},"uses":0}
+ok {"entry":{"created":"2026-01-01","id":"profile-rule","kind":"constraint","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Profile resolution stays synchronous."},"uses":3}
 ["showKnowledge","runner-fact"]
-ok {"entry":{"created":"2026-01-01","id":"runner-fact","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The runners are macOS machines."},"uses":0}
+ok {"entry":{"created":"2026-01-01","id":"runner-fact","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The runners are macOS machines."},"uses":1}
 ["showKnowledge","old-fact"]
 ok {"entry":{"created":"2026-01-01","id":"old-fact","kind":"fact","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Profiles were resolved lazily."},"uses":0}
 ["archiveKnowledge","profile-rule",{"force":false}]
@@ -204,6 +204,13 @@ ok nothing
 ["repositoryFiles"]
 ok [".gitignore","docs/a b.md","src/a.ts"]
 git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["sh","h=$(git hash-object -w src/a.ts); git update-index --force-remove src/a.ts; for i in 1 2; do echo \"100644 $h $i\tsrc/a.ts\"; done | git update-index --index-info"]
+ok nothing
+["repositoryFiles"]
+ok [".gitignore","docs/a b.md","src/a.ts"]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["sh","git add src"]
+ok nothing
 ["listEntries",{"all":false,"filter":{"kinds":[],"paths":["src/**"],"task":null,"tier":null}}]
 ok [{"created":"2026-01-05","id":"decision","kind":"decision","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"???"},{"created":"2026-01-05","id":"decision-2","kind":"decision","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"???"},{"created":"2026-02-28","id":"profile-resolution-stays-synchronous","kind":"constraint","scope":["src/{a,b}/**","docs/**"],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"Profile resolution stays synchronous"},{"created":"2026-01-05","id":"same-words","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Same words"},{"created":"2026-01-05","id":"same-words-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Same words"},{"created":"2026-02-28","id":"zazolc-gesla-jazn-stays-as-it","kind":"gotcha","scope":["src/[a,b].ts"],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"Zażółć gęślą jaźń: 😀 stays\nas it is"},{"created":"2026-02-28","id":"local:379e245ddd2a-2","kind":"decision","scope":[],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"The staging database answers on db7.corp.internal port 6432"},{"created":"2026-02-28","id":"local:379e245ddd2a","kind":"fact","scope":["src/**"],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"The staging database answers on db7.corp.internal port 6432"}]
 git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
@@ -669,7 +676,7 @@ ok true
 ["isChangeable",""]
 ok true
 === superseded
-["put",".ari/tasks/notes.md","---\ntitle: Task notes\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
+["put",".ari/tasks/notes.md","---\ntitle: \"Task notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
 ok nothing
 ["put",".ari/tasks/notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
 ok nothing
@@ -838,6 +845,26 @@ git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["supersedeEntry","release-fact",{"text":"Releases take a very long time, much longer than ten minutes."},false]
 refused Exit "Invalid note: note.text is 61 bytes, but a knowledge entry holds at most 47" | "Shorten the text or fix the --kind and --scope values"
 git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":24,\"maxEntryBytes\":24}}"]
+ok nothing
+["supersedeEntry","signed-tags",{"text":"Every tag is signed."},true]
+refused KnowledgeOverBudget "Constraints and decisions would hold 66 bytes of active text, over knowledge.maxBytes (24)" | "No task is active, so ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json; inside a task, keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["supersedeEntry","signed-tags",{"text":"Tags carry seal."},true]
+ok {"entry":{"created":"2026-01-05","id":"tags-carry-seal","kind":"decision","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["signed-tags"],"text":"Tags carry seal."},"ledger":"20260105T100000000Z-4","superseded":[{"id":"signed-tags","supersededBy":"tags-carry-seal"}]}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/signed-tags.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tags-carry-seal\"\ncreated: \"2026-01-01\"\n---\nTags are signed.\n"
+.ari/knowledge/tags-carry-seal.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"signed-tags\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTags carry seal.\n"
+.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"archived\": [\n    {\n      \"id\": \"signed-tags\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"decision\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nTags are signed.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"f6c1555fd2fb2cc64d1ef0faf4c3030a3c9aa8a5acb8328e38956cdb1a27ec70\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"8fa77e1c45d82d6f93a91a264b33d790b8cf5b6b2ad7f35d966a6c9c6f7f423a\",\n      \"supersededBy\": \"tags-carry-seal\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"tags-carry-seal\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"signed-tags\"\n      ],\n      \"sha256\": \"f41dc9c189c5b2ddf0d139f428adf29813885eef141a39200745b295fed47ef6\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes signed-tags\",\n  \"version\": 1\n}\n"
+["supersedeEntry","release-rule",{"text":"Releases go through CI."},true]
+refused KnowledgeArchived "Knowledge entry \"release-rule\" is already archived" | "It is superseded by \"releases-go-through-the-release-workflow\"; pass --supersedes releases-go-through-the-release-workflow to correct the entry that holds now"
+git <rev-parse> <--git-path> <ari> |
 ["remove",".ari/config.json"]
 ok nothing
 ["remove",".ari/knowledge"]
@@ -846,6 +873,7 @@ gone .ari/knowledge/release-fact.md
 gone .ari/knowledge/release-rule.md
 gone .ari/knowledge/releases-go-through-the-release-workflow.md
 gone .ari/knowledge/signed-tags.md
+gone .ari/knowledge/tags-carry-seal.md
 ["put",".ari/config.json","{}"]
 ok nothing
 ["put",".ari/knowledge/builds-use-npm.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use npm.\n"]
@@ -887,64 +915,64 @@ ok nothing
 refused Exit "Invalid note: note.scope[0] holds a line break or control character" | "The scope is inherited from \"tabbed\"; pass --scope to replace it"
 git <rev-parse> <--git-path> <ari> |
 ["supersedeEntry","tabbed",{"text":"Builds use Bun, not npm.","scope":["src/**"]},false]
-ok {"entry":{"created":"2026-01-05","id":"builds-use-bun-not-npm","kind":"fact","scope":["src/**"],"sources":[],"status":"active","supersededBy":null,"supersedes":["tabbed"],"text":"Builds use Bun, not npm."},"ledger":"20260105T100000000Z-4","superseded":[{"id":"tabbed","supersededBy":"builds-use-bun-not-npm"}]}
+ok {"entry":{"created":"2026-01-05","id":"builds-use-bun-not-npm","kind":"fact","scope":["src/**"],"sources":[],"status":"active","supersededBy":null,"supersedes":["tabbed"],"text":"Builds use Bun, not npm."},"ledger":"20260105T100000000Z-5","superseded":[{"id":"tabbed","supersededBy":"builds-use-bun-not-npm"}]}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-use-bun-not-npm.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"tabbed\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use Bun, not npm.\n"
 .ari/knowledge/tabbed.md open "---\nkind: \"fact\"\nscope: [\"src/\\tapp/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun-not-npm\"\ncreated: \"2026-01-01\"\n---\nTabs.\n"
-.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"archived\": [\n    {\n      \"id\": \"tabbed\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: [\\\"src/\\\\tapp/**\\\"]\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nTabs.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"c73bf173250fb5605dbec28d333876ad5080d310237b2776eeae452d43bac67f\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"2922677496344cd41eeee2500982125f413b1add4315d720504b60f0cf0476d3\",\n      \"supersededBy\": \"builds-use-bun-not-npm\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-bun-not-npm\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"tabbed\"\n      ],\n      \"sha256\": \"a106fffc8bb04cd339f2b7c21d3028968f41f03d552ae85435b33566ada87266\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes tabbed\",\n  \"version\": 1\n}\n"
+.git/ari/sleep/20260105T100000000Z-5.json private "{\n  \"archived\": [\n    {\n      \"id\": \"tabbed\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: [\\\"src/\\\\tapp/**\\\"]\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nTabs.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"c73bf173250fb5605dbec28d333876ad5080d310237b2776eeae452d43bac67f\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"2922677496344cd41eeee2500982125f413b1add4315d720504b60f0cf0476d3\",\n      \"supersededBy\": \"builds-use-bun-not-npm\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-bun-not-npm\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"tabbed\"\n      ],\n      \"sha256\": \"a106fffc8bb04cd339f2b7c21d3028968f41f03d552ae85435b33566ada87266\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-5\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes tabbed\",\n  \"version\": 1\n}\n"
 ["put",".ari/knowledge/crlf.md","---\r\nkind: fact\r\ncreated: \"2026-01-01\"\r\n---\r\nBuilds use ant.\r\n"]
 ok nothing
 .ari/knowledge/crlf.md open "---\r\nkind: fact\r\ncreated: \"2026-01-01\"\r\n---\r\nBuilds use ant.\r\n"
 ["supersedeEntry","crlf",{"text":"Builds use ant again."},false]
-ok {"entry":{"created":"2026-01-05","id":"builds-use-ant-again","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["crlf"],"text":"Builds use ant again."},"ledger":"20260105T100000000Z-5","superseded":[{"id":"crlf","supersededBy":"builds-use-ant-again"}]}
+ok {"entry":{"created":"2026-01-05","id":"builds-use-ant-again","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["crlf"],"text":"Builds use ant again."},"ledger":"20260105T100000000Z-6","superseded":[{"id":"crlf","supersededBy":"builds-use-ant-again"}]}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-use-ant-again.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"crlf\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use ant again.\n"
 .ari/knowledge/crlf.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-ant-again\"\ncreated: \"2026-01-01\"\n---\nBuilds use ant.\n"
-.git/ari/sleep/20260105T100000000Z-5.json private "{\n  \"archived\": [\n    {\n      \"id\": \"crlf\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: fact\\r\\ncreated: \\\"2026-01-01\\\"\\r\\n---\\r\\nBuilds use ant.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"21db28046aa0dfe11469ed9875674854bd093ffba7496b01bd9ae4d01f3978b0\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"e75e61102deb5fb520bc04fa425fd0920e7b37ba99845d426c2b978845e14371\",\n      \"supersededBy\": \"builds-use-ant-again\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-ant-again\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"crlf\"\n      ],\n      \"sha256\": \"7e75e53311850eb65fb5ff5dd3ab4169042c4cb4551a1311355b48877e8b4fff\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-5\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes crlf\",\n  \"version\": 1\n}\n"
+.git/ari/sleep/20260105T100000000Z-6.json private "{\n  \"archived\": [\n    {\n      \"id\": \"crlf\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: fact\\r\\ncreated: \\\"2026-01-01\\\"\\r\\n---\\r\\nBuilds use ant.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"21db28046aa0dfe11469ed9875674854bd093ffba7496b01bd9ae4d01f3978b0\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"e75e61102deb5fb520bc04fa425fd0920e7b37ba99845d426c2b978845e14371\",\n      \"supersededBy\": \"builds-use-ant-again\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-ant-again\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"crlf\"\n      ],\n      \"sha256\": \"7e75e53311850eb65fb5ff5dd3ab4169042c4cb4551a1311355b48877e8b4fff\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-6\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes crlf\",\n  \"version\": 1\n}\n"
 ["put",".ari/knowledge/mark.md","﻿---\nkind: fact\ncreated: \"2026-01-01\"\n---\nBuilds use gulp.\n"]
 ok nothing
 .ari/knowledge/mark.md open "﻿---\nkind: fact\ncreated: \"2026-01-01\"\n---\nBuilds use gulp.\n"
 ["supersedeEntry","mark",{"text":"Builds use gulp again."},false]
-ok {"entry":{"created":"2026-01-05","id":"builds-use-gulp-again","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["mark"],"text":"Builds use gulp again."},"ledger":"20260105T100000000Z-6","superseded":[{"id":"mark","supersededBy":"builds-use-gulp-again"}]}
+ok {"entry":{"created":"2026-01-05","id":"builds-use-gulp-again","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["mark"],"text":"Builds use gulp again."},"ledger":"20260105T100000000Z-7","superseded":[{"id":"mark","supersededBy":"builds-use-gulp-again"}]}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-use-gulp-again.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"mark\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use gulp again.\n"
 .ari/knowledge/mark.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-gulp-again\"\ncreated: \"2026-01-01\"\n---\nBuilds use gulp.\n"
-.git/ari/sleep/20260105T100000000Z-6.json private "{\n  \"archived\": [\n    {\n      \"id\": \"mark\",\n      \"original\": {\n        \"content\": \"﻿---\\nkind: fact\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use gulp.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"d62075a0fa74309f178e39897d49f4b6cb0cdc03daf4f37d239a10e5d3513c1c\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"34b68732c6e88917b3c2f35d7c656eb7e4e0c1811798d6bfab73c3d98092af5f\",\n      \"supersededBy\": \"builds-use-gulp-again\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-gulp-again\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"mark\"\n      ],\n      \"sha256\": \"954b5b3d411def294db2d26aced84ca1b8befd08f4a5fdb015f1ca41aac18449\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-6\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes mark\",\n  \"version\": 1\n}\n"
+.git/ari/sleep/20260105T100000000Z-7.json private "{\n  \"archived\": [\n    {\n      \"id\": \"mark\",\n      \"original\": {\n        \"content\": \"﻿---\\nkind: fact\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use gulp.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"d62075a0fa74309f178e39897d49f4b6cb0cdc03daf4f37d239a10e5d3513c1c\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"34b68732c6e88917b3c2f35d7c656eb7e4e0c1811798d6bfab73c3d98092af5f\",\n      \"supersededBy\": \"builds-use-gulp-again\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-gulp-again\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"mark\"\n      ],\n      \"sha256\": \"954b5b3d411def294db2d26aced84ca1b8befd08f4a5fdb015f1ca41aac18449\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-7\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes mark\",\n  \"version\": 1\n}\n"
 ["sh","printf -- '---\\nkind: fact\\ncreated: \"2026-01-01\"\\n---\\nBuilds \\377 grunt.\\n' >.ari/knowledge/bytes.md"]
 ok nothing
 .ari/knowledge/bytes.md open "---\nkind: fact\ncreated: \"2026-01-01\"\n---\nBuilds � grunt.\n"
 ["supersedeEntry","bytes",{"text":"Builds use grunt."},false]
-ok {"entry":{"created":"2026-01-05","id":"builds-use-grunt","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["bytes"],"text":"Builds use grunt."},"ledger":"20260105T100000000Z-7","superseded":[{"id":"bytes","supersededBy":"builds-use-grunt"}]}
+ok {"entry":{"created":"2026-01-05","id":"builds-use-grunt","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["bytes"],"text":"Builds use grunt."},"ledger":"20260105T100000000Z-8","superseded":[{"id":"bytes","supersededBy":"builds-use-grunt"}]}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-use-grunt.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"bytes\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use grunt.\n"
 .ari/knowledge/bytes.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-grunt\"\ncreated: \"2026-01-01\"\n---\nBuilds � grunt.\n"
-.git/ari/sleep/20260105T100000000Z-7.json private "{\n  \"archived\": [\n    {\n      \"id\": \"bytes\",\n      \"original\": {\n        \"content\": \"LS0tCmtpbmQ6IGZhY3QKY3JlYXRlZDogIjIwMjYtMDEtMDEiCi0tLQpCdWlsZHMg/yBncnVudC4K\",\n        \"encoding\": \"base64\",\n        \"sha256\": \"e0c43f90ddcd85a8be081537afd4becd3bc8ee67f18e2c0c908cf9f9b1421646\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"8e351d65f96f401aceb5d04c55323eee0c9dee77b3d060fc12945d3420cc2219\",\n      \"supersededBy\": \"builds-use-grunt\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-grunt\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"bytes\"\n      ],\n      \"sha256\": \"b364a4bb9254ae7f1cb973e0a416fadec9fac12af0f64ef232802e7668126d39\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-7\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes bytes\",\n  \"version\": 1\n}\n"
+.git/ari/sleep/20260105T100000000Z-8.json private "{\n  \"archived\": [\n    {\n      \"id\": \"bytes\",\n      \"original\": {\n        \"content\": \"LS0tCmtpbmQ6IGZhY3QKY3JlYXRlZDogIjIwMjYtMDEtMDEiCi0tLQpCdWlsZHMg/yBncnVudC4K\",\n        \"encoding\": \"base64\",\n        \"sha256\": \"e0c43f90ddcd85a8be081537afd4becd3bc8ee67f18e2c0c908cf9f9b1421646\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"8e351d65f96f401aceb5d04c55323eee0c9dee77b3d060fc12945d3420cc2219\",\n      \"supersededBy\": \"builds-use-grunt\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-grunt\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"bytes\"\n      ],\n      \"sha256\": \"b364a4bb9254ae7f1cb973e0a416fadec9fac12af0f64ef232802e7668126d39\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-8\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes bytes\",\n  \"version\": 1\n}\n"
 ["at","2026-01-04T00:00:00.000Z"]
 ok nothing
 ["supersedeEntry","third",{"text":"x"},false]
 refused Exit "Knowledge entry \"third\" does not exist" | "Run 'ari memory --all' to see every entry"
 git <rev-parse> <--git-path> <ari> |
 ["supersedeEntry","builds-use-npm",{"text":"The clock went back."},false]
-ok {"entry":{"created":"2026-01-04","id":"the-clock-went-back","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["builds-use-npm"],"text":"The clock went back."},"ledger":"20260105T100000000Z-8","superseded":[{"id":"builds-use-npm","supersededBy":"the-clock-went-back"}]}
+ok {"entry":{"created":"2026-01-04","id":"the-clock-went-back","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["builds-use-npm"],"text":"The clock went back."},"ledger":"20260105T100000000Z-9","superseded":[{"id":"builds-use-npm","supersededBy":"the-clock-went-back"}]}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-use-npm.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"the-clock-went-back\"\ncreated: \"2026-01-01\"\n---\nBuilds use npm.\n"
 .ari/knowledge/the-clock-went-back.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"builds-use-npm\"]\nsupersededBy: null\ncreated: \"2026-01-04\"\n---\nThe clock went back.\n"
-.git/ari/sleep/20260105T100000000Z-8.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-npm\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"bb144e3c50063ee1e609c4322a8d31d1c9967e7d73a021f90116d7c345999214\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"961a0412c07ac0085a7a93f68d5186e3f993bf5932fe122b95cb81ed17427851\",\n      \"supersededBy\": \"the-clock-went-back\"\n    }\n  ],\n  \"at\": \"2026-01-04T00:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-clock-went-back\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"builds-use-npm\"\n      ],\n      \"sha256\": \"37ef5c9fe27ac8e339705de7255e977151ea9977afa521a5c5306b4527507f81\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-8\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes builds-use-npm\",\n  \"version\": 1\n}\n"
+.git/ari/sleep/20260105T100000000Z-9.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-npm\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"bb144e3c50063ee1e609c4322a8d31d1c9967e7d73a021f90116d7c345999214\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"961a0412c07ac0085a7a93f68d5186e3f993bf5932fe122b95cb81ed17427851\",\n      \"supersededBy\": \"the-clock-went-back\"\n    }\n  ],\n  \"at\": \"2026-01-04T00:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-clock-went-back\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"builds-use-npm\"\n      ],\n      \"sha256\": \"37ef5c9fe27ac8e339705de7255e977151ea9977afa521a5c5306b4527507f81\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-9\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes builds-use-npm\",\n  \"version\": 1\n}\n"
 ["at","2026-03-01T00:00:00.000Z"]
 ok nothing
 ["put",".ari/knowledge/same.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame words.\n"]
@@ -1064,19 +1092,31 @@ git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/twelve-bytes.md open "---\nkind: \"decision\"\nscope: [\"a/**\"]\nsources: [\"a\", \"b\"]\nstatus: \"active\"\nsupersedes: [\"c\"]\nsupersededBy: null\ncreated: \"2020-02-02\"\n---\nTwelve bytes\n"
-["createEntry",{"kind":"decision","scope":["a/**"],"text":"Twelve bytes"},{"created":"2020-02-02","sources":["a","b"],"supersedes":["c"]},{"hint":"The hint","maxBytes":12}]
-refused KnowledgeOverBudget "Constraints and decisions would hold 24 bytes of active text, over knowledge.maxBytes (12)" | "The hint"
+["createEntry",{"kind":"decision","scope":["a/**"],"text":"Eleven byte"},{"created":"2020-02-02","sources":["a","b"],"supersedes":["c"]},{"hint":"The hint","maxBytes":23}]
+ok {"created":"2020-02-02","id":"eleven-byte","kind":"decision","scope":["a/**"],"sources":["a","b"],"status":"active","supersededBy":null,"supersedes":["c"],"text":"Eleven byte"}
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
-["createEntry",{"kind":"decision","scope":["a/**"],"text":"Twelve bytes"},{"created":"2020-02-02","sources":["a","b"],"supersedes":["c"]},null]
-ok {"created":"2020-02-02","id":"twelve-bytes-2","kind":"decision","scope":["a/**"],"sources":["a","b"],"status":"active","supersededBy":null,"supersedes":["c"],"text":"Twelve bytes"}
+.ari/knowledge/eleven-byte.md open "---\nkind: \"decision\"\nscope: [\"a/**\"]\nsources: [\"a\", \"b\"]\nstatus: \"active\"\nsupersedes: [\"c\"]\nsupersededBy: null\ncreated: \"2020-02-02\"\n---\nEleven byte\n"
+["createEntry",{"kind":"decision","scope":["a/**"],"text":"Eleven byte"},{"created":"2020-02-02","sources":["a","b"],"supersedes":["c"]},null]
+ok {"created":"2020-02-02","id":"eleven-byte-2","kind":"decision","scope":["a/**"],"sources":["a","b"],"status":"active","supersededBy":null,"supersedes":["c"],"text":"Eleven byte"}
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
-.ari/knowledge/twelve-bytes-2.md open "---\nkind: \"decision\"\nscope: [\"a/**\"]\nsources: [\"a\", \"b\"]\nstatus: \"active\"\nsupersedes: [\"c\"]\nsupersededBy: null\ncreated: \"2020-02-02\"\n---\nTwelve bytes\n"
+.ari/knowledge/eleven-byte-2.md open "---\nkind: \"decision\"\nscope: [\"a/**\"]\nsources: [\"a\", \"b\"]\nstatus: \"active\"\nsupersedes: [\"c\"]\nsupersededBy: null\ncreated: \"2020-02-02\"\n---\nEleven byte\n"
+["createEntry",{"kind":"decision","scope":["a/**"],"text":"Eleven byte"},{"created":"2020-02-02","sources":["a","b"],"supersedes":["c"]},{"hint":"The hint","maxBytes":23}]
+refused KnowledgeOverBudget "Constraints and decisions would hold 45 bytes of active text, over knowledge.maxBytes (23)" | "The hint"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["createEntry",{"kind":"decision","scope":["a/**"],"text":"Eleven byte"},{"created":"2020-02-02","sources":["a","b"],"supersedes":["c"]},null]
+ok {"created":"2020-02-02","id":"eleven-byte-3","kind":"decision","scope":["a/**"],"sources":["a","b"],"status":"active","supersededBy":null,"supersedes":["c"],"text":"Eleven byte"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/eleven-byte-3.md open "---\nkind: \"decision\"\nscope: [\"a/**\"]\nsources: [\"a\", \"b\"]\nstatus: \"active\"\nsupersedes: [\"c\"]\nsupersededBy: null\ncreated: \"2020-02-02\"\n---\nEleven byte\n"
 ["createEntry",{"kind":"constraint","scope":["a/**"],"text":"x"},{"created":"2020-02-02","sources":["a","b"],"supersedes":["c"]},{"hint":"The hint","maxBytes":12}]
-refused KnowledgeOverBudget "Constraints and decisions would hold 25 bytes of active text, over knowledge.maxBytes (12)" | "The hint"
+refused KnowledgeOverBudget "Constraints and decisions would hold 46 bytes of active text, over knowledge.maxBytes (12)" | "The hint"
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
@@ -1098,6 +1138,14 @@ git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/anything-2.md open "---\nkind: \"fact\"\nscope: [\"a/**\"]\nsources: [\"a\", \"b\"]\nstatus: \"active\"\nsupersedes: [\"c\"]\nsupersededBy: null\ncreated: \"2020-02-02\"\n---\nAnything\n"
+["carryOutLogged",{"kind":"apply","archived":[{"id":"a","original":{"content":"x","encoding":"utf8","sha256":"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"},"reason":"decay","sha256":"s","supersededBy":null}],"created":[],"promoted":[]},"It broke"]
+refused SleepInterrupted "Sleep ledger entry 20260105T100000000Z stopped half way: It broke" | "Run 'ari memory --sleep --undo 20260105T100000000Z' to reverse what it changed, then run the command again"
+["carryOutLogged",{"kind":"apply","archived":[],"created":[{"id":"a","kind":"fact","notes":[],"origin":"promotion","replaces":[],"sha256":"s","task":null}],"promoted":[]},"It broke"]
+refused SleepInterrupted "Sleep ledger entry 20260105T100000000Z stopped half way: It broke" | "Run 'ari memory --sleep --undo 20260105T100000000Z' to reverse what it changed, then run the command again"
+["carryOutLogged",{"kind":"apply","archived":[],"created":[],"promoted":[{"notes":[3],"task":"t"}]},"It broke"]
+refused SleepInterrupted "Sleep ledger entry 20260105T100000000Z stopped half way: It broke" | "Run 'ari memory --sleep --undo 20260105T100000000Z' to reverse what it changed, then run the command again"
+["carryOutCauses",{"archived":[],"created":[],"forced":false,"kind":"pass","promoted":[],"proposal":null,"pruned":[{"events":4,"task":"t"}],"reason":"why"},"It broke","The disk is full"]
+ok ["It broke","The disk is full"]
 ["plannedCreations","a","---\nkind: decision\nstatus: archived\nsupersededBy: next\ncreated: \"2026-01-05\"\n---\nText.\n",{"notes":[0,2],"origin":"promotion","replaces":[],"task":"greeting"}]
 ok [{"id":"a","kind":"decision","notes":[0,2],"origin":"promotion","replaces":[],"sha256":"338f497b98661a09f28344154eea6a17f0e2f7ee0da336a050f61e70c1f3fb98","task":"greeting"}]
 ["retire","a","---\nkind: decision\nstatus: archived\nsupersededBy: next\ncreated: \"2026-01-05\"\n---\nText.\n","budget"]
@@ -1116,6 +1164,9 @@ refused KnowledgeInstructionName "Knowledge entry \"claude\" lives in .ari/knowl
 ["writeLedger","2026-01-05T10:00:00.000Z",{"archived":[{"id":"a","original":{"content":"x","encoding":"utf8","sha256":"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"},"reason":"decay","sha256":"s","supersededBy":null}],"created":[],"forced":true,"kind":"pass","promoted":[{"notes":[3],"task":"t"}],"proposal":{"sha256":"abc"},"pruned":[{"events":4,"task":"t"}],"reason":null}]
 ok "20260105T100000000Z"
 .git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"a\",\n      \"original\": {\n        \"content\": \"x\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"\n      },\n      \"reason\": \"decay\",\n      \"sha256\": \"s\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        3\n      ],\n      \"task\": \"t\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"abc\"\n  },\n  \"pruned\": [\n    {\n      \"events\": 4,\n      \"task\": \"t\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","ls -ld .git/ari/sleep | cut -c1-10 >.ari/knowledge/mode.txt"]
+ok nothing
+.ari/knowledge/mode.txt open "drwx------\n"
 ["writeLedger","2026-01-05T10:00:00.000Z",{"archived":[{"id":"a","original":{"content":"x","encoding":"utf8","sha256":"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"},"reason":"decay","sha256":"s","supersededBy":null}],"created":[],"forced":true,"kind":"apply","promoted":[{"notes":[3],"task":"t"}],"proposal":{"sha256":"abc"},"pruned":[{"events":4,"task":"t"}],"reason":null}]
 ok "20260105T100000000Z-2"
 .git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"a\",\n      \"original\": {\n        \"content\": \"x\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"\n      },\n      \"reason\": \"decay\",\n      \"sha256\": \"s\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        3\n      ],\n      \"task\": \"t\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"abc\"\n  },\n  \"pruned\": [\n    {\n      \"events\": 4,\n      \"task\": \"t\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
@@ -1363,6 +1414,19 @@ ok nothing
 .git/ari/sleep/20190102T000000000Z.json/x open directory
 ["pruneLedger","20200101T000000000Z-2"]
 ok ["ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)","ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190102T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190102T000000000Z.json)"]
+["put",".ari/knowledge/pruned.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nPruned.\n"]
+ok nothing
+.ari/knowledge/pruned.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nPruned.\n"
+["supersedeEntry","pruned",{"text":"Kept."},false]
+ok {"entry":{"created":"2026-01-05","id":"kept","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["pruned"],"text":"Kept."},"ledger":"20270105T100000000Z-3","superseded":[{"id":"pruned","supersededBy":"kept"}],"warnings":["ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)","ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190102T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190102T000000000Z.json)"]}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+gone .git/ari/sleep/20200101T000000000Z-2.json
+.ari/knowledge/kept.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"pruned\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nKept.\n"
+.ari/knowledge/pruned.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"kept\"\ncreated: \"2026-01-01\"\n---\nPruned.\n"
+.git/ari/sleep/20270105T100000000Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"pruned\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nPruned.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"02395c0f262ffe9e829424050620a8895e29f613bfd54a8a1bf7ba50b5c804f8\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"37001885a53e201c8158a6a65583227327c37027c803c5e0c40e676170907248\",\n      \"supersededBy\": \"kept\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"kept\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"pruned\"\n      ],\n      \"sha256\": \"152d02b90dada07f6255eb9012ad3bbbb357102439128b322ffa9ee18f95eeae\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20270105T100000000Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes pruned\",\n  \"version\": 1\n}\n"
 ["remove",".git/ari/sleep"]
 ok nothing
 gone .git/ari/sleep/20190101T000000000Z.json
@@ -1478,7 +1542,6 @@ gone .git/ari/sleep/20200101T000000000Z-196.json
 gone .git/ari/sleep/20200101T000000000Z-197.json
 gone .git/ari/sleep/20200101T000000000Z-198.json
 gone .git/ari/sleep/20200101T000000000Z-199.json
-gone .git/ari/sleep/20200101T000000000Z-2.json
 gone .git/ari/sleep/20200101T000000000Z-20.json
 gone .git/ari/sleep/20200101T000000000Z-21.json
 gone .git/ari/sleep/20200101T000000000Z-22.json
@@ -1567,6 +1630,7 @@ gone .git/ari/sleep/20260105T100000000Z-2.json
 gone .git/ari/sleep/20260105T100000000Z-3.json
 gone .git/ari/sleep/20260105T100000000Z.json
 gone .git/ari/sleep/20270105T100000000Z-2.json
+gone .git/ari/sleep/20270105T100000000Z-3.json
 gone .git/ari/sleep/20270105T100000000Z.json
 gone .git/ari/sleep/notes.txt
 gone .git/ari/sleep/x.json

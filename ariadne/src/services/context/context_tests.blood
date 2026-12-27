@@ -19,7 +19,7 @@ priv fn imported_entry(kind: KnowledgeKind, text: str) -> str {
 /// `count` lines of a journal, a damaged one behind them.
 priv fn journal_lines(id: str, count: u64) -> str {
     let out = ""
-    for i in 0..count { out.push("{\"at\":\"$FIRST_TIME\",\"detail\":{\"b\":[\"x\",\"y\"],\"10\":true,\"9\":1.5,\"command\":\"żółć\",\"step\":\"step $i\"},\"task\":\"$id\",\"type\":\"shell\"}\n") }
+    for i in 0..count { out.push("{\"at\":\"$FIRST_TIME\",\"detail\":{\"step\":\"step $i\",\"b\":[\"x\",{\"z\":1,\"a\":2}],\"10\":true,\"9\":1.5,\"command\":\"żółć\"},\"task\":\"$id\",\"type\":\"shell\"}\n") }
     "${out}{ damaged\n"
 }
 
@@ -52,6 +52,10 @@ priv fn budget_story() -> Vec<std.json.Value> {
     let fences = "Intro.\n\n~~~\na\n~~~\n   ```js\nb\n   ```\n    ```\nc\n```\nd ${repeated("x", 300)}\n```\nend\n"
     story.append_move(context_task("fences", contract_of(contract_members("Fences", ["src/**"], "Works"), fences), task_record("fences", "active", "[]")))
     story.append_move([sweep_step("fences", 100, 330, 1), context_step("fences", 190), context_step("fences", 200), context_step("fences", 210)])
+    for i in 0..4u64 {
+        story.append_move(context_task("fit-$i", contract_of(contract_members("Fits", ["src/**"], "Works"), "One line.\n${repeated("y", 200 + i)}\n"), task_record("fit-$i", "active", "[]")))
+        story.push(sweep_step("fit-$i", 90, 240, 1))
+    }
     let bare: [(str, std.json.Value); 3] = [("title", clikit.str_json("Bare")), ("scope", texts_json(["src/**"])), ("checks", js_object([]))]
     story.append_move(context_task("bare", contract_of(bare, ""), record_with("bare") { record =>
         let out = record.clone()
@@ -59,7 +63,7 @@ priv fn budget_story() -> Vec<std.json.Value> {
         out.question = .Some("Which one?")
         out
     }))
-    story.append_move([context_step("bare", FULL_BUDGET), context_step("bare", 1), told(["put", ".ari/packs/own.yaml", "name: own\ndescription: Own stages\nstages:\n  - name: only\n    instruction: |-\n      Do <id>.\n      Then stop.\n    gates: []\n"])])
+    story.append_move([context_step("bare", FULL_BUDGET), context_step("bare", 1), told(["put", ".ari/packs/own.yaml", "name: own\ndescription: Own stages\nstages:\n  - name: only\n    instruction: |-\n      Do <id>.\n      Then stop.\n    gates:\n      - kind: scope\n"])])
     story.append_move(context_task("own", own_pack_contract(), task_record("own", "active", "[]")))
     story.append_move([context_step("own", FULL_BUDGET), told(["remove", ".ari/packs"]), context_step("own", FULL_BUDGET)])
     story
@@ -120,6 +124,8 @@ priv fn rules_story() -> Vec<std.json.Value> {
     for i in 0..12u64 { story.push(plain_entry("unscoped-rule-with-an-identifier-long-enough-to-matter-${padded(i, 2)}", .Constraint, "Rule $i.")) }
     story.append_move(context_task("small", contract_of(contract_members("Small", ["src/**"], "Works"), PLAIN_BODY), task_record("small", "active", "[]")))
     story.append_move([context_step("small", FULL_BUDGET), context_step("small", 1), sweep_step("small", 330, 640, 5), told(["remove", ".ari/knowledge"]), plain_entry("ci", .Fact, "CI caches."), context_step("small", 1), sweep_step("small", 90, 200, 1)])
+    for (id, glob) in [("a-wide", "**"), ("b-near", "src/**"), ("c-deep", "src/old/**"), ("d-deeper", "src/old/new/**")] { story.push(scoped_entry(id, .Constraint, [glob.clone()], "Nothing shared.")) }
+    story.append_move([plain_entry("zz-last", .Constraint, "Nothing shared."), draft_step("addLocalNote", "constraint", [], "Nothing shared."), context_step("small", FULL_BUDGET)])
     story
 }
 

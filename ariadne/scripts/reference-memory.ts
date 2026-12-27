@@ -13,6 +13,7 @@ const FIRST_TIME = "2026-01-05T10:00:00.000Z";
 const STATE = ".git/ari";
 const WATCHED = [".ari/knowledge", `${STATE}/sleep`, `${STATE}/local/knowledge`, `${STATE}/journal`];
 const DIGEST_SHOWN = 8;
+const LOGGED = { at: "x", id: "20260105T100000000Z", version: 1 };
 const SystemDate = Date;
 
 let present = SystemDate.parse(FIRST_TIME);
@@ -41,6 +42,7 @@ function changes(before: string[], after: string[]): string[] {
 }
 
 async function memoryActs(root: string): Promise<Record<string, Act>> {
+  const { collectCauses } = await loadSource("../../core/src/util/error-causes.ts");
   const { buildContext } = await loadSource("services/context.ts");
   const knowledge = await loadSource("services/knowledge.ts");
   const { supersedeEntry } = await loadSource("services/knowledge-supersede.ts");
@@ -77,8 +79,17 @@ async function memoryActs(root: string): Promise<Record<string, Act>> {
       const pack: Pack = await buildContext(root, asked);
       return { ...pack, sections: pack.sections.map(({ text, ...rest }) => ({ ...rest, sha256: sha256Hex(text) })) };
     },
+    carryOutCauses: (work: object, message, cause) => {
+      try {
+        ledger.carryOutLogged({ ...LOGGED, ...work }, () => {
+          throw new Error(message, { cause: new Error(cause) });
+        });
+      } catch (error) {
+        return collectCauses(error).map((found: Error) => found.message);
+      }
+    },
     carryOutLogged: (work: object, message) =>
-      ledger.carryOutLogged({ at: "x", id: "20260105T100000000Z", version: 1, ...work }, () => {
+      ledger.carryOutLogged({ ...LOGGED, ...work }, () => {
         if (message !== null) throw new Error(message);
       }),
     contextSweep: async (asked: object, from: number, to: number, step: number) => {

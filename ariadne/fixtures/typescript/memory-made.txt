@@ -1,5 +1,5 @@
 === made
-["put",".ari/tasks/guarded.md","---\ntitle: Task guarded\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
+["put",".ari/tasks/guarded.md","---\ntitle: \"Task guarded\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
 ok nothing
 ["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
 ok nothing

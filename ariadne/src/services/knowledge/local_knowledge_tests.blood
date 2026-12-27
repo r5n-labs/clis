@@ -35,6 +35,9 @@ priv fn local_story() -> Vec<std.json.Value> {
     story.push(told(["listLocalKnowledge"]))
     story.push(told(["readLocalKnowledgeLeniently"]))
     story.push(told(["readLocalEntry", "local:0123456789ac"]))
+    story.push(told(["sh", "mv $LOCAL_PLACE/knowledge $LOCAL_PLACE/kept; echo x >$LOCAL_PLACE/knowledge"]))
+    for id in ["builds-use-bun", "local:0123456789ab"] { story.push(told(["readLocalEntry", id.clone()])) }
+    story.push(told(["sh", "rm $LOCAL_PLACE/knowledge; mv $LOCAL_PLACE/kept $LOCAL_PLACE/knowledge"]))
     story
 }
 
