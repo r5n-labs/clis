@@ -54,9 +54,9 @@ priv const OWN_RESULT_STORY: str = r#"
 "#
 
 /// An agent that runs `ari done` twice in one turn: the turn has the result of the stage that was judged last,
-/// not of the one in which it began.
+/// not of the one in which it began. The blanks at the end of its instruction do not reach the prompt.
 priv const TWO_STAGES_STORY: str = r#"
-["put",".ari/packs/twice.yaml","name: twice\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
+["put",".ari/packs/twice.yaml","name: twice\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: \"Do the second part. \\n\\n\"\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
 ["agents",{"fake":"if [ -f .git/first ]; then echo done >src/done.txt; exit; fi; touch .git/first; \"$HOME/bin/ari\" 2026-01-05T10:01:00.000Z done; \"$HOME/bin/ari\" 2026-01-05T10:02:00.000Z done"},{"run":{"retries":0}}]
 ["trust"]
 ["readied","Two stages","two-stages",{"pack":"twice","budget":{"attempts":3},"checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
