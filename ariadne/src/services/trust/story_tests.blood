@@ -6,6 +6,8 @@ priv const STORY_HOME: str = "home"
 priv struct TrustStory {
     /// The directory that holds everything, with the home of its user in it.
     dir: str
+    /// The directories in `dir` whose records it may name.
+    names: Vec<str> = []
     home: str = STORY_HOME
     variable: Option<str> = .None
     clock_ms: i64 = 0
@@ -109,7 +111,18 @@ priv fn trust_told(s: TrustStory, place: str, name: str, words: [str]) -> std.js
 }
 
 priv fn story_files(s: TrustStory) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
-    if exists_at("${s.dir}/$STORY_HOME") { files_under(s.dir, STORY_HOME)? } else { [] }
+    if !exists_at("${s.dir}/$STORY_HOME") { return [] }
+    let out: Vec<str> = []
+    for file in files_under(s.dir, STORY_HOME)? { out.push(with_names(s, file)) }
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+/// `text` with the directory in place of each name of a record.
+priv fn with_names(s: TrustStory, text: str) -> str {
+    let out = text.clone()
+    for name in s.names { out = out.replace(sha256_hex(std.bytes.of_str(std.path.join(s.dir, name))), "<name of $name>") }
+    out
 }
 
 priv fn trust_now(place: str) -> TrustStatus needs { UserPlaces } fails { clikit.Fault } {
@@ -148,9 +161,8 @@ priv fn trust_step(mut s: TrustStory, name: str, words: [str]) -> Option<std.jso
     }
 }
 
-/// The answers of the query `trust-story` to `lines`; `names` are the directories whose records it may
-/// name.
-priv fn story_lines(mut s: TrustStory, lines: [str], names: [str]) -> Vec<str> needs { TrustPrompt } fails { PatternStopped } {
+/// The answers of the query `trust-story` to `lines`.
+priv fn story_lines(mut s: TrustStory, lines: [str]) -> Vec<str> needs { TrustPrompt } fails { PatternStopped } {
     let out: Vec<str> = []
     for line in lines {
         let words = line.split(" ")
@@ -162,7 +174,5 @@ priv fn story_lines(mut s: TrustStory, lines: [str], names: [str]) -> Vec<str> n
         out.push(line.clone())
         out.push(without_reasons(shown))
     }
-    let text = std.text.join(out, "\n")
-    for name in names { text = text.replace(sha256_hex(std.bytes.of_str(std.path.join(s.dir, name))), "<name of $name>") }
-    js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), text.replace(s.dir, "<dir>"), "/<temporary>")?.split("\n")
+    js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), with_names(s, std.text.join(out, "\n")).replace(s.dir, "<dir>"), "/<temporary>")?.split("\n")
 }

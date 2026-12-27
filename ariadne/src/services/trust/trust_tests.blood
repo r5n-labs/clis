@@ -453,7 +453,7 @@ priv const STORY_VARIABLE: [str; 38] = [
 ]
 
 /// Runs `lines` in an own directory for each version, and compares every answer.
-priv fn assert_same_story(mut r: Recording, title: str, dir: str, lines: [str], kept: bool) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed, PatternStopped } {
+priv fn assert_same_story(mut r: Recording, title: str, dir: str, lines: [str], kept: bool) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, PatternStopped } {
     let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
     let all = TRUST_START.to_vec()
     for line in lines { all.push(line.clone()) }
@@ -461,8 +461,8 @@ priv fn assert_same_story(mut r: Recording, title: str, dir: str, lines: [str], 
     let asked = js_object([("lines", texts_json(all)), ("names", texts_json(TRUST_NAMES))])
     let given = given_json(theirs, asked)?
     let expected = if kept { answer(mut r, title, theirs, "trust-story", [given])? } else { reference_text(r, theirs, "trust-story", [given])? }
-    let story = TrustStory { dir: mine }
-    assert_same(title, expected, std.text.join(story_lines(mut story, all, TRUST_NAMES)?, "\n"))
+    let story = TrustStory { dir: mine, names: TRUST_NAMES.to_vec() }
+    assert_same(title, expected, std.text.join(story_lines(mut story, all)?, "\n"))
 }
 
 test "trust: a changed, moved, copied or unreadable configuration is not trusted" {
@@ -477,5 +477,25 @@ test "trust: a changed, moved, copied or unreadable configuration is not trusted
         assert_same_story(mut r, "carried", dir, STORY_CARRIED, true)?
         assert_same_story(mut r, "variable", dir, STORY_VARIABLE, true)?
         close_recording(r)?
+    }
+}
+
+test "trust: a grant and a status start no program" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-still")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = std.path.join(dir, "main")
+        put("$root/.ari/config.json", TRUST_BASE)?
+        build_fixture(root, "git init -q")?
+        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            let config = read_ari_config(root)?
+            let shown = trust_status(root, config)?
+            assert shown.state is .Untrusted && shown.repository == .Some("$root/.git")
+            assert trust_directory()? == "$dir/.ari/trust"
+            assert grant_trust(root, config, shown)?.state is .Trusted
+            assert trust_status(root, config)?.state is .Trusted
+        }
+        assert !exists_at("$dir/git.log")
     }
 }

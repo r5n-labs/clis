@@ -40,7 +40,7 @@ function shell(script: string): void {
   if (ran.exitCode !== 0) throw new Error(`The fixture failed: ${script}`);
 }
 
-async function acts(): Promise<Record<string, Act>> {
+async function acts(names: string[]): Promise<Record<string, Act>> {
   const { parseConfig } = await loadSource("domain/config.ts");
   const { readConfig } = await loadSource("services/store.ts");
   const record = await loadSource("services/trust/record.ts");
@@ -50,6 +50,8 @@ async function acts(): Promise<Record<string, Act>> {
   const { carryTrust } = await loadSource("services/trust/carry.ts");
   const mode = await loadSource("commands/trust-mode.ts");
   const { sha256Hex } = await loadSource("domain/hash.ts");
+  const named = (line: string): string =>
+    names.reduce((all, name) => all.replaceAll(sha256Hex(at(name)), `<name of ${name}>`), line);
   const shown: Record<string, unknown> = {};
   const digest = (word: string | undefined, place: string): string | null => {
     if (word === "all") return null;
@@ -75,7 +77,7 @@ async function acts(): Promise<Record<string, Act>> {
       }),
     clock: ([ms]) => setClock(Number(ms)),
     environment: ([value]) => setVariable(status.TRUST_ENVIRONMENT_VARIABLE, value),
-    files: () => (fs.existsSync(at(HOME)) ? filesUnder(root, HOME) : []),
+    files: () => (fs.existsSync(at(HOME)) ? filesUnder(root, HOME).map(named).sort() : []),
     forget: ([place = "", sha256]) => repository.removeTrustedHashes(at(place), sha256 === "all" ? null : sha256),
     grant: ([place = ""]) => status.grantTrust(at(place), readConfig(at(place)), now(place)),
     "grant-shown": ([place = ""]) => status.grantTrust(at(place), readConfig(at(place)), shown[place]),
@@ -118,7 +120,7 @@ export const trustQueries: Record<string, Query> = {
   "trust-records": async () => {
     setVariable("HOME", at(HOME));
     await requireOwnStore();
-    const known = await acts();
+    const known = await acts([]);
     const lines: string[] = [];
     for (const record of JSON.parse(inputFile(0)) as string[]) {
       known["legacy-text"]?.(["main", record]);
@@ -137,7 +139,7 @@ export const trustQueries: Record<string, Query> = {
   "trust-story": async () => {
     const { sha256Hex } = await loadSource("domain/hash.ts");
     const { lines, names } = JSON.parse(inputFile(0)) as Story;
-    const known = await acts();
+    const known = await acts(names);
     setVariable("HOME", at(HOME));
     const told: string[] = [];
     for (const line of lines) {
