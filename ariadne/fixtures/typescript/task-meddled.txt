@@ -1,0 +1,176 @@
+=== meddled
+["put",".ari/config.json","{\"knowledge\":{\"maxEntryBytes\":40}}"]
+ok nothing
+.ari/config.json open "{\"knowledge\":{\"maxEntryBytes\":40}}"
+["sh","git add -A; git commit -qm limit"]
+ok nothing
+["createTask","Answer late",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"answer-late","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Answer late"},"contractPath":".ari/tasks/answer-late.md","designs":[],"id":"answer-late","task":["answer-late","draft","376803b7f7a1"]}
+.ari/tasks open directory
+.ari/tasks/answer-late.json open 376803b7f7a1 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"answer-late","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/answer-late.md open "---\ntitle: \"Answer late\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/answer-late.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Answer late\"\nbudget: {\"attempts\":9}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/answer-late.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Answer late\"\nbudget: {\"attempts\":9}\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","answer-late"]
+ok ["answer-late","ready","ba4d8b8e6cae"]
+.ari/tasks/answer-late.json open ba4d8b8e6cae {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","answer-late"]
+ok nothing
+.ari/tasks/answer-late.json open 18afb17990f5 {"base":"044f220fb9a871839fc9591b86c20bc5391afad2","contractHash":"9608816459b1fb43d22ea1ea2ddeffcbacd963b4610a900f4641ed0e7e576237","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-late\"\n}\n"
+["blockTask","answer-late","Which cache should the task use?",true]
+ok [["answer-late","blocked","da3a86d2a4b2"],[]]
+.ari/tasks/answer-late.json open da3a86d2a4b2 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"ari run","detail":"Which cache should the task use?","stage":null,"type":"blocked"}],"question":"Which cache should the task use?","status":"blocked"}
+["put",".git/meddle.when","ls-tree"]
+ok nothing
+["put",".git/meddle","sed 's/\"by\": \"ari run\"/\"by\": null/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+ok nothing
+["resolveTask","answer-late","Use the shared cache and keep every entry small",false]
+refused Exit "The answer is 47 bytes, but a knowledge entry holds at most 40" | "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json"
+.ari/tasks/answer-late.json open 97ccbef8422c {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"}]}
+["showTask","answer-late"]
+ok {"active":true,"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["answer-late","blocked","97ccbef8422c"]}
+["listEntries",{"all":true}]
+ok []
+["resolveTask","answer-late","Use the shared cache and keep every entry small",false]
+refused Exit "The answer is 47 bytes, but a knowledge entry holds at most 40" | "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json"
+["resolveTask","answer-late","Use the shared cache",false]
+ok {"knowledgeId":"use-the-shared-cache","task":["answer-late","active","e941b6da9ca8"]}
+.ari/knowledge open directory
+.ari/knowledge/use-the-shared-cache.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"answer-late\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nUse the shared cache\n"
+.ari/tasks/answer-late.json open e941b6da9ca8 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Use the shared cache","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:00:00.000Z","promoted":true,"text":"Use the shared cache"}],"question":null,"status":"active"}
+.git/ari/local private directory
+.git/ari/local/locks private directory
+["listEntries",{"all":true}]
+ok [{"created":"2026-01-05","id":"use-the-shared-cache","kind":"decision","scope":["src/**"],"sources":["answer-late"],"status":"active","supersededBy":null,"supersedes":[],"text":"Use the shared cache"}]
+["put",".ari/tasks/answer-late.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\ntitle: \"The task answer-late\"\nbudget: {\"attempts\":9}\nscope: [\"src/**\",\"docs/ x/**\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/answer-late.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\ntitle: \"The task answer-late\"\nbudget: {\"attempts\":9}\nscope: [\"src/**\",\"docs/ x/**\"]\n---\nA task used by the Ariadne service tests.\n"
+["blockTask","answer-late","Which cache should the task use?",true]
+ok [["answer-late","blocked","85bdf35aca92"],[]]
+.ari/tasks/answer-late.json open 85bdf35aca92 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Use the shared cache","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":"ari run","detail":"Which cache should the task use?","stage":null,"type":"blocked"}],"question":"Which cache should the task use?","status":"blocked"}
+["put",".git/meddle","sed 's/\"by\": \"ari run\"/\"by\": null/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+ok nothing
+["resolveTask","answer-late","Use the shared cache",false]
+refused UnwritableScope "The answer becomes a decision entry with the scope of task \"answer-late\", whose glob \"docs/\\u2028x/**\" holds a line break or control character" | "Fix the glob in .ari/tasks/answer-late.md, run 'ari approve answer-late --contract --reason <text>', then answer again"
+.ari/tasks/answer-late.json open 9d840fbc2736 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Use the shared cache","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"}]}
+["showTask","answer-late"]
+ok {"active":true,"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["answer-late","blocked","9d840fbc2736"]}
+["listEntries",{"all":true}]
+ok [{"created":"2026-01-05","id":"use-the-shared-cache","kind":"decision","scope":["src/**"],"sources":["answer-late"],"status":"active","supersededBy":null,"supersedes":[],"text":"Use the shared cache"}]
+["resolveTask","answer-late","Use the shared cache",false]
+refused UnwritableScope "The answer becomes a decision entry with the scope of task \"answer-late\", whose glob \"docs/\\u2028x/**\" holds a line break or control character" | "Fix the glob in .ari/tasks/answer-late.md, run 'ari approve answer-late --contract --reason <text>', then answer again"
+["put",".ari/tasks/answer-late.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task answer-late\"\nbudget: {\"attempts\":9}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/answer-late.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task answer-late\"\nbudget: {\"attempts\":9}\n---\nA task used by the Ariadne service tests.\n"
+["put",".git/meddle","sed 's/\"status\": \"blocked\"/\"status\": \"active\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+ok nothing
+["resolveTask","answer-late","Use the shared cache",false]
+refused Exit "Cannot resolve task \"answer-late\": it is active, not blocked" | "Run 'ari done' to finish the current stage"
+.ari/tasks/answer-late.json open f44d1a71c378 {"status":"active"}
+["listEntries",{"all":true}]
+ok [{"created":"2026-01-05","id":"use-the-shared-cache","kind":"decision","scope":["src/**"],"sources":["answer-late"],"status":"active","supersededBy":null,"supersedes":[],"text":"Use the shared cache"}]
+["put",".git/meddle","sed 's/\"status\": \"active\"/\"status\": \"ready\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+ok nothing
+["blockTask","answer-late","Which one?",false]
+refused Exit "Cannot block task \"answer-late\": it is ready, not active" | "Run 'ari task answer-late --start'"
+.ari/tasks/answer-late.json open 2f951ff73df6 {"status":"ready"}
+["put",".git/meddle","sed 's/\"status\": \"ready\"/\"status\": \"active\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+ok nothing
+["amendTask","answer-late","While it starts",null,false]
+ok ["answer-late","active","75db509e6b0f"]
+.ari/tasks/answer-late.json open 75db509e6b0f {"contractHash":"2e940e2292ddc450a79f9d7843b6b8ee1383e64857abd4cd60823b6270985e7e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Use the shared cache","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"While it starts (contract 2e940e2292ddc450a79f9d7843b6b8ee1383e64857abd4cd60823b6270985e7e, gates 58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}],"status":"active"}
+["put",".git/meddle","sed 's/\"status\": \"active\"/\"status\": \"draft\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+ok nothing
+["amendTask","answer-late","While it stops",null,false]
+ok ["answer-late","draft","3bb8c5b32223"]
+.ari/tasks/answer-late.json open 3bb8c5b32223 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"044f220fb9a871839fc9591b86c20bc5391afad2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Use the shared cache","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which cache should the task use?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"While it starts (contract 2e940e2292ddc450a79f9d7843b6b8ee1383e64857abd4cd60823b6270985e7e, gates 58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"While it stops (contract 2e940e2292ddc450a79f9d7843b6b8ee1383e64857abd4cd60823b6270985e7e, gates 58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}],"status":"draft"}
+=== overtaken
+["createTask","Approve late",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"approve-late","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Approve late"},"contractPath":".ari/tasks/approve-late.md","designs":[],"id":"approve-late","task":["approve-late","draft","39bfab9baae8"]}
+.ari/tasks open directory
+.ari/tasks/approve-late.json open 39bfab9baae8 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"approve-late","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/approve-late.md open "---\ntitle: \"Approve late\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/approve-late.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Approve late\"\nbudget: {\"attempts\":9}\npack: \"sdlc\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/approve-late.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Approve late\"\nbudget: {\"attempts\":9}\npack: \"sdlc\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","approve-late"]
+ok ["approve-late","ready","b052a1936d0c"]
+.ari/tasks/approve-late.json open b052a1936d0c {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","approve-late"]
+ok nothing
+.ari/tasks/approve-late.json open a924a958c772 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"a9ebcddfd1d2423cc5af7246c5640cd6a30b1592b663c9bb6344b5b289063f3a","gatesHash":"894338bc84a77e5429dac88107b4a74a30cf433b82ac33eebc4846678e937852","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"approve-late\"\n}\n"
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/approve-late.md"]
+ok nothing
+.ari/designs open directory
+.ari/designs/approve-late.md open "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+["put",".git/meddle.when","write-tree"]
+ok nothing
+["put",".git/meddle","sed 's/\"stage\": 0/\"stage\": 1/' .ari/tasks/approve-late.json >.git/next.json; cp .git/next.json .ari/tasks/approve-late.json"]
+ok nothing
+["approveStage","approve-late","Ada",false]
+refused Exit "Task \"approve-late\" moved to another stage while its approval was recorded" | "Review the current stage, then run 'ari approve approve-late' again"
+.ari/tasks/approve-late.json open 6412199871dc {"stage":1}
+["remove",".git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["createTask","Judge late",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"judge-late","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Judge late"},"contractPath":".ari/tasks/judge-late.md","designs":[],"id":"judge-late","task":["judge-late","draft","27a05bebf9e5"]}
+.ari/tasks/judge-late.json open 27a05bebf9e5 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"judge-late","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/judge-late.md open "---\ntitle: \"Judge late\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/judge-late.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Judge late\"\nbudget: {\"attempts\":9}\nchecks: {\"works\":{\"run\":\"sed 's/\\\"attempts\\\": 0/\\\"attempts\\\": 2/' .ari/tasks/judge-late.json >.git/next.json; cp .git/next.json .ari/tasks/judge-late.json\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/judge-late.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Judge late\"\nbudget: {\"attempts\":9}\nchecks: {\"works\":{\"run\":\"sed 's/\\\"attempts\\\": 0/\\\"attempts\\\": 2/' .ari/tasks/judge-late.json >.git/next.json; cp .git/next.json .ari/tasks/judge-late.json\"}}\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","judge-late"]
+ok ["judge-late","ready","32bafc5d96de"]
+.ari/tasks/judge-late.json open 32bafc5d96de {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","judge-late"]
+ok nothing
+.ari/tasks/judge-late.json open 42fec5cc573d {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"15617a74845f95ea669a279f65588d45fbcb0bd439586c270038467a3c54cf7f","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"judge-late\"\n}\n"
+["completeStage",null,false]
+refused Exit "Task \"judge-late\" changed while its gates ran, so their result no longer applies" | "Run 'ari done' again; another ari command changed its status, stage, approvals, contract or frozen hashes"
+.ari/tasks/judge-late.json open fa3c1de7d974 {"attempts":2}
+.git/ari/journal private directory
+.git/ari/journal/judge-late.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"implement\",\"tree\":\"52d68e0b8ba8dd157e133ea822cfc13807263331\"},\"task\":\"judge-late\",\"type\":\"done\"}\n"
+["showTask","judge-late"]
+ok {"active":true,"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["judge-late","active","fa3c1de7d974"]}
+["completeStage",null,false]
+ok {"attempts":2,"budget":9,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"sed 's/\"attempts\": 0/\"attempts\": 2/' .ari/tasks/judge-late.json >.git/next.json; cp .git/next.json .ari/tasks/judge-late.json","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["judge-late","done","7eaa066ed107"],"warnings":[]}
+gone .git/ari/active.json
+gone .git/ari/journal/judge-late.jsonl
+.ari/tasks/judge-late.json open 7eaa066ed107 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"sed 's/\"attempts\": 0/\"attempts\": 2/' .ari/tasks/judge-late.json >.git/next.json; cp .git/next.json .ari/tasks/judge-late.json","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"52d68e0b8ba8dd157e133ea822cfc13807263331"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":2,"failedAttempts":0,"foldedDigest":48061022186948},"status":"done"}
+["remove",".git/ari/active.json"]
+ok nothing
+["createTask","Keep it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"keep-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Keep it"},"contractPath":".ari/tasks/keep-it.md","designs":[],"id":"keep-it","task":["keep-it","draft","cda228e417f0"]}
+.ari/tasks/keep-it.json open cda228e417f0 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"keep-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/keep-it.md open "---\ntitle: \"Keep it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/keep-it.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Keep it\"\nbudget: {\"attempts\":9}\nchecks: {\"works\":{\"run\":\"sed 's/\\\"knowledgeUsed\\\": \\\\[\\\\]/\\\"knowledgeUsed\\\": [\\\"some-fact\\\"]/' .ari/tasks/keep-it.json >.git/next.json; cp .git/next.json .ari/tasks/keep-it.json; exit 1\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/keep-it.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Keep it\"\nbudget: {\"attempts\":9}\nchecks: {\"works\":{\"run\":\"sed 's/\\\"knowledgeUsed\\\": \\\\[\\\\]/\\\"knowledgeUsed\\\": [\\\"some-fact\\\"]/' .ari/tasks/keep-it.json >.git/next.json; cp .git/next.json .ari/tasks/keep-it.json; exit 1\"}}\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","keep-it"]
+ok ["keep-it","ready","669f8e40eaf2"]
+.ari/tasks/keep-it.json open 669f8e40eaf2 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","keep-it"]
+ok nothing
+.ari/tasks/keep-it.json open 096b5ce36167 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"e9aa1185686d2b62869b1fcb201abca375c66576bb3b102c5cdb2cfe7b36c06f","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"keep-it\"\n}\n"
+["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"contextIds":["zeta-fact","some-fact"]},"task":"keep-it","type":"context"}]
+ok nothing
+.git/ari/journal/keep-it.jsonl private "{\"at\":\"2026-01-05T10:01:30.000Z\",\"detail\":{\"contextIds\":[\"zeta-fact\",\"some-fact\"]},\"task\":\"keep-it\",\"type\":\"context\"}\n"
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"sed 's/\"knowledgeUsed\": \\[\\]/\"knowledgeUsed\": [\"some-fact\"]/' .ari/tasks/keep-it.json >.git/next.json; cp .git/next.json .ari/tasks/keep-it.json; exit 1","durationMs":0,"exitCode":1,"expect":"pass","name":"works","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"summary":"0 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"failed","recorded":true,"stage":"implement","task":["keep-it","active","459ca67d841a"],"warnings":[]}
+.ari/tasks/keep-it.json open 459ca67d841a {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: checks","stage":"implement","type":"failed"}],"knowledgeUsed":["some-fact"],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"sed 's/\"knowledgeUsed\": \\[\\]/\"knowledgeUsed\": [\"some-fact\"]/' .ari/tasks/keep-it.json >.git/next.json; cp .git/next.json .ari/tasks/keep-it.json; exit 1","durationMs":0,"exitCode":1,"expect":"pass","name":"works","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"summary":"0 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","treeHash":"4c3b9de8e318a612b535d8dbce82cdadbad9f5f6"}}
+.git/ari/journal/keep-it.jsonl private "{\"at\":\"2026-01-05T10:01:30.000Z\",\"detail\":{\"contextIds\":[\"zeta-fact\",\"some-fact\"]},\"task\":\"keep-it\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"checks\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"implement\",\"tree\":\"4c3b9de8e318a612b535d8dbce82cdadbad9f5f6\"},\"task\":\"keep-it\",\"type\":\"done\"}\n"
+["showTask","keep-it"]
+ok {"active":true,"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["keep-it","active","459ca67d841a"]}
+["remove",".ari/tasks/keep-it.json"]
+ok nothing
+gone .ari/tasks/keep-it.json
+["completeStage",null,false]
+refused Exit "Task \"keep-it\" has a contract but no record at .ari/tasks/keep-it.json" | "Restore .ari/tasks/keep-it.json from git; only ari writes it"
