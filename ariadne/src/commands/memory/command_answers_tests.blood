@@ -44,19 +44,6 @@ priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, 
     (js_object(flags), operands)
 }
 
-priv fn asked_note_flags(flags: std.json.Value) -> NoteFlags {
-    NoteFlags {
-        file: flag_text(flags, "file"),
-        force: is_on(flags, "force"),
-        global: is_on(flags, "global"),
-        kind: flag_text(flags, "kind"),
-        local: is_on(flags, "local"),
-        scope: flag_text(flags, "scope"),
-        stdin: is_on(flags, "stdin"),
-        supersedes: flag_text(flags, "supersedes"),
-    }
-}
-
 /// Runs the command line `words`, without the name of the program.
 priv fn run_words(words: [str], json: bool) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
     let rest = words[1..].to_vec()

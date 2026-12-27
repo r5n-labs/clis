@@ -3,36 +3,11 @@ namespace ariadne
 /// The columns of a terminal whose size nobody knows.
 priv const USUAL_COLUMNS: u64 = 80
 
-priv fn asked_approve_flags(flags: std.json.Value) -> ApproveFlags {
-    ApproveFlags {
-        accept: flag_text(flags, "accept"),
-        answer: flag_text(flags, "answer"),
-        config: is_on(flags, "config"),
-        contract: is_on(flags, "contract"),
-        onto: flag_text(flags, "onto"),
-        reason: flag_text(flags, "reason"),
-        revoke: is_on(flags, "revoke"),
-        yes: is_on(flags, "yes"),
-    }
-}
-
-priv fn asked_propose_flags(flags: std.json.Value) -> ProposeFlags {
-    ProposeFlags { answer: flag_text(flags, "answer"), contract: is_on(flags, "contract"), onto: flag_text(flags, "onto"), reason: flag_text(flags, "reason"), withdraw: is_on(flags, "withdraw") }
-}
-
-/// Runs the command line `words`, without the name of the program.
-priv fn run_deciding_words(words: [str], json: bool) -> clikit.Outcome needs { Deciding } fails { clikit.Fault } {
-    let rest = words[1..].to_vec()
-    match words[0] {
-        "approve" => {
-            let (flags, operands) = command_words(approve_command(), rest)?
-            run_approve(asked_approve_flags(flags), operand_at(operands, 0), json)?
-        },
-        "propose" => {
-            let (flags, operands) = command_words(propose_command(), rest)?
-            run_propose(asked_propose_flags(flags), operand_at(operands, 0))?
-        },
-        _ => fail plain_fault("No command ${words[0]}"),
+/// Runs the command line `words`, without the name of the program, as the program itself reads and runs it.
+priv fn run_deciding_words(words: [str]) -> clikit.Outcome needs { Deciding } fails { clikit.Fault } {
+    match read_request(words, ari_commands())? {
+        .Say(text) => clikit.Outcome { doc: .Null, text, raw: true },
+        .Run(name, call) => run_named_command(name, call)?,
     }
 }
 
@@ -107,7 +82,7 @@ priv fn decided_answer(root: str, args: [std.json.Value]) -> std.json.Value need
     provide { std.sys.Stdio.Capture } {
         std.sys.Stdio.Capture.set_tty(is_terminal)
         provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, ScriptedSeat(script, root, columns) } {
-            let ran = if json || !is_terminal { provide { JsonConsole } { try run_deciding_words(words, json) } } else { try run_deciding_words(words, json) }
+            let ran = if json || !is_terminal { provide { JsonConsole } { try run_deciding_words(words) } } else { try run_deciding_words(words) }
             let seen = clikit.captured(0)
             let err = ("err", clikit.str_json(without_breaks(unpainted(seen.err), root)))
             match ran {
@@ -168,7 +143,7 @@ priv fn pictured_texts(root: str, words: [str]) -> Vec<str> needs { Deciding } f
 
 /// The exit code of the command line `words` in JSON mode, and its failure.
 priv fn usage_answer(words: [str]) -> std.json.Value needs { Deciding } {
-    match (try run_deciding_words(words, true)) {
+    match (try run_deciding_words(words)) {
         .Ok(outcome) => js_list([count_json(outcome.code.to_u64())]),
         .Err(f) => js_list([count_json(f.code.to_u64()), clikit.str_json(f.tag), clikit.str_json(f.message), clikit.str_json(f.hint)]),
     }
