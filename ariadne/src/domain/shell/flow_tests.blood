@@ -32,10 +32,10 @@ priv const FLOW_COMMANDS: [str; 72] = [
 /// Commands that write a file, each of them under another name of it.
 priv const FLOW_WRITERS: [str; 3] = ["echo a > x.sh", "echo a | tee ./y.sh", "echo a > $$F"]
 priv const FLOW_JOINS: [str; 18] = ["; ", "; ", "\n", " && ", " || ", " | ", " | ", " | ", " |& ", " & ", " > >(", " <(", ") ", "; (", "); ", " ) | ", "; $$(", " `"]
-priv const FLOW_LINES: [str; 38] = [
+priv const FLOW_LINES: [str; 43] = [
     "", "cat x | tee y | tee z | bash", "cat x | tee y > z; bash y", "for f in a; do echo $$f; done | bash", "for f in a; do echo $$f; done | tee x.sh; sh x.sh", "{ echo a; echo b; } | tee x.sh | cat; ./x.sh", "while read l; do cat $$l; done > x.sh; bash x.sh", "if true; then echo a; fi | sh", "(echo a) | bash", "(echo a > x.sh); bash x.sh", "echo a > >(bash)", "echo a > x.sh; bash < x.sh", "bash x.sh; echo a > x.sh", "echo a > x.sh; cat x.sh | bash",
     "echo a > x.sh; bash $$(cat x.sh)", "echo a > x.sh; bash \"$$(cat x.sh)\"", "echo a > sub/x.sh; cd sub; bash x.sh", "echo a > sub/x.sh; cd $$D; bash x.sh", "cd $$D; echo a > x.sh; cd /ari-other; bash x.sh", "cd $$D; echo a > /x.sh; bash x.sh", "F=x.sh; echo a > $$F; bash $${F}", "echo a > $$F; bash $${F}", "echo a > x.sh; bun test x.sh", "echo a > x.sh; bun run test x.sh", "echo a > x.sh; foo sh x.sh", "for a in 1; do for b in 2; do echo a; done | cat; done | bash",
-    "echo a > x.sh; cd sub; bash x.sh", "echo a > x.sh; xargs -a x.sh", "echo a > x.sh; xargs --arg-file=x.sh", "echo a > x.sh; xargs --arg-file x.sh", "echo a > $$G; cd sub; bash $$G", "echo a > x.sh; deno test x.sh", "echo a > x.sh; deno run test x.sh", "echo a > x.sh; node test x.sh", "echo a > x.sh; bun -x test x.sh", "echo a > a/x.sh; cd $$D; bash b/x.sh", "echo a > x.sh; cd $$D; bash /x.sh", "cd $$D; echo a > a/x.sh; cd $$E; bash b/x.sh",
+    "echo a > x.sh; cd sub; bash x.sh", "cd $$D; echo a > x.sh; cd /; bash x.sh", "cd $$D; echo a > ./x.sh; cd /; bash x.sh", "cd /; echo a > x.sh; cd /; bash ./x.sh", "echo a > $$G; cd /; bash $$G", "cd /; echo a > x.sh; cd $$D; bash x.sh", "echo a > x.sh; xargs -a x.sh", "echo a > x.sh; xargs --arg-file=x.sh", "echo a > x.sh; xargs --arg-file x.sh", "echo a > $$G; cd sub; bash $$G", "echo a > x.sh; deno test x.sh", "echo a > x.sh; deno run test x.sh", "echo a > x.sh; node test x.sh", "echo a > x.sh; bun -x test x.sh", "echo a > a/x.sh; cd $$D; bash b/x.sh", "echo a > x.sh; cd $$D; bash /x.sh", "cd $$D; echo a > a/x.sh; cd $$E; bash b/x.sh",
 ]
 
 /// Each of `writers` in front of every command, so that one way to read a file decides alone, and each
@@ -283,7 +283,7 @@ priv fn chosen_programs(known: [str]) -> Vec<Vec<str>> {
     let out: Vec<Vec<str>> = [[]]
     let words = known.to_vec()
     for word in PROGRAM_WORDS { words.push(word.clone()) }
-    for word in words { out.append_move([[word.clone()], [word.clone(), "bash", "-x", "a"], ["bash", word.clone(), "a", "b"], ["bun", word.clone(), "run", "b"], ["deno", word.clone(), "b"], ["node", word.clone(), "b"], ["bun", "run", word.clone(), "b"], ["git", word.clone(), "log", "status"], ["sed", word.clone(), "p"], ["find", ".", word.clone()], ["xargs", word.clone(), "x"], ["/x/$word", "a"]]) }
+    for word in words { out.append_move([[word.clone()], [word.clone(), "bash", "-x", "a"], ["bash", word.clone(), "a", "b"], ["bun", word.clone(), "run", "b"], ["deno", word.clone(), "b"], ["node", word.clone(), "b"], ["bun", "run", word.clone(), "b"], ["git", word.clone(), "log", "status"], ["sed", word.clone(), "p"], ["sed", "-e", "p", word.clone()], ["find", ".", word.clone()], ["xargs", word.clone(), "x"], ["/x/$word", "a"]]) }
     for script in SED_LINES { out.append_move([["sed", script.clone()], ["sed", "-ne", script.clone(), "x"], ["sed", "--expression=$script"], ["sed", "-e", "p", "--", script.clone()]]) }
     out
 }
