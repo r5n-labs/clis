@@ -23,7 +23,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 
 | Path | Holds |
 |------|-------|
-| `main.blood`, `cli/` | the entry point, the version, the help of the program itself, the refusal of every command that is not ported, and whether an answer may hold colours (`colour.blood`) |
+| `main.blood`, `cli/` | the entry point, the commands of the program (`commands.blood`), what a command line asks for (`exec.blood`, `words.blood`, `did_you_mean.blood`), the help (`help.blood`), the version (`info.blood`), and whether an answer may hold colours (`colour.blood`) |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
 | `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`) and to one member as cli-core makes them (`member.blood`), SHA-256 (`hash.blood`) |
@@ -64,12 +64,12 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
-| `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
+| `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`), `ari verify` (`verify.blood`, `verify_render.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
 | `services/presence/` | how a person shows that they are there: the way that counts (`method.blood`), a touch of a security key (`challenge.blood`), Touch ID (`touch_id.blood`), a key press (`terminal.blood`), the question itself (`confirm.blood`), one at a time (`turn.blood`), what a person has chosen (`preference.blood`) and what they let agents start (`agents.blood`), and the service that only the entry point provides (`service.blood`) |
 | `services/approvals/` | what a person decides about a task before it is recorded: what agents propose (`proposal_schema.blood`, `proposals.blood`), the codes of decisions (`codes.blood`), the state that a decision is frozen to (`state.blood`), what the person saw (`shown.blood`), recording and rehearsing (`record.blood`); what waits for a person in all working trees: the decisions about one task (`items.blood`), the list (`inbox.blood`), what a person picks from it (`choices.blood`) |
-| `services/verify/` | what `ari verify` reads in the history of git: the records and contracts of earlier commits (`record_history.blood`, `stage_contract.blood`), which commits and tasks a run judges (`context.blood`, `selection.blood`, `local.blood`, `commit_paths.blood`), by which rules (`ref_policy.blood`), what the start and the accepted changes of a task froze (`authority.blood`, `base.blood`, `finished_change.blood`), the pack and the configuration for it (`reference.blood`, `stored_gates.blood`), done tasks that went missing (`deleted.blood`), changes to the rules (`config_changes.blood`), and the types of the report (`report.blood`) |
+| `services/verify/` | what `ari verify` reads in the history of git: the records and contracts of earlier commits (`record_history.blood`, `stage_contract.blood`), which commits and tasks a run judges (`context.blood`, `selection.blood`, `local.blood`, `commit_paths.blood`), by which rules (`ref_policy.blood`), what the start and the accepted changes of a task froze (`authority.blood`, `base.blood`, `finished_change.blood`), the pack and the configuration for it (`reference.blood`, `stored_gates.blood`), done tasks that went missing (`deleted.blood`), changes to the rules (`config_changes.blood`), the checks that `--replay` runs again (`replay.blood`), and the types of the report (`report.blood`) |
 | `services/update/` | whether a newer ari exists: the switches (`enabled.blood`), the question to the registry (`registry.blood`, `check.blood`), what ari remembers of the answer (`cache.blood`) and says about it (`notice.blood`), the child that asks once a day (`refresh.blood`); the package manager that installed ari (`installer.blood`) and the update through it (`apply.blood`); the settings of the program itself (`cli_state.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
@@ -81,13 +81,11 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 
 What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
 
-- The program answers only `--help` and `--version` and refuses every command. What is in `commands/` is called by its tests.
+- The program answers `--help`, `--version` and `ari verify`, and refuses every other command. What is in `commands/` for the others is called by its tests.
 - `ari approve` and `ari propose` have their services and no command.
 - `ari task`, `ari next`, `ari check` and `ari done` have the gates and the end of a stage, and no command.
-- `ari verify` has its answer and its JSON document, and no text for a person, no `--replay` and no command.
 - `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
 - `ari install` and `ari uninstall` have the parts that write and remove files, and no plan, no questions and no command.
-- Where Codex has a `config.toml`, the hook of the user cannot tell whether Codex trusts the project.
 
 ## Text
 
@@ -690,7 +688,7 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 
 | TypeScript | Here |
 |------------|------|
-| `verify(root, mode, { notify })` | `verify(root, mode)?` with `VerifyMode` as `.Base(ref)`, `.All` or `.Local`; it needs `Workflow`, and its messages go to `Progress` |
+| `verify(root, mode, { notify })` | `verify(root, mode)?` with `VerifyMode` as `.Base(ref)`, `.All` or `.Local`; it needs `Judging`, which is `Workflow` and `CommitAnswers`, and its messages go to `Progress` |
 | `taskChanges`, `taskWindow` of `task-changes.ts` | `changes_of_task(ChangesInput)?`, `task_window(ChangesInput)?` |
 | `evidenceProblems`, `reproducibleGates` | the same names in snake case |
 | `planTask` with `plannedGate`, `settledGate` | `plan_task(..)?` gives a `TaskPlan`. A `PlannedGate` says in its `GateWork` what is left to do, and `settle_gate` does it, since a closure cannot be kept |
@@ -701,11 +699,26 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 | `peopleGateFindings`, `reviewFindings`, `omittedGateProblems` | `person_findings`, `review_gate_findings`, `omitted_gate_problems` |
 | `recomputeTask`, `failingRuns` | the same names; `public_tail(text)?` is what a report may show of an output |
 
+- **A question about a commit that a full hash names goes through `known_commits.blood`** (`known_file_at`, `is_known_commit`, `known_parent_of`, `is_known_ancestor`, `known_common_ancestor`), because a run asks about the same few commits again and again and each question starts git. Whoever starts `verify` provides `CommitAnswers.Kept`. Answers count only from `begin_reading(root)` to `CommitAnswers.end()`, while `verify` reads and before it runs a command, and only for one state of one repository: the root, its git directory, and what `shallow` and `info/grafts` hold, since both change the parents of a commit. `refs/replace` changes nothing, because every git of ari runs with `--no-replace-objects`. Nothing is kept about a name that moves, about a question that failed, or that git lacks something, since a fetch may bring it.
 - **Every plan is made before the first command starts**, since a command may change what git says. `settle_in_order` then goes through the tasks in the order in which they began.
 - `shared_run` starts a command once for all tasks that ask for it alike. After one that changed the checkout it gives `.None`, and the gate fails: whatever ran then would judge something else than the commit. A new way to start a command has to go through it, or through `guarded_start` and `note_change` like `regression_outcome`.
 - Ask for the trust of a configuration at both places: when a gate is planned, where a missing trust makes it attested, and once more right before its command starts.
 - `.Local` runs before each push and starts no command. `without_commands` takes those gates out and says so.
 - `tell_history`, `tell_people`, `tell_scope`, `tell_command`, `tell_coverage` and `tell_signed` make the histories whose whole reports `assert_same_reports` compares. Add a story to the list of its group; it starts a few hundred programs, and a test has 300 seconds, so a group has several tests with a recording each (`verify-history-<part>`, `verify-run-<part>`) and about a dozen stories. `assert_same_reports` makes a history once and also compares what both versions read in it, for the stories of `tell_history`. A story of `tell_command` may change its checkout, so each version gets a repository of its own. Nothing in a recording may be text of `git` or of a shell: a command of a story that fails prints its own words.
+
+### Reporting
+
+| TypeScript | Here |
+|------------|------|
+| the command of `commands/memory/verify.ts` | `run_verify(VerifyFlags)?` gives a `clikit.Outcome` whose code is 1 when a task failed, a path is uncovered or a check regressed |
+| `replay(root, { since, notify })`, `DEFAULT_REPLAY_SINCE` | `replay(root, since)?`, the same name; the document comes from `replay_report_json` |
+| `renderVerify`, `renderReplay` | the same names in snake case |
+| `progressLine` | the layer `Progress.Verifying`, which writes to standard error |
+| `oneLine`, `inert` of that file | `verify_line`, `without_log_commands` |
+
+- **What a command printed and what a person wrote must not leave its place in the text.** A log of CI would read a line that starts with `ok` as a verdict, and `##[` or an escape sequence as an order. So the text is put together first, and then every line goes through `verify_line`; output and commands also go through `without_log_commands`.
+- The document of `--json` keeps the output as it was, without its private parts, in the bytes that TypeScript writes: CI compares the two.
+- The tests start the built program in a fixture and compare standard output, standard error and the exit code with the query `verify-command`. The query takes the frame off what TypeScript says about a failure.
 
 ## The agents of a repository
 
@@ -752,7 +765,7 @@ What a person and an installation write below `agents`, `routing` and `review` o
 - `hook_payload` keeps eight levels of a payload and puts `null` below them. A new field that lies deeper needs a larger `PAYLOAD_LEVELS`.
 - A decision has 20 seconds. `Interrupts.Until` ends only waits, so what works on a long text without a wait has to be fast by itself.
 - A part of a session start that cannot be built is left out with a warning (`session_part`); it never costs the agent the rules.
-- The hook of the user stands back where the agent runs the hooks of the project. When ari cannot tell, it says so to the person and to nobody else.
+- The hook of the user stands back where the agent runs the hooks of the project. When ari cannot tell, it says so to the person and to nobody else. It takes a project as trusted only in settings that it can read whole: a file that Bun or Blood refuses means that ari cannot tell.
 - Stories compare events with the step `["hook", agent, event, payload]` of the query `tasks`: `HOME_STEPS` first, which gives each version a home of its own, `own` for a file there and `owned` for all of them. `StandingPlace` keeps an event without a working directory in the fixture; without it a test would write into the state of the repository that it runs in.
 
 ## Installing and removing
@@ -810,7 +823,7 @@ What a person and an installation write below `agents`, `routing` and `review` o
 | `withFileLock` with an owner that another process gives back | `take_aged_lock(lock, owner, untouched_ms, wait_ms)`, then `release_lock(lock, owner)` in the other process |
 
 - **No test asks a real server.** `start_registry(dir)` starts a registry on this machine, and its `path` puts a guard before curl that passes on requests to that registry only and notes the others in `refused`. One test takes the registry away and shows that the check fails. On the side of TypeScript `allowLoopback()` ends the process with 97 at any other address.
-- **No test runs a real package manager.** `build_rig` puts stand-ins for the manager and for `ari` into a `bin` that is the whole search path, and `require_own_home` guards the home. A program that asks a person is tested with `clikit.run_on_terminal`.
+- **No test in Blood runs a real package manager**; `scripts/upgrade-test.sh` does (see [Packaging](#packaging)). `build_rig` puts stand-ins for the manager and for `ari` into a `bin` that is the whole search path, and `require_own_home` guards the home. A program that asks a person is tested with `clikit.run_on_terminal`.
 - ari asks through curl, with `-q` first, so that no `.curlrc` changes the request, and with an environment that holds the proxies and the certificates only. A proxy with a password stays in the environment: every user of the machine can read the words of a program.
 - The child of `start_update_refresh` gets the base variables and `NETWORK_VARIABLES`. Whatever else it needs must be added there and in the recording `update-refreshes`, which lists all that reaches it.
 - The files `update.json`, `cli-state.json` and `update.lock` have the same form in both versions, because one reads what the other wrote.
@@ -868,7 +881,7 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 - **The end of a stage writes in this order:** the line of the journal, the record, then the snapshot; at the last stage the record, the removal of the journal, then the active task. A stop in between leaves what TypeScript leaves. The story `writes-order` in `workflow/finish_tests.blood` pins it: a stand-in for git notes the files at each command.
 - **A story with agents** goes through `compare_runs(recording, [(title, story)])`. `["agents", {name: script}, {settings}]` configures shell scripts as agents, and the step `runAgent` gives the report, the prompts, the calls of the hooks and the new lines of the turns file. An agent that needs ari calls `"$HOME/bin/ari" <time> done`, `block <id> <question>` or `note <text>`, a stand-in of the fixture (`testing/loop_helper.blood`); never let one call `ari` from PATH, which is the ari of the user.
 - **What someone else does between two turns** cannot come from the agent, whose group ends with it. `MEANWHILE_STORY` in `run/run_silent_story_tests.blood` lets the stand-in for git (`.git/meddle`) do it, in the first git command after the line `settled` in the turns file. ari waits for that command, so the order depends on no clock.
-- **Stories take their time from git:** each step runs ari's own git commands, about 13 ms each on macOS. The tests of an area run side by side only as far as the `blood` processes of the machine leave slots, so both the sum and the longest test count. Give a story that waits or takes over ten seconds a test and a recording of its own. `assert_same_tasks` puts the stand-in for git into a story only when a step names `.git/meddle`, because it doubles the time of each command. `--slowest 20` behind `scripts/test.sh` lists the times.
+- **Stories take their time from git:** each step runs ari's own git commands, about 13 ms each on macOS. `/usr/bin/git` of macOS only looks for the git of Xcode and starts it, which doubles that time; `quick_path()` of the stories of `verify` puts the real one in front. It is a link there, so a test that counts what ari asks the file system cannot use it. The tests of an area run side by side only as far as the `blood` processes of the machine leave slots, so both the sum and the longest test count. Give a story that waits or takes over ten seconds a test and a recording of its own. `assert_same_tasks` puts the stand-in for git into a story only when a step names `.git/meddle`, because it doubles the time of each command. `--slowest 20` behind `scripts/test.sh` lists the times.
 
 ## Leases, locks and branches
 
@@ -893,6 +906,21 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 - A story in `queue_story_tests.blood` is a script that makes repositories and a list of acts, which both versions carry out. Each has a home of its own, and **the story refuses to start when `require_own_home` or `require_inside` finds a place of the user or an act outside of it**. Add an act to `queue_act` and to `queue-acts` in `scripts/reference-queue.ts`. Acts whose answer has words of git itself belong into `live`: they run only while recording. `vars` is what the environment has beside the one of a fixture; the harness gives TypeScript a fixed one, so the story hands them over in the query.
 - The words of a failing git come from a stand-in in the `bin` of the story.
 
+## The command line
+
+| TypeScript | Here |
+|------------|------|
+| `defineCommand({ name, args, positionals, .. })` | `<name>_command()` gives a `clikit.CommandDoc`, and `run_<name>(..)?` a `clikit.Outcome` with the document, the text and the exit code |
+| `defineCli({ commands })` | `ari_commands()` and `run_named_command` in `cli/commands.blood` |
+| `execute`, `route` | `exec`, `read_request(args, commands)?`, which answers for help and the version and starts nothing |
+| `parseGlobalArgs`; `parseCommandArgs` and what `runCommand` checks | `open_words(args)?`; `command_call(command, words, json)?` |
+| `ctx.args`, `ctx.positionals`, `ctx.json` | `CommandCall { options, operands, json }` |
+
+- **A command joins the program with two lines in `cli/commands.blood`:** its `CommandDoc` in `ari_commands()`, in the order of `packages/ariadne/src/cli.ts`, and its call in `run_named_command`, for example `"context" => run_context(operand_at(call.operands, 0), ..)?`. Help, `--help --json`, the options and every refusal follow from the `CommandDoc`. A layer that only one command needs, such as `Progress.Verifying`, is provided in the line of that command. Add the command to `known_commands()` in `cli/words_tests.blood` too: that compares its help and its words with TypeScript.
+- `options` is a JSON object with the names of TypeScript, `dryRun` for `--dry-run`. It holds only what was given: a flag as a boolean, and everything else as text, a number in JavaScript's spelling. Defaults belong to the function of the command.
+- In a `CommandDoc`, `value` is empty for a flag, `"number"` for a number and `"value"` for a text. `negatable` marks a flag that has no default in TypeScript, so that the command can tell `--no-x` from nothing.
+- A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. Commands below commands (`ari agents`), the removed ones (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -913,3 +941,16 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 - **An answer must not depend on where the temporary directory lies.** It is below `/var/folders` on macOS and in `/tmp` on Linux, so a path such as `/tmp/*` names the fixture on one of them only. Run a new recording with `TMPDIR` below `/tmp` too.
 - The test runner names only the type of the failure that ends a test. Let a test whose fixture or subject can fail end in `ends_with(message, hint)?`, which shows what the fault says.
 - Pin every bug fix with a test that fails without it.
+
+## Packaging
+
+`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/ariadne` (`@r5n/ariadne` with the commands `ari` and `ariadne`, both the same POSIX `sh` launcher) and `npm/ariadne-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. `scripts/build-release.sh` and `scripts/pack.sh` call the shared scripts in `tools/blood/` with the settings in `release.conf`. Nothing is released from here yet: `packages/ariadne` owns the name on npm until the switch. The version in the manifests is that of `package.blood`, which `pack.sh` checks.
+
+- **The launcher runs before every hook of an agent, so it asks the file system and starts no program.** `-ef` compares the link that was called with the places where Bun and npm put the package, and the loader of glibc or `/System/Library/CoreServices` names the platform. Only a link from elsewhere costs a `readlink`, and only a failure or a package further up costs `uname` and `dirname`. On a loaded machine it added 7 ms to the start of the program where the launcher of the other CLIs added 40 ms. Its variables start with `_ari_`, because a shell exports a changed variable that it found in its environment.
+- The launcher works out its place from its own file at every start and remembers nothing, so an installation goes on working where it was moved to.
+- A hook with `onFailure: block` stops every edit when ari cannot start. So every failure of the launcher is one line that names the platform or the missing package and says what to do, with exit code 1. An empty program file counts as missing, because `dash` runs it as a script that succeeds. A program in a foreign format is the one case with the words of the shell: neither `bash` nor `dash` comes back from an `exec` that fails, and looking into the file would cost every hook time. The version in the line for other systems is the last one in TypeScript.
+- `sh scripts/launcher-test.sh [<binary>]` is ariadne's own, not the one in `tools/blood/`: it also counts the programs that the launcher starts, moves the installations, and plays other systems with copies whose paths of the loaders lead into a fixture.
+- `npm/ariadne/run-entry.js` ships as `dist/cli.js`, the path with which an `ari run` of Ariadne 0.18 starts its workers and passes, also after an update. **It has to become the native ari and must not start it as a child**, because a worker accepts its task only when its parent holds the lease. `process.execve` exists only from Bun 1.3.14 on, so it calls `execv` through `bun:ffi`, and first gives SIGPIPE and SIGXFSZ, which Bun ignores, their usual effect again. `sh scripts/entry-test.sh <Bun>...` tests it with a stand-in: that signals, the signal mask and the open files are those of a direct start, and that each way to fail gives one line and exit code 1. It passed with 1.2.23, 1.3.0, 1.3.13, 1.4.5 and 1.5.0. Never drop or move the file.
+- `sh scripts/upgrade-test.sh [<release binary> [<npm tarball of the TypeScript Ariadne>]]` packs the packages, serves them from a registry on the loopback address, and updates a global install of the TypeScript Ariadne to them with `bun add -g` and with `npm install -g`. Then a native ari updates itself through both: until `ari update` is a command of the program, `.build/helper` takes its place in the package, with `own` as its entry. Last, it moves the installations. Every home lies in the fixture.
+- `sh scripts/smoke-test.sh <program> [<argument>...]` asks a release binary what it answers for itself. Extend it with a task from start to end once the commands exist.
+- The release binary has a budget of 6 MiB (6,291,456 bytes). The program that ships holds only its help so far (270 kB). The helper program, which reaches about four fifths of the sources, has 3.3 MB as a release build, and its build takes about 100 seconds of processor time.

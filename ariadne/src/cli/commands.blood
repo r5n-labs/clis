@@ -1,0 +1,24 @@
+namespace ariadne
+
+/// What a command gets from its command line.
+priv struct CommandCall {
+    /// The options that were given, under the names of TypeScript; see `options_json`.
+    options: std.json.Value
+    operands: Vec<str>
+    json: bool
+}
+
+/// The commands of this build, in the order of the help. Each has a line here and one in `run_named_command`.
+priv fn ari_commands() -> Vec<clikit.CommandDoc> {
+    [
+        verify_command(),
+    ]
+}
+
+/// Runs the command `name`, whose words have been read.
+priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    match name {
+        "verify" => provide { Progress.Verifying, CommitAnswers.Kept } { run_verify(asked_verify_flags(call.options))? },
+        _ => fail unported(name),
+    }
+}

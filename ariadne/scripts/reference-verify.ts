@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { inputFile, loadSource, plain, type Query } from "./reference-kit";
+import { NO_NETWORK, unframed } from "./reference-cli";
+import { inputFile, loadSource, plain, type Query, sourceRoot } from "./reference-kit";
 
 type Json = Record<string, unknown>;
 type Look = [mode: "all" | "base" | "local", ref?: string];
@@ -213,7 +214,7 @@ async function runs(): Promise<string> {
     for (const [kind, ref] of looks) {
       const place = `${directory} ${(ref === undefined ? [kind] : [kind, ref]).join(" ")}`;
       const notify = (message: string) => {
-        lines.push(`${place} told: ${JSON.stringify(message).replace(DURATION, "after <time>")}`);
+        lines.push(`${place} told: ${JSON.stringify(message)}`);
       };
       let report: Json & { configChanges: Json[]; tasks: Json[]; uncovered: Json[] } = {} as never;
       const line = await told(own, async () => {
@@ -230,8 +231,23 @@ async function runs(): Promise<string> {
       for (const change of uncovered) lines.push(`${place} uncovered: ${JSON.stringify(change)}`);
     }
   }
-  const text = shown(lines).replaceAll(LIMIT_REACHED, "<time>");
-  return text.replaceAll(FILE_WORDS, "<words>").replaceAll(PARSER_WORDS, "<words>");
+  return withoutMachine(shown(lines));
+}
+
+function withoutMachine(text: string): string {
+  const timeless = text.replaceAll(LIMIT_REACHED, "<time>").replaceAll(DURATION, "after <time>");
+  return timeless.replaceAll(FILE_WORDS, "<words>").replaceAll(PARSER_WORDS, "<words>");
+}
+
+function commands(): string {
+  const { calls, directory } = JSON.parse(inputFile(0)) as { calls: string[][]; directory: string };
+  const program = ["bun", "--no-env-file", "--config=/dev/null", "--preload", NO_NETWORK, join(sourceRoot, "cli.ts")];
+  const texts = calls.map((words) => {
+    const cwd = join(process.cwd(), directory);
+    const { exitCode, stderr, stdout } = Bun.spawnSync([...program, "verify", ...words], { cwd });
+    return `verify ${words.join(" ")}\nexit ${exitCode}\n${stdout}--- stderr\n${unframed(stderr.toString())}`;
+  });
+  return withoutMachine(plain(texts.join("\n")));
 }
 
 async function tails(): Promise<string> {
@@ -247,6 +263,7 @@ async function tails(): Promise<string> {
 }
 
 export const verifyQueries: Record<string, Query> = {
+  "verify-command": commands,
   "verify-history": histories,
   "verify-report": reports,
   "verify-run": runs,

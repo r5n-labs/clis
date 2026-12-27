@@ -1,0 +1,272 @@
+=== made-9000
+verify --base=6da7be2f7d0cd72cffa97d11390a8bd0576e374a
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: docs/readme.md
+  attested: checks (implement): a person accepted a change of the contract at 2026-01-05T10:07:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence
+ok two (nothing to reproduce)
+configuration changed: .ari/allowed_signers
+  added ice@example.test ssh-ed25519 SHA256:fotrPjd2RPigqPIrx/NMxwN5n3ZK3mkO1/eKmB8xMh0
+configuration changed: .ari/packs/gated.yaml
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 0
+
+verify --base=6da7be2f7d0cd72cffa97d11390a8bd0576e374a --json
+exit 1
+{
+  "configChanges": [
+    {
+      "details": [
+        "added ice@example.test ssh-ed25519 SHA256:fotrPjd2RPigqPIrx/NMxwN5n3ZK3mkO1/eKmB8xMh0"
+      ],
+      "path": ".ari/allowed_signers"
+    },
+    {
+      "details": [],
+      "path": ".ari/packs/gated.yaml"
+    }
+  ],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "6da7be2f7d0cd72cffa97d11390a8bd0576e374a",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [
+        {
+          "gate": "checks",
+          "reason": "a person accepted a change of the contract at 2026-01-05T10:07:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence",
+          "stage": "implement"
+        }
+      ],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": false,
+          "details": [
+            "outside the scope: docs/readme.md"
+          ],
+          "gate": "scope",
+          "ok": false,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    },
+    {
+      "status": "active",
+      "task": "two",
+      "attested": [],
+      "gates": [],
+      "ok": true,
+      "problems": [],
+      "stage": null
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 0
+
+verify --base=d4652e383aff0767088a6ac7406fcfc34cc85b63
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: docs/readme.md
+  attested: checks (implement): a person accepted a change of the contract at 2026-01-05T10:07:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence
+ok two (nothing to reproduce)
+configuration changed: .ari/allowed_signers
+  added ice@example.test ssh-ed25519 SHA256:fotrPjd2RPigqPIrx/NMxwN5n3ZK3mkO1/eKmB8xMh0
+configuration changed: .ari/packs/gated.yaml
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 0
+
+verify --all
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: docs/readme.md
+  attested: checks (implement): a person accepted a change of the contract at 2026-01-05T10:07:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 0
+
+verify 
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: docs/readme.md
+  attested: checks (implement): a person accepted a change of the contract at 2026-01-05T10:07:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence
+  attested: checks (implement): not re-run before the push; ari verify --base <ref> re-runs it
+ok two (nothing to reproduce)
+configuration changed: .ari/packs/gated.yaml
+--- stderr
+
+=== made-9001
+verify --base=544ec5030d54bc2a188778885cd91ba636a29288
+exit 0
+No task to verify
+--- stderr
+
+verify --base=544ec5030d54bc2a188778885cd91ba636a29288 --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "544ec5030d54bc2a188778885cd91ba636a29288",
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --base=d4652e383aff0767088a6ac7406fcfc34cc85b63
+exit 0
+ok three (nothing to reproduce)
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+=== made-9002
+verify --base=d04835902f6373807d727b0fc4834d2b40d4122b
+exit 0
+ok one (nothing to reproduce)
+ok three (nothing to reproduce)
+configuration changed: .ari/packs/gated.yaml
+--- stderr
+
+verify --base=d04835902f6373807d727b0fc4834d2b40d4122b --json
+exit 0
+{
+  "configChanges": [
+    {
+      "details": [],
+      "path": ".ari/packs/gated.yaml"
+    }
+  ],
+  "failed": [],
+  "mode": "base",
+  "ref": "d04835902f6373807d727b0fc4834d2b40d4122b",
+  "tasks": [
+    {
+      "status": "ready",
+      "task": "one",
+      "attested": [],
+      "gates": [],
+      "ok": true,
+      "problems": [],
+      "stage": null
+    },
+    {
+      "status": "ready",
+      "task": "three",
+      "attested": [],
+      "gates": [],
+      "ok": true,
+      "problems": [],
+      "stage": null
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+
+verify --base=45312f646de4b7067feda3cd3d7f131dba396d49
+exit 0
+ok one (nothing to reproduce)
+ok three (nothing to reproduce)
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+=== made-9003
+verify --base=ed250e476a0bf58a27ae514463adb0924f664fc1
+exit 0
+ok one (nothing to reproduce)
+ok two (nothing to reproduce)
+--- stderr
+
+verify --base=ed250e476a0bf58a27ae514463adb0924f664fc1 --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "ed250e476a0bf58a27ae514463adb0924f664fc1",
+  "tasks": [
+    {
+      "status": "active",
+      "task": "one",
+      "attested": [],
+      "gates": [],
+      "ok": true,
+      "problems": [],
+      "stage": null
+    },
+    {
+      "status": "active",
+      "task": "two",
+      "attested": [],
+      "gates": [],
+      "ok": true,
+      "problems": [],
+      "stage": null
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+
+verify --base=d4652e383aff0767088a6ac7406fcfc34cc85b63
+exit 0
+ok one (nothing to reproduce)
+ok three (nothing to reproduce)
+ok two (nothing to reproduce)
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify 
+exit 0
+ok one (nothing to reproduce)
+ok three (nothing to reproduce)
+ok two (nothing to reproduce)
+--- stderr
+

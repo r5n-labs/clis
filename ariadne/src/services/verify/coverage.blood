@@ -36,7 +36,7 @@ priv fn is_coverage_refusal(tag: str) -> bool {
 
 /// `coverage`: which tasks cover the paths that the commits of the window change, when the policy of the
 /// range asks for a task. `selected` are the tasks that the run judges.
-priv fn range_coverage(mut context: VerifyContext, source: PolicySource, selected: [str]) -> RangeCoverage needs { Programs } fails { clikit.Fault } {
+priv fn range_coverage(mut context: VerifyContext, source: PolicySource, selected: [str]) -> RangeCoverage needs { Reading } fails { clikit.Fault } {
     let root = context.root.clone()
     let .Some(fork) = range_fork(context.window) else { return RangeCoverage {} }
     if !range_policy(root, context.window.policy, source)?.require_task { return RangeCoverage {} }
@@ -89,7 +89,7 @@ priv fn octopus_refusal(merge: MergeCommit, command: str) -> clikit.Fault {
 }
 
 /// `coversOf`.
-priv fn task_covers(mut context: VerifyContext, fork: str) -> Vec<TaskCover> needs { Programs } fails { clikit.Fault } {
+priv fn task_covers(mut context: VerifyContext, fork: str) -> Vec<TaskCover> needs { Reading } fails { clikit.Fault } {
     let candidates = cover_candidates(context, fork)?
     let out: Vec<TaskCover> = []
     for candidate in candidates {
@@ -101,13 +101,13 @@ priv fn task_covers(mut context: VerifyContext, fork: str) -> Vec<TaskCover> nee
 }
 
 /// `candidatesOf`: the tasks under way at the head, and the done ones that finished in the range.
-priv fn cover_candidates(context: VerifyContext, fork: str) -> Vec<CoverCandidate> needs { Programs } fails { clikit.Fault } {
+priv fn cover_candidates(context: VerifyContext, fork: str) -> Vec<CoverCandidate> needs { Reading } fails { clikit.Fault } {
     let root = context.root
     let window = context.window
     let written = written_records(root, fork, window.head)?
     let out: Vec<CoverCandidate> = []
     for id in ids_of(task_files_at(root, window.head)?, [RECORD_GLOB]) {
-        let .Some(record) = record_at(root, window.head, id)? else { continue }
+        let .Some(record) = known_record_at(root, window.head, id)? else { continue }
         let done = record.status is .Done
         if !done && !is_unfinished(record.status) { continue }
         if done && !written.contains(id) { continue }
@@ -123,18 +123,18 @@ priv fn cover_candidates(context: VerifyContext, fork: str) -> Vec<CoverCandidat
 }
 
 /// `rangedCommits`: where `record` started and finished, when it finished in the range.
-priv fn ranged_commits(root: str, window: VerifyWindow, versions: [RecordVersion], record: TaskRecord) -> Option<TaskCommits> needs { Programs } fails { clikit.Fault } {
+priv fn ranged_commits(root: str, window: VerifyWindow, versions: [RecordVersion], record: TaskRecord) -> Option<TaskCommits> needs { Reading } fails { clikit.Fault } {
     let own = versions.to_vec().filter({ version => same_incarnation(version.record, record) })
     let .Some(finish) = ranged_finish(root, window, own, record)? else { return .None }
     for version in own {
-        if version.record.base.is_none() || !is_ancestor(root, version.commit, finish)? { continue }
+        if version.record.base.is_none() || !is_known_ancestor(root, version.commit, finish)? { continue }
         return .Some(TaskCommits { started: version.commit.clone(), finished: finish })
     }
     .Some(TaskCommits { started: finish.clone(), finished: finish })
 }
 
 /// `rangedFinish`: the first commit of the range that finished `record`, whose parents had not.
-priv fn ranged_finish(root: str, window: VerifyWindow, own: [RecordVersion], record: TaskRecord) -> Option<str> needs { Programs } fails { clikit.Fault } {
+priv fn ranged_finish(root: str, window: VerifyWindow, own: [RecordVersion], record: TaskRecord) -> Option<str> needs { Reading } fails { clikit.Fault } {
     for version in own {
         if version.record.status != .Done || !in_range(window, version.commit) { continue }
         if !is_done_in_parent(root, version.commit, record)? { return .Some(version.commit.clone()) }
@@ -143,9 +143,9 @@ priv fn ranged_finish(root: str, window: VerifyWindow, own: [RecordVersion], rec
 }
 
 /// `doneInParent`.
-priv fn is_done_in_parent(root: str, commit: str, record: TaskRecord) -> bool needs { Programs } fails { clikit.Fault } {
+priv fn is_done_in_parent(root: str, commit: str, record: TaskRecord) -> bool needs { Reading } fails { clikit.Fault } {
     for parent in listed_commits(root, ["rev-parse", "$commit^@"])? {
-        if record_at(root, parent, record.id)? is .Some(stored) && stored.status is .Done && same_incarnation(stored, record) { return true }
+        if known_record_at(root, parent, record.id)? is .Some(stored) && stored.status is .Done && same_incarnation(stored, record) { return true }
     }
     false
 }
@@ -160,7 +160,7 @@ priv fn written_records(root: str, fork: str, head: str) -> Vec<str> needs { Pro
 }
 
 /// `coverOf`: `.None` when nobody can tell the contract or the commits of the task.
-priv fn task_cover(mut context: VerifyContext, candidate: CoverCandidate, other_finishes: [str]) -> Option<TaskCover> needs { Programs } fails { clikit.Fault } {
+priv fn task_cover(mut context: VerifyContext, candidate: CoverCandidate, other_finishes: [str]) -> Option<TaskCover> needs { Reading } fails { clikit.Fault } {
     let root = context.root.clone()
     let head = context.window.head.clone()
     let history = candidate.history
@@ -179,11 +179,11 @@ priv fn task_cover(mut context: VerifyContext, candidate: CoverCandidate, other_
 }
 
 /// `authoritativeContract`: the contract at the head when it is the frozen one, else the one at the authority.
-priv fn authoritative_contract(context: VerifyContext, history: TaskHistory, id: str) -> Option<Contract> needs { Programs } fails { clikit.Fault } {
-    let at_head = contract_at(context.root, context.window.head, id, context.config)?
+priv fn authoritative_contract(context: VerifyContext, history: TaskHistory, id: str) -> Option<Contract> needs { Reading } fails { clikit.Fault } {
+    let at_head = known_contract_at(context.root, context.window.head, id, context.config)?
     if at_head is .Some(own) && own.contract.is_some() && history.frozen.contract_hash == .Some(hash_contract(own.text)) { return own.contract.clone() }
     let .Some(authority) = history.authority else { return .None }
-    let .Some(stored) = contract_at(context.root, authority.commit, id, context.config)? else { return .None }
+    let .Some(stored) = known_contract_at(context.root, authority.commit, id, context.config)? else { return .None }
     stored.contract
 }
 
