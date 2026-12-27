@@ -112,7 +112,13 @@ test "verify: a history is read and judged as in TypeScript when a finish lacks 
 
 test "verify: a history is read and judged as in TypeScript when somebody forged a base or git lacks commits" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        assert_same_reports(.History, "verify-history-forged", HISTORY_STORIES[57..])?
+        assert_same_reports(.History, "verify-history-forged", HISTORY_STORIES[57..67])?
+    }
+}
+
+test "verify: a history is read and judged as in TypeScript when a person accepted other gates or an early contract" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.History, "verify-history-accepted", HISTORY_STORIES[67..])?
     }
 }
 
