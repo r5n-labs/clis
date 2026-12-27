@@ -125,8 +125,9 @@ test "agent: each variable that reaches a program is one that TypeScript gives i
         provide { std.sys.Env.Fixed(std.sys.EnvMap.from(OWN_VARIABLES)?) } {
             for names in ASKED_VARIABLES {
                 let own = names.to_vec().filter({ name => !name.is_empty() })
-                for kind in ["minimal", "agent", "all", "review"] {
-                    let agent = AgentConfig { command: [], env: .Some(own.clone()), inherit_env: .Some(kind == "all") }
+                for kind in ["minimal", "agent", "unset", "all", "review"] {
+                    let unset = kind == "unset"
+                    let agent = AgentConfig { command: [], env: if unset && own.is_empty() { .None } else { .Some(own.clone()) }, inherit_env: if unset { .None } else { .Some(kind == "all") } }
                     let chosen = if kind == "minimal" { minimal_environment(own) } else { agent_environment(agent) }
                     let p = TrustedProcess {
                         argv: [helper.clone(), "environment"],
@@ -140,7 +141,7 @@ test "agent: each variable that reaches a program is one that TypeScript gives i
                     let nobody = no_recorder()
                     let ran = run_trusted_process(p, mut nobody) { _ => {} }?
                     shown.push("$kind ${std.text.join(own, " ")}")
-                    asked.push(js_list([clikit.str_json(if kind == "all" { "agent" } else { kind }), texts_json(own), .Bool(kind == "all")]))
+                    asked.push(js_list([clikit.str_json(kind), if unset && own.is_empty() { std.json.Value.Null } else { texts_json(own) }]))
                     given.push(js_trimmed(ran.stdout))
                 }
             }
@@ -152,6 +153,20 @@ test "agent: each variable that reaches a program is one that TypeScript gives i
         } else { answer(mut r, "environments", t.path(), "agent-environments", [])? }
         assert_same_lines("environments", shown, expected, given)
         close_recording(r)?
+    }
+}
+
+test "agent: of two variables with one name ari passes the last one on" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-twice")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let helper = std.path.join(package_root()?, ".build/helper")
+        let given = [("TWICE", "first"), ("ONCE", "x"), ("TWICE", "last")]
+        let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: true }
+        let words: Vec<str> = [helper, "passed"]
+        let p = Program { argv: words.clone(), apart: true }
+        let ran = finish_program(start_apart(words, t.path(), given, options)?, p)?
+        assert js_trimmed(decoded(ran.stderr.view_of())) == r#"["TWICE=last","ONCE=x"]"#
     }
 }
 

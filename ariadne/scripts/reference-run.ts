@@ -192,16 +192,16 @@ export const runQueries: Record<string, Query> = {
   "agent-environments": async () => {
     const { agentEnvironment, minimalEnvironment, runTrustedProcess } = await agentProcess();
     const { withAbsolutePath } = await loadSource("services/absolute-path.ts");
-    const [program, own, cases] = input(0) as [string[], Record<string, string>, [string, string[], boolean][]];
+    const [program, own, cases] = input(0) as [string[], Record<string, string>, [string, string[] | null][]];
     const given = { ...process.env };
     for (const name of Object.keys(given)) delete process.env[name];
     Object.assign(process.env, own);
     const lines: string[] = [];
-    for (const [kind, names, inherits] of cases) {
+    for (const [kind, names] of cases) {
+      const asked = names === null ? {} : { env: names };
+      const inherits = kind === "unset" ? {} : { inheritEnv: kind === "all" };
       const chosen =
-        kind === "minimal"
-          ? minimalEnvironment(names)
-          : agentEnvironment({ command: [], env: names, inheritEnv: inherits });
+        kind === "minimal" ? minimalEnvironment(names ?? []) : agentEnvironment({ command: [], ...asked, ...inherits });
       const environment = kind === "review" ? withAbsolutePath(chosen) : chosen;
       const result = await runTrustedProcess(program, {
         action: "",

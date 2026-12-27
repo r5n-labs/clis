@@ -13,7 +13,8 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
 /// - `agent <directory> <case>` runs the stand-in for an agent that `<case>` describes.
-/// - `environment` prints every variable that it got as JSON, sorted.
+/// - `environment` prints every variable that it got as JSON, sorted, and `passed` those that ari would
+///   pass on.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
 pub fn run_helper(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } {
     finished(try help(args), false)
@@ -36,6 +37,7 @@ priv fn help(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } fail
         },
         "agent" => std.sys.Stdio.eprintln(run_agent_case(parse_js_loosely(args[2]) ?? std.json.Value.Null, args[1])?),
         "environment" => std.sys.Stdio.write_out(std.bytes.of_str(environment_line())) ?? (),
+        "passed" => std.sys.Stdio.eprintln(compact_json(texts_json(own_environment().map({ v => "${v.0}=${v.1}" })))),
         "clean" => clean_up_after(args[1])?,
         _ => fail plain_fault("No helper ${args[0]}"),
     }

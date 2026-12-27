@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// Stand-ins for agents. `@` is the directory of the fixture's programs.
-priv const STAND_INS: [str; 46] = [
+priv const STAND_INS: [str; 49] = [
     r#"{"argv":["/bin/sh","-c","echo out; exit 3"],"stdout":"capture"}"#,
     r#"{"argv":["/bin/sh","-c","cat; echo \"<$1><$2>\"","sh","a b","é\n"],"stdout":"capture"}"#,
     r#"{"argv":["/bin/sh","-c","cat; echo after"],"stdout":"capture","stdin":"given\n"}"#,
@@ -27,6 +27,9 @@ priv const STAND_INS: [str; 46] = [
     r#"{"argv":["tool","one"],"stdout":"capture","vars":{"PATH":"nowhere::@"}}"#,
     r#"{"argv":["programs/tool","two"],"stdout":"capture","cwd":"@/.."}"#,
     r#"{"argv":["tool","three"],"stdout":"capture","cwd":"@/..","vars":{"PATH":"programs"}}"#,
+    r#"{"argv":["tool","four"],"stdout":"capture","cwd":"@","vars":{"PATH":"/nowhere::"}}"#,
+    r#"{"argv":["tool","five"],"stdout":"capture","cwd":"@","vars":{"PATH":":/nowhere"},"held":true}"#,
+    r#"{"argv":["tool","six"],"stdout":"capture","cwd":"@","vars":{"PATH":"/nowhere:."}}"#,
     r#"{"argv":["cat","/dev/null"],"stdout":"capture","vars":{}}"#,
     r#"{"argv":["cat","/dev/null"],"stdout":"capture","vars":{"PATH":":"}}"#,
     r#"{"argv":["/bin/sh","-c","echo here"],"stdout":"log","recorder":"task","cwd":"@/gone"}"#,
