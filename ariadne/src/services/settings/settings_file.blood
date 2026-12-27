@@ -35,12 +35,11 @@ priv fn read_json_object(root: str, file: str) -> Option<std.json.Value> needs {
 }
 
 /// The value in the state file `path`, or `.None` when there is none that can be read: `readState`
-/// without the reader, whose failure the caller answers with its fallback too.
+/// without the reader, whose failure the caller answers with its fallback too. Half of a surrogate pair is
+/// read as U+FFFD, because ari would forget what it installed when it took the fallback for that.
 priv fn read_state(path: str) -> Option<std.json.Value> needs { std.sys.Fs } {
     let read = try read_file(path)
-    let .Ok(text) = read else { return .None }
-    let parsed = try parse_js(text)
-    if parsed is .Ok(value) { .Some(value.clone()) } else { .None }
+    if read is .Ok(text) { parse_js_loosely(text) } else { .None }
 }
 
 /// `jsonObjectText`: the text `before` with the value `value`, or a new text.

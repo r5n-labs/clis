@@ -17,6 +17,9 @@ const refusal = (error: unknown): string => {
   return "refused";
 };
 
+const withoutHalves = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (_, part) => (typeof part === "string" ? part.toWellFormed() : part)));
+
 const attempt = (run: () => void): void => {
   try {
     run();
@@ -44,7 +47,7 @@ async function acts(root: string): Promise<Record<string, Act>> {
       });
     },
     read: (file) => settings.readJsonObject(root, file),
-    state: (file) => settings.readState(place(file), (value: unknown) => ({ value }), "fallback"),
+    state: (file) => settings.readState(place(file), (value: unknown) => ({ value: withoutHalves(value) }), "fallback"),
     text: (file) => settings.settingsText(root, file),
     through: (file, text: string) => settings.writeAtomically(place(file), text),
     write: (file, value: object) => settings.writeJsonObject(root, file, value),

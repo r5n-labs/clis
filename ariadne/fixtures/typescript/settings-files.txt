@@ -71,6 +71,10 @@ state files/list.json []
 ok {"value":{"a":1}}
 state files/marked.json []
 ok "fallback"
+put files/half.json ["{\"a\":[\"\\ud800\"]}",420]
+ok nothing
+state files/half.json []
+ok {"value":{"a":["�"]}}
 link files/linked.json ["team.json"]
 ok nothing
 write files/linked.json [{"model":"haiku"}]
@@ -142,6 +146,7 @@ files/elsewhere open directory
 files/elsewhere/settings.json open "{}\n"
 files/first link second
 files/folder.json open directory
+files/half.json open "{\"a\":[\"\\ud800\"]}"
 files/later open directory
 files/later/made.json open "{\n  \"made\": true\n}\n"
 files/linked.json link team.json

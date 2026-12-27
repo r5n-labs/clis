@@ -4,7 +4,7 @@ priv const LIVE_SETTINGS_STEPS: u64 = 3000
 priv const RECORDED_SETTINGS_STEPS: u64 = 120
 
 /// What happens to the files below `files`, a step of the query `settings` in a line. A mode is decimal.
-priv const SETTINGS_STORY: [str; 66] = [
+priv const SETTINGS_STORY: [str; 68] = [
     "[\"text\",\"files/none.json\"]",
     "[\"read\",\"files/none.json\"]",
     "[\"write\",\"files/deep/er/new.json\",{\"b\":1,\"a\":{\"x\":[]}}]",
@@ -41,6 +41,8 @@ priv const SETTINGS_STORY: [str; 66] = [
     "[\"state\",\"files/null.json\"]",
     "[\"state\",\"files/list.json\"]",
     "[\"state\",\"files/marked.json\"]",
+    "[\"put\",\"files/half.json\",\"{\\\"a\\\":[\\\"\\\\ud800\\\"]}\",420]",
+    "[\"state\",\"files/half.json\"]",
     "[\"link\",\"files/linked.json\",\"team.json\"]",
     "[\"write\",\"files/linked.json\",{\"model\":\"haiku\"}]",
     "[\"mode\",\"files/linked.json\"]",
