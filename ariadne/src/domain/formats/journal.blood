@@ -19,6 +19,9 @@ priv const JOURNAL_EVENT_TYPES: [(str, JournalEventType); 10] = [
     ("compact", .Compact), ("session", .Session),
 ]
 
+/// The member of the journal event of a context that holds the entries in it.
+priv const CONTEXT_IDS_KEY: str = "ids"
+
 /// One member of the detail of a journal event.
 @derive(std.Eq, std.Show)
 priv enum JournalDetail {
@@ -35,6 +38,15 @@ priv struct JournalEvent {
     type_: JournalEventType
     task: str
     detail: Map<str, JournalDetail>
+}
+
+/// `contextIds`: the entries that the contexts in `journal` held, as often as they held them.
+priv fn context_ids(journal: [JournalEvent]) -> Vec<str> {
+    let out: Vec<str> = []
+    for event in journal {
+        if event.type_ is .Context && event.detail.get_view(CONTEXT_IDS_KEY) is .Some(ids) && ids is .Texts(own) { out.append_move(own.clone()) }
+    }
+    out
 }
 
 /// The task that is active in a worktree.

@@ -1,0 +1,198 @@
+namespace ariadne
+
+priv const OLD_DAY: str = "2025-11-01"
+priv const START_TIME: str = "2025-12-01T10:00:00.000Z"
+priv const END_TIME: str = "2025-12-02T10:00:00.000Z"
+priv const BUN_FACT: str = "The build uses Bun 1.4."
+priv const SAME_FACT: str = "the  build uses bun 1.4."
+priv const DROP_MEMORY: str = "rm -rf .ari/knowledge .ari/tasks .git/ari"
+
+/// A task of a story, with what a pass reads of it.
+priv struct PastTask {
+    id: str
+    used: Vec<str> = []
+    /// How many contexts its record counts, none when nothing was counted yet.
+    contexts: Option<u64> = .None
+    notes: Vec<Note> = []
+    started: str = "2025-12-01T10:00:00.000Z"
+    done: str = "2025-12-02T10:00:00.000Z"
+    status: str = "done"
+}
+
+/// Steps that write `task`.
+priv fn past_steps(task: PastTask) -> Vec<std.json.Value> {
+    let events: [HistoryEvent; 3] = [HistoryEvent { at: task.started.clone(), type_: .Created }, HistoryEvent { at: task.done.clone(), type_: .Done }, HistoryEvent { at: task.done.clone(), type_: .Amended }]
+    let history: Vec<std.json.Value> = []
+    for event in events { history.push(history_event_json(event)) }
+    let notes: Vec<std.json.Value> = []
+    for note in task.notes { notes.push(note_json(note)) }
+    let record = task_record(task.id, task.status, compact_json(texts_json(task.used))).replace("\"history\":[]", "\"history\":${compact_json(js_list(history))}").replace("\"notes\":[]", "\"notes\":${compact_json(js_list(notes))}")
+    let stats = if task.contexts is .Some(count) { "{\"context\":$count,\"done\":1,\"failedAttempts\":0}" } else { "null" }
+    let out = task_steps(task.id, task.status, "[]")
+    out[1] = told(["put", ".ari/tasks/${task.id}.json", record.replace("\"journalStats\":null", "\"journalStats\":$stats")])
+    out
+}
+
+/// A step that writes an active entry of the day `day`.
+priv fn dated_entry(id: str, kind: KnowledgeKind, day: str, text: str) -> std.json.Value {
+    stored(id, kind, text) { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, created: day.clone(), text: entry.text.clone() } }
+}
+
+priv fn journal_step(id: str, lines: str) -> std.json.Value {
+    told(["put", ".git/ari/journal/$id.jsonl", lines.clone()])
+}
+
+/// The line of a journal for a context that held `ids`.
+priv fn context_line(id: str, ids: [str]) -> str {
+    stable_line(js_object([("at", clikit.str_json(FIRST_TIME)), ("detail", js_object([("ids", texts_json(ids))])), ("task", clikit.str_json(id)), ("type", clikit.str_json("context"))]))
+}
+
+/// A step that sets members of `knowledge` in the settings.
+priv fn knowledge_step(members: str) -> std.json.Value {
+    told(["put", ".ari/config.json", "{\"knowledge\":{$members}}"])
+}
+
+priv fn facts_step(with_candidates: bool) -> std.json.Value {
+    step("readSleepFacts", [.Bool(with_candidates)])
+}
+
+/// Steps that look what a pass would do, and then do it twice.
+priv fn pass_steps() -> Vec<std.json.Value> {
+    [told(["previewSleep"]), facts_step(true), told(["sleep"]), facts_step(false), told(["sleep"])]
+}
+
+/// What the tests of TypeScript check of journals, and of a pass with nothing to do.
+priv fn journal_story() -> Vec<std.json.Value> {
+    let edits = shell_line("ship", FIRST_TIME, "echo 1")
+    let read = "$edits${context_line("ship", ["late-entry", "build-a"])}${context_line("ship", ["another"])}"
+    let story: Vec<std.json.Value> = [told(["sleep"]), told(["previewSleep"]), facts_step(true), facts_step(false), told(["sleepWhenPending"]), told(["readLedger"])]
+    story.append_move(past_steps(PastTask { id: "ship", used: ["build-a"], contexts: .Some(2) }))
+    story.append_move([told(["sleep"]), journal_step("ship", read)])
+    story.append_move(pass_steps())
+    story.append_move([
+        journal_step("ship", read), told(["sleep"]), journal_step("ship", "$read$edits"), told(["sleepWhenPending"]), told(["sleepWhenPending"]), told(["readLedger"]),
+        journal_step("ship", ""), told(["sleep"]), journal_step("ship", "{ damaged\n$edits{ damaged\n"), told(["sleep"]), journal_step("ship", "{ damaged\n"), told(["sleep"]), journal_step("gone", edits), told(["sleep"]),
+    ])
+    story.append_move(past_steps(PastTask { id: "still-active", status: "active" }))
+    story.append_move(past_steps(PastTask { id: "a-first" }))
+    story.append_move([
+        journal_step("still-active", shell_line("still-active", FIRST_TIME, "echo 1")), journal_step("a-first", context_line("a-first", [])), journal_step("ship", edits), facts_step(true), told(["sleep"]), told(["put", ".ari/tasks/broken.json", "{"]), told(["put", ".ari/tasks/broken.md", "x"]), journal_step("broken", edits), told(["sleep"]), facts_step(false),
+        told(["put", ".ari/knowledge/broken-entry.md", "<<<<<<< ours\n"]), told(["sleep"]), told(["previewSleep"]), facts_step(false), told(["sleepWhenPending"]), told(["remove", ".ari/knowledge/broken-entry.md"]), told(["put", ".ari/config.json", "{\"knowledge\":7}"]), told(["sleep"]), told(["previewSleep"]), facts_step(false),
+    ])
+    story
+}
+
+/// What they check of duplicates and of entries that are only similar.
+priv fn duplicate_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [
+        dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), dated_entry("build-pattern", .Pattern, "2025-02-01", BUN_FACT), dated_entry("rule-a", .Constraint, "2025-01-01", "Never publish by hand."), dated_entry("rule-b", .Constraint, "2025-02-01", "Never publish by hand!"),
+    ]
+    story.append_move(pass_steps())
+    story.append_move([
+        told(["readLedger"]), told(["sh", DROP_MEMORY]), dated_entry("z-oldest", .Fact, "2025-01-01", BUN_FACT), dated_entry("b", .Fact, "2025-01-01", BUN_FACT), dated_entry("a", .Fact, "2025-02-01", BUN_FACT), dated_entry("agents", .Fact, "2024-01-01", BUN_FACT), dated_entry("gemini", .Fact, "2025-02-01", SAME_FACT), old_entry("c", "", BUN_FACT), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), dated_entry("port-old", .Fact, "2025-01-01", "The CI Postgres service for the integration suite listens on port 5432 and needs the ci user."), dated_entry("port-new", .Fact, "2025-11-01", "The CI Postgres service for the integration suite listens on port 6543 and needs the ci user."),
+        scoped_entry("mock-do", .Gotcha, ["packages/hydra/**"], "In the hydra integration tests, do mock the GitHub API client, because the fixtures expect canned runner payloads."), scoped_entry("mock-dont", .Gotcha, ["packages/hydra/**"], "In the hydra integration tests, do not mock the GitHub API client, because the fixtures expect canned runner payloads."),
+        scoped_entry("scope-a", .Gotcha, ["packages/sisyphus/**"], "Tests here need a real git binary on PATH and a throwaway repository fixture per test."), scoped_entry("scope-b", .Gotcha, ["packages/atlas/**"], "Tests here need a real git binary on PATH and a throwaway repository fixture per test."), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), scoped_entry("lint-a", .Fact, ["src/**", "docs/**"], "Biome formats every staged file."), scoped_entry("lint-b", .Fact, ["docs/**", "src/**"], "biome  formats every STAGED file."), scoped_entry("lint-c", .Fact, ["docs/**", "src/**", "docs/**"], "biome formats every staged file."), scoped_entry("lint-d", .Fact, ["docs/**"], "biome formats every staged file."), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), plain_entry("a-typo-1", .Fact, "Don’t run the release workflow by hand on a weekday."), plain_entry("a-typo-2", .Fact, "Don't run the release workflow by hand on a weekday!"), plain_entry("b-cannot-1", .Fact, "The build runner cannot reach the package cache."), plain_entry("b-cannot-2", .Fact, "The build runner can reach the package cache."),
+        plain_entry("c-twice-1", .Fact, "Do not mock the clock and do not mock the network in replay tests."), plain_entry("c-twice-2", .Fact, "Do not mock the clock and do mock the network in replay tests."), plain_entry("d-npm-1", .Fact, "Releases need npm 11 on the macOS runner."), scoped_entry("d-npm-2", .Fact, ["tools/**"], "Releases need npm 11 on the macOS runners."), plain_entry("d-npm-3", .Fact, "Releases need npm 12 on the macOS runner."), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), plain_entry("a-not-1", .Fact, "Do not mock the clock in the replay tests."), plain_entry("a-not-2", .Fact, "Don't mock the clock in the replay tests."), plain_entry("b-cant-1", .Fact, "The runner cannot reach the cache on a cold start."), plain_entry("b-cant-2", .Fact, "The runner can’t reach the cache on a cold start."), plain_entry("c-never-1", .Fact, "Never retry the publish step after a failure."), plain_entry("c-never-2", .Fact, "Do not retry the publish step after a failure."), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), knowledge_step("\"duplicateSimilarity\":0.5,\"mergeSimilarity\":0.5"), dated_entry("bun-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("bun-b", .Fact, "2025-02-01", "The build uses Bun 1.4"), dated_entry("bun-c", .Fact, "2025-03-01", "the build uses bun 1.4."), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), knowledge_step("\"mergeSimilarity\":0.6"), plain_entry("a", .Fact, "abcdefgh"), plain_entry("b", .Fact, "\u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600}"), plain_entry("c", .Fact, "\u{1F600}\u{1F600}\u{1F600}"), plain_entry("d", .Fact, "abcdexyz"), plain_entry("e", .Fact, "qrcdexyz"), plain_entry("f", .Fact, "qrcdexy"), plain_entry("g", .Fact, "abcdefgi"), plain_entry("gemini", .Fact, "abcdefgj"), told(["sleep"]),
+        knowledge_step("\"mergeSimilarity\":1,\"duplicateSimilarity\":1"), told(["sleep"]), knowledge_step("\"mergeSimilarity\":0.01"), told(["sleep"]),
+    ])
+    story
+}
+
+/// What they check of entries that no recent task used.
+priv fn decay_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [
+        knowledge_step("\"decayAfterTasks\":2"), dated_entry("stale-fact", .Fact, OLD_DAY, "Old trivia nobody reads."), dated_entry("used-fact", .Fact, OLD_DAY, "Useful trivia."), dated_entry("stale-gotcha", .Gotcha, OLD_DAY, "An old trap."), dated_entry("stale-pattern", .Pattern, OLD_DAY, "An old way."), dated_entry("old-rule", .Constraint, OLD_DAY, "Keep the old rule."),
+        dated_entry("old-choice", .Decision, OLD_DAY, "Keep the old choice."), dated_entry("claude", .Fact, OLD_DAY, "Nobody reads this either."), dated_entry("fresh-fact", .Fact, "2025-12-01", "Fresh trivia."), dated_entry("day-before", .Fact, "2025-11-30", "Trivia of the day before."),
+    ]
+    story.append_move(past_steps(PastTask { id: "first", used: ["used-fact"] }))
+    story.push(told(["sleep"]))
+    story.append_move(past_steps(PastTask { id: "unmeasured" }))
+    story.append_move(past_steps(PastTask { id: "none-built", contexts: .Some(0) }))
+    story.append_move(past_steps(PastTask { id: "not-done", status: "active", used: ["day-before"] }))
+    story.append_move([told(["sleep"]), facts_step(false)])
+    story.append_move(past_steps(PastTask { id: "second", contexts: .Some(1), started: "2025-12-03T10:00:00.000Z", done: "2025-12-04T10:00:00.000Z" }))
+    story.append_move(pass_steps())
+    story.append_move([told(["sh", DROP_MEMORY]), dated_entry("stale-fact", .Fact, OLD_DAY, "Old trivia nobody reads."), journal_step("second", context_line("second", ["stale-fact"]))])
+    story.append_move(past_steps(PastTask { id: "first", used: ["other"] }))
+    story.append_move(past_steps(PastTask { id: "second" }))
+    story.append_move(pass_steps())
+    story.append_move([told(["sh", DROP_MEMORY]), knowledge_step("\"decayAfterTasks\":1"), dated_entry("build-a", .Fact, OLD_DAY, BUN_FACT), dated_entry("build-b", .Fact, "2025-11-02", SAME_FACT), old_entry("step-1", "step-2", "One."), old_entry("step-2", "step-3", "Two."), dated_entry("step-3", .Fact, OLD_DAY, "Three."), old_entry("loop-1", "loop-2", "One."), old_entry("loop-2", "loop-1", "Two."), old_entry("lost", "nowhere", "Lost."), dated_entry("quiet", .Fact, OLD_DAY, "Quiet.")])
+    story.append_move(past_steps(PastTask { id: "copy", used: ["build-b", "loop-1", "lost", "missing", "step-1"] }))
+    story.append_move(pass_steps())
+    story.append_move(past_steps(PastTask { id: "later", used: ["step-3"], started: "2025-10-01T10:00:00.000Z", done: "2025-12-09T10:00:00.000Z" }))
+    story.push(told(["sleep"]))
+    story.append_move(past_steps(PastTask { id: "later-still", used: ["step-3"], started: "2025-11-20T10:00:00.000Z", done: "2025-12-10T10:00:00.000Z" }))
+    story.push(told(["sleep"]))
+    story
+}
+
+/// What they check of the budget.
+priv fn budget_pass_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [
+        budget_step(60, 40), dated_entry("kept-rule", .Decision, "2025-01-01", "Decide with the whole team."), dated_entry("used-fact", .Fact, "2025-01-01", "Bun runs every script here."), dated_entry("older-fact", .Fact, "2025-01-02", "Lefthook formats staged files."), dated_entry("newer-fact", .Fact, "2025-01-03", "Releases run on macOS runners."),
+    ]
+    story.append_move(past_steps(PastTask { id: "use", used: ["used-fact"] }))
+    story.append_move(pass_steps())
+    story.append_move([told(["sh", DROP_MEMORY]), knowledge_step("\"maxBytes\":30,\"maxEntryBytes\":10,\"decayAfterTasks\":9")])
+    for (id, day) in [("twice", "2025-01-01"), ("once", "2025-01-02"), ("b-old", "2025-01-03"), ("a-old", "2025-01-03"), ("new", "2025-01-04"), ("late", "2025-01-05")] { story.push(dated_entry(id, .Fact, day, "0123456${id.byte(0) % 10}${id.len()}")) }
+    story.push(old_entry("was-twice", "twice", "x"))
+    story.append_move(past_steps(PastTask { id: "one", used: ["twice", "was-twice", "once"] }))
+    story.append_move(past_steps(PastTask { id: "two", used: ["was-twice", "late"], done: "2025-12-05T10:00:00.000Z" }))
+    story.append_move(past_steps(PastTask { id: "three", status: "active", used: ["b-old", "a-old", "new"] }))
+    story.append_move([told(["previewSleep"]), told(["sleep"]), knowledge_step("\"maxBytes\":27,\"maxEntryBytes\":10,\"decayAfterTasks\":9"), told(["sleep"]), knowledge_step("\"maxBytes\":26,\"maxEntryBytes\":10,\"decayAfterTasks\":9"), told(["sleep"])])
+    story.append_move([
+        told(["sh", DROP_MEMORY]), budget_step(100, 100), plain_entry("rule", .Constraint, "Every package keeps its own changelog file and its own version."), plain_entry("choice", .Decision, "Releases go out from the develop branch only, never by hand."), plain_entry("fact", .Fact, "Bun runs every script here."), plain_entry("gotcha", .Gotcha, "bun test ignores the TOML timeout."), told(["previewSleep"]), told(["sleep"]), facts_step(false), told(["sleepWhenPending"]),
+        told(["sh", DROP_MEMORY]), budget_step(300, 300), plain_entry("claude", .Constraint, repeated("Never deploy on a Friday. ", 11)), plain_entry("use-bun-for-scripts", .Fact, "Use bun for every script."), told(["previewSleep"]), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), plain_entry("claude", .Fact, repeated("Never deploy on a Friday. ", 11)), plain_entry("ship-on-tuesdays", .Decision, "Releases go out on Tuesdays only."), plain_entry("use-bun-for-scripts", .Fact, "Use bun for every script."), told(["previewSleep"]), told(["sleep"]),
+    ])
+    story
+}
+
+/// What they check of notes and decisions that wait for someone, and of when a pass is due.
+priv fn candidate_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [
+        scoped_entry("app-decision", .Decision, ["src/app/**"], "The app keeps one entry point."), scoped_entry("docs-decision", .Decision, ["docs/**"], "Docs are written in British English."), scoped_entry("src-decision", .Decision, ["src/**"], "Sources stay ASCII only."), scoped_entry("late-decision", .Decision, ["**/late.ts"], "One late file."), scoped_entry("top-decision", .Decision, ["src/*"], "One level."), scoped_entry("claude", .Decision, ["src/**"], "Claude reviews."), scoped_entry("src-rule", .Constraint, ["src/**"], "No decision."),
+        told(["put", "src/a.ts", "x"]),
+    ]
+    let notes = [Note { at: FIRST_TIME, text: "The fixture needs a real repository", promoted: false }, Note { at: END_TIME, text: "Promoted already", promoted: true }, Note { at: START_TIME, text: "Keep \u{1B}[2K this", promoted: false }]
+    story.append_move(past_steps(PastTask { id: "take-notes", notes: notes.to_vec() }))
+    story.append_move(past_steps(PastTask { id: "active-notes", notes: notes.to_vec(), status: "active" }))
+    story.append_move(past_steps(PastTask { id: "a-task", notes: [notes[1].clone(), notes[0].clone()] }))
+    story.append_move([told(["sleep"]), facts_step(true), facts_step(false), told(["put", "docs/late.ts", "x"]), told(["put", "src/app/late.ts", "x"]), told(["sleep"]), told(["sh", "git add -A; rm docs/late.ts"]), told(["sleep"]), told(["sh", DROP_MEMORY])])
+    story.append_move([knowledge_step("\"maxBytes\":60,\"maxEntryBytes\":40"), plain_entry("fact-a", .Fact, "Bun installs are fast."), plain_entry("fact-b", .Fact, "Bun installs are quick."), old_entry("old-fact", "", "An archived fact does not count.")])
+    story.append_move(past_steps(PastTask { id: "ship-it" }))
+    story.append_move([journal_step("ship-it", context_line("ship-it", ["fact-a"])), facts_step(true), facts_step(false)])
+    for facts in [
+        "{\"activeBytes\":100,\"maxBytes\":100}", "{\"activeBytes\":100,\"maxBytes\":100,\"journaled\":[\"ship-it\"]}", "{\"activeBytes\":101,\"maxBytes\":100}", "{\"activeBytes\":100,\"maxBytes\":100,\"stale\":1}", "{\"activeBytes\":100,\"maxBytes\":100,\"clusters\":1}", "{\"activeBytes\":100,\"maxBytes\":100,\"notes\":2}",
+        "{\"activeBytes\":100,\"maxBytes\":100,\"decisions\":1}", "{\"activeBytes\":200,\"maxBytes\":100,\"journaled\":[\"a\",\"b\"],\"notes\":1,\"stale\":2}",
+    ] {
+        let given = parse_js(facts) ?? std.json.Value.Null
+        let whole: Vec<(str, std.json.Value)> = [("journaled", js_list([])), ("clusters", count_json(0)), ("notes", count_json(0)), ("decisions", count_json(0)), ("stale", count_json(0))]
+        let members: Vec<(str, std.json.Value)> = []
+        for m in whole { members.push((m.0.clone(), if given.get_view(m.0) is .Some(own) { copied(own) } else { copied(m.1) })) }
+        for key in ["activeBytes", "maxBytes"] { if given.get_view(key) is .Some(own) { members.push((key.clone(), copied(own))) } }
+        story.push(step("sleepDue", [js_object(members)]))
+    }
+    story
+}
+
+test "sleep: a pass prunes, archives and proposes what it does in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("sleep")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_sleep(mut r, "journals", dir, journal_story(), true)?
+        assert_same_sleep(mut r, "duplicates", dir, duplicate_story(), true)?
+        assert_same_sleep(mut r, "decay", dir, decay_story(), true)?
+        assert_same_sleep(mut r, "budget", dir, budget_pass_story(), true)?
+        assert_same_sleep(mut r, "candidates", dir, candidate_story(), true)?
+        close_recording(r)?
+    }
+}

@@ -10,9 +10,11 @@ priv const SILENCE_LIMIT_NS: u64 = 120000000000
 
 /// Runs a command as the person's shell would, on a terminal of `$$1` rows and `$$2` columns. When
 /// `$$3` names a file the command starts only once that file exists. The command's PID goes to
-/// `$$4`; its exit code, and whether the terminal has its old mode again, are the last line.
+/// `$$4`; its exit code, and whether the terminal has its old mode again, are the last line. Ctrl-C at
+/// a terminal in its usual mode reaches this shell too, which outlives it as the person's shell does.
 priv const SEAT_SCRIPT: str = """
     rows=$$1; columns=$$2; gate=$$3; pid=$$4; shift 4
+    trap : INT
     stty rows "$$rows" cols "$$columns"
     before=$$(stty -g)
     if [ -n "$$gate" ]; then echo '[waiting]'; while [ ! -e "$$gate" ]; do sleep 0.05; done; fi
@@ -92,7 +94,10 @@ pub fn run_on_terminal(seat: Seat, cwd: str, env: Option<Vec<str>>, argv: [str],
                 return Session { code: if ends(written_in(pid)?)? { 0 } else { 1 }, restored: true, screen }
             }
             let _ = std.sys.PipeChild.close_exit(move child)?
-            session_of(screen)?
+            session_of(screen) catch { f => {
+                std.sys.Stdio.eprintln(f.message)
+                fail f
+            } }
         },
         .Err(f) => {
             std.sys.PipeChild.abort(move child)
@@ -188,6 +193,8 @@ test "clikit: the terminal harness types when a text appears and reports the cod
         assert !seated_shell("stty -echo", [])?.restored
         let killed = seated_shell("echo ready; exec sleep 60", [Move { wait: "ready", signal: "TERM" }])?
         assert killed.code == 143 && killed.restored
+        let interrupted = seated_shell("echo ready; exec sleep 60", [typed("ready", "\u{3}")])?
+        assert interrupted.code == 130 && interrupted.restored
         assert seated_shell("echo ready; exec cat", [Move { wait: "ready", leaves: true }])?.code == 0
     }
 }

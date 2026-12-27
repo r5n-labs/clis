@@ -1,0 +1,141 @@
+namespace ariadne
+
+priv const FIRST_LEDGER: str = "20260105T100000000Z"
+priv const HASH_SAMPLE: str = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+
+/// Steps that look what an undo of `id` would do, and then do it.
+priv fn undo_steps(id: Option<str>) -> Vec<std.json.Value> {
+    [step("previewUndo", [clikit.opt_json(id)]), step("undoSleep", [clikit.opt_json(id)])]
+}
+
+/// Steps that carry out the proposal of the tests in an empty project. Its entry is `FIRST_LEDGER`.
+priv fn applied_steps() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [told(["sh", DROP_MEMORY])]
+    out.append_move(seed_steps())
+    out.append_move([told(["put", "proposal.json", compact_json(whole_proposal([]))]), step("applyProposal", [clikit.str_json("proposal.json"), .Bool(false)])])
+    out
+}
+
+/// What the tests of TypeScript check of an undo.
+priv fn undo_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = undo_steps(.None)
+    story.append_move(undo_steps(.Some("missing")))
+    story.append_move(applied_steps())
+    story.append_move(undo_steps(.None))
+    story.append_move(undo_steps(.None))
+    for id in [FIRST_LEDGER, "$FIRST_LEDGER-2", "../../outside", ""] { story.append_move(undo_steps(.Some(id.clone()))) }
+    story.append_move([told(["readLedger"]), told(["undoneBy"]), step("applyProposal", [clikit.str_json("proposal.json"), .Bool(false)])])
+    story.append_move(undo_steps(.Some("$FIRST_LEDGER-3")))
+    story.append_move(applied_steps())
+    story.append_move([told(["sh", "echo 'A late edit.' >>.ari/knowledge/$MERGED_ID.md; sed 's/Stale/Revived/' .ari/knowledge/fact-c.md >c.md; mv c.md .ari/knowledge/fact-c.md; rm .ari/knowledge/fact-b.md"])])
+    story.append_move(undo_steps(.Some(FIRST_LEDGER)))
+    story.append_move(undo_steps(.None))
+    story.append_move(applied_steps())
+    story.append_move([told(["restoreKnowledge", "fact-c"]), told(["remove", ".ari/knowledge/$MERGED_ID.md"]), told(["sh", "sed '/promoted/s/true/false/' .ari/tasks/take-notes.json >r.json; mv r.json .ari/tasks/take-notes.json"])])
+    story.append_move(undo_steps(.None))
+    story.append_move(applied_steps())
+    story.append_move([told(["remove", ".ari/tasks/take-notes.json"])])
+    story.append_move(undo_steps(.None))
+    story.append_move(applied_steps())
+    story.append_move(past_steps(PastTask { id: "take-notes", notes: [Note { at: FIRST_TIME, text: "first note", promoted: true }] }))
+    story.append_move(undo_steps(.None))
+    story.append_move(applied_steps())
+    story.append_move([told(["put", ".ari/tasks/take-notes.json", "{"])])
+    story.append_move(undo_steps(.None))
+    story.append_move([told(["put", ".ari/config.json", "{"])])
+    story.append_move(applied_steps())
+    story.append_move([told(["put", ".ari/config.json", "{}"])])
+    story.append_move(applied_steps())
+    story.append_move([told(["put", ".ari/config.json", "{"])])
+    story.append_move(undo_steps(.None))
+    story
+}
+
+/// Which entry an undo takes back when passes, proposals and notes changed the knowledge.
+priv fn choice_story() -> Vec<std.json.Value> {
+    let edits = shell_line("take-notes", FIRST_TIME, "echo 1")
+    let story = applied_steps()
+    story.append_move([journal_step("take-notes", edits), told(["sleep"])])
+    story.append_move(undo_steps(.Some("$FIRST_LEDGER-2")))
+    story.append_move([supersede_step("rule", [], "Publish only from the release workflow.", true)])
+    story.append_move(undo_steps(.None))
+    story.append_move(undo_steps(.None))
+    story.append_move(undo_steps(.Some("$FIRST_LEDGER-3")))
+    story.append_move([told(["undoneBy"]), told(["sh", DROP_MEMORY]), dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT)])
+    story.append_move(past_steps(PastTask { id: "take-notes" }))
+    story.append_move(past_steps(PastTask { id: "a-task" }))
+    story.append_move([journal_step("take-notes", edits), journal_step("a-task", shell_line("a-task", FIRST_TIME, "echo 1")), told(["sleep"])])
+    story.append_move(undo_steps(.None))
+    story.append_move([told(["at", "2026-01-07T10:00:00.000Z"]), told(["sleep"]), told(["at", "2026-01-06T10:00:00.000Z"])])
+    story.append_move(undo_steps(.None))
+    story.append_move([told(["sleep"]), told(["readLedger"]), told(["sh", "ln -s nowhere .git/ari/sleep/20250105T100000000Z.json"]), step("previewUndo", [.Null]), told(["put", ".git/ari/sleep/20250106T100000000Z.json", "{"]), step("previewUndo", [.Null]), told(["readLedger"])])
+    story.append_move([told(["put", ".git/ari/sleep/20250106T100000000Z.json", "{}"]), step("undoSleep", [.Null]), told(["remove", ".git/ari/sleep/20250106T100000000Z.json"]), told(["sh", "mkdir .git/ari/sleep/20250107T100000000Z.json"]), step("previewUndo", [.Null]), told(["remove", ".git/ari/sleep/20250107T100000000Z.json"])])
+    story.append_move([told(["sh", "cp .git/ari/sleep/$FIRST_LEDGER.json .git/ari/sleep/20260108T100000000Z.json"]), told(["readLedger"]), told(["restoreKnowledge", "build-b"]), told(["sleep"])])
+    story
+}
+
+priv fn restore_step(id: str) -> std.json.Value {
+    step("restoreKnowledge", [clikit.str_json(id)])
+}
+
+/// Entries that become active again.
+priv fn restore_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [
+        dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), told(["sh", "sed \"s/$$/$$(printf '\\r')/\" .ari/knowledge/build-b.md >b.md; mv b.md .ari/knowledge/build-b.md"]), told(["sleep"]), restore_step("build-b"), restore_step("build-b"), restore_step("missing"), restore_step("local:0123456789ab"), told(["sleep"]),
+        told(["sh", "echo 'More.' >>.ari/knowledge/build-b.md"]), restore_step("build-b"), told(["sleep"]), plain_entry("runner-fact", .Fact, "The runners are macOS machines."), restore_step("runner-fact"), archive_step("runner-fact", "", false), restore_step("runner-fact"), old_entry("agents", "", "Agents run in worktrees."), restore_step("agents"), old_entry("old-fact", "build-a", "Old."), restore_step("old-fact"),
+        told(["put", ".ari/knowledge/broken.md", NO_ENTRY]), restore_step("broken"), told(["put", "$LOCAL_PLACE/knowledge/0123456789ab.md", serialise_entry(KnowledgeEntry { id: "x", kind: .Fact, created: ENTRY_DATE, text: "Kept here.", status: .Archived, superseded_by: .Some("local:0123456789ac") })]), restore_step("local:0123456789ab"), restore_step("local:0123456789ab"), restore_step("local:nothing"),
+        told(["sh", DROP_MEMORY]), dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), told(["sh", "printf -- '---\\nkind: fact\\ncreated: \"2025-02-01\"\\n---\\nThe build uses Bun 1.4.\\n\\n ' >.ari/knowledge/build-b.md"]), told(["sleep"]), restore_step("build-b"),
+        told(["sh", "printf -- '---\\nkind: fact\\nscope: [\"\\377/**\"]\\ncreated: \"2025-02-01\"\\n---\\nThe build uses Bun 1.4.\\n' >.ari/knowledge/build-c.md; cp .ari/knowledge/build-c.md .ari/knowledge/build-d.md"]), told(["sleep"]), told(["readLedger"]), restore_step("build-d"), told(["sleep"]), step("undoSleep", [.Null]), told(["sh", "cksum .ari/knowledge/build-c.md .ari/knowledge/build-d.md >.ari/knowledge/sums.txt"]),
+        told(["put", ".ari/config.json", "{"]), restore_step("build-d"), restore_step("local:0123456789ab"), told(["put", ".ari/config.json", "{}"]), told(["remove", ".ari/config.json"]), restore_step("build-b"),
+    ]
+    story
+}
+
+/// The files of the ledger: how many stay, and what each of them may hold.
+priv fn ledger_story() -> Vec<std.json.Value> {
+    let edits = shell_line("ship", FIRST_TIME, "echo 1")
+    let empty = "{\"archived\":[],\"at\":\"x\",\"created\":[],\"forced\":false,\"id\":\"ID\",\"kind\":\"pass\",\"promoted\":[],\"proposal\":null,\"pruned\":[],\"reason\":null,\"version\":1}"
+    let story = past_steps(PastTask { id: "ship" })
+    story.append_move([
+        told(["put", "empty.json", empty]), told(["sh", "mkdir -p .git/ari/sleep/20250101T000000000Z.json; echo x >.git/ari/sleep/20250101T000000000Z.json/held; for i in $$(seq 2 202); do sed \"s/ID/20250101T000000000Z-$$i/\" empty.json >.git/ari/sleep/20250101T000000000Z-$$i.json; done"]),
+        journal_step("ship", edits), told(["sleep"]), told(["sh", "rm -r .git/ari/sleep/20250101T000000000Z.json"]), dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), told(["at", "2024-01-01T10:00:00.000Z"]), told(["sleep"]), step("undoSleep", [.Null]), step("undoSleep", [clikit.str_json("20250101T000000000Z-2")]),
+        told(["put", "proposal.json", "{\"archive\":[\"build-b\"]}"]), step("applyProposal", [clikit.str_json("proposal.json"), .Bool(false)]), told(["sh", "ls .git/ari/sleep | wc -l | tr -d ' ' >.ari/knowledge/count.txt; ls -l .git/ari/sleep | grep -c '^-rw-------' >>.ari/knowledge/count.txt; ls -ld .git/ari/sleep | cut -c1-10 >>.ari/knowledge/count.txt"]),
+    ])
+    story
+}
+
+/// Values that an entry of the ledger may hold, and what is wrong with the others.
+priv fn ledger_values() -> Vec<std.json.Value> {
+    let archived = "{\"id\":\"a\",\"reason\":\"decay\",\"supersededBy\":null,\"original\":{\"sha256\":\"$HASH_SAMPLE\",\"encoding\":\"utf8\",\"content\":\"foo\"},\"sha256\":\"$HASH_SAMPLE\"}"
+    let created = "{\"id\":\"a\",\"kind\":\"fact\",\"origin\":\"merge\",\"replaces\":[\"b\"],\"task\":null,\"notes\":[1],\"sha256\":\"$HASH_SAMPLE\"}"
+    let work = "{\"version\":1,\"id\":\"i\",\"at\":\"x\",\"kind\":\"apply\",\"forced\":true,\"reason\":\"Because\",\"proposal\":{\"sha256\":\"$HASH_SAMPLE\"},\"pruned\":[{\"task\":\"t\",\"events\":3}],\"archived\":[$archived],\"created\":[$created],\"promoted\":[{\"task\":\"t\",\"notes\":[0,2]}]}"
+    let undo = "{\"version\":1,\"id\":\"i\",\"at\":\"x\",\"kind\":\"undo\",\"undoes\":\"h\",\"restored\":[{\"id\":\"a\",\"sha256\":\"$HASH_SAMPLE\"}],\"removed\":[{\"id\":\"b\",\"sha256\":\"$HASH_SAMPLE\"}],\"unpromoted\":[{\"task\":\"t\",\"notes\":[0]}]}"
+    let texts: Vec<str> = [work.clone(), undo.clone(), "[]", "null", "7", "{}"]
+    let changes: [(str, str); 41] = [
+        ("\"version\":1", "\"version\":2"), ("\"version\":1", "\"version\":-1"), ("\"version\":1", "\"version\":\"1\""), ("\"version\":1,", ""), ("\"id\":\"i\"", "\"id\":7"), ("\"id\":\"i\",", ""), ("\"at\":\"x\"", "\"at\":null"), ("\"at\":\"x\",", ""), ("\"kind\":\"apply\"", "\"kind\":\"pass\""), ("\"kind\":\"apply\"", "\"kind\":\"nap\""), ("\"kind\":\"apply\"", "\"kind\":\"undo\""),
+        ("\"kind\":\"apply\",", ""), ("\"forced\":true", "\"forced\":1"), ("\"reason\":\"Because\"", "\"reason\":null"), ("\"reason\":\"Because\"", "\"reason\":7"), ("\"reason\":\"Because\",", ""), ("\"proposal\":{", "\"proposal\":{\"x\":1,"), ("\"proposal\":{\"sha256\":\"$HASH_SAMPLE\"}", "\"proposal\":null"), ("\"proposal\":{\"sha256\":\"$HASH_SAMPLE\"}", "\"proposal\":7"),
+        ("\"proposal\":{\"sha256\":\"$HASH_SAMPLE\"},", ""), ("\"events\":3", "\"events\":0.5"), ("\"events\":3", "\"events\":3,\"x\":1"), ("{\"task\":\"t\",\"events\"", "{\"task\":1,\"events\""), ("\"pruned\":[", "\"pruned\":[7,"), ("\"reason\":\"decay\"", "\"reason\":\"age\""), ("\"supersededBy\":null", "\"supersededBy\":7"), ("\"encoding\":\"utf8\"", "\"encoding\":\"hex\""), ("\"encoding\":\"utf8\",\"content\":\"foo\"", "\"encoding\":\"base64\",\"content\":\"/w8=\""),
+        ("\"content\":\"foo\"", "\"content\":7"), ("\"original\":{\"sha256\":\"2c", "\"original\":{\"sha256\":\"2C"), ("\"original\":{", "\"original\":{\"x\":1,"), ("\"kind\":\"fact\"", "\"kind\":\"rumour\""), ("\"origin\":\"merge\"", "\"origin\":\"thought\""), ("\"replaces\":[\"b\"]", "\"replaces\":[7]"), ("\"notes\":[1]", "\"notes\":[\"1\"]"), ("\"task\":null", "\"task\":7"), ("\"notes\":[0,2]", "\"notes\":7"),
+        ("\"forced\":true", "\"forced\":true,\"undoes\":\"h\""), ("\"forced\":true", "\"forced\":true,\"other\":\"h\""), ("7ae\"},\"pruned\"", "7a\"},\"pruned\""), ("\"kind\":\"fact\",\"origin\"", "\"x\":1,\"kind\":\"fact\",\"origin\""),
+    ]
+    for (from, to) in changes { texts.push(work.replace(from, to)) }
+    for (from, to) in [("\"undoes\":\"h\"", "\"undoes\":7"), ("\"undoes\":\"h\",", ""), ("\"restored\":[{", "\"restored\":[{\"x\":1,"), ("\"restored\":[{\"id\":\"a\"", "\"restored\":[{\"id\":7"), ("\"removed\":[{\"id\":\"b\",\"sha256\":\"2c", "\"removed\":[{\"id\":\"b\",\"sha256\":\"xc"), ("\"removed\":[", "\"removed\":7,\"x\":["), ("\"unpromoted\":[", "\"unpromoted\":[7,"), ("\"kind\":\"undo\"", "\"kind\":\"undo\",\"forced\":false")] { texts.push(undo.replace(from, to)) }
+    let out: Vec<std.json.Value> = []
+    for text in texts { out.push(step("parseLedgerEntry", [parse_js(text) ?? std.json.Value.Null, clikit.str_json("the file"), clikit.str_json("Do this")])) }
+    out
+}
+
+test "sleep: what a pass or a proposal did is taken back as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("undone")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_sleep(mut r, "undone", dir, undo_story(), true)?
+        assert_same_sleep(mut r, "chosen", dir, choice_story(), true)?
+        assert_same_sleep(mut r, "restored", dir, restore_story(), true)?
+        assert_same_sleep(mut r, "kept", dir, ledger_story(), true)?
+        assert_same_sleep(mut r, "values", dir, ledger_values(), true)?
+        close_recording(r)?
+    }
+}

@@ -448,6 +448,16 @@ task main one 2026-01-05T10:00:00.000Z HEAD
 ok nothing
 policy main one
 ok {"label":"the working tree","required":false,"signers":null}
+put main/.ari/config.json {"decisions":{"signing":"required"},"review":{"agent":"nobody"}}
+ok nothing
+sh cd main; git add -A; git commit -qm agent
+ok nothing
+put main/.ari/config.json {}
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the working tree","required":false,"signers":null}
 sh cd main; git rm -qr --cached .ari; git commit -qm none
 ok nothing
 task main one 2026-01-05T10:00:00.000Z HEAD
@@ -521,6 +531,10 @@ sh git -C main config user.signingkey '~/keys'
 ok nothing
 setup main
 ok {"reason":"the key file <dir>/keys does not exist","setup":null}
+sh git -C main config user.signingkey '~nobody/keys/person'
+ok nothing
+setup main
+ok {"reason":"the key file <dir>/main/~nobody/keys/person does not exist","setup":null}
 sh git -C main config user.signingkey '~/keys/person'; mv keys/person.pub keys/away
 ok nothing
 setup main
@@ -647,9 +661,19 @@ sh git config --global --unset include.path; git -C main config include.path "$P
 ok nothing
 setup main
 ok {"reason":"gpg.ssh.program is set in the local git config; set it only in your global or system git config","setup":null}
-put mode refuse
-ok nothing
 sh git -C main config --unset include.path
+ok nothing
+variable GIT_CONFIG_SYSTEM <dir>/more
+ok nothing
+variable GIT_CONFIG_NOSYSTEM
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/sign","programScope":"system","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+variable GIT_CONFIG_NOSYSTEM 1
+ok nothing
+variable GIT_CONFIG_SYSTEM
+ok nothing
+put mode refuse
 ok nothing
 sign-message main ari-presence challenge text
 refused "<dir>/bin/ssh-keygen could not sign the challenge: touch the key" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"

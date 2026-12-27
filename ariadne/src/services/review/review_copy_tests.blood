@@ -5,7 +5,7 @@ priv struct ReviewStopped { why: str }
 /// A repository of its own for a test of the copy, and the commit of its working tree.
 priv fn copy_fixture(dir: str) -> (str, str) needs { Programs, std.sys.Random } fails { clikit.Fault, std.sys.IoError } {
     let root = std.path.join(dir, "repo")
-    build_fixture(root, "${COPY_TOOLS}git init -q; w README.md r; w .mcp.json '{}'; w AGENTS.md base; git add -A; git commit -qm base; git tag base; w AGENTS.md changed")?
+    build_fixture(root, "${COPY_TOOLS}git init -q; git config user.name t; git config user.email t@example.test; w README.md r; w .mcp.json '{}'; w AGENTS.md base; git add -A; git commit -qm base; git tag base; w AGENTS.md changed")?
     let tree = tree_hash(root, [])?
     (root.clone(), review_snapshot(root, ReviewedTree { tree, base: "base", id: "task" })?)
 }

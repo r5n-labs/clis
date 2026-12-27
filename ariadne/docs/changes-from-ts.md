@@ -110,6 +110,13 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
 
+## Sleep
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| An entry of the sleep ledger may keep a file in base64 that is none, or has no padding or the letters of an address; what can be read of it is used | refused: `Invalid sleep ledger entry <file>: archived[0].original.content must be base64` | an undo would write other bytes than the ones that were kept; ari itself writes the common form |
+| When ari may not look into `.ari/knowledge`, an undo says that every file `is missing` | a failure: `EACCES: permission denied, stat '<path>'` | the files are there, and the hint to restore them from git would be wrong |
+
 ## Configuration
 
 | TypeScript | Blood | Reason |

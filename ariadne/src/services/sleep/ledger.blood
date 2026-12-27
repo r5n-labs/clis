@@ -5,7 +5,8 @@ pub const SLEEP_LEDGER_KEEP: u64 = 200
 priv const LEDGER_DIRECTORY: str = "sleep"
 priv const SLEEP_LOCK_FILE: str = "sleep.ledger.lock"
 priv const SLEEP_INTERRUPTED: str = "SleepInterrupted"
-priv const RERUN_HINT: str = "Run the command again; the journals that were pruned stay pruned"
+priv const LEDGER_HINT: str = "Restore the file from a backup, or delete it to drop that entry from the sleep history"
+priv const RERUN_HINT: str ="Run the command again; the journals that were pruned stay pruned"
 
 priv fn ledger_directory(state: str) -> str {
     join_path(state, LEDGER_DIRECTORY)
@@ -23,15 +24,65 @@ priv fn with_sleep_lock<T>(state: str, use: () -> T fails E) -> T needs { Progra
 /// `writeLedger`: writes down `work` before it is done, so that it can be undone when ari is stopped half
 /// way.
 priv fn write_ledger(state: str, at: str, work: LedgerWork) -> LedgerEntry needs { Store } fails { clikit.Fault } {
+    let entry = LedgerEntry { id: next_ledger_id(state, at)?, at: at.clone(), work: work.clone() }
+    write_ledger_file(state, entry.id, ledger_entry_json(entry))?
+    entry
+}
+
+/// `writeLedger` for an undo, which is written down once it is done. Gives the id of the entry.
+priv fn write_undo(state: str, at: str, undo: LedgerUndo) -> str needs { Store } fails { clikit.Fault } {
+    let id = next_ledger_id(state, at)?
+    write_ledger_file(state, id, ledger_undo_json(id, at, undo))?
+    id
+}
+
+/// The id of an entry that is written at the time `at`, in a directory that only the user can enter.
+priv fn next_ledger_id(state: str, at: str) -> str needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let directory = ledger_directory(state)
     restrict_directory(directory)?
     let ids = ledger_ids(directory)?
     let newest: Option<str> = if ids.is_empty() { .None } else { .Some(ids[ids.len() - 1].clone()) }
-    let id = next_timestamp_id_after(at, newest) { candidate => exists_at(ledger_path(state, candidate)) }?
-    let entry = LedgerEntry { id, at: at.clone(), work: work.clone() }
-    let text = stable_stringify(ledger_entry_json(entry))
-    write_exclusively(ledger_path(state, entry.id), std.bytes.of_str(text), plain_fault("The sleep ledger entry ${entry.id} already exists"), .Some(PRIVATE_FILE_MODE))?
-    entry
+    next_timestamp_id_after(at, newest) { candidate => exists_at(ledger_path(state, candidate)) }?
+}
+
+priv fn write_ledger_file(state: str, id: str, v: std.json.Value) needs { Store } fails { clikit.Fault } {
+    write_exclusively(ledger_path(state, id), std.bytes.of_str(stable_stringify(v)), plain_fault("The sleep ledger entry $id already exists"), .Some(PRIVATE_FILE_MODE))?
+}
+
+/// `readLedger`: every entry of the sleep ledger, the oldest first. A file that another ari removed meanwhile
+/// is passed over.
+priv fn read_ledger(state: str) -> Vec<LedgerRecord> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<LedgerRecord> = []
+    for id in ledger_ids(ledger_directory(state))? {
+        if read_ledger_file(ledger_path(state, id), id)? is .Some(record) { out.push(record) }
+    }
+    out
+}
+
+priv fn read_ledger_file(path: str, id: str) -> Option<LedgerRecord> needs { std.sys.Fs } fails { clikit.Fault } {
+    let bytes = std.sys.Fs.read(path) catch { e => if e.kind is .NotFound { return .None } else { fail unreadable_ledger(path, read_fault(path, e).message) } }
+    let text = std.text.from_utf8_lossy(bytes)
+    let value = parse_js(text) catch { e => fail unreadable_ledger(path, e.format_in(std.bytes.of_str(text))) }
+    let record = parse_ledger_record(value, path, LEDGER_HINT)?
+    let declared = ledger_record_id(record)
+    if declared != id { fail exit_fault("The sleep ledger entry $path declares the id \"$declared\"", LEDGER_HINT) }
+    .Some(record)
+}
+
+priv fn unreadable_ledger(path: str, reason: str) -> clikit.Fault {
+    exit_fault("The sleep ledger entry $path is not valid JSON ($reason)", LEDGER_HINT)
+}
+
+/// `undoneBy`: for each entry of `records` that was taken back, the id of the last undo that did it.
+priv fn undone_by(records: [LedgerRecord]) -> Map<str, str> {
+    let out: Map<str, str> = Map.new()
+    for record in records { if record is .Undo { id, undo, .. } { out.insert(undo.undoes.clone(), id.clone()) } }
+    out
+}
+
+/// `isNoteSupersede`: whether `work` is that of a note which replaced an entry.
+priv fn is_note_supersede(work: LedgerWork) -> bool {
+    work.kind is .Apply && work.proposal.is_none()
 }
 
 /// `pruneLedger`: removes the oldest entries beyond `SLEEP_LEDGER_KEEP`, but never `keep`, and gives a warning
