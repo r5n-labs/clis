@@ -77,6 +77,8 @@ test "presence: a key that was typed too early does not answer, and a signal giv
         let early = [clikit.typed("[waiting]", "y"), clikit.Move { wait: "", starts: true }, clikit.typed(PROBE_QUESTION, "n")]
         let ended = probe_at_terminal(dir, person, clikit.Seat { gated: true }, early)?
         assert ended.code == 0 && ended.restored && ended.screen.contains("refused Cancel") && ended.screen.contains("Not confirmed, so the test kept everything")
+        let left = probe_at_terminal(dir, person, clikit.Seat {}, [clikit.Move { wait: PROBE_QUESTION, leaves: true }])?
+        assert left.code == 0 && !left.screen.contains("confirmed")
         for (name, code) in [("TERM", 143u64), ("HUP", 129), ("INT", 130)] {
             let asked = probe_at_terminal(dir, person, clikit.Seat {}, [clikit.Move { wait: PROBE_QUESTION, signal: name.clone() }])?
             assert asked.code == code && asked.restored && !asked.screen.contains("refused") && !asked.screen.contains("confirmed")

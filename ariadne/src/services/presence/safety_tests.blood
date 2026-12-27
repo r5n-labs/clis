@@ -77,6 +77,7 @@ test "presence: only the entry point has the real dialog, and no test starts the
         }
         let main = read_file("${package_root()?}/src/main.blood")?
         assert !main.contains("StandIn") && main.contains("${REAL_LAYER.0}${REAL_LAYER.1}")
+        assert read_file("${package_root()?}/src/services/presence/service.blood")?.contains("\npub service Presence {\n")
         for words in ["approve one", "approve", "--json approve one --yes", "install --presence", "uninstall --presence=on", "approve --help"] {
             let refused_ = refused(try ari_transcript(words.split(" "), "/"))
             assert refused_.message == "A test must not start 'ari $words', which can open a real dialog"
