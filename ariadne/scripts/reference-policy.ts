@@ -1,10 +1,12 @@
-import { join } from "node:path";
-import { inputLines, loadSource, plain, type Query } from "./reference-kit";
+import { join, resolve } from "node:path";
+import { inputFile, inputLines, loadSource, plain, type Query } from "./reference-kit";
 
 type Command = Record<"documents" | "expanded" | "inputs" | "outputs" | "words", string[]>;
 type Names = { exported: ReadonlySet<string>; names: ReadonlyMap<string, string> };
 type Placed = Names & { closer: number | null; command: Command; nested: boolean; place: unknown };
 type Step = { hiddenOutput: boolean; resolved: boolean; targets: { kind: string; path: string }[] };
+type Question = [cwd: string, kind: "edit" | "shell", text: string];
+type Group = { fresh: boolean; home: string; questions: Question[]; run: boolean };
 
 const DIRECTORY = "<dir>";
 const WORK = "work";
@@ -13,6 +15,8 @@ const EVAL = "eval";
 const GIT = "git";
 const ASSIGNED = ["A=1", "B+=1", "_c=a$(b)", "y="];
 const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
+const RUN_VARIABLE = "ARI_RUN";
+const RUN_ID = "20261216T120000000Z";
 
 const LEVELS = "/a".repeat(16);
 const deep = join(process.cwd(), LEVELS);
@@ -28,7 +32,37 @@ const shownNames = ({ exported, names }: Names): unknown => [
   [...exported].sort((left, right) => compare([left, null], [right, null])),
 ];
 
+async function decided(decision: Promise<unknown>): Promise<string> {
+  try {
+    return `ok ${JSON.stringify(await decision)}`;
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    const hint = "hint" in error ? ` | ${JSON.stringify(error.hint ?? "")}` : "";
+    return `refused ${JSON.stringify(error.message)}${hint}`;
+  }
+}
+
 export const policyQueries: Record<string, Query> = {
+  "policy-decisions": async () => {
+    const { projectFinder } = await loadSource("services/hooks/projects.ts");
+    const { shellDecision } = await loadSource("services/hooks/shell-policy.ts");
+    const { editProblem } = await loadSource("services/hooks/write-policy.ts");
+    const lines: string[] = [];
+    for (const { fresh, home, questions, run } of JSON.parse(inputFile(0)) as Group[]) {
+      process.env.HOME = join(deep, home);
+      if (run) process.env[RUN_VARIABLE] = RUN_ID;
+      else delete process.env[RUN_VARIABLE];
+      let projects = projectFinder();
+      for (const [directory, kind, text] of questions) {
+        if (fresh) projects = projectFinder();
+        const cwd = join(deep, directory);
+        const decision =
+          kind === "edit" ? editProblem(projects, resolve(cwd, here(text))) : shellDecision(projects, here(text), cwd);
+        lines.push(await decided(decision));
+      }
+    }
+    return shownHere(lines.join("\n"));
+  },
   "shell-ari-names": async () => {
     const { ariName } = await loadSource("services/hooks/shell-places.ts");
     return inputLines((path: string) => JSON.stringify([ariName(path, true), ariName(path, false)]));

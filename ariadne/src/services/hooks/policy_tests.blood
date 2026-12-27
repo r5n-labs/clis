@@ -1,0 +1,258 @@
+namespace ariadne
+
+priv const RECORDED_POLICY: u64 = 700
+priv const LIVE_POLICY: u64 = 4_000
+priv const POLICY_AT_ONCE: u64 = 4_000
+priv const POLICY_TASK: str = "add-the-feature"
+/// The home in which a person lets agents start the approval dialog.
+priv const PERMITTED_HOME: str = "permitted"
+/// The same through a link to the file of the other one.
+priv const BORROWED_HOME: str = "borrowed"
+priv const LOCKED_HASHES: str = "\"lockHashes\":{\"src/locked.ts\":\"0000000000000000000000000000000000000000\"}"
+priv const POLICY_SEED: str = "git init -q; mkdir -p src docs lib .ari; echo a >src/app.ts; echo frozen >src/locked.ts; echo guide >docs/guide.md; echo x >lib/x.ts; echo dist/ >.gitignore; echo '{}' >.ari/config.json; git add -A; git commit -qm base; git tag base\n"
+/// The homes and the directories without a repository.
+priv const POLICY_PLACES: str = "mkdir -p plain/fx home/.ari/trust home/.ari/receipts permitted/.ari damaged/.ari linked dotfiles/ari inward/.ari 'my home/.ari' bare; echo x >plain/x; echo '{}' >home/.ari/notices.json; echo '{}' >home/.ari/user-install.json; echo '{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}' >permitted/.ari/agent-approvals.json; echo '{\"v\":1,\"method\":\"terminal\",\"publicKey\":null,\"setAt\":\"now\"}' >damaged/.ari/agent-approvals.json; mkdir -p barred/.ari/agent-approvals.json dangling/.ari borrowed/.ari; ln -s nowhere dangling/.ari/agent-approvals.json; ln -s ../../permitted/.ari/agent-approvals.json borrowed/.ari/agent-approvals.json; ln -s ../dotfiles/ari linked/.ari; echo '{}' >dotfiles/ari/notices.json; echo '{}' >dotfiles/notices.json; ln -s ../../dotfiles/notices.json inward/.ari/notices.json; ln -s home away"
+
+/// The home and the directory of the questions that a recording holds for a third of the lines.
+priv const RARER_PLACES: [(str, str); 7] = [("home", "plain"), ("home", "work/src"), ("home", "idle"), ("work", "work"), ("permitted", "work"), ("linked", "broken"), ("my home", "drifted")]
+
+/// A part of every answer that the shell policy can give.
+priv const POLICY_REASONS: [str; 25] = [
+    "{\"kind\":\"allow\"}", "as in 'git commit -F <file>'\"}", "with --json at most", "'ari memory --restore'", "'ari install --signing'", "'ari install --presence'", "'ari trust' is a decision", "'ari amend' is a decision", "'ari resolve' is a decision", "'ari snapshot restore' is a decision", "'ari uninstall' and", "'ari install --scope user' and",
+    "'ari update --apply'", "'git commit --no-verify'", "own file in your home directory", "is written only by ari", "is locked by task", "is outside the scope of task", "ari cannot check", "belongs to git and to ari's own state", "; pass the paths to change", "which task \\\"add-the-feature\\\" locks", "names .ari/", "names <dir>/other/.ari/", "ari does not resolve what its '>' writes",
+]
+
+/// Questions in one home: for each the directory below the fixture, `shell` or `edit`, and the command line
+/// or the path. `run` asks as an agent that `ari run` started, `fresh` with a new finder for each question.
+priv struct PolicyGroup {
+    home: str
+    questions: Vec<(str, str, str)>
+    run: bool = false
+    fresh: bool = false
+}
+
+/// The script of a repository with the active task `id`, which may write in `scope` and locks
+/// `src/locked.ts`.
+priv fn policy_repository(id: str, status: str, scope: str, pack: str, before: str) -> str {
+    let contract = "---\ntitle: \"Task $id\"\npack: \"$pack\"\nscope: $scope\nlock: [\"src/locked.ts\"]\n---\nA task of the tests.\n"
+    let task = task_script_with(id, status, RECORDED_BASE, contract, hash_contract(contract)).replace("\"lockHashes\":{}", LOCKED_HASHES)
+    "$POLICY_SEED$before$task${pointer_script(id)}"
+}
+
+/// The repositories of the fixture: the name of the directory and the script.
+priv fn policy_repositories() -> Vec<(str, str)> {
+    let drawn = "mkdir -p .ari/packs; printf 'name: drawn\\ndescription: d\\nstages:\\n  - name: build\\n    instruction: Draw {id}.\\n    gates: [{ kind: artifact, path: \".ari/designs/{id}/drawing.svg\", minBytes: 1 }, { kind: scope }]\\n' >.ari/packs/drawn.yaml; git add -A; git commit -qm pack\n"
+    [
+        ("work", "${policy_repository(POLICY_TASK, "active", "[\"src/**\",\"lib/deep/**\",\"packages/*/src/**/*.ts\"]", "basic", "")}ln -s ../docs/guide.md src/guide-link.md; mkdir .ari/designs packages"),
+        ("other", policy_repository("polish-the-library", "active", "[\"lib/**\"]", "basic", "")),
+        ("idle", POLICY_SEED.clone()),
+        ("broken", "${POLICY_SEED}echo '{\"pack\":7}' >.ari/config.json"),
+        ("drawn", policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "drawn", drawn)),
+        ("designs", policy_repository(POLICY_TASK, "active", "[\"src/**\",\".ari/designs/**\"]", "basic", "")),
+        ("outer", policy_repository("outer-task", "active", "[\"src/**\"]", "basic", "")),
+        ("outer/inner", policy_repository("inner-task", "active", "[\"docs/**\"]", "basic", "")),
+        ("blocked", policy_repository(POLICY_TASK, "blocked", "[\"src/**\"]", "basic", "")),
+        ("ready", policy_repository(POLICY_TASK, "ready", "[\"src/**\"]", "basic", "")),
+        ("drifted", "${policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", "")}echo more >>.ari/tasks/$POLICY_TASK.md"),
+        ("trunk", "${POLICY_SEED}git worktree add -q ../tree -b tree"),
+        ("tree", "test -f .git\n${policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", "").replace(POLICY_SEED, "")}"),
+    ]
+}
+
+/// Builds the repositories and the homes in the temporary directory `dir`.
+priv fn build_policy_fixture(dir: str) needs { Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        require_own_home(dir)?
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        let deep = "$dir$PLACES_LEVELS"
+        build_fixture(deep, POLICY_PLACES)?
+        for (name, script) in policy_repositories() { build_fixture(std.path.join(deep, name), script)? }
+        for home in ["home", PERMITTED_HOME, "damaged", "barred", "dangling", BORROWED_HOME, "linked", "inward", "my home", "bare", "work", "idle"] { put("$deep/$home/.gitconfig", FIXTURE_CONFIG)? }
+    }
+}
+
+/// Whether what `line` names depends on a file system that ignores case.
+priv fn names_by_case(line: str) -> bool {
+    line.contains("LOCKED.ts") || line.contains(".ARI")
+}
+
+/// The command lines of the TypeScript tests that every file system answers in the same way.
+priv fn tested_commands(answered: str) -> Vec<str> {
+    let out = answered_texts(answered)
+    out.retain({ line => !names_by_case(line) })
+    out
+}
+
+/// Which of the reasons that TypeScript has do not stand in `answers`.
+priv fn missing_reasons(answers: [str]) -> Vec<str> {
+    let all = std.text.join(answers.to_vec(), "\n")
+    let out: Vec<str> = []
+    for part in POLICY_REASONS { if !all.contains(part) { out.push(part.clone()) } }
+    out
+}
+
+/// Every third of `lines`, from the one at `from` on.
+priv fn every_third(lines: [str], from: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..lines.len { if i % 3 == from % 3 { out.push(lines[i].clone()) } }
+    out
+}
+
+/// The questions about `lines` in the directory `cwd`.
+priv fn shell_questions(cwd: str, lines: [str]) -> Vec<(str, str, str)> {
+    let out: Vec<(str, str, str)> = []
+    for line in lines { out.push((cwd.clone(), "shell", line.clone())) }
+    out
+}
+
+priv fn groups_json(groups: [PolicyGroup]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for g in groups {
+        let questions: Vec<std.json.Value> = []
+        for (cwd, kind, text) in g.questions { questions.push(texts_json([cwd.clone(), kind.clone(), text.clone()])) }
+        out.push(members_json([("fresh", .Bool(g.fresh)), ("home", clikit.str_json(g.home)), ("questions", list_json(move questions)), ("run", .Bool(g.run))]))
+    }
+    list_json(move out)
+}
+
+/// The questions of `groups` as a failed comparison shows them.
+priv fn shown_questions(groups: [PolicyGroup]) -> Vec<str> {
+    let out: Vec<str> = []
+    for g in groups { for (cwd, kind, text) in g.questions { out.push("$kind in $cwd at home in ${g.home}: $text") } }
+    out
+}
+
+/// What Blood decides, as the query `policy-decisions` shows it.
+priv fn policy_answer(kind: str, mut finder: ProjectFinder, cwd: str, asked: str, dialog: bool) -> std.json.Value needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    if kind == "edit" { return clikit.opt_json(edit_problem(mut finder, resolve_path(cwd, asked))?) }
+    match shell_decision(mut finder, asked, cwd, dialog)? {
+        .Allow => members_json([("kind", clikit.str_json("allow"))]),
+        .Deny { reason } => members_json([("kind", clikit.str_json("deny")), ("reason", clikit.str_json(reason))]),
+        .Block { reason } => fail plain_fault("The policy blocks: $reason"),
+        .Context { text } => fail plain_fault("The policy tells: $text"),
+    }
+}
+
+priv fn policy_answers(dir: str, groups: [PolicyGroup]) -> Vec<str> needs { UserPlaces, Interrupts } fails { std.Malformed } {
+    let out: Vec<str> = []
+    let deep = "$dir$PLACES_LEVELS"
+    for g in groups {
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("HOME", "$deep/${g.home}")])?) } {
+            let finder = ProjectFinder {}
+            for (cwd, kind, text) in g.questions {
+                if g.fresh { finder = ProjectFinder {} }
+                out.push(shown_here(dir, thrown_line(try policy_answer(kind, mut finder, "$deep/$cwd", text.replace(PLACES_MARK, deep), !g.run && (g.home == PERMITTED_HOME || g.home == BORROWED_HOME)))))
+            }
+        }
+    }
+    out
+}
+
+/// Asks TypeScript and Blood the questions of `groups` and compares every answer.
+priv fn assert_same_policy(r: Recording, title: str, dir: str, groups: [PolicyGroup]) needs { UserPlaces, Interrupts, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    assert_same_lines(title, shown_questions(groups), reference_text(r, dir, "policy-decisions", [given_json(dir, groups_json(groups))?])?, policy_answers(dir, groups)?)
+}
+
+/// `lines` spread over the homes and the directories of the fixture.
+priv fn spread_groups(seed: u64, lines: [str]) -> Vec<PolicyGroup> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<PolicyGroup> = []
+    let at: u64 = 0
+    while at < lines.len {
+        let to = std.num.min(at + 40, lines.len)
+        let home = picked(mut g, ["home", "home", "home", PERMITTED_HOME, "linked", "inward", "my home", "bare", "away", "gone", "work", "idle"])
+        let questions: Vec<(str, str, str)> = []
+        for line in lines[at..to] { questions.push((picked(mut g, ["work", "work", "work", "work", "work/src", "work/docs", "work/.ari/designs", "plain", "plain", "idle", "other", "outer", "outer/inner", "outer/inner/docs", "broken", "tree", "drifted", "blocked", "ready", "designs", "drawn", "trunk", "", "home", "gone/deep"]), "shell", line.clone())) }
+        out.push(PolicyGroup { home, questions, run: g.below(6) == 0 })
+        at = to
+    }
+    out
+}
+
+test "policy: every command of the TypeScript tests gets the decision of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_policy_fixture(dir)?
+        let r = recording("policy-commands")?
+        let tested = tested_commands(answer(mut r, "tested", dir, "shell-lines", [])?)
+        let groups: Vec<PolicyGroup> = [PolicyGroup { home: "home", questions: shell_questions("work", tested) }]
+        for at in 0..RARER_PLACES.len {
+            let (home, cwd) = RARER_PLACES[at]
+            groups.push(PolicyGroup { home: home.clone(), questions: shell_questions(cwd, every_third(tested, at)) })
+        }
+        for home in ["damaged", "barred", "dangling", BORROWED_HOME] { groups.push(PolicyGroup { home: home.clone(), questions: shell_questions("work", tested.filter({ line => line.contains("approve") })) }) }
+        let answers = policy_answers(dir, groups)?
+        assert_same_digests(mut r, "decisions", "policy-decisions", dir, groups_json(groups), shown_questions(groups), answers)?
+        assert_same("reasons that no command gets", "", std.text.join(missing_reasons(answers), " | "))
+        if is_live(r) {
+            let more: Vec<PolicyGroup> = [PolicyGroup { home: "home", questions: shell_questions("work", tested), fresh: true }, PolicyGroup { home: PERMITTED_HOME, questions: shell_questions("work", tested), run: true }]
+            for (home, cwd) in RARER_PLACES { more.push(PolicyGroup { home: home.clone(), questions: shell_questions(cwd, tested) }) }
+            for home in ["linked", "inward", "my home", "bare", "away", "gone"] { more.push(PolicyGroup { home: home.clone(), questions: shell_questions("plain", tested) }) }
+            for cwd in ["other", "outer", "outer/inner", "tree", "blocked", "ready", "designs", "drawn", "trunk", "", "gone/deep", "work/.ari/designs"] { more.push(PolicyGroup { home: "home", questions: shell_questions(cwd, tested) }) }
+            for g in more { assert_same_policy(r, "more decisions", dir, [g.clone()])? }
+        }
+        close_recording(r)?
+    }
+}
+
+test "policy: made command lines get the decisions of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-made")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_policy_fixture(dir)?
+        let r = recording("policy-made")?
+        let tested = tested_commands(answer(mut r, "tested", dir, "shell-lines", [])?)
+        let lines = policy_lines(301, RECORDED_POLICY)
+        lines.append_move(changed_lines(302, RECORDED_POLICY, tested))
+        let groups = spread_groups(303, lines)
+        assert_same_digests(mut r, "decisions", "policy-decisions", dir, groups_json(groups), shown_questions(groups), policy_answers(dir, groups)?)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_POLICY)
+            let made = policy_lines(304, rounds)
+            made.append_move(changed_lines(305, rounds, tested))
+            made.append_move(changed_lines(306, rounds, policy_lines(307, rounds)))
+            for batch in 0..made.len() / POLICY_AT_ONCE + 1 {
+                let from = batch * POLICY_AT_ONCE
+                let part = made[from..std.num.min(from + POLICY_AT_ONCE, made.len())].to_vec()
+                if part.is_empty() { break }
+                assert_same_policy(r, "made decisions", dir, spread_groups(308 + batch, part))?
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+/// Every path of the made lines, and more, as the target of an editor tool in each directory.
+priv fn edit_groups() -> Vec<PolicyGroup> {
+    let paths: Vec<str> = []
+    for path in POLICY_PATHS { if !path.contains("$$") && !paths.contains(path) { paths.push(path.clone()) } }
+    for home in ["home", "linked", "inward", "my home", "away", "dotfiles/ari", "work"] { paths.append_move(["<dir>/$home/.ari/notices.json", "<dir>/$home/.ari/trust/abc.json", "<dir>/$home/.ari", "<dir>/$home/notes.txt", "<dir>/$home/.ari/designs/$POLICY_TASK.md", "<dir>/$home/.ari/tasks/$POLICY_TASK.json"]) }
+    for name in ["$POLICY_TASK/drawing.svg", "$POLICY_TASK/notes.md", "other-task.md", "CLAUDE.md", "notes.txt", "sub/CLAUDE.md"] { paths.push(".ari/designs/$name") }
+    paths.append_move([".ari/tasks/claude.md", ".ari/tasks/CLAUDE.md", ".ari", ".ari/x", ".git/ari/x", ".git/HEAD", ".git/worktrees/tree/ari/active.json", "../trunk/.git/worktrees/tree/ari/active.json", ".gitconfig", "src/", "src/app.ts/x", "dotfiles/notices.json", "../dotfiles/notices.json"])
+    let out: Vec<PolicyGroup> = []
+    for home in ["home", "linked", "inward", "my home", "bare", "away", "gone", "work"] {
+        let questions: Vec<(str, str, str)> = []
+        for cwd in ["work", "plain", "outer/inner"] { for path in paths { questions.push((cwd.clone(), "edit", path.clone())) } }
+        out.push(PolicyGroup { home: home.clone(), questions })
+    }
+    let questions: Vec<(str, str, str)> = []
+    for cwd in ["other", "idle", "broken", "drawn", "designs", "outer", "blocked", "ready", "drifted", "trunk", "tree", "work/src", ""] { for path in paths { questions.push((cwd.clone(), "edit", path.clone())) } }
+    out.push(PolicyGroup { home: "home", questions })
+    out
+}
+
+test "policy: an editor tool may write where TypeScript lets it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-edits")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_policy_fixture(dir)?
+        let r = recording("policy-edits")?
+        let groups = edit_groups()
+        assert_same_digests(mut r, "edits", "policy-decisions", dir, groups_json(groups), shown_questions(groups), policy_answers(dir, groups)?)?
+        close_recording(r)?
+    }
+}

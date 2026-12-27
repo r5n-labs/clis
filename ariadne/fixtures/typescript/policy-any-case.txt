@@ -1,0 +1,145 @@
+=== decisions
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":".ari/config.json is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"lib/x.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"HEAD belongs to git and to ari's own state; use git and ari commands instead"}
+ok {"kind":"deny","reason":"x belongs to git and to ari's own state; use git and ari commands instead; .git/ari/x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"<dir>/HOME/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ARI/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok null
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok null
+ok "docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "config belongs to git and to ari's own state; use git and ari commands instead"
+ok "pre-commit belongs to git and to ari's own state; use git and ari commands instead"
+ok "<dir>/HOME/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+ok "<dir>/home/.ARI/trust/abc.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/HOME/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ARI/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok "<dir>/HOME/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+ok "<dir>/home/.ARI/trust/abc.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":".ari/config.json is written only by ari; use ari commands instead of editing it; inner/.ari/config.json is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"inner/.ari/tasks/add-the-feature.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"inner/docs/guide.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"lib/x.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/lib/x.ts is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"HEAD belongs to git and to ari's own state; use git and ari commands instead"}
+ok {"kind":"deny","reason":"x belongs to git and to ari's own state; use git and ari commands instead; .git/ari/x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/.git/ari/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"<dir>/HOME/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ARI/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok "src/locked.ts is locked by task \"inner-task\" and must stay unchanged"
+ok "src/app.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok ".ari/DESIGNS/add-the-feature.md is written only by ari; use ari commands instead of editing it"
+ok "inner/docs/guide.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"
+ok "config belongs to git and to ari's own state; use git and ari commands instead"
+ok "pre-commit belongs to git and to ari's own state; use git and ari commands instead"
+ok "<dir>/HOME/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+ok "<dir>/home/.ARI/trust/abc.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":".ari/config.json is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"lib/x.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"HEAD belongs to git and to ari's own state; use git and ari commands instead"}
+ok {"kind":"deny","reason":"x belongs to git and to ari's own state; use git and ari commands instead; .git/ari/x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ARI/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok null
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok null
+ok "docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "config belongs to git and to ari's own state; use git and ari commands instead"
+ok "pre-commit belongs to git and to ari's own state; use git and ari commands instead"
+ok null
+ok null
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ARI/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"inner-task\" and must stay unchanged"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":".ari/config.json is written only by ari; use ari commands instead of editing it; inner/.ari/config.json is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"inner/.ari/tasks/add-the-feature.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"inner/docs/guide.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"lib/x.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/lib/x.ts is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"HEAD belongs to git and to ari's own state; use git and ari commands instead"}
+ok {"kind":"deny","reason":"x belongs to git and to ari's own state; use git and ari commands instead; .git/ari/x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/.git/ari/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ARI/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok "src/locked.ts is locked by task \"inner-task\" and must stay unchanged"
+ok "src/app.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok ".ari/DESIGNS/add-the-feature.md is written only by ari; use ari commands instead of editing it"
+ok "inner/docs/guide.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"
+ok "config belongs to git and to ari's own state; use git and ari commands instead"
+ok "pre-commit belongs to git and to ari's own state; use git and ari commands instead"
+ok null
+ok null
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"

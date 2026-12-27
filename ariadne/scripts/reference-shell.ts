@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkout, inputLines, loadSource, type Query, sourceRoot } from "./reference-kit";
+import { testedLines } from "./tested-lines";
 
 type Command = { documents: string[]; words: string[] };
 type File = { placed: unknown; text: string };
@@ -8,43 +9,13 @@ type Named = { directories: string[]; names: Record<string, string>; text: strin
 
 const TEMPORARY = "/ari-temporary";
 const BRACES = "services/hooks/shell-braces.ts";
-const HOOK_TESTS = "packages/ariadne/tests/hooks";
-const SHELL_TESTS = [
-  "shell",
-  "shell-mentions",
-  "shell-mentions-text",
-  "people-only",
-  "user-scope-guards",
-  "approve-dialog",
-  "never-ask",
-  "shell-braces",
-  "update-guard",
-  "write-ari-paths",
-];
 const SHELL_SOURCES = ["shell-flow", "shell-words", "shell-writes"];
 const SOURCE_TEXT = /"([^"\n]+)"/g;
-const TEXT_LITERAL = /"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\[`$]|\$(?!\{))*`/g;
-const SHELL_SIGN = /[\s;&|<>$`(){}]/;
 
 const words = () => loadSource("services/hooks/shell-words.ts");
 const writes = () => loadSource("services/hooks/shell-writes.ts");
 const places = () => loadSource("services/hooks/shell-places.ts");
 const flow = () => loadSource("services/hooks/shell-flow.ts");
-
-function literalText(literal: string): string | null {
-  if (literal.startsWith("`")) return literal.slice(1, -1).replace(/\\([`$])/g, "$1");
-  try {
-    return JSON.parse(literal);
-  } catch {
-    return null;
-  }
-}
-
-function testedLines(): string[] {
-  const files = SHELL_TESTS.map((name) => readFileSync(join(checkout, HOOK_TESTS, `${name}.test.ts`), "utf8"));
-  const texts = files.flatMap((file) => (file.match(TEXT_LITERAL) ?? []).map(literalText));
-  return [...new Set(texts.filter((text): text is string => text !== null && SHELL_SIGN.test(text)))];
-}
 
 function sourceWords(): string[] {
   const files = SHELL_SOURCES.map((name) => readFileSync(join(sourceRoot, "services/hooks", `${name}.ts`), "utf8"));
@@ -94,7 +65,7 @@ export const shellQueries: Record<string, Query> = {
     });
   },
   "shell-lines": () =>
-    testedLines()
+    testedLines(checkout)
       .map((line) => JSON.stringify(line))
       .join("\n"),
   "shell-known": () =>
