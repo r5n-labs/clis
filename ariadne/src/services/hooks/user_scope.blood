@@ -80,7 +80,8 @@ priv fn note_seen(host: HookAgent, cwd: str) needs { Store, clikit.Sys } fails {
 }
 
 /// `codexLoads`: whether Codex trusts the project, whose hooks it then runs. The first of `directories` that its
-/// settings name decides. ari cannot tell when it cannot read them.
+/// settings name decides: the real path of the session, the path as given, and the repository. ari cannot tell when it
+/// cannot read the settings.
 priv fn codex_loads(directories: [str]) -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
     let path = join_path(codex_home()?, CODEX_CONFIG)
     if !exists_at(path) { return .No }
@@ -91,10 +92,8 @@ priv fn codex_loads(directories: [str]) -> HooksLoad needs { UserPlaces } fails 
     if holds_large_integer(config) { return .Unknown }
     let .Some(projects) = config.get("projects") else { return .No }
     for directory in directories {
-        for key in [canonical_path(directory), directory.clone()] {
-            let .Some(entry) = projects.get(key) else { continue }
-            return if entry.get_str("trust_level") == .Some(CODEX_TRUSTED) { .Yes } else { .No }
-        }
+        let .Some(entry) = projects.get(directory) else { continue }
+        return if entry.get_str("trust_level") == .Some(CODEX_TRUSTED) { .Yes } else { .No }
     }
     .No
 }
