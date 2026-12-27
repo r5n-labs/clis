@@ -51,7 +51,8 @@ state has a place for every symbol; in the sparse one a state lists only the
 symbols that it accepts. tree-sitter puts each state with more than 64 symbols
 into the dense table and offers no option for it. The Blood grammar has 369
 symbols and 4,137 such states, so 3 MB of its 3.45 MB were mostly zeros, and the
-release binary has a budget.
+release binary has a budget. The TypeScript and TSX grammars have 1,197 and 1,171
+such states and take 1 MB less together, which makes room for the Blood grammar.
 
 `sparse-tables.ts` moves the rows of the dense table into the sparse one, all but
 the first two, which tree-sitter keeps dense itself. The runtime reads both

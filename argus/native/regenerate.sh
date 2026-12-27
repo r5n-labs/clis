@@ -69,7 +69,8 @@ done
 for grammar in tree-sitter-typescript/typescript tree-sitter-typescript/tsx tree-sitter-godot-resource tree-sitter-blood; do
     (cd "$work/source/$grammar" && XDG_CACHE_HOME="$work/cache" "$work/tree-sitter" generate --abi 15 --js-runtime bun)
 done
-bun "$here/sparse-tables.ts" "$work/source" tree-sitter-blood/src/parser.c
+bun "$here/sparse-tables.ts" "$work/source" tree-sitter-blood/src/parser.c \
+    tree-sitter-typescript/typescript/src/parser.c tree-sitter-typescript/tsx/src/parser.c
 
 cp -R "$here/patches" "$work/source/patches"
 mkdir -p "$work/source/musl/src/ctype"
