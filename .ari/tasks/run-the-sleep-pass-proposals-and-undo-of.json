@@ -3,7 +3,133 @@
   "attempts": 0,
   "base": "1c8bfc4f5e6b9088365c5813fc245d4e981ff0ad",
   "contractHash": "758afb3008515aee4801a9d412033fce9ac6315573b96b90fa2293a739be22b1",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T04:44:20.499Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 82,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k sleep:",
+              "durationMs": 13984,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "sleep",
+              "ok": true,
+              "outputSha256": "1c7585c6327a60d77277685f82f00acb9b9abc7f6cb70dd609e0ab8484a36ed1",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=11 executed=11 passed=11 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/sleep.txt",
+              "durationMs": 3,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test ariadne/scripts/waits.test.ts --timeout 30000",
+              "durationMs": 36,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "waits",
+              "ok": true,
+              "outputSha256": "89843fb21a06c3626d85baf9c74209b4f44959d095dc420b18b99cfa0983276a",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 1 pass\n 0 fail\n 1 expect() calls\nRan 1 test across 1 file. [26.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'sleep_when_pending' ariadne/AGENTS.md && grep -q 'apply_proposal' ariadne/AGENTS.md && grep -q 'undo_sleep' ariadne/AGENTS.md",
+              "durationMs": 12,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 105,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "738988ee44931f539ef9f44473100e673e4ec3a745925d8c981d8a5b91df02e4",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1188 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 624,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "4d41e56ae0c9db372c2fbb400d62ff1c16ac6f39810bcf48bb60cf0510573d46",
+              "outputTail": "Checked 1314 files in 552ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "39 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "988d31e43510faa83ef7fbb9eadd0d23bc373c56"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +152,22 @@
       "detail": "1c8bfc4f5e6b9088365c5813fc245d4e981ff0ad",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T04:44:20.499Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "run-the-sleep-pass-proposals-and-undo-of",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 9940626139978
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2218,5 +2356,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
