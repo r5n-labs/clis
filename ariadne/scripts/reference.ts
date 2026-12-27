@@ -17,6 +17,7 @@ import { patternQueries } from "./reference-patterns";
 import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
 import { recordQueries } from "./reference-records";
+import { reviewQueries } from "./reference-review";
 import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
@@ -47,6 +48,7 @@ const queries: Record<string, Query> = {
   ...privacyQueries,
   ...processQueries,
   ...recordQueries,
+  ...reviewQueries,
   ...searchQueries,
   ...settingsQueries,
   ...shellQueries,

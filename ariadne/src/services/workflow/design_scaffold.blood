@@ -10,8 +10,8 @@ priv struct ScaffoldedDesign {
 priv const DESIGN_EXISTS_TAG: str = "DesignExists"
 
 /// `scaffoldDesigns`: writes a template for each design that the stages of `pack` ask for with sections.
-/// A file that is there stays as it is.
-priv fn scaffold_designs(root: str, pack: Pack, id: str, title: str) -> Vec<ScaffoldedDesign> needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+/// A file that is there stays as it is. Nothing here waits, so it asks for an interruption before each file.
+priv fn scaffold_designs(root: str, pack: Pack, id: str, title: str) -> Vec<ScaffoldedDesign> needs { std.sys.Fs, std.sys.Random, Interrupts } fails { clikit.Fault } {
     let out: Vec<ScaffoldedDesign> = []
     for stage in pack.stages {
         for gate in stage.gates {
@@ -19,6 +19,7 @@ priv fn scaffold_designs(root: str, pack: Pack, id: str, title: str) -> Vec<Scaf
             let .Some(sections) = artifact.sections else { continue }
             let path = artifact_file(artifact.path, id)
             if out.any({ one => one.path == path }) { continue }
+            stop_if_interrupted()?
             let created = write_design(root, path, design_template(title, sections))?
             out.push(ScaffoldedDesign { path, created })
         }

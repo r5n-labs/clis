@@ -1,0 +1,66 @@
+namespace ariadne
+
+/// The directories beside its configuration that argus writes.
+priv const ARGUS_STATE_DIRECTORIES: [str; 4] = ["cache", "reports", "reviews", "verifications"]
+priv const ARGUS_PROBE: str = "ari-probe"
+/// What ari itself writes while a review runs.
+priv const ARI_WRITES: [str; 2] = [RECORD_GLOB, ".ari/knowledge/**"]
+
+/// Why argus gives no evidence.
+@derive(std.Eq, std.Show)
+priv struct ArgusUnusable {
+    why: str
+}
+
+/// The configuration of argus and the directory in which argus keeps what it knows.
+@derive(std.Eq, std.Show)
+priv struct ArgusLocation {
+    config_path: str
+    state_directory: str
+}
+
+/// `locateArgusConfig`: finds the configuration `configured`, a path from `root`.
+priv fn locate_argus_config(root: str, configured: str) -> ArgusLocation needs { std.sys.Fs } fails { ArgusUnusable } {
+    let config_path = resolve_path(root, configured)
+    if !exists_at(config_path) { fail ArgusUnusable { why: "the argus config $configured does not exist" } }
+    let .Ok(state_directory) = try real_path(dir_name(config_path)) else { fail ArgusUnusable { why: "the directory of the argus config $configured cannot be read" } }
+    ArgusLocation { config_path, state_directory }
+}
+
+/// `requireQuietState`: refuses to run argus when it would write files into the working tree `root` that
+/// git does not ignore, because the review hashes that tree.
+priv fn require_quiet_state(root: str, location: ArgusLocation) needs { Programs } fails { clikit.Fault } {
+    let real_root = real_path(root)?
+    for directory in ARGUS_STATE_DIRECTORIES {
+        let state = join_path(location.state_directory, directory)
+        if state != real_root && !state.starts_with("$real_root/") { continue }
+        let inside: str = if state == real_root { "" } else { state[real_root.len() + 1..].clone() }
+        if surely_ignores(root, "$inside/$ARGUS_PROBE")? { continue }
+        fail clikit.fault(
+            "ArgusStateInRepository",
+            "Cannot run argus: its state directory $inside is inside the repository and git does not ignore it, so running argus would change the working tree that the review hashes",
+            "Keep the argus config outside the repository, for example 'argus init --root . --config <directory outside the repository>/config.json', or add $inside/ to .gitignore. Pass --no-argus to review without it",
+        )
+    }
+}
+
+/// Whether git says that it ignores `path`. When git cannot tell, it does not; an interruption says nothing.
+priv fn surely_ignores(root: str, path: str) -> bool needs { Programs } fails { clikit.Fault } {
+    is_ignored(root, path) catch { f => if is_interruption(f) { fail f } else { false } }
+}
+
+/// `watchedTree`: the hash of the working tree without what ari writes into it itself.
+priv fn watched_tree(root: str) -> str needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    tree_hash(root, ARI_WRITES)?
+}
+
+/// `requireUnchangedTree`: refuses to go on when the working tree is not as it was at `before`. `doing` is
+/// what argus did since.
+priv fn require_unchanged_tree(root: str, before: str, doing: str) needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    if watched_tree(root)? == before { return }
+    fail clikit.fault(
+        "ArgusChangedTree",
+        "The working tree changed while argus $doing, so the review stops",
+        "Keep the state of the argus config outside the repository or ignored by git, make sure that the argus command only reads the project, and leave the files alone while the review runs",
+    )
+}
