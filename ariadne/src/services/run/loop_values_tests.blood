@@ -95,7 +95,8 @@ test "run: the prompt says why the agent gets one more turn, as in TypeScript" {
         let dir = real_path(t.path())?
         let project = std.path.join(dir, "project")
         let r = recording("run-leads")?
-        build_fixture(project, TASK_FIXTURE)?
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { build_fixture(project, TASK_FIXTURE)? }
         put(std.path.join(project, ".ari/tasks/$LEAD_TASK.md"), plain_contract())?
         put(std.path.join(project, ".ari/tasks/$LEAD_TASK.json"), "${compact_json(record_json(new_record(LEAD_TASK, FIRST_TIME)))}\n")?
         let g = std.rand.seeded(211)

@@ -188,11 +188,11 @@ priv fn agent_settings(agents: std.json.Value, others: std.json.Value) -> std.js
 
 /// The program that the agents of a story call as `"$HOME/bin/ari" <time> ..`. The checkout that it is
 /// started in says which version answers. An agent gets few variables, so it sets what keeps git and the
-/// temporary files of ari in the fixture.
+/// temporary files of ari in the fixture. It tells no durations, because the turns file counts what it prints.
 priv fn stand_in_program(reference: str) -> str needs { std.sys.Env } fails { clikit.Fault } {
     let lines: Vec<str> = [
         "#!/bin/sh", "export GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES=\"$$HOME\" TMPDIR=\"$$HOME\"", "case \"$$(pwd -P)\" in", "*/typescript) set -- '$reference' loop-ari \"$$@\" ;;", "*) set -- '${package_root()?}/.build/helper' loop-ari \"$$@\" ;;",
-        "esac", "told=$$(\"$$@\") || { echo 'the stand-in for ari failed' >&2; exit 70; }", "printf '%s\\n' \"$${told#* }\"", "exit \"$${told%% *}\"", "",
+        "esac", "told=$$(\"$$@\") || { echo 'the stand-in for ari failed' >&2; exit 70; }", "printf '%s\\n' \"$${told#* }\" | sed 's/\"durationMs\":[0-9]*/\"durationMs\":0/g'", "exit \"$${told%% *}\"", "",
     ]
     std.text.join(lines, "\n")
 }
