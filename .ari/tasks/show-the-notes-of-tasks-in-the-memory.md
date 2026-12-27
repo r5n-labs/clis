@@ -43,7 +43,7 @@ checks:
     expect: pass
     timeout: 30
   gaps:
-    run: "! grep -rqE 'task_notes_missing|leads_to_gap|UNFINISHED' ariadne/src ariadne/scripts ariadne/AGENTS.md"
+    run: "! grep -rqE 'task_notes_missing|leads_to_gap|UNFINISHED_HINT|UNFINISHED[.]test|notes of tasks yet' ariadne/src ariadne/scripts ariadne/AGENTS.md"
     expect: pass
     timeout: 30
   waits:

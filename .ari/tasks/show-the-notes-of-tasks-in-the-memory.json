@@ -2,8 +2,146 @@
   "approvals": [],
   "attempts": 0,
   "base": "70465c369e0d7aaec00735d82022ec1f09625372",
-  "contractHash": "0187f0b74e12934659337b29208766dda7386f61023b3ac09bae8389fd3ac460",
-  "evidence": [],
+  "contractHash": "1c582f5b42a7f992f74eeab9f1a2413eddbf6b3c01b80a4218943a9f68b74012",
+  "evidence": [
+    {
+      "at": "2026-12-27T12:52:24.473Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 9017,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k command:",
+              "durationMs": 366596,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "commands",
+              "ok": true,
+              "outputSha256": "efaf381eeff734afa12a4ba58b1ed54bd868d0e3584673085c9a864651321950",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/memory-commands-tasks.txt && test -s ariadne/fixtures/typescript/memory-commands-plans.txt && test -s ariadne/fixtures/typescript/memory-browser.txt",
+              "durationMs": 8,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "! grep -rqE 'task_notes_missing|leads_to_gap|UNFINISHED_HINT|UNFINISHED[.]test|notes of tasks yet' ariadne/src ariadne/scripts ariadne/AGENTS.md",
+              "durationMs": 982,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "gaps",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test ariadne/scripts/waits.test.ts --timeout 30000",
+              "durationMs": 176,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "waits",
+              "ok": true,
+              "outputSha256": "b0a35d6b925149a9a2af552210a55f408420b415a6bf1dc36730cb9f56b58b7e",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 1 pass\n 0 fail\n 1 expect() calls\nRan 1 test across 1 file. [160.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'render_task_notes' ariadne/AGENTS.md && grep -q 'render_notes_listing' ariadne/AGENTS.md",
+              "durationMs": 14,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 493,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "43e974fdc557559d984cef7fa7890858eb3646008727ba2bb71f814fca01c723",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1018 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1103,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "e01246fbf6562e161f05307e50dd0fdd6d2e9a1a46ae4e84374b192c4203c980",
+              "outputTail": "packages/ariadne/tests/hooks/approve-dialog.test.ts:74:1 lint/style/useTestHooksInOrder ━━━━━━━━━━━━\n\n  i beforeEach is out of order compared to afterAll.\n  \n    72 │ afterAll(() => shared.dispose());\n    73 │ \n  > 74 │ beforeEach(() => {\n       │ ^^^^^^^^^^^^^^^^^^\n  > 75 │   process.env.HOME = join(shared.parent, \"home\");\n  > 76 │   writeAgentPermission(\"touch-id\", null);\n  > 77 │ });\n       │ ^^\n    78 │ \n    79 │ afterEach(() => {\n  \n  i afterAll is declared here but executes after beforeEach.\n  \n    70 │ });\n    71 │ \n  > 72 │ afterAll(() => shared.dispose());\n       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    73 │ \n    74 │ beforeEach(() => {\n  \n  i Reorder the lifecycle hooks to appear in the order they execute: beforeAll/before, beforeEach, afterEach, afterAll/after.\n  \n\nChecked 1135 files in 848ms. No fixes applied.\nFound 1 info.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "23 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2105 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/own-home.test.ts": "580c019f8ab89b0534e2fb63d7398a949d1f295b147bf173eeff04bdc41321d1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "02705a39bc0fad91b75c5707aedff2ea91609762"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +164,31 @@
       "detail": "70465c369e0d7aaec00735d82022ec1f09625372",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T12:31:05.517Z",
+      "by": null,
+      "detail": "The check 'gaps' looked for the word UNFINISHED anywhere in ariadne/, but the merged branch uses that word for other things (services/update/cache.blood, services/verify/context.blood, scripts/reference-tasks.ts). It now looks for the names and the message that marked the gaps of these commands. Nothing else of the contract changed. (contract 1c582f5b42a7f992f74eeab9f1a2413eddbf6b3c01b80a4218943a9f68b74012, gates bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918, locks a96aec4ec0b389c9662c175282f555ad83f91979f77350c417f2bc201b149c3f, tests f6ebe1ed69924f9bf664adb439ce41d0543b6a2547b82ea6c3951fcfeec23695)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-27T12:52:24.473Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "show-the-notes-of-tasks-in-the-memory",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 104113842526876,
+    "shell": 1,
+    "stop": 1
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2147,5 +2306,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
