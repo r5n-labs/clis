@@ -170,6 +170,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | When ari may list the memory directory but not look at its files, it finds no files and says that there is nothing to import | refused: `ari cannot read Claude Code's memory directory <path> (EACCES: permission denied, lstat '<file>')` | the files are there, and nobody would hear of them |
 
+## The menu
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `ari --interactive` puts its name into a coloured box, the suggestions into a frame, and draws a line in front of everything, all on stdout | the name, the suggestions as the help shows them, and the good-bye are plain lines on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what the commands answer |
+
+Its lists look like those of the browser below.
+
 ## Browsing the memory
 
 | TypeScript | Blood | Reason |

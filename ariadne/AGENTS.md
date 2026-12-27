@@ -23,7 +23,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 
 | Path | Holds |
 |------|-------|
-| `main.blood`, `cli/` | the entry point, the commands of the program (`commands.blood`), what a command line asks for (`exec.blood`, `words.blood`, `did_you_mean.blood`), the help (`help.blood`), the version (`info.blood`), and whether an answer may hold colours (`colour.blood`) |
+| `main.blood`, `cli/` | the entry point, the commands of the program (`commands.blood`), what a command line asks for (`exec.blood`, `words.blood`, `did_you_mean.blood`), the help (`help.blood`), the menu (`menu.blood`), the commands that were removed (`retired.blood`), the version (`info.blood`), and whether an answer may hold colours (`colour.blood`) |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
 | `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`) and to one member as cli-core makes them (`member.blood`), SHA-256 (`hash.blood`) |
@@ -82,6 +82,7 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
 
 - The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
+- The help does not suggest `ari run --report` when tasks of the last run wait for a person. That row of `suggest.ts` (`reportRow`) needs the saved reports of the queue; its place is behind the state of the task in `project_rows`.
 - `ari approve` and `ari propose` have their services and no command.
 - `ari task`, `ari next`, `ari check` and `ari done` have the gates and the end of a stage, and no command.
 - `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
@@ -956,19 +957,27 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 | `defineCommand({ name, args, positionals, .. })` | `<name>_command()` gives a `clikit.CommandDoc`, and `run_<name>(..)?` a `clikit.Outcome` with the document, the text and the exit code |
 | `defineCli({ commands })` | `ari_commands()` and `run_named_command` in `cli/commands.blood` |
 | `defineCommand({ name, subcommands })` | a `CommandDoc` for the command itself, and one for each below it, whose name is the whole path: `agents` and `agents list`. `commands_below(commands, above)` gives them |
-| `execute`, `route` | `exec`, `read_request(args, commands)?`, which answers for help and the version and starts nothing |
+| `execute`, `route` | `exec`, `read_request(args, commands)?`, which starts nothing and gives a `Request`: a text that is there, the general help, the menu, or a command to run |
+| `formatGlobalHelp`, `formatCommandHelp`, `describeCli` | `root_page(commands, suggestions, all, json)`, `command_page(commands, command, all, json)` |
+| `suggestions(cwd)`, `collectSuggestions` | `suggestions_at(cwd)`, `help_suggestions()` in `services/suggest/rows.blood` |
+| `openMenu` | `open_menu(commands, json)?` |
+| `RETIRED_COMMANDS`, `rejectRetired` | `RETIRED_COMMANDS`, `refuse_removed(words)?` |
 | `walkCommands`, `locate` | `located(commands, command, words)?` |
 | `parseGlobalArgs`; `parseCommandArgs` and what `runCommand` checks | `open_words(args)?`; `command_call(command, words, json)?` |
 | `ctx.args`, `ctx.positionals`, `ctx.json` | `CommandCall { options, operands, json }` |
 
 - **A command joins the program with two lines in `cli/commands.blood`:** its `CommandDoc` in `ari_commands()`, in the order of `packages/ariadne/src/cli.ts`, and its call in `run_named_command`, for example `"context" => run_context(operand_at(call.operands, 0), ..)?`. Help, `--help --json`, the options and every refusal follow from the `CommandDoc`. A layer that only one command needs, such as `Progress.Verifying`, is provided in the line of that command. Add the command to `known_commands()` in `cli/words_tests.blood` too: that compares its help and its words with TypeScript.
-- **A command with others below it takes no words of its own:** alone it prints its help, as in TypeScript, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and the calls that both whole programs answer. A removed command below another stands in `REMOVED_BELOW`, so that ari does not call it unknown.
+- **A command with others below it takes no words of its own:** alone it prints its help, as in TypeScript, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and the calls that both whole programs answer.
 - `options` is a JSON object with the names of TypeScript, `dryRun` for `--dry-run`. It holds only what was given: a flag as a boolean, and everything else as text, a number in JavaScript's spelling. Defaults belong to the function of the command. `commands/options.blood` turns the object into the flags of a command with `is_on(flags, name)` and `flag_text(flags, name)`.
 - With `--json`, `answered` runs the command under `JsonConsole`, so nobody is asked anywhere below it.
 - **Compare a command as a whole program too.** The query `program` runs a list of command lines, each with its standard input and its directory, and `program_tests.blood` starts the built `ari` for the same list. A function that is right can still get the wrong options or write to the wrong stream.
 - In a `CommandDoc`, `value` is empty for a flag, `"number"` for a number and `"value"` for a text. `negatable` marks a flag that has no default in TypeScript, so that the command can tell `--no-x` from nothing.
 - **A test starts the built program with `ari_transcript`, or with the path that `released_program(args)` gives for the words of one call.** It refuses words that can open a real dialog, so ask it again for each call, and never read the path yourself: `safety_tests.blood` looks for that. The environment of a fixture does not hold the path, so ask outside `Env.Fixed`.
-- A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. The removed commands (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
+- **A page of the help carries its colours until `write_page` prints it,** and that takes them out where the reader wants none. Measure a column without them, as `help_columns` does. The query `cli-pages` compares the coloured pages of every command in `ari_commands()`, so a new command needs no test of its own for its help.
+- **`help_suggestions` runs for every general help, so it stays cheap:** it starts no program but the one that `home_directory` needs without `HOME`, and reads a file only through `suggest_text` or after `is_small_file`. Each row is tried on its own, and one that fails suggests nothing. A new row gets its place in `suggested_rows` or `project_rows`, where the most urgent comes first, and a part in `SUGGEST_PARTS` of `suggest_tests.blood`, which also puts states together at random.
+- **A command that goes away gets an entry in `RETIRED_COMMANDS`** with what replaces it. A command line that starts with it ends with exit 2 and the tag `RetiredCommand`, and `ari --help --json` lists it.
+- The menu runs a command as if it was called without words, tells its failure, and comes back to the line where the person was. Only a signal ends it from below. The query `cli-menus` compares what a scripted person sees.
+- A command that this build lacks is refused with exit 1 by `unported`, and a word that no ari knows with exit 2 by `unknown_command`. `EVERY_COMMAND` in `cli/exec.blood` tells them apart: it names the commands of TypeScript in their order, and a test compares it with the TypeScript program.
 
 ## Recordings
 
