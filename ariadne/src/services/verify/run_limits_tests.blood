@@ -1,7 +1,7 @@
 namespace ariadne
 
 test "verify: a command after which git reads the checkout no more ends the commands of the run" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-unreadable")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())
@@ -26,7 +26,7 @@ test "verify: a command after which git reads the checkout no more ends the comm
 }
 
 test "verify: a task that only Blood cannot read stops the run and is not called invalid" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-unread")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())

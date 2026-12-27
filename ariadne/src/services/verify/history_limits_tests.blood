@@ -1,7 +1,7 @@
 namespace ariadne
 
 test "verify: rules that are no JSON at the base are refused, though a decision then goes by the working tree" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-rules")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())
@@ -32,7 +32,7 @@ test "verify: rules that are no JSON at the base are refused, though a decision 
 }
 
 test "verify: what only Blood cannot read in an earlier commit stops the run and is not left out" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-limits")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())

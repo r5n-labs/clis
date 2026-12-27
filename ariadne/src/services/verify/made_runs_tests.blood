@@ -45,7 +45,7 @@ priv fn made_tail(mut g: std.rand.Rng, texts: [str]) -> str {
 priv const WORD_SAMPLES: [str; 4] = ["see", "(from", "a/", "id="]
 
 test "verify: the end of an output loses the same private text as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-tails")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())
@@ -64,7 +64,7 @@ test "verify: the end of an output loses the same private text as in TypeScript"
 }
 
 test "verify: runs in thrown and forged histories report the same as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-made-runs")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())

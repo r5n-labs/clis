@@ -1,0 +1,169 @@
+namespace ariadne
+
+/// How often an answer was there already.
+priv service AnswerCount {
+    fn used() -> u64;
+}
+
+priv layer CountedAnswers: CommitAnswers, AnswerCount needs { CommitAnswers } {
+    let uses: std.sync.Mutex<u64> = std.sync.Mutex.new(0)
+    fn begin(place: str) { CommitAnswers.begin(place) }
+    fn end() { CommitAnswers.end() }
+    fn known(question: str) -> Option<str> {
+        let found = CommitAnswers.known(question)
+        if found.is_some() { uses.with({ mut count => { count += 1 } }) }
+        found
+    }
+    fn keep(question: str, answer: str) { CommitAnswers.keep(question, answer) }
+    fn used() -> u64 { uses.with({ mut count => count }) }
+}
+
+/// A repository in which the first line of `src/app.txt` went from v1 to v2, and both commits.
+priv fn told_twice(root: str) -> (World, str, str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let w = new_world(root)?
+    let first = world_tip(w, "main")?.commit
+    write_in(mut w, "src/app.txt", "v2\n")
+    let second = commit_world(mut w, "second", [])?
+    (w, first, second)
+}
+
+/// Every question about the commits of `told_twice`, with the answers that git has for them.
+priv fn assert_known(root: str, first: str, second: str) needs { Reading } fails { clikit.Fault } {
+    assert known_file_at(root, first, "src/app.txt")? == .Some("v1\n")
+    assert known_file_at(root, second, "src/app.txt")? == .Some("v2\n")
+    assert is_known_commit(root, second)?
+    assert known_parent_of(root, second)? == .Some(first.clone())
+    assert known_common_ancestor(root, second, first)? == .Some(first.clone())
+    assert is_known_ancestor(root, first, second)?
+    assert !is_known_ancestor(root, second, first)?
+}
+
+priv const QUESTIONS: u64 = 7
+
+test "verify: git is asked once about a commit that nothing can change" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-known")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?), CountedAnswers } {
+            require_own_home(dir)?
+            let (_, first, second) = told_twice(std.path.join(dir, "one"))?
+            let root = std.path.join(dir, "one")
+            assert_known(root, first, second)?
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == 0
+
+            begin_reading(root)
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == 0
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == QUESTIONS
+
+            CommitAnswers.end()
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == QUESTIONS
+            begin_reading(root)
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == 2 * QUESTIONS
+        }
+    }
+}
+
+test "verify: an answer about a name, about something that git lacks or from a failure is not kept" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-known-names")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?), CountedAnswers } {
+            require_own_home(dir)?
+            let root = std.path.join(dir, "one")
+            let (w, first, second) = told_twice(root)?
+            begin_reading(root)
+            for _ in 0u64..2 {
+                assert known_file_at(root, first, "src/gone.txt")?.is_none()
+                assert known_file_at(root, "main", "src/app.txt")? == .Some("v2\n")
+                assert is_known_commit(root, "main")?
+                assert known_parent_of(root, first)?.is_none()
+                assert known_parent_of(root, "main")? == .Some(first.clone())
+                assert known_common_ancestor(root, "main", first)? == .Some(first.clone())
+                assert is_known_ancestor(root, first, "main")?
+            }
+            assert AnswerCount.used() == 0
+
+            write_in(mut w, "src/app.txt", "v3\n")
+            let third = commit_world(mut w, "third", [])?
+            assert known_file_at(root, "main", "src/app.txt")? == .Some("v3\n")
+            assert known_parent_of(root, "main")? == .Some(second.clone())
+            assert known_common_ancestor(root, "main", third)? == .Some(third.clone())
+            assert !is_known_ancestor(root, "main", second)?
+
+            let bare = std.path.join(dir, "two")
+            let other = new_world(bare)?
+            for _ in 0u64..2 {
+                assert !is_known_commit(bare, second)?
+                assert known_file_at(bare, second, "src/app.txt")?.is_none()
+                assert (try is_known_ancestor(bare, first, second)) is .Err(_)
+                assert (try known_common_ancestor(bare, first, second)) is .Err(_)
+            }
+            write_in(mut other, "src/app.txt", "v2\n")
+            assert commit_world(mut other, "second", [])? == second
+            assert_known(bare, first, second)?
+            assert AnswerCount.used() == 0
+        }
+    }
+}
+
+test "verify: the answers about a repository go when it changes the parents of a commit or another one is read" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-known-parents")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?), CountedAnswers } {
+            require_own_home(dir)?
+            let root = std.path.join(dir, "one")
+            let (_, first, second) = told_twice(root)?
+            begin_reading(root)
+            assert_known(root, first, second)?
+
+            run_git(root, ["replace", second.clone(), first.clone()], GitOptions {})?
+            CommitAnswers.begin("nothing is known here")
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == 0
+
+            begin_reading(root)
+            assert_known(root, first, second)?
+            put(std.path.join(root, ".git/shallow"), "$second\n")?
+            begin_reading(root)
+            for _ in 0u64..2 {
+                assert known_parent_of(root, second)?.is_none()
+                assert !is_known_ancestor(root, first, second)?
+                assert known_common_ancestor(root, second, first)?.is_none()
+            }
+            assert AnswerCount.used() == 1
+            std.sys.Fs.remove(std.path.join(root, ".git/shallow"))?
+            begin_reading(root)
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == 1
+
+            put(std.path.join(root, ".git/info/grafts"), "$second\n")?
+            begin_reading(root)
+            assert known_file_at(root, second, "src/app.txt")? == .Some("v2\n")
+            assert AnswerCount.used() == 1
+            std.sys.Fs.remove(std.path.join(root, ".git/info/grafts"))?
+            std.sys.Fs.make_dir_all(std.path.join(root, ".git/info/grafts"))?
+            begin_reading(root)
+            assert_known(root, first, second)?
+            assert_known(root, first, second)?
+            assert AnswerCount.used() == 1
+
+            let bare = std.path.join(dir, "two")
+            let _w = new_world(bare)?
+            begin_reading(bare)
+            assert !is_known_commit(bare, second)?
+            begin_reading(std.path.join(dir, "no-repository"))
+            assert is_known_commit(root, second)?
+            assert is_known_commit(root, second)?
+            assert AnswerCount.used() == 1
+        }
+    }
+}

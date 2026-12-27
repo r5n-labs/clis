@@ -192,7 +192,7 @@ priv fn made_histories(dir: str, from: u64, count: u64) -> Vec<LookedAt> needs {
 }
 
 test "verify: thrown and forged histories read the same as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-made")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())

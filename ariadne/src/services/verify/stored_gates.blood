@@ -34,10 +34,10 @@ priv fn finished_gates(task: Task, today: Option<StoredGates>, stored: [StoredGa
 
 /// `gatesAt`: the configuration and the pack `name` as `commit` holds them, beside the built-in packs.
 /// `.None` when one of the two cannot be read.
-priv fn gates_at(root: str, commit: str, name: str) -> Option<StoredGates> needs { Programs } fails { clikit.Fault } {
+priv fn gates_at(root: str, commit: str, name: str) -> Option<StoredGates> needs { Reading } fails { clikit.Fault } {
     let file = pack_file(name)
-    let pack_text = file_at(root, commit, file)?
-    let config_text = file_at(root, commit, CONFIG_PATH)?
+    let pack_text = known_file_at(root, commit, file)?
+    let config_text = known_file_at(root, commit, CONFIG_PATH)?
     let config = AriConfig {}
     if config_text is .Some(text) {
         let .Some(value) = stored_json(text, "$CONFIG_PATH at ${short_commit(commit)}")? else { return .None }

@@ -16,7 +16,7 @@ priv struct LostTasks {
 
 /// `lostDoneTasks`: the done tasks whose record is gone, was replaced or is no longer done. `histories`
 /// holds what is known about those of the tasks `selected` that can be read.
-priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> Vec<(str, Vec<str>)> needs { Programs } fails { clikit.Fault } {
+priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> Vec<(str, Vec<str>)> needs { Reading } fails { clikit.Fault } {
     let lost = LostTasks {}
     let now: Map<str, WorkingRecord> = Map.new()
     for deletion in (if context.window.ranged { record_deletions(context)? } else { [] }) {
@@ -24,7 +24,7 @@ priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<
             let record = known_record(context.root, id, mut now)?
             if record is .Unreadable { continue }
             for parent in deletion.parents {
-                let .Some(stored) = record_at(context.root, parent, id)? else { continue }
+                let .Some(stored) = known_record_at(context.root, parent, id)? else { continue }
                 if stored.status != .Done || is_still_done(record, stored) { continue }
                 name_lost(mut lost, id, stored, "the record of done task $id was deleted in ${short_commit(deletion.commit)}; a done task stays in .ari/tasks")
             }
@@ -75,7 +75,7 @@ priv fn record_deletions(context: VerifyContext) -> Vec<RecordDeletion> needs { 
 
 /// `finishedIncarnations`: for every task that finished under `id` in the window or before its fork, the
 /// first commit in which it was done.
-priv fn finishes_of(context: VerifyContext, histories: Map<str, TaskHistory>, id: str) -> Vec<RecordVersion> needs { Programs } fails { clikit.Fault } {
+priv fn finishes_of(context: VerifyContext, histories: Map<str, TaskHistory>, id: str) -> Vec<RecordVersion> needs { Reading } fails { clikit.Fault } {
     let window = context.window.clone()
     let versions: Vec<RecordVersion> = []
     let fork_record: Option<TaskRecord> = .None
@@ -84,7 +84,7 @@ priv fn finishes_of(context: VerifyContext, histories: Map<str, TaskHistory>, id
         fork_record = history.fork_record.clone()
     } else {
         versions = record_versions(context.root, id, window.head)?
-        if window.fork is .Some(fork) { fork_record = record_at(context.root, fork, id)? }
+        if window.fork is .Some(fork) { fork_record = known_record_at(context.root, fork, id)? }
     }
     let out: Vec<RecordVersion> = []
     if window.fork is .Some(fork) && fork_record is .Some(record) && record.status is .Done {
