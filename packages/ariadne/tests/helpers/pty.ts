@@ -1,3 +1,4 @@
+import { renderScreen, type ScreenSize } from "@r5n/cli-core/testing";
 import { cliEnv, entryOf } from "./cli";
 import type { TestRepo } from "./git-repo";
 
@@ -12,10 +13,10 @@ export type PtyStep = ({ prompt: string } | { shown: string }) & {
   act?: () => void;
   signal?: NodeJS.Signals;
 };
-export type PtyRun = { exitCode: number; modeKept: boolean; transcript: string };
+export type PtyRun = { exitCode: number; modeKept: boolean; screens: string[][]; transcript: string };
 
-const COLUMNS = 80;
-const ROWS = 24;
+const SIZE: ScreenSize = { columns: 80, rows: 24 };
+const FRAME_END = "\n└";
 const PROMPT_TIMEOUT_MS = 10_000;
 const POLL_INTERVAL_MS = 10;
 const KEY_DELAY_MS = 40;
@@ -26,17 +27,20 @@ export async function inPty(
   argv: readonly string[],
   steps: readonly PtyStep[],
   env: Record<string, string> = {},
+  size: ScreenSize = SIZE,
 ): Promise<PtyRun> {
+  const decoder = new TextDecoder();
+  const screens: string[][] = [];
   let pending = "";
   let transcript = "";
   const terminal = new Bun.Terminal({
-    cols: COLUMNS,
+    cols: size.columns,
     data(_terminal, data) {
-      const chunk = new TextDecoder().decode(data);
+      const chunk = decoder.decode(data, { stream: true });
       pending += chunk;
       transcript += chunk;
     },
-    rows: ROWS,
+    rows: size.rows,
   });
   const mode = terminal.localFlags;
   const child = Bun.spawn([process.execPath, entryOf(argv), ...argv], {
@@ -46,12 +50,12 @@ export async function inPty(
   });
   try {
     for (const step of steps) {
-      const awaited = "prompt" in step ? `◆  ${step.prompt}` : step.shown;
       const deadline = Date.now() + PROMPT_TIMEOUT_MS;
-      while (!Bun.stripANSI(pending).includes(awaited)) {
-        if (Date.now() > deadline) throw new Error(`Missing '${awaited}': ${Bun.stripANSI(transcript)}`);
+      while (!isDrawn(step, Bun.stripANSI(pending))) {
+        if (Date.now() > deadline) throw new Error(`Missing ${JSON.stringify(step)}: ${Bun.stripANSI(transcript)}`);
         await Bun.sleep(POLL_INTERVAL_MS);
       }
+      screens.push(renderScreen(transcript, size));
       pending = "";
       step.act?.();
       for (const key of step.keys) {
@@ -63,7 +67,9 @@ export async function inPty(
     const timeout = setTimeout(() => child.kill(), EXIT_TIMEOUT_MS);
     try {
       const exitCode = await child.exited;
-      return { exitCode, modeKept: terminal.localFlags === mode, transcript: Bun.stripANSI(transcript) };
+      const modeKept = terminal.localFlags === mode;
+      screens.push(renderScreen(transcript, size));
+      return { exitCode, modeKept, screens, transcript: Bun.stripANSI(transcript) };
     } finally {
       clearTimeout(timeout);
     }
@@ -71,6 +77,12 @@ export async function inPty(
     child.kill();
     terminal.close();
   }
+}
+
+function isDrawn(step: PtyStep, shown: string): boolean {
+  if (!("prompt" in step)) return shown.includes(step.shown);
+  const start = shown.indexOf(`◆  ${step.prompt}`);
+  return start >= 0 && shown.includes(FRAME_END, start);
 }
 
 export function widestLine(transcript: string): number {

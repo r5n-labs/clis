@@ -32,7 +32,7 @@ priv fn open_homes(deep: str) needs { Programs } {
 }
 
 test "policy: the permission of a person lets agents start the dialog, and only one that ari can read" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-permission")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -55,11 +55,35 @@ test "policy: the permission of a person lets agents start the dialog, and only 
         let groups = case_groups(homes, ["work", "plain"], PERMISSION_LINES, [])
         for g in case_groups(["valid", "borrowed", "none"], ["work", "plain"], PERMISSION_LINES, []) { groups.push(PolicyGroup { home: g.home.clone(), questions: g.questions.clone(), run: true }) }
         assert_same_cases("policy-permission", dir, groups)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "policy: the permission does not count when the system refuses to read it, whatever its reason" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-refused")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            put("$dir/.gitconfig", FIXTURE_CONFIG)?
+            put("$dir/.ari/agent-approvals.json", VALID_PERMISSION)?
+            build_fixture("$dir/work", policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))?
+            let asked = "ari approve --accept 7K2M9QXA"
+            let finder = ProjectFinder {}
+            assert shell_decision(mut finder, asked, "$dir/work")? is .Allow
+            for code in [std.os.EPERM, std.os.EACCES] {
+                provide { RefusingFiles("$dir/.ari/agent-approvals.json", code) } {
+                    let again = ProjectFinder {}
+                    assert shell_decision(mut again, asked, "$dir/work")? is .Deny { .. }
+                    assert read_agent_permission()? is .Invalid(_)
+                }
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 test "policy: the permission is refused with a failure when ari cannot tell the home directory" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-homeless")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -71,5 +95,5 @@ test "policy: the permission is refused with a failure when ari cannot tell the 
             }
             for line in ["ls", "cat x | grep y", "echo approve"] { assert shell_decision(mut finder, line, dir)? is .Allow }
         }
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

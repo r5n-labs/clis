@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import { join } from "node:path";
 import { requireOwnHome } from "./own-home";
+import { approvalActs } from "./reference-approvals";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
+import { loopActs } from "./reference-loop";
 import { memoryActs, StandingDate, standAt } from "./reference-memory";
 import { reviewActs } from "./reference-review-runs";
 import { filesUnder, withoutReasons } from "./reference-store";
@@ -23,7 +25,7 @@ const GIT_COMMAND = "git ";
 const RUN_VARIABLE = "ARI_RUN";
 const LEDGER = /^\.git\/ari\/run\/(logs|turns)(\/|\b)/;
 const TEMPORARY = /\b(ari-(?:base|verdicts)-)[A-Za-z0-9]{6}/g;
-const UNFINISHED_FILE = /\/\.\d+\.[0-9a-f-]{36}\.tmp/g;
+const UNFINISHED_FILE = /\/\.(?:\d+\.|ari-)[0-9a-f-]{36}\.tmp/g;
 
 const timeless = (text: string): string =>
   text
@@ -79,6 +81,16 @@ async function changes(before: Files, after: Files): Promise<string[]> {
   return [...gone, ...lines];
 }
 
+async function recordTold(): Promise<(record: Json) => string[]> {
+  const { sha256Hex } = await loadSource("domain/hash.ts");
+  const { stableStringify } = await loadSource("domain/json.ts");
+  return (record) => [
+    String(record.id),
+    String(record.status),
+    sha256Hex(timeless(stableStringify(record))).slice(0, DIGEST_SHOWN),
+  ];
+}
+
 async function taskActs(root: string): Promise<Record<string, Act>> {
   const workflow = await loadSource("services/workflow.ts");
   const gates = await loadSource("services/gates.ts");
@@ -87,16 +99,11 @@ async function taskActs(root: string): Promise<Record<string, Act>> {
   const packs = await loadSource("domain/packs.ts");
   const { start } = await loadSource("domain/record.ts");
   const { hashContract } = await loadSource("domain/contract.ts");
-  const { sha256Hex } = await loadSource("domain/hash.ts");
-  const { stableStringify } = await loadSource("domain/json.ts");
   const { decisionSigner } = await loadSource("services/decisions/recording.ts");
   const { grantTrust, trustStatus } = await loadSource("services/trust/status.ts");
   const state = join(root, STATE);
-  const told = ({ contract, record }: Task) => [
-    contract.id,
-    record.status,
-    sha256Hex(timeless(stableStringify(record))).slice(0, DIGEST_SHOWN),
-  ];
+  const toldRecord = await recordTold();
+  const told = ({ record }: Task) => toldRecord(record);
   const signer = (id: string, signs: boolean) => (signs ? decisionSigner(root, id) : null);
   return {
     addNote: async (text, byRun) => told(await workflow.addNote(root, text, { byRun })),
@@ -202,7 +209,16 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
 }
 
 async function actsIn(root: string): Promise<Record<string, Act>> {
-  const groups = [guardActs, memoryActs, taskActs, documentActs, reviewActs];
+  const told = await recordTold();
+  const groups = [
+    guardActs,
+    memoryActs,
+    taskActs,
+    documentActs,
+    reviewActs,
+    (place: string) => approvalActs(place, told),
+    (place: string) => loopActs(place, timeless),
+  ];
   return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
 

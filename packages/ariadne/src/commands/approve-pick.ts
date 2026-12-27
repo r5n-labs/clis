@@ -1,11 +1,12 @@
 import { multiselect, text } from "@r5n/cli-core";
 import { escapeHidden } from "../domain/visible-text";
-import type { Candidate, InboxItem } from "../services/approvals/items";
+import type { Candidate, InboxItem, InboxNeed } from "../services/approvals/items";
 
 const PICK_MESSAGE = "Which decisions do you want to record?";
 const HINT_CHARS = 100;
 const ELLIPSIS = "…";
 const EMPTY_TEXT = "Type a text, or press Esc to record nothing";
+const TYPED: Record<InboxNeed, string> = { answer: "needs a typed answer", reason: "needs a typed reason" };
 const LABELS: Record<InboxItem["kind"], (item: InboxItem) => string> = {
   answer: ({ task }) => `Answer ${task}`,
   config: ({ worktree }) => `Trust the commands of ${worktree}`,
@@ -17,11 +18,9 @@ export async function pickCandidates(open: readonly Candidate[]): Promise<Candid
   if (open.length === 1) return [...open];
   const picked = await multiselect<string>({
     message: PICK_MESSAGE,
-    options: open.map(({ item }, index) => ({
-      hint: shortened(item.lines.join("; ")),
-      label: oneLine(LABELS[item.kind](item)),
-      value: String(index),
-    })),
+    options: Object.entries(open)
+      .toSorted(([, left], [, right]) => Number(needsText(left)) - Number(needsText(right)))
+      .map(([value, { item }]) => ({ hint: hintOf(item), label: oneLine(LABELS[item.kind](item)), value })),
     required: true,
   });
   return open.filter((_, index) => picked.includes(String(index)));
@@ -34,6 +33,14 @@ export async function missingText({ item }: Candidate): Promise<string | null> {
     validate: (value) => (value === undefined || value.trim() === "" ? EMPTY_TEXT : undefined),
   });
   return typed.trim();
+}
+
+function needsText({ item }: Candidate): boolean {
+  return item.needs !== null;
+}
+
+function hintOf({ lines, needs }: InboxItem): string {
+  return shortened([...(needs === null ? [] : [TYPED[needs]]), ...lines].join("; "));
 }
 
 function askedFor(item: InboxItem): string {

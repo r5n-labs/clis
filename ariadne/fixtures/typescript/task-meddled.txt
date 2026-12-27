@@ -174,3 +174,34 @@ ok nothing
 gone .ari/tasks/keep-it.json
 ["completeStage",null,false]
 refused Exit "Task \"keep-it\" has a contract but no record at .ari/tasks/keep-it.json" | "Restore .ari/tasks/keep-it.json from git; only ari writes it"
+=== released
+["createTask","Let go",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"let-go","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Let go"},"contractPath":".ari/tasks/let-go.md","designs":[],"id":"let-go","task":["let-go","draft","7a00eca1bd52"]}
+.ari/tasks open directory
+.ari/tasks/let-go.json open 7a00eca1bd52 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"let-go","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/let-go.md open "---\ntitle: \"Let go\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/let-go.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Let go\"\nbudget: {\"attempts\":9}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/let-go.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Let go\"\nbudget: {\"attempts\":9}\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","let-go"]
+ok ["let-go","ready","a02db4f0650c"]
+.ari/tasks/let-go.json open a02db4f0650c {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","let-go"]
+ok nothing
+.ari/tasks/let-go.json open d8f8e52620c3 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"ae5d5944ca32bf8618a7068a36f940404f4dbf99eff22e840ee6241b32bc3c60","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"let-go\"\n}\n"
+["sh","echo done >src/done.txt"]
+ok nothing
+["put",".git/meddle.when","rev-parse --git-common-dir"]
+ok nothing
+["put",".git/meddle","grep -q '\"status\": \"done\"' .ari/tasks/let-go.json && exit 3; mv .git/meddled .git/meddle"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":9,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["let-go","done","84fd18623456"],"warnings":["Task \"let-go\" is done, but ari could not clear the active pointer of this worktree (git rev-parse --git-common-dir failed in <root> with exit code 3: the stand-in refuses); a pointer on a done task holds nothing, and the next 'ari task <id> --start' replaces it"]}
+.ari/tasks/let-go.json open 84fd18623456 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"e65ec457dc3aee11ed5c819c5f797b745c822c25"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":264827246515315},"status":"done"}
+.git/ari/journal private directory
+["showTask","let-go"]
+ok {"active":true,"instruction":null,"stage":null,"task":["let-go","done","84fd18623456"]}
+["sh","test ! -f .git/meddle && test -f .git/meddled"]
+ok nothing

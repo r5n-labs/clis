@@ -1,6 +1,6 @@
-# Sourced by test.sh: gives the tests an empty home of their own, so that a test that forgets its fixture
-# meets no file of a person. Sets `tool`, the toolchain itself, because the launcher in ~/.blood/bin looks
-# for toolchains below HOME.
+# Sourced by test.sh: gives the tests a home of their own, so that a test that forgets its fixture meets no
+# file of a person, and no commit gets an author that the fixture did not name. Sets `tool`, the toolchain
+# itself, because the launcher in ~/.blood/bin looks for toolchains below HOME.
 real_home=$HOME
 if [ -n "${BLOOD:-}" ]; then
   tool=$BLOOD
@@ -23,6 +23,8 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# macOS lets git make up an author from the name of the user and of the machine, the Linux runners do not.
+printf '[user]\n\tuseConfigOnly = true\n' >"$throwaway/.gitconfig"
 HOME=$throwaway
 BLOOD_TOOLCHAIN=local
 export HOME BLOOD_TOOLCHAIN

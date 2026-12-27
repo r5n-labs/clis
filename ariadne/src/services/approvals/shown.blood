@@ -1,0 +1,197 @@
+namespace ariadne
+
+priv const NOTHING_SIGNED: str = "nothing was signed or recorded"
+priv const TASK_CHANGED_TAG: str = "ApproveTaskChanged"
+priv const OTHER_STAGE: str = "it is now at another stage"
+priv const OTHER_QUESTION: str = "it was asked another question"
+priv const OTHER_APPROVER: str = "the approver changed"
+priv const OTHER_ANSWER: str = "the answer changed"
+priv const OTHER_BASE: str = "its base changed"
+priv const OTHER_KIND: str = "another kind of decision was about to be signed"
+
+/// The parts of a task that a decision is frozen to, in the order in which a change is told.
+priv const FROZEN_PARTS: [(str, FrozenPart); 7] = [
+    ("contract", .Contract), ("gates", .Gates), ("locks", .Locks), ("tests", .Tests), ("base", .Base), ("artifacts", .Artifacts), ("tree", .Tree),
+]
+
+/// What a person decides about a task.
+@derive(std.Eq, std.Show)
+priv enum Verdict {
+    Stage { by: str },
+    Answer { text: str },
+    /// The base of the task moves to the merge base with `onto` when that is given.
+    Contract { reason: str, onto: Option<str> },
+}
+
+/// `PendingDecision`: a decision about the task `id` that is not recorded yet.
+@derive(std.Eq, std.Show)
+priv struct PendingDecision {
+    id: str
+    verdict: Verdict
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum FrozenPart {
+    Contract,
+    Gates,
+    Locks,
+    Tests,
+    Base,
+    Artifacts,
+    Tree,
+}
+
+/// `FrozenState`: the parts that matter for a decision. One of them can have no value, which is another thing
+/// than that it does not matter.
+@derive(std.Eq, std.Show)
+priv struct FrozenState {
+    parts: Vec<(FrozenPart, Option<str>)> = []
+}
+
+/// `ShownDecision`: what the person saw.
+@derive(std.Eq, std.Show)
+priv struct ShownDecision {
+    decision: PendingDecision
+    record: TaskRecord
+    stage: Option<str>
+    frozen: FrozenState
+}
+
+/// The guard of a signature: only the decision that was shown gets it.
+@derive(std.Eq, std.Show)
+priv struct ShownGuard {
+    shown: ShownDecision
+    /// What a refusal says that did not happen.
+    kept: str = NOTHING_SIGNED
+}
+
+/// A part as it was shown and as it is about to be signed. What was not shown at all is never the same.
+priv struct ShownPart {
+    shown: Option<Option<str>>
+    signed: Option<str>
+    change: str
+}
+
+priv fn verdict_kind(verdict: Verdict) -> DecisionKind {
+    match verdict {
+        .Stage { .. } => .Stage,
+        .Answer { .. } => .Answer,
+        .Contract { .. } => .Contract,
+    }
+}
+
+/// `FROZEN_CHANGES`.
+priv fn frozen_change_words(part: FrozenPart) -> str {
+    match part {
+        .Artifacts => "an artifact of its stage changed",
+        .Base => "the commit its base would move to changed",
+        .Contract => "its contract changed",
+        .Gates => "its gates changed",
+        .Locks => "a locked file changed",
+        .Tests => "a test file in its scope changed",
+        .Tree => "the working tree changed",
+    }
+}
+
+/// The value of `part`, or `.None` when it does not matter for the decision.
+priv fn frozen_part(state: FrozenState, part: FrozenPart) -> Option<Option<str>> {
+    for (own, value) in state.parts { if own == part { return .Some(value.clone()) } }
+    .None
+}
+
+priv fn frozen_state_json(state: FrozenState) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = []
+    for (part, value) in state.parts { members.push((name_of(FROZEN_PARTS, part), clikit.opt_json(value))) }
+    js_object(members)
+}
+
+/// The hashes of files as a decision is frozen to them.
+priv fn frozen_hashes_text(hashes: Map<str, str>) -> str {
+    stable_stringify(hashes_json(hashes))
+}
+
+/// `lastAsked`: when the newest question of the task was asked.
+priv fn last_asked(record: TaskRecord) -> Option<str> {
+    let at: Option<str> = .None
+    for event in record.history { if event.type_ is .Blocked { at = .Some(event.at.clone()) } }
+    at
+}
+
+/// `requireUnchanged`: fails when `change` says what changed about the task `id`.
+priv fn require_unchanged(id: str, change: Option<str>, kept: str, when: str) fails { clikit.Fault } {
+    let .Some(what) = change else { return }
+    fail clikit.fault(TASK_CHANGED_TAG, "Task \"$id\" changed $when ($what), so $kept", "Look at the task with 'ari task $id', then run the command again")
+}
+
+/// `displayedSigner`: refuses `decision` unless it is the one that the person saw.
+priv fn require_as_displayed(guard: ShownGuard, decision: Decision) fails { clikit.Fault } {
+    require_unchanged(guard.shown.decision.id, displayed_change(guard.shown, decision), guard.kept, "after it was shown")?
+}
+
+/// `displayedChange`.
+priv fn displayed_change(shown: ShownDecision, decision: Decision) -> Option<str> {
+    if verdict_kind(shown.decision.verdict) != decision.kind { return .Some(OTHER_KIND.clone()) }
+    let parts: Vec<ShownPart> = [
+        ShownPart { shown: .Some(shown.record.contract_hash.clone()), signed: decision.prior.contract_hash.clone(), change: frozen_change_words(.Contract) },
+        ShownPart { shown: .Some(shown.record.gates_hash.clone()), signed: decision.prior.gates_hash.clone(), change: frozen_change_words(.Gates) },
+        ShownPart { shown: .Some(shown.record.base.clone()), signed: decision.prior.base.clone(), change: OTHER_BASE.clone() },
+    ]
+    parts.append_move(verdict_parts(shown, decision))
+    for part in parts { if part.shown != .Some(part.signed.clone()) { return .Some(part.change.clone()) } }
+    .None
+}
+
+/// `comparisons`: what else has to be the same for the kind of the decision.
+priv fn verdict_parts(shown: ShownDecision, decision: Decision) -> Vec<ShownPart> {
+    let applied = decision.applied
+    match shown.decision.verdict {
+        .Stage { by } => {
+            let given: Option<Approval> = if applied.approvals.is_empty() { .None } else { .Some(applied.approvals[applied.approvals.len() - 1].clone()) }
+            let (stage, approver, tree, artifacts): (Option<str>, Option<str>, Option<str>, Option<str>) = (.None, .None, .None, .None)
+            if given is .Some(own) {
+                stage = .Some(own.stage.clone())
+                approver = .Some(own.by.clone())
+                tree = own.state.tree_hash.clone()
+                artifacts = .Some(frozen_hashes_text(own.state.artifact_hashes))
+            }
+            [
+                ShownPart { shown: .Some(shown.stage.clone()), signed: stage, change: OTHER_STAGE.clone() },
+                ShownPart { shown: .Some(.Some(by.clone())), signed: approver, change: OTHER_APPROVER.clone() },
+                frozen_as_signed(shown, .Tree, tree),
+                frozen_as_signed(shown, .Artifacts, artifacts),
+            ]
+        },
+        .Answer { text } => {
+            let history = applied.history
+            let recorded: Option<str> = if history.is_empty() { .None } else { history[history.len() - 1].detail.clone() }
+            [
+                ShownPart { shown: .Some(last_asked(shown.record)), signed: last_asked(decision.prior), change: OTHER_QUESTION.clone() },
+                ShownPart { shown: .Some(shown.record.question.clone()), signed: decision.prior.question.clone(), change: OTHER_QUESTION.clone() },
+                ShownPart { shown: .Some(.Some(js_trimmed(text))), signed: recorded, change: OTHER_ANSWER.clone() },
+            ]
+        },
+        .Contract { .. } => {
+            let done = shown.record.status is .Done
+            let gates: Option<str> = if done { shown.record.gates_hash.clone() } else { frozen_part(shown.frozen, .Gates) ?? .None }
+            let locks: Option<Option<str>> = if done { .Some(.Some(frozen_hashes_text(shown.record.lock_hashes))) } else { frozen_part(shown.frozen, .Locks) }
+            let tests: Option<str> = if is_without_value(shown.frozen, .Tests) { .None } else { .Some(frozen_hashes_text(applied.stage_test_hashes)) }
+            let base: Option<str> = if is_without_value(shown.frozen, .Base) { .None } else { applied.base.clone() }
+            [
+                frozen_as_signed(shown, .Contract, applied.contract_hash),
+                ShownPart { shown: .Some(gates), signed: applied.gates_hash.clone(), change: frozen_change_words(.Gates) },
+                ShownPart { shown: locks, signed: .Some(frozen_hashes_text(applied.lock_hashes)), change: frozen_change_words(.Locks) },
+                frozen_as_signed(shown, .Tests, tests),
+                frozen_as_signed(shown, .Base, base),
+            ]
+        },
+    }
+}
+
+priv fn frozen_as_signed(shown: ShownDecision, part: FrozenPart, signed: Option<str>) -> ShownPart {
+    ShownPart { shown: frozen_part(shown.frozen, part), signed: signed.clone(), change: frozen_change_words(part) }
+}
+
+/// Whether `part` matters for the decision but had no value when it was shown.
+priv fn is_without_value(frozen: FrozenState, part: FrozenPart) -> bool {
+    frozen_part(frozen, part) == .Some(.None)
+}

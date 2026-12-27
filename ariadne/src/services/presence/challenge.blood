@@ -26,7 +26,7 @@ priv fn with_touch(signer: DecisionSigner, choice: PresenceChoice, kept: str) ->
         .Key { require_verified, pinned, .. } => .Some(TouchDemand { require_verified, pinned: pinned.clone(), kept: kept.clone() }),
         _ => .None,
     }
-    DecisionSigner { summary: signer.summary.clone(), policy: signer.policy.clone(), setup: signer.setup.clone(), touch }
+    DecisionSigner { summary: signer.summary.clone(), policy: signer.policy.clone(), setup: signer.setup.clone(), touch, guard: signer.guard.clone() }
 }
 
 /// `presenceKey`: the security key of the user, or why there is none. A repository cannot name one,

@@ -1,0 +1,135 @@
+namespace ariadne
+
+priv const PROPOSAL_VERSION: u64 = 1
+priv const PROPOSAL_ROOT: str = "proposal"
+priv const PROPOSAL_KEYS: [str; 10] = ["v", "task", "kind", "worktree", "author", "answer", "reason", "onto", "basis", "proposedAt"]
+priv const PROPOSAL_BASIS_KEYS: [str; 2] = ["historyLength", "lastEventAt"]
+priv const PROPOSAL_KINDS: [(str, ProposalKind); 2] = [("answer", .Answer), ("contract", .Contract)]
+priv const PROPOSAL_AUTHORS: [(str, ProposalAuthor); 2] = [("agent", .Agent), ("run", .Run)]
+
+@derive(Copy, std.Eq, std.Show)
+priv enum ProposalKind {
+    Answer,
+    Contract,
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum ProposalAuthor {
+    Agent,
+    Run,
+}
+
+/// What an agent suggests that a person decides.
+@derive(std.Eq, std.Show)
+priv enum Suggestion {
+    Answer { text: str },
+    /// The contract as it is now, whose base moves to the merge base with `onto` when that is given.
+    Contract { reason: str, onto: Option<str> },
+}
+
+/// The end of the history of a task when something was proposed about it.
+@derive(std.Eq, std.Show)
+priv struct ProposalBasis {
+    history_length: u64
+    last_event_at: Option<str>
+}
+
+/// `Proposal` of `services/approvals`: a file that records nothing until a person accepts it. The sleep pass and
+/// the import of a memory have proposals of their own.
+@derive(std.Eq, std.Show)
+priv struct DecisionProposal {
+    task: str
+    worktree: str
+    author: ProposalAuthor
+    suggestion: Suggestion
+    basis: ProposalBasis
+    proposed_at: str
+}
+
+priv fn suggestion_kind(suggestion: Suggestion) -> ProposalKind {
+    if suggestion is .Answer { .. } { .Answer } else { .Contract }
+}
+
+/// `parseProposal`.
+priv fn parse_decision_proposal(v: std.json.Value) -> DecisionProposal fails { ValidationError } {
+    let raw = read_object(.Some(v), PROPOSAL_ROOT, PROPOSAL_KEYS)?
+    if !is_proposal_version(field(raw, "v")) { fail invalid("$PROPOSAL_ROOT.v must be $PROPOSAL_VERSION") }
+    let task = proposal_text(raw, "task")?
+    if !is_task_id(task) { fail invalid("$PROPOSAL_ROOT.task must be a task id") }
+    let kind = read_enum(PROPOSAL_KINDS, required(field(raw, "kind"), "$PROPOSAL_ROOT.kind")?, "$PROPOSAL_ROOT.kind")?
+    let author = read_enum(PROPOSAL_AUTHORS, required(field(raw, "author"), "$PROPOSAL_ROOT.author")?, "$PROPOSAL_ROOT.author")?
+    let basis = read_proposal_basis(required(field(raw, "basis"), "$PROPOSAL_ROOT.basis")?, "$PROPOSAL_ROOT.basis")?
+    let proposed_at = proposal_text(raw, "proposedAt")?
+    let worktree = proposal_text(raw, "worktree")?
+    let suggestion: Suggestion = match kind {
+        .Answer => {
+            refuse_members(raw, ["reason", "onto"], "an answer proposal")?
+            .Answer { text: proposal_text(raw, "answer")? }
+        },
+        .Contract => {
+            refuse_members(raw, ["answer"], "a contract proposal")?
+            let reason = proposal_text(raw, "reason")?
+            let onto: Option<str> = .None
+            if field(raw, "onto") is .Some(given) { onto = .Some(read_non_empty_string(.Some(given), "$PROPOSAL_ROOT.onto")?) }
+            .Contract { reason, onto }
+        },
+    }
+    DecisionProposal { task, worktree, author, suggestion, basis, proposed_at }
+}
+
+priv fn is_proposal_version(v: Option<view std.json.Value>) -> bool {
+    if v is .Some(value) && value is .Number(number) { js_number_value(number.text) == PROPOSAL_VERSION.to_f64() } else { false }
+}
+
+/// The member `key` of `raw`, which has to be there and to hold more than white space.
+priv fn proposal_text(raw: std.json.Value, key: str) -> str fails { ValidationError } {
+    let path = "$PROPOSAL_ROOT.$key"
+    read_non_empty_string(required(field(raw, key), path)?, path)?
+}
+
+priv fn read_proposal_basis(v: Option<view std.json.Value>, path: str) -> ProposalBasis fails { ValidationError } {
+    let raw = read_object(v, path, PROPOSAL_BASIS_KEYS)?
+    let length = "$path.historyLength"
+    let history_length = read_non_negative_integer(required(field(raw, "historyLength"), length)?, length)?
+    ProposalBasis { history_length, last_event_at: read_nullable_string(field(raw, "lastEventAt"), "$path.lastEventAt")? }
+}
+
+/// `refuseKeys`: `raw` may hold none of `keys`, not even as `null`.
+priv fn refuse_members(raw: std.json.Value, keys: [str], owner: str) fails { ValidationError } {
+    for key in keys { if field(raw, key).is_some() { fail invalid("$PROPOSAL_ROOT.$key does not belong to $owner") } }
+}
+
+/// `proposalBasis`.
+priv fn proposal_basis(record: TaskRecord) -> ProposalBasis {
+    let history = record.history
+    let last: Option<str> = if history.is_empty() { .None } else { .Some(history[history.len() - 1].at.clone()) }
+    ProposalBasis { history_length: history.len(), last_event_at: last }
+}
+
+/// `isStale`: whether anything happened to the task after `proposal` was made.
+priv fn is_stale_proposal(proposal: DecisionProposal, record: TaskRecord) -> bool {
+    proposal.basis != proposal_basis(record)
+}
+
+/// `serialiseProposal`: the file of `proposal`.
+priv fn serialise_proposal(proposal: DecisionProposal) -> str {
+    let last = clikit.opt_json(proposal.basis.last_event_at)
+    let basis = js_object([("historyLength", count_json(proposal.basis.history_length)), ("lastEventAt", last)])
+    let members: Vec<(str, std.json.Value)> = [
+        ("author", clikit.str_json(name_of(PROPOSAL_AUTHORS, proposal.author))), ("basis", basis), ("proposedAt", clikit.str_json(proposal.proposed_at)),
+        ("task", clikit.str_json(proposal.task)), ("v", count_json(PROPOSAL_VERSION)), ("worktree", clikit.str_json(proposal.worktree)),
+    ]
+    let kind = clikit.str_json(name_of(PROPOSAL_KINDS, suggestion_kind(proposal.suggestion)))
+    match proposal.suggestion {
+        .Answer { text } => {
+            members.push(("answer", clikit.str_json(text)))
+            members.push(("kind", kind))
+        },
+        .Contract { reason, onto } => {
+            members.push(("kind", kind))
+            members.push(("reason", clikit.str_json(reason)))
+            if onto is .Some(name) { members.push(("onto", clikit.str_json(name))) }
+        },
+    }
+    "${json_text(js_object(members), JsonLayout { indented: true, sorted: false })}\n"
+}

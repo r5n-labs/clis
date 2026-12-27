@@ -9,6 +9,8 @@ priv const SHOW_CURSOR: str = "\u{1b}[?25h"
 priv const HIDE_CURSOR: str = "\u{1b}[?25l"
 /// The rows a frame needs besides the question itself: a choice and the key hint.
 priv const ROWS_BELOW_QUESTION: u64 = 2
+/// The cells of the widest character.
+priv const WIDEST_CHARACTER: u64 = 2
 
 @derive(Copy)
 priv enum Paint {
@@ -38,11 +40,24 @@ priv struct Row {
 priv struct Frame {
     rows: Vec<Row>
     cursor: Option<(u64, u64)> = .None
+    /// Whether the question has more rows than the frame has room for.
+    is_cut: bool = false
+    /// Rows printed once before the frame, which drawing it again leaves alone.
+    above: Vec<Row> = []
+}
+
+/// The bytes of a text that one row shows, up to but without `to`.
+@derive(std.Eq, std.Show, Copy)
+priv struct Part {
+    from: u64
+    to: u64
 }
 
 /// A question as it is drawn and answered: `list` moves when it has choices, `line` otherwise.
 priv struct Asked {
     message: str
+    /// Whether a line break in `message` starts a row instead of being shown as an escape.
+    multiline: bool = false
     keys: str
     placeholder: str = ""
     choices: Vec<Choice> = []
@@ -70,35 +85,60 @@ priv fn fitting(text: str, room: u64) -> u64 {
     at
 }
 
-/// `text` in rows of at most `width` cells, broken between words where it can be, and at most
-/// `most` rows: the last one is cut.
-priv fn wrap(text: str, width: u64, most: u64) -> Vec<str> {
-    let rows: Vec<str> = []
-    let row = ""
-    for word in text.split(" ") {
-        let joined: str = if row.is_empty() { word.clone() } else { "$row $word" }
-        if row.is_empty() || std.text.str_width(joined) <= width {
-            row = joined
-            continue
-        }
-        rows.push(row)
-        row = word.clone()
+/// The rows of `text`, each at most `width` cells: a line break ends a row, and so does the space
+/// before a word that does not fit. A word wider than a row is broken between its characters. Only
+/// the spaces where a row ends belong to no row.
+priv fn wrap(text: str, width: u64) -> Vec<Part> {
+    let parts: Vec<Part> = []
+    let from: u64 = 0
+    for line in text.split("\n") {
+        wrap_line(mut parts, text, Part { from, to: from + line.len() }, width)
+        from += line.len() + 1
     }
-    rows.push(row)
-    if rows.len() > most {
-        let rest = rows[most - 1..].to_vec()
-        rows.truncate(most - 1)
-        rows.push(std.text.join(rest, " "))
-    }
-    let out: Vec<str> = []
-    for r in rows { out.push(cut(r, width)) }
-    out
+    parts
 }
 
-/// Adds `text` to `row`, cut to what is left of it. Every text a question shows passes here, so
-/// control characters in it are always escaped.
+priv fn wrap_line(mut parts: Vec<Part>, text: str, line: Part, width: u64) {
+    let row = Part { from: line.from, to: line.from }
+    while row.to < line.to {
+        let word = next_word(text, row.to, line.to)
+        if fits(text[row.from..word.to], width) {
+            row.to = word.to
+            continue
+        }
+        if word.from == word.to { break }
+        if row.to > row.from { parts.push(row) }
+        row = word
+        while !fits(text[row.from..word.to], width) {
+            let taken = std.num.max(fitting(text[row.from..word.to], width), std.text.next_grapheme(text, row.from) - row.from)
+            if row.from + taken == word.to { break }
+            parts.push(Part { from: row.from, to: row.from + taken })
+            row.from += taken
+        }
+    }
+    parts.push(row)
+}
+
+/// The word after the spaces at `at`, empty when only spaces are left before `end`.
+priv fn next_word(text: str, at: u64, end: u64) -> Part {
+    let from = at
+    while from < end && text.byte(from) == ' ' { from += 1 }
+    let to = from
+    while to < end && text.byte(to) != ' ' { to += 1 }
+    Part { from, to }
+}
+
+priv fn fits(text: str, width: u64) -> bool {
+    fitting(text, width) == text.len()
+}
+
+/// Adds `text` to `row`, cut to what is left of it, with its control characters escaped.
 priv fn add(mut row: Row, look: Look, paint: Paint, text: str) {
-    let shown = cut(sanitise(text, false), if look.width > row.cells { look.width - row.cells } else { 0 })
+    put(mut row, look, paint, cut(sanitise(text, false), if look.width > row.cells { look.width - row.cells } else { 0 }))
+}
+
+/// Adds `shown`, which fits and has no control characters, to `row`.
+priv fn put(mut row: Row, look: Look, paint: Paint, shown: str) {
     row.cells += std.text.str_width(shown)
     let code: str = match paint {
         .Plain => "",
@@ -108,27 +148,66 @@ priv fn add(mut row: Row, look: Look, paint: Paint, text: str) {
         .Good => "32",
         .Bad => "31",
     }
-    row.text.push(if code.is_empty() || !look.colour || shown.is_empty() { shown } else { "$CSI${code}m$shown${CSI}0m" })
+    row.text.push(if code.is_empty() || !look.colour || shown.is_empty() { shown.clone() } else { "$CSI${code}m$shown${CSI}0m" })
 }
 
-priv fn question_rows(message: str, look: Look) -> Vec<Row> {
-    let width = if look.width > INDENT.len() { look.width - INDENT.len() } else { 1 }
-    let most = if look.height > ROWS_BELOW_QUESTION { look.height - ROWS_BELOW_QUESTION } else { 1 }
+/// The cells of the mark before a question and a record, and of the indent of their other rows: none
+/// on a terminal too narrow for a character beside them.
+priv fn lead_of(look: Look) -> u64 {
+    if look.width >= INDENT.len() + WIDEST_CHARACTER { INDENT.len() } else { 0 }
+}
+
+/// The cells of a row that a question or a record has for its text.
+priv fn text_width(look: Look) -> u64 {
+    std.num.max(look.width - lead_of(look), 1)
+}
+
+/// The start of row `i` of a question or a record: `mark` in the first one, the indent in the others.
+priv fn led_row(i: u64, look: Look, paint: Paint, mark: str) -> Row {
+    let row = Row {}
+    if lead_of(look) > 0 { put(mut row, look, paint, if i == 0 { mark } else { INDENT }) }
+    row
+}
+
+/// The message of `a` with its control characters escaped, except for the line breaks that start
+/// a row.
+priv fn shown_message(a: Asked) -> str {
+    if !a.multiline { return sanitise(a.message, false) }
+    let lines: Vec<str> = []
+    for line in a.message.split("\n") { lines.push(sanitise(line, false)) }
+    std.text.join(lines, "\n")
+}
+
+/// The first `most` of the rows `parts` that `message` has, the last one ending in an ellipsis when
+/// more follow.
+priv fn question_rows(message: str, parts: [Part], most: u64, look: Look) -> Vec<Row> {
     let rows: Vec<Row> = []
-    for part in wrap(sanitise(message, false), width, most) {
-        let row = Row {}
-        add(mut row, look, .Accent, if rows.is_empty() { "? " } else { INDENT })
-        add(mut row, look, .Strong, part)
+    for i in 0..std.num.min(parts.len(), most) {
+        let row = led_row(i, look, .Accent, "? ")
+        let part = message[parts[i].from..parts[i].to]
+        put(mut row, look, .Strong, if i + 1 == most && parts.len() > most { cut("$part$ELLIPSIS", text_width(look)) } else { part })
         rows.push(row)
     }
     rows
 }
 
+/// Every row of the question.
+priv fn whole_question(a: Asked, look: Look) -> Vec<Row> {
+    let message = shown_message(a)
+    let parts = wrap(message, text_width(look))
+    question_rows(message, parts, parts.len(), look)
+}
+
 /// The question, its choices or its line of text, a complaint about the last answer, and the keys
-/// that work, in at most the rows and cells `look` has.
+/// that work, in at most the rows and cells `look` has. Of a question too tall for that it keeps
+/// the rows that fit.
 priv fn frame_of(a: Asked, look: Look) -> Frame {
-    let rows = question_rows(a.message, look)
     let complaint: str = if a.choices.is_empty() { a.line.complaint.clone() } else { a.list.complaint.clone() }
+    let below = ROWS_BELOW_QUESTION + (if complaint.is_empty() { 0 } else { 1 })
+    let most: u64 = if look.height > below { look.height - below } else { 0 }
+    let message = shown_message(a)
+    let parts = wrap(message, text_width(look))
+    let rows = question_rows(message, parts, most, look)
     let cursor: Option<(u64, u64)> = .None
     let place = ""
     if a.choices.is_empty() {
@@ -140,7 +219,8 @@ priv fn frame_of(a: Asked, look: Look) -> Frame {
         let room: u64 = if look.height > taken { look.height - taken } else { 1 }
         if a.choices.len() > room { place = "${a.list.at + 1} of ${a.choices.len()} · " }
         let start = window_start(a.choices.len(), a.list.at, room)
-        for i in start..std.num.min(start + room, a.choices.len()) { rows.push(choice_row(a, i, look)) }
+        let widest = widest_label(a.choices)
+        for i in start..std.num.min(start + room, a.choices.len()) { rows.push(choice_row(a, i, widest, look)) }
     }
     if !complaint.is_empty() {
         let row = Row {}
@@ -150,10 +230,19 @@ priv fn frame_of(a: Asked, look: Look) -> Frame {
     let keys = Row {}
     add(mut keys, look, .Dim, "$INDENT$place${a.keys}")
     rows.push(keys)
-    Frame { rows, cursor }
+    Frame { rows, cursor, is_cut: parts.len() > most }
 }
 
-priv fn choice_row(a: Asked, i: u64, look: Look) -> Row {
+/// The cells of the widest label, which the hints stand behind; 0 when there is no hint.
+priv fn widest_label(choices: [Choice]) -> u64 {
+    let widest: u64 = 0
+    if choices.all({ c => c.hint.is_empty() && !c.disabled }) { return widest }
+    for c in choices { widest = std.num.max(widest, std.text.str_width(sanitise(c.label, false))) }
+    widest
+}
+
+/// The row of choice `i`, its hint behind the `widest` label.
+priv fn choice_row(a: Asked, i: u64, widest: u64, look: Look) -> Row {
     let here = i == a.list.at
     let row = Row {}
     add(mut row, look, .Accent, if here { "$INDENT› " } else { "$INDENT$INDENT" })
@@ -163,8 +252,6 @@ priv fn choice_row(a: Asked, i: u64, look: Look) -> Row {
     add(mut row, look, paint, choice.label)
     let hint: str = if choice.disabled && choice.hint.is_empty() { DISABLED_HINT } else { choice.hint.clone() }
     if hint.is_empty() { return row }
-    let widest: u64 = 0
-    for c in a.choices { widest = std.num.max(widest, std.text.str_width(sanitise(c.label, false))) }
     let gap = INDENT.clone()
     for _ in std.text.str_width(sanitise(choice.label, false))..widest { gap.push(" ") }
     add(mut row, look, .Dim, "$gap$hint")
@@ -191,14 +278,21 @@ priv fn text_row(a: Asked, look: Look) -> (Row, u64) {
     (row, left + std.text.str_width(sanitise(a.line.text[start..a.line.at], false)))
 }
 
-/// The one row that stays when a question is over: what was asked and what was answered.
-priv fn record_row(a: Asked, step: Step, look: Look) -> Row {
-    let row = Row {}
+/// The rows that stay when a question is over: all that was asked and all that was answered.
+priv fn record_rows(a: Asked, step: Step, look: Look) -> Vec<Row> {
     let given = step is .Answered
-    add(mut row, look, if given { .Good } else { .Bad }, if given { "✓ " } else { "✗ " })
-    add(mut row, look, .Plain, if a.message.ends_with("?") || a.message.ends_with(":") { "${a.message} " } else { "${a.message}: " })
-    add(mut row, look, if given { .Accent } else { .Dim }, if given { answer_words(a) } else { "cancelled" })
-    row
+    let asked = shown_message(a)
+    asked.push(if asked.ends_with("?") || asked.ends_with(":") { " " } else if asked.contains("\n") { "\n" } else { ": " })
+    let text: str = "$asked${if given { sanitise(answer_words(a), false) } else { "cancelled" }}"
+    let rows: Vec<Row> = []
+    for part in wrap(text, text_width(look)) {
+        let row = led_row(rows.len(), look, if given { .Good } else { .Bad }, if given { "✓ " } else { "✗ " })
+        let answer = std.num.clamp(asked.len(), part.from, part.to)
+        put(mut row, look, .Plain, text[part.from..answer])
+        put(mut row, look, if given { .Accent } else { .Dim }, text[answer..part.to])
+        rows.push(row)
+    }
+    rows
 }
 
 priv fn answer_words(a: Asked) -> str {
@@ -225,13 +319,14 @@ priv fn rows_taken(cells: [u64], columns: u64) -> u64 {
     taken
 }
 
-/// The text that replaces what is `drawn` with `f`. Raw mode does not turn a line feed into a new
-/// line, so every row ends with a carriage return as well.
+/// The text that replaces what is `drawn` with `f`, after the rows above it. Raw mode does not turn
+/// a line feed into a new line, so every row ends with a carriage return as well.
 priv fn repaint(mut drawn: Drawn, f: Frame, columns: u64) -> str {
     let out = "\r"
     let up = rows_taken(drawn.cells[..drawn.row], columns)
     if up > 0 { out.push("$CSI${up}A") }
     out.push("${CSI}J$HIDE_CURSOR")
+    for r in f.above { out.push("${r.text}\r\n") }
     let cells: Vec<u64> = []
     for r in f.rows {
         if !cells.is_empty() { out.push("\r\n") }

@@ -35,12 +35,14 @@ priv fn timeless(text: str) -> str {
     out.replace(sample(SAMPLE_TOKEN), "<token>")
 }
 
-/// The length of the name `<pid>.<uuid>.tmp`, without its first dot, that `text` starts with, or 0.
+/// The length of the name `<pid>.<uuid>.tmp` or `ari-<uuid>.tmp`, without its first dot, that `text` starts
+/// with, or 0.
 priv fn unfinished_name_length(text: str) -> u64 {
-    let at = leading_digits(text)
-    let end = at + 1 + UUID_LENGTH
-    if at == 0 || text.len() < end || text.byte(at) != '.' { return 0 }
-    for i in at + 1..end { if !is_hex_digit(text.byte(i)) && text.byte(i) != '-' { return 0 } }
+    let digits = leading_digits(text)
+    let from: u64 = if text.starts_with("ari-") { 4 } else if digits > 0 && digits < text.len() && text.byte(digits) == '.' { digits + 1 } else { 0 }
+    let end = from + UUID_LENGTH
+    if from == 0 || text.len() < end { return 0 }
+    for i in from..end { if !is_hex_digit(text.byte(i)) && text.byte(i) != '-' { return 0 } }
     if text[end..].starts_with(".tmp") { end + 4 } else { 0 }
 }
 
@@ -65,8 +67,8 @@ priv fn told_completion(c: StageCompletion) -> std.json.Value {
 }
 
 /// The signer for a decision about the task `id`, when the step asks for one.
-priv fn story_signer(root: str, id: str, asked: std.json.Value) -> Option<DecisionSigner> needs { UserPlaces } fails { clikit.Fault } {
-    if asked.as_bool() ?? false { decision_signer(root, id)? } else { .None }
+priv fn story_signer(root: str, id: str, asked: std.json.Value) -> Signing needs { UserPlaces } fails { clikit.Fault } {
+    if asked.as_bool() ?? false { signing_by(decision_signer(root, id)?) } else { .Nobody }
 }
 
 priv fn create_options_of(v: std.json.Value) -> CreateOptions {
@@ -98,12 +100,12 @@ priv fn begin_task(root: str, state: str, id: str) needs { Workflow } fails { cl
 }
 
 /// What Blood gives for the step `name` of the query `tasks` in the project `root`: a step of its own, or one
-/// of `document_act`.
+/// of `loop_act`.
 priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
     let (state, a, b) = (join_path(root, STATE_PLACE), text_at(args, 0), text_at(args, 1))
     .Some(match name {
         "addNote" => told_task(note_on_task(root, a, args[1].as_bool() ?? false)?),
-        "amendTask" => told_task(amend_task(root, a, b, AmendOptions { onto: given_text(args, 2), signer: story_signer(root, a, args[3])? })?),
+        "amendTask" => told_task(amend_task(root, a, b, AmendOptions { onto: given_text(args, 2), signing: story_signer(root, a, args[3])? })?),
         "appendJournal" => {
             append_journal(state, with_validation("event", "", try parse_journal_event(.Some(args[0])))?)?
             return .None
@@ -160,7 +162,9 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             return .None
         },
         "read" | "review" | "reviewTask" | "turns" => review_act(root, name, args)?,
-        _ => return document_act(root, name, args)?,
+        "accept" | "choiceOf" | "choose" | "holder" | "inbox" | "proposed" | "refusal" => return inbox_act(root, name, args)?,
+        "alter" | "decidable" | "decide" | "proposals" | "rehearse" | "sameState" | "settleProposal" | "show" | "withdrawProposals" | "writeProposal" => return approval_act(root, name, args)?,
+        _ => return loop_act(root, name, args)?,
     })
 }
 
@@ -245,7 +249,10 @@ priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Workf
         }
         if name == "vars" {
             if words[1] is .Object { keys, values } {
-                for i in 0..keys.len() { more.push((keys[i].clone(), (values[i].as_str() ?? "").replace("<root>", root))) }
+                for i in 0..keys.len() {
+                    more = more.filter({ own => own.0 != keys[i] })
+                    more.push((keys[i].clone(), (values[i].as_str() ?? "").replace("<root>", root)))
+                }
             }
             lines.push("ok nothing")
             continue

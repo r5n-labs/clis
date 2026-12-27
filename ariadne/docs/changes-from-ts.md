@@ -216,6 +216,14 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | The time of a decision may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another one gives `the decision's time <time> cannot be read`, as a time that is none does in TypeScript | a person signs only times that ari wrote, and the same record must not be good on one machine and bad on another |
 | The payload of a signature may hold half a surrogate pair | it does not match: `payload` | texts are UTF-8 in Blood; ari never signs such a text |
 
+## Approvals
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `Skipped the proposal file <name>: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
+| A signal while the proposal of a recorded decision is put away ends ari at once | ari says that it was interrupted and ends with the code of the signal; the decision stands, and its proposal shows as stale | a failed clean-up is only a warning, but an interruption must not be taken for one |
+| The list of what waits for a person holds every blocked task | a question of a task that is done on the default branch (`refs/remotes/origin/HEAD`) is left out; `ari approve <id> --answer` still answers it, and when ari cannot tell, the question is shown | the branch of a merged task keeps its last state, so a clone with several working trees went on asking what nobody has to answer |
+
 ## Presence
 
 | TypeScript | Blood | Reason |

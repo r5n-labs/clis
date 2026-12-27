@@ -1,0 +1,39 @@
+namespace ariadne
+
+pub const CODE_SEPARATOR: str = ","
+priv const ACCEPT_COMMAND: str = "ari approve --accept"
+priv const BITS_PER_CHARACTER: u64 = 5
+priv const BITS_PER_BYTE: u64 = 8
+
+/// `commandFor`: what a person runs to record the decisions with the codes `codes`.
+priv fn accept_codes_command(codes: [str]) -> str {
+    "$ACCEPT_COMMAND ${std.text.join(codes.to_vec(), CODE_SEPARATOR)}"
+}
+
+/// `readCode`: the code that `word` is in either case, or `.None`.
+priv fn read_item_code(word: str) -> Option<str> {
+    let code = js_upper(word)
+    if code.len() != CODE_LENGTH { return .None }
+    let digits = std.bytes.of_str(CODE_ALPHABET)
+    for i in 0..code.len() { if !digits.contains(code.byte(i)) { return .None } }
+    .Some(code)
+}
+
+/// `itemCode`: the first 40 bits of the hash of `view`, which holds all that a decision stands for.
+priv fn item_code(view: std.json.Value) -> str {
+    let digest = std.crypto.sha256(std.bytes.of_str(stable_stringify(view)))
+    let out = ""
+    let (buffer, bits): (u64, u64) = (0, 0)
+    for byte in digest {
+        buffer = (buffer << BITS_PER_BYTE) | byte.to_u64()
+        bits += BITS_PER_BYTE
+        while bits >= BITS_PER_CHARACTER && out.len() < CODE_LENGTH {
+            bits -= BITS_PER_CHARACTER
+            let digit = (buffer >> bits) & ((1 << BITS_PER_CHARACTER) - 1)
+            out.push(CODE_ALPHABET[digit..digit + 1])
+        }
+        if out.len() == CODE_LENGTH { return out }
+        buffer = buffer & ((1 << bits) - 1)
+    }
+    out
+}

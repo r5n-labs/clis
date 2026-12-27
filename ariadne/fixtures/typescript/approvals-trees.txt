@@ -1,0 +1,153 @@
+=== trees
+["createTask","Hold it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"hold-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Hold it"},"contractPath":".ari/tasks/hold-it.md","designs":[],"id":"hold-it","task":["hold-it","draft","9dbc6917640c"]}
+.ari/tasks open directory
+.ari/tasks/hold-it.json open 9dbc6917640c {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"hold-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/hold-it.md open "---\ntitle: \"Hold it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/hold-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/hold-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","hold-it"]
+ok ["hold-it","ready","e60884d5f7ac"]
+.ari/tasks/hold-it.json open e60884d5f7ac {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["sh","git add .ari; git commit -qm ready; git tag ready"]
+ok nothing
+["begin","hold-it"]
+ok nothing
+.ari/tasks/hold-it.json open eee5bc984fbb {"base":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","contractHash":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6","gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\"\n}\n"
+["sh","git add .ari; git commit -qm started; rm .git/ari/active.json; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+ok nothing
+gone .git/ari/active.json
+other/.ari/config.json open "{}\n"
+other/.ari/tasks open directory
+other/.ari/tasks/hold-it.json open eee5bc984fbb {"approvals":[],"attempts":0,"base":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","contractHash":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6","evidence":[],"gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","stage":null,"type":"started"}],"id":"hold-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"active"}
+other/.ari/tasks/hold-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+["inbox"]
+ok {"candidates":[],"command":null,"warnings":[]}
+["holder","hold-it"]
+ok {"held":["<root>","<root>","active",{}],"warnings":[]}
+["put",".git/worktrees/other/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"]
+ok nothing
+.git/worktrees/other/ari/active.json open "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"
+["in","other"]
+ok nothing
+["blockTask","hold-it","Which side format?",false]
+ok [["hold-it","blocked","f079b9b498fb"],[]]
+.git/worktrees/other/ari/locks open directory
+other/.ari/tasks/hold-it.json open f079b9b498fb {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side format?","stage":null,"type":"blocked"}],"question":"Which side format?","status":"blocked"}
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which side format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>.d/other"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which side format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>.d/other","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":[]}
+["in",null]
+ok nothing
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which side format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>.d/other"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which side format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>.d/other","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":[]}
+["holder","hold-it"]
+ok {"held":["<root>.d/other","<root>.d/other","blocked",{}],"warnings":[]}
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"]
+ok nothing
+.git/ari/active.json open "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"
+["inbox"]
+ok {"candidates":[],"command":null,"warnings":[]}
+["sh","git checkout -q ready -- .ari/tasks/hold-it.json"]
+ok nothing
+.ari/tasks/hold-it.json open e60884d5f7ac {"base":null,"contractHash":null,"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which side format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>.d/other"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which side format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>.d/other","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":[]}
+["remove",".git/worktrees/other/ari/active.json"]
+ok nothing
+gone .git/worktrees/other/ari/active.json
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which side format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>.d/other"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which side format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>.d/other","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":[]}
+["remove",".git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["put",".git/worktrees/other/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"]
+ok nothing
+.git/worktrees/other/ari/active.json open "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"
+["in","other"]
+ok nothing
+["put",".ari/tasks/hold-it.json","{"]
+ok nothing
+other/.ari/tasks/hold-it.json open "{"
+["in",null]
+ok nothing
+["begin","hold-it"]
+ok nothing
+.ari/tasks/hold-it.json open d51fe4459463 {"base":"74626c72d091252c88e80125bcd8a58ce7aa6010","contractHash":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6","gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"74626c72d091252c88e80125bcd8a58ce7aa6010","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\"\n}\n"
+["blockTask","hold-it","Which format?",false]
+ok [["hold-it","blocked","d43f2f8c4a94"],[]]
+.ari/tasks/hold-it.json open d43f2f8c4a94 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"74626c72d091252c88e80125bcd8a58ce7aa6010","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which format?","stage":null,"type":"blocked"}],"question":"Which format?","status":"blocked"}
+["remove",".git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["inbox"]
+ok {"candidates":[],"command":null,"warnings":["Task \"hold-it\" is held by the worktree at <root>.d/other, where it cannot be read"]}
+["holder","hold-it"]
+ok {"held":null,"warnings":["Task \"hold-it\" is held by the worktree at <root>.d/other, where it cannot be read"]}
+["put",".git/worktrees/other/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"nobody\"}"]
+ok nothing
+.git/worktrees/other/ari/active.json open "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"nobody\"}"
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":["Task \"nobody\" is held by the worktree at <root>.d/other, where it cannot be read"]}
+["put",".git/worktrees/other/ari/active.json","{"]
+ok nothing
+.git/worktrees/other/ari/active.json open "{"
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":["The active task pointer of the worktree at <root>.d/other cannot be read: <root>/.git/worktrees/other/ari/active.json is not valid JSON (<reason>)"]}
+["remove",".git/worktrees/other/ari/active.json"]
+ok nothing
+gone .git/worktrees/other/ari/active.json
+["sh","for w in bare ari-base-copy broken packed; do git worktree add -q -b $w \"$PWD.d/$w\" 2>/dev/null; done; rm -r \"$PWD.d/bare/.ari\"; mkdir -p \"$PWD.d/packed/.ari/packs\"; echo '{' >\"$PWD.d/broken/.ari/config.json\"; printf 'name: own\\nstages: []\\n' >\"$PWD.d/packed/.ari/packs/odd.yaml\"; rm \"$PWD.d/other/.ari/tasks/hold-it.json\""]
+ok nothing
+gone other/.ari/tasks/hold-it.json
+ari-base-copy/.ari/config.json open "{}\n"
+ari-base-copy/.ari/tasks open directory
+ari-base-copy/.ari/tasks/hold-it.json open eee5bc984fbb {"approvals":[],"attempts":0,"base":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","contractHash":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6","evidence":[],"gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","stage":null,"type":"started"}],"id":"hold-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"active"}
+ari-base-copy/.ari/tasks/hold-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+broken/.ari/config.json open "{\n"
+broken/.ari/tasks open directory
+broken/.ari/tasks/hold-it.json open eee5bc984fbb {"approvals":[],"attempts":0,"base":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","contractHash":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6","evidence":[],"gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","stage":null,"type":"started"}],"id":"hold-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"active"}
+broken/.ari/tasks/hold-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+packed/.ari/config.json open "{}\n"
+packed/.ari/packs open directory
+packed/.ari/packs/odd.yaml open "name: own\nstages: []\n"
+packed/.ari/tasks open directory
+packed/.ari/tasks/hold-it.json open eee5bc984fbb {"approvals":[],"attempts":0,"base":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","contractHash":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6","evidence":[],"gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2a6ed4a507c06e3a27ce400aabcc9751bc11524d","stage":null,"type":"started"}],"id":"hold-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"active"}
+packed/.ari/tasks/hold-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":["Skipped the worktree at <root>.d/broken: .ari/config.json is not valid JSON (<reason>)","Skipped the worktree at <root>.d/packed: Invalid .ari/packs/odd.yaml: stages must list at least one stage"]}
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"
+["inbox"]
+ok {"candidates":[{"afterContract":null,"decision":null,"item":{"acceptable":true,"code":"waits","command":"ari approve --accept <config <root>>","kind":"config","lines":["no commands are trusted for this repository","agents.builder.command: true {prompt}","  environment: the base set of variables only","used in <root>"],"needs":null,"proposal":null,"reason":null,"source":"state","stage":null,"task":null,"worktree":"<root>"},"view":{"configSha256":"092e8714b882df71258165de1f3b805af3ea87a689f8b4ec853bac0b60194a95","kind":"config","v":1},"worktrees":["<root>"]},{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":"ari approve --accept <config <root>>","warnings":["Skipped the worktree at <root>.d/broken: .ari/config.json is not valid JSON (<reason>)","Skipped the worktree at <root>.d/packed: Invalid .ari/packs/odd.yaml: stages must list at least one stage"]}
+["accept",[0]]
+ok [["config",null]]
+["choose",[[1,"Plain"],[0,null]]]
+ok [{"afterContract":null,"author":null,"coded":true,"decision":null,"follows":false,"kind":"config","root":"<root>","stage":null},{"afterContract":false,"author":null,"coded":true,"decision":{"answer":"Plain","id":"hold-it","kind":"answer"},"follows":false,"kind":"answer","root":"<root>","stage":null}]
+["sh","cp .ari/config.json \"$PWD.d/other/.ari/config.json\"; cp .ari/config.json \"$PWD.d/ari-base-copy/.ari/config.json\"; echo '{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}' >\"$PWD.d/broken/.ari/config.json\""]
+ok nothing
+ari-base-copy/.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"
+broken/.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}\n"
+other/.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"
+["inbox"]
+ok {"candidates":[{"afterContract":null,"decision":null,"item":{"acceptable":true,"code":"waits","command":"ari approve --accept <config <root>>","kind":"config","lines":["no commands are trusted for this repository","agents.builder.command: true {prompt}","  environment: the base set of variables only","used in <root>, <root>.d/other"],"needs":null,"proposal":null,"reason":null,"source":"state","stage":null,"task":null,"worktree":"<root>"},"view":{"configSha256":"092e8714b882df71258165de1f3b805af3ea87a689f8b4ec853bac0b60194a95","kind":"config","v":1},"worktrees":["<root>","<root>.d/other"]},{"afterContract":null,"decision":null,"item":{"acceptable":true,"code":"waits","command":"ari approve --accept <config <root>.d/broken>","kind":"config","lines":["no commands are trusted for this repository","agents.builder.command: false {prompt}","  environment: the base set of variables only","used in <root>.d/broken"],"needs":null,"proposal":null,"reason":null,"source":"state","stage":null,"task":null,"worktree":"<root>.d/broken"},"view":{"configSha256":"458a8f7b37a8d574c9872c4e6f8e757eef211644f81bbb34a1f6d884c3d793b2","kind":"config","v":1},"worktrees":["<root>.d/broken"]},{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":"ari approve --accept <config <root>>,<config <root>.d/broken>","warnings":["Skipped the worktree at <root>.d/packed: Invalid .ari/packs/odd.yaml: stages must list at least one stage"]}
+["accept",[1,0]]
+ok [["config",null],["config",null]]
+["choose",[[2,"Plain"],[1,null],[0,null]]]
+ok [{"afterContract":null,"author":null,"coded":true,"decision":null,"follows":false,"kind":"config","root":"<root>","stage":null},{"afterContract":null,"author":null,"coded":true,"decision":null,"follows":false,"kind":"config","root":"<root>.d/broken","stage":null},{"afterContract":false,"author":null,"coded":true,"decision":{"answer":"Plain","id":"hold-it","kind":"answer"},"follows":false,"kind":"answer","root":"<root>","stage":null}]
+["trust"]
+ok nothing
+["inbox"]
+ok {"candidates":[{"afterContract":null,"decision":null,"item":{"acceptable":true,"code":"waits","command":"ari approve --accept <config <root>.d/broken>","kind":"config","lines":["these commands differ from the ones trusted for this repository","agents.builder.command: false {prompt}","  environment: the base set of variables only","used in <root>.d/broken"],"needs":null,"proposal":null,"reason":null,"source":"state","stage":null,"task":null,"worktree":"<root>.d/broken"},"view":{"configSha256":"458a8f7b37a8d574c9872c4e6f8e757eef211644f81bbb34a1f6d884c3d793b2","kind":"config","v":1},"worktrees":["<root>.d/broken"]},{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":"ari approve --accept <config <root>.d/broken>","warnings":["Skipped the worktree at <root>.d/packed: Invalid .ari/packs/odd.yaml: stages must list at least one stage"]}
+["vars",{"ARI_TRUST_CONFIG":"0"}]
+ok nothing
+["inbox"]
+ok {"candidates":[{"afterContract":null,"decision":null,"item":{"acceptable":true,"code":"waits","command":"ari approve --accept <config <root>.d/broken>","kind":"config","lines":["these commands differ from the ones trusted for this repository","agents.builder.command: false {prompt}","  environment: the base set of variables only","used in <root>.d/broken"],"needs":null,"proposal":null,"reason":null,"source":"state","stage":null,"task":null,"worktree":"<root>.d/broken"},"view":{"configSha256":"458a8f7b37a8d574c9872c4e6f8e757eef211644f81bbb34a1f6d884c3d793b2","kind":"config","v":1},"worktrees":["<root>.d/broken"]},{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":"ari approve --accept <config <root>.d/broken>","warnings":["Skipped the worktree at <root>.d/packed: Invalid .ari/packs/odd.yaml: stages must list at least one stage"]}
+["vars",{"ARI_TRUST_CONFIG":"1"}]
+ok nothing
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"hold-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which format?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"hold-it","worktree":"<root>"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which format?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"89172b20659dbc9a98aef56f05c35909963c3aae6427dfee873ff2dc546b09c6"},"holder":"<root>","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"hold-it","v":1},"worktrees":null}],"command":null,"warnings":["Skipped the worktree at <root>.d/packed: Invalid .ari/packs/odd.yaml: stages must list at least one stage"]}

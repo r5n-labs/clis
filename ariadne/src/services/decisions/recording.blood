@@ -1,5 +1,7 @@
 namespace ariadne
 
+/// The tag of the end of a rehearsal, at which nothing was wrong.
+pub const REHEARSED_TAG: str = "Rehearsed"
 priv const SIGNING_SETUP_HINT: str = "Set git up to sign with SSH as for signed commits (gpg.format ssh, user.signingkey, user.email), then run the command again"
 
 /// `SignedDecision`: the text that was signed, and the entry of the record for it.
@@ -25,16 +27,32 @@ priv struct DecisionSigner {
     setup: SigningSetup
     /// What the signature has to show when the person confirms with it that they are there.
     touch: Option<TouchDemand> = .None
+    /// What the person saw, for a decision that they were shown before. No other one is signed.
+    guard: Option<ShownGuard> = .None
 }
 
-/// `SigningInput`: the task that a person decides about. `signer` is what `decision_signer` gave before
-/// they were asked.
+/// Who signs a decision.
+@derive(std.Eq, std.Show)
+priv enum Signing {
+    /// Nobody, which is refused when the decision has to be signed.
+    Nobody,
+    By(DecisionSigner),
+    /// Nobody either: `signed_decision` stops with the tag `REHEARSED_TAG` where the signature would be made.
+    Rehearsal,
+}
+
+/// `SigningInput`: the task that a person decides about.
 priv struct SigningInput {
     root: str
     config: AriConfig
     record: TaskRecord
     kind: DecisionKind
-    signer: Option<DecisionSigner> = .None
+    signing: Signing = .Nobody
+}
+
+/// Who signs when `decision_signer` gave `signer` before the person was asked.
+priv fn signing_by(signer: Option<DecisionSigner>) -> Signing {
+    if signer is .Some(own) { .By(own.clone()) } else { .Nobody }
 }
 
 /// `decisionSigner`: the signer for a decision about the task `id`, or `.None` when nothing has to be
@@ -53,7 +71,11 @@ priv fn decision_signer(root: str, id: str) -> Option<DecisionSigner> needs { Us
 /// signed. Nothing is written yet; `seal_decision` puts it into the record.
 priv fn signed_decision(input: SigningInput, apply: TaskRecord -> TaskRecord fails E) -> Option<SignedDecision> needs { DecisionSigning } fails { clikit.Fault, E } {
     let decision = Decision { applied: apply(input.record)?, prior: input.record.clone(), kind: input.kind }
-    if input.signer is .Some(signer) { return .Some(signed_by(signer, decision)?) }
+    match input.signing {
+        .By(signer) => return .Some(signed_by(signer, decision)?),
+        .Rehearsal => fail clikit.fault(REHEARSED_TAG, "the rehearsal stops where the decision would be signed", ""),
+        .Nobody => {},
+    }
     let policy = decision_policy(input.root, input.config, input.record)?
     if policy.required { fail signing_unavailable(policy, "nothing signed this decision") }
     .None
@@ -73,8 +95,10 @@ priv fn seal_decision(fresh: TaskRecord, signed: Option<SignedDecision>, kind: D
     )
 }
 
-/// `sign` of a `DecisionSigner`: `accepted_signature` that shows the touch which `signer` demands.
+/// `sign` of a `DecisionSigner`: `accepted_signature` for the decision that was shown, with the touch which
+/// `signer` demands.
 priv fn signed_by(signer: DecisionSigner, decision: Decision) -> SignedDecision needs { DecisionSigning } fails { clikit.Fault } {
+    if signer.guard is .Some(guard) { require_as_displayed(guard, decision)? }
     let .Some(demand) = signer.touch else { return accepted_signature(signer, decision)? }
     let signed = accepted_signature(signer, decision) catch { f => fail touch_fault(f, demand.kept) }
     require_touch(signed.entry.signature, DECISION_NAMESPACE, demand)?

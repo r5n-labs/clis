@@ -1,0 +1,209 @@
+=== filed
+["proposals"]
+ok {"of":{},"proposals":[],"stale":[],"warnings":[]}
+["withdrawProposals","fix-it"]
+ok []
+["createTask","Fix it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"fix-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Fix it"},"contractPath":".ari/tasks/fix-it.md","designs":[],"id":"fix-it","task":["fix-it","draft","0264f58e52ae"]}
+.ari/tasks open directory
+.ari/tasks/fix-it.json open 0264f58e52ae {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"fix-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/fix-it.md open "---\ntitle: \"Fix it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/fix-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Fix it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/fix-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Fix it\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","fix-it"]
+ok ["fix-it","ready","0f729b481e55"]
+.ari/tasks/fix-it.json open 0f729b481e55 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","fix-it"]
+ok nothing
+.ari/tasks/fix-it.json open bf0051371395 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"6e4a57d0621ff658522545427a0a6d09c5246cae987ee2738de5b590f4c8cc89","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"fix-it\"\n}\n"
+["at","2026-01-05T10:01:00.000Z"]
+ok nothing
+["blockTask","fix-it","Which cache?",false]
+ok [["fix-it","blocked","ae255292e26d"],[]]
+.ari/tasks/fix-it.json open ae255292e26d {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Which cache?","stage":null,"type":"blocked"}],"question":"Which cache?","status":"blocked"}
+["sh","rm -r .git/ari/locks"]
+ok nothing
+gone .git/ari/locks
+["settleProposal","fix-it","answer"]
+ok null
+["withdrawProposals","fix-it"]
+ok []
+["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Still true","kind":"answer"}]
+ok "<root>/.git/ari/proposals/fix-it.answer.json"
+.git/ari/locks open directory
+.git/ari/proposals private directory
+.git/ari/proposals/fix-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:01:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:02:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Still true\",\n  \"kind\": \"answer\"\n}\n"
+["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:00:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","kind":"contract","reason":"The same length"}]
+ok "<root>/.git/ari/proposals/fix-it.contract.json"
+.git/ari/proposals/fix-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:02:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"kind\": \"contract\",\n  \"reason\": \"The same length\"\n}\n"
+["proposals"]
+ok {"of":{"fix-it":{"answer":{"answer":"Still true","author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"answer","proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"},"contract":{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:00:00.000Z"},"kind":"contract","proposedAt":"2026-01-05T10:02:00.000Z","reason":"The same length","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"Still true","author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"answer","proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"},{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:00:00.000Z"},"kind":"contract","proposedAt":"2026-01-05T10:02:00.000Z","reason":"The same length","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[false,true],"warnings":[]}
+["settleProposal","fix-it","answer"]
+ok null
+["settleProposal","fix-it","contract"]
+ok null
+gone .git/ari/proposals/fix-it.contract.json
+["resolveTask","fix-it","The one on disk",false]
+ok {"knowledgeId":"the-one-on-disk","task":["fix-it","active","c250dcd4c6d8"]}
+.ari/knowledge open directory
+.ari/knowledge/the-one-on-disk.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"fix-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe one on disk\n"
+.ari/tasks/fix-it.json open c250dcd4c6d8 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Which cache?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"The one on disk","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:01:00.000Z","promoted":true,"text":"The one on disk"}],"question":null,"status":"active"}
+.git/ari/local private directory
+.git/ari/local/locks private directory
+["proposals"]
+ok {"of":{"fix-it":{"answer":{"answer":"Still true","author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"answer","proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"Still true","author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"answer","proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[true],"warnings":[]}
+["settleProposal","fix-it","answer"]
+ok null
+gone .git/ari/proposals/fix-it.answer.json
+["blockTask","fix-it","Which cache now?",false]
+ok [["fix-it","blocked","2bcfe51f382b"],[]]
+.ari/tasks/fix-it.json open 2bcfe51f382b {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Which cache?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"The one on disk","stage":null,"type":"resolved"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Which cache now?","stage":null,"type":"blocked"}],"question":"Which cache now?","status":"blocked"}
+["writeProposal",{"author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"The \"shared\" one\nand no other é","kind":"answer"}]
+ok "<root>/.git/ari/proposals/fix-it.answer.json"
+.git/ari/proposals/fix-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 2,\n    \"lastEventAt\": \"2026-01-05T10:01:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:02:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"The \\\"shared\\\" one\\nand no other é\",\n  \"kind\": \"answer\"\n}\n"
+["proposals"]
+ok {"of":{"fix-it":{"answer":{"answer":"The \"shared\" one\nand no other é","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"answer","proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"The \"shared\" one\nand no other é","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"answer","proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[true],"warnings":[]}
+["settleProposal","fix-it","answer"]
+ok null
+gone .git/ari/proposals/fix-it.answer.json
+["settleProposal","fix-it","contract"]
+ok null
+["writeProposal",{"author":"run","basis":{"historyLength":1,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","kind":"contract","reason":"Wider","onto":"main"}]
+ok "<root>/.git/ari/proposals/fix-it.contract.json"
+.git/ari/proposals/fix-it.contract.json private "{\n  \"author\": \"run\",\n  \"basis\": {\n    \"historyLength\": 1,\n    \"lastEventAt\": \"2026-01-05T10:01:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:02:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"kind\": \"contract\",\n  \"reason\": \"Wider\",\n  \"onto\": \"main\"\n}\n"
+["writeProposal",{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side","kind":"contract","reason":"Wider"}]
+ok "<root>/.git/ari/proposals/another.contract.json"
+.git/ari/proposals/another.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 2,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:03:00.000Z\",\n  \"task\": \"another\",\n  \"v\": 1,\n  \"worktree\": \"/work/side\",\n  \"kind\": \"contract\",\n  \"reason\": \"Wider\"\n}\n"
+["writeProposal",{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side","answer":"No","kind":"answer"}]
+ok "<root>/.git/ari/proposals/another.answer.json"
+.git/ari/proposals/another.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 2,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:03:00.000Z\",\n  \"task\": \"another\",\n  \"v\": 1,\n  \"worktree\": \"/work/side\",\n  \"answer\": \"No\",\n  \"kind\": \"answer\"\n}\n"
+["proposals"]
+ok {"of":{"another":{"answer":{"answer":"No","author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side"},"contract":{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"contract","proposedAt":"2026-01-05T10:03:00.000Z","reason":"Wider","task":"another","v":1,"worktree":"/work/side"}},"fix-it":{"contract":{"author":"run","basis":{"historyLength":1,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"contract","onto":"main","proposedAt":"2026-01-05T10:02:00.000Z","reason":"Wider","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"No","author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side"},{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"contract","proposedAt":"2026-01-05T10:03:00.000Z","reason":"Wider","task":"another","v":1,"worktree":"/work/side"},{"author":"run","basis":{"historyLength":1,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"contract","onto":"main","proposedAt":"2026-01-05T10:02:00.000Z","reason":"Wider","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[null,null,true],"warnings":[]}
+["sh","git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null"]
+ok nothing
+other/.ari/config.json open "{}\n"
+["in","other"]
+ok nothing
+["proposals"]
+ok {"of":{"another":{"answer":{"answer":"No","author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side"},"contract":{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"contract","proposedAt":"2026-01-05T10:03:00.000Z","reason":"Wider","task":"another","v":1,"worktree":"/work/side"}},"fix-it":{"contract":{"author":"run","basis":{"historyLength":1,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"contract","onto":"main","proposedAt":"2026-01-05T10:02:00.000Z","reason":"Wider","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"No","author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side"},{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"kind":"contract","proposedAt":"2026-01-05T10:03:00.000Z","reason":"Wider","task":"another","v":1,"worktree":"/work/side"},{"author":"run","basis":{"historyLength":1,"lastEventAt":"2026-01-05T10:01:00.000Z"},"kind":"contract","onto":"main","proposedAt":"2026-01-05T10:02:00.000Z","reason":"Wider","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[null,null,null],"warnings":[]}
+["withdrawProposals","another"]
+ok ["answer","contract"]
+gone .git/ari/proposals/another.answer.json
+gone .git/ari/proposals/another.contract.json
+["in",null]
+ok nothing
+["withdrawProposals","another"]
+ok []
+["settleProposal","fix-it","contract"]
+ok null
+gone .git/ari/proposals/fix-it.contract.json
+["proposals"]
+ok {"of":{},"proposals":[],"stale":[],"warnings":[]}
+["sh","chmod 755 .git/ari/proposals"]
+ok nothing
+.git/ari/proposals open directory
+["writeProposal",{"author":"agent","basis":{"historyLength":7,"lastEventAt":null},"proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Another one","kind":"answer"}]
+ok "<root>/.git/ari/proposals/fix-it.answer.json"
+.git/ari/proposals private directory
+.git/ari/proposals/fix-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 7,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:04:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Another one\",\n  \"kind\": \"answer\"\n}\n"
+["put",".git/ari/proposals/fix.answer.json","{"]
+ok nothing
+.git/ari/proposals/fix.answer.json open "{"
+["put",".git/ari/proposals/fix-a.answer.json","{\"v\":2}"]
+ok nothing
+.git/ari/proposals/fix-a.answer.json open "{\"v\":2}"
+["put",".git/ari/proposals/fix.contract.txt","no proposal"]
+ok nothing
+.git/ari/proposals/fix.contract.txt open "no proposal"
+["put",".git/ari/proposals/.json",""]
+ok nothing
+.git/ari/proposals/.json open ""
+["sh","cd .git/ari/proposals; cp fix-it.answer.json fix-it.contract.json; cp fix-it.answer.json other.answer.json; cp fix-it.answer.json fix-it.answer; ln -s fix-it.answer.json linked.answer.json; mkdir folder.answer.json"]
+ok nothing
+.git/ari/proposals/fix-it.answer private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 7,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:04:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Another one\",\n  \"kind\": \"answer\"\n}\n"
+.git/ari/proposals/fix-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 7,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:04:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Another one\",\n  \"kind\": \"answer\"\n}\n"
+.git/ari/proposals/folder.answer.json open directory
+.git/ari/proposals/linked.answer.json link fix-it.answer.json
+.git/ari/proposals/other.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 7,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:04:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Another one\",\n  \"kind\": \"answer\"\n}\n"
+["proposals"]
+ok {"of":{"fix-it":{"answer":{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[true],"warnings":["Skipped the proposal file <root>/.git/ari/proposals/.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/fix-a.answer.json: proposal.v must be 1","Skipped the proposal file <root>/.git/ari/proposals/fix-it.contract.json: its name does not match its task \"fix-it\" and kind answer","Skipped the proposal file <root>/.git/ari/proposals/fix.answer.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/folder.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/linked.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/other.answer.json: its name does not match its task \"fix-it\" and kind answer"]}
+["sh","mv .git/ari/proposals .git/elsewhere; ln -s ../elsewhere .git/ari/proposals"]
+ok nothing
+gone .git/ari/proposals/.json
+gone .git/ari/proposals/fix-a.answer.json
+gone .git/ari/proposals/fix-it.answer
+gone .git/ari/proposals/fix-it.answer.json
+gone .git/ari/proposals/fix-it.contract.json
+gone .git/ari/proposals/fix.answer.json
+gone .git/ari/proposals/fix.contract.txt
+gone .git/ari/proposals/folder.answer.json
+gone .git/ari/proposals/linked.answer.json
+gone .git/ari/proposals/other.answer.json
+.git/ari/proposals link ../elsewhere
+["sh","cd .git/ari/proposals; echo 1 >🦊.json; echo 1 >Ａ.json; echo 1 >B.json; echo 1 >a.json"]
+ok nothing
+["proposals"]
+ok {"of":{"fix-it":{"answer":{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[true],"warnings":["Skipped the proposal file <root>/.git/ari/proposals/.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/B.json: proposal must be an object","Skipped the proposal file <root>/.git/ari/proposals/a.json: proposal must be an object","Skipped the proposal file <root>/.git/ari/proposals/fix-a.answer.json: proposal.v must be 1","Skipped the proposal file <root>/.git/ari/proposals/fix-it.contract.json: its name does not match its task \"fix-it\" and kind answer","Skipped the proposal file <root>/.git/ari/proposals/fix.answer.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/folder.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/linked.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/other.answer.json: its name does not match its task \"fix-it\" and kind answer","Skipped the proposal file <root>/.git/ari/proposals/🦊.json: proposal must be an object","Skipped the proposal file <root>/.git/ari/proposals/Ａ.json: proposal must be an object"]}
+["sh","cd .git/ari/proposals; rm 🦊.json Ａ.json B.json a.json"]
+ok nothing
+["sh","cd .git/ari/proposals; rm other.answer.json; size=$(wc -c <fix-it.answer.json); { cat fix-it.answer.json; printf '%*s' $((65536 - size)) ''; } >wide; mv wide fix-it.answer.json"]
+ok nothing
+["proposals"]
+ok {"of":{"fix-it":{"answer":{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[true],"warnings":["Skipped the proposal file <root>/.git/ari/proposals/.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/fix-a.answer.json: proposal.v must be 1","Skipped the proposal file <root>/.git/ari/proposals/fix-it.contract.json: its name does not match its task \"fix-it\" and kind answer","Skipped the proposal file <root>/.git/ari/proposals/fix.answer.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/folder.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/linked.answer.json: it is not a regular file"]}
+["sh","printf ' ' >>.git/ari/proposals/fix-it.answer.json"]
+ok nothing
+["proposals"]
+ok {"of":{},"proposals":[],"stale":[],"warnings":["Skipped the proposal file <root>/.git/ari/proposals/.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/fix-a.answer.json: proposal.v must be 1","Skipped the proposal file <root>/.git/ari/proposals/fix-it.answer.json: it is larger than 65536 bytes","Skipped the proposal file <root>/.git/ari/proposals/fix-it.contract.json: its name does not match its task \"fix-it\" and kind answer","Skipped the proposal file <root>/.git/ari/proposals/fix.answer.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/folder.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/linked.answer.json: it is not a regular file"]}
+["settleProposal","fix-it","answer"]
+ok "The decision was recorded, but its proposal fix-it.answer.json could not be removed: it is larger than 65536 bytes"
+["sh","printf '{' >.git/ari/proposals/fix-it.answer.json; rm .git/ari/proposals; mv .git/elsewhere .git/ari/proposals"]
+ok nothing
+.git/ari/proposals private directory
+.git/ari/proposals/.json open ""
+.git/ari/proposals/fix-a.answer.json open "{\"v\":2}"
+.git/ari/proposals/fix-it.answer private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 7,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:04:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Another one\",\n  \"kind\": \"answer\"\n}\n"
+.git/ari/proposals/fix-it.answer.json open "{"
+.git/ari/proposals/fix-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 7,\n    \"lastEventAt\": null\n  },\n  \"proposedAt\": \"2026-01-05T10:04:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Another one\",\n  \"kind\": \"answer\"\n}\n"
+.git/ari/proposals/fix.answer.json open "{"
+.git/ari/proposals/fix.contract.txt open "no proposal"
+.git/ari/proposals/folder.answer.json open directory
+.git/ari/proposals/linked.answer.json link fix-it.answer.json
+["sh","cd .git/ari/proposals; rm fix-it.contract.json; ln -s nowhere fix-it.contract.json"]
+ok nothing
+.git/ari/proposals/fix-it.contract.json link nowhere
+["withdrawProposals","fix-it"]
+ok ["answer"]
+gone .git/ari/proposals/fix-it.answer.json
+["sh","cd .git/ari/proposals; rm fix-it.contract.json; mkdir fix-it.contract.json"]
+ok nothing
+.git/ari/proposals/fix-it.contract.json open directory
+["settleProposal","fix-it","contract"]
+ok "The decision was recorded, but its proposal fix-it.contract.json could not be removed: it is not a regular file"
+["withdrawProposals","fix-it"]
+refused Error "Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/proposals/fix-it.contract.json" | ""
+["withdrawProposals","../fix-it"]
+refused Exit "\"../fix-it\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+["withdrawProposals",""]
+refused Exit "\"\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+["sh","rm -r .git/ari/proposals; echo file >.git/ari/proposals"]
+ok nothing
+gone .git/ari/proposals/.json
+gone .git/ari/proposals/fix-a.answer.json
+gone .git/ari/proposals/fix-it.answer
+gone .git/ari/proposals/fix-it.contract.json
+gone .git/ari/proposals/fix.answer.json
+gone .git/ari/proposals/fix.contract.txt
+gone .git/ari/proposals/folder.answer.json
+gone .git/ari/proposals/linked.answer.json
+.git/ari/proposals open "file\n"
+["proposals"]
+ok {"of":{},"proposals":[],"stale":[],"warnings":["Skipped the proposals in <root>/.git/ari/proposals: ENOTDIR: not a directory, scandir '<root>/.git/ari/proposals'"]}
+["withdrawProposals","fix-it"]
+ok []
+["settleProposal","fix-it","answer"]
+ok null
+["writeProposal",{"author":"agent","basis":{"historyLength":7,"lastEventAt":null},"proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Another one","kind":"answer"}]
+refused Error "EEXIST: file already exists, mkdir '<root>/.git/ari/proposals'" | ""

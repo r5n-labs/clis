@@ -1,0 +1,45 @@
+namespace ariadne
+
+/// `RecordedTask`: the task after a decision about it, and what else came of the decision.
+priv struct RecordedDecision {
+    record: TaskRecord
+    outcome: RecordedOutcome
+}
+
+@derive(std.Eq, std.Show)
+priv enum RecordedOutcome {
+    /// `warning` says why the snapshot failed that ari makes of every approval.
+    Stage { by: str, stage: Option<str>, snapshot: Option<str>, warning: Option<str> },
+    /// The entry that the answer became, none for a question of `ari run`.
+    Answer { knowledge_id: Option<str> },
+    Contract { reason: str },
+}
+
+/// `recordDecision`: carries `decision` out.
+priv fn record_decision(root: str, decision: PendingDecision, signing: Signing) -> RecordedDecision needs { Workflow } fails { clikit.Fault } {
+    let id = decision.id
+    match decision.verdict {
+        .Stage { by } => {
+            let task = approve_stage(root, id, by, signing)?
+            let saved = snapshot_automatically(root, id, .Approve)?
+            let approvals = task.record.approvals
+            let stage: Option<str> = if approvals.is_empty() { .None } else { .Some(approvals[approvals.len() - 1].stage.clone()) }
+            RecordedDecision { record: task.record.clone(), outcome: .Stage { by: by.clone(), stage, snapshot: saved.id.clone(), warning: saved.warning.clone() } }
+        },
+        .Answer { text } => {
+            let resolved = resolve_task(root, id, text, signing)?
+            RecordedDecision { record: resolved.task.record.clone(), outcome: .Answer { knowledge_id: resolved.knowledge_id.clone() } }
+        },
+        .Contract { reason, onto } => {
+            let task = amend_task(root, id, reason, AmendOptions { onto: onto.clone(), signing: signing.clone() })?
+            RecordedDecision { record: task.record.clone(), outcome: .Contract { reason: reason.clone() } }
+        },
+    }
+}
+
+/// `rehearseDecision`: fails for the reason that recording `decision` would fail for, and changes nothing.
+priv fn rehearse_decision(root: str, decision: PendingDecision) needs { Workflow } fails { clikit.Fault } {
+    let tried = try record_decision(root, decision, .Rehearsal)
+    let .Err(f) = tried else { fail plain_fault("The rehearsal of a decision about task \"${decision.id}\" was not stopped before it was recorded") }
+    if f.tag != REHEARSED_TAG { fail f }
+}

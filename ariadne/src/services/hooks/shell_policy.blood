@@ -44,7 +44,7 @@ priv struct Forbidden {
 /// `shellDecision`: whether an agent may run `command` in `cwd`.
 priv fn shell_decision(mut finder: ProjectFinder, command: str, cwd: str) -> HookDecision needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let commands = shell_commands(command)
-    let known = shell_steps(commands, cwd)?
+    let known = shell_steps(mut finder.known, commands, cwd)?
     let every = shell_every_command(command)?
     if personal_reason(shell_command_lines_in(command)?) is .Some(reason) { return .Deny { reason } }
     let home = governing_projects(mut finder, cwd)?
