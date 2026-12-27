@@ -1,0 +1,92 @@
+namespace ariadne
+
+pub const AUTO_MEMORY_VARIABLE: str = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
+pub const LOCAL_SETTINGS: str = ".claude/settings.local.json"
+pub const PROJECT_SETTINGS: str = ".claude/settings.json"
+/// What turns the memory of Claude Code off.
+pub const AUTO_MEMORY_INSTALL_COMMAND: str = "ari install --agent claude --hooks"
+priv const AUTO_MEMORY_CHECK: str = "Claude Code auto memory"
+/// What ari cannot see.
+priv const UNSEEN_SETTINGS: str = "managed settings and --settings are not checked"
+priv const TRUE_VALUES: [str; 4] = ["1", "true", "yes", "on"]
+priv const FALSE_VALUES: [str; 4] = ["0", "false", "no", "off"]
+
+/// Whose settings they are.
+@derive(Copy, std.Eq, std.Show)
+priv enum AutoMemoryScope { Local, Project, User }
+
+/// The settings of one file, which `label` names to the user. `None` stands for a file that is not there.
+priv struct AutoMemorySettings {
+    scope: AutoMemoryScope
+    label: str
+    settings: Option<std.json.Value>
+}
+
+/// What says whether Claude Code keeps a memory of its own.
+@derive(std.Eq, std.Show)
+priv enum AutoMemorySource {
+    Variable { value: str },
+    Settings { scope: AutoMemoryScope, label: str, value: std.json.Value },
+    Nothing,
+}
+
+/// Whether Claude Code keeps a memory of its own.
+@derive(std.Eq, std.Show)
+priv struct AutoMemoryDecision {
+    off: bool
+    by: AutoMemorySource
+}
+
+/// `decideAutoMemory`: the variable goes before the settings, and the first settings that say anything
+/// before the others.
+priv fn decide_auto_memory(variable: Option<str>, settings: [AutoMemorySettings]) -> AutoMemoryDecision {
+    let value = js_trimmed(variable ?? "")
+    let word = js_lower(value)
+    if TRUE_VALUES.any({ known => known == word }) { return AutoMemoryDecision { off: true, by: .Variable { value } } }
+    if FALSE_VALUES.any({ known => known == word }) { return AutoMemoryDecision { off: false, by: .Variable { value } } }
+    for one in settings {
+        let .Some(found) = one.settings else { continue }
+        let .Some(said) = field(found, AUTO_MEMORY_KEY) else { continue }
+        return AutoMemoryDecision { off: said == std.json.Value.Bool(false), by: .Settings { scope: one.scope, label: one.label.clone(), value: copied(said) } }
+    }
+    AutoMemoryDecision { off: false, by: .Nothing }
+}
+
+/// `installDecides`: whether the settings of the project that `ari install` writes would turn it off.
+priv fn install_decides(decision: AutoMemoryDecision) -> bool {
+    if decision.off { return false }
+    match decision.by {
+        .Nothing => true,
+        .Settings { scope, .. } => scope is .User,
+        .Variable { .. } => false,
+    }
+}
+
+/// `checkAutoMemory`: what `ari doctor` says about it.
+priv fn check_auto_memory(root: str) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
+    let common = run_git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"], GitOptions {})?
+    let decision = auto_memory_decision_at(root, main_checkout(js_trimmed(common.stdout), root))?
+    match decision.by {
+        .Variable { value } => if decision.off { doctor_pass(AUTO_MEMORY_CHECK, "$AUTO_MEMORY_VARIABLE=$value turns it off") } else {
+            doctor_warn(AUTO_MEMORY_CHECK, "$AUTO_MEMORY_VARIABLE=$value turns it on, whatever the settings files say", "Unset $AUTO_MEMORY_VARIABLE in the environment that starts Claude Code")
+        },
+        .Settings { scope, label, value } => {
+            if decision.off { return doctor_pass(AUTO_MEMORY_CHECK, "$label sets $AUTO_MEMORY_KEY to false ($UNSEEN_SETTINGS)") }
+            let hint = if scope is .User { "Run '$AUTO_MEMORY_INSTALL_COMMAND', whose project setting outranks $label, or remove $AUTO_MEMORY_KEY from it" } else { "Remove $AUTO_MEMORY_KEY from $label" }
+            doctor_warn(AUTO_MEMORY_CHECK, "$label sets $AUTO_MEMORY_KEY to ${compact_json(value)}, which turns it on ($UNSEEN_SETTINGS)", hint)
+        },
+        .Nothing => doctor_warn(AUTO_MEMORY_CHECK, "nothing turns it off, so Claude Code keeps a memory beside ari's ($UNSEEN_SETTINGS)", AUTO_MEMORY_INSTALL_COMMAND),
+    }
+}
+
+/// `autoMemoryDecisionAt` for the working tree `root` of the main checkout `checkout`.
+priv fn auto_memory_decision_at(root: str, checkout: str) -> AutoMemoryDecision needs { UserPlaces } fails { clikit.Fault } {
+    let configured: str = std.sys.Env.var(CLAUDE_CONFIG_VARIABLE) ?? ""
+    let label = if configured.is_empty() { "~/$CLAUDE_DIRECTORY/$CLAUDE_SETTINGS_FILE" } else { join_path(configured, CLAUDE_SETTINGS_FILE) }
+    let settings: Vec<AutoMemorySettings> = [
+        AutoMemorySettings { scope: .Local, label: LOCAL_SETTINGS.clone(), settings: read_json_object(checkout, LOCAL_SETTINGS)? },
+        AutoMemorySettings { scope: .Project, label: PROJECT_SETTINGS.clone(), settings: read_json_object(root, PROJECT_SETTINGS)? },
+        AutoMemorySettings { scope: .User, label, settings: read_json_object(claude_config_directory()?, CLAUDE_SETTINGS_FILE)? },
+    ]
+    decide_auto_memory(std.sys.Env.var(AUTO_MEMORY_VARIABLE), settings)
+}
