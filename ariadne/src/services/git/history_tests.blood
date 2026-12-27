@@ -11,7 +11,11 @@ priv fn history_answer(root: str, name: str, args: [std.json.Value]) -> std.json
         "isAncestor" => .Bool(is_ancestor(root, a, b)?),
         "isShallow" => .Bool(is_shallow(root)?),
         "parentOf" => optional_json(parent_of(root, a)?),
-        "statusAt" => status_at(root, a, b)? ?? .Null,
+        "statusAt" => {
+            let status = status_at(root, a, b)?
+            assert !(status is .Some(found) && found is .Null)
+            status ?? .Null
+        },
         _ => fail plain_fault("No question $name"),
     }
 }

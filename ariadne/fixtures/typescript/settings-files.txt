@@ -133,6 +133,12 @@ through files/deep/er/new.json ["text"]
 ok nothing
 mode files/deep/er/new.json []
 ok "644"
+link files/side ["deep/er"]
+ok nothing
+link files/deep/er/up ["../gone"]
+ok nothing
+canonical files/side/up []
+ok "<dir>/files/deep/gone"
 through files/team.json/below ["text"]
 refused "EEXIST: file already exists, mkdir '<dir>/files/team.json'"
 files/about link around
@@ -142,6 +148,7 @@ files/dangling.json link later/made.json
 files/deep open directory
 files/deep/er open directory
 files/deep/er/new.json open "text"
+files/deep/er/up link ../gone
 files/elsewhere open directory
 files/elsewhere/settings.json open "{}\n"
 files/first link second
@@ -154,6 +161,7 @@ files/list.json open "{\n  \"a\": 1\n}"
 files/marked.json open "﻿{}"
 files/null.json open "null"
 files/second link ../files/third
+files/side link deep/er
 files/team.json private "{\n    // ours\n    \"model\": \"haiku\"\n}\n"
 files/third link ./gone
 files/turn open "{}\n"
