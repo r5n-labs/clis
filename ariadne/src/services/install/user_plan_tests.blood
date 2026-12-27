@@ -84,6 +84,13 @@ priv const LINK_STORY: str = r##"
 ["makeDirectory","files/home/.claude/skills/ari/SKILL.md"]
 ["planUser",{"agents":["claude"],"env":{},"hooksOnly":false}]
 ["applyUser",{"agents":["claude","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home"]
+["makeDirectory","files/home"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home/.agents/skills/ari/SKILL.md"]
+["link","files/home/.agents/skills/ari/SKILL.md","../../../.claude/skills/ari/SKILL.md"]
+["edit","files/home/.claude/skills/ari/SKILL.md","\n","\nolder\n"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
 "##
 
 /// Installations that fail in the middle, or before they begin.

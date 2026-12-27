@@ -109,3 +109,23 @@ test "install-guard: a fence lets everything change inside of the fixture" {
         require_unfenced(own)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
+
+test "install-guard: a story fails when a step reaches outside, also when the step passes over the refusal" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-fence-story")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (_, mine) = managed_trees(dir, "story")?
+        put("$dir/story/kept", "theirs")?
+        let before = files_under(dir, "story/kept")?
+        for step in ["[\"put\",\"../kept\",\"x\"]", "[\"makeDirectory\",\"../new\"]", "[\"remove\",\"../kept\"]", "[\"link\",\"../new\",\"kept\"]"] {
+            let told: str = try {
+                let _ = managed_lines_at_home(mine, steps_in(step)?)?
+                "nothing"
+            } catch { clikit.Fault { message, .. } => message, _ => ? }
+            assert_same(step, "A test must not change anything outside $mine", "${told[..told.find(": ") ?? told.len()]}")
+            std.sys.Fs.remove("$mine/$FENCE_NOTES")?
+        }
+        assert files_under(dir, "story/kept")? == before && !std.sys.Fs.exists("$dir/story/new")?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
