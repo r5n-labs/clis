@@ -288,7 +288,7 @@ priv fn described(doc: clikit.CommandDoc) -> str {
     for option in doc.options {
         let kind = if option.value.is_empty() { "boolean" } else if option.value == "number" { "number" } else { "string" }
         let members: Vec<(str, str)> = if option.short.is_empty() { [] } else { [("alias", option.short.clone())] }
-        members.append_move([("description", option.description.clone()), ("flag", option.flag.clone()), ("name", option_member(option.flag)), ("type", kind)])
+        members.append_move([("description", option.description.clone()), ("flag", option.flag.clone()), ("name", option_name(option)), ("type", kind)])
         options.push(texts_object(members))
     }
     let positionals: Vec<std.json.Value> = []

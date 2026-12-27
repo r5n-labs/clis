@@ -1,6 +1,8 @@
 namespace ariadne
 
 priv const HELP_WORD: str = "help"
+/// The commands below others that TypeScript refuses with what replaces them. This build cannot name that yet.
+priv const REMOVED_BELOW: [str; 1] = ["agents detect"]
 
 /// The first look at a command line: the command, the global options wherever they stand, and the words after
 /// the command.
@@ -10,6 +12,12 @@ priv struct Opening {
     rest: Vec<str>
 }
 
+/// The command that a command line means, and the words that are left for it.
+priv struct Located {
+    command: clikit.CommandDoc
+    words: Vec<str>
+}
+
 /// What a command line asks for: a text that is there already, or a command that has to run.
 priv enum Request {
     Say(str),
@@ -17,14 +25,17 @@ priv enum Request {
 }
 
 /// Runs Ariadne on the command-line words `args` and returns the exit code.
-priv fn exec(args: [str]) -> u8 needs { Workflow, UserPlaces } {
+priv fn exec(args: [str]) -> u8 needs { Workflow, UserPlaces, std.os.Libc } {
     finished(try answered(args), asks_for_json(args))
 }
 
-priv fn answered(args: [str]) -> u8 needs { Workflow, UserPlaces } fails { clikit.Fault } {
+priv fn answered(args: [str]) -> u8 needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
     match read_request(args, ari_commands())? {
         .Say(text) => clikit.write_stdout(text),
-        .Run(name, call) => clikit.report_outcome(run_named_command(name, call)?, call.json),
+        .Run(name, call) => {
+            if call.json { provide { JsonConsole } { return clikit.report_outcome(run_named_command(name, call)?, true) } }
+            clikit.report_outcome(run_named_command(name, call)?, false)
+        },
     }
 }
 
@@ -56,24 +67,64 @@ priv fn read_request(args: [str], commands: [clikit.CommandDoc]) -> Request fail
     }
     if name == HELP_WORD {
         let words = help_words(opening.rest)?
-        return .Say(if words.is_empty() { root_page(commands, json) } else { command_page(command_named(commands, words[0])?, json) })
+        if words.is_empty() { return .Say(root_page(commands, json)) }
+        return .Say(command_page(commands, located(commands, command_named(commands, words[0])?, words[1..])?.command, json))
     }
-    let command = command_named(commands, name)?
-    if is_help { return .Say(command_page(command, json)) }
-    .Run(name, command_call(command, opening.rest, json)?)
+    let asked = located(commands, command_named(commands, name)?, opening.rest)?
+    if is_help { return .Say(command_page(commands, asked.command, json)) }
+    let call = command_call(asked.command, asked.words, json)?
+    if commands_below(commands, asked.command.name).is_empty() { .Run(asked.command.name.clone(), call) } else { .Say(command_page(commands, asked.command, json)) }
 }
 
 priv fn command_named(commands: [clikit.CommandDoc], name: str) -> clikit.CommandDoc fails { clikit.Fault } {
-    for command in commands { if command.name == name { return command.clone() } }
+    for command in commands_below(commands, "") { if command.name == name { return command.clone() } }
     fail unported(name)
 }
 
-/// `helpRequest`: the command that the words behind `ari help` name, or nothing.
+/// `descend`: the command that `words` name behind `command`. Only `--help` and `--json` may stand before its name.
+priv fn located(commands: [clikit.CommandDoc], command: clikit.CommandDoc, words: [str]) -> Located fails { clikit.Fault } {
+    let below = commands_below(commands, command.name)
+    let at: u64 = words.find_index({ word => !is_shared_flag(word) }) ?? words.len
+    if below.is_empty() || at == words.len || words[at].starts_with("-") { return Located { command: command.clone(), words: words.to_vec() } }
+    let word = words[at].clone()
+    let path = "${command.name} $word"
+    let rest = words[..at].to_vec()
+    rest.append_move(words[at + 1..].to_vec())
+    for one in below { if one.name == path { return located(commands, one, rest)? } }
+    if REMOVED_BELOW.any({ one => one == path }) { fail unported(path) }
+    let close: Vec<str> = if word == HELP_WORD { [] } else { close_matches(word, below.map({ one => name_below(one) })) }
+    fail clikit.usage_error("Unknown command: $word", "${did_you_mean(close)}Run \"$PROGRAM ${command.name} --help\" for usage.")
+}
+
+/// Whether `word` is `--help` or `--json` in a spelling that may stand before the name of a command below another.
+priv fn is_shared_flag(word: str) -> bool {
+    if word == "--no-help" || word == "--no-json" { return true }
+    let flag: str = without_switch(word)
+    if flag == "--help" || flag == "--json" { return true }
+    if flag.len() < 2 || !flag.starts_with("-") { return false }
+    for c in flag[1..].chars() { if c != 'h' && c != 'j' { return false } }
+    true
+}
+
+/// `word` without `=true` or `=false` at its end.
+priv fn without_switch(word: str) -> str {
+    for ending in ["=true", "=false"] { if word.ends_with(ending) { return word[..word.len() - ending.len()].clone() } }
+    word.clone()
+}
+
+/// `helpRequest`: the command that the words behind `ari help` name, and those that may name one below it, or nothing.
 priv fn help_words(words: [str]) -> Vec<str> fails { clikit.Fault } {
     let options = shared_options()
     options.push(clikit.OptionDoc { flag: "--all", description: "Include internal commands" })
     refuse_unknown(parse_words(words, options)?, options, "Run \"$PROGRAM $HELP_WORD [command]\" for usage.")?
-    if read_words(words, options).first_operand is .Some(at) { [words[at].clone()] } else { [] }
+    let .Some(at) = read_words(words, options).first_operand else { return [] }
+    let out: Vec<str> = [words[at].clone()]
+    for word in words[at + 1..] {
+        if is_shared_flag(word) || word == "--no-all" || without_switch(word) == "--all" { continue }
+        if word.starts_with("-") { break }
+        out.push(word.clone())
+    }
+    out
 }
 
 /// `parseGlobalArgs`: splits `args` at the command, which is their first operand. What only the command can
@@ -139,6 +190,6 @@ priv fn is_json_word(word: str) -> bool {
 
 /// The refusal of `word`, which the TypeScript Ariadne may well understand.
 priv fn unported(word: str) -> clikit.Fault {
-    let names = ari_commands().map({ doc => doc.name.clone() })
+    let names = commands_below(ari_commands(), "").map({ doc => doc.name.clone() })
     clikit.fault("Exit", "This build of $PROGRAM cannot answer \"$word\": it has only --help, --version and ${std.text.join(names, ", ")}", "Use the released Ariadne; the port to Blood is not finished.")
 }

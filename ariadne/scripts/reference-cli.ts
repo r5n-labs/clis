@@ -9,8 +9,12 @@ type Context = {
   positionals: Record<string, string | string[] | undefined>;
 };
 
+type Command = { name: string; run?: unknown; subcommands: Command[] };
+type Call = { args: Record<string, unknown>; command: string; json: boolean; operands: string[] };
+
+const UNKNOWN_TO_ARI = /Unknown command: .*Run "ari --help" for usage/s;
 const HINT_OF_A_CAUSE = /^● {4}.*\n/gm;
-const asksPerson = (word: string): boolean => word === "approve" || word.startsWith("--presence");
+export const asksPerson = (word: string): boolean => word === "approve" || word.startsWith("--presence");
 
 function ran(args: string[]): string {
   if (args.some(asksPerson)) throw new Error(`A query must not start 'ari ${args.join(" ")}', which can open a dialog`);
@@ -22,13 +26,17 @@ function ran(args: string[]): string {
     join(sourceRoot, "cli.ts"),
     ...args,
   ]);
-  return plain(`exit ${exitCode}\n${stdout}--- stderr\n${stderr}`);
+  return plain(`exit ${exitCode}\n${stdout}--- stderr\n${unframed(stderr.toString())}`);
 }
 
 async function words(): Promise<string> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { context, memory, note, verify } = (await loadSource("commands/memory/index.ts")).memoryCommands;
-  const commands = [note, context, memory, verify].map((command) => ({ ...command, run: answerWithWords }));
+  const { hook, update } = await loadSource("commands/index.ts");
+  const commands = [note, context, memory, update, verify, hook].map((command) => ({
+    ...command,
+    run: answerWithWords,
+  }));
   const cli = defineCli({ bin: "ari", commands, description: "x", name: "Ariadne", version: "0" });
   const lines: string[] = [];
   for (const asked of JSON.parse(inputFile(0)) as string[][]) {
@@ -42,19 +50,63 @@ async function words(): Promise<string> {
   return lines.join("\n");
 }
 
+async function groups(): Promise<string> {
+  const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
+  const { agents } = await loadSource("commands/agents.ts");
+  let call: Call | null = null;
+  const noted = (command: Command, path: string): Command => ({
+    ...command,
+    run:
+      command.run &&
+      ((ctx: Context & { json: boolean }) => {
+        const { args, operands } = given(ctx);
+        call = { args, command: path, json: ctx.json, operands };
+        ctx.output.result(null, () => "");
+      }),
+    subcommands: command.subcommands.map((below) => noted(below, `${path} ${below.name}`)),
+  });
+  const cli = defineCli({
+    bin: "ari",
+    commands: [noted(agents, "agents")],
+    description: "x",
+    name: "Ariadne",
+    version: "0",
+  });
+  const lines: string[] = [];
+  for (const asked of JSON.parse(inputFile(0)) as string[][]) {
+    call = null;
+    const { code, err, out } = await told(() => cli.run(asked));
+    const answer = UNKNOWN_TO_ARI.test(err)
+      ? "nothing of this build"
+      : `exit ${code} ${subject(out, code)}${unframed(err)}`;
+    lines.push(`${JSON.stringify(asked)} ${call === null ? answer : `runs ${JSON.stringify(call)}`}`);
+  }
+  return lines.join("\n");
+}
+
+function subject(out: string, code: number): string {
+  if (code !== 0) return out;
+  if (!out.startsWith("{")) return `text of ${out.split("\n")[0]}`;
+  const { exitCodes, name, path } = JSON.parse(out) as Record<string, unknown>;
+  return `document of ${path ?? name}${exitCodes === undefined ? "" : " and its commands"}`;
+}
+
 export function unframed(text: string): string {
   const own = text.replace(/^│\n/gm, "").replace(HINT_OF_A_CAUSE, "");
   const lines = own.replace(/^▲ {2}/gm, "error: ").replace(/^● {2}(?!caused by: )/gm, "hint: ");
   return lines.replace(/^● {2}/gm, "").replace(/^│ {2}/gm, "");
 }
 
-function answerWithWords(ctx: Context): void {
-  const { args, positionals } = ctx;
-  const given = Object.entries(args).map(([name, value]) => [name, typeof value === "number" ? String(value) : value]);
+function given({ args, positionals }: Context): Pick<Call, "args" | "operands"> {
+  const values = Object.entries(args).map(([name, value]) => [name, typeof value === "number" ? String(value) : value]);
   const operands = Object.values(positionals)
     .flat()
     .filter((word) => word !== undefined);
-  ctx.output.result({ args: Object.fromEntries(given), operands }, (data) => JSON.stringify(data));
+  return { args: Object.fromEntries(values), operands };
 }
 
-export const cliQueries: Record<string, Query> = { cli: () => ran(inputs), "cli-words": words };
+function answerWithWords(ctx: Context): void {
+  ctx.output.result(given(ctx), (data) => JSON.stringify(data));
+}
+
+export const cliQueries: Record<string, Query> = { cli: () => ran(inputs), "cli-groups": groups, "cli-words": words };
