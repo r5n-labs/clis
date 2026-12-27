@@ -210,10 +210,15 @@ priv fn task_view_json(view: TaskView) -> std.json.Value {
     ])
 }
 
+/// A task that ari cannot read, as every document tells of it.
+priv fn invalid_task_json(one: InvalidTask) -> std.json.Value {
+    js_object([("hint", clikit.str_json(one.hint)), ("id", clikit.str_json(one.id)), ("problem", clikit.str_json(one.problem))])
+}
+
 /// The document of `ari task`.
 priv fn task_list_json(listing: TaskListing) -> std.json.Value {
     let (invalid, tasks): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
-    for one in listing.invalid { invalid.push(js_object([("hint", clikit.str_json(one.hint)), ("id", clikit.str_json(one.id)), ("problem", clikit.str_json(one.problem))])) }
+    for one in listing.invalid { invalid.push(invalid_task_json(one)) }
     for task in listing.tasks {
         let row = task_summary(task)
         if task.contract.priority is .Some(priority) { row.push(("priority", clikit.str_json(name_of(PRIORITIES, priority)))) }
