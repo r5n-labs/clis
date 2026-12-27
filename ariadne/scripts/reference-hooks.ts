@@ -20,12 +20,12 @@ const sortedLines = (log: string): string => log.split("\n").sort().join("\n");
 
 const shownWorkspace = (workspace: Shown | null): Shown | null => {
   if (workspace === null) return null;
-  const { config, drift, mainCheckout, root, state, task } = workspace as Shown & {
+  const { config, drift, local, mainCheckout, root, state, task } = workspace as Shown & {
     config: { requireTask: boolean };
     task: { contract: { id: string; scope: string[] }; record: { status: string } } | null;
   };
   const shownTask = task && { id: task.contract.id, scope: task.contract.scope, status: task.record.status };
-  return { drift, mainCheckout, requireTask: config.requireTask, root, state, task: shownTask };
+  return { drift, local, mainCheckout, requireTask: config.requireTask, root, state, task: shownTask };
 };
 
 const shownProject = ({ fault, gitDirectories, root, workspace }: Shown): Shown => ({
