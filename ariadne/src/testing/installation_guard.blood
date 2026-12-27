@@ -1,0 +1,34 @@
+namespace ariadne
+
+/// The lock that an installation for a user and its removal hold, beside the receipts.
+priv const INSTALLATION_LOCK: str = "install.lock"
+
+/// Every path below the home of a user that an installation or its removal reads, writes, restores or removes, with
+/// a name for it. The functions of ari give the paths, so the list follows them wherever a home is.
+priv fn installation_places() -> Vec<(str, str)> needs { UserPlaces } fails { clikit.Fault } {
+    let (state, receipts) = (user_state()?, user_receipts()?)
+    let out: Vec<(str, str)> = [("state", state.clone()), ("receipts", receipts.clone()), ("manifest", user_manifest_path()?), ("directories", directories_path()?)]
+    for name in [CLI_STATE_FILE, NOTICES_FILE, SEEN_FILE, UPDATE_CACHE_FILE, UPDATE_LOCK_FILE] { out.push((name.clone(), join_path(state, name))) }
+    for name in [USER_RECEIPTS_STORE, USER_SKILLS_STORE, MCP_RECEIPTS, SKILLS_RECEIPTS, INSTALLATION_LOCK] { out.push((name.clone(), join_path(receipts, name))) }
+    for (name, agent) in HOOK_AGENTS { out.push(("hooks $name", user_hook_path(agent)?)) }
+    for (name, skill) in USER_SKILLS { out.push(("skill $name", user_skill_path(skill)?)) }
+    for path in claude_state_files()? { out.push(("claude state", path.clone())) }
+    let home = ScopeBase { scope: .User, base: user_home()?, receipts }
+    for (name, agent) in HOOK_AGENTS {
+        if legacy_mcp_target(agent) is .Some(target) && legacy_mcp_file(target, home) is .Some(old) { out.push(("mcp $name", join_path(old.at.base, old.at.file))) }
+        if legacy_skill_target(agent) is .Some(target) {
+            for old in legacy_skill_files(target, home) { out.push(("old skill $name", join_path(old.at.base, old.at.file))) }
+        }
+    }
+    out
+}
+
+/// Fails unless every one of `installation_places` lies in `dir`, a temporary directory of a test, beyond all links,
+/// and with them the directories that a removal would take away because ari remembers that it made them. It reads
+/// and computes only. Whatever installs or removes ari in a test calls this first, in the same block, and again after
+/// each step that can change a link, a variable or that list.
+priv fn require_installation_inside(dir: str) needs { UserPlaces } fails { clikit.Fault } {
+    require_own_home(dir)?
+    for (_, path) in installation_places()? { require_inside(dir, path)? }
+    for path in created_directories()? { require_inside(dir, path)? }
+}
