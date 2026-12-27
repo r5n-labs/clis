@@ -25,7 +25,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `main.blood`, `cli/` | the entry point, the version, the help of the program itself, and the refusal of every command that is not ported |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
-| `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`), SHA-256 (`hash.blood`) |
+| `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`) and to one member as cli-core makes them (`member.blood`), SHA-256 (`hash.blood`) |
 | `domain/values/` | the readers that check a value from a file (`readers.blood`) |
 | `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`); paths by the rules of `node:path` (`paths.blood`) |
 | `domain/markdown/` | quoting (`quote.blood`), the sections of a document (`sections.blood`) and what instructions import with `@` (`imports.blood`) |
@@ -60,6 +60,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
 | `services/verify/` | the records and contracts of earlier commits (`record_history.blood`) |
+| `services/update/` | whether a newer ari exists: the switches (`enabled.blood`), the question to the registry (`registry.blood`, `check.blood`), what ari remembers of the answer (`cache.blood`) and says about it (`notice.blood`), the child that asks once a day (`refresh.blood`); the package manager that installed ari (`installer.blood`) and the update through it (`apply.blood`); the settings of the program itself (`cli_state.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -704,6 +705,25 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
 - The receipts and the settings have the same bytes in both versions, because one installs what the other removes. `assert_same_turns` lets both take turns on the same files.
 - `with_file_lock` judges a lock by its age, as cli-core does, and `with_lock` by the process that holds it. A file that the TypeScript CLIs lock with `withFileLock` needs the first one.
 - **A test that installs at user scope calls `require_user_files_inside(root)` first.** It calls `require_own_home(root)` and also looks at the settings file of each agent and at the receipts; `acts` in `scripts/reference-managed.ts` does the same. One run without such a check has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
+
+## Updates
+
+| TypeScript | Here |
+|------------|------|
+| `checkNow()`, `startUpdateRefresh(warnings)`, `releaseRefreshLock()` | `check_now(current)`, `start_update_refresh()`, which gives the warning, `release_refresh_lock()` |
+| `cachedRelease()`, `updateNotice()`, `availableText(release)` | `cached_release(current)`, `update_notice(current)`, `available_text(release)`; `current` is the version of this ari |
+| `networkOff`, `checkOff`, `notifySetting`; `setCliState` | `network_off()`, `check_off()`, `notify_setting()`; `set_cli_state(key, value)` |
+| `installMethod(entry)`, `globalInstallCommand(method)`, `userInstallPresent()` | `install_method(entry)`, `global_install_command(method)`, `user_install_present()`; `running_entry()` tells where this ari is |
+| `updateJson(text, value)` of cli-core for one text | `with_text_member(text, key, value)` |
+| the command `update` | `run_update(current, entry, options)` and `update_answer_text(answer, json)`; the options with their help stand at `UpdateOptions` |
+| `inheritedRun` | `Program { attached: true }` gives a program the terminal of ari whole |
+| `withFileLock` with an owner that another process gives back | `take_aged_lock(lock, owner, untouched_ms, wait_ms)`, then `release_lock(lock, owner)` in the other process |
+
+- **No test asks a real server.** `start_registry(dir)` starts a registry on this machine, and its `path` puts a guard before curl that passes on requests to that registry only and notes the others in `refused`. One test takes the registry away and shows that the check fails. On the side of TypeScript `allowLoopback()` ends the process with 97 at any other address.
+- **No test runs a real package manager.** `build_rig` puts stand-ins for the manager and for `ari` into a `bin` that is the whole search path, and `require_own_home` guards the home. A program that asks a person is tested with `clikit.run_on_terminal`.
+- ari asks through curl, with `-q` first, so that no `.curlrc` changes the request, and with an environment that holds the proxies and the certificates only. A proxy with a password stays in the environment: every user of the machine can read the words of a program.
+- The child of `start_update_refresh` gets the base variables and `NETWORK_VARIABLES`. Whatever else it needs must be added there and in the recording `update-refreshes`, which lists all that reaches it.
+- The files `update.json`, `cli-state.json` and `update.lock` have the same form in both versions, because one reads what the other wrote.
 
 ## Agent processes and the ledger
 

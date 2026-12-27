@@ -69,6 +69,19 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | When the start time of a new worker cannot be read, ari says that the worker could not start, and the worker goes on | ari stops that worker and says what it could not read | nobody would know of a worker that goes on |
 | A signal while a command of the configuration runs kills it at once | it is told to end and has two seconds before it is killed | the same as for every other command that ari starts |
 
+## Updates
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The registry is asked with `fetch` | with the `curl` that an absolute entry of `PATH` holds; without one the newest release is unknown: `There is no curl on PATH.` | the TLS of Blood itself has not been audited |
+| A request that fails gives the words of Bun: `the registry could not be reached (Unable to connect. Is the computer able to access the url?)` | the same sentence with words of ari in the brackets | the words belong to the engine |
+| `NODE_EXTRA_CA_CERTS` adds certificates to those of the system | a request that fails for its certificate is made once more with that file in their place | curl knows only one file at a time |
+| A SOCKS proxy in `ALL_PROXY` is passed over, and the request goes out directly | it is used | a person who sets a proxy does not want a request beside it |
+| The request offers compressed answers | it offers none | the answer has a few hundred bytes |
+| A time in `update.json` may have any form that `Date.parse` takes | the form of RFC 3339, which ari writes; with another one the cache is old | the others depend on the time zone of the machine |
+| Bytes in `cli-state.json` that are not UTF-8 become U+FFFD and are written back | refused, and the file stays as it is | a file of the user must not change behind their back |
+| An ari below `node_modules/@r5n/ariadne` counts as installed by a package manager | one below `node_modules/@r5n/ariadne-<machine>` as well, for bun and npm | the program lies in the package of its platform |
+
 ## Patterns
 
 | TypeScript | Blood | Reason |
