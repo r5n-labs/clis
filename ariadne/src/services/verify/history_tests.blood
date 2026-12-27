@@ -6,7 +6,7 @@ priv const GATED_PACK: str = "name: gated\ndescription: Build, then ship\nstages
 priv const RULES_OF_WORLD: str = "{\"requireTask\":true,\"decisions\":{\"signing\":\"required\"}}\n"
 
 /// The stories of `tell_history`, each a repository of its own.
-priv const HISTORY_STORIES: [str; 77] = [
+priv const HISTORY_STORIES: [str; 78] = [
     "finished", "forged after the push", "erased", "erased and made again", "erased and restored", "without ari", "deleted by a merge", "renamed",
     "reopened", "reopened in the working tree", "deleted in the working tree", "claimed as new", "kept active by a merge", "rebased", "merged main",
     "older base", "made-up base", "accepted base", "accepted base outside the range", "accepted then changed", "accepted after the finish", "scope accepted after the finish",
@@ -20,7 +20,7 @@ priv const HISTORY_STORIES: [str; 77] = [
     "never had a base", "accepted with the finish", "base moved after the finish", "older base accepted", "accepted after the finish and changed", "crossed merges", "accepted with other gates", "contract committed before a person accepted it",
     "signature added after an accepted finish", "started in the working tree with another contract", "contract forged after an accepted finish",
     "accepted after somebody rewrote the finish", "accepted after another event behind the finish", "accepted after two finishes",
-    "signature replaced after the finish", "deleted before it finished",
+    "signature replaced after the finish", "deleted before it finished", "erased long ago and dropped again",
 ]
 
 priv fn base_looks(names: [str]) -> Vec<VerifyMode> {
@@ -195,6 +195,16 @@ priv fn tell_history(mut w: World, name: str) -> Vec<VerifyMode> needs { Store }
             push_world(w, "main")?
             drop_in(mut w, "one")?
             save_world(mut w, "drop it", [])?
+        },
+        "erased long ago and dropped again" => {
+            finished_one(mut w, WorldContract {})?
+            drop_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "erase", [])?))
+            push_world(w, "main")?
+            plan_in(mut w, "one", WorldContract {})?
+            save_world(mut w, "plan it again", [])?
+            drop_in(mut w, "one")?
+            save_world(mut w, "drop it again", [])?
         },
         "accepted after somebody rewrote the finish" => {
             looks.push(.Base(finished_one(mut w, WorldContract {})?))

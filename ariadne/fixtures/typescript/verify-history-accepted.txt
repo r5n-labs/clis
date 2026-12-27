@@ -850,3 +850,89 @@ signature-replaced-after-the-finish base 6adf703945bc task: {"status":"done","ta
 signature-replaced-after-the-finish base 3a800abc2f62 told: "one checks: works started (timeout 300 s): echo SHA256:second"
 signature-replaced-after-the-finish base 3a800abc2f62: {"failed":[],"mode":"base","ref":"3a800abc2f62"}
 signature-replaced-after-the-finish base 3a800abc2f62 task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== deleted before it finished, read
+deleted-before-it-finished base 8c92984ae2fa: window: ok {"commits":["02b26a5c65cb","5a6c800c09f4"],"fork":"8c92984ae2fa","head":"02b26a5c65cb","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+deleted-before-it-finished base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+deleted-before-it-finished base 8c92984ae2fa: signers: ok null
+deleted-before-it-finished base 8c92984ae2fa: places: ok [["02b26a5c65cb",2],["5a6c800c09f4",1],["8c92984ae2fa",0]]
+deleted-before-it-finished base 8c92984ae2fa: configuration: ok []
+deleted-before-it-finished base 8c92984ae2fa: settings: ok nothing
+deleted-before-it-finished base 8c92984ae2fa: packs: ok nothing
+deleted-before-it-finished base 8c92984ae2fa: selected: ok []
+deleted-before-it-finished base 8c92984ae2fa: lost: ok []
+deleted-before-it-finished all: window: ok {"commits":null,"fork":null,"head":"02b26a5c65cb","mode":"all","policy":[],"ranged":true,"target":null}
+deleted-before-it-finished all: policy: ok {"label":"","requireTask":false,"signing":false}
+deleted-before-it-finished all: signers: ok null
+deleted-before-it-finished all: places: ok [["02b26a5c65cb",3],["5a6c800c09f4",2],["8c92984ae2fa",1]]
+deleted-before-it-finished all: configuration: ok []
+deleted-before-it-finished all: settings: ok nothing
+deleted-before-it-finished all: packs: ok nothing
+deleted-before-it-finished all: selected: ok []
+deleted-before-it-finished all: lost: ok []
+deleted-before-it-finished local: window: ok {"commits":["02b26a5c65cb"],"fork":"5a6c800c09f4","head":"02b26a5c65cb","mode":"local","policy":["5a6c800c09f4"],"ranged":true,"target":"5a6c800c09f4"}
+deleted-before-it-finished local: policy: ok {"label":"5a6c800c09f4","requireTask":false,"signing":false}
+deleted-before-it-finished local: signers: ok null
+deleted-before-it-finished local: places: ok [["02b26a5c65cb",1],["5a6c800c09f4",0]]
+deleted-before-it-finished local: configuration: ok []
+deleted-before-it-finished local: settings: ok nothing
+deleted-before-it-finished local: packs: ok nothing
+deleted-before-it-finished local: selected: ok ["one"]
+deleted-before-it-finished local: lost: ok []
+deleted-before-it-finished base 5a6c800c09f4: window: ok {"commits":["02b26a5c65cb"],"fork":"5a6c800c09f4","head":"02b26a5c65cb","mode":"base","policy":["5a6c800c09f4"],"ranged":true,"target":"5a6c800c09f4"}
+deleted-before-it-finished base 5a6c800c09f4: policy: ok {"label":"5a6c800c09f4","requireTask":false,"signing":false}
+deleted-before-it-finished base 5a6c800c09f4: signers: ok null
+deleted-before-it-finished base 5a6c800c09f4: places: ok [["02b26a5c65cb",1],["5a6c800c09f4",0]]
+deleted-before-it-finished base 5a6c800c09f4: configuration: ok []
+deleted-before-it-finished base 5a6c800c09f4: settings: ok nothing
+deleted-before-it-finished base 5a6c800c09f4: packs: ok nothing
+deleted-before-it-finished base 5a6c800c09f4: selected: ok ["one"]
+deleted-before-it-finished base 5a6c800c09f4: lost: ok []
+=== deleted before it finished
+deleted-before-it-finished base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+deleted-before-it-finished all: {"failed":[],"mode":"all","ref":null}
+deleted-before-it-finished local: {"failed":[],"mode":"local","ref":null}
+deleted-before-it-finished base 5a6c800c09f4: {"failed":[],"mode":"base","ref":"5a6c800c09f4"}
+=== erased long ago and dropped again, read
+erased-long-ago-and-dropped-again base 8c92984ae2fa: window: ok {"commits":["326f94edf972","5603f2e6fbca","58a9a7272f0a","e38175e58fb5"],"fork":"8c92984ae2fa","head":"5603f2e6fbca","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+erased-long-ago-and-dropped-again base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+erased-long-ago-and-dropped-again base 8c92984ae2fa: signers: ok null
+erased-long-ago-and-dropped-again base 8c92984ae2fa: places: ok [["326f94edf972",1],["5603f2e6fbca",4],["58a9a7272f0a",3],["8c92984ae2fa",0],["e38175e58fb5",2]]
+erased-long-ago-and-dropped-again base 8c92984ae2fa: configuration: ok []
+erased-long-ago-and-dropped-again base 8c92984ae2fa: settings: ok nothing
+erased-long-ago-and-dropped-again base 8c92984ae2fa: packs: ok nothing
+erased-long-ago-and-dropped-again base 8c92984ae2fa: selected: ok []
+erased-long-ago-and-dropped-again base 8c92984ae2fa: lost: ok [["one",["the record of done task one was deleted in e38175e58fb5; a done task stays in .ari/tasks"]]]
+erased-long-ago-and-dropped-again all: window: ok {"commits":null,"fork":null,"head":"5603f2e6fbca","mode":"all","policy":[],"ranged":true,"target":null}
+erased-long-ago-and-dropped-again all: policy: ok {"label":"","requireTask":false,"signing":false}
+erased-long-ago-and-dropped-again all: signers: ok null
+erased-long-ago-and-dropped-again all: places: ok [["326f94edf972",2],["5603f2e6fbca",5],["58a9a7272f0a",4],["8c92984ae2fa",1],["e38175e58fb5",3]]
+erased-long-ago-and-dropped-again all: configuration: ok []
+erased-long-ago-and-dropped-again all: settings: ok nothing
+erased-long-ago-and-dropped-again all: packs: ok nothing
+erased-long-ago-and-dropped-again all: selected: ok []
+erased-long-ago-and-dropped-again all: lost: ok [["one",["the record of done task one was deleted in e38175e58fb5; a done task stays in .ari/tasks"]]]
+erased-long-ago-and-dropped-again local: window: ok {"commits":["5603f2e6fbca","58a9a7272f0a"],"fork":"e38175e58fb5","head":"5603f2e6fbca","mode":"local","policy":["e38175e58fb5"],"ranged":true,"target":"e38175e58fb5"}
+erased-long-ago-and-dropped-again local: policy: ok {"label":"e38175e58fb5","requireTask":false,"signing":false}
+erased-long-ago-and-dropped-again local: signers: ok null
+erased-long-ago-and-dropped-again local: places: ok [["5603f2e6fbca",2],["58a9a7272f0a",1],["e38175e58fb5",0]]
+erased-long-ago-and-dropped-again local: configuration: ok []
+erased-long-ago-and-dropped-again local: settings: ok nothing
+erased-long-ago-and-dropped-again local: packs: ok nothing
+erased-long-ago-and-dropped-again local: selected: ok []
+erased-long-ago-and-dropped-again local: lost: ok []
+erased-long-ago-and-dropped-again base e38175e58fb5: window: ok {"commits":["5603f2e6fbca","58a9a7272f0a"],"fork":"e38175e58fb5","head":"5603f2e6fbca","mode":"base","policy":["e38175e58fb5"],"ranged":true,"target":"e38175e58fb5"}
+erased-long-ago-and-dropped-again base e38175e58fb5: policy: ok {"label":"e38175e58fb5","requireTask":false,"signing":false}
+erased-long-ago-and-dropped-again base e38175e58fb5: signers: ok null
+erased-long-ago-and-dropped-again base e38175e58fb5: places: ok [["5603f2e6fbca",2],["58a9a7272f0a",1],["e38175e58fb5",0]]
+erased-long-ago-and-dropped-again base e38175e58fb5: configuration: ok []
+erased-long-ago-and-dropped-again base e38175e58fb5: settings: ok nothing
+erased-long-ago-and-dropped-again base e38175e58fb5: packs: ok nothing
+erased-long-ago-and-dropped-again base e38175e58fb5: selected: ok []
+erased-long-ago-and-dropped-again base e38175e58fb5: lost: ok []
+=== erased long ago and dropped again
+erased-long-ago-and-dropped-again base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+erased-long-ago-and-dropped-again base 8c92984ae2fa task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in e38175e58fb5; a done task stays in .ari/tasks"],"stage":null}
+erased-long-ago-and-dropped-again all: {"failed":["one"],"mode":"all","ref":null}
+erased-long-ago-and-dropped-again all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in e38175e58fb5; a done task stays in .ari/tasks"],"stage":null}
+erased-long-ago-and-dropped-again local: {"failed":[],"mode":"local","ref":null}
+erased-long-ago-and-dropped-again base e38175e58fb5: {"failed":[],"mode":"base","ref":"e38175e58fb5"}

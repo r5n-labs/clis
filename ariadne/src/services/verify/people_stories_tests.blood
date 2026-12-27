@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// The stories of `tell_people`: designs, the gates that people pass, and evidence that does not fit.
-priv const PEOPLE_STORIES: [str; 64] = [
+priv const PEOPLE_STORIES: [str; 66] = [
     "design", "short design", "no design", "design without a section", "design that traces nothing", "design that git ignores", "design ignored in the range",
     "design ignored further down", "design dropped later", "design added later", "design in the working tree only", "design with private data", "design ignored in the working tree",
     "traced before a change", "traced before a change that git never held", "criteria lost after a change", "bare amended event", "criterion of an unknown check", "expected failures",
@@ -11,7 +11,8 @@ priv const PEOPLE_STORIES: [str; 64] = [
     "review of a side branch", "gates that only the base has", "evidence of a pack that changed", "evidence of a pack that changed under its hash",
     "pack gone", "no evidence", "no gates hash", "evidence without checks", "check that the contract lacks", "active with unknown gates", "active in the second stage", "accepted with failing stages",
     "active without a gates hash", "active after the red stage", "accepted with a last stage that has to fail", "accepted with unknown gates", "failing gate of unknown ones", "other command of unknown ones",
-    "other invariants of unknown ones", "only failures of unknown ones", "last stage renamed with another command", "gates of other kinds",
+    "other invariants of unknown ones", "only failures of unknown ones", "last stage renamed with another command", "gates of other kinds", "failing review of unknown gates",
+    "gate that only a later pack asks for",
 ]
 
 priv const REVIEW_BY_COMMAND: str = "{\"review\":{\"command\":\"sh tools/review.sh\"}}\n"
@@ -275,6 +276,16 @@ priv fn tell_people(mut w: World, name: str) -> Vec<VerifyMode> needs { Programs
             }
             save_world(mut w, "finish one", [])?
         },
+        "gate that only a later pack asks for" => {
+            write_in(mut w, ".ari/packs/failing.yaml", FAILING_PACK)
+            looks.push(.Base(commit_world(mut w, "add a pack", [])?))
+            finished_one(mut w, WorldContract { pack: "failing", run: "test -f src/gone.txt", expect: "fail", more: [("more", "test -f src/app.txt")] })?
+            let record = world_record(w, "one")?
+            record.gates_hash = .Some(repeated("e", DIGEST_DIGITS))
+            keep_record(mut w, record)?
+            write_in(mut w, ".ari/packs/failing.yaml", "$FAILING_PACK      - { kind: approval }\n")
+            save_world(mut w, "ask a person too", [])?
+        },
         "pack gone" => {
             write_in(mut w, ".ari/packs/gated.yaml", GATED_PACK)
             looks.push(.Base(commit_world(mut w, "add a pack", [])?))
@@ -309,6 +320,7 @@ priv fn forge_evidence(mut record: TaskRecord, name: str) fails { clikit.Fault }
         "stage renamed" => record.evidence[1].stage = "build",
         "one stage too many" => record.evidence.push(record.evidence[2].clone()),
         "failing gate" | "failing gate of unknown ones" => record.evidence[1].gates[0].ok = false,
+        "failing review of unknown gates" => { for i in 0..record.evidence[2].gates.len() { if record.evidence[2].gates[i].gate == .Review { record.evidence[2].gates[i].ok = false } } },
         "gates of other kinds" => record.evidence[1].gates[0].gate = .Approval,
         "only failures of unknown ones" => {
             for s in 0..record.evidence.len() {
