@@ -38,13 +38,21 @@ priv fn story_user(home: str, kind: StoryKind) -> std.sys.EnvMap needs { std.sys
     vars
 }
 
+/// Whether a step of `steps` lets a script run before a git command. The program in front of git that does so
+/// takes as long as git itself, and a story runs git several hundred times.
+priv fn meddles(steps: [std.json.Value]) -> bool {
+    steps.any({ step => compact_json(step).contains(".git/meddle") })
+}
+
 /// Runs `steps` in a new repository for each version, and compares everything that `task_lines` gives.
 priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kind: StoryKind) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     let mine = std.path.join(home, "blood")
     let log = std.path.join(home, "git.log")
     std.sys.Fs.make_dir_all(home)?
-    provide { std.sys.Env.Fixed(story_user(home, kind)?), JsonConsole } {
+    let vars = story_user(home, kind)?
+    if !(kind is .Commands || meddles(steps)) { std.sys.Fs.remove(std.path.join(home, "bin/git"))? }
+    provide { std.sys.Env.Fixed(vars), JsonConsole } {
         require_own_home(home)?
         let roots: Vec<str> = if is_live(r) { [std.path.join(home, "typescript"), mine.clone()] } else { [mine.clone()] }
         for root in roots { build_fixture(root, TASK_FIXTURE)? }
