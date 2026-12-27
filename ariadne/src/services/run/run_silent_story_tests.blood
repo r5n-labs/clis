@@ -1,7 +1,8 @@
 namespace ariadne
 
 /// `an agent that gives no result`: it exits with 2 and changes nothing, and then gives a result in between, so
-/// that the count of the turns without one begins again. A change of ari's own record is no change.
+/// that the count of the turns without one begins again. A change of ari's own record is no change. The last
+/// agent ends well, and what it left running ends with it.
 priv const NO_RESULT_STORY: str = r#"
 ["agents",{"fake":"exit 2"},{"run":{"retries":1,"retryDelaySeconds":0}}]
 ["trust"]
@@ -15,9 +16,10 @@ priv const NO_RESULT_STORY: str = r#"
 ["sh","cp .ari/tasks/say-nothing.json .git/record"]
 ["runAgent",{"agent":"fake","task":"say-nothing"}]
 ["sh","cp .git/record .ari/tasks/say-nothing.json"]
-["agents",{"fake":"true"},{"run":{"retries":0,"retryDelaySeconds":0}}]
+["agents",{"fake":"sleep 60 & echo $! >.git/child"},{"run":{"retries":0,"retryDelaySeconds":0}}]
 ["trust"]
 ["runAgent",{"agent":"fake","task":"say-nothing"}]
+["sh","if kill -0 \"$(cat .git/child)\" 2>/dev/null; then echo runs; else echo gone; fi >.ari/child"]
 "#
 
 /// `is stopped at the turn limit with its group`, `that writes the work and then outlives its limit` and `an

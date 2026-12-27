@@ -116,7 +116,8 @@ priv const RESUMED_STORY: str = r#"
 ["runAgent",{"agent":"fake","resume":"settle"}]
 "#
 
-/// A note of the caller that fails ends the run, and what came of the turn stands or not as in TypeScript.
+/// A note of the caller that fails ends the run, and what came of the turn stands or not as in TypeScript. So
+/// does a program that does not exist.
 priv const HOOKS_STORY: str = r#"
 ["agents",{"fake":"echo x >>src/tries.txt"},{"run":{"retries":0}}]
 ["trust"]
@@ -124,9 +125,11 @@ priv const HOOKS_STORY: str = r#"
 ["runAgent",{"agent":"fake","failsAt":"spawn"}]
 ["runAgent",{"agent":"fake","failsAt":"exit"}]
 ["runAgent",{"agent":"fake","failsAt":"settled"}]
-["agents",{"fake":"exit 2"},{"run":{"retries":0}}]
+["agents",{"fake":"exit 2","lost":{"command":["no-such-agent-program","{prompt}"]}},{"run":{"retries":0}}]
 ["trust"]
 ["runAgent",{"agent":"fake","failsAt":"exit"}]
+["runAgent",{"agent":"lost"}]
+["runAgent",{"agent":"lost","hooks":false}]
 "#
 
 /// A plain run removes the files of old runs, a run of the queue leaves that to the queue. Two runs that begin
