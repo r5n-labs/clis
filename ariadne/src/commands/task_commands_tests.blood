@@ -1,0 +1,359 @@
+namespace ariadne
+
+/// Tasks are created, listed and shown: with and without a pack, a design, a priority and labels, beside a contract
+/// that cannot be read.
+priv const LISTED_TASKS_STORY: str = r#"
+["ari",{},"task"]
+["ari",{},"task","--json"]
+["ari",{},"next"]
+["ari",{},"task","--new","Two globs","--pack","basic","--scope","src/{a,b}/**,docs/**","--json"]
+["ari",{},"task","--new","Another one"]
+["ari",{},"task","--new","Two globs","--scope",""]
+["ari",{},"task","--new","Fix the redirect","--pack","basic","--priority","high","--label","ticket:tracker:ABC-123, epic:login"]
+["ari",{},"task","--new","Said as usual","--priority","normal","--label","epic:login"]
+["ari",{},"task","--new","Plan it","--pack","spec-driven","--priority","low"]
+["ari",{},"task","--new","Plan more","--pack","spec-driven","--json"]
+["put",".ari/designs/plan-again.md","A design of my own\n"]
+["ari",{},"task","--new","Plan again","--pack","spec-driven"]
+["ari",{},"task","--new","No such pack","--pack","none"]
+["ari",{},"task","--new","No such pack","--pack","none","--json"]
+["ari",{},"task","--new","The key is AK·IAIOSFODNN7EXAMPLE"]
+["put",".ari/config.json","{\"run\":{\"branch\":\"work/all\"}}"]
+["ari",{},"task","--new","On another branch"]
+["contract","another-one",{}]
+["ari",{},"task","another-one","--ready"]
+["ari",{},"task","another-one","--ready","--json"]
+["contract","two-globs",{}]
+["ari",{},"task","two-globs","--ready","--json"]
+["put",".ari/tasks/broken.md","not a contract\n"]
+["ari",{},"task"]
+["ari",{},"task","--json"]
+["ari",{},"task","--label","epic:login"]
+["ari",{},"task","--label","epic:login,ticket:tracker:ABC-123","--status","ready"]
+["ari",{},"task","--status","draft,ready","--json"]
+["ari",{},"task","--status"," , "]
+["ari",{},"task","--status","done"]
+["ari",{},"task","--status","nonsense"]
+["ari",{},"task","--label","unknown"]
+["ari",{},"task","fix-the-redirect"]
+["ari",{},"task","fix-the-redirect","--json"]
+["ari",{},"task","said-as-usual"]
+["ari",{},"task","plan-it"]
+["ari",{},"task","another-one"]
+["ari",{},"task","broken"]
+["ari",{},"task","nothing","--json"]
+["ari",{},"task","../up"]
+["ari",{},"next"]
+["ari",{},"next","--json"]
+"#
+
+/// One task from its first line to its end: a start that fails and one that adopts, a stage that fails until no
+/// attempt is left, the question, the answer and the last stage.
+priv const COURSE_STORY: str = r#"
+["ari",{},"check"]
+["ari",{},"done"]
+["ari",{},"done","--json"]
+["ari",{},"task","--new","Do it","--pack","basic"]
+["ari",{},"next"]
+["contract","do-it",{"budget":{"attempts":3},"checks":{"works":{"run":"test -f src/done.txt || { echo 'not there'; echo 'look in src' >&2; exit 1; }"},"quiet":{"run":"test -f src/done.txt"}},"criteria":[{"checks":["works","quiet"],"id":"AC-1","text":"It is there"}]}]
+["put","src/dirty.txt","uncommitted\n"]
+["ari",{},"task","do-it","--start"]
+["ari",{},"task","do-it","--start","--json"]
+["remove","src/dirty.txt"]
+["ari",{},"next"]
+["ari",{},"task","do-it","--start"]
+["ari",{},"task","do-it","--start","--json"]
+["ari",{},"task","do-it"]
+["ari",{},"next"]
+["ari",{},"check"]
+["ari",{},"check","--json"]
+["ari",{},"done"]
+["ari",{},"done","--json"]
+["ari",{},"done"]
+["ari",{},"done"]
+["ari",{},"task","do-it"]
+["ari",{},"next"]
+["ari",{},"task"]
+["resolveTask","do-it","Go on",false]
+["ari",{},"task","do-it","--block","Which side?"]
+["ari",{},"task","do-it","--block","Which side?","--json"]
+["ari",{},"next","--json"]
+["resolveTask","do-it","The left one",false]
+["put","src/done.txt","done\n"]
+["ari",{},"check"]
+["ari",{},"done"]
+["ari",{},"task","do-it","--json"]
+["ari",{},"next"]
+["ari",{},"check"]
+["ari",{},"task","--new","Do more","--pack","basic"]
+["contract","do-more",{"pack":"basic"}]
+["sh","git add src .ari/tasks/do-it.md .ari/tasks/do-more.md; git commit -qm done"]
+["ari",{},"task","do-more","--start","--json"]
+["ari",{},"task","do-more","--block","Which one?","--json"]
+["ari",{},"task","do-more"]
+"#
+
+/// Stages that pass, wait for a person and end, each with its snapshot, and what `ari check` says once the contract
+/// and the pack are no longer those that were frozen.
+priv const STAGES_STORY: str = r#"
+["put",".ari/packs/three.yaml","name: three\nstages:\n  - name: first\n    instruction: Do the first part of {id}.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: Have it approved.\n    gates: [{ kind: scope }, { kind: approval }]\n  - name: third\n    instruction: Do the rest.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]\n"]
+["begun","Finish it","finish-it",{"pack":"three","checks":{"works":{"run":"true"}}}]
+["ari",{},"next"]
+["ari",{},"done"]
+["ari",{},"check"]
+["ari",{},"done"]
+["ari",{},"done","--json"]
+["ari",{},"next"]
+["at","2026-01-05T10:01:00.000Z"]
+["approveStage","finish-it","Ada",false]
+["ari",{},"done","--json"]
+["contract","finish-it",{"title":"Finish it","pack":"three","checks":{"works":{"run":"true"}},"scope":["src/**","docs/**"]}]
+["ari",{},"check"]
+["ari",{},"check","--json"]
+["sh","sed 's/select: all/select: criteria/' .ari/packs/three.yaml >.git/pack; cp .ari/packs/three.yaml .git/kept; cp .git/pack .ari/packs/three.yaml"]
+["ari",{},"check"]
+["contract","finish-it",{"title":"Finish it","pack":"three","checks":{"works":{"run":"true"}}}]
+["ari",{},"check"]
+["ari",{},"check","--json"]
+["ari",{},"done"]
+["sh","cp .git/kept .ari/packs/three.yaml"]
+["put","other/place.txt","outside\n"]
+["ari",{},"check"]
+["ari",{},"done"]
+["remove","other/place.txt"]
+["sh","echo in the way >.git/ari/snapshots.new; rm -rf .git/ari/snapshots; mv .git/ari/snapshots.new .git/ari/snapshots"]
+["ari",{},"done"]
+["begun","Warn about it","warn-about-it",{"pack":"three"}]
+["ari",{},"done"]
+["sh","rm .git/ari/snapshots"]
+"#
+
+/// The ends that a reviewer brings: no verdict, one against the stage, a question for a person and one that passes.
+priv const JUDGED_STAGES_STORY: str = r#"
+["put",".ari/packs/reviewed.yaml","name: reviewed\nstages:\n  - { name: build, instruction: Build., gates: [{ kind: review }] }\n  - { name: close, instruction: Close., gates: [{ kind: review }] }\n"]
+["agents",{"critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"}}]
+["trust"]
+["begun","Review it","review-it",{"pack":"reviewed","budget":{"attempts":3}}]
+["put",".git/critic.sh","exit 3"]
+["ari",{},"check"]
+["ari",{},"done"]
+["ari",{},"done","--json"]
+["put",".git/critic.sh","echo '{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\"src/app.txt\",\"line\":1,\"summary\":\"Say more\"}]}'"]
+["ari",{},"done"]
+["put","src/more.txt","more\n"]
+["put",".git/critic.sh","echo '{\"verdict\":\"escalate\",\"question\":\"Which API?\",\"findings\":[]}'"]
+["ari",{},"done"]
+["ari",{},"next"]
+["resolveTask","review-it","The new one",false]
+["put","src/more.txt","still more\n"]
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["at","2026-01-05T10:01:00.000Z"]
+["ari",{},"done"]
+["at","2026-01-05T10:02:00.000Z"]
+["ari",{},"done","--json"]
+"#
+
+/// The scope of the active task, of a commit and of no task at all.
+priv const SCOPE_STORY: str = r#"
+["ari",{},"scope"]
+["ari",{},"scope","--staged","--json"]
+["put",".ari/config.json","{\"requireTask\":true}"]
+["ari",{},"scope"]
+["ari",{},"scope","--json"]
+["ari",{},"scope","--staged"]
+["put","src/more.txt","more\n"]
+["sh","git add src"]
+["ari",{},"scope","--staged"]
+["sh","git commit -qm more"]
+["put",".ari/config.json","{}"]
+["begun","Keep in","keep-in",{}]
+["ari",{},"scope"]
+["put","src/app.txt","v2\n"]
+["ari",{},"scope"]
+["put","src/new.txt","new\n"]
+["ari",{},"scope"]
+["ari",{},"scope","--staged"]
+["put","other/a.txt","a\n"]
+["put","other/b.txt","b\n"]
+["ari",{},"scope"]
+["ari",{},"scope","--json"]
+["ari",{},"scope","--staged"]
+["sh","git add other/a.txt src"]
+["ari",{},"scope","--staged"]
+["ari",{},"scope","--staged","--json"]
+["sh","git rm -qf --cached other/a.txt; rm -r other"]
+["contract","keep-in",{"scope":["src/**","docs/**"]}]
+["ari",{},"scope"]
+["ari",{},"scope","--json"]
+"#
+
+/// The base of a record never gets to git as an option: git would write the file `written-by-git`, and hide a change
+/// from the scope.
+priv const RECORD_BASE_STORY: str = r#"
+["begun","Write the parser","write-the-parser",{}]
+["put","docs/guide.md","Changed outside the scope.\n"]
+["sh","cp .ari/tasks/write-the-parser.json .git/kept.json; sed \"s,\\\"base\\\": \\\"[0-9a-f]*\\\",\\\"base\\\": \\\"--output=written-by-git\\\",\" .git/kept.json >.ari/tasks/write-the-parser.json"]
+["ari",{},"check","--json"]
+["ari",{},"scope","--json"]
+["ari",{},"scope","--staged","--json"]
+["ari",{},"done","--json"]
+["ari",{},"next","--json"]
+["ari",{},"task","--json"]
+["ari",{},"task","write-the-parser","--json"]
+["ari",{},"task","write-the-parser","--start","--json"]
+["ari",{},"task","write-the-parser","--block","Why?","--json"]
+["sh","test -z \"$(find .. -name written-by-git)\""]
+"#
+
+/// What is no commit, in the place of the base.
+priv const NOT_A_COMMIT: [str; 8] = ["-R", "--no-index", "HEAD", "main", "<39>", "<A>", "<41>", ""]
+
+/// Texts that a question or a title must not carry into a file that is committed.
+priv const PRIVATE_QUESTIONS_STORY: str = r#"
+["begun","Ask it","ask-it",{}]
+["noteDocument",{"local":true},"The staging database answers on db7.corp.internal port 6432."]
+["ari",{},"task","ask-it","--block","Is it right that the staging database answers on db7.corp.internal port 6432?"]
+["resolveTask","ask-it","Yes",false]
+["ari",{},"task","ask-it","--block","Does the key AK·IAIOSFODNN7EXAMPLE still work?"]
+["resolveTask","ask-it","Yes",false]
+["ari",{},"task","ask-it","--block","Do the staging database answers on db7.corp.internal port 6432 need AK·IAIOSFODNN7EXAMPLE?"]
+["resolveTask","ask-it","Yes",false]
+["ari",{},"task","ask-it","--block","Does the key AK·IAIOSFODNN7EXAMPLE still work?","--json"]
+["ari",{},"task","ask-it"]
+"#
+
+/// The steps of `story` for a person who accepts.
+priv fn work_steps(story: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out = batch_steps([], [])?
+    out.append_move(loop_steps_of(story)?)
+    out
+}
+
+/// `RECORD_BASE_STORY`, then the commands that read the record with each base of `NOT_A_COMMIT` in it.
+priv fn base_steps() -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out = work_steps(RECORD_BASE_STORY)?
+    for shown in NOT_A_COMMIT {
+        let base = shown.replace("<39>", "a".repeat(39)).replace("<A>", "A".repeat(40)).replace("<41>", "a".repeat(41))
+        out.push(told(["sh", "sed 's,\"base\": \"[0-9a-f]*\",\"base\": \"$base\",' .git/kept.json >.ari/tasks/write-the-parser.json"]))
+        for command in ["check", "scope", "done"] { out.push(step("ari", [js_object([]), clikit.str_json(command), clikit.str_json(JSON_FLAG)])) }
+    }
+    out
+}
+
+@timeout(ms: 1200000)
+test "work: the commands task, next, check, done and scope say and do what they do in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("work-stories")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-work")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let stories: [(str, str); 6] = [
+            ("listed", LISTED_TASKS_STORY), ("course", COURSE_STORY), ("stages", STAGES_STORY), ("judged", JUDGED_STAGES_STORY), ("scope", SCOPE_STORY), ("private", PRIVATE_QUESTIONS_STORY),
+        ]
+        for (title, story) in stories { assert_same_tasks(mut r, title, dir, work_steps(story)?, .Kept)? }
+        assert_same_tasks(mut r, "base", dir, base_steps()?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+/// Every combination of the options of `ari task`, each with a text that it takes; the blank and the unknown ones
+/// stand in `ODD_TASK_LINES`.
+priv fn task_usages() -> Vec<Vec<str>> {
+    all_usages("task", [
+        UsagePart { flag: "", values: ["one"] }, UsagePart { flag: "--block", values: ["Why?"] }, UsagePart { flag: "--label", values: ["a:b"] }, UsagePart { flag: "--new", values: ["More to do"] },
+        UsagePart { flag: "--pack", values: ["basic"] }, UsagePart { flag: "--priority", values: ["high"] }, UsagePart { flag: "--ready" }, UsagePart { flag: "--scope", values: ["src/**"] },
+        UsagePart { flag: "--start" }, UsagePart { flag: "--status", values: ["ready"] },
+    ])
+}
+
+/// Command lines whose texts are blank, unknown or wrong, with their words between bars.
+priv const ODD_TASK_LINES: [str; 22] = [
+    "task|--new| ", "task|--new|", "task|one|--block|", "task|one|--block|\t", "task|--ready", "task|--start", "task|--block|Why?", "task|one|--new|Title", "task|--new|X|--priority|urgent",
+    "task|--new|X|--priority|", "task|--new|X|--priority|High", "task|--new|X|--label| , ", "task|--new|X|--label|", "task|--new|X|--label|a,a", "task|--new|X|--label|a b,c", "task|--label| ,", "task|--label|a,b,a",
+    "task|--status|ready,odd", "task|one|--status|odd", "task|Not_An_Id", "task|Not_An_Id|--start", "task|x|--ready|--start",
+]
+
+/// Three tasks for the command lines to act on.
+priv fn usage_tasks() -> Vec<std.json.Value> {
+    [step("createTask", [clikit.str_json("one"), js_object([])]), contract_step("one", "The task one", js_object([]))]
+}
+
+/// A step of `thrown_task_step` as the command that does the same, most of them with a document, because only that names a failure.
+priv fn thrown_command_step(mut g: std.rand.Rng) -> std.json.Value {
+    let given = thrown_task_step(mut g)
+    let words = texts_of(given)
+    let id = if words.len() > 1 { words[1].clone() } else { "" }
+    let line: Vec<str> = match words[0] {
+        "completeStage" => ["done"],
+        "checkActive" => [one_of(mut g, ["check", "check", "scope"])],
+        "readyTask" => ["task", id, "--ready"],
+        "startTask" | "begin" => ["task", id, "--start"],
+        "blockTask" => ["task", id, "--block", "Which one?"],
+        "showTask" => ["task", id],
+        "listTasks" => if g.below(2) == 0 { ["task"] } else { ["task", "--status", one_of(mut g, ["ready,active", "blocked", "done,draft"])] },
+        "next" => ["next"],
+        _ => return given,
+    }
+    if g.below(4) != 0 { line.push(JSON_FLAG.clone()) }
+    let args: Vec<std.json.Value> = [js_object([])]
+    for word in line { args.push(clikit.str_json(word)) }
+    step("ari", args)
+}
+
+/// `thrown_task_story` with commands in place of the operations. Settings that ari refuses stay for two steps only,
+/// because every command says the same about them.
+priv fn thrown_command_story(seed: u64, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out = task_steps_of(PERSON)?
+    out.append_move(thrown_task_story(seed, 0))
+    let repaired_at = count
+    for i in 0..count {
+        let now = i * SECONDS_OF_A_STEP
+        out.push(told(["at", "2026-01-05T${signer_padded(11 + now / 3600, 2)}:${signer_padded(now / 60 % 60, 2)}:${signer_padded(now % 60, 2)}.000Z"]))
+        let thrown = thrown_command_step(mut g)
+        if compact_json(thrown).contains("signing") { repaired_at = i + 2 }
+        out.push(thrown)
+        if i == repaired_at { out.push(told(["put", ".ari/config.json", "{}"])) }
+    }
+    out
+}
+
+@timeout(ms: 1200000)
+test "work: every combination of the options of ari task is refused or taken as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("work-usage")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-work-usage")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let odd: Vec<Vec<str>> = []
+        for line in ODD_TASK_LINES { odd.push(line.split("|")) }
+        let first = usage_tasks()
+        first.append_move(usage_steps(odd))
+        assert_same_tasks(mut r, "odd", dir, first, .Kept)?
+        let some = usage_tasks()
+        some.append_move(usage_steps(sampled(3, task_usages())))
+        assert_same_tasks(mut r, "sampled", dir, some, .Kept)?
+        if is_live(r) {
+            let all = usage_tasks()
+            all.append_move(usage_steps(task_usages()))
+            assert_same_tasks(mut r, "all", dir, all, .Live)?
+        }
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "work: thrown command lines about three tasks go as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        require_own_pack()?
+        let r = recording("work-thrown")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-thrown-work")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "thrown", dir, thrown_command_story(67, RECORDED_TASK_STEPS)?, .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_TASK_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_command_story(5_000 + i, LIVE_TASK_STEPS)?, .Live)? }
+        }
+        close_recording(r)?
+    }
+}
