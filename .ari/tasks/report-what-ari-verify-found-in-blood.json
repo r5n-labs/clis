@@ -3,7 +3,134 @@
   "attempts": 0,
   "base": "a5fe8662d7abf29972fe9ad6238e7b3d530d185b",
   "contractHash": "7b20f81d5f411f23ecccca77eba85a926a26efc645196582653a04240f80333a",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T17:51:10.050Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 204,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k verify:",
+              "durationMs": 174399,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "verify",
+              "ok": true,
+              "outputSha256": "5a5924c8dc5245015dcbefb08620998998ed7475969c9b1cfcc637b042f24279",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=47 executed=46 passed=47 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k verify-text:",
+              "durationMs": 45181,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "text",
+              "ok": true,
+              "outputSha256": "8bab5d0a406b3ef57026f7ab0367ac501227217da77362ade342a02fe4eefd0a",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/verify-text.txt && test -s ariadne/fixtures/typescript/verify-replay.txt",
+              "durationMs": 5,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '### Reporting' ariadne/AGENTS.md",
+              "durationMs": 11,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 170,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "4bf146fdfb108e9e51fe2fd50e3e00e08d0a3525f83aa5874517997f82ad3aa2",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1029 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 917,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "562a6ba1cbe68d25aec69dbbc24f2b472c8bb49cea838921564700bc147da565",
+              "outputTail": "packages/ariadne/tests/hooks/approve-dialog.test.ts:74:1 lint/style/useTestHooksInOrder ━━━━━━━━━━━━\n\n  i beforeEach is out of order compared to afterAll.\n  \n    72 │ afterAll(() => shared.dispose());\n    73 │ \n  > 74 │ beforeEach(() => {\n       │ ^^^^^^^^^^^^^^^^^^\n  > 75 │   process.env.HOME = join(shared.parent, \"home\");\n  > 76 │   writeAgentPermission(\"touch-id\", null);\n  > 77 │ });\n       │ ^^\n    78 │ \n    79 │ afterEach(() => {\n  \n  i afterAll is declared here but executes after beforeEach.\n  \n    70 │ });\n    71 │ \n  > 72 │ afterAll(() => shared.dispose());\n       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    73 │ \n    74 │ beforeEach(() => {\n  \n  i Reorder the lifecycle hooks to appear in the order they execute: beforeAll/before, beforeEach, afterEach, afterAll/after.\n  \n\nChecked 1150 files in 752ms. No fixes applied.\nFound 1 info.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "65 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2149 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/own-home.test.ts": "580c019f8ab89b0534e2fb63d7398a949d1f295b147bf173eeff04bdc41321d1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "8e3de86d8010f3e03a3d3783cc49c32bd6970051"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,11 +153,70 @@
       "detail": "a5fe8662d7abf29972fe9ad6238e7b3d530d185b",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T17:51:10.050Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "report-what-ari-verify-found-in-blood",
-  "journalStats": null,
-  "knowledgeUsed": [],
+  "journalStats": {
+    "check": 1,
+    "context": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 210488648597568
+  },
+  "knowledgeUsed": [
+    "a-commit-outside-a-task-s",
+    "a-contract-scope-glob-such-as",
+    "a-new-ari-install-target-kind",
+    "a-submodule-repository-that-git-keeps",
+    "a-test-that-fails-once-on",
+    "a-test-that-sigkills-an-ari",
+    "an-ari-note-or-commit-message",
+    "an-interrupt-regression-test-for-ari",
+    "ari-check-json-does-not-refuse",
+    "ari-covers-the-run-loop-task",
+    "ari-freezes-contracthash-at-ari-task",
+    "ari-s-agent-hooks-refuse-an",
+    "ari-task-new-derives-the-id",
+    "ari-verify-base-and-all-report-2",
+    "ari-verify-base-full-commit-sha",
+    "before-merging-a-release-pr-check",
+    "bun-does-not-order-the-exit",
+    "commits-and-pull-requests-carry-no",
+    "docs-cannot-backtick-the-ari-verify",
+    "git-diff-raw-abbreviates-object-ids",
+    "git-worktree-remove-refuses-a-locked",
+    "mutation-checks-of-git-or-release",
+    "never-check-out-an-older-commit",
+    "no-source-or-test-file-may",
+    "plain-ari-verify-local-mode-the",
+    "presence-tests-fake-touch-id-only",
+    "run-notify-de-duplicates-task-events",
+    "run-the-whole-ariadne-suite-with",
+    "sisyphus-treats-a-commit-with-a",
+    "spend-agents-last-run-bun-check",
+    "tests-reach-the-y-n-confirmation",
+    "the-agent-shell-hook-refuses-every",
+    "the-before-shell-hook-denies-a",
+    "the-claude-review-agent-sometimes-prints",
+    "the-command-drift-test-reads-every",
+    "the-decision-services-approvestage-resolvetask-amendtask",
+    "the-interminal-helper-in-tests-helpers",
+    "the-sisyphus-release-pr-is-opened",
+    "the-test-preload-sets-protocol-file",
+    "to-kill-an-ari-run-between",
+    "to-pin-which-commands-ari-verify",
+    "to-prove-a-race-with-the",
+    "when-a-piece-of-work-is",
+    "with-run-notify-set-ari-run",
+    "write-printable-non-ascii-characters-such"
+  ],
   "lastFailure": null,
   "lockHashes": {
     "argus/.gitignore": "2f30bc9d3105c469be675196d86385657962674faf245477dfd4d554837c4fcc",
@@ -2183,7 +2369,13 @@
     "sisyphus/src/testing/unit_harness_tests.blood": "52bd9789ca404326153fb7433bc41ca8e6dd1c41a53f67681277b14fc1833e35",
     "sisyphus/src/version.blood": "e95c5dbc67886d2803aa174fd9bafded72b790fbbc29565c34718ce38f852670"
   },
-  "notes": [],
+  "notes": [
+    {
+      "at": "2026-12-27T17:27:49.561Z",
+      "promoted": false,
+      "text": "Not every rule of verify has been broken on purpose yet. The histories in started_stories_tests.blood came from the first part; about 250 broken rules still wait for their run in a throwaway copy, and what they show follows after this task."
+    }
+  ],
   "question": null,
   "stage": 0,
   "stageTestHashes": {
@@ -2191,5 +2383,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
