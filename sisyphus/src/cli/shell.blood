@@ -1,7 +1,7 @@
 namespace sisyphus
 
 /// Runs Sisyphus on `args` (without the program name) and returns the exit code.
-pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Clock, clikit.Console } {
+pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Stdio, std.sys.Tty, std.sys.Clock, clikit.Console } {
     let w = scan_words(args)
     let before: Vec<str> = if w.command.is_empty() { args.clone() } else { args[..args.len() - w.rest.len() - 1].to_vec() }
     if repeated_option(before, global_spellings(["help", "interactive", "version", "json"]), true) is .Some(flag) { return report_fault(repeated_fault(flag), w.json) }
@@ -56,7 +56,7 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
 
 /// `sis help [command]`, as cli-core's `helpFor` reads its words: `--help`, `--json` and `--all`
 /// are its only options.
-priv fn help_command(tokens: [str], json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio } {
+priv fn help_command(tokens: [str], json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Tty } {
     let stray = first_stray(tokens, ["help", "json", "all", "no-help", "no-json", "no-all"], ["h", "j"])
     if !stray.is_empty() { return report_fault(unknown_option(stray, ["help", "json", "all"], "Run \"$CLI_BIN help [command]\" for usage."), json) }
     let words: Vec<str> = []
@@ -130,10 +130,10 @@ priv fn print_version(json: bool) -> u8 needs { std.sys.Stdio } {
     clikit.write_stdout(clikit.pretty(o.finish()))
 }
 
-priv fn root_help(json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio } {
+priv fn root_help(json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Tty } {
     let suggestions = suggestions_here()
     if json { return clikit.write_stdout(clikit.pretty(root_doc_json(suggestions))) }
-    clikit.write_stdout("${root_help_text(suggestions)}\n")
+    clikit.write_page("${root_help_text(suggestions)}\n")
 }
 
 /// The next commands for the current directory, none when it cannot be read.
@@ -145,14 +145,14 @@ priv fn suggestions_here() -> Vec<Suggestion> needs { std.sys.Fs, std.sys.FsSys,
     }
 }
 
-priv fn print_command_help(doc: clikit.CommandDoc, json: bool) -> u8 needs { std.sys.Stdio } {
+priv fn print_command_help(doc: clikit.CommandDoc, json: bool) -> u8 needs { std.sys.Stdio, std.sys.Tty } {
     if json { return clikit.write_stdout(clikit.pretty(command_doc_json(doc))) }
-    clikit.write_stdout("${command_help_text(doc)}\n")
+    clikit.write_page("${command_help_text(doc)}\n")
 }
 
 /// A stop of the parser: a help request for the command whose usage line is `usage`, or a refused
 /// command line.
-priv fn on_usage(kind: cli.UsageKind, usage: str, json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio } {
+priv fn on_usage(kind: cli.UsageKind, usage: str, json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Tty } {
     let s = cli_spec()
     match kind {
         .Help { .. } => {

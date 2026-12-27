@@ -28,8 +28,8 @@ priv struct HelpRequest {
 
 /// What a command line asks for.
 priv enum Request {
-    /// A text that is there already, with its colours.
-    Say(str),
+    /// A page that is there already, with its colours, or the document that stands for it.
+    Say { text: str, json: bool },
     /// The general help, which first looks at what fits the project.
     Overview { all: bool, json: bool },
     /// The menu of `--interactive`.
@@ -39,30 +39,31 @@ priv enum Request {
 }
 
 /// Runs Ariadne on the command-line words `args` and returns the exit code.
-priv fn exec(args: [str]) -> u8 needs { Deciding, std.os.Libc } {
+priv fn exec(args: [str]) -> u8 needs { Deciding, std.os.Libc, std.sys.Tty } {
     finished(try answered(args), asks_for_json(args))
 }
 
-priv fn answered(args: [str]) -> u8 needs { Deciding, std.os.Libc } fails { clikit.Fault } {
+priv fn answered(args: [str]) -> u8 needs { Deciding, std.os.Libc, std.sys.Tty } fails { clikit.Fault } {
     match read_request(args, ari_commands())? {
-        .Say(text) => write_page(text),
-        .Overview { all, json } => write_page(root_page(ari_commands(), help_suggestions(), all, json)),
+        .Say { text, json } => write_page(text, json),
+        .Overview { all, json } => write_page(root_page(ari_commands(), help_suggestions(), all, json), json),
         .Menu { json } => open_menu(ari_commands(), json)?,
         .Run(name, call) => {
             if call.json { provide { JsonConsole } { return clikit.report_outcome(run_named_command(name, call)?, true) } }
-            clikit.report_outcome(run_named_command(name, call)?, false)
+            report_answer(name, run_named_command(name, call)?)
         },
     }
 }
 
-/// Writes `page`, and leaves its colours out where the reader does not want them.
-priv fn write_page(page: str) -> u8 needs { std.sys.Env, std.sys.Stdio } {
-    clikit.write_stdout(if colour_supported() { page.clone() } else { clikit.strip_vt(page) })
+/// Writes `page`, and leaves its colours out where the reader does not want them. A document is written as it is.
+priv fn write_page(page: str, json: bool) -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Tty } {
+    let shown = if colour_supported() { page.clone() } else { clikit.strip_vt(page) }
+    if json { clikit.write_stdout(shown) } else { clikit.write_page(shown) }
 }
 
 /// The exit code of a program that made `ran`, whose failure it reports: 129, 130 or 143 once SIGHUP,
 /// SIGINT or SIGTERM has arrived, whatever the program made of it.
-priv fn finished(ran: Result<u8, clikit.Fault>, json: bool) -> u8 needs { std.sys.Stdio, Interrupts } {
+priv fn finished(ran: Result<u8, clikit.Fault>, json: bool) -> u8 needs { std.sys.Stdio, std.sys.Env, Interrupts } {
     if Interrupts.wait(0) is .Some(.Signal { number }) { return signal_code(number) }
     match ran {
         .Ok(code) => code,
@@ -79,7 +80,7 @@ priv fn read_request(args: [str], commands: [clikit.CommandDoc]) -> Request fail
     let is_menu = is_switched_on(opening.given, "interactive")
     let .Some(name) = opening.command.clone() else {
         if is_menu && !is_help && !is_version { return .Menu { json } }
-        if is_version && !is_help { return .Say(if json { clikit.pretty(version_document()) } else { version_page() }) }
+        if is_version && !is_help { return .Say { text: if json { clikit.pretty(version_document()) } else { version_page() }, json } }
         return .Overview { all: false, json }
     }
     if is_menu || is_version {
@@ -90,15 +91,15 @@ priv fn read_request(args: [str], commands: [clikit.CommandDoc]) -> Request fail
         let help = help_request(opening.rest)?
         if help.words.is_empty() { return .Overview { all: help.all, json } }
         refuse_removed(help.words)?
-        return .Say(command_page(commands, located(commands, command_named(commands, help.words[0])?, help.words[1..])?.command, help.all, json))
+        return .Say { text: command_page(commands, located(commands, command_named(commands, help.words[0])?, help.words[1..])?.command, help.all, json), json }
     }
     let named: Vec<str> = [name.clone()]
     named.append_move(leading_words(opening.rest))
     refuse_removed(named)?
     let asked = located(commands, command_named(commands, name)?, opening.rest)?
-    if is_help { return .Say(command_page(commands, asked.command, false, json)) }
+    if is_help { return .Say { text: command_page(commands, asked.command, false, json), json } }
     let call = command_call(asked.command, asked.words, json)?
-    if commands_below(commands, asked.command.name).is_empty() { .Run(asked.command.name.clone(), call) } else { .Say(command_page(commands, asked.command, false, json)) }
+    if commands_below(commands, asked.command.name).is_empty() { .Run(asked.command.name.clone(), call) } else { .Say { text: command_page(commands, asked.command, false, json), json } }
 }
 
 /// `rejectRetired`: refuses `words` that start with the path of a removed command, and names what replaces it.

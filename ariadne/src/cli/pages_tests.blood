@@ -22,7 +22,7 @@ priv fn page_suggestions() -> Vec<HelpSuggestion> {
 /// What the program with `commands` answers to `args`, as the query `cli-pages` writes it.
 priv fn told_answer(args: [str], commands: [clikit.CommandDoc]) -> str {
     let told = match (try read_request(args, commands)) {
-        .Ok(.Say(page)) => "exit 0 $page",
+        .Ok(.Say { text: page, .. }) => "exit 0 $page",
         .Ok(.Overview { all, json }) => "exit 0 ${root_page(commands, page_suggestions(), all, json)}",
         .Ok(.Menu { .. }) => "exit 0 the menu\n",
         .Ok(.Run(name, _)) => "exit 0 runs $name\n",

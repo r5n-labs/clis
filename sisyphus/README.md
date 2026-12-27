@@ -73,7 +73,7 @@ Configuration has an [editor schema](https://github.com/r5n-labs/clis/blob/devel
 - Sisyphus is a native binary for the [platforms above](#install). On Windows, Intel Macs and Alpine only 0.17, which needs Bun, is left (`@r5n/sisyphus@0.17`), and it gets no further releases.
 - Commands, options, JSON documents and exit codes stay as they were, and so do the config, the stones, the release PR and the generated workflows. A release prepared by 0.17 still publishes, and one that 0.17 left unfinished still resumes.
 - A new project's `.sisyphus/config.json` holds only the settings that differ from the defaults.
-- Questions are drawn on stderr, so they need a terminal there as well as on stdin and stdout. Other text output has no colour.
+- Questions are drawn on stderr, so they need a terminal there as well as on stdin and stdout. Other text output has no colour, except that a terminal shows `error:` in red and dims the hint of a failure. At a terminal the help breaks its lines between words.
 - GitLab operations need `curl`.
 - `--npm=false` and the like are refused with exit code 2: use `--no-npm`.
 - `commits.skip.messagePatterns` and the version patterns of release units are PCRE instead of JavaScript regular expressions; the common syntax is the same.

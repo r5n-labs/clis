@@ -40,7 +40,23 @@ test "clikit: prompt frames show the question, the choices and the keys" {
     let hinted = list_of("Do?", ["go", "leave"], 0)
     hinted.choices[0].hint = "Start"
     hinted.choices[1].hint = "Stop"
-    assert plain(hinted, 40, 24) == "? Do?\n  › go     Start\n    leave  Stop\n  KEYS"
+    assert plain(hinted, 40, 24) == "? Do?\n  › go  Start\n    leave\n  KEYS"
+    hinted.list.at = 1
+    assert plain(hinted, 40, 24) == "? Do?\n    go\n  › leave  Stop\n  KEYS"
+}
+
+test "clikit: prompt frames show a hint below a label that leaves it no room" {
+    let a = list_of("Do?", ["a label with many words", "leave"], 0)
+    a.choices[0].hint = "Start all of it"
+    assert plain(a, 44, 24) == "? Do?\n  › a label with many words  Start all of it\n    leave\n  KEYS"
+    assert plain(a, 43, 24) == "? Do?\n  › a label with many words\n      Start all of it\n    leave\n  KEYS"
+    assert plain(a, 43, 6) == "? Do?\n  › a label with many words\n      Start all of it\n    leave\n  KEYS"
+    assert plain(a, 43, 5) == "? Do?\n  › a label with many words  Start all of…\n    leave\n  KEYS"
+    assert plain(a, 14, 24) == "? Do?\n  › a label w…\n      Start\n      all of\n      it\n    leave\n  KEYS"
+    assert plain(a, 14, 7) == "? Do?\n  › a label w…\n      Start\n      all of…\n    leave\n  KEYS"
+    a.list.many = true
+    a.list.ticked = [true, false]
+    assert plain(a, 43, 24) == "? Do?\n  › [x] a label with many words\n          Start all of it\n    [ ] leave\n  KEYS"
 }
 
 test "clikit: prompt frames dim what is disabled and say so without colour" {
@@ -48,9 +64,9 @@ test "clikit: prompt frames dim what is disabled and say so without colour" {
     a.choices[1].disabled = true
     a.choices[2].disabled = true
     a.choices[2].hint = "Broken"
-    assert plain(a, 40, 24) == "? Do?\n  › go\n    leave  not available\n    stay   Broken\n  KEYS"
+    assert plain(a, 40, 24) == "? Do?\n  › go\n    leave  not available\n    stay  Broken\n  KEYS"
     a.choices[2].hint = ""
-    assert plain(a, 40, 24) == "? Do?\n  › go\n    leave  not available\n    stay   not available\n  KEYS"
+    assert plain(a, 40, 24) == "? Do?\n  › go\n    leave  not available\n    stay  not available\n  KEYS"
     let coloured = frame_of(a, Look { width: 40, height: 24, colour: true })
     assert coloured.rows[2].text.contains("\u{1b}[2mleave\u{1b}[0m") && !coloured.rows[1].text.contains("\u{1b}[2m")
     a.list.many = true
@@ -99,6 +115,7 @@ test "clikit: prompt frames fit any terminal" {
         for height in 3..12 {
             for at in [0u64, 14, 29] {
                 let a = list_of("A question that is longer than a narrow row", labels, at)
+                if at == 0 { a.choices[at].hint = "it was never released" }
                 if at == 14 { a.list.complaint = "Pick another one" }
                 let f = frame_of(a, Look { width, height, colour: false })
                 assert f.rows.len() <= height

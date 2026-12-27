@@ -1,0 +1,39 @@
+namespace ariadne
+
+/// The commands whose lines start with how a gate or a task did.
+priv const VERDICT_COMMANDS: [str; 3] = ["check", "done", "verify"]
+priv const GOOD_WORDS: [str; 3] = ["pass", "ok", "done"]
+priv const BAD_WORDS: [str; 4] = ["FAIL", "FAILED", "REGRESSED", "unreadable"]
+/// A task that waits for a person.
+priv const WAITING_WORD: str = "blocked"
+priv const STATUS_LABEL: str = "Status: "
+priv const FIELD_GAP: str = "  "
+
+/// Writes what the command `name` answered and returns its exit code. A person at a terminal sees in the colour of a
+/// status whether it is good; every other reader gets the text as it is.
+priv fn report_answer(name: str, move answer: clikit.Outcome) -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    if clikit.shows_colours(1) && colour_supported() { answer.text = with_status_colours(name, answer.text) }
+    clikit.report_outcome(answer, false)
+}
+
+/// `text` of the command `name` with its statuses in colour.
+priv fn with_status_colours(name: str, text: str) -> str {
+    if name == "task" { return std.text.join(text.split("\n").map({ line => with_task_status(line) }), "\n") }
+    if !VERDICT_COMMANDS.any({ command => command == name }) { return text.clone() }
+    std.text.join(text.split("\n").map({ line => with_status_at(line, 0, " ") }), "\n")
+}
+
+/// A line of `ari task`: the status is the second field of a list, and the first one behind its label.
+priv fn with_task_status(line: str) -> str {
+    if line.starts_with(STATUS_LABEL) { return with_status_at(line, STATUS_LABEL.len(), FIELD_GAP) }
+    let gap = line.find(FIELD_GAP) ?? line.len()
+    if gap == line.len() { line.clone() } else { with_status_at(line, gap + FIELD_GAP.len(), FIELD_GAP) }
+}
+
+/// `line` with the word between `start` and the next `end` in its colour when it is a status.
+priv fn with_status_at(line: str, start: u64, end: str) -> str {
+    let length = line[start..].find(end) ?? line.len() - start
+    let word: str = line[start..start + length].clone()
+    let colour: Colour = if GOOD_WORDS.any({ good => good == word }) { .Green } else if BAD_WORDS.any({ bad => bad == word }) { .Red } else if word == WAITING_WORD { .Yellow } else { return line.clone() }
+    "${line[..start]}${coloured(colour, word)}${line[start + length..]}"
+}

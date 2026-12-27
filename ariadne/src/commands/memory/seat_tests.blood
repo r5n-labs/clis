@@ -44,6 +44,9 @@ priv struct SeatState {
     lines: Vec<str> = []
     frame: str = ""
     is_open: bool = false
+    /// Whether they went through the choices, whose hints show one at a time.
+    has_looked: bool = false
+    is_looking: bool = false
     has_answered: bool = false
     asked: SeatQuestion = SeatQuestion {}
     next: u64 = 0
@@ -66,6 +69,8 @@ priv layer ScriptedSeat(move script: Vec<str>, root: str, columns: u64): clikit.
     fn open() -> clikit.RawConsole fails { std.sys.IoError } {
         std.sync.Shared.with_mutex<SeatState, ()>(state, |mut s: SeatState| {
             s.is_open = true
+            s.has_looked = false
+            s.is_looking = false
             s.has_answered = false
         })
         clikit.Console.open()?
@@ -77,6 +82,7 @@ priv layer ScriptedSeat(move script: Vec<str>, root: str, columns: u64): clikit.
     }
     fn hear(mut _raw: clikit.RawConsole, limit: Option<u64>) -> clikit.Heard fails { std.sys.IoError } {
         if limit is .Some(_) { return .Quiet }
+        if std.sync.Shared.with_mutex<SeatState, bool>(state, |mut s: SeatState| -> bool { looks_on(mut s) }) { return .Typed { bytes: std.bytes.of_str(DOWN_KEY) } }
         let at = std.sync.Shared.with_mutex<SeatState, u64>(state, |mut s: SeatState| -> u64 { s.next += 1; s.next - 1 })
         let answer: str = if at < script.len() { script[at].clone() } else { "null" }
         if (try parse_js(answer)) is .Ok(given) && given is .Object { .. } {
@@ -84,7 +90,6 @@ priv layer ScriptedSeat(move script: Vec<str>, root: str, columns: u64): clikit.
             answer = if given.get_view("answer") is .Some(late) { compact_json(late) } else { "null" }
         }
         let keys = std.sync.Shared.with_mutex<SeatState, str>(state, |mut s: SeatState| -> str {
-            if !s.has_answered { s.asked = seat_question(s.frame) }
             s.has_answered = true
             s.lines.push(question_line(s.asked, answer))
             seat_keys(s.asked, answer)
@@ -103,6 +108,25 @@ priv layer CalmTty: std.sys.Tty {
     fn winsize(_fd: std.os.Fd) -> std.sys.Winsize fails { std.sys.IoError } { fail std.sys.io(.Other { code: 25 }, "tty") }
     fn raw_mode(_fd: std.os.Fd) -> std.sys.TtyMode fails { std.sys.IoError } { std.sys.TtyMode { words: [0; 9] } }
     fn restore(_fd: std.os.Fd, _mode: std.sys.TtyMode) fails { std.sys.IoError } {}
+}
+
+/// Takes what the frame shows of a question that nobody has answered yet. True while the pointer has to go on to show
+/// the hint of another choice; it ends where it started.
+priv fn looks_on(mut s: SeatState) -> bool {
+    if s.has_answered || s.has_looked { return false }
+    let seen = seat_question(s.frame)
+    if !s.is_looking {
+        s.asked = seen
+        s.is_looking = true
+        s.has_looked = !(s.asked.kind is .Select | .Many)
+        return !s.has_looked
+    }
+    if seen.at == s.asked.at {
+        s.has_looked = true
+        return false
+    }
+    s.asked.choices[seen.at].hint = seen.choices[seen.at].hint.clone()
+    true
 }
 
 priv fn said_line(text: str) -> str {
@@ -148,8 +172,6 @@ priv fn seat_question(frame: str) -> SeatQuestion {
         return q
     }
     q.kind = if keys.contains("y/n answer") { .Confirm } else if keys.contains("Space toggle") { .Many } else { .Select }
-    let gaps: Vec<str> = []
-    let widest: u64 = 0
     for i in 1..rows.len() - 1 {
         let parts = painted(rows[i])
         if parts[0].1.contains(SEAT_POINTER) { q.at = i - 1 }
@@ -161,14 +183,9 @@ priv fn seat_question(frame: str) -> SeatQuestion {
             if label.is_empty() { at = 2 } else { parts[1].1 = label }
         }
         let (paint, label) = parts[at].clone()
-        widest = std.num.max(widest, std.text.str_width(label))
-        gaps.push(if parts.len() > at + 1 { parts[at + 1].1.clone() } else { "" })
-        q.choices.push(SeatChoice { label, disabled: paint == "2", ticked })
-    }
-    for i in 0..gaps.len() {
-        let gap = 2 + widest - std.text.str_width(q.choices[i].label)
-        if !gaps[i].is_empty() { q.choices[i].hint = gaps[i][gap..].clone() }
-        if q.choices[i].disabled && q.choices[i].hint == CLOSED_HINT { q.choices[i].hint = "" }
+        let hint: str = if parts.len() > at + 1 { parts[at + 1].1["  ".len()..].clone() } else { "" }
+        let disabled = paint == "2"
+        q.choices.push(SeatChoice { label, hint: if disabled && hint == CLOSED_HINT { "" } else { hint }, disabled, ticked })
     }
     q
 }

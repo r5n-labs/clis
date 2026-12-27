@@ -85,7 +85,7 @@ Hydra supports only GitHub runners on macOS and Linux; a `config.json` with anot
 - **Install the service again.** A launchd agent or systemd unit that 2.x installed keeps working after the update, because the package still has the script it starts, but it needs Bun. Run `hydra service install` once: it writes the new definition and starts the supervisor again, and the runners keep running meanwhile. `hydra service` and `hydra doctor` say whether that is still to be done. Do it before you remove Bun. For a LaunchDaemon that you installed yourself, install what `hydra service install --dry-run --daemon` prints.
 - Hydra is a native binary for the [platforms above](#install). On Intel Macs and Alpine only 2.x, which needs Bun, is left (`@r5n/hydra@2`), and it gets no further releases. Windows never worked.
 - Commands, options, JSON documents and exit codes stay as they were, and so do the home, its `config.json`, records and alert queue. A 2.x Hydra and this one can use the same home.
-- Text output is plain: no colours, boxes or spinners. A failure begins with `error:`, its advice with `hint:`. Scripts that read text should use `--json`.
+- Text output is plain: no boxes or spinners, and no colours but those of a failure. A failure begins with `error:`, its advice with `hint:`. At a terminal the help breaks its lines between words, `error:` is red and the hint dimmed; a pipe, `--json`, `NO_COLOR` and `TERM=dumb` get no colours. Scripts that read text should use `--json`.
 - A GitHub App needs `openssl` on `PATH`.
 - On Linux arm64 Hydra installs GitHub's arm64 runner; 2.x installed the x64 one.
 - To go back to 2.x, run `hydra service uninstall` first: 2.x has no program at the path that the new definition names.

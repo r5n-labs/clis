@@ -49,7 +49,7 @@ priv fn open_menu(commands: [clikit.CommandDoc], json: bool) -> u8 needs { Decid
     if json { fail clikit.usage_error("Interactive mode cannot be combined with --json", "Pass a command and its arguments instead") }
     if !clikit.can_ask(false) { fail clikit.usage_error("Interactive mode requires a terminal", "Pass a command and its arguments to run non-interactively") }
     let (_, columns) = clikit.Console.size()
-    let suggested = help_section("Suggested:", fitted_columns(suggested_columns(help_suggestions()), columns))
+    let suggested = clikit.fit_page(suggested_section(help_suggestions()), columns)
     let start = "${shown_name(NAME)} ${shown_hint("v$VERSION")}\n${if suggested.is_empty() { "" } else { "\n$suggested\n" }}\n"
     show_menu_text("$CLEAR_SCREEN${if colour_supported() { start } else { clikit.strip_vt(start) }}")
     let pointers: Map<str, u64> = Map.new()
@@ -95,7 +95,7 @@ priv fn run_from_menu(command: clikit.CommandDoc) -> Option<u8> needs { Deciding
 
 priv fn answered_from_menu(command: clikit.CommandDoc) -> u8 needs { Deciding, std.os.Libc } fails { clikit.Fault } {
     let call = if command.prompts { CommandCall { options: options_json(parse_words([], command.options)?, command.options), operands: [], json: false } } else { command_call(command, [], false)? }
-    clikit.report_outcome(run_named_command(command.name, call)?, false)
+    report_answer(command.name, run_named_command(command.name, call)?)
 }
 
 /// Writes what belongs to the menu itself where its questions are, so stdout stays that of the commands. A terminal

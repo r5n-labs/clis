@@ -6,7 +6,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same but for the next row |
+| A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr, without a frame; at a terminal `error:` is red and the hint dimmed, and `--json`, `NO_COLOR` and `TERM=dumb` leave the colours out | the house style of the CLIs written in Blood; the JSON document is the same but for the next row |
+| A page of the help is the same everywhere, so a terminal breaks its long lines inside words | at a terminal a description goes on below its own column, and one behind a very long command starts below that command; every other reader gets the page of TypeScript byte for byte | a person can read the help in 80 columns |
+| `ari task`, `ari check`, `ari done` and `ari verify` have no colours | at a terminal `pass`, `ok` and `done` are green, `FAIL`, `FAILED`, `REGRESSED` and `unreadable` red, and `blocked` yellow | a person sees at once what needs them |
 | The JSON document of a failure without a hint has no `hint` | `"hint": null` | `clikit` writes the same members for every CLI written in Blood; a reader that asks for the hint finds none in both |
 | With `--json` the text of a failure is written before its JSON document | after it | `clikit` does so for every CLI written in Blood; only a terminal shows the order, because the text goes to stderr and the document to stdout |
 | Below `caused by:` stands the hint of that cause | it is left out | a failure of `clikit` keeps the messages of its causes, as the JSON document of both versions does; the hint of the failure itself is shown |
@@ -198,7 +200,7 @@ Its lists look like those of the browser below.
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones break between words, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
-| A list shows the hint of the choice under the pointer | the hint of every choice stands beside its label, and a label with a hint is cut to half of the terminal | `clikit` draws every list like this; without the cut a long entry would leave no room for its hint |
+| The hint of the choice under the pointer stands in brackets beside its label, and the terminal breaks it | it stands beside the label without brackets, or in a row below it when it has no room there | `clikit` draws every list like this |
 | A choice that cannot be picked is dimmed, and says why only where ari has a hint for it | without a hint it says `not available` | `clikit` tells it in words, because not every terminal dims |
 
 ## Configuration

@@ -151,7 +151,7 @@ priv fn compare_labels(mut r: Recording, dir: str, title: str, texts: [str]) nee
     compare_lines(mut r, dir, title, "memory-labels", asked, own)?
 }
 
-test "command: a label of the browser is cut where TypeScript cuts it, and at half of the terminal beside a hint" {
+test "command: a label of the browser is cut where TypeScript cuts it, with and without a hint" {
     provide { std.sys.Host, clikit.Console.Live } {
         let r = recording("memory-labels")?
         let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
@@ -159,8 +159,7 @@ test "command: a label of the browser is cut where TypeScript cuts it, and at ha
         compare_labels(mut r, t.path(), "labels", thrown_texts(81, RECORDED_LABELS, CHOICE_PIECES, 12))?
         compare_labels(mut r, t.path(), LIVE_TITLE, thrown_texts(82, live_rounds(LIVE_LABELS), CHOICE_PIECES, 30))?
         provide { ScriptedSeat([], t.path(), 20) } {
-            assert browse_choice("a label of 21 letters", "a hint", false).label == "a label o…"
-            assert browse_choice("ten cells!", "a hint", false).label == "ten cells!" && browse_choice("ten cells!!", "a hint", false).label == "ten cells…"
+            for label in ["a label of 21 letters", "14 cells of it", "15 cells of it!"] { assert browse_choice(label, "a hint", false).label == browse_choice(label, "", false).label }
         }
         close_recording(r)?
     }

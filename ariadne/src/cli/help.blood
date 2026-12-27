@@ -123,11 +123,7 @@ priv fn option_rows(options: [clikit.OptionDoc]) -> Vec<(str, str)> {
 
 /// The commands that fit the project now, for the help and the menu, or nothing.
 priv fn suggested_section(suggestions: [HelpSuggestion]) -> str {
-    help_section("Suggested:", help_columns(suggested_columns(suggestions)))
-}
-
-priv fn suggested_columns(suggestions: [HelpSuggestion]) -> Vec<(str, str)> {
-    suggestions.to_vec().map({ one => (shown_command(one.command), one.reason.clone()) })
+    help_section("Suggested:", help_columns(suggestions.to_vec().map({ one => (shown_command(one.command), one.reason.clone()) })))
 }
 
 priv fn exit_code_section() -> str {

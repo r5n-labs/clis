@@ -221,12 +221,15 @@ priv fn frame_of(a: Asked, look: Look) -> Frame {
         cursor = .Some((rows.len(), cell))
         rows.push(row)
     } else {
-        let taken = rows.len() + complained
+        let below = hint_below(a, left_of(look.height, rows.len() + complained + keys.len() + LEAST_CHOICES), look)
+        let taken = rows.len() + complained + below.len()
         if a.choices.len() > left_of(look.height, taken + keys.len()) { keys = key_lines("${a.list.at + 1} of ${a.choices.len()}", a.keys, key_room, look) }
         let room = std.num.max(left_of(look.height, taken + keys.len()), 1)
         let start = window_start(a.choices.len(), a.list.at, room)
-        let widest = widest_label(a.choices)
-        for i in start..std.num.min(start + room, a.choices.len()) { rows.push(choice_row(a, i, widest, look)) }
+        for i in start..std.num.min(start + room, a.choices.len()) {
+            rows.push(choice_row(a, i, below.is_empty(), look))
+            if i == a.list.at { rows.append_cloned(below) }
+        }
     }
     if !complaint.is_empty() {
         let row = Row {}
@@ -280,16 +283,9 @@ priv fn joined_keys(keys: [str], width: u64) -> Vec<str> {
     lines
 }
 
-/// The cells of the widest label, which the hints stand behind; 0 when there is no hint.
-priv fn widest_label(choices: [Choice]) -> u64 {
-    let widest: u64 = 0
-    if choices.all({ c => c.hint.is_empty() && !c.disabled }) { return widest }
-    for c in choices { widest = std.num.max(widest, std.text.str_width(sanitise(c.label, false))) }
-    widest
-}
-
-/// The row of choice `i`, its hint behind the `widest` label.
-priv fn choice_row(a: Asked, i: u64, widest: u64, look: Look) -> Row {
+/// The row of choice `i`. Its hint stands behind it under the pointer when it is `beside` the label, and
+/// behind a disabled choice, which the pointer never reaches.
+priv fn choice_row(a: Asked, i: u64, beside: bool, look: Look) -> Row {
     let here = i == a.list.at
     let row = Row {}
     add(mut row, look, .Accent, if here { "$INDENT› " } else { "$INDENT$INDENT" })
@@ -298,11 +294,28 @@ priv fn choice_row(a: Asked, i: u64, widest: u64, look: Look) -> Row {
     if a.list.many { add(mut row, look, if choice.disabled { .Dim } else if a.list.ticked[i] { .Good } else { .Plain }, if a.list.ticked[i] { "[x] " } else { "[ ] " }) }
     add(mut row, look, paint, choice.label)
     let hint: str = if choice.disabled && choice.hint.is_empty() { DISABLED_HINT } else { choice.hint.clone() }
-    if hint.is_empty() { return row }
-    let gap = INDENT.clone()
-    for _ in std.text.str_width(sanitise(choice.label, false))..widest { gap.push(" ") }
-    add(mut row, look, .Dim, "$gap$hint")
+    if !hint.is_empty() && (choice.disabled || here && beside) { add(mut row, look, .Dim, "$INDENT$hint") }
     row
+}
+
+/// The rows with the hint of the choice under the pointer when it has no room beside its label, at most
+/// `most` of them, the last one ending in an ellipsis when more follow.
+priv fn hint_below(a: Asked, most: u64, look: Look) -> Vec<Row> {
+    let choice = a.choices[a.list.at]
+    if most == 0 || choice.hint.is_empty() || choice.disabled { return [] }
+    let margin = "$INDENT$INDENT${if a.list.many { "    " } else { "" }}"
+    let hint = sanitise(choice.hint, false)
+    if fits("$margin${sanitise(choice.label, false)}$INDENT$hint", look.width) { return [] }
+    let width = std.num.max(left_of(look.width, margin.len() + INDENT.len()), 1)
+    let parts = wrap(hint, width)
+    let rows: Vec<Row> = []
+    for i in 0..std.num.min(parts.len(), most) {
+        let part = hint[parts[i].from..parts[i].to]
+        let row = Row {}
+        add(mut row, look, .Dim, "$margin$INDENT${if i + 1 == most && parts.len() > most { cut("$part$ELLIPSIS", width) } else { part }}")
+        rows.push(row)
+    }
+    rows
 }
 
 /// The row a text is typed in, and the cell of the cursor. A long text scrolls so that the cursor

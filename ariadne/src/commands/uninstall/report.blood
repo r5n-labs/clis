@@ -32,7 +32,7 @@ priv fn removal_text(rows: [UninstallRow], planned: bool, colours: bool) -> str 
         lines.push(fit_line("$INSTALL_INDENT${tinted(colours, removal_colour(row.action), word)}${in_column(row.file ?? "", INSTALL_FILE_WIDTH)}${tinted(colours, .Dim, removal_name(row))}"))
         for told in [row.detail.clone(), row.reason.clone(), row.hint.clone()] {
             let .Some(text) = told else { continue }
-            for line in wrapped(text, REMOVAL_DETAIL_WIDTH) { lines.push("$INSTALL_INDENT${std.text.repeat(" ", INSTALL_ACTION_WIDTH)}${tinted(colours, .Dim, line)}") }
+            for line in clikit.wrap_words(text, REMOVAL_DETAIL_WIDTH) { lines.push("$INSTALL_INDENT${std.text.repeat(" ", INSTALL_ACTION_WIDTH)}${tinted(colours, .Dim, line)}") }
         }
     }
     std.text.join(lines, "\n")
@@ -49,8 +49,8 @@ priv fn removal_name(row: UninstallRow) -> str {
 priv fn kept_text(kept: [KeptThing], colours: bool) -> str {
     let lines: Vec<str> = []
     for thing in kept {
-        lines.append_move(wrapped(thing.what, INSTALL_WIDTH))
-        for line in wrapped(thing.how, INSTALL_WIDTH - INSTALL_INDENT.len()) { lines.push(tinted(colours, .Dim, "$INSTALL_INDENT$line")) }
+        lines.append_move(clikit.wrap_words(thing.what, INSTALL_WIDTH))
+        for line in clikit.wrap_words(thing.how, INSTALL_WIDTH - INSTALL_INDENT.len()) { lines.push(tinted(colours, .Dim, "$INSTALL_INDENT$line")) }
     }
     std.text.join(lines, "\n")
 }

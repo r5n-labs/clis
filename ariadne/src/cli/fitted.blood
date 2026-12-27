@@ -1,72 +1,32 @@
 namespace ariadne
 
-/// The cells that a second column needs beside the first. With less, each text stands below what it explains.
-priv const LEAST_TEXT_CELLS: u64 = 24
-priv const COLUMN_GAP: u64 = 2
-priv const TEXT_BELOW_INDENT: u64 = 6
+/// The end of a column in a line that has several.
+priv const COLUMN_END: str = "  "
 
 /// `text` for a terminal with `columns` cells in a row. A longer line breaks between words and goes on below its own
-/// indent. A word that no row can hold stays whole, so a person can copy it.
+/// indent, or below its second column. A word that no row can hold stays whole, so a person can copy it.
 priv fn fitted(text: str, columns: u64) -> str {
     let out: Vec<str> = []
     for line in text.split("\n") {
-        if shown_cells(line) <= columns {
+        if clikit.shown_cells(line) <= columns {
             out.push(line.clone())
             continue
         }
         let indent = line.len() - line.trim_start().len()
         let margin: str = line[..indent].clone()
-        let words: str = line[indent..].clone()
-        for row in wrapped(words, columns - std.num.min(columns, indent)) { out.push("$margin$row") }
+        let label = first_column(line[indent..], columns / 2)
+        let beside = indent + clikit.shown_cells(label)
+        let words: str = line[indent + label.len()..].clone()
+        let rows = clikit.wrap_words(words, columns - std.num.min(columns, beside))
+        for i in 0..rows.len() { out.push(if i == 0 { "$margin$label${rows[i]}" } else { "${std.text.repeat(" ", beside)}${rows[i]}" }) }
     }
     std.text.join(out, "\n")
 }
 
-/// `help_columns` for a terminal with `columns` cells in a row.
-priv fn fitted_columns(rows: [(str, str)], columns: u64) -> Vec<str> {
-    let (widest, longest): (u64, u64) = (0, 0)
-    for (left, right) in rows {
-        widest = std.num.max(widest, shown_cells(left))
-        longest = std.num.max(longest, shown_cells(right))
-    }
-    let beside = COLUMN_GAP + widest + COLUMN_GAP
-    if beside + longest <= columns { return help_columns(rows) }
-    let is_below = beside + LEAST_TEXT_CELLS > columns
-    let indent = if is_below { TEXT_BELOW_INDENT } else { beside }
-    let out: Vec<str> = []
-    for (left, right) in rows {
-        let start = "${std.text.repeat(" ", COLUMN_GAP)}$left"
-        let texts = wrapped(right, columns - std.num.min(columns, indent))
-        if is_below || texts.is_empty() { out.push(start.clone()) }
-        for i in 0..texts.len() {
-            let is_beside = i == 0 && !is_below
-            let margin = if is_beside { "$start${std.text.repeat(" ", indent - shown_cells(start))}" } else { std.text.repeat(" ", indent) }
-            out.push("$margin${texts[i]}")
-        }
-    }
-    out
-}
-
-/// `wrap`: `text` in lines of at most `width` cells. A longer word has a line of its own.
-priv fn wrapped(text: str, width: u64) -> Vec<str> {
-    let lines: Vec<str> = []
-    for paragraph in text.split("\n") {
-        let line = ""
-        for word in paragraph.split(" ") {
-            let next = if line.is_empty() { word.clone() } else { "$line $word" }
-            if !line.is_empty() && std.text.str_width(clikit.strip_vt(next)) > width {
-                lines.push(line)
-                line = word.clone()
-            } else {
-                line = next
-            }
-        }
-        if !line.is_empty() { lines.push(line) }
-    }
-    lines
-}
-
-/// The cells that `text` takes in a row. A colour takes none.
-priv fn shown_cells(text: str) -> u64 {
-    std.text.str_width(clikit.strip_vt(text))
+/// The first column of `line` with the space behind it, or nothing when it has one column or the first takes more than
+/// `most` cells.
+priv fn first_column(line: str, most: u64) -> str {
+    let end: u64 = line.find(COLUMN_END) ?? line.len()
+    let next = line.len() - line[end..].trim_start().len()
+    if next == line.len() || clikit.shown_cells(line[..next]) > most { "" } else { line[..next].clone() }
 }
