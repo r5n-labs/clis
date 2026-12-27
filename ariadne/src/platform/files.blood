@@ -117,9 +117,18 @@ priv fn link_at(path: str) -> Option<str> needs { std.sys.Fs } {
 
 /// `readFileSync(path)`.
 priv fn read_bytes(path: str) -> Vec<u8> needs { std.sys.Fs } fails { clikit.Fault } {
-    std.sys.Fs.read(path) catch {
-        e => if e.kind is .IsDir { fail plain_fault("${system_words(e.kind)}, read") } else { fail file_fault("open", path, e) },
-    }
+    std.sys.Fs.read(path) catch { e => fail read_fault(path, e) }
+}
+
+/// Why the file `path` cannot be read.
+priv fn read_fault(path: str, e: std.sys.IoError) -> clikit.Fault {
+    if e.kind is .IsDir { plain_fault("${system_words(e.kind)}, read") } else { file_fault("open", path, e) }
+}
+
+/// `read_file`, or `.None` when nothing stands at `path`.
+priv fn read_file_if_there(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let bytes = std.sys.Fs.read(path) catch { e => if e.kind is .NotFound { return .None } else { fail read_fault(path, e) } }
+    .Some(std.text.from_utf8_lossy(bytes))
 }
 
 /// `readFileSync(path, "utf8")`: bytes that are not UTF-8 become U+FFFD, and a byte order mark stays.
@@ -156,6 +165,12 @@ priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = here is .Some(s) && s.kind is .Dir
     if directory { fail plain_fault("Path is a directory: rm returned EISDIR (is a directory) $path") }
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
+}
+
+/// `rmSync(path, { force: true, recursive: true })`: removes a directory with all it holds, a file or a
+/// link, but never what a link leads to.
+priv fn remove_tree(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.remove_tree(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
 }
 
 /// `tmpdir()` of Node.

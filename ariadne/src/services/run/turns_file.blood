@@ -44,12 +44,9 @@ priv fn append_launch(paths: RunPaths, base: LineBase, role: AgentRole, turn: Op
 
 /// `readTurns`: the lines about `run` that this ari knows, none when there is no such file.
 priv fn read_turns(paths: RunPaths, run: str) -> Vec<TurnLine> needs { std.sys.Fs } fails { clikit.Fault } {
-    let path = turns_file(paths, run)
-    let bytes = std.sys.Fs.read(path) catch {
-        e => if e.kind is .NotFound { return [] } else { fail if e.kind is .IsDir { plain_fault("${system_words(e.kind)}, read") } else { file_fault("open", path, e) } },
-    }
     let out: Vec<TurnLine> = []
-    for source in std.text.from_utf8_lossy(bytes).split("\n") {
+    let .Some(text) = read_file_if_there(turns_file(paths, run))? else { return out }
+    for source in text.split("\n") {
         if parse_js_loosely(source) is .Some(value) && read_turn_line(value) is .Some(line) { out.push(line.clone()) }
     }
     out

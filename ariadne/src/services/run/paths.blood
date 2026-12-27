@@ -62,7 +62,7 @@ priv fn run_paths_under(common: str, main_checkout: str) -> RunPaths {
 /// `canonical`: `path` without links, or as it is when nothing stands there.
 priv fn canonical_or_given(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let found = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))
-    if found is .Err(e) && e.kind is .NotFound { return normal_path(path) }
+    if found is .Err(e) && e.kind is .NotFound { return resolve_path(SEPARATOR, path) }
     real_path(path)?
 }
 

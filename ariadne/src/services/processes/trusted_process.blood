@@ -304,16 +304,8 @@ priv fn capture_output(p: TrustedProcess, mut w: ProcessWatch, bytes: [u8]) need
 }
 
 priv fn start_trusted(p: TrustedProcess, held: bool, recorded: bool) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
-    let name = p.argv[0].clone()
     let given = value_in(p.vars, PATH_VARIABLE) ?? ""
-    let found = program_in(if given.is_empty() && !held { DEFAULT_PATH.clone() } else { given }, p.cwd, name)
-    let program = if name.contains("/") { name.clone() } else { found.clone() ?? name.clone() }
-    if held && found.is_none() { fail start_fault(p, "$name was not found") }
-    if found.is_none() && !name.contains("/") { fail start_fault(p, "Executable not found in $$PATH: \"$name\"") }
-    if found is .Some(path) && is_text_without_shebang(path) {
-        fail start_fault(p, if held { "$name is text without a #! line" } else { "${system_words(.Other { code: ENOEXEC })}, posix_spawn '$program'" })
-    }
-    let argv: Vec<str> = if held { [GATE_SHELL.clone(), "-c", GATE_SCRIPT.clone(), GATE_NAME.clone(), if name.starts_with("-") { program.clone() } else { name }] } else { [program.clone()] }
+    let argv: Vec<str> = if held { gated_words(p, given)? } else { [spawned_program(given, p.cwd, p.argv[0]) catch { f => fail start_fault(p, f.message) }] }
     for word in p.argv[1..] { argv.push(word.clone()) }
     let stdout: std.sys.Stream = if recorded { .Capture } else {
         match p.stdout {
@@ -325,7 +317,7 @@ priv fn start_trusted(p: TrustedProcess, held: bool, recorded: bool) -> std.sys.
     let options = std.sys.SpawnOptions { stdin: if held || p.input.is_some() { .Pipe } else { .Null }, stdout, stderr: if recorded { .Capture } else { .Inherit }, own_group: false, reset_sigpipe: true }
     start_apart(argv, p.cwd, p.vars, options) catch {
         e => {
-            let cause = "${system_words(e.kind)}, posix_spawn '${argv[0]}'"
+            let cause = spawn_words(e, argv[0])
             let too_long = e.kind is .Other { code } && code == E2BIG
             if too_long && p.too_long is .Some(other) { fail with_cause(other, cause) }
             let f = start_fault(p, cause)
@@ -333,6 +325,29 @@ priv fn start_trusted(p: TrustedProcess, held: bool, recorded: bool) -> std.sys.
             fail f
         },
     }
+}
+
+/// The gate, with the name of the program of `p` behind it.
+priv fn gated_words(p: TrustedProcess, path: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let name = p.argv[0].clone()
+    let .Some(found) = program_in(path, p.cwd, name) else { fail start_fault(p, "$name was not found") }
+    if is_text_without_shebang(found) { fail start_fault(p, "$name is text without a #! line") }
+    [GATE_SHELL.clone(), "-c", GATE_SCRIPT.clone(), GATE_NAME.clone(), if name.starts_with("-") { found } else { name }]
+}
+
+/// The path that `Bun.spawn` starts for the program `name` with the search path `path`, or its words for
+/// one that it does not start.
+priv fn spawned_program(path: str, cwd: str, name: str) -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let found = program_in(if path.is_empty() { DEFAULT_PATH } else { path }, cwd, name)
+    if found.is_none() && !name.contains("/") { fail plain_fault("Executable not found in $$PATH: \"$name\"") }
+    let program = if name.contains("/") { name.clone() } else { found.clone() ?? name.clone() }
+    if found is .Some(file) && is_text_without_shebang(file) { fail plain_fault(spawn_words(std.sys.io(.Other { code: ENOEXEC }, program), program)) }
+    program
+}
+
+/// What Bun says when the system does not start `program`.
+priv fn spawn_words(e: std.sys.IoError, program: str) -> str {
+    "${system_words(e.kind)}, posix_spawn '$program'"
 }
 
 /// The failure of `p` to start because of `cause`.
