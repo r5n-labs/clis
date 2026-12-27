@@ -81,7 +81,6 @@ priv fn shell_redirection(text: str, at: u64, sign: u64) -> (ShellToken, u64) {
     if !out && at == sign && shell_heredoc_start(text, at) is .Some(start) { return start }
     if shell_copy_end(text, sign) is .Some(end) { return (.Nothing, end) }
     if out && !is_shell_byte(text, sign + 1, '(') { return (.Output, shell_output_end(text, sign)) }
-    if out { return if at == sign { shell_separator(text, at, 2) } else { shell_plain(text, at) } }
     if at == sign && text[at..].starts_with("<<<") { return (.Input { document: true }, at + 3) }
     if !is_shell_byte(text, sign + 1, '(') { return (.Input { document: false }, if is_shell_byte(text, sign + 1, '>') { sign + 2 } else { sign + 1 }) }
     if at == sign { shell_separator(text, at, 2) } else { shell_plain(text, at) }
@@ -256,7 +255,7 @@ priv fn shell_closers(text: str) -> ShellClosers {
         if end == text.len() { break }
         out.breaks.push(end)
         let from = shell_blanks_end(text, line)
-        if is_shell_mark(text[from..end]) {
+        if end > from {
             let after = end + 1 + space_end(text[end + 1..])
             if is_shell_byte(text, after, ')') { out.lines.push(ShellCloser { mark: text[from..end].clone(), line, end: after + 1 }) }
         }
@@ -264,11 +263,6 @@ priv fn shell_closers(text: str) -> ShellClosers {
     }
     out.lines.sort_by({ a, b => if a.mark == b.mark { a.line.cmp(b.line) } else { a.mark.cmp(b.mark) } })
     out
-}
-
-priv fn is_shell_mark(text: str) -> bool {
-    for i in 0..text.len() { if !is_shell_word_byte(text.byte(i)) { return false } }
-    !text.is_empty()
 }
 
 /// Where a `$(cat <<MARK .. MARK)` ends that starts at `at`. With `quoted_only` the mark has to stand

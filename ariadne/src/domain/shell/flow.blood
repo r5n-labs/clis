@@ -312,7 +312,6 @@ priv fn xargs_files(args: [str]) -> Vec<str> {
 
 /// The runner that `placed` starts, also as an argument of a program that is not known to read only.
 priv fn shell_role(placed: ShellPlaced) -> Option<ShellRunner> {
-    if shell_runner(placed.command) is .Some(runner) { return .Some(runner) }
     if is_shell_reader(placed.command) { .None } else { shell_first_runner(shell_command_words(placed.command)) }
 }
 

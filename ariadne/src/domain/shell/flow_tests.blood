@@ -14,14 +14,14 @@ priv const NAME_PIECES: [str; 34] = [
 ]
 priv const NAME_VALUES: [str; 6] = ["", "v", "$$x", "/abs", "$${y}", "a b"]
 priv const PLACE_DIRECTORIES: [str; 6] = ["/", "/a", "/a/b", "/a b/ż", "/ari-work/repo", "/x/y/z"]
-priv const PROGRAM_WORDS: [str; 110] = [
+priv const PROGRAM_WORDS: [str; 113] = [
     "a=1", "a+=1", "a", "1a=2", "=", "_x=", "ż=1", "sudo", "env", "!", "{", "while", "time", "exec", "then", "bash", "/bin/sh", "zsh", "dash", "ksh", "sh", "bun1", "deno2", "node22", "perl", "php8.3", "ruby3", "ts-node1", "fish", "ash", "node", "python3.12", "python3x", "bun", "deno", "ts-node", "tsx", "tsx4", "perl5", "eval", "timeout", "xargs", "nice", "/usr/bin/flock", "5",
     "-c", "-lc", "-Lc", "-c1", "-", "--", "-x", "run", "test", "build.ts", "a/b", "a/", "/", "", "git", "-C", "dir", "--git-dir", "--git-dir=.g", "--git-dirs", "--work-tree", "--work-tree=w", "--exec-path", "--namespace", "status", "checkout", "log", "push", "tag",
-    "find", "-delete", "-exec", "-name", "-fls", "sed", "-n", "-e", "-ne", "-E", "-f", "-i", "-i.bak", "--in-place=x", "--expression", "--expression=p", "--file=x", "-Af", "-Ei", "-Ai", "-Ae", "-n1f", "-n1i", "-_f", "-l", ".bak", ".b", ".", ".b-c", "cat", "rg", "ls", "cd", "popd", "tee", "wc",
+    "find", "-delete", "-exec", "-name", "-fls", "sed", "-n", "-e", "-ne", "-E", "-f", "-i", "-i.bak", "--in-place=x", "--expression", "--expression=p", "--file=x", "-Af", "-Ei", "-Ai", "-Ae", "-n1f", "-n1i", "-_f", "--line-length", "--file", "-x.l", "-l", ".bak", ".b", ".", ".b-c", "cat", "rg", "ls", "cd", "popd", "tee", "wc",
 ]
 priv const SED_SCRIPT_PIECES: [str; 30] = ["s", "s", "/", "/", "/", "|", ",", "a", "b", "g", "p", "p", "d", "=", "w x", "e", "I", "2", "1", "$$", "\\", "\\/", "\\n", "\n", "ż", "🧵", "\r", "\u{2028}", "q", ";"]
-priv const SED_LINES: [str; 51] = [
-    "s/a/b/", "s/a/b/gpIiMm12", "s/a/b/w", "s/a/b/e", "s/a/b", "s/a", "s//", "s///", "s", "", "p", "1p", "$$p", "/a/p", "1,2p", "1,/b/d", "$$,1=", "/a/,/b/p", ",2p", "1,p", "1,2", "/a\\/b/p", "/a\nb/p", "/a\\\nb/p", "s|a|b|", "s|a\\|b|c|", "s\\a\\b\\", "s\na\nb\n", "s🧵a🧵b🧵", "sżażbż", "s/a\\\u{2028}/b/", "s/a\\", "1pp", "saaa", "//p", "//,//d", "/p", "/", "$$", "1", "1,", "1,/", "/a/", "s/a/", "s/a/b\\", "s/a/b\\/", "s/\\\r/b/", "s/\r/b/", "12,34d", "p1", "/a/,p",
+priv const SED_LINES: [str; 54] = [
+    "s/a/b/", "s/a/b/gpIiMm12", "s/a/b/w", "s/a/b/e", "s/a/b", "s/a", "s//", "s///", "s", "", "p", "1p", "$$p", "/a/p", "1,2p", "1,/b/d", "$$,1=", "/a/,/b/p", ",2p", "1,p", "1,2", "/a\\/b/p", "/a\nb/p", "/a\\\nb/p", "s|a|b|", "s|a\\|b|c|", "s\\a\\b\\", "s\na\nb\n", "s🧵a🧵b🧵", "sżażbż", "s/a\\\u{2028}/b/", "s/a\\", "1pp", "saaa", "//p", "//,//d", "/p", "/", "$$", "1", "1,", "1,/", "/a/", "s/a/", "s/a/b\\", "s/a/b\\/", "s/\\\r/b/", "s/\r/b/", "12,34d", "p1", "/a/,p", "x/p", "1,x/p", "xp",
 ]
 /// Whole commands that write a file, read one, run one, or send text to the next command.
 priv const FLOW_COMMANDS: [str; 72] = [
