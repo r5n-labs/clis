@@ -86,7 +86,6 @@ What the TypeScript Ariadne does and this build does not. Whoever finishes an en
 - `ari verify` has its answer and its JSON document, and no text for a person, no `--replay` and no command.
 - `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
 - `ari install` and `ari uninstall` have the parts that write and remove files, and no plan, no questions and no command.
-- Where Codex has a `config.toml`, the hook of the user cannot tell whether Codex trusts the project.
 
 ## Text
 
@@ -736,7 +735,7 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 - `hook_payload` keeps eight levels of a payload and puts `null` below them. A new field that lies deeper needs a larger `PAYLOAD_LEVELS`.
 - A decision has 20 seconds. `Interrupts.Until` ends only waits, so what works on a long text without a wait has to be fast by itself.
 - A part of a session start that cannot be built is left out with a warning (`session_part`); it never costs the agent the rules.
-- The hook of the user stands back where the agent runs the hooks of the project. When ari cannot tell, it says so to the person and to nobody else.
+- The hook of the user stands back where the agent runs the hooks of the project. When ari cannot tell, it says so to the person and to nobody else. It takes a project as trusted only in settings that it can read whole: a file that Bun or Blood refuses means that ari cannot tell.
 - Stories compare events with the step `["hook", agent, event, payload]` of the query `tasks`: `HOME_STEPS` first, which gives each version a home of its own, `own` for a file there and `owned` for all of them. `StandingPlace` keeps an event without a working directory in the fixture; without it a test would write into the state of the repository that it runs in.
 
 ## Installing and removing
