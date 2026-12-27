@@ -7,7 +7,7 @@ priv const REPLACED_PRESETS: [str; 2] = ["comments", "tests"]
 priv const FOCUSED_PRESETS: str = "comment-contradictions, contract-explanations, test-meaningfulness and test-promises"
 
 /// The preset that adds every question about Blood. Each is also a preset of its own, named after the
-/// question; `all` has none of them.
+/// question. `argus init` and the preset `all` add them to a project that has Blood code.
 priv const BLOOD_PRESET: str = "blood"
 priv const BLOOD_PRESETS: [BundledText; 11] = [.BloodHiddenFailure, .BloodSwallowedVariant, .BloodTrapOnInput, .BloodClosureServices, .BloodCleanupOnFailure, .BloodErrorContext, .BloodOwnershipVerbs, .BloodRepeatedWork, .BloodIllegalStates, .BloodEffectBoundary, .BloodTestIsolation]
 priv const BLOOD_PRESET_NAMES: [str; 11] = ["blood-hidden-failure", "blood-swallowed-variant", "blood-trap-on-input", "blood-closure-services", "blood-cleanup-on-failure", "blood-error-context", "blood-ownership-verbs", "blood-repeated-work", "blood-illegal-states", "blood-effect-boundary", "blood-test-isolation"]
@@ -67,13 +67,23 @@ priv fn preset_questions(mut b: Bundled, names: [str]) -> Vec<PresetQuestion> fa
     out
 }
 
-/// The configuration `argus init` writes for `root` with the preset `preset` (`naming` or
-/// `all`), `defaultConfig` in presets/index.ts.
-priv fn default_config(root: str, preset: str) -> Config fails { Invalid } {
+/// The questions about Blood that `config` lacks. One that somebody changed is there.
+priv fn missing_blood_presets(config: Config) -> Vec<str> {
+    let missing: Vec<str> = []
+    for i in 0..BLOOD_PRESET_NAMES.len() {
+        let .Some(g) = group_index(BLOOD_PRESET_GROUPS[i]) else { continue }
+        if !config.questions[g].any({ q => q.id == BLOOD_PRESET_NAMES[i] }) { missing.push(BLOOD_PRESET_NAMES[i].clone()) }
+    }
+    missing
+}
+
+/// The configuration `argus init` writes for `root` with the presets `names`, `defaultConfig` in
+/// presets/index.ts.
+priv fn default_config(root: str, names: [str]) -> Config fails { Invalid } {
     let b = Bundled {}
     let groups: Vec<Vec<Question>> = []
     for _ in GROUPS { groups.push([]) }
-    for entry in preset_questions(mut b, [preset.clone()])? {
+    for entry in preset_questions(mut b, names)? {
         let .Some(i) = group_index(entry.group) else { continue }
         groups[i].push(entry.question.clone())
     }

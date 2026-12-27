@@ -43,7 +43,7 @@ priv fn plan_json(plan: ReviewPlan, follow_ups: [Option<FollowUp>]) -> std.json.
 
 /// A configuration with these limits.
 priv fn limited_config(max_questions: u64, max_request_bytes: u64) -> Config fails { Invalid } {
-    let config = default_config("/project", "naming")?
+    let config = default_config("/project", ["naming"])?
     config.max_questions = max_questions
     config.max_request_bytes = max_request_bytes
     config

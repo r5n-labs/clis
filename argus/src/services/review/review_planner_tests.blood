@@ -109,7 +109,7 @@ test "planner: every preset asks what TypeScript asks, with and without a base r
         for name in PRESET_NAMES { names.push(name.clone()) }
         let cases: Vec<PlannerCase> = []
         for name in names {
-            let more = "\"include\":[\"**/*.{ts,md,gd,tscn,po}\"],\"questions\":${compact_json(questions_json(default_config("/", name)?.questions))}"
+            let more = "\"include\":[\"**/*.{ts,md,gd,tscn,po}\"],\"questions\":${compact_json(questions_json(default_config("/", [name.clone()])?.questions))}"
             let config = provide { Child.Fixed(git_test_vars(home)) } { put_versions("$home/$name", more, base, current)? }
             let revisions: [Option<str>; 2] = [.None, .Some("HEAD")]
             for revision in revisions {

@@ -1,0 +1,24 @@
+namespace argus
+
+priv const ADD_BLOOD_COMMAND: str = "argus config preset blood"
+
+/// The end of a command about the configuration at `path`: its `--config`, when `call` had one.
+priv fn config_option(call: Call, path: str) -> str {
+    if text_for(call.words, "config").is_none() { "" } else { " ${shell_command(["--config", path.clone()])}" }
+}
+
+/// Says that `count` questions came along because the project has Blood code, and how to take them out.
+priv fn blood_added_text(count: u64, option: str) -> str {
+    let (questions, each): (str, str) = if count == 1 { ("1 question", "it") } else { ("$count questions", "each") }
+    "The project has Blood code, so $questions about it came along; take $each out with: argus config question <group> blood-<name> --remove$option"
+}
+
+/// Says that the failure `f` kept Argus from looking for Blood code, so nobody takes the project for one without.
+priv fn blood_unknown_text(f: clikit.Fault, option: str) -> str {
+    "Argus could not look for Blood code (${f.message}); if the project has some, add the questions about it with: $ADD_BLOOD_COMMAND$option"
+}
+
+/// The line for a review that covers Blood code while the configuration asks nothing about it.
+priv fn blood_unasked_text(option: str) -> str {
+    "The project has Blood code and the configuration none of the questions about it; add them with: $ADD_BLOOD_COMMAND$option"
+}

@@ -28,7 +28,7 @@ priv fn act(call: Call, at: u64) needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, 
         0 => {
             let _ = clikit.write_stdout(pretty_json(config_json(editor_config(mut e)?)))
         },
-        1 => act_add_presets(mut e, [], true)?,
+        1 => act_add_presets(mut e, [], true, config_option(call, e.path))?,
         2 => act_add_question(mut e, .None, .None, true)?,
         3 => act_edit_question(mut e, .None, .None, .None, true)?,
         4 => act_remove_question(mut e, .None, .None, true)?,
@@ -43,7 +43,7 @@ priv fn act(call: Call, at: u64) needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, 
 /// `argus config preset`.
 priv fn run_config_preset(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, clikit.Sys, clikit.Console, FileMode } fails { clikit.Fault } {
     let e = edited_config(call)?
-    act_add_presets(mut e, call.words.operands, clikit.can_ask(call.json))?
+    act_add_presets(mut e, call.words.operands, clikit.can_ask(call.json), config_option(call, e.path))?
     told()
 }
 

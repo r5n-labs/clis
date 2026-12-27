@@ -177,7 +177,7 @@ priv fn project_commands() -> Vec<CommandSpec> {
             options: [
                 text_option("config", "Where to create config.json"),
                 text_option("root", "Project to review (defaults to current directory)"),
-                OptionSpec { name: "preset", kind: .Text, default: "naming", description: "naming or all" },
+                OptionSpec { name: "preset", kind: .Text, default: "naming", description: "naming or all; a project with Blood code gets the questions about it as well" },
             ],
             examples: ["argus init", "argus init --root ../game --config ../game-review/config.json --preset all"],
         },

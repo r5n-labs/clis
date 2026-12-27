@@ -4,7 +4,7 @@
 
 ## Built-in checks
 
-`init --preset naming` is the default. `--preset all` additionally enables comment contradictions and missing contract explanations, architecture ownership, test meaningfulness and promised behaviour, translation quality and change regression checks. When change questions are configured, pass `--base HEAD` (or another Git revision) to `run`, `run --dry-run` and `report create`. Changes include staged, unstaged, deleted and untracked selected files relative to that revision.
+`init --preset naming` is the default. `--preset all` additionally enables comment contradictions and missing contract explanations, architecture ownership, test meaningfulness and promised behaviour, translation quality and change regression checks. With either preset, `init` also adds the [questions about Blood](#blood-questions) when a review of the project covers a `.blood` file. When change questions are configured, pass `--base HEAD` (or another Git revision) to `run`, `run --dry-run` and `report create`. Changes include staged, unstaged, deleted and untracked selected files relative to that revision.
 
 Tooltip accuracy is deliberately absent: finding an effect from arbitrary descriptive text is not reliably deterministic. No manual text-to-code mapping is required by any built-in check.
 
@@ -28,7 +28,7 @@ argus config set include '["**/*.gd", "**/*.po"]'
 argus config set exclude '["addons/**", ".godot/**", ".argus/**"]'
 ```
 
-Presets are `naming`, `architecture`, `translations`, `changes`, `comment-contradictions`, `contract-explanations`, `test-meaningfulness` and `test-promises`. `all` enables these eight checks. `blood` adds the [questions about Blood](#blood-questions), which `all` leaves out. The broad `comments` and `tests` presets were removed; questions that they added to an existing config stay there and keep their review queues. `argus config preset` without names opens a picker in a terminal and is a usage error without one. Identical presets are skipped. Unmodified earlier naming, comment, architecture and translation rubrics are upgraded when loading a config, without rewriting the file; `argus config --json` displays the effective questions. Shared architecture and translation rubrics are framework-, format- and locale-independent; registered integrations supply specialised evidence. Custom instructions, criteria and context choices are preserved. Upgraded rubrics invalidate their old answers. Comment reviews now also cover uncommented methods; straightforward code does not require redundant comments. A preset that conflicts with a customised question stops the entire addition without changing the file. Adding `changes` or `all` requires `--base <revision>` on subsequent review commands.
+Presets are `naming`, `architecture`, `translations`, `changes`, `comment-contradictions`, `contract-explanations`, `test-meaningfulness` and `test-promises`. `all` enables these eight checks, and in a project with Blood code the [questions about Blood](#blood-questions) that are missing. `blood` adds those questions alone. The broad `comments` and `tests` presets were removed; questions that they added to an existing config stay there and keep their review queues. `argus config preset` without names opens a picker in a terminal and is a usage error without one. Identical presets are skipped. Unmodified earlier naming, comment, architecture and translation rubrics are upgraded when loading a config, without rewriting the file; `argus config --json` displays the effective questions. Shared architecture and translation rubrics are framework-, format- and locale-independent; registered integrations supply specialised evidence. Custom instructions, criteria and context choices are preserved. Upgraded rubrics invalidate their old answers. Comment reviews now also cover uncommented methods; straightforward code does not require redundant comments. A preset that conflicts with a customised question stops the entire addition without changing the file. Adding `changes` or `all` requires `--base <revision>` on subsequent review commands.
 
 `argus config question <group>` adds a question and `argus config question <group> <id>` edits one. In a terminal, without `--file`, they open guided prompts for instructions, answer choices, code context, extra context files, target filters, the comments-only filter, flagged answers and confidence thresholds; without a terminal they need `--file`:
 
@@ -96,7 +96,15 @@ argus config preset blood
 argus config preset blood-hidden-failure blood-trap-on-input
 ```
 
-`argus config preset blood` adds eleven questions about [Blood](source-and-context.md#blood) code, and each can be added alone by its name. All of them have `include: ["**/*.blood"]`. They ask only for what needs judgement: each names what `blood check` and `blood lint` 0.0.25 decide and tells the model not to report it. So run those two first.
+There are eleven questions about [Blood](source-and-context.md#blood) code. `argus init` and `argus config preset all` add them when a review covers Blood code: at least one `.blood` file that `include` names and `exclude` does not, so a `.blood` file in `node_modules` does not count. They say so in one line. When they cannot look, because a directory cannot be read, they say that and leave the questions out.
+
+To take one out again, name its group and its name:
+
+```sh
+argus config question methods blood-repeated-work --remove
+```
+
+A configuration that you already have gets none of them by itself. When it reviews Blood code and has not one of the eleven, `argus run --dry-run` ends with a line that names `argus config preset blood`, which adds them all. The JSON document of `--dry-run` does not have that line. Each question can also be added alone by its name. All of them have `include: ["**/*.blood"]`. They ask only for what needs judgement: each names what `blood check` and `blood lint` 0.0.25 decide and tells the model not to report it. So run those two first.
 
 | Question | Group | Asks whether |
 | --- | --- | --- |

@@ -15,13 +15,27 @@ priv fn say_saved(e: ConfigEditor) needs { std.sys.Stdio } {
     say("Saved ${e.path}")
 }
 
-/// Adds the presets `names`, or those that a person picks.
-priv fn act_add_presets(mut e: ConfigEditor, names: [str], asks: bool) needs { std.sys.Fs, std.sys.Stdio, clikit.Console, FileMode } fails { clikit.Fault } {
+/// Adds the presets `names`, or those that a person picks. With `all` come the questions about Blood
+/// that are missing when a review of the project covers Blood code. `option` is the `--config` of the
+/// commands that a person is told.
+priv fn act_add_presets(mut e: ConfigEditor, names: [str], asks: bool, option: str) needs { std.sys.Fs, std.sys.Stdio, clikit.Console, FileMode } fails { clikit.Fault } {
     let selected = if names.is_empty() { pick_presets(mut e, asks)? } else { names.to_vec() }
-    let changed = add_presets(mut e, selected)?
+    let looked: Result<Vec<str>, clikit.Fault> = if has_text(selected, "all") { try blood_to_add(mut e) } else { .Ok([]) }
+    let along: Vec<str> = if looked is .Ok(missing) { missing.clone() } else { [] }
+    let changed = add_presets(mut e, with_more(selected, along))?
     if changed { say_saved(e) } else { say("Selected presets are already configured") }
+    if !along.is_empty() { say(blood_added_text(along.len(), option)) }
+    if looked is .Err(f) { say(blood_unknown_text(f, option)) }
     if selected.any(|name| name == CHANGES_GROUP || name == "all") { say(BASE_NOTE) }
     if selected.any({ name => name.starts_with(BLOOD_PRESET) }) && !may_select_blood(editor_config(mut e)?.include) { say(BLOOD_NOTE) }
+}
+
+/// The questions about Blood that come along with `all`: none for a project without Blood code.
+priv fn blood_to_add(mut e: ConfigEditor) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = editor_config(mut e)?
+    let missing = missing_blood_presets(config)
+    if missing.is_empty() || !finds_blood_code(resolve_against(parent_dir(e.path), config.root), config)? { return [] }
+    missing
 }
 
 /// Whether a pattern of `include` may match a `.blood` file, judged by how it ends.
