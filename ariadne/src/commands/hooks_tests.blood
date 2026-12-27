@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// What an agent writes to the standard input of `ari hook`: the name of the file, and its bytes as hexadecimal digits
+/// or as text.
+priv const HOOK_INPUTS: [(str, str); 15] = [
+    ("gone", "{\"cwd\":\"gone/deep\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"../../.ari/config.json\"}}"),
+    ("nowhere", "{\"cwd\":\"gone\",\"tool_input\":{}}"),
+    ("denied", "{\"cwd\":\"<dir>/work\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rm .ari/config.json\"}}"),
+    ("allowed", "{\"cwd\":\"<dir>/work\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}"),
+    ("placeless", "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\".ari/config.json\"}}"),
+    ("below", "{\"cwd\":\"docs\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"../.ari/config.json\"}}"),
+    ("start", "{\"cwd\":\"<dir>/work\",\"source\":\"startup\"}"),
+    ("empty", ""), ("broken", "{\"cwd\":"), ("zero", "{\"cwd\":\"<dir>/work\"}\0"),
+    ("marked", "\u{feff}{\"cwd\":\"<dir>/work\",\"tool_input\":{\"command\":\"ls\"}}"),
+    ("accented", "{\"cwd\":\"<dir>/work\",\"tool_input\":{\"command\":\"echo ż >.ari/ż\"}}"),
+    ("lines", "\n{\"cwd\":\"<dir>/work\",\r\n\"tool_input\":{\"command\":\"echo a\\necho b >.ari/b\"}}\n\n"),
+    ("array", "[{\"cwd\":\"<dir>/work\"}]"), ("twice", "{\"cwd\":\"/\",\"cwd\":\"<dir>/work\",\"tool_input\":{}}"),
+]
+priv const HOOK_RUNS: [(str, str, str); 30] = [
+    ("claude", "before-edit", "gone"), ("claude", "before-shell", "nowhere"), ("claude", "session-start", "nowhere"),
+    ("claude", "before-shell", "denied"), ("claude", "before-shell", "allowed"), ("codex", "before-shell", "denied"), ("gemini", "before-shell", "denied"), ("gemini", "before-shell", "allowed"),
+    ("cursor", "before-shell", "allowed"), ("copilot", "before-shell", "allowed"), ("claude", "before-edit", "placeless"), ("claude", "before-edit", "below"), ("gemini", "before-edit", "below"),
+    ("claude", "session-start", "start"), ("gemini", "session-start", "start"), ("cursor", "session-start", "start"), ("claude", "before-shell", "empty"), ("claude", "session-start", "empty"),
+    ("claude", "before-shell", "broken"), ("claude", "after-tool", "broken"), ("cursor", "stop", "broken"), ("claude", "before-shell", "zero"), ("claude", "before-shell", "marked"),
+    ("claude", "before-shell", "accented"), ("claude", "before-shell", "lines"), ("claude", "before-shell", "array"), ("claude", "before-shell", "twice"),
+    ("vim", "stop", "empty"), ("claude", "before-lunch", "start"), ("amp", "stop", "empty"),
+]
+/// Bytes that are no UTF-8: in a command, and before the object.
+priv const ODD_INPUTS: [(str, str, str); 2] = [
+    ("inside", "{\"cwd\":\"<dir>/work\",\"tool_input\":{\"command\":\"echo ", "ff >.ari/x"),
+    ("before", "", "c3"),
+]
+/// `{}` in UTF-16 behind its mark, which only TypeScript reads.
+priv const WIDE_OBJECT: str = "fffe7b007d00"
+priv const HOOK_REPOSITORY: str = "git init -q; mkdir -p .ari docs; echo '{}' >.ari/config.json; git add -A; git commit -qm first"
+
+/// Runs `ari hook` of the program `helper` for `asked` below the fixture `dir`, as the query `hook-command`.
+priv fn hook_command_line(helper: str, dir: str, asked: (str, str, str)) -> str needs { Programs } fails { clikit.Fault } {
+    let (agent, event, file) = asked
+    let p = Program {
+        argv: ["sh", "-c", "exec \"$$0\" hook \"$$1\" \"$$2\" <\"$$3\"", helper.clone(), agent.clone(), event.clone(), std.path.join(dir, file)],
+        cwd: std.path.join(dir, "work"),
+        vars: [("ARI_UPDATE_CHECK", .Some("0"))],
+    }
+    let ran = run_program(p)?
+    let (told, warned) = (decoded(ran.stdout.view_of()), decoded(ran.stderr.view_of()))
+    if !(exit_number(ran.exit) == 0) { warned = js_trimmed(warned.replace("error: ", "").replace("\nhint: ", "\n")) }
+    compact_json(js_list([clikit.str_json(agent), clikit.str_json(event), clikit.str_json(file), count_json(exit_number(ran.exit)), clikit.str_json(told), clikit.str_json(warned)]))
+}
+
+test "hook: the command reads the standard input and writes as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("hook-command")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-hook-command")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let helper = "${package_root()?}/.build/helper"
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
+            require_own_home(dir)?
+            put("$dir/.gitconfig", FIXTURE_CONFIG)?
+            build_fixture("$dir/work", HOOK_REPOSITORY)?
+            for (name, text) in HOOK_INPUTS { put(std.path.join(dir, name), text.replace("<dir>", dir))? }
+            let asked = HOOK_RUNS.to_vec()
+            for (name, before, odd) in ODD_INPUTS {
+                let bytes = std.bytes.of_str(before.replace("<dir>", dir))
+                let digits = odd.split(" ")
+                bytes.append_move(std.text.from_hex(digits[0])?)
+                if digits.len() > 1 { bytes.append_move(std.bytes.of_str(" ${digits[1]}\"}}")) }
+                std.sys.Fs.write(std.path.join(dir, name), bytes)?
+                asked.push(("claude", "before-shell", name.clone()))
+            }
+            let given: Vec<std.json.Value> = []
+            for one in asked { given.push(texts_json([one.0.clone(), one.1.clone(), one.2.clone()])) }
+            let expected = answer(mut r, "commands", dir, "hook-command", [given_json(dir, js_list(given))?])?
+            let lines: Vec<str> = []
+            for one in asked { lines.push(hook_command_line(helper, dir, one)?) }
+            assert_same("the command", expected, std.text.join(lines, "\n").replace(dir, "<dir>"))
+            std.sys.Fs.write("$dir/wide", std.text.from_hex(WIDE_OBJECT)?)?
+            let denied = hook_command_line(helper, dir, ("claude", "before-shell", "wide"))?
+            assert denied.contains("deny") && denied.contains("ari could not check this before-shell event: The hook payload on stdin is not a JSON object")
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

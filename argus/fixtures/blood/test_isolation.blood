@@ -1,0 +1,17 @@
+namespace test_isolation.good
+
+/// The user's editor, `vi` when none is set.
+priv fn editor() -> str needs { std.sys.Env } { std.sys.Env.var("EDITOR") ?? "vi" }
+
+test "vi is the editor when none is set" {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.empty()) } { assert editor() == "vi" }
+}
+
+namespace test_isolation.bad
+
+/// The user's editor, `vi` when none is set.
+priv fn editor() -> str needs { std.sys.Env } { std.sys.Env.var("EDITOR") ?? "vi" }
+
+test "vi is the editor when none is set" {
+    provide { std.sys.Host } { assert editor() == "vi" }
+}

@@ -1,0 +1,86 @@
+namespace ariadne
+
+/// How many thrown histories a recording keeps the runs of as digests, and how many more a run that records
+/// compares.
+priv const MADE_RUN_HISTORIES: u64 = 10
+priv const LIVE_RUN_HISTORIES: u64 = 10
+/// The first seed of the thrown histories whose runs are compared, apart from those that only read.
+priv const RUN_SEED: u64 = 5_000
+priv const MADE_TAILS: u64 = 1_500
+
+/// What a command may print between two words: sequences that a terminal hides, and halves of them.
+priv const TAIL_BREAKS: [str; 26] = [
+    "", "", "", "", " ", "\n", "\r\n", "\t", "\u{1b}[31m", "\u{1b}[0m", "\u{1b}[1;32;40m", "\u{1b}[?25l", "\u{1b}[0 q", "\u{1b}[", "\u{1b}[12", "\u{1b}[1é", "\u{1b}]0;title\u{7}", "\u{1b}]8;;https://acme.example\u{1b}\\", "\u{1b}]0;no end",
+    "\u{1b}(B", "\u{1b}7", "\u{1b}", "\u{1b}\u{1b}[0m", "\u{1b}#8", "\u{1b}é", "\u{9b}31m",
+]
+
+/// The text of `line`, a text of a table, cut into pieces that a break may stand between.
+priv fn broken_up(mut g: std.rand.Rng, line: str) -> str {
+    let out = std.text.with_capacity(line.len() * 2)
+    let every = 1 + g.below(12)
+    for c in line.chars() {
+        out.push_char(c)
+        if g.below(every) == 0 { out.push(TAIL_BREAKS[g.below(TAIL_BREAKS.len)]) }
+    }
+    out
+}
+
+/// The end of an output with things in it that nobody may see.
+priv fn made_tail(mut g: std.rand.Rng, texts: [str]) -> str {
+    let lines: Vec<str> = []
+    for _ in 0..1 + g.below(4) {
+        let line = match g.below(6) {
+            0 => "local:${repeated(one_of(mut g, ["0", "a", "7f", "g"]), 6 + g.below(8))}",
+            1 => "${one_of(mut g, WORD_SAMPLES)} local:0123456789ab",
+            _ => texts[g.below(texts.len)].clone(),
+        }
+        lines.push(if g.below(3) == 0 { line } else { broken_up(mut g, line) })
+    }
+    let tail = std.text.join(lines, "\n")
+    if g.below(10) > 0 { return tail }
+    let missing = std.u64.saturating_sub(CUT_TAIL_BYTES + g.below(5), tail.len() + 3)
+    if g.below(2) == 0 { "${repeated("x", missing)}\n$tail" } else { "$tail\n${repeated("é", missing / 2)}" }
+}
+
+priv const WORD_SAMPLES: [str; 4] = ["see", "(from", "a/", "id="]
+
+test "verify: the end of an output loses the same private text as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-tails")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        let r = recording("verify-tails")?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let g = std.rand.seeded(41)
+            let known = edge_texts()
+            let tails: Vec<str> = []
+            for _ in 0..MADE_TAILS { tails.push(made_tail(mut g, known)) }
+            let given: Vec<str> = []
+            for tail in tails { given.push(compact_json(clikit.str_json(public_tail(tail)?))) }
+            assert_same_digests(mut r, "tails", "verify-tails", dir, texts_json(tails), tails, given)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "verify: runs in thrown and forged histories report the same as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-made-runs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        let r = recording("verify-made-runs")?
+        let rounds = live_rounds(LIVE_RUN_HISTORIES)
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let places = made_histories(dir, RUN_SEED, MADE_RUN_HISTORIES)?
+            let own = run_lines(dir, places)?
+            assert_same_digests(mut r, "made", "verify-run", dir, looked_at_json(places), own, own)?
+            if is_live(r) {
+                let more = made_histories(dir, RUN_SEED + LIVE_SEED, rounds)?
+                let mine = run_lines(dir, more)?
+                std.sys.Stdio.eprintln("Compared the runs in ${more.len()} more histories in ${mine.len()} lines")
+                assert_same_lines("more", mine, reference_text(r, dir, "verify-run", [given_json(dir, looked_at_json(more))?])?, mine)
+            }
+        }
+        close_recording(r)?
+    }
+}

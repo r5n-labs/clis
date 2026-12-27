@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ari, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
@@ -22,8 +22,7 @@ type Review = {
 };
 
 const REPOSITORY = join(import.meta.dir, "..", "..", "..", "..");
-const ARGUS_SOURCE = join(REPOSITORY, "packages", "argus", "src", "cli.ts");
-const ARGUS_CLI = existsSync(ARGUS_SOURCE) ? ARGUS_SOURCE : join(REPOSITORY, "node_modules", ".bin", "argus");
+const ARGUS_CLI = join(REPOSITORY, "node_modules", ".bin", "argus");
 const KEY = "fixture-key";
 const CLEF_KEY = "clef-fixture-key";
 const UNSET_ENDPOINTS = {
@@ -90,7 +89,7 @@ function endpoint(): string {
 }
 
 async function argus(args: string[], env: Record<string, string> = {}): Promise<{ code: number; stdout: string }> {
-  const child = Bun.spawn([process.execPath, ARGUS_CLI, ...args], {
+  const child = Bun.spawn([ARGUS_CLI, ...args], {
     cwd: repo.root,
     env: { HOME: join(repo.parent, "home"), PATH: process.env.PATH ?? "", ...env },
     stderr: "ignore",
@@ -108,12 +107,7 @@ function configure(mode: "cached" | "run", verdicts = false, answering = verdict
     ...(verdicts ? { model: MODEL, modelFlag: "--model" } : {}),
     roles: ["review"],
   };
-  const argus = {
-    command: [process.execPath, ARGUS_CLI],
-    config: argusConfig,
-    mode,
-    ...(verdicts ? { verdicts } : {}),
-  };
+  const argus = { command: [ARGUS_CLI], config: argusConfig, mode, ...(verdicts ? { verdicts } : {}) };
   repo.write(
     ".ari/config.json",
     JSON.stringify({ ...config, agents: { judge }, review: { agent: "judge", argus } }, null, 2),

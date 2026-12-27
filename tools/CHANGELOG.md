@@ -1,5 +1,82 @@
 # @r5n/tools
 
+## ✨ 0.13.0 (2026-12-27)
+
+### 🪨 Features
+
+- [`f6d25e6`](https://github.com/r5n-labs/clis/commit/f6d25e6) feat(argus): release the native binary instead of the bundled script (#261)
+  <details>
+  <summary>Details</summary>
+
+  Argus becomes one native Blood binary per platform and no longer needs Bun.
+  @r5n/argus holds a small launcher and installs the binary for macOS arm64,
+  Linux x64 or Linux arm64 as an optional dependency. Commands, options, JSON
+  documents, exit codes and the files in .argus/ stay as they were.
+  
+  What changes for people who update:
+  
+  - There is no binary for Windows, Intel Macs, musl-based Linux such as
+    Alpine, or a glibc before 2.36. They stay on @r5n/argus@0.7, which gets no
+    further releases.
+  - argus run sends its requests with curl, which has to be on PATH.
+  - Text output is plain; scripts that read it should use --json.
+  - NODE_EXTRA_CA_CERTS and NODE_TLS_REJECT_UNAUTHORIZED have no effect;
+    SSL_CERT_FILE and CURL_CA_BUNDLE name the certificates.
+  
+  argus/docs/upgrading.md has the steps.
+  
+  In the repository packages/argus is retired. Its guides, changelog, schema
+  and logo move to argus/, and a schema that refers to the new one stays at
+  the former address, because configs may name it. The release unit continues
+  from 0.7.6, the last TypeScript version. bun argus runs the published
+  version that the catalog pins, so a review of this repository needs no Blood
+  toolchain. CI plans a small review with every release binary, on Linux x64
+  with a CPU without AVX, and the size budget follows the measured binaries.
+  </details>
+- [`491e9aa`](https://github.com/r5n-labs/clis/commit/491e9aa) feat(argus): complete the Blood argus with the planner, runs and reports (#256)
+  <details>
+  <summary>Details</summary>
+
+  Completes argus in Blood at argus/. It now has every command of
+  packages/argus. The npm package is still the TypeScript one; the switch
+  comes next.
+  
+  - The review planner and the runner: argus run with its budgets, retries,
+    cache and limits, and report create and report verify.
+  - GDScript, Godot projects, scenes and resources, and translations in the
+    gettext and Godot formats.
+  - Extended groups in glob patterns, such as !(*.test).ts, as Bun.Glob reads
+    them.
+  - The npm packaging: a launcher and one binary package each for macOS arm64,
+    Linux x64 and Linux arm64, with the licences of the parsers and of the
+    Blood library.
+  - The character classes of the parsers come from fixed tables, so letters
+    outside ASCII are read the same on every system. tree-sitter is at 0.27.3.
+  
+  Most tests compare with recordings of the TypeScript version.
+  argus/docs/changes-from-ts.md lists the deliberate differences and the rare
+  patterns that still differ.
+  </details>
+
+### 🪨 Build
+
+- [`8510068`](https://github.com/r5n-labs/clis/commit/8510068) build(blood): build with Blood 0.0.25 (#262)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  The ownership check is stricter since 0.0.24: a text that is taken out of a
+  borrowed value has to be cloned. That affects one function of hydra, one of
+  argus and five tests of argus.
+  
+  Blood also tells EPERM from EACCES since 0.0.24. The tables of hydra and
+  sisyphus that turn an error into the words of Node have a default arm, so the
+  compiler did not point at them: sisyphus would have called a refused
+  operation EIO. Both say EPERM now; before, they said EACCES.
+  </details>
+
 ## ✨ 0.12.0 (2026-12-26)
 
 ### 🪨 Features

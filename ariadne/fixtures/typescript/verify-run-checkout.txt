@@ -1,0 +1,57 @@
+=== check that adds a file
+check-that-adds-a-file base main~1 told: "one checks: works started (timeout 300 s): echo new >src/new.txt"
+check-that-adds-a-file base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-adds-a-file base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (src/new.txt); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that adds many files
+check-that-adds-many-files base main~1 told: "one checks: works started (timeout 300 s): for n in e d c b a; do echo $n >src/$n.txt; done"
+check-that-adds-many-files base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-adds-many-files base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (src/a.txt, src/b.txt, src/c.txt, 2 more paths); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that changes a file
+check-that-changes-a-file base main~1 told: "one checks: works started (timeout 300 s): echo more >>src/app.txt; echo more >>docs/readme.md; exit 1"
+check-that-changes-a-file base main~1 told: "one checks: works should pass but exited with 1 after <time>"
+check-that-changes-a-file base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-changes-a-file base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works changed the checkout (docs/readme.md, src/app.txt); verify ran no command after it","works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"echo more >>src/app.txt; echo more >>docs/readme.md; exit 1","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that removes a file
+check-that-removes-a-file base main~1 told: "one checks: works started (timeout 300 s): rm src/app.txt"
+check-that-removes-a-file base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-removes-a-file base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (src/app.txt); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that stages
+check-that-stages base main~1 told: "one checks: works started (timeout 300 s): echo new >src/new.txt; git add src/new.txt"
+check-that-stages base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-stages base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (the index, src/new.txt); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that commits
+check-that-commits base main~1 told: "one checks: works started (timeout 300 s): GIT_COMMITTER_DATE='2026-01-05T10:00:00Z' git -c user.name=Ari -c user.email=ari@example.test commit -q --allow-empty --date 2026-01-05T10:00:00Z -m check"
+check-that-commits base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-commits base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (HEAD); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that switches the branch
+check-that-switches-the-branch base main~1 told: "one checks: works started (timeout 300 s): git checkout -q -b elsewhere"
+check-that-switches-the-branch base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-switches-the-branch base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (HEAD); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that configures git
+check-that-configures-git base main~1 told: "one checks: works started (timeout 300 s): git config ari.test yes"
+check-that-configures-git base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-configures-git base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (the git configuration); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that hides files
+check-that-hides-files base main~1 told: "one checks: works started (timeout 300 s): echo src/hidden.txt >>.git/info/exclude; echo x >src/hidden.txt"
+check-that-hides-files base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-hides-files base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (the ignore rules); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that hides files for the user
+check-that-hides-files-for-the-user base main~1 told: "one checks: works started (timeout 300 s): echo '*.tmp' >>.git/own-ignore"
+check-that-hides-files-for-the-user base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+check-that-hides-files-for-the-user base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (the ignore rules); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== check that hides nothing more
+check-that-hides-nothing-more base main~1 told: "one checks: works started (timeout 300 s): mkdir -p .git/other; echo x >.git/other/file"
+check-that-hides-nothing-more base main~1: {"failed":[],"mode":"base","ref":"main~1"}
+check-that-hides-nothing-more base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== tool cache that git ignores
+tool-cache-that-git-ignores base main~1 told: "one checks: works started (timeout 300 s): mkdir -p .cache; printf '# Made by a tool.\\n*\\n' >.cache/.gitignore"
+tool-cache-that-git-ignores base main~1: {"failed":[],"mode":"base","ref":"main~1"}
+tool-cache-that-git-ignores base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== tool cache below a directory that git ignores
+tool-cache-below-a-directory-that-git-ignores base main~1 told: "one checks: works started (timeout 300 s): mkdir -p build/cache/v1; printf '# Made by a tool.\\n*\\n' >build/cache/v1/.gitignore"
+tool-cache-below-a-directory-that-git-ignores base main~1: {"failed":[],"mode":"base","ref":"main~1"}
+tool-cache-below-a-directory-that-git-ignores base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== tool cache that git sees
+tool-cache-that-git-sees base main~1 told: "one checks: works started (timeout 300 s): mkdir -p .tool; printf '# Made by a tool.\\n*\\n' >.tool/.gitignore"
+tool-cache-that-git-sees base main~1: {"failed":["one"],"mode":"base","ref":"main~1"}
+tool-cache-that-git-sees base main~1 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":["works changed the checkout (the ignore rules); verify ran no command after it"],"gate":"checks","ok":false,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}

@@ -210,22 +210,29 @@ test "agent: what a program writes just before its end is read, however late ari
     assert !stops_reading(mut patient, 100, false) && !stops_reading(mut patient, 99 + OUTPUT_DRAIN_NS, false) && stops_reading(mut patient, 100 + OUTPUT_DRAIN_NS, false)
 }
 
-/// A program that ends and leaves a process outside its group, which holds the outputs open.
-priv const LEAVING_STAND_IN: str = r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; perl -MPOSIX -e 'setsid(); open(F, q(>), q(away)); close F; sleep 20' & until [ -e away ]; do sleep 0.05; done; echo $$ >ready"],"stdout":"log","recorder":"task","sign":"ready"}"#
+/// What a stand-in leaves outside its group. It holds the outputs open until the file `away` is gone, and only then
+/// makes the file `let-go`.
+priv const OUTSIDER: str = "perl -MPOSIX -e 'setsid(); open(F, q(>), q(away)); close F; for (1 .. 12000) { select(undef, undef, undef, 0.05); next if -e q(away); open(F, q(>), q(let-go)); last }' &"
+
+/// A stand-in that starts `OUTSIDER`, makes the file `ready` with its number, and does `rest`.
+priv fn leaving_stand_in(rest: str) -> str {
+    let script = "exec 2>/dev/null; $OUTSIDER until [ -e away ]; do sleep 0.05; done; echo $$$$ >ready; $rest"
+    compact_json(js_object([("argv", texts_json(["/bin/sh", "-c", script])), ("stdout", clikit.str_json("log")), ("recorder", clikit.str_json("task"))]))
+}
 
 test "agent: after a signal ari does not wait for a process outside the group, whether the program still runs or not" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-outside")?
         defer std.r#test.TempDir.close_quiet(move t)
-        for (name, given) in [("runs", INTERRUPTED_STAND_INS[6].clone()), ("ended", LEAVING_STAND_IN.clone())] {
+        for (name, rest) in [("runs", "while [ -e away ]; do sleep 0.05; done"), ("ended", "exit 0")] {
             let root = std.path.join(t.path(), name)
-            start_background(t.path(), name, [std.path.join(package_root()?, ".build/helper"), "agent", root.clone(), given.clone()], [])?
+            start_background(t.path(), name, [std.path.join(package_root()?, ".build/helper"), "agent-without-time", root.clone(), leaving_stand_in(rest)], [])?
             assert appears(std.path.join(root, "ready"), LOOKS_FOR_FILE)
             if name == "ended" { assert ends_soon(std.path.join(root, "ready")) }
-            let from = std.sys.Clock.now()
             signal_background(t.path(), name, std.os.SIGTERM)?
             assert background_exit(t.path(), name)? == 143
-            assert std.sys.Clock.now() - from < OUTPUT_DRAIN_NS - 1_000_000_000
+            std.sys.Fs.remove(std.path.join(root, "away"))?
+            assert appears(std.path.join(root, "let-go"), LOOKS_FOR_FILE)
         }
     }
 }

@@ -32,8 +32,7 @@ priv fn add_usages(mut support: SupportingEvidence, mut p: Project, modules: [Ts
     for place in callers {
         if included == MAX_USAGE_EXAMPLES { break }
         let caller = p.files.files[place.file].targets[place.target]
-        let selection = select_references(mut p.indexes, kind, p.files, modules, caller, ReferenceOptions { depth: .Some(0) })
-        let source = if selection is .Some(s) { s.source.clone() } else { caller.source.clone() }
+        let source = usage_source(mut p.indexes, kind, p.files, modules, caller)
         if add_evidence(mut support, caller.path, "Usage example: ${caller.owner}.${caller.name}\n$source") { included += 1 }
     }
     support.notes.push("Usage sample: $included of ${callers.len()} statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch.")

@@ -1,0 +1,200 @@
+=== decisions
+["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
+ok nothing
+["sh","mkdir -p \"$HOME\""]
+ok nothing
+["sh","echo a >src/app.ts; echo frozen >src/locked.txt; git add src; git commit -qm files"]
+ok nothing
+["createTask","Add the feature",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"add-the-feature","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Add the feature"},"contractPath":".ari/tasks/add-the-feature.md","designs":[],"id":"add-the-feature","task":["add-the-feature","draft","1cac455ec07b"]}
+.ari/tasks open directory
+.ari/tasks/add-the-feature.json open 1cac455ec07b {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"add-the-feature","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/add-the-feature.md open "---\ntitle: \"Add the feature\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/add-the-feature.md","---\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Add the feature\"\nchecks: {\"app\":{\"run\":\"test -f src/app.ts\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The app exists\",\"checks\":[\"app\"]}]\nlock: [\"src/locked.txt\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/add-the-feature.md open "---\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Add the feature\"\nchecks: {\"app\":{\"run\":\"test -f src/app.ts\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The app exists\",\"checks\":[\"app\"]}]\nlock: [\"src/locked.txt\"]\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","add-the-feature"]
+ok ["add-the-feature","ready","e045e5934dc6"]
+.ari/tasks/add-the-feature.json open e045e5934dc6 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","add-the-feature"]
+ok nothing
+.ari/tasks/add-the-feature.json open 50a5e0cfc002 {"base":"7f5e0d80d413cfebed030cc62013aadd8d650e36","contractHash":"60ee18118fa40faae87b72e6e5e5daf851e38890d7dbde0a286a562872c4dd5e","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"7f5e0d80d413cfebed030cc62013aadd8d650e36","stage":null,"type":"started"}],"lockHashes":{"src/locked.txt":"9c45da1b799a603c167323bd7ed4f52034ec28ea5e04373045a9c11f1ddc5446"},"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"add-the-feature\"\n}\n"
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/src/new.ts"}}]
+ok ["",null]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/docs/notes.md"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/src/locked.txt"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"src/locked.txt is locked by task \\\"add-the-feature\\\" and must stay unchanged\"}}",null]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/.ari/tasks/add-the-feature.json"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\".ari/tasks/add-the-feature.json is written only by ari; use ari commands instead of editing it\"}}",null]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/.ari/tasks/add-the-feature.md"}}]
+ok ["",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"cd src && ari approve add-the-feature"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'\"}}",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"bun test 2> /dev/stdout | tee /dev/stderr > /dev/fd/2; echo x > /dev/tty"}}]
+ok ["",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"PowerShell","tool_input":{"command":"git commit --no-verify -m wip"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports\"}}",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"git commit -m wip"}}]
+ok ["",null]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"NotebookEdit","tool_input":{"notebook_path":"<root>/docs/notes.ipynb","new_source":"x"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.ipynb is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Monitor","tool_input":{"command":"echo x > docs/notes.md"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"bash -c 'rm -rf .ari'"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"the command names .ari, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool\"}}",null]
+["hook","codex","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"bash -c 'rm -rf .ari'"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"the command names .ari, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool\"}}",null]
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path\"}}",null]
+["hook","gemini","before-shell",{"cwd":"<root>","tool_name":"run_shell_command","tool_input":{"command":"echo x > notes.md","dir_path":"docs"}}]
+ok ["{\"decision\":\"deny\",\"reason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}",null]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: docs/notes.md\n+hi\n*** End Patch\n"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n  *** Add File: docs/notes.md\n+hi\n*** End Patch\n"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** End Patch\n"}}]
+ok ["",null]
+["hook","codex","before-edit",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: docs/a.md\n+hi\n*** Update File: src/locked.txt\n@@\n-a\n+b\n*** Add File: src/b.ts\n+hi\n*** End Patch\n"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/a.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); src/locked.txt is locked by task \\\"add-the-feature\\\" and must stay unchanged\"}}",null]
+["hook","codex","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m wip"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports\"}}",null]
+["hook","gemini","before-edit",{"cwd":"<root>/src","tool_name":"write_file","tool_input":{"file_path":"../docs/notes.md"}}]
+ok ["{\"decision\":\"deny\",\"reason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}",null]
+["hook","gemini","before-shell",{"cwd":"<root>","tool_name":"run_shell_command","tool_input":{"command":"ari approve add-the-feature"}}]
+ok ["{\"decision\":\"deny\",\"reason\":\"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'\"}",null]
+["hook","cursor","before-shell",{"cwd":"<root>","command":"git status"}]
+ok ["{\"permission\":\"allow\"}",null]
+["hook","cursor","before-shell",{"cwd":"<root>","command":"git commit -anm wip"}]
+ok ["{\"agent_message\":\"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports\",\"permission\":\"deny\",\"user_message\":\"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports\"}",null]
+["hook","copilot","before-shell",{"cwd":"<root>","toolName":"bash","toolArgs":"{\"command\":\"ari approve add-the-feature\"}"}]
+ok ["{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'\"}",null]
+["hook","copilot","before-shell",{"cwd":"<root>","toolName":"bash","toolArgs":"{\"command\":\"ls\"}"}]
+ok ["{\"permissionDecision\":\"allow\"}",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari found no command in the hook payload; retry the command\"}}",null]
+["hook","codex","before-shell",{"cwd":"<root>","tool_input":{}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari found no command in the hook payload; retry the command\"}}",null]
+["hook","gemini","before-edit",{"cwd":"<root>","tool_input":{}}]
+ok ["{\"decision\":\"deny\",\"reason\":\"ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path\"}",null]
+["hook","cursor","before-shell",{"cwd":"<root>"}]
+ok ["{\"agent_message\":\"ari found no command in the hook payload; retry the command\",\"permission\":\"deny\",\"user_message\":\"ari found no command in the hook payload; retry the command\"}",null]
+["hook","copilot","before-shell",{"cwd":"<root>","toolArgs":"not json"}]
+ok ["{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari found no command in the hook payload; retry the command\"}",null]
+["hook","claude","before-shell",{"cwd":"/","tool_name":"Bash","tool_input":{}}]
+ok ["",null]
+["hook","claude","before-edit",{"cwd":"/","tool_name":"Edit","tool_input":{}}]
+ok ["",null]
+["hook","claude","before-edit",{"cwd":"/","tool_name":"Edit","tool_input":{"file_path":"<root>/docs/notes.md"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","before-edit",{"tool_name":"Edit","tool_input":{"file_path":"docs/notes.md"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","before-edit",{"tool_name":"Edit","tool_input":{"file_path":"app.ts"}},"<root>/src"]
+ok ["",null]
+["hook","claude","before-edit",{"cwd":7,"tool_name":"Edit","tool_input":{"file_path":"docs/notes.md"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","before-edit",{"cwd":"","tool_name":"Edit","tool_input":{"file_path":"docs/notes.md"}}]
+ok ["",null]
+["hook","claude","before-edit",{"cwd":"<root>/gone/deep","tool_name":"Edit","tool_input":{"file_path":"notes.md"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"gone/deep/notes.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["sh","echo '{' >.ari/config.json"]
+ok nothing
+.ari/config.json open "{\n"
+["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/src/app.ts"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari cannot check src/app.ts: .ari/config.json is not valid JSON (<reason>)\"}}",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"ls"}}]
+ok ["",null]
+["hook","claude","before-shell",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"rm src/app.ts"}}]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari cannot check src/app.ts: .ari/config.json is not valid JSON (<reason>)\"}}",null]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"ls"}}]
+ok ["","ari hook skipped after-tool: .ari/config.json is not valid JSON (<reason>)"]
+["hook","claude","stop",{"cwd":"<root>"}]
+ok ["","ari hook skipped stop: .ari/config.json is not valid JSON (<reason>)"]
+["hook","cursor","pre-compact",{"cwd":"<root>"}]
+ok ["{}","ari hook skipped pre-compact: .ari/config.json is not valid JSON (<reason>)"]
+["owned"]
+ok []
+=== payloads
+["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
+ok nothing
+["sh","mkdir -p \"$HOME\""]
+ok nothing
+["sh","echo a >src/app.ts; echo frozen >src/locked.txt; git add src; git commit -qm files"]
+ok nothing
+["createTask","Add the feature",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"add-the-feature","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Add the feature"},"contractPath":".ari/tasks/add-the-feature.md","designs":[],"id":"add-the-feature","task":["add-the-feature","draft","1cac455ec07b"]}
+.ari/tasks open directory
+.ari/tasks/add-the-feature.json open 1cac455ec07b {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"add-the-feature","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/add-the-feature.md open "---\ntitle: \"Add the feature\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/add-the-feature.md","---\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Add the feature\"\nchecks: {\"app\":{\"run\":\"test -f src/app.ts\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The app exists\",\"checks\":[\"app\"]}]\nlock: [\"src/locked.txt\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/add-the-feature.md open "---\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Add the feature\"\nchecks: {\"app\":{\"run\":\"test -f src/app.ts\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The app exists\",\"checks\":[\"app\"]}]\nlock: [\"src/locked.txt\"]\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","add-the-feature"]
+ok ["add-the-feature","ready","e045e5934dc6"]
+.ari/tasks/add-the-feature.json open e045e5934dc6 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","add-the-feature"]
+ok nothing
+.ari/tasks/add-the-feature.json open 50a5e0cfc002 {"base":"7f5e0d80d413cfebed030cc62013aadd8d650e36","contractHash":"60ee18118fa40faae87b72e6e5e5daf851e38890d7dbde0a286a562872c4dd5e","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"7f5e0d80d413cfebed030cc62013aadd8d650e36","stage":null,"type":"started"}],"lockHashes":{"src/locked.txt":"9c45da1b799a603c167323bd7ed4f52034ec28ea5e04373045a9c11f1ddc5446"},"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"add-the-feature\"\n}\n"
+["hook","claude","before-shell","not json"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari could not check this before-shell event: The hook payload on stdin is not a JSON object\"}}","ari could not check this before-shell event: The hook payload on stdin is not a JSON object"]
+["hook","claude","before-edit","[]"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari could not check this before-edit event: The hook payload on stdin is not a JSON object\"}}","ari could not check this before-edit event: The hook payload on stdin is not a JSON object"]
+["hook","gemini","before-edit","null"]
+ok ["{\"decision\":\"deny\",\"reason\":\"ari could not check this before-edit event: The hook payload on stdin is not a JSON object\"}","ari could not check this before-edit event: The hook payload on stdin is not a JSON object"]
+["hook","cursor","before-shell","\"text\""]
+ok ["{\"agent_message\":\"ari could not check this before-shell event: The hook payload on stdin is not a JSON object\",\"permission\":\"deny\",\"user_message\":\"ari could not check this before-shell event: The hook payload on stdin is not a JSON object\"}","ari could not check this before-shell event: The hook payload on stdin is not a JSON object"]
+["hook","copilot","before-shell","{\"cwd\":\"<root>\",}"]
+ok ["{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari could not check this before-shell event: The hook payload on stdin is not a JSON object\"}","ari could not check this before-shell event: The hook payload on stdin is not a JSON object"]
+["hook","codex","before-shell","{\"cwd\":\"<root>\"} {}"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari could not check this before-shell event: The hook payload on stdin is not a JSON object\"}}","ari could not check this before-shell event: The hook payload on stdin is not a JSON object"]
+["hook","codex","before-shell",""]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari found no command in the hook payload; retry the command\"}}",null]
+["hook","codex","before-edit"," \n\t"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path\"}}",null]
+["hook","codex","before-edit","﻿ "]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path\"}}",null]
+["hook","claude","before-shell","﻿{\"cwd\":\"<root>\"}"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"ari could not check this before-shell event: The hook payload on stdin is not a JSON object\"}}","ari could not check this before-shell event: The hook payload on stdin is not a JSON object"]
+["hook","claude","before-shell","{\"cwd\":\"<root>\",\"tool_input\":{\"command\":\"ls\",\"command\":\"ari approve\"}}"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'\"}}",null]
+["hook","claude","before-shell","{\"cwd\":\"<root>\",\"tool_input\":{\"command\":\"echo \\ud800 >docs/a\"}}"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/a is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","before-edit","{\"cwd\":\"<root>\",\"tool_input\":{\"file_path\":\"docs/\\udc00.md\"}}"]
+ok ["{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"docs/�.md is outside the scope of task \\\"add-the-feature\\\" (src/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')\"}}",null]
+["hook","claude","after-tool","not json"]
+ok ["","ari hook after-tool could not finish, so it allows: The hook payload on stdin is not a JSON object"]
+["hook","claude","stop","[]"]
+ok ["","ari hook stop could not finish, so it allows: The hook payload on stdin is not a JSON object"]
+["hook","cursor","stop","1"]
+ok ["{}","ari hook stop could not finish, so it allows: The hook payload on stdin is not a JSON object"]
+["hook","gemini","session-start","{"]
+ok ["","ari hook session-start could not finish, so it allows: The hook payload on stdin is not a JSON object"]
+["hook","cursor","session-start","{"]
+ok ["{}","ari hook session-start could not finish, so it allows: The hook payload on stdin is not a JSON object"]
+["hook","claude","stop",""]
+ok ["{\"decision\":\"block\",\"reason\":\"Task \\\"add-the-feature\\\" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run 'ari task add-the-feature --block <question>' for a person.\"}",null]
+.git/ari/journal private directory
+.git/ari/journal/add-the-feature.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"blocked\":true},\"task\":\"add-the-feature\",\"type\":\"stop\"}\n"
+.git/ari/stop.json open "{\"task\":\"add-the-feature\",\"tree\":\"32cdbf656149f8dcc62d9aec645d1f5fadb5ff8b\"}\n"
+["hook","claude","before-lunch",{}]
+refused UsageError "Unknown hook event \"before-lunch\"" | "Choose one of: before-edit, before-shell, after-tool, stop, pre-compact, session-start"
+["hook","copilot","before-edit",{}]
+refused UsageError "GitHub Copilot CLI has no ari adapter for \"before-edit\"" | "Its adapter handles: before-shell, stop, pre-compact, session-start"
+["hook","cursor","before-edit",{}]
+refused UsageError "Cursor has no ari adapter for \"before-edit\"" | "Its adapter handles: before-shell, after-tool, stop, pre-compact, session-start"
+["hook","vim","stop",{}]
+refused UsageError "Unknown agent \"vim\"" | "Choose one of: claude, codex, gemini, cursor, copilot"
+["hook","git","stop",{}]
+refused UsageError "git hooks run 'ari scope --staged' and 'ari verify' directly" | "Run 'ari install --git-hooks'"
+["hook","amp","session-start",{}]
+refused Exit "Amp hooks run only as in-process plugins, which ari does not ship" | "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI"
+["hook","opencode","session-start",{}]
+refused Exit "OpenCode hooks run only as in-process plugins, which ari does not ship" | "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI"
+["hook","","",{}]
+refused UsageError "Unknown agent \"\"" | "Choose one of: claude, codex, gemini, cursor, copilot"
+["hook","vim","before-lunch",{}]
+refused UsageError "Unknown agent \"vim\"" | "Choose one of: claude, codex, gemini, cursor, copilot"

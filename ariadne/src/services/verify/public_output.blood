@@ -1,0 +1,85 @@
+namespace ariadne
+
+/// How long an output has to be before its first line may be a part of one. The end of an output has at most
+/// 8192 bytes, less those of a character that the cut went through.
+priv const CUT_TAIL_BYTES: u64 = 8189
+priv const CUT_LINE: str = "<line cut at the 8 KiB limit>"
+
+priv const ESCAPE: u8 = 0x1b
+priv const BELL: u8 = 0x07
+priv const OPEN_BRACKET: u8 = 0x5b
+priv const CLOSE_BRACKET: u8 = 0x5d
+priv const REVERSE_SLASH: u8 = 0x5c
+
+/// `failingRuns`: those of `evidence` that failed, as CI may show them.
+priv fn failing_runs(evidence: [CheckEvidence]) -> Vec<CheckRun> fails { clikit.Fault } {
+    let out: Vec<CheckRun> = []
+    for check in evidence {
+        if check.ok { continue }
+        let run = check_run(check)
+        run.output_tail = public_tail(run.output_tail)?
+        out.push(run)
+    }
+    out
+}
+
+/// `publicTail`: the end of an output without what is private. A first line that was cut goes, since the
+/// search may not know the rest of a secret.
+priv fn public_tail(tail: str) -> str fails { clikit.Fault } {
+    let lines = tail.split("\n")
+    if tail.len() >= CUT_TAIL_BYTES { lines[0] = CUT_LINE.clone() }
+    let patterns = privacy_patterns()
+    let out: Vec<str> = []
+    for line in redact_private(patterns, without_local_ids(std.text.join(lines, "\n")))?.split("\n") { out.push(redacted_as_shown(patterns, line)?) }
+    std.text.join(out, "\n")
+}
+
+/// `redactedAsShown`: `line`, or what a terminal would show of it when that holds something private.
+priv fn redacted_as_shown(patterns: PrivacyPatterns, line: str) -> str fails { clikit.Fault } {
+    let shown = without_terminal_sequences(line)
+    if shown == line { return line.clone() }
+    let redacted = redact_private(patterns, without_local_ids(shown))?
+    if redacted == shown { line.clone() } else { redacted }
+}
+
+/// `line` without the sequences that `TERMINAL_SEQUENCES` matches.
+priv fn without_terminal_sequences(line: str) -> str {
+    let out = std.text.with_capacity(line.len())
+    let (from, at): (u64, u64) = (0, 0)
+    while at < line.len() {
+        let end = if line.byte(at) == ESCAPE { terminal_sequence_end(line, at + 1) } else { at + 1 }
+        if line.byte(at) != ESCAPE || end == at + 1 {
+            at += 1
+            continue
+        }
+        out.push(line[from..at])
+        from = end
+        at = end
+    }
+    out.push(line[from..])
+    out
+}
+
+/// Where the sequence ends whose escape character stands in front of `start`; `start` when there is none.
+priv fn terminal_sequence_end(line: str, start: u64) -> u64 {
+    if start >= line.len() { return start }
+    if line.byte(start) == OPEN_BRACKET {
+        let end = past_bytes(line, past_bytes(line, start + 1, 0x30, 0x3f), 0x20, 0x2f)
+        if past_bytes(line, end, 0x40, 0x7e) > end { return end + 1 }
+    }
+    if line.byte(start) == CLOSE_BRACKET {
+        let end = start + 1
+        while end < line.len() && line.byte(end) != BELL && line.byte(end) != ESCAPE { end += 1 }
+        if end < line.len() && line.byte(end) == BELL { return end + 1 }
+        return if end + 1 < line.len() && line.byte(end + 1) == REVERSE_SLASH { end + 2 } else { end }
+    }
+    let end = past_bytes(line, start, 0x20, 0x2f)
+    if past_bytes(line, end, 0x30, 0x7e) > end { end + 1 } else { start }
+}
+
+/// The first place from `at` on whose byte is not between `low` and `high`.
+priv fn past_bytes(line: str, at: u64, low: u8, high: u8) -> u64 {
+    let end = at
+    while end < line.len() && line.byte(end) >= low && line.byte(end) <= high { end += 1 }
+    end
+}

@@ -1,0 +1,78 @@
+namespace argus
+
+/// The parts of a selection that are shown, as far as the allowance goes, each with whether its whole
+/// text is.
+priv struct BloodParts {
+    remaining: u64
+    parts: Vec<(u64, bool)> = []
+    whole: Set<u64>
+}
+
+/// The selection as a reader gets it: the target with what else of its file belongs to it, then other
+/// files.
+priv fn rendered_blood(mut s: BloodSelection, mut memo: BloodMemo, index: BloodIndex, files: SourceFiles, target: SourceTarget) -> ReferenceSelection {
+    let primary = commented_source(target)
+    let taken = json_bytes(primary)
+    let b = BloodParts { remaining: if taken < s.allowance { s.allowance - taken } else { 0 }, whole: Set.new() }
+    for number in ordered_blood_choices(s, index) {
+        if s.target == .Some(number) || s.target.is_none() && index.units[number].file == s.file { continue }
+        show_blood(mut s, mut b, mut memo, index, files, target.path, number)
+    }
+    b.parts.sort_by { x, y => blood_source_order(index, x.0, y.0) }
+    let local: Vec<str> = if primary.is_empty() { [] } else { [primary] }
+    let related: Map<str, str> = Map.new()
+    for part in b.parts {
+        let file = index.units[part.0].file
+        let text = blood_unit_text(index, files, part.0, part.1).to_owned()
+        if file == s.file {
+            local.push(text)
+            continue
+        }
+        let path = files.files[file].path.clone()
+        let former: str = related.lookup(path) ?? ""
+        related.insert(path, if former.is_empty() { text } else { "$former\n\n$text" })
+    }
+    if !s.beyond.is_empty() { note_blood(mut s, target.path, "Used by the helpers above, outside the reference depth: ${joined(s.beyond.items_view(), ", ")}") }
+    let unresolved = bounded_unresolved(s.notes, target.path, related)
+    ReferenceSelection { source: std.text.join(local, "\n\n"), related: related.into_entries(), unresolved: .Some(unresolved), scope: .Some(BLOOD_REFERENCE_SCOPE) }
+}
+
+/// The chosen declarations in the order in which they may take of the allowance: contracts, then what
+/// the target uses itself, then the rest, each the nearest first.
+priv fn ordered_blood_choices(s: BloodSelection, index: BloodIndex) -> Vec<u64> {
+    let out = s.chosen.keys()
+    out.sort_by { a, b =>
+        let x = s.chosen.lookup(a) ?? BloodChoice { depth: 0, rank: 0, whole: false }
+        let y = s.chosen.lookup(b) ?? BloodChoice { depth: 0, rank: 0, whole: false }
+        x.rank.cmp(y.rank).then(x.depth.cmp(y.depth)).then(blood_source_order(index, a, b))
+    }
+    out
+}
+
+/// The order of the paths, then that of the source.
+priv fn blood_source_order(index: BloodIndex, a: u64, b: u64) -> std.Ordering {
+    let x = index.units[a]
+    let y = index.units[b]
+    index.ranks[x.file].cmp(index.ranks[y.file]).then(x.unit.cmp(y.unit))
+}
+
+/// Adds the declaration `number` to what is shown: its text when that fits, its heading otherwise. One
+/// inside another that is shown already adds nothing.
+priv fn show_blood(mut s: BloodSelection, mut b: BloodParts, mut memo: BloodMemo, index: BloodIndex, files: SourceFiles, path: str, number: u64) {
+    if blood_unit_around(index, number) is .Some(around) { if b.whole.contains(around) { return } }
+    let whole = if s.chosen.lookup(number) is .Some(choice) { choice.whole } else { false }
+    if whole {
+        let bytes = blood_unit_bytes(mut memo, index, files, number, true)
+        if bytes <= b.remaining {
+            b.remaining -= bytes
+            b.whole.insert(number)
+            b.parts.push((number, true))
+            return
+        }
+        note_blood(mut s, path, "$SOURCE_OMISSION${files.files[index.units[number].file].path}:${blood_unit_at(index, number).name}")
+    }
+    let bytes = blood_unit_bytes(mut memo, index, files, number, false)
+    if bytes > b.remaining { return }
+    b.remaining -= bytes
+    b.parts.push((number, false))
+}

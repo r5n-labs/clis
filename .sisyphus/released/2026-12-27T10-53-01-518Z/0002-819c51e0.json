@@ -1,0 +1,72 @@
+{
+  "commits": [
+    {
+      "body": "The prompts cut a path or an address wider than the terminal, a low terminal\ncut the question, and the line that stays after the answer could hide the\nanswer itself. Long words wrap now, a question that does not fit the height\nis printed once above the frame, and the question and the answer stay in\nfull.\n\nA message can have rows of its own with the new field multiline. It is off\nby default, because messages can hold names of files, and a line break in\nsuch a name must not draw a row.",
+      "hash": "60cd3a5",
+      "message": "show long questions and answers in full (#264)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/hydra",
+        "@r5n/sisyphus"
+      ],
+      "scope": "clikit",
+      "subject": "fix(clikit): show long questions and answers in full (#264)",
+      "type": "fix"
+    },
+    {
+      "body": "ari approve printed the keys of a question above it, so they read as the end\nof the question before, and the later lines of a long question fell out of\nthe frame. The keys now stand below their question while it is open, and\nevery line stays inside the frame.\n\nThe list of decisions starts with those that can be recorded as they are.\nThose that need a typed answer or reason come last and say so in their hint.",
+      "hash": "d231f3f",
+      "message": "show the keys of a question below it (#263)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/cli-core"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): show the keys of a question below it (#263)",
+      "type": "fix"
+    },
+    {
+      "body": "A task record names the commit its task started from, and ari hands that\nvalue to git as a revision. The reader took any string:\n\n- With --output=<path>, git diff emptied or created the file at that path\n  and printed nothing, so ari scope, ari check and ari done found no change\n  outside the scope. ari verify refused it.\n- With HEAD, a change outside the scope disappeared from all four as soon as\n  it was committed, and ari verify passed.\n\nThe reader now accepts only null or a full commit hash of 40 or 64\nlower-case hex digits, which is all that ari ever writes. Every command\nreads records through this one place, so all of them refuse such a record\nwith the usual hint to restore it from git.",
+      "hash": "d3e2543",
+      "message": "accept only a full commit hash as the base of a task (#259)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): accept only a full commit hash as the base of a task (#259)",
+      "type": "fix"
+    },
+    {
+      "body": "The shell hook never answered for a command with a brace sequence between\nnumbers above 2^53. A number of that size plus one is the same number, so\nthe loop went on and gathered words. The hook's own limit of 20 seconds\ncould not fire, because the loop never gave way.\n\nClaude Code stops the command when the hook runs out of time, so there it is\na hang of 30 seconds. An agent whose hooks fail open would run the command\nunchecked.\n\nSuch a sequence now stays as written, and the other braces in the word are\nstill read.",
+      "hash": "120f508",
+      "message": "end the reading of a brace sequence with numbers too large to count (#258)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): end the reading of a brace sequence with numbers too large to count (#258)",
+      "type": "fix"
+    },
+    {
+      "body": "ari hides copies of local notes in texts that get committed. With a\nzero-width character between a letter and its accent somewhere before the\ncopy, the hidden part moved to the left and the end of the note stayed\nreadable.\n\nThe text was folded twice, and the second fold could be shorter than the\nfirst. Folding now ends with a normalisation, so doing it twice changes\nnothing.",
+      "hash": "181e94a",
+      "message": "hide the whole copy of a local note when a hidden character splits an accent (#257)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): hide the whole copy of a local note when a hidden character splits an accent (#257)",
+      "type": "fix"
+    }
+  ],
+  "id": "0002-819c51e0",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/hydra",
+    "@r5n/sisyphus",
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ]
+}

@@ -163,7 +163,7 @@ priv fn happen(mut g: std.rand.Rng, mut w: World) needs { Programs } fails { cli
 }
 
 /// The history that `seed` gives, in the directory `root`, and how to look at it.
-priv fn made_history(root: str, seed: u64) -> Vec<HistoryLook> needs { Store } fails { clikit.Fault, std.sys.IoError } {
+priv fn made_history(root: str, seed: u64) -> Vec<VerifyMode> needs { Store } fails { clikit.Fault, std.sys.IoError } {
     let g = std.rand.seeded(seed)
     let w = new_world(root)?
     if g.below(2) == 0 { write_in(mut w, ".ari/packs/gated.yaml", GATED_PACK) }

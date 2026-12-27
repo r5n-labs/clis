@@ -91,7 +91,7 @@ priv fn project_problems(project: Project, writes: [ProjectWrite]) -> Vec<str> n
         if protected_problem(project, rules, write.file).is_none() { unguarded.push(name.clone()) }
         written.push((name, reason))
     }
-    let ignored = ignored_files(project.root, unguarded)?
+    let ignored = ignored_files(project, unguarded)?
     for (name, reason) in written { if !ignored.contains(name) { out.push(reason.clone()) } }
     out
 }
@@ -231,17 +231,17 @@ priv fn known_files(project: Project, paths: [str]) -> Vec<str> needs { Programs
     out.push(ARI_DIRECTORY.clone())
     let args: Vec<str> = ["--literal-pathspecs", "ls-files", "-z", "-co", "--exclude-standard", "--"]
     for path in paths { args.push(if path.is_empty() { "." } else { path.clone() }) }
-    let listed = run_git(project.root, args, GitOptions { allowed: [SUCCESS, FATAL] })?
+    let listed = run_git(project.root, args, GitOptions { allowed: [SUCCESS, FATAL], found: project.git.clone() })?
     if listed.exit_code == SUCCESS { out.append_move(split_nul(listed.stdout)) } else { out.append_cloned(paths.to_vec()) }
     out
 }
 
 /// `ignoredFiles`: which of `files` git ignores.
-priv fn ignored_files(root: str, files: [str]) -> Set<str> needs { Programs } fails { clikit.Fault } {
+priv fn ignored_files(project: Project, files: [str]) -> Set<str> needs { Programs } fails { clikit.Fault } {
     let out: Set<str> = Set.new()
     if files.len == 0 { return out }
-    let asked = GitOptions { allowed: [SUCCESS, GIT_NO, FATAL], input: .Some(std.text.join(unique_texts(files), "\0")) }
-    let result = run_git(root, ["check-ignore", "-z", "--stdin"], asked)?
+    let asked = GitOptions { allowed: [SUCCESS, GIT_NO, FATAL], input: .Some(std.text.join(unique_texts(files), "\0")), found: project.git.clone() }
+    let result = run_git(project.root, ["check-ignore", "-z", "--stdin"], asked)?
     if result.exit_code == SUCCESS { for file in split_nul(result.stdout) { let _ = out.insert(file.clone()) } }
     out
 }

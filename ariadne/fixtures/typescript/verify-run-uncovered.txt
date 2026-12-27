@@ -1,0 +1,157 @@
+=== design of the pack
+design-of-the-pack base main: {"failed":[],"mode":"base","ref":"main"}
+design-of-the-pack base main task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+design-of-the-pack base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+design-of-the-pack base 59d6430ec62d task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+design-of-the-pack all: {"failed":[],"mode":"all","ref":null}
+design-of-the-pack local: {"failed":[],"mode":"local","ref":null}
+design-of-the-pack local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+=== finished on two sides
+finished-on-two-sides base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished-on-two-sides base main: {"failed":[],"mode":"base","ref":"main"}
+finished-on-two-sides base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-on-two-sides base main uncovered: {"commit":"6993100fd76f","path":"src/side.txt"}
+finished-on-two-sides base main uncovered: {"commit":"f2e415a28cd3","path":"src/after.txt"}
+finished-on-two-sides base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished-on-two-sides base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+finished-on-two-sides base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-on-two-sides base 59d6430ec62d uncovered: {"commit":"6993100fd76f","path":"src/side.txt"}
+finished-on-two-sides base 59d6430ec62d uncovered: {"commit":"f2e415a28cd3","path":"src/after.txt"}
+finished-on-two-sides all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished-on-two-sides all: {"failed":[],"mode":"all","ref":null}
+finished-on-two-sides all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-on-two-sides local: {"failed":[],"mode":"local","ref":null}
+finished-on-two-sides local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-on-two-sides local uncovered: {"commit":"6993100fd76f","path":"src/side.txt"}
+finished-on-two-sides local uncovered: {"commit":"f2e415a28cd3","path":"src/after.txt"}
+=== finished again
+finished-again base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished-again base main: {"failed":[],"mode":"base","ref":"main"}
+finished-again base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-again base main uncovered: {"commit":"e4948d33d151","path":"src/again.txt"}
+finished-again base main uncovered: {"commit":"e2514af66fee","path":"src/more.txt"}
+finished-again base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished-again base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+finished-again base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-again base 59d6430ec62d uncovered: {"commit":"e4948d33d151","path":"src/again.txt"}
+finished-again base 59d6430ec62d uncovered: {"commit":"e2514af66fee","path":"src/more.txt"}
+finished-again all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished-again all: {"failed":[],"mode":"all","ref":null}
+finished-again all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-again local: {"failed":[],"mode":"local","ref":null}
+finished-again local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished-again local uncovered: {"commit":"e4948d33d151","path":"src/again.txt"}
+finished-again local uncovered: {"commit":"e2514af66fee","path":"src/more.txt"}
+=== base that nobody has
+base-that-nobody-has base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+base-that-nobody-has base main: {"failed":[],"mode":"base","ref":"main"}
+base-that-nobody-has base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+base-that-nobody-has base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+base-that-nobody-has base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+base-that-nobody-has base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+base-that-nobody-has all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+base-that-nobody-has all: {"failed":[],"mode":"all","ref":null}
+base-that-nobody-has all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+base-that-nobody-has local: {"failed":[],"mode":"local","ref":null}
+base-that-nobody-has local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== deleted task
+deleted-task base main: {"failed":["one"],"mode":"base","ref":"main"}
+deleted-task base main task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in dbef2e839629; a done task stays in .ari/tasks"],"stage":null}
+deleted-task base main uncovered: {"commit":"e4563371a627","path":"src/done.txt"}
+deleted-task base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+deleted-task base 59d6430ec62d task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in dbef2e839629; a done task stays in .ari/tasks"],"stage":null}
+deleted-task base 59d6430ec62d uncovered: {"commit":"e4563371a627","path":"src/done.txt"}
+deleted-task all: {"failed":["one"],"mode":"all","ref":null}
+deleted-task all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in dbef2e839629; a done task stays in .ari/tasks"],"stage":null}
+deleted-task local: {"failed":["one"],"mode":"local","ref":null}
+deleted-task local task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in dbef2e839629; a done task stays in .ari/tasks"],"stage":null}
+deleted-task local uncovered: {"commit":"e4563371a627","path":"src/done.txt"}
+=== draft that covers nothing
+draft-that-covers-nothing base main: {"failed":[],"mode":"base","ref":"main"}
+draft-that-covers-nothing base main task: {"status":"ready","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+draft-that-covers-nothing base main uncovered: {"commit":"e41da0d14539","path":"src/early.txt"}
+draft-that-covers-nothing base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+draft-that-covers-nothing base 59d6430ec62d task: {"status":"ready","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+draft-that-covers-nothing base 59d6430ec62d uncovered: {"commit":"e41da0d14539","path":"src/early.txt"}
+draft-that-covers-nothing all: {"failed":[],"mode":"all","ref":null}
+draft-that-covers-nothing local: {"failed":[],"mode":"local","ref":null}
+draft-that-covers-nothing local task: {"status":"ready","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+draft-that-covers-nothing local uncovered: {"commit":"e41da0d14539","path":"src/early.txt"}
+=== stray after a finish elsewhere
+stray-after-a-finish-elsewhere base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-after-a-finish-elsewhere base main told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+stray-after-a-finish-elsewhere base main: {"failed":[],"mode":"base","ref":"main"}
+stray-after-a-finish-elsewhere base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere base main uncovered: {"commit":"0c236c37a81b","path":"src/late.txt"}
+stray-after-a-finish-elsewhere base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-after-a-finish-elsewhere base 59d6430ec62d told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+stray-after-a-finish-elsewhere base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+stray-after-a-finish-elsewhere base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere base 59d6430ec62d task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere base 59d6430ec62d uncovered: {"commit":"0c236c37a81b","path":"src/late.txt"}
+stray-after-a-finish-elsewhere all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-after-a-finish-elsewhere all told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+stray-after-a-finish-elsewhere all: {"failed":[],"mode":"all","ref":null}
+stray-after-a-finish-elsewhere all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere local: {"failed":[],"mode":"local","ref":null}
+stray-after-a-finish-elsewhere local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere local task: {"status":"done","task":"two","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-after-a-finish-elsewhere local uncovered: {"commit":"0c236c37a81b","path":"src/late.txt"}
+=== record without a contract
+record-without-a-contract base main: {"failed":["one"],"mode":"base","ref":"main"}
+record-without-a-contract base main task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":[".ari/tasks/one.json has a record but no contract"],"stage":null}
+record-without-a-contract base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+record-without-a-contract base 59d6430ec62d task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":[".ari/tasks/one.json has a record but no contract"],"stage":null}
+record-without-a-contract all: {"failed":["one"],"mode":"all","ref":null}
+record-without-a-contract all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":[".ari/tasks/one.json has a record but no contract"],"stage":null}
+record-without-a-contract local: {"failed":["one"],"mode":"local","ref":null}
+record-without-a-contract local task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":[".ari/tasks/one.json has a record but no contract"],"stage":null}
+=== submodule that git ignores
+submodule-that-git-ignores base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+submodule-that-git-ignores base main: {"failed":[],"mode":"base","ref":"main"}
+submodule-that-git-ignores base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+submodule-that-git-ignores base main uncovered: {"commit":"313444f0f084","path":".gitmodules"}
+submodule-that-git-ignores base main uncovered: {"commit":"313444f0f084","path":"vendor/lib"}
+submodule-that-git-ignores base main uncovered: {"commit":"086bc56356c9","path":"vendor/lib"}
+submodule-that-git-ignores base main uncovered: {"commit":"3f921a2e889c","path":"vendor/lib"}
+submodule-that-git-ignores base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+submodule-that-git-ignores base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+submodule-that-git-ignores base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+submodule-that-git-ignores base 59d6430ec62d uncovered: {"commit":"313444f0f084","path":".gitmodules"}
+submodule-that-git-ignores base 59d6430ec62d uncovered: {"commit":"313444f0f084","path":"vendor/lib"}
+submodule-that-git-ignores base 59d6430ec62d uncovered: {"commit":"086bc56356c9","path":"vendor/lib"}
+submodule-that-git-ignores base 59d6430ec62d uncovered: {"commit":"096ec0834e15","path":"docs/upstream.md"}
+submodule-that-git-ignores base 59d6430ec62d uncovered: {"commit":"3f921a2e889c","path":"vendor/lib"}
+submodule-that-git-ignores all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+submodule-that-git-ignores all: {"failed":[],"mode":"all","ref":null}
+submodule-that-git-ignores all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+submodule-that-git-ignores local: {"failed":[],"mode":"local","ref":null}
+submodule-that-git-ignores local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+submodule-that-git-ignores local uncovered: {"commit":"313444f0f084","path":".gitmodules"}
+submodule-that-git-ignores local uncovered: {"commit":"313444f0f084","path":"vendor/lib"}
+submodule-that-git-ignores local uncovered: {"commit":"086bc56356c9","path":"vendor/lib"}
+submodule-that-git-ignores local uncovered: {"commit":"096ec0834e15","path":"docs/upstream.md"}
+submodule-that-git-ignores local uncovered: {"commit":"3f921a2e889c","path":"vendor/lib"}
+=== task erased with a strange name
+task-erased-with-a-strange-name base main: {"failed":["one"],"mode":"base","ref":"main"}
+task-erased-with-a-strange-name base main task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in ab5a51ea9243; a done task stays in .ari/tasks"],"stage":null}
+task-erased-with-a-strange-name base main uncovered: {"commit":"7eb977279448","path":".ari/tasks/\u0001.json"}
+task-erased-with-a-strange-name base main uncovered: {"commit":"ecad98fee875","path":"src/done.txt"}
+task-erased-with-a-strange-name base main uncovered: {"commit":"ab5a51ea9243","path":".ari/tasks/\u0001.json"}
+task-erased-with-a-strange-name base main uncovered: {"commit":"ab5a51ea9243","path":"config/prod.json"}
+task-erased-with-a-strange-name base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+task-erased-with-a-strange-name base 59d6430ec62d task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in ab5a51ea9243; a done task stays in .ari/tasks"],"stage":null}
+task-erased-with-a-strange-name base 59d6430ec62d uncovered: {"commit":"7eb977279448","path":".ari/tasks/\u0001.json"}
+task-erased-with-a-strange-name base 59d6430ec62d uncovered: {"commit":"ecad98fee875","path":"src/done.txt"}
+task-erased-with-a-strange-name base 59d6430ec62d uncovered: {"commit":"ab5a51ea9243","path":".ari/tasks/\u0001.json"}
+task-erased-with-a-strange-name base 59d6430ec62d uncovered: {"commit":"ab5a51ea9243","path":"config/prod.json"}
+task-erased-with-a-strange-name all: {"failed":["one"],"mode":"all","ref":null}
+task-erased-with-a-strange-name all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in ab5a51ea9243; a done task stays in .ari/tasks"],"stage":null}
+task-erased-with-a-strange-name local: {"failed":["one"],"mode":"local","ref":null}
+task-erased-with-a-strange-name local task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in ab5a51ea9243; a done task stays in .ari/tasks"],"stage":null}
+task-erased-with-a-strange-name local uncovered: {"commit":"7eb977279448","path":".ari/tasks/\u0001.json"}
+task-erased-with-a-strange-name local uncovered: {"commit":"ecad98fee875","path":"src/done.txt"}
+task-erased-with-a-strange-name local uncovered: {"commit":"ab5a51ea9243","path":".ari/tasks/\u0001.json"}
+task-erased-with-a-strange-name local uncovered: {"commit":"ab5a51ea9243","path":"config/prod.json"}

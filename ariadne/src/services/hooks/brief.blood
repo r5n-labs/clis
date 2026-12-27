@@ -1,0 +1,150 @@
+namespace ariadne
+
+/// `Brief`: what an agent reads first when no task is active in its working tree.
+@derive(std.Eq, std.Show)
+priv struct SessionBrief {
+    text: str
+    warnings: Vec<str>
+}
+
+/// The parts of a brief, in the order in which they stand in it.
+@derive(Copy, std.Eq, std.Show)
+priv enum BriefPart { Tasks, Snapshot, Rules }
+
+/// One line of a brief.
+priv struct BriefItem {
+    part: BriefPart
+    text: str
+}
+
+/// What stands above the lines of a part.
+priv const BRIEF_HEADINGS: [(str, BriefPart); 3] = [("Tasks:", .Tasks), ("", .Snapshot), ("Constraints and decisions:", .Rules)]
+priv const BLOCK_SEPARATOR: str = "\n\n"
+/// The most of a reason that a brief repeats, in UTF-16 units.
+priv const SHOWN_REASON_UNITS: u64 = 60
+/// How many snapshots a brief looks through for one of an active task.
+priv const SCANNED_SNAPSHOTS: u64 = 40
+priv const NO_TASKS_LINE: str = "No Ariadne tasks yet. Create one with '$NEW_TASK_COMMAND'."
+priv const UNREADABLE_TASKS_LINE: str = "Ariadne could not list the tasks of this repository. Run 'ari next' to see why."
+priv const NO_TASK_LISTED_LINE: str = "No task is active in this worktree and none is ready to start. Run 'ari next'."
+priv const TASKS_LISTED_LINE: str = "No task is active in this worktree. Run 'ari next' for the next action."
+
+/// `sessionBrief`: the tasks that can be worked on, the last snapshot of an active one and the rules for the
+/// whole project, in at most `context.briefBytes` bytes. What cannot be read is left out with a warning.
+priv fn session_brief(workspace: ActiveWorkspace) -> SessionBrief needs { std.sys.Fs } fails { clikit.Fault } {
+    let warnings: Vec<str> = []
+    let listing = brief_part(mut warnings, "tasks", try list_tasks(workspace.root, workspace.config))?
+    let entries = brief_part(mut warnings, "knowledge", try all_knowledge(workspace))? ?? []
+    let all: Vec<Task> = if listing is .Some(known) { known.tasks.clone() } else { [] }
+    let active: Vec<Task> = []
+    for task in all { if task.record.status is .Active { active.push(task.clone()) } }
+    let items: Vec<BriefItem> = []
+    for task in active { items.push(BriefItem { part: .Tasks, text: task_line(task) }) }
+    for task in startable_tasks(all, all) { items.push(BriefItem { part: .Tasks, text: task_line(task) }) }
+    let listed = items.len()
+    let snapshot = brief_part(mut warnings, "snapshots", try latest_snapshot_line(workspace.state, active))?
+    if snapshot is .Some(.Some(line)) { items.push(BriefItem { part: .Snapshot, text: line.clone() }) }
+    entries.retain { entry => entry.status is .Active && is_protected(entry.kind) && entry.scope.is_empty() }
+    entries.sort_by { a, b => utf16_cmp(a.id, b.id) }
+    for entry in entries { items.push(BriefItem { part: .Rules, text: brief_rule_line(entry) }) }
+    let status = if listing is .Some(known) { status_line(known.tasks.len() + known.invalid.len(), listed) } else { UNREADABLE_TASKS_LINE.clone() }
+    SessionBrief { text: within_brief(status, items, workspace.config.context.brief_bytes), warnings }
+}
+
+/// What `read` gave, or `.None` and a warning that `what` is missing in the brief.
+priv fn brief_part<T>(mut warnings: Vec<str>, what: str, move read: Result<T, clikit.Fault>) -> Option<T> fails { clikit.Fault } {
+    match move read {
+        .Ok(value) => .Some(value),
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            warnings.push("ari left the $what out of the session brief (${f.message})")
+            .None
+        },
+    }
+}
+
+/// The entries of the repository, then those of this clone.
+priv fn all_knowledge(workspace: ActiveWorkspace) -> Vec<KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
+    let entries = list_knowledge(workspace.root)?
+    entries.append_move(list_local_knowledge(workspace.local)?)
+    entries
+}
+
+/// The first line of a brief about `known` tasks, `listed` of which can be worked on.
+priv fn status_line(known: u64, listed: u64) -> str {
+    if known == 0 { return NO_TASKS_LINE.clone() }
+    if listed == 0 { NO_TASK_LISTED_LINE.clone() } else { TASKS_LISTED_LINE.clone() }
+}
+
+priv fn task_line(task: Task) -> str {
+    "- ${task.contract.id}: ${brief_line(task.contract.title)} (${task.contract.pack}, ${name_of(TASK_STATUSES, task.record.status)})"
+}
+
+/// `ruleLine`: a constraint or a decision. The text of one that came from the memory of an agent is quoted.
+priv fn brief_rule_line(entry: KnowledgeEntry) -> str {
+    let text = brief_line(entry.text)
+    let shown = if entry.sources.any({ source => is_imported_source(source) }) { code_span(text) } else { text }
+    "- ${name_of(KNOWLEDGE_KINDS, entry.kind)} `${entry.id}`${entry_marks(entry.id, entry.sources)}: $shown"
+}
+
+/// `latestSnapshotLine`: where the plan of one of the tasks `active` was last saved.
+priv fn latest_snapshot_line(state: str, active: [Task]) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if active.is_empty() { return .None }
+    let ids: Vec<str> = []
+    for name in timestamped_files(snapshot_directory(state))? { ids.push(base_name(name, ENTRY_EXTENSION)) }
+    ids.sort_by { a, b => compare_timestamp_ids(b, a) }
+    for i in 0..ids.len() {
+        if i == SCANNED_SNAPSHOTS { break }
+        let id = ids[i]
+        let read = try read_snapshot(state, id)
+        let .Ok(entry) = read else { continue }
+        let .Save { trigger, reason, .. } = entry.work else { continue }
+        if !active.any({ task => task.contract.id == entry.task }) { continue }
+        let why = brief_line(reason ?? name_of(SNAPSHOT_TRIGGERS, trigger))
+        let shown = if utf16_len(why) > SHOWN_REASON_UNITS { "${utf16_prefix(why, SHOWN_REASON_UNITS - LINE_ELLIPSIS.len())}$LINE_ELLIPSIS" } else { why }
+        return .Some("Latest snapshot of an active task: $id of \"${entry.task}\" ($shown); 'ari memory --snapshots $id' prints what it saved.")
+    }
+    .None
+}
+
+/// `withinBudget`: `status` and as many of `items` as fit into `limit` bytes, and how many did not.
+priv fn within_brief(status: str, items: [BriefItem], limit: u64) -> str {
+    let everything = render_brief(status, items, "")
+    if everything.len() <= limit { return everything }
+    let reserve = BLOCK_SEPARATOR.len() + omission_line(items.len).len()
+    let kept: Vec<BriefItem> = []
+    for item in items {
+        kept.push(item.clone())
+        if render_brief(status, kept, "").len() + reserve > limit { kept.truncate(kept.len() - 1) }
+    }
+    let left = items.len - kept.len()
+    cut_to_bytes(render_brief(status, kept, if left == 0 { "" } else { omission_line(left) }), limit)
+}
+
+/// The brief that holds `items` and ends with `note`, unless that is empty.
+priv fn render_brief(status: str, items: [BriefItem], note: str) -> str {
+    let blocks: Vec<str> = [status.clone()]
+    for (heading, part) in BRIEF_HEADINGS {
+        let lines: Vec<str> = []
+        for item in items { if item.part == part { lines.push(item.text.clone()) } }
+        if lines.is_empty() { continue }
+        let text = std.text.join(lines, "\n")
+        blocks.push(if heading.is_empty() { text } else { "$heading\n$text" })
+    }
+    if !note.is_empty() { blocks.push(note.clone()) }
+    std.text.join(blocks, BLOCK_SEPARATOR)
+}
+
+priv fn omission_line(count: u64) -> str {
+    "Left out to fit context.briefBytes: ${counted(count, "item")}. 'ari task' and 'ari memory' show everything."
+}
+
+/// `oneLine` of brief.ts: `text` with one space for each run of white space, and none at its ends.
+priv fn brief_line(text: str) -> str {
+    js_trimmed(js_collapsed(text))
+}
+
+/// `cutToBytes`: as many characters of `text` as fit into `limit` bytes.
+priv fn cut_to_bytes(text: str, limit: u64) -> str {
+    text[..std.text.floor_char_boundary(text, limit)].clone()
+}

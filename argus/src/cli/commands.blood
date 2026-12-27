@@ -196,7 +196,7 @@ priv fn project_commands() -> Vec<CommandSpec> {
             prompts: true,
             options: [text_option("config", EDITED_CONFIG_TEXT)],
             positionals: [
-                PositionalSpec { name: "names", variadic: true, description: "${joined(PRESET_NAMES, ", ")} or all (omit to choose in a terminal)" },
+                PositionalSpec { name: "names", variadic: true, description: "${preset_choices()} (omit to choose in a terminal)" },
             ],
             examples: ["argus config preset naming architecture", FOCUSED_PRESETS_COMMAND],
         },

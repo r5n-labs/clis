@@ -51,8 +51,21 @@ priv fn recorded_entries(file: str) -> Vec<(str, str)> {
     out
 }
 
+/// `text` of TypeScript with what docs/changes-from-ts.md adds to it for Blood: `**/*.blood` at the end
+/// of the default `include`, in a document on one line or several and in the menu of `argus config`,
+/// and the preset `blood` after the last of the presets.
+priv fn with_blood(text: str) -> str {
+    let out = text.replace("**/*.mts\n**/*.cts\n", "**/*.mts\n**/*.cts\n**/*.blood\n")
+    out = out.replace("test-promises or all", "test-promises, blood or all").replace("[ ] test-promises\n", "[ ] test-promises\n[ ] blood\n")
+    for between in ["", "\n", "\n    "] {
+        let listed = "\"**/*.mts\",$between\"**/*.cts\""
+        out = out.replace(listed, "$listed,$between\"**/*.blood\"")
+    }
+    out
+}
+
 /// What the TypeScript code answers to `query` of `scripts/reference.ts` with `inputs`, run in
-/// `cwd`. `title` tells several uses of one query apart.
+/// `cwd`, `with_blood`. `title` tells several uses of one query apart.
 priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let hint = "Record the test again with scripts/record.sh when its steps changed"
     if is_live(r) { r.entries.push((title.clone(), reference_text(r, cwd, query, inputs)?)) }
@@ -60,7 +73,7 @@ priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]
     let e = r.entries[r.at].clone()
     if e.0 != title { fail clikit.fault("Recording", "${r.path} has `${e.0}` where the test asks for `$title`", hint) }
     r.at += 1
-    e.1
+    with_blood(e.1)
 }
 
 /// What a query of `scripts/reference.ts` prints in `cwd`, a temporary directory that is also the

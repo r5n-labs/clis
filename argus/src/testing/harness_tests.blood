@@ -11,6 +11,16 @@ priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError }
     std.sys.Fs.write(path, std.bytes.of_str(text))?
 }
 
+/// The first line in which `found` differs from `expected`, or `""`.
+priv fn line_difference(found: [str], expected: [str]) -> str {
+    for i in 0..std.num.max(found.len(), expected.len()) {
+        let line: str = if i < found.len() { found[i] } else { "<no line>" }
+        let wanted: str = if i < expected.len() { expected[i] } else { "<no line>" }
+        if line != wanted { return "line ${i + 1} is $line, not $wanted" }
+    }
+    ""
+}
+
 /// `piece` written `times` times.
 priv fn repeated(piece: str, times: u64) -> str {
     let out = ""

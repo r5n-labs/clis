@@ -60,8 +60,7 @@ priv fn refresh_line(dir: str, home: str, helper: str, story: RefreshStory) -> s
             put(update_lock_path()?, text)?
             set_age(update_lock_path()?, age.to_i64() * MS_PER_SECOND.to_i64())?
         }
-        let child: [str; 4] = [helper.clone(), "child", "update", "--json"]
-        let outcome = try refresh_when_stale_as(child)
+        let outcome = try refresh_when_stale_as(.Some([helper.clone(), "child", "update", "--json"]))
         let warnings: Vec<str> = if outcome is .Err(f) { [refresh_warning(f)?] } else { [] }
         let started = outcome is .Ok(o) && o == .Started
         if started { assert appears(std.path.join(home, "child"), LOOKS_FOR_FILE) }
@@ -166,7 +165,7 @@ test "update: ari goes on while its child waits for the registry, and the child 
             assert waiting is .Some(cache) && cache.failure == .Some(UNFINISHED_REFRESH) && cache.checked_at.is_none()
             let lock = update_lock_path()?
             assert exists_at(lock)
-            assert refresh_when_stale_as(["/usr/bin/false"])? == .Fresh
+            assert refresh_when_stale_as(.Some(["/usr/bin/false"]))? == .Fresh
             remove_file(hold)?
             assert disappears(lock, LOOKS_FOR_FILE)
             let kept = read_update_cache()?
@@ -211,7 +210,7 @@ test "update: who gets the lock after another has asked starts no child and give
         provide { std.sys.Env.Fixed(refresh_env(home, [])?) } {
             empty_state(dir, home)?
             let fresh: str = cache_of(1, .None, STORY_REGISTRY) ?? ""
-            provide { AnsweredMeanwhile(update_cache_path()?, fresh.clone()) } { assert refresh_when_stale_as([std.path.join(dir, "gone")])? == .Fresh }
+            provide { AnsweredMeanwhile(update_cache_path()?, fresh.clone()) } { assert refresh_when_stale_as(.Some([std.path.join(dir, "gone")]))? == .Fresh }
             assert read_file(update_cache_path()?)? == fresh
             assert !exists_at(update_lock_path()?)
         }
@@ -227,7 +226,7 @@ test "update: a child that cannot start leaves no lock, and a lock of another st
         provide { std.sys.Env.Fixed(refresh_env(home, [])?) } {
             empty_state(dir, home)?
             let lock = update_lock_path()?
-            let f = refused(try refresh_when_stale_as([std.path.join(dir, "gone")]))
+            let f = refused(try refresh_when_stale_as(.Some([std.path.join(dir, "gone")])))
             assert refresh_warning(f)? == "ari could not start the update check (${f.message})" && f.message.contains("gone")
             assert !exists_at(lock)
             for text in ["", "mine"] {
@@ -241,6 +240,42 @@ test "update: a child that cannot start leaves no lock, and a lock of another st
                 let checked = foreground_check(STORY_ARI)?
                 assert checked.reason == .Some("ARI_UPDATE_CHECK=0 turns the update check off")
                 assert exists_at(update_lock_path()?) == left
+            }
+        }
+    }
+}
+
+/// An ari that cannot tell where its program is.
+priv layer LostProgram: std.sys.Process needs { std.sys.Process } {
+    fn self_path() -> str fails { std.sys.IoError } { fail std.sys.io(.NotFound, "self") }
+    ..
+}
+
+/// The check is off, its answer is fresh, another ari asks, its answer is old, and there is none yet.
+test "update: an ari that cannot tell its own path warns, and only when it has to ask" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-lost")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let home = std.path.join(dir, "home")
+        let warning: Option<str> = .Some("ari could not start the update check (Cannot tell where this ari is: ENOENT: no such file or directory)")
+        let cases: Vec<(Vec<(str, str)>, Option<str>, bool, Option<str>)> = [
+            ([("ARI_UPDATE_CHECK", "0")], .None, false, .None),
+            ([], cache_of(1, .None, STORY_REGISTRY), false, .None),
+            ([], cache_of(25, .None, STORY_REGISTRY), true, .None),
+            ([], cache_of(25, .None, STORY_REGISTRY), false, warning.clone()),
+            ([], .None, false, warning),
+        ]
+        for (vars, cache, held, told) in cases {
+            provide { std.sys.Env.Fixed(refresh_env(home, vars)?) } {
+                empty_state(dir, home)?
+                if cache is .Some(text) { put(update_cache_path()?, text)? }
+                if held { put(update_lock_path()?, "somebody")? }
+                assert provide { LostProgram } { start_update_refresh()? } == told
+                assert exists_at(update_lock_path()?) == held
+                let kept = read_update_cache()?
+                assert (kept is .Some(own) && own.failure == .Some(UNFINISHED_REFRESH)) == told.is_some()
+                remove_file(update_lock_path()?)?
             }
         }
     }

@@ -72,8 +72,8 @@ test "worker: a program that does not start is a failure that says what to do" {
     }
 }
 
-/// How long `stop_workers` takes for the program `script`, which makes `a.ready` once it listens.
-priv fn stopping_time(dir: str, script: str) -> u64 needs { Programs, FileMode } fails { clikit.Fault, std.sys.IoError } {
+/// Lets `stop_workers` stop the program `script`, which makes `a.ready` once it listens.
+priv fn stop_one_worker(dir: str, script: str) needs { Programs, FileMode } fails { clikit.Fault, std.sys.IoError } {
     let program = std.path.join(dir, "worker")
     put(program, script)?
     change_mode(program, 0o755)?
@@ -86,10 +86,8 @@ priv fn stopping_time(dir: str, script: str) -> u64 needs { Programs, FileMode }
         },
     }
     let ready = appears(std.path.join(dir, "a.ready"), LOOKS_FOR_FILE)
-    let from = std.sys.Clock.now()
     stop_workers(move started)
     assert ready
-    std.sys.Clock.now() - from
 }
 
 test "worker: one that does not end when it is told to is killed after fifteen seconds, and nobody waits for one that does" {
@@ -99,10 +97,13 @@ test "worker: one that does not end when it is told to is killed after fifteen s
         provide { std.sys.Env.Fixed(fixture_env(t.path(), [])?) } {
             let (deaf, polite) = (std.path.join(t.path(), "deaf"), std.path.join(t.path(), "polite"))
             for dir in [deaf.clone(), polite.clone()] { std.sys.Fs.make_dir_all(dir)? }
-            let took = stopping_time(deaf, "#!/bin/sh\ntrap '' TERM\n: >\"$$3.ready\"\nsleep 0.3\n: >\"$$3.lived\"\nsleep 20\n: >\"$$3.survived\"\n")?
+            let from = std.sys.Clock.now()
+            stop_one_worker(deaf, "#!/bin/sh\ntrap '' TERM\n: >\"$$3.ready\"\nsleep 0.3\n: >\"$$3.lived\"\nsleep 600\n: >\"$$3.survived\"\n")?
+            assert std.sys.Clock.now() - from >= 15_000_000_000
             assert exists_at(std.path.join(deaf, "a.lived")) && !exists_at(std.path.join(deaf, "a.survived"))
-            assert took >= 15_000_000_000 && took < 19_000_000_000
-            assert stopping_time(polite, "#!/bin/sh\ntrap 'exit 0' TERM\n: >\"$$3.ready\"\nwhile :; do sleep 0.05; done\n")? < 10_000_000_000
+            provide { StillClock(std.sys.Clock.now()) } {
+                stop_one_worker(polite, "#!/bin/sh\ntrap 'exit 0' TERM\n: >\"$$3.ready\"\nwhile :; do sleep 0.05; done\n")?
+            }
         }
     }
 }

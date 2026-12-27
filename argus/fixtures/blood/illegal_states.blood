@@ -1,0 +1,18 @@
+namespace illegal_states.good
+
+@derive(Copy)
+pub enum Job {
+    Running
+    Done { exit: u8 }
+    Cancelled
+}
+
+namespace illegal_states.bad
+
+@derive(Copy)
+pub struct Job {
+    done: bool
+    cancelled: bool
+    /// -1 while the job runs.
+    exit: i64
+}

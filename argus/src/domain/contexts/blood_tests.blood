@@ -1,0 +1,58 @@
+namespace argus
+
+priv const FOX_BEFORE: str = "namespace zoo\n\nfn feed(f: Fox) -> u64 { food(f) }\n"
+priv const FOX_AFTER: str = "namespace zoo\n\nfn feed(f: Fox) -> u64 { food(f) + treat(f) }\n"
+priv const DEN: str = "namespace zoo\n\nstruct Fox { age: u64 }\n\nfn food(f: Fox) -> u64 { f.age }\n\nfn treat(f: Fox) -> u64 { 1 }\n"
+priv const VISIT: str = "namespace zoo\n\nfn visit() -> u64 { feed(Fox { age: 1 }) }\n"
+
+/// A question about references that names no files.
+priv fn reference_question() -> ContextQuestion {
+    ContextQuestion { id: "q", context: "references", files: [], missing: .None, bytes: 500, reference_bytes: 500 }
+}
+
+/// The place of the target `id` in `v`.
+priv fn source_place(v: ProjectVersions, id: str) -> ReviewTarget fails { std.NotFound } {
+    for at in review_targets(v) { if review_target(v, at).id == id { return at } }
+    fail std.NotFound {}
+}
+
+test "contexts: a changed Blood file rests on what each version of it uses" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let root = std.path.join(home, "zoo")
+            let config = put_versions(root, "\"include\":[\"**/*.blood\"],\"questions\":{}", [("fox.blood", FOX_BEFORE), ("den.blood", DEN), ("visit.blood", VISIT)], [("fox.blood", FOX_AFTER), ("den.blood", DEN), ("visit.blood", VISIT)])?
+            let v = scan_project(load_config(.Some(config))?, .Some("HEAD"))?
+            assert v.changes.len() == 1
+            let b = ContextBuilder { request_bytes: SAMPLE_REQUEST_BYTES }
+            let c = build_context(mut b, mut v, source_place(v, "changes:fox.blood")?, reference_question())?
+            assert c.language == "Blood"
+            assert c.source.contains("+fn feed(f: Fox) -> u64 { food(f) + treat(f) }")
+            let related: Vec<str> = []
+            for entry in c.related { related.push("${entry.path} ${entry.source.contains("struct Fox")} ${entry.source.contains("fn food(")} ${entry.source.contains("fn treat(")}") }
+            assert line_difference(related, ["after:den.blood true true true", "before:den.blood true true false"]) == ""
+        }
+    }
+}
+
+test "contexts: a Blood function gets its callers in the second attempt, and a broken file is skipped" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let config = put_files(root, "\"questions\":{}", [("fox.blood", FOX_AFTER), ("den.blood", DEN), ("visit.blood", VISIT), ("broken.blood", "namespace zoo\nfn (\n")])?
+        let v = scan_project(load_config(.Some(config))?, .None)?
+        assert v.current.skipped.len() == 1
+        assert v.current.skipped[0].path == "broken.blood"
+        let b = ContextBuilder { request_bytes: SAMPLE_REQUEST_BYTES }
+        let at = source_place(v, "methods:fox.blood:zoo.feed")?
+        let first = build_context(mut b, mut v, at, reference_question())?
+        assert first.related.len() == 1
+        let second = build_context(mut b, mut v, at, reference_question(), true)?
+        assert second.related.len() == 2
+        assert second.related[1].path == "visit.blood"
+        assert second.related[1].source == "Usage example: zoo.visit\nfn visit() -> u64 { feed(Fox { age: 1 }) }"
+    }
+}

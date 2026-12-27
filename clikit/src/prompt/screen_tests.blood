@@ -76,7 +76,8 @@ test "clikit: prompt screens show a long address and a path with wide characters
               ckages/tools?
                 Yes
               › No, keep the version that is on th…
-              ↑↓ navigate · y/n answer · Enter con…
+              ↑↓ navigate · y/n answer
+              Enter confirm · Esc cancel
             """)
         assert_screen(shown[1], """
             ✓ Publish @acme/tools to
@@ -107,7 +108,7 @@ test "clikit: prompt screens print a question too tall for the terminal once, be
               ry/npm-hosted-releases/@acme%2ftools/
               -/tools-12.4.0-rc.1.tgz from…
               › Yes
-              1 of 2 · ↑↓ navigate · y/n answer ·…
+              1 of 2 · Enter confirm · Esc cancel
             """)
         assert_screen(shown[1], """
             ? Publish @acme/tools to
@@ -121,7 +122,7 @@ test "clikit: prompt screens print a question too tall for the terminal once, be
               ry/npm-hosted-releases/@acme%2ftools/
               -/tools-12.4.0-rc.1.tgz from…
               › No, keep the version that is on th…
-              2 of 2 · ↑↓ navigate · y/n answer ·…
+              2 of 2 · Enter confirm · Esc cancel
             """)
         assert_screen(shown[3], """
             ? Publish @acme/tools to
@@ -159,7 +160,7 @@ test "clikit: prompt screens print the question when a complaint or a lower wind
               repository should have a release with
               a major version now?
               › [ ] tools  日本語
-              1 of 2 · ↑↓ navigate · Space toggle…
+              1 of 2 · Enter confirm · Esc cancel
             """)
         assert_screen(shown[1], """
             ? Which of the packages in this
@@ -169,7 +170,7 @@ test "clikit: prompt screens print the question when a complaint or a lower wind
               repository should have a release wit…
               › [ ] tools  日本語
               ! Pick at least one
-              1 of 2 · ↑↓ navigate · Space toggle…
+              1 of 2 · Enter confirm · Esc cancel
             """)
         assert_screen(shown[2], """
             ? Which of the packages in this
@@ -179,7 +180,7 @@ test "clikit: prompt screens print the question when a complaint or a lower wind
               repository should have a release with
               a major version now?
               › [x] tools  日本語
-              1 of 2 · ↑↓ navigate · Space toggle…
+              1 of 2 · Enter confirm · Esc cancel
             """)
         assert_screen(shown[3], """
             ? Which of the packages in this
@@ -234,7 +235,8 @@ test "clikit: prompt screens show a line break as an escape unless the question 
               digest: 日本語
               › Yes
                 No
-              ↑↓ navigate · y/n answer · Enter con…
+              ↑↓ navigate · y/n answer
+              Enter confirm · Esc cancel
             """)
         assert_screen(shown[1], """
             ✓ Approve the design?\\u000a\\u000a
@@ -252,7 +254,8 @@ test "clikit: prompt screens show a line break as an escape unless the question 
                 digest: 日本語
               › Yes
                 No
-              ↑↓ navigate · y/n answer · Enter con…
+              ↑↓ navigate · y/n answer
+              Enter confirm · Esc cancel
             """)
         assert_screen(shown[1], """
             ✓ Approve the design?

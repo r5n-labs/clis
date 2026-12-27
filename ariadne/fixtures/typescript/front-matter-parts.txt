@@ -14,276 +14,288 @@ ok {"body":"","data":{"a":"x\n"}}
 ok {"body":"","data":{"a":1}}
 refused "the front matter is not valid YAML"
 refused "the file must start with a \"---\" line that opens the front matter"
-ok {"body":"\n---- x\n---b: |\n  ---\n--- ","data":null}
+ok {"body":"-------\n--- ---\n","data":{"a":1,"d":["----"]}}
 refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"--- \n- x\n","data":{"d":["----"],"e":null}}
+ok {"body":"---\n ","data":{"d":["----"],"f":"x\n---x\n"}}
 refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"b: |\n  ---\n\n---\t----","data":{"b":"---\n","d":["----"],"f":"x\n---x\n"}}
+ok {"body":"","data":{"a":1,"c":"--- "}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\nb: |\n  ---\n----\n- x\n","data":{"a":1,"e":null,"g":"x"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\na: 1\n\n\n","data":{"b":"---\n","c":"--- ","d":["----"],"f":"x\n---x\n"}}
+ok {"body":"\n--- ","data":{"c":"--- ","d":["----"],"e":null,"g":"x"}}
+ok {"body":"\nb: |\n  ---\n\n----","data":{"b":"---\n","c":"--- ","e":null}}
+ok {"body":"","data":{"d":["----"],"e":null}}
+ok {"body":"\n---- x\n","data":{"a":1,"c":"--- ","e":null}}
+ok {"body":"","data":null}
+ok {"body":"---\nb: |\n  ---\n\ntext\n","data":{"d":["----"],"g":"x"}}
+ok {"body":"\n","data":{"b":"---\n","d":["----"],"e":null,"g":"x"}}
+ok {"body":"","data":{"a":1,"b":"---\n"}}
+ok {"body":"\n---\n------\t","data":{"b":"---\n","d":["----"],"e":null,"g":"x"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the front matter is not valid YAML"
+ok {"body":"----\n","data":{"a":1,"e":null}}
+ok {"body":"\ntext\nb: |\n  ---\n ","data":{"a":1,"b":"---\n","e":null}}
+ok {"body":" ﻿\ntext\n","data":{"a":1,"e":null,"f":"x\n---x\n","g":"x"}}
+ok {"body":"","data":{"a":1,"f":"x\n---x\n"}}
+ok {"body":"---\n\nb: |\n  ---\n\n ","data":{"a":1,"c":"--- "}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"\n---\ttext\na: 1\n","data":{"e":null,"f":"x\n---x\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"--- aab: |\n  ---\n","data":{"a":1,"e":null,"f":"x\n---x\n"}}
+ok {"body":"\n- x\ntext\n","data":{"a":1,"g":"x"}}
+ok {"body":"---\n- x\n---\n","data":null}
+ok {"body":"\n--- # ca--- # c\n","data":{"e":null}}
+ok {"body":"\n---b: |\n  ---\n","data":{"c":"--- ","e":null}}
+ok {"body":"","data":{"c":"--- ","f":"x\n---x\n"}}
+ok {"body":"\n--- b: |\n  ---\n","data":{"a":1,"d":["----"],"g":"x"}}
+ok {"body":" ------","data":{"b":"---\n","c":"--- ","d":["----"],"e":null}}
+ok {"body":"text\n\n---\ttext\n","data":{"b":"---\n","d":["----"],"e":null}}
+ok {"body":"","data":{"b":"---\n","d":["----"],"e":null,"f":"x\n---x\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\n\n\n\n","data":{"a":1,"b":"---\n","c":"--- ","d":["----"],"e":null,"f":"x\n---x\n"}}
+ok {"body":"---\n","data":{"a":1,"e":null}}
+ok {"body":"---\n------ # c","data":{"b":"---\n","d":["----"]}}
+ok {"body":"---\n","data":{"b":"---\n","e":null}}
+refused "the front matter has no closing \"---\" line"
+refused "the front matter has no closing \"---\" line"
 refused "the front matter has no closing \"---\" line"
 refused "the file must start with a \"---\" line that opens the front matter"
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"--- \n--- \n","data":{"c":"--- ","f":"x\n---x\n","g":"x"}}
+ok {"body":"--- \n---\n","data":{"f":"x\n---x\n"}}
+ok {"body":"\n","data":{"b":"---\n","e":null,"g":"x"}}
+ok {"body":"---\n","data":{"a":1,"c":"--- "}}
+ok {"body":"","data":{"f":"x\n---x\n","g":"x"}}
+ok {"body":"","data":{"c":"--- ","f":"x\n---x\n","g":"x"}}
+ok {"body":"","data":"---a - x"}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"\n--------\n","data":{"b":"---\n","d":["----"]}}
+ok {"body":"---- x\n","data":{"b":"---\n","e":null}}
+ok {"body":"---\n\n","data":{"a":1,"c":"--- ","d":["----"],"f":"x\n---x\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the front matter has no closing \"---\" line"
+ok {"body":"","data":null}
+ok {"body":" ---------- \n---","data":{"a":1}}
+ok {"body":"\n\nb: |\n  ---\n","data":null}
+ok {"body":"--- text\natext\n","data":{"a":1,"c":"--- "}}
+ok {"body":"---\na: 1\n------- # c","data":{"b":"---\n","d":["----"]}}
+ok {"body":"---\t---\n---\t","data":{"d":["----"],"f":"x\n---x\n","g":"x"}}
+ok {"body":"","data":{"c":"--- ","e":null,"g":"x"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\t","data":{"a":1,"b":"---\n","c":"--- "}}
+ok {"body":"\na: 1\n\n","data":{"a":1}}
+refused "the front matter has no closing \"---\" line"
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"----- x\n\n","data":{"b":"---\n"}}
+ok {"body":"---\n ------- \n","data":{"c":"--- "}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"\n","data":{"b":"---\n","f":"x\n---x\n"}}
+ok {"body":"","data":{"a":1,"b":"---\n","e":null}}
+ok {"body":"--- ","data":{"b":"---\n","c":"--- ","e":null}}
+ok {"body":"\n","data":{"e":null}}
+refused "the front matter has no closing \"---\" line"
+ok {"body":"\n","data":{"c":"--- ","e":null}}
+ok {"body":"----text\n---\n","data":{"e":null}}
+ok {"body":"--- # c","data":{"a":1,"e":null}}
+ok {"body":" ---","data":{"c":"--- ","g":"x"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\n","data":{"c":"--- "}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"a: 1\n---- ","data":{"b":"---\n","f":"x\n---x\n"}}
+ok {"body":"","data":{"a":1,"d":["----"],"e":null}}
+ok {"body":"--- b: |\n  ---\n","data":{"a":1,"c":"--- ","e":null}}
+ok {"body":"---- ---","data":{"a":1,"c":"--- ","d":["----"],"f":"x\n---x\n","g":"x"}}
+ok {"body":"\n--- \na: 1\ntext\n","data":{"a":1,"c":"--- ","g":"x"}}
+ok {"body":"\n","data":{"a":1,"b":"---\n","d":["----"],"g":"x"}}
+ok {"body":"---\t---\n---","data":null}
+ok {"body":"","data":{"b":"---\n","d":["----"]}}
+ok {"body":"---- ------ # c","data":{"a":1,"b":"---\n","d":["----"],"f":"x\n---x\n"}}
+ok {"body":"---\n--- \n--- \n","data":{"a":1,"d":["----"]}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"- x\n--- # c ","data":{"b":"---\n","e":null}}
+ok {"body":"- x\n--- \n---\n","data":{"b":"---\n","c":"--- ","d":["----"],"e":null}}
+ok {"body":"\n\n \n","data":{"b":"---\n"}}
+ok {"body":"","data":{"a":1,"b":"---\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\na","data":{"b":"---\n","e":null}}
+ok {"body":"---\n---\n","data":{"a":1,"f":"x\n---x\n"}}
+refused "the front matter has no closing \"---\" line"
+ok {"body":"---\n","data":null}
 refused "the front matter has no closing \"---\" line"
 refused "the file must start with a \"---\" line that opens the front matter"
 refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"\n---","data":{"b":"---\n","f":"x\n---x\n"}}
+ok {"body":"b: |\n  ---\n","data":{"b":"---\n"}}
+ok {"body":"---------﻿","data":{"b":"---\n","d":["----"]}}
+ok {"body":"--- # c","data":{"c":"--- ","f":"x\n---x\n","g":"x"}}
 refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---","data":{"d":["----"]}}
+refused "the front matter has no closing \"---\" line"
+ok {"body":"--- # c---\n\n","data":{"b":"---\n","c":"--- ","g":"x"}}
+ok {"body":"\n---\n","data":{"e":null,"g":"x"}}
+ok {"body":"b: |\n  ---\n\n\n--- \n","data":{"a":1,"g":"x"}}
 refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\t","data":{"a":1,"c":"--- ","d":["----"]}}
 refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"text\n\n---\n","data":{"a":1,"b":"---\n","e":null,"f":"x\n---x\n"}}
+refused "the front matter has no closing \"---\" line"
+ok {"body":"---\n - x\n","data":{"b":"---\n","f":"x\n---x\n"}}
+ok {"body":"---\ntext\nb: |\n  ---\n","data":{"a":1,"e":null}}
+ok {"body":"--- \na---\n","data":{"b":"---\n","c":"--- "}}
+ok {"body":"\n------- ","data":{"b":"---\n","e":null,"g":"x"}}
+ok {"body":"   --- ","data":{"d":["----"],"e":null,"g":"x"}}
+ok {"body":"---\n----","data":{"b":"---\n","f":"x\n---x\n"}}
 refused "the front matter has no closing \"---\" line"
 refused "the file must start with a \"---\" line that opens the front matter"
 refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-ok {"body":"text\n\n ---\n","data":null}
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":" --- ---\t","data":{"a":1,"e":null,"g":"x"}}
 ok {"body":"","data":"text"}
+ok {"body":"\n--- # c---\n---a: 1\n","data":{"a":1,"c":"--- ","e":null}}
+ok {"body":"--- \n","data":{"b":"---\n","d":["----"],"e":null}}
+ok {"body":"a","data":{"d":["----"]}}
 refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"  ---","data":{"b":"---\n","c":"--- ","e":null,"g":"x"}}
 refused "the front matter has no closing \"---\" line"
 refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\n---\t---\ntext\ntext\n","data":{"c":"--- "}}
 refused "the front matter has no closing \"---\" line"
 refused "the front matter has no closing \"---\" line"
+ok {"body":"--- \n","data":{"d":["----"],"e":null,"f":"x\n---x\n"}}
+refused "the front matter has no closing \"---\" line"
+ok {"body":"\n---\t","data":{"a":1}}
+ok {"body":"a: 1\ntext\n---\n---","data":null}
+ok {"body":"","data":{"d":["----"]}}
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---","data":{"e":null,"f":"x\n---x\n"}}
+ok {"body":"","data":{"b":"---\n","c":"--- ","g":"x"}}
+ok {"body":"---\t- x\n","data":"text ---- x"}
+refused "the front matter has no closing \"---\" line"
+ok {"body":"","data":{"g":"x"}}
+ok {"body":"---\n","data":{"a":1,"c":"--- ","d":["----"],"e":null}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\ntext\n--- ","data":{"c":"--- "}}
+ok {"body":"","data":{"c":"--- ","d":["----"]}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"\n---\t ---\n\n","data":{"a":1,"b":"---\n","c":"--- "}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"b: |\n  ---\n---- ---","data":{"f":"x\n---x\n"}}
+ok {"body":"  \n--- \n","data":{"a":1}}
+ok {"body":"---\n","data":{"b":"---\n","f":"x\n---x\n","g":"x"}}
+ok {"body":"\n\n ","data":{"a":1,"c":"--- ","d":["----"]}}
+ok {"body":"---\n","data":{"a":1,"c":"--- ","g":"x"}}
+ok {"body":"---\n\n--- # c","data":{"a":1,"f":"x\n---x\n"}}
+ok {"body":"--- \na ","data":{"c":"--- ","d":["----"]}}
+ok {"body":"---\t---\n","data":{"b":"---\n","d":["----"],"g":"x"}}
+ok {"body":"\n---\t---\n","data":{"c":"--- ","d":["----"],"g":"x"}}
+ok {"body":"\n","data":{"g":"x"}}
+ok {"body":"\n---","data":{"a":1,"b":"---\n","c":"--- ","e":null,"g":"x"}}
+ok {"body":"---","data":{"a":1,"e":null,"g":"x"}}
+ok {"body":"\ntext\n","data":{"g":"x"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"","data":{"c":"--- ","g":"x"}}
+ok {"body":"\n   ","data":{"b":"---\n","e":null,"g":"x"}}
+refused "the front matter has no closing \"---\" line"
+ok {"body":" ---\n--- - x\n","data":{"e":null}}
+ok {"body":"\n \n---\n ","data":{"c":"--- ","f":"x\n---x\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\n---\n---\t","data":{"a":1}}
+ok {"body":"\n ","data":{"g":"x"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"a: 1\n ---","data":{"b":"---\n","c":"--- ","g":"x"}}
+ok {"body":"\n","data":{"b":"---\n","f":"x\n---x\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\na: 1\n\n---","data":{"b":"---\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":" text\n","data":{"a":1,"d":["----"],"f":"x\n---x\n"}}
+ok {"body":"","data":{"b":"---\n","g":"x"}}
+ok {"body":"\n\nb: |\n  ---\n","data":{"d":["----"]}}
+ok {"body":"--- # c","data":{"b":"---\n","d":["----"]}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"--- # c","data":{"d":["----"]}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"","data":{"b":"---\n","d":["----"],"e":null,"g":"x"}}
+ok {"body":"","data":{"e":null}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"---\n ﻿- x\n---\t","data":{"a":1,"c":"--- ","d":["----"],"f":"x\n---x\n"}}
+ok {"body":"---\n","data":{"b":"---\n","g":"x"}}
+ok {"body":"\n\n---\ntext\n","data":{"b":"---\n","c":"--- ","f":"x\n---x\n"}}
+ok {"body":"---\n","data":{"d":["----"],"f":"x\n---x\n"}}
+ok {"body":"---\n----- x\n ---","data":{"c":"--- "}}
+ok {"body":"","data":{"e":null}}
+ok {"body":"","data":{"a":1}}
+ok {"body":"---\n---- x\n----","data":{"b":"---\n","c":"--- ","f":"x\n---x\n","g":"x"}}
+ok {"body":"----","data":{"e":null,"g":"x"}}
+ok {"body":"--- ","data":{"b":"---\n","d":["----"],"g":"x"}}
+ok {"body":"\ntext\n--- --- # c","data":{"b":"---\n","c":"--- "}}
+ok {"body":"---\n--- # c","data":{"f":"x\n---x\n"}}
+ok {"body":"b: |\n  ---\nb: |\n  ---\na\n","data":{"b":"---\n","c":"--- ","d":["----"],"f":"x\n---x\n","g":"x"}}
+ok {"body":"","data":{"b":"---\n","d":["----"],"g":"x"}}
+ok {"body":"a\n---\n","data":{"a":1,"b":"---\n","f":"x\n---x\n"}}
+ok {"body":"\n\n\n","data":{"a":1,"e":null,"g":"x"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+refused "the front matter has no closing \"---\" line"
+ok {"body":"------- \n","data":{"a":1}}
+ok {"body":"","data":{"a":1,"c":"--- "}}
+ok {"body":"b: |\n  ---\n\na","data":{"a":1,"f":"x\n---x\n"}}
+ok {"body":"---\n\na: 1\n ","data":{"b":"---\n","e":null,"g":"x"}}
+ok {"body":"text\n - x\n","data":{"c":"--- "}}
+ok {"body":"---\n ---- x\n---\n","data":{"a":1,"c":"--- ","f":"x\n---x\n"}}
+ok {"body":"a: 1\n------ # c","data":{"a":1,"c":"--- ","d":["----"]}}
+ok {"body":"\na: 1\n--- # c","data":{"c":"--- ","g":"x"}}
+ok {"body":"--- # c\n \n","data":{"b":"---\n","f":"x\n---x\n"}}
+ok {"body":"\n\n------ ","data":{"f":"x\n---x\n"}}
+refused "the front matter has no closing \"---\" line"
+ok {"body":"-------  text\n","data":{"a":1,"d":["----"],"g":"x"}}
+ok {"body":"\n---\t","data":{"b":"---\n","c":"--- ","d":["----"],"g":"x"}}
+ok {"body":"\na: 1\n\n---","data":{"a":1,"c":"--- "}}
+ok {"body":"---\t","data":{"b":"---\n","d":["----"]}}
+ok {"body":"text\n ----","data":{"a":1,"e":null}}
+ok {"body":"\n---\ta: 1\n--- \n","data":{"a":1,"f":"x\n---x\n"}}
+ok {"body":"text\n\n","data":{"c":"--- ","f":"x\n---x\n","g":"x"}}
+ok {"body":"","data":{"a":1,"c":"--- "}}
+ok {"body":"---\nb: |\n  ---\n--- ","data":{"a":1,"b":"---\n","c":"--- ","d":["----"],"e":null}}
+ok {"body":"","data":{"d":["----"],"e":null}}
+ok {"body":"\n---\n","data":{"d":["----"],"f":"x\n---x\n","g":"x"}}
+ok {"body":"\n\n--- ﻿","data":{"g":"x"}}
+ok {"body":"","data":{"c":"--- "}}
+ok {"body":"\n","data":{"a":1,"c":"--- "}}
+ok {"body":"----","data":{"b":"---\n","g":"x"}}
+ok {"body":"","data":{"a":1,"b":"---\n","c":"--- ","d":["----"]}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"\n","data":{"a":1}}
+ok {"body":"---\nb: |\n  ---\n","data":{"e":null}}
+ok {"body":"--- \n","data":{"c":"--- ","d":["----"],"g":"x"}}
+ok {"body":"","data":{"d":["----"],"f":"x\n---x\n"}}
+ok {"body":"a","data":{"d":["----"],"e":null}}
+refused "the front matter has no closing \"---\" line"
 refused "the front matter has no closing \"---\" line"
 refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"","data":{"c":"--- ","d":["----"],"e":null,"f":"x\n---x\n"}}
+ok {"body":"","data":{"c":"--- ","g":"x"}}
+ok {"body":"--- \n","data":{"a":1,"d":["----"]}}
 refused "the front matter is not valid YAML"
-refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"","data":{"a":1,"f":"x\n---x\n"}}
+ok {"body":"\n","data":{"b":"---\n"}}
+ok {"body":" ---- x\n","data":{"a":1,"d":["----"],"f":"x\n---x\n","g":"x"}}
+ok {"body":"a","data":{"a":1,"b":"---\n","d":["----"],"e":null,"g":"x"}}
+ok {"body":"\n---\n- x\n\n","data":{"c":"--- ","d":["----"],"e":null,"g":"x"}}
 refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the front matter has no closing \"---\" line"
-ok {"body":"","data":["x"]}
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-ok {"body":"","data":" - x"}
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-ok {"body":"","data":null}
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-ok {"body":"","data":null}
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter is not valid YAML"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-ok {"body":"a  ------ # ca: 1\na: 1\n","data":null}
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-ok {"body":"---\n","data":"text"}
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the front matter has no closing \"---\" line"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-ok {"body":" ---\n","data":"----﻿﻿"}
-ok {"body":"","data":null}
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the front matter has no closing \"---\" line"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
-refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"----﻿--- # c","data":{"a":1,"b":"---\n","d":["----"],"e":null,"f":"x\n---x\n"}}
+ok {"body":"b: |\n  ---\n b: |\n  ---\n","data":{"c":"--- ","d":["----"],"e":null}}
+ok {"body":"text\n--- ---","data":{"b":"---\n","e":null,"f":"x\n---x\n"}}
+refused "the file must start with a \"---\" line that opens the front matter"
+ok {"body":"a: 1\n","data":{"b":"---\n","c":"--- ","f":"x\n---x\n"}}
+ok {"body":"\n--- # ca","data":{"a":1,"b":"---\n","d":["----"],"g":"x"}}
+ok {"body":"\n\n","data":{"c":"--- ","e":null,"f":"x\n---x\n"}}
+ok {"body":"a: 1\n","data":null}
+ok {"body":"---\n","data":{"b":"---\n","d":["----"],"e":null,"f":"x\n---x\n"}}
 refused "the file must start with a \"---\" line that opens the front matter"

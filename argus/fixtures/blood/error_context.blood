@@ -1,0 +1,20 @@
+namespace error_context.good
+
+/// The line `line` of `path` holds `text`, which is no port.
+pub struct BadPort { path: str, line: u64, text: str }
+
+pub fn port(path: str, line: u64, text: str) -> u16 fails { BadPort } {
+    let n = std.num.parse_u64(text) catch { _ => fail BadPort { path: path.clone(), line, text: text.clone() } }
+    if n > std.u16.MAX.to_u64() { fail BadPort { path: path.clone(), line, text: text.clone() } }
+    n.to_u16()
+}
+
+namespace error_context.bad
+
+pub struct BadPort { reason: str }
+
+pub fn port(path: str, line: u64, text: str) -> u16 fails { BadPort } {
+    let n = std.num.parse_u64(text) catch { _ => fail BadPort { reason: "invalid value" } }
+    if n > std.u16.MAX.to_u64() { fail BadPort { reason: "invalid value" } }
+    n.to_u16()
+}
