@@ -1,0 +1,64 @@
+namespace ariadne
+
+/// What a worker made of its task.
+@derive(Copy, std.Eq, std.Show)
+priv enum WorkerOutcome {
+    Done,
+    Blocked,
+    Waiting,
+    Unavailable,
+}
+
+priv const WORKER_OUTCOMES: [(str, WorkerOutcome); 4] = [("done", .Done), ("blocked", .Blocked), ("waiting", .Waiting), ("unavailable", .Unavailable)]
+
+/// What a person has to look at before the task goes on.
+@derive(Copy, std.Eq, std.Show)
+priv enum WaitsFor {
+    Approval,
+    Contract,
+}
+
+priv const WAITS_FOR: [(str, WaitsFor); 2] = [("approval", .Approval), ("contract", .Contract)]
+
+/// `WorkerReport`.
+@derive(std.Eq, std.Show)
+priv struct WorkerReport {
+    outcome: WorkerOutcome
+    reason: Option<str>
+    waits_for: Option<WaitsFor>
+}
+
+/// `WorkerResult`: the document that a worker left behind.
+priv enum WorkerResult {
+    Report(WorkerReport),
+    /// The worker failed.
+    Failed(clikit.Fault),
+    /// There is none, or none that this ari understands.
+    Nothing,
+}
+
+/// The result in `text`, the standard output of `ari run --task <id> --json`. Members that a newer ari
+/// added are passed over.
+priv fn parse_worker_result(text: str) -> WorkerResult {
+    let .Some(value) = parse_js_loosely(text) else { return .Nothing }
+    match (try read_worker_document(value)) {
+        .Ok(result) => match result {
+            .Report(report) => .Report(report.clone()),
+            .Failed(f) => .Failed(f.clone()),
+            .Nothing => .Nothing,
+        },
+        .Err(_) => .Nothing,
+    }
+}
+
+priv fn read_worker_document(v: std.json.Value) -> WorkerResult fails { ValidationError } {
+    let document = require_object(.Some(v), "result")?
+    if field(document, "error") is .Some(error) {
+        let raw = require_object(.Some(error), "error")?
+        let hint: str = if is_missing(field(raw, "hint")) { "" } else { read_string(field(raw, "hint"), "error.hint")? }
+        return .Failed(clikit.fault(read_string(field(raw, "_tag"), "error._tag")?, read_string(field(raw, "message"), "error.message")?, hint))
+    }
+    let waits_for = read_nullable(field(document, "waitsFor"), "waitsFor") { own, path => read_enum(WAITS_FOR, own, path)? }?
+    let outcome = read_enum(WORKER_OUTCOMES, field(document, "outcome"), "outcome")?
+    .Report(WorkerReport { outcome, reason: read_nullable_string(field(document, "reason"), "reason")?, waits_for })
+}
