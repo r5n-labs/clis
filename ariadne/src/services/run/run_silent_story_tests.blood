@@ -53,6 +53,16 @@ priv const OWN_RESULT_STORY: str = r#"
 ["runAgent",{"agent":"fake"}]
 "#
 
+/// An agent that runs `ari done` twice in one turn: the turn has the result of the stage that was judged last,
+/// not of the one in which it began.
+priv const TWO_STAGES_STORY: str = r#"
+["put",".ari/packs/twice.yaml","name: twice\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
+["agents",{"fake":"if [ -f .git/first ]; then echo done >src/done.txt; exit; fi; touch .git/first; \"$HOME/bin/ari\" 2026-01-05T10:01:00.000Z done; \"$HOME/bin/ari\" 2026-01-05T10:02:00.000Z done"},{"run":{"retries":0}}]
+["trust"]
+["readied","Two stages","two-stages",{"pack":"twice","budget":{"attempts":3},"checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
+["runAgent",{"agent":"fake"}]
+"#
+
 /// Someone else blocks or finishes the task while the run waits to ask its agent again: it waits for the end of
 /// the turn in the turns file and is no child of the agent, so the run finds the end only when it looks again.
 priv const MEANWHILE_STORY: str = r#"
@@ -76,7 +86,7 @@ test "run: an agent that gives no result, or gives it too late, as in TypeScript
         let t = std.r#test.TempDir.with_prefix("ariadne-silent")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let stories: [(str, str); 4] = [("no-result", NO_RESULT_STORY), ("limit", LIMIT_STORY), ("own-result", OWN_RESULT_STORY), ("meanwhile", MEANWHILE_STORY)]
+        let stories: [(str, str); 5] = [("no-result", NO_RESULT_STORY), ("limit", LIMIT_STORY), ("own-result", OWN_RESULT_STORY), ("two-stages", TWO_STAGES_STORY), ("meanwhile", MEANWHILE_STORY)]
         for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
         close_recording(r)?
     }
