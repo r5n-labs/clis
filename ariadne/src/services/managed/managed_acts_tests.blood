@@ -11,6 +11,13 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
     let (first, second) = (text_at(args, 0), text_at(args, 1))
     let path = join_path(root, first)
     match name {
+        "applyUser" | "installationOfUser" | "planUser" | "previewUser" => .Some(user_install_step(root, name, args[0])?),
+        "putBytes" => {
+            require_inside(root, path)?
+            make_dirs(dir_name(path), DIRECTORY_MODE) ?? ()
+            write_latin(path, second) ?? ()
+            .None
+        },
         "agentsBlock" => .Some(action_json(upsert_agents_block(project)?)),
         "configure" => .Some(action_json(initialise_config(project, given_text(args, 0), given_words(args, 1))?)),
         "edit" => {
@@ -156,13 +163,14 @@ priv fn store_json(store: ReceiptStore) -> std.json.Value {
 /// Fails unless the home and every file of a user that ari may write lie in `root`, the tree of a story: no test
 /// may touch the settings of the person who runs it.
 priv fn require_user_files_inside(root: str) needs { UserPlaces } fails { clikit.Fault } {
-    require_own_home(root)?
-    require_inside(root, user_receipts()?)?
-    for (_, skill) in USER_SKILLS { require_inside(root, user_skill_path(skill)?)? }
-    for (_, agent) in HOOK_AGENTS {
-        require_inside(root, user_hook_location(agent)?)?
-        require_inside(root, user_hook_path(agent)?)?
-    }
+    require_installation_inside(root)?
+    for (_, agent) in HOOK_AGENTS { require_inside(root, user_hook_location(agent)?)? }
+}
+
+/// `managed_step` behind a fence around `root`. A refusal of the fence fails the whole story, also when the step
+/// passes over it.
+priv fn fenced_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
+    provide { FencedFiles(root) } { managed_step(root, name, args)? }
 }
 
 /// What Blood does below `root` for `steps`: two lines for each, and then every file.
@@ -173,10 +181,11 @@ priv fn managed_lines(root: str, steps: [std.json.Value]) -> str needs { Store, 
         let words = items_of(step)
         let (name, args) = (text_at(words, 0), words[1..].to_vec())
         lines.push("$name ${compact_json(js_list(args.clone()))}")
-        let line: str = match (try managed_step(root, name, args)) {
+        let line: str = match (try fenced_step(root, name, args)) {
             .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
             .Err(f) => thrown_line(.Err(f.clone())),
         }
+        require_unfenced(root)?
         lines.push(without_reasons(line))
     }
     for file in files_under(root, "files")? { lines.push(file.clone()) }
