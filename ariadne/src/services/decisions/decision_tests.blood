@@ -170,7 +170,7 @@ priv const STORY_FAILED: [str; 50] = [
 ]
 
 /// Whose rule holds: the one of the base commit when it requires signatures, else the working tree's.
-priv const STORY_POLICY: [str; 46] = [
+priv const STORY_POLICY: [str; 51] = [
     "put main/.ari/config.json {\"decisions\":{\"signing\":\"off\"}}",
     "put main/.ari/allowed_signers eve@example.test $DECISION_OTHER_KEY\\n",
     "policy main one",
@@ -214,13 +214,18 @@ priv const STORY_POLICY: [str; 46] = [
     "put main/.ari/config.json {}",
     "task main one 2026-01-05T10:00:00.000Z HEAD",
     "policy main one",
+    "put main/.ari/config.json {\"decisions\":{\"signing\":\"required\"},\"review\":{\"agent\":\"nobody\"}}",
+    "sh cd main; git add -A; git commit -qm agent",
+    "put main/.ari/config.json {}",
+    "task main one 2026-01-05T10:00:00.000Z HEAD",
+    "policy main one",
     "sh cd main; git rm -qr --cached .ari; git commit -qm none",
     "task main one 2026-01-05T10:00:00.000Z HEAD",
     "policy main one",
 ]
 
 /// What git has to be told before it can sign, and where it may be told which program signs.
-priv const STORY_SETUP: [str; 88] = [
+priv const STORY_SETUP: [str; 95] = [
     "sh git config --global --unset gpg.format",
     "setup main",
     "sh git config --global gpg.format openpgp",
@@ -242,6 +247,8 @@ priv const STORY_SETUP: [str; 88] = [
     "sh git -C main config user.signingkey '~/keys/none'",
     "setup main",
     "sh git -C main config user.signingkey '~/keys'",
+    "setup main",
+    "sh git -C main config user.signingkey '~nobody/keys/person'",
     "setup main",
     "sh git -C main config user.signingkey '~/keys/person'; mv keys/person.pub keys/away",
     "setup main",
@@ -306,8 +313,13 @@ priv const STORY_SETUP: [str; 88] = [
     "setup main",
     "sh git config --global --unset include.path; git -C main config include.path \"$$PWD/more\"",
     "setup main",
-    "put mode refuse",
     "sh git -C main config --unset include.path",
+    "variable GIT_CONFIG_SYSTEM <dir>/more",
+    "variable GIT_CONFIG_NOSYSTEM",
+    "setup main",
+    "variable GIT_CONFIG_NOSYSTEM 1",
+    "variable GIT_CONFIG_SYSTEM",
+    "put mode refuse",
     "sign-message main ari-presence challenge text",
 ]
 
