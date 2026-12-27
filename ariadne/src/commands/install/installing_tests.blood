@@ -389,7 +389,7 @@ priv fn installing_step(root: str, name: str, args: [std.json.Value]) -> std.jso
         let script: Vec<str> = []
         for answer in items_of(args[0]) { script.push(compact_json(answer)) }
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
-            let told = install_answer(try run_install_words(words, json, true), json)
+            let told = install_answer(try { provide { AtTerminal } { run_install_words(words, json, !json)? } }, json)
             let seen: Vec<std.json.Value> = []
             for line in SeatControl.lines() { seen.push(parse_js(line) ?? .Null) }
             told.push(("seen", js_list(seen)))

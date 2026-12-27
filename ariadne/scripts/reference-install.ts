@@ -26,6 +26,8 @@ const GIT_WORDS = / with exit code \d+: [^"]*"/g;
 const PLACE_AND_TIME = /\b[0-9a-f]{64}(?=\.json)|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
 /** The rows for a person that hold a path and are cut to the width of the text. */
 const CUT_PLACES = /(Repository|ari on PATH) {2,}[^"\\]*/g;
+/** An absolute path that is cut to the width of the text. */
+const CUT_PATHS = /\/[^\s"\\…]*…/g;
 const OWN_GIT_FILES = /^files\/project\/\.git\/(hooks\/pre-(commit|push) |ari[ /])/;
 
 function atHome(root: string): string | null {
@@ -204,6 +206,7 @@ export const installQueries: Record<string, Query> = {
       .replaceAll(TEMPORARY_NAME, "/<temporary>")
       .replaceAll(GIT_WORDS, ' with exit code <words>"')
       .replaceAll(PLACE_AND_TIME, "<place or time>")
-      .replaceAll(CUT_PLACES, "$1  <cut>");
+      .replaceAll(CUT_PLACES, "$1  <cut>")
+      .replaceAll(CUT_PATHS, "<cut>");
   },
 };

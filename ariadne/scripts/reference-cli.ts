@@ -45,7 +45,7 @@ async function words(): Promise<string> {
 
 export function unframed(text: string): string {
   const own = text.replace(/^│\n/gm, "").replace(HINT_OF_A_CAUSE, "");
-  const lines = own.replace(/^▲ {2}/gm, "error: ").replace(/^● {2}(?!caused by: )/gm, "hint: ");
+  const lines = own.replace(/^[▲■] {2}/gm, "error: ").replace(/^● {2}(?!caused by: )/gm, "hint: ");
   return lines.replace(/^● {2}/gm, "").replace(/^│ {2}/gm, "");
 }
 

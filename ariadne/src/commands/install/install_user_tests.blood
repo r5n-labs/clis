@@ -1,0 +1,201 @@
+namespace ariadne
+
+/// The length of the path of a tree in these stories. For a user ari shows whole paths and wraps or cuts what stands
+/// beside them, so a recording holds on every machine only when they all have the same length.
+priv const USER_TREE_LENGTH: u64 = 200
+
+/// A home from nothing to everything, with every way to look at the plan first.
+priv const USER_WHOLE_STORY: str = r##"
+["ari","--scope","user"]
+["ari","--scope","user","--yes","--json"]
+["run-person",[],"--scope","user","--yes"]
+["run-ari","--scope","user","--dry-run"]
+["ari","--scope","user","--dry-run","--json"]
+["ari","--scope","user","--check"]
+["ari","--scope","user","--check","--json"]
+["person",[],"--scope","user","--json"]
+["person",["No"],"--scope","user"]
+["person",[null],"--scope","user"]
+["person",[],"--scope","user","--dry-run"]
+["person",[],"--scope","user","--check"]
+["person",["Yes"],"--scope","user"]
+["person",[],"--scope","user"]
+["person",[],"--scope","user","--check"]
+["ari","--scope","user","--check","--json"]
+["ari","--scope","user","--check"]
+["ari","--scope","user","--dry-run"]
+["person",[],"--scope","user","--yes","--json"]
+["put","files/home/.ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"0.0.1\",\"schema\":1,\"installedAt\":\"2026-01-05T10:00:00.000Z\"}\n"]
+["ari","--scope","user","--check"]
+["ari","--scope","user","--dry-run","--json"]
+["person",[],"--scope","user"]
+["put","files/home/.claude/settings.json","{}\n"]
+["person",["Yes"],"--scope","user","--agent","claude,cursor"]
+["person",["Yes"],"--scope","user","--agent"," cursor"]
+["person",[],"--scope","user","--hooks","--yes","--agent","gemini"]
+["person",[],"--scope","user","--hooks","--check","--agent","gemini,copilot"]
+"##
+
+/// Command lines that ari refuses for a user.
+priv const USER_REFUSED_STORY: str = r##"
+["person",[],"--scope","user","--git-hooks","--yes"]
+["person",[],"--scope","user","--pack","tdd","--yes"]
+["person",[],"--scope","user","--pack","","--dry-run"]
+["person",[],"--scope","user","--run-setup","bun install","--yes"]
+["person",[],"--scope","user","--signing"]
+["person",[],"--scope","user","--task-agent","claude","--yes","--json"]
+["person",[],"--scope","user","--task-model","opus"]
+["person",[],"--scope","user","--review-agent","codex"]
+["person",[],"--scope","user","--review-model","opus","--check"]
+["run-ari","--scope","user","--review-model","opus","--task-agent","claude","--signing"]
+["ari","--scope","user","--no-git-hooks","--no-signing","--dry-run"]
+["ari","--scope","user","--no-yes","--no-dry-run"]
+["person",[],"--scope","user","--agent","nobody"]
+["person",[],"--scope","user","--agent","","--yes"]
+["ari","--scope","user","--agent","claude,nobody","--dry-run","--json"]
+["ari","--scope","everywhere"]
+["ari","--scope","","--dry-run"]
+["ari","--scope","user","more"]
+"##
+
+/// A machine without any agent, and without ari on the search path.
+priv const USER_NOBODY_STORY: str = r##"
+["person",[],"--scope","user"]
+["ari","--scope","user","--dry-run","--json"]
+["person",["Yes"],"--scope","user","--agent","claude"]
+["person",[],"--scope","user","--agent","claude","--yes","--json"]
+["person",[],"--scope","user"]
+"##
+
+/// Files of a person behind links, with comments, and a skill of their own.
+priv const USER_HANDMADE_STORY: str = r##"
+["put","files/home/dotfiles/claude.json","{\n    // my own settings\n    \"model\": \"opus\",\n    \"permissions\": {}\n}\n"]
+["makeDirectory","files/home/.claude/skills"]
+["link","files/home/.claude/settings.json","../dotfiles/claude.json"]
+["makeDirectory","files/home/.agents"]
+["link","files/home/.agents/skills","../.claude/skills"]
+["ari","--scope","user","--dry-run"]
+["person",[],"--scope","user","--dry-run"]
+["person",["Yes"],"--scope","user"]
+["put","files/home/.claude/skills/ari/SKILL.md","# mine\n"]
+["ari","--scope","user","--check"]
+["person",["Yes"],"--scope","user","--agent","claude,gemini"]
+["put","files/home/.codex/hooks.json","{\n  \"a\": \"\u202eb\u0007\"\n}\n"]
+["ari","--scope","user","--agent","codex","--dry-run"]
+["makeDirectory","files/home/.git"]
+["put","files/home/.ari/config.json","{}\n"]
+["ari","--scope","user","--dry-run","--agent","claude,cursor"]
+["person",[],"--scope","user","--dry-run","--agent","claude,cursor"]
+["person",["Yes"],"--scope","user","--agent","claude,cursor"]
+"##
+
+/// Installations that fail before anything is written, half way, or beside the files.
+priv const USER_HALF_WAY_STORY: str = r##"
+["put","files/home/.codex/hooks.json","[]"]
+["ari","--scope","user","--dry-run"]
+["ari","--scope","user","--check"]
+["ari","--scope","user","--check","--json"]
+["person",[],"--scope","user","--dry-run"]
+["person",[],"--scope","user"]
+["person",[],"--scope","user","--yes","--json"]
+["remove","files/home/.codex"]
+["shell","mkdir ../home/.codex; chmod 555 ../home/.codex"]
+["person",["Yes"],"--scope","user"]
+["person",[],"--scope","user","--yes","--json"]
+["shell","chmod 755 ../home/.codex"]
+["person",["Yes"],"--scope","user"]
+["put","files/home/.ari/user-install.json","{"]
+["ari","--scope","user","--check"]
+["person",[],"--scope","user"]
+["remove","files/home/.ari"]
+["put","files/home/.ari","a file"]
+["ari","--scope","user","--check"]
+["person",["Yes"],"--scope","user","--agent","gemini"]
+"##
+
+/// The words that made-up command lines for a user have behind `--scope user`.
+priv const THROWN_USER_WORDS: str = r##"
+["--yes"]
+["--yes"]
+["--hooks"]
+["--agent","claude"]
+["--agent","claude,codex"]
+["--agent","cursor, claude"]
+["--agent","gemini,copilot"]
+["--agent","cursor"]
+["--agent","codex,nobody"]
+["--dry-run"]
+["--dry-run"]
+["--check"]
+["--check"]
+["--no-signing"]
+["--git-hooks"]
+["--pack","tdd"]
+"##
+
+/// Texts that settings of an agent can have, whole or not what ari expects. None is broken JSON, because each version
+/// words that in its own way.
+priv const THROWN_USER_SETTINGS: [str; 9] = [
+    "", "{}", "[]", "{\n  \"a\": 1\n}\n", "{\"hooks\":{}}", "{\"hooks\":[]}", "{ // mine\n\t\"b\": [1, 2],\n}\n", "{\"hooks\":7}", "{\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"echo\"}]}]}}\r\n",
+]
+priv const THROWN_USER_SKILLS: [str; 3] = ["", "# mine\n", "old <!-- ari:user-skill -->\n"]
+priv const LIVE_USER_INSTALLATIONS: u64 = 8
+priv const USER_INSTALLATIONS_SEED: u64 = 6_301
+priv const USER_INSTALLATION_STEPS: u64 = 12
+
+/// Two trees for a story, that of TypeScript first, whose paths have `USER_TREE_LENGTH` bytes.
+priv fn user_trees(dir: str, title: str, programs: [(str, str)]) -> (str, str) needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let start = "$dir/$title-"
+    if start.len() >= USER_TREE_LENGTH { fail plain_fault("The temporary directory $dir is too long for a story") }
+    let rest = std.text.repeat("-", USER_TREE_LENGTH - start.len() - 1)
+    let (theirs, mine) = ("${start}t$rest", "${start}b$rest")
+    for root in [theirs.clone(), mine.clone()] {
+        for place in [TEST_PROJECT, TEST_STATE, TEST_HOME] { std.sys.Fs.make_dir_all(join_path(root, place))? }
+        add_story_programs(root, programs)?
+    }
+    (theirs, mine)
+}
+
+/// Command lines, answers and changes by chance, in the home of a user.
+priv fn thrown_user_installation(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let options = written_steps(THROWN_USER_WORDS)?
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        if g.below(3) == 0 {
+            let place = USER_FILE_PLACES[g.below(USER_FILE_PLACES.len)]
+            let texts: Vec<str> = if place.ends_with("SKILL.md") { THROWN_USER_SKILLS.to_vec() } else { THROWN_USER_SETTINGS.to_vec() }
+            out.push(if g.below(4) == 0 { plain_step("remove", place) } else { text_step("put", place, texts[g.below(texts.len())]) })
+        }
+        let is_person = g.below(4) != 0
+        let step: Vec<std.json.Value> = [clikit.str_json("${if g.below(12) == 0 { "run-" } else { "" }}${if is_person { "person" } else { "ari" }}")]
+        if is_person { step.push(js_list([if g.below(5) == 0 { std.json.Value.Null } else { clikit.str_json(["Yes", "Yes", "Yes", "No"][g.below(4)]) }])) }
+        step.append_move([clikit.str_json("--scope"), clikit.str_json("user")])
+        if g.below(4) == 0 { step.push(clikit.str_json(JSON_FLAG)) }
+        for _ in 0..g.below(4) { for word in items_of(options[g.below(options.len())]) { step.push(copied(word)) } }
+        out.push(js_list(step))
+    }
+    out
+}
+
+test "installing: a home gets what TypeScript would give it, and only after a person agrees" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
+        let r = recording("installation-user")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-user")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let agents = agent_programs([("claude", 0), ("codex", 1), ("ari", 0)])
+        assert_same_install_in(mut r, "whole", user_trees(dir, "whole", agents)?, written_steps(USER_WHOLE_STORY)?)?
+        assert_same_install_in(mut r, "refused", user_trees(dir, "refused", agents)?, written_steps(USER_REFUSED_STORY)?)?
+        assert_same_install_in(mut r, "nobody", user_trees(dir, "nobody", [])?, written_steps(USER_NOBODY_STORY)?)?
+        assert_same_install_in(mut r, "handmade", user_trees(dir, "handmade", agents)?, written_steps(USER_HANDMADE_STORY)?)?
+        assert_same_install_in(mut r, "half way", user_trees(dir, "half", agents)?, written_steps(USER_HALF_WAY_STORY)?)?
+        if is_live(r) {
+            let g = std.rand.seeded(USER_INSTALLATIONS_SEED)
+            for round in 0..live_rounds(LIVE_USER_INSTALLATIONS) {
+                let steps = thrown_user_installation(mut g, USER_INSTALLATION_STEPS)?
+                assert_same_made_up_install_in(r, "thrown-$round", user_trees(dir, "thrown-$round", thrown_agent_programs(mut g))?, steps)?
+            }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
+}
