@@ -1,0 +1,269 @@
+=== owner-second
+$ ari run --json &
+$ ari run --json
+{
+  "error": {
+    "_tag": "RunInProgress",
+    "message": "Another ari run (pid <process 1>, started <time>) is driving a task in this checkout",
+    "hint": "Wait for it to end, then run 'ari run' again",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Another ari run (pid <process 1>, started <time>) is driving a task in this checkout
+! hint: Wait for it to end, then run 'ari run' again
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+-- owner
+{
+  "agent": {
+    "pgid": <process 2>,
+    "pid": <process 2>,
+    "start": <start>
+  },
+  "pid": <process 1>,
+  "start": <start>,
+  "startedAt": "<time>",
+  "version": 1
+}
+. first
+{
+  "agent": null,
+  "outcome": "done",
+  "reason": null,
+  "waitsFor": null,
+  "settles": [],
+  "task": "a",
+  "turns": [
+    {
+      "agent": "queue",
+      "agentExitCode": 0,
+      "durationMs": 0,
+      "ended": "finished",
+      "model": null,
+      "startedAt": "<time>",
+      "failing": [],
+      "outcome": "done",
+      "settled": true,
+      "stage": "implement",
+      "timedOut": false
+    }
+  ]
+}
+= 0
+-- owner
+journal
+locks
+run
+-- turns
+project <run 2>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+exit 0
+=== owner-died
+$ ari run --json &
+. first
+= 137
+the agent of a lives
+$ ari run --json
+{
+  "agent": null,
+  "outcome": "done",
+  "reason": null,
+  "waitsFor": null,
+  "settles": [],
+  "task": "a",
+  "turns": [
+    {
+      "agent": "queue",
+      "agentExitCode": 0,
+      "durationMs": 0,
+      "ended": "finished",
+      "model": null,
+      "startedAt": "<time>",
+      "failing": [],
+      "outcome": "done",
+      "settled": true,
+      "stage": "implement",
+      "timedOut": false
+    }
+  ]
+}
+= 0
+the agent of first is gone
+-- owner
+journal
+locks
+run
+-- turns
+project <run 1>
+project <run 2>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+The previous turn of this stage was interrupted before ari checked it; its changes are still in this worktree, so review them before you go on.
+exit 0
+=== owner-members
+$ ari run --json &
+. first
+= 137
+$ ari run --json
+{
+  "error": {
+    "_tag": "RunInProgress",
+    "message": "The agent group <process 1> of an ari run that ended is still running in this checkout",
+    "hint": "Wait for it to end, then run 'ari run' again",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: The agent group <process 1> of an ari run that ended is still running in this checkout
+! hint: Wait for it to end, then run 'ari run' again
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+the member lives
+-- turns
+project <run 2>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+exit 0
+=== owner-unreadable
+$ ari run --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run owner <home>/project/.git/ari/run-owner.json: <home>/project/.git/ari/run-owner.json is not valid JSON",
+    "hint": "Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run owner <home>/project/.git/ari/run-owner.json: <home>/project/.git/ari/run-owner.json is not valid JSON
+! hint: Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout
+= 1
+$ ari run --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run owner <home>/project/.git/ari/run-owner.json: owner must be an object",
+    "hint": "Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run owner <home>/project/.git/ari/run-owner.json: owner must be an object
+! hint: Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout
+= 1
+$ ari run --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run owner <home>/project/.git/ari/run-owner.json: version 2 is not supported",
+    "hint": "Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run owner <home>/project/.git/ari/run-owner.json: version 2 is not supported
+! hint: Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout
+= 1
+$ ari run --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run owner <home>/project/.git/ari/run-owner.json: pid must be a positive integer",
+    "hint": "Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run owner <home>/project/.git/ari/run-owner.json: pid must be a positive integer
+! hint: Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout
+= 1
+$ ari run --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run owner <home>/project/.git/ari/run-owner.json: start must be a string or null",
+    "hint": "Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run owner <home>/project/.git/ari/run-owner.json: start must be a string or null
+! hint: Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout
+= 1
+$ ari run --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run owner <home>/project/.git/ari/run-owner.json: agent.pgid must be a positive integer",
+    "hint": "Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run owner <home>/project/.git/ari/run-owner.json: agent.pgid must be a positive integer
+! hint: Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout
+= 1
+$ ari run --json
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid run owner <home>/project/.git/ari/run-owner.json: owner has unknown key \"more\"; expected version, pid, start, startedAt, agent",
+    "hint": "Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Invalid run owner <home>/project/.git/ari/run-owner.json: owner has unknown key "more"; expected version, pid, start, startedAt, agent
+! hint: Delete <home>/project/.git/ari/run-owner.json if no ari run is running in this checkout
+= 1
+-- owner
+{"version":1,"pid":<process 1>,"start":null,"startedAt":"t","agent":null,"more":1}exit 0

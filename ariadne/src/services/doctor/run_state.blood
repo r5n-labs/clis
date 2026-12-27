@@ -1,0 +1,140 @@
+namespace ariadne
+
+/// Directories with dependencies, which git ignores and a new worktree therefore lacks.
+pub const DEPENDENCY_DIRECTORIES: [str; 3] = ["node_modules", ".venv", "vendor"]
+priv const RUN_LOCK_CHECK: str = "run lock"
+priv const RUN_LEASES_CHECK: str = "run leases"
+priv const RUN_WORKTREES_CHECK: str = "run worktrees"
+priv const RUN_GROUPS_CHECK: str = "run agent groups"
+priv const RUN_BRANCH_CHECK: str = "run branch"
+priv const RUN_SETUP_CHECK: str = "run setup"
+priv const LEASES_HINT: str = "The next 'ari run --all' removes the registration and the lease of a worktree that is gone, but keeps both while the directory that held it is missing or its administrative directory holds submodule repositories; delete an unreadable lease if no ari run is running"
+
+/// The lease of the task `id`, or `.None` when it cannot be read.
+priv struct LeaseReading {
+    id: str
+    lease: Option<Lease>
+}
+
+/// An agent of the task `task` that runs although its run has ended.
+priv struct OutlivedGroup {
+    task: str
+    pgid: u64
+    /// Whether the first process of the group is the one that ari started.
+    has_leader: bool
+}
+
+/// `runStateChecks`: what `ari run` left in the clone of `root`, nothing when no run ever worked there.
+priv fn run_state_checks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let paths = run_paths(root)?
+    if !exists_at(paths.run) { return [] }
+    let leases = lease_readings(paths)?
+    [
+        run_lock_check(paths)?,
+        run_leases_check(paths, leases),
+        run_worktrees_check(paths, config, leases)?,
+        run_groups_check(leases)?,
+        run_branch_check(root, config.run.branch)?,
+        run_setup_check(root, config.run.setup)?,
+    ]
+}
+
+/// `lockCheck`.
+priv fn run_lock_check(paths: RunPaths) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
+    let hint = "The next 'ari run --all' takes it over; delete ${paths.lock} if no ari run is running"
+    let read = read_run_lock(paths) catch { f => if is_exit(f) { return doctor_warn(RUN_LOCK_CHECK, "${paths.lock} cannot be read", hint) } else { fail f } }
+    let .Some(lock) = read else { return doctor_pass(RUN_LOCK_CHECK, "no run holds the run lock") }
+    let host = lock.place.host
+    if !owned_here(lock.place, current_place()?) {
+        return doctor_warn(RUN_LOCK_CHECK, "${paths.lock} names run ${lock.run} on host $host", "If no ari run is running on $host, delete ${paths.lock}")
+    }
+    if !owner_alive(recorded_process(lock.pid, lock.start))? {
+        return doctor_warn(RUN_LOCK_CHECK, "${paths.lock} names run ${lock.run}, whose process ${lock.pid} is gone", hint)
+    }
+    doctor_pass(RUN_LOCK_CHECK, "run ${lock.run} (pid ${lock.pid}) holds the run lock")
+}
+
+/// `leasesCheck`.
+priv fn run_leases_check(paths: RunPaths, leases: [LeaseReading]) -> DoctorCheck needs { std.sys.Fs } {
+    let problems: Vec<str> = []
+    for one in leases { if one.lease.is_none() { problems.push("${lease_path(paths, one.id)} cannot be read") } }
+    for one in leases {
+        if one.lease is .Some(lease) && !exists_at(lease.worktree) { problems.push("the lease of ${lease.task} names ${lease.worktree}, which does not exist") }
+    }
+    if problems.is_empty() { return doctor_pass(RUN_LEASES_CHECK, "${leases.len} lease(s) are readable") }
+    doctor_warn(RUN_LEASES_CHECK, std.text.join(problems, "; "), LEASES_HINT)
+}
+
+/// `worktreesCheck`: whether each directory where ari puts its worktrees belongs to a lease.
+priv fn run_worktrees_check(paths: RunPaths, config: AriConfig, leases: [LeaseReading]) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
+    let place = resolve_location(paths, config.run.worktrees)?.path
+    if !exists_at(place) { return doctor_pass(RUN_WORKTREES_CHECK, "$place does not exist") }
+    let named: Vec<str> = []
+    for one in leases { if one.lease is .Some(lease) { named.push(canonical_or_given(lease.worktree)?) } }
+    let stray: Vec<str> = []
+    for name in names_in(place)? {
+        let path = join_path(place, name)
+        let .Some(entry) = entry_at(path)? else { continue }
+        if entry.kind is .Dir && !named.contains(canonical_or_given(path)?) { stray.push(path) }
+    }
+    if stray.is_empty() { return doctor_pass(RUN_WORKTREES_CHECK, "every directory under $place has a lease") }
+    doctor_warn(
+        RUN_WORKTREES_CHECK,
+        "no run lease names ${std.text.join(stray, ", ")}",
+        "Check it with 'git -C ${stray[0]} status', then remove it with 'git worktree remove ${stray[0]}' if it holds nothing you need",
+    )
+}
+
+/// `groupsCheck`.
+priv fn run_groups_check(leases: [LeaseReading]) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
+    let outlived: Vec<OutlivedGroup> = []
+    for one in leases {
+        let .Some(lease) = one.lease else { continue }
+        let .Some(agent) = lease.agent else { continue }
+        if owner_alive(recorded_process(lease.pid, lease.start))? { continue }
+        let leader = recorded_process(agent.pid, agent.start)
+        let state = group_state(GroupIdentity { pid: leader.pid, pgid: recorded_process(agent.pgid, .None).pid, start: agent.start.clone() })?
+        if state != .Ours && state != .Members { continue }
+        outlived.push(OutlivedGroup { task: lease.task.clone(), pgid: agent.pgid, has_leader: state == .Ours && process_alive(leader.pid) })
+    }
+    if outlived.is_empty() { return doctor_pass(RUN_GROUPS_CHECK, "no agent group outlived its run") }
+    let problems: Vec<str> = []
+    for group in outlived { problems.push("the agent group ${group.pgid} of ${group.task} outlived its run") }
+    let first = outlived[0].pgid
+    let hint: str = if outlived[0].has_leader { "The next 'ari run --all' stops it" } else { "List it with 'pgrep -g $first -l' and stop it with 'kill -TERM -- -$first' once you know it is ari's" }
+    doctor_warn(RUN_GROUPS_CHECK, std.text.join(problems, "; "), hint)
+}
+
+/// `branchCheck`: whether a working tree has the branch of the runs, which ari then cannot move.
+priv fn run_branch_check(root: str, branch: str) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
+    let .Some(holder) = checked_out_in(root, branch)? else { return doctor_pass(RUN_BRANCH_CHECK, "$branch is not checked out") }
+    doctor_warn(RUN_BRANCH_CHECK, "$branch is checked out in $holder", "Check out another branch in $holder; 'ari run --all' refuses while it is checked out there")
+}
+
+/// `setupCheck`: whether the worktrees of the runs would miss dependencies that this one has.
+priv fn run_setup_check(root: str, setup: [Vec<str>]) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
+    if setup.len > 0 { return doctor_pass(RUN_SETUP_CHECK, "run.setup installs dependencies in task worktrees") }
+    let listed = queue_git(root, ["ls-files", "--others", "--directory", "-z"], GitOptions {})?
+    for entry in listed.stdout.split("\0") {
+        let name = base_name(entry.strip_suffix(SEPARATOR) ?? entry, "")
+        if !DEPENDENCY_DIRECTORIES.any({ one => one == name }) { continue }
+        return doctor_warn(
+            RUN_SETUP_CHECK,
+            "run.setup is empty, and $name is not in git",
+            "Task worktrees start without $name; add its install command to run.setup in .ari/config.json, for example [\"bun\", \"install\", \"--frozen-lockfile\"]",
+        )
+    }
+    doctor_pass(RUN_SETUP_CHECK, "no dependency directory that task worktrees would miss")
+}
+
+/// `readLeases`.
+priv fn lease_readings(paths: RunPaths) -> Vec<LeaseReading> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<LeaseReading> = []
+    for id in lease_ids(paths)? {
+        match (try read_lease(paths, id)) {
+            .Ok(lease) => out.push(LeaseReading { id: id.clone(), lease }),
+            .Err(f) => if is_exit(f) { out.push(LeaseReading { id: id.clone(), lease: .None }) } else { fail f },
+        }
+    }
+    out
+}

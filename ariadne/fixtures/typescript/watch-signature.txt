@@ -1,0 +1,243 @@
+=== signature-leased
+-- nothing yet
+launch head <hash 1>
+branch missing
+pointer . missing
+-- a commit
+launch head <hash 2>
+branch missing
+pointer . missing
+-- a file nobody committed
+launch head <hash 2>
+branch missing
+pointer . missing
+-- the branch of the run
+launch head <hash 2>
+branch <hash 2>
+pointer . missing
+-- a lease
+launch head <hash 3>
+branch <hash 3>
+pointer . missing
+pointer a <hash 4>
+lease a <hash 5>
+worktree a head <hash 3>
+worktree a branch <hash 3>
+worktree a config <hash 6>
+worktree a packs missing
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- a task of the checkout
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 4>
+lease a <hash 5>
+worktree a head <hash 3>
+worktree a branch <hash 3>
+worktree a config <hash 6>
+worktree a packs missing
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- a task of the worktree
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 3>
+worktree a branch <hash 3>
+worktree a config <hash 6>
+worktree a packs missing
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- a commit of the worktree
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 11>
+worktree a config <hash 6>
+worktree a packs missing
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- the branch of the task
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 6>
+worktree a packs missing
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- a configuration that nobody trusts
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 12>
+worktree a packs missing
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted false
+-- its trust
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 12>
+worktree a packs missing
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- a pack
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 12>
+worktree a packs <hash 13>
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- two packs
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 12>
+worktree a packs <hash 14>
+worktree a contract <hash 7>
+worktree a record <hash 8>
+worktree a trusted true
+-- the contract
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 12>
+worktree a packs <hash 14>
+worktree a contract <hash 15>
+worktree a record <hash 8>
+worktree a trusted true
+-- the record
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 12>
+worktree a packs <hash 14>
+worktree a contract <hash 15>
+worktree a record <hash 16>
+worktree a trusted true
+-- no record
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config <hash 12>
+worktree a packs <hash 14>
+worktree a contract <hash 15>
+worktree a record missing
+worktree a trusted true
+-- a directory in place of the configuration
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head <hash 11>
+worktree a branch <hash 3>
+worktree a config unreadable
+worktree a packs <hash 14>
+worktree a contract <hash 15>
+worktree a record missing
+worktree a trusted false
+-- no repository
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a head unreadable
+worktree a branch <hash 3>
+worktree a config unreadable
+worktree a packs <hash 14>
+worktree a contract <hash 15>
+worktree a record missing
+worktree a trusted false
+-- no worktree
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 5>
+worktree a missing
+-- no lease
+launch head <hash 3>
+branch <hash 3>
+pointer . <hash 9>
+pointer a <hash 10>
+lease a <hash 17>
+exit 0
+=== signature-diverged
+-- two branches
+launch head <hash 1>
+branch <hash 2>
+pointer . missing
+-- two branches, diverged
+launch merge-base <hash 3>
+branch <hash 2>
+pointer . missing
+-- more of ours
+launch head <hash 4>
+branch <hash 2>
+pointer . missing
+-- more of ours, diverged
+launch merge-base <hash 3>
+branch <hash 2>
+pointer . missing
+-- nothing shared
+launch head <hash 5>
+branch <hash 2>
+pointer . missing
+-- nothing shared, diverged
+launch merge-base missing
+branch <hash 2>
+pointer . missing
+-- unborn
+launch head missing
+branch <hash 2>
+pointer . missing
+exit 0

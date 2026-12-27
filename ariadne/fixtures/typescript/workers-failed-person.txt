@@ -1,0 +1,218 @@
+=== failed-contract
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve k --contract --reason \"<text>\"",
+        "cwd": "<home>/project/.ari-worktrees/k"
+      },
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "waiting",
+      "reason": "The contract or gates of k changed after they were frozen: ask a person to run 'ari approve k --contract --reason <text>'.",
+      "stage": "implement",
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/k.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/k.json",
+        "exitCode": 1
+      },
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: k started in <home>/project/.ari-worktrees/k; its output is in <home>/project/.git/ari/run/workers/<run 1>/k.log
+! ari run: k waiting
+= 1
+-- lease
+.git/ari/run/tasks/k.json
+{
+  "action": {
+    "command": "ari approve k --contract --reason \"<text>\"",
+    "cwd": "<home>/project/.ari-worktrees/k"
+  },
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 1>,
+  "reason": "The contract or gates of k changed after they were frozen: ask a person to run 'ari approve k --contract --reason <text>'.",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "waiting",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "k",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 2>/k.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 2>/k.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: k started in <home>/project/.ari-worktrees/k; its output is in <home>/project/.git/ari/run/workers/<run 2>/k.log
+! ari run: k integrated
+= 0
+exit 0
+=== failed-start
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": "Agent \"queue\" could not start: <home>/bin/no-such-agent; Fix agents.queue.command in .ari/config.json",
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "unavailable",
+      "reason": "Agent \"queue\" could not start: <home>/bin/no-such-agent; Fix agents.queue.command in .ari/config.json",
+      "stage": "implement",
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/k.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/k.json",
+        "exitCode": 1
+      },
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: k started in <home>/project/.ari-worktrees/k; its output is in <home>/project/.git/ari/run/workers/<run 1>/k.log
+! ari run: k unavailable
+= 1
+-- lease
+.git/ari/run/tasks/k.json
+{
+  "action": null,
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 1>,
+  "reason": "Agent \"queue\" could not start: <home>/bin/no-such-agent; Fix agents.queue.command in .ari/config.json",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "unavailable",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+-- .git/ari/run/workers/<run 1>/k.json
+{
+  "error": {
+    "_tag": "AgentStartFailed",
+    "message": "Agent \"queue\" could not start: <home>/bin/no-such-agent",
+    "hint": "Fix agents.queue.command in .ari/config.json",
+    "exitCode": 1,
+    "causes": [
+      "<home>/bin/no-such-agent was not found"
+    ]
+  }
+}
+-- .git/ari/run/workers/<run 1>/k.log
+! error: Agent "queue" could not start: <home>/bin/no-such-agent
+! hint: Fix agents.queue.command in .ari/config.json
+! caused by: <home>/bin/no-such-agent was not found
+exit 0

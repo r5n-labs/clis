@@ -142,6 +142,8 @@ priv fn masked_text(text: str, s: QueueScene) -> str {
         .replace("\"pid\":${s.pid},", "\"pid\":<pid>,")
         .replace("pid\\\": ${s.pid},", "pid\\\": <pid>,")
         .replace("(pid ${s.pid},", "(pid <pid>,")
+        .replace("(pid ${s.pid})", "(pid <pid>)")
+        .replace("process ${s.pid} is gone", "process <pid> is gone")
 }
 
 /// The acts that ask nothing about the place of the files of the runs.
@@ -151,6 +153,7 @@ priv const PATHLESS_ACTS: [str; 13] = [
 
 priv fn queue_act(root: str, what: str, args: [std.json.Value]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
     match what {
+        "doctor" => doctor_act(root, args)?,
         "files" => {
             let lines: Vec<str> = []
             add_contents_under(std.path.join(root, text_at(args, 0)), "", mut lines)?
@@ -300,6 +303,14 @@ priv fn lease_act(root: str, what: str, args: [std.json.Value]) -> std.json.Valu
         "takeRunLock" => {
             let taken = take_run_lock(paths, claim_of(args[0]))?
             js_object([("lock", run_lock_json(.Some(taken.lock))), ("tookOver", run_lock_json(taken.took_over))])
+        },
+        "claimLease" => {
+            let me = claim_of(args[1])
+            let run: Option<str> = if args[2] is .Null { .None } else { .Some(text_at(args, 2)) }
+            let .Some(claimed) = claim_lease(paths, text_at(args, 0), recorded_process(me.pid, me.start), run)? else { return .Null }
+            let lease = claimed.clone()
+            lease.updated = "now"
+            whole_lease_json(lease)
         },
         "updateLease" => {
             let state = read_enum(LEASE_STATES, .Some(args[1]), "state") catch { e => fail plain_fault(e.message) }

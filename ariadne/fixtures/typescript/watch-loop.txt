@@ -1,0 +1,324 @@
+=== changes
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell watch pass 1: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+wait 60000
+look false
+look false
+tell watch pass 2 (the watched state changed)
+pass at 120000
+tell watch pass 2: run 20261211T100000000Z finished, 1 integrated
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+over
+=== work
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell watch pass 1: run 20261211T100000000Z finished, 1 integrated
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+wait 60000
+look false
+over
+=== skipped
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell watch pass 1: run 20261211T100000000Z finished, 2 skipped
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+wait 60000
+look false
+over
+=== unavailable
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell watch pass 1: run 20261211T100000000Z finished, 1 unavailable
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+wait 450000
+look false
+wait 450000
+look false
+look false
+tell watch pass 2 (unavailable tasks are due a retry)
+pass at 960000
+tell watch pass 2: run 20261211T100000000Z finished, 1 unavailable
+look false
+look false
+tell watching; next check in 450s
+wait 450000
+look false
+wait 450000
+look false
+look false
+tell watch pass 3 (unavailable tasks are due a retry)
+pass at 1860000
+tell watch pass 3: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 450s
+wait 450000
+look false
+over
+=== failing
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell the pass ended failed: The disk is full; trying again in 60s
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+look false
+tell watch pass 2 (trying again)
+pass at 60000
+tell the pass ended failed: The disk is full; trying again in 1800s
+look false
+look false
+tell watching; next check in 900s
+wait 900000
+look false
+wait 900000
+look false
+look false
+tell watch pass 3 (trying again)
+pass at 1860000
+tell the pass ended failed: The disk is full; trying again in 3600s
+look false
+look false
+tell watching; next check in 900s
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+look false
+tell watch pass 4 (trying again)
+pass at 5460000
+look false
+look false
+tell watching; next check in 900s
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+look false
+tell watch pass 5 (trying again)
+pass at 9060000
+look false
+look false
+tell watching; next check in 900s
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+look false
+tell watch pass 6 (trying again)
+pass at 12660000
+look false
+look false
+tell watching; next check in 900s
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+look false
+tell watch pass 7 (trying again)
+pass at 16260000
+look false
+look false
+tell watching; next check in 900s
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+wait 900000
+look false
+look false
+tell watch pass 8 (trying again)
+pass at 19860000
+look false
+look false
+tell watching; next check in 900s
+wait 900000
+look false
+over
+=== recovers
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell the pass ended failed: The disk is full; trying again in 60s
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+look false
+tell watch pass 2 (trying again)
+pass at 60000
+tell the pass ended failed: The disk is full; trying again in 120s
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+wait 60000
+look false
+look false
+tell watch pass 3 (trying again)
+pass at 180000
+tell watch pass 3: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+wait 60000
+look false
+wait 60000
+look false
+wait 60000
+look false
+wait 60000
+look false
+wait 60000
+look false
+over
+=== refused-for-now
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell the pass was refused with RunInProgress: Run 1 works; trying again in 60s
+wait 60000
+look false
+tell watch pass 2 (trying again)
+pass at 60000
+wait 60000
+look false
+tell watch pass 3 (trying again)
+pass at 120000
+tell watch pass 3: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+wait 60000
+look false
+over
+=== stopped
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell watch pass 1: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+look false
+tell watch pass 2 (the watched state changed)
+pass at 60000
+tell watch pass 2: run 20261211T110000000Z finished, no tasks
+ended {"endedAt":"2026-12-11T10:01:00.000Z","passes":["20261211T100000000Z","20261211T110000000Z"],"reason":"the queue stopped: codex could not start","startedAt":"2026-12-11T10:00:00.000Z"} 20261211T110000000Z
+=== problem
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell watch pass 1: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+tell the configuration does not load: no pack; checking again in 60s
+wait 60000
+wait 60000
+tell the configuration does not load: no agent; checking again in 60s
+wait 60000
+look false
+wait 5000
+look false
+look false
+tell watch pass 2 (the watched state changed)
+pass at 245000
+tell watch pass 2: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 5s
+wait 5000
+tell the configuration does not load: no pack; checking again in 5s
+wait 5000
+over
+=== delivery
+look false
+tell watch pass 1 (first pass)
+pass at 0
+tell watch pass 1: run 20261211T100000000Z finished, no tasks
+look false
+look false
+tell watching; next check in 60s
+wait 60000
+look false
+deliver at 60000
+wait 60000
+look false
+deliver at 120000
+tell delivered 2 queued notification(s)
+wait 60000
+look false
+deliver at 180000
+tell delivered 1 queued notification(s)
+tell a queued notification was not delivered: exited 1
+tell a queued notification was not delivered: full
+wait 60000
+look false
+deliver at 240000
+wait 60000
+look false
+deliver at 300000
+wait 60000
+look false
+deliver at 360000
+tell a queued notification was not delivered: exited 3
+wait 60000
+look false
+wait 60000
+look false
+over

@@ -1,0 +1,132 @@
+namespace ariadne
+
+priv const RECORDED_CHECK_STEPS: u64 = 90
+priv const LIVE_CHECK_STEPS: u64 = 150
+priv const BROKEN_SNAPSHOT: str = ".git/ari/snapshots/20200101T000000000Z.json"
+priv const ACTIVE_POINTER: str = ".git/ari/active.json"
+
+priv fn check_step(name: str) -> std.json.Value {
+    step("doctor", [js_object([]), clikit.str_json(name)])
+}
+
+/// `steps`, each with one of the checks `names` behind it, in turn.
+priv fn with_checks(steps: [std.json.Value], names: [str]) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for i in 0..steps.len { out.append_move([copied(steps[i]), check_step(names[i % names.len])]) }
+    out
+}
+
+/// What the tests of TypeScript check of the size of the knowledge and of a pass that is due, and why a pass cannot help.
+priv fn memory_checks_story() -> Vec<std.json.Value> {
+    let (look, drop) = (check_step("memory"), told(["sh", DROP_MEMORY]))
+    let story: Vec<std.json.Value> = [
+        look.clone(), budget_step(30, 30), plain_entry("fact-a", .Fact, "Bun installs are fast."), plain_entry("fact-b", .Fact, "Bun installs are quick."), look.clone(),
+        plain_entry("rule", .Constraint, "Every package keeps its own changelog file."), look.clone(), drop.clone(), budget_step(60, 40), plain_entry("rule", .Constraint, "Never publish by hand."),
+        plain_entry("claude", .Fact, "Nobody deploys on a Friday, whatever happens."), look.clone(), plain_entry("fact-a", .Fact, "Bun installs are fast."), look.clone(), drop.clone(), told(["put", ".ari/config.json", "{}"]),
+        plain_entry("bun-a", .Fact, BUN_FACT), plain_entry("bun-b", .Fact, SAME_FACT), look.clone(), plain_entry("bun-c", .Fact, "The build uses Bun 1.4 !"), look.clone(),
+        plain_entry("choice", .Decision, "Releases go out on Tuesdays only."), plain_entry("other-choice", .Decision, "Releases go out on Fridays only."), look.clone(),
+    ]
+    let note = Note { at: FIRST_TIME, text: "The fixture needs a real repository", promoted: false }
+    for (id, status) in [("ship-it", "done"), ("a-task", "done"), ("open", "active")] {
+        story.append_move(past_steps(PastTask { id: id.clone(), status: status.clone(), notes: [note.clone()] }))
+        story.append_move([journal_step(id, context_line(id, ["bun-a"])), look.clone()])
+    }
+    for (path, text) in [(".ari/knowledge/broken.md", "no front matter\n"), (".ari/config.json", "{"), (".ari/config.json", "{\"knowledge\":{\"maxBytes\":-1}}")] { story.append_move([told(["put", path.clone(), text.clone()]), look.clone()]) }
+    story.append_move([told(["remove", ".ari/config.json"]), look.clone(), told(["remove", ".ari"]), look.clone()])
+    story
+}
+
+/// What they check of the active task and of tasks that cannot be read.
+priv fn task_checks_story() -> Vec<std.json.Value> {
+    let look = check_step("tasks")
+    let story: Vec<std.json.Value> = [look.clone(), told(["put", ACTIVE_POINTER, "{\"since\":\"$FIRST_TIME\",\"task\":\"ghost\"}"]), look.clone()]
+    for status in ["draft", "ready", "active", "blocked", "done", "lost"] {
+        story.append_move(context_task("greeting", contract_of(contract_members("Greeting", ["src/**"], "Works"), "Goal.\n"), task_record("greeting", status, "[]")))
+        story.push(look.clone())
+    }
+    story.append_move(task_steps("greeting", "active", "[]"))
+    story.append_move(task_steps("second", "done", "[]"))
+    for text in ["{", "{\"since\":\"$FIRST_TIME\",\"task\":7}", "{\"since\":\"$FIRST_TIME\",\"task\":\"../x\"}", "7", "", "{\"since\":\"$FIRST_TIME\",\"task\":\"greeting\"}"] { story.append_move([told(["put", ACTIVE_POINTER, text.clone()]), look.clone()]) }
+    for (path, text) in [(".ari/tasks/greeting.md", "no front matter at all\n"), (".ari/tasks/greeting.json", "{"), (".ari/tasks/second.json", "{}")] { story.append_move([told(["put", path.clone(), text.clone()]), look.clone()]) }
+    story.append_move(task_steps("greeting", "active", "[]"))
+    story.append_move([
+        told(["remove", ".ari/tasks/greeting.json"]), look.clone(), told(["remove", ".ari/tasks/greeting.md"]), look.clone(), told(["put", ".ari/tasks/greeting.json", task_record("greeting", "active", "[]")]), look.clone(),
+        told(["remove", ACTIVE_POINTER]), told(["sh", "mkdir -p $ACTIVE_POINTER"]), look.clone(), told(["sh", "for i in 0 1 2 3 4 5 6 7 8; do echo broken >.ari/tasks/bad-$$i.md; done"]), look.clone(),
+        told(["sh", "for i in 0 1; do echo broken >.ari/tasks/worse-$$i.md; done"]), look.clone(), told(["remove", ".ari/tasks"]), look.clone(), told(["put", ".ari/config.json", "{"]), look.clone(),
+    ])
+    story
+}
+
+/// What they check of the snapshots.
+priv fn snapshot_checks_story() -> Vec<std.json.Value> {
+    let look = check_step("snapshots")
+    let story: Vec<std.json.Value> = [look.clone()]
+    story.append_move(planned_task("sdlc"))
+    story.append_move([look.clone(), design_step(PLAN_PATH, "v1"), save_step(), look.clone(), design_step(PLAN_PATH, "v2"), save_step(), look.clone(), told(["put", BROKEN_SNAPSHOT, "{ not json"]), look.clone()])
+    for (id, from, to) in [(SAVE_IDS[0], "v1", "v9"), (SAVE_IDS[0], "\"kind\": \"save\"", "\"kind\": \"restore\""), (SAVE_IDS[1], "v2", "v9")] {
+        story.append_move([told(["sh", "cp .git/ari/snapshots/$id.json kept"]), tampered(id, from, to), look.clone(), told(["sh", "mv kept .git/ari/snapshots/$id.json"]), look.clone()])
+    }
+    story.append_move([told(["put", BROKEN_SNAPSHOT, "{\"version\":1}"]), look.clone(), told(["remove", BROKEN_SNAPSHOT]), look.clone(), told(["sh", "rm -r .git/ari/snapshots; echo x >.git/ari/snapshots"]), look.clone()])
+    story
+}
+
+/// A directory that nobody may write, which stops no superuser.
+priv fn sealed_story() -> Vec<std.json.Value> {
+    let look = check_step("snapshots")
+    let story = planned_task("sdlc")
+    story.append_move([
+        design_step(PLAN_PATH, "v1"), save_step(), told(["sh", "chmod 500 .git/ari/snapshots"]), look.clone(), told(["sh", "chmod 700 .git/ari/snapshots; rm -r .git/ari/snapshots; chmod 500 .git/ari"]), look.clone(), told(["sh", "chmod 700 .git/ari"]), look.clone(),
+    ])
+    story
+}
+
+/// Compares the stories of this file with TypeScript.
+priv fn compare_project_checks() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("doctor-project")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    for (title, steps) in [("memory", memory_checks_story()), ("tasks", task_checks_story()), ("snapshots", snapshot_checks_story())] { assert_same_commands(mut r, title, dir, steps, true)? }
+    close_recording(r)?
+}
+
+/// Compares made-up steps with a check behind each of them. A live run also asks behind each step of the stories about
+/// knowledge, tasks and snapshots.
+priv fn compare_checks_between() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("doctor-between")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    let g = std.rand.seeded(2027)
+    assert_same_commands(mut r, "made", dir, with_checks(thrown_sleep_steps(mut g, RECORDED_CHECK_STEPS), ["memory", "tasks"]), true)?
+    if is_live(r) {
+        for (title, steps) in [
+            ("budget", budget_pass_story()), ("journals", journal_story()), ("candidates", candidate_story()), ("decay", decay_story()), ("saved", save_story()), ("kept", kept_story()), ("tampered", tampered_story()),
+        ] { assert_same_commands(mut r, title, dir, with_checks(steps, ["memory", "snapshots", "tasks"]), false)? }
+        let rounds = live_rounds(LIVE_CHECK_STEPS)
+        assert_same_commands(mut r, "more-knowledge", dir, with_checks(thrown_memory_steps(mut g, rounds), ["memory", "tasks"]), false)?
+        assert_same_commands(mut r, "more-passes", dir, with_checks(thrown_sleep_steps(mut g, rounds), ["memory", "tasks"]), false)?
+        assert_same_commands(mut r, "more-snapshots", dir, with_checks(thrown_snapshot_steps(mut g, rounds), ["snapshots", "tasks"]), false)?
+    }
+    close_recording(r)?
+}
+
+test "doctor: the memory, the tasks and the snapshots of a project are told as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_project_checks()? } } }
+}
+
+test "doctor: between the steps of other stories the checks tell what they tell in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_checks_between()? } } }
+}
+
+test "doctor: a history that nobody can write is told as in TypeScript, and stays as it is" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } {
+        if clikit.Sys.euid() == 0 { return }
+        let r = recording("doctor-sealed")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { CalmTty } { provide { clikit.Console.Live } { assert_same_commands(mut r, "sealed", dir, sealed_story(), true)? } }
+        close_recording(r)?
+    }
+}

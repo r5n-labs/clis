@@ -58,6 +58,7 @@ priv fn browse_answer(root: str, args: [std.json.Value]) -> std.json.Value needs
 /// What Blood gives for the step `name` of the query `memory-commands`: the command line `ari`, the browser, or a step
 /// of the query `import`.
 priv fn command_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Seated } fails { clikit.Fault } {
+    if name == "doctor" { return .Some(doctor_act(root, args)?) }
     if !["ari", "browse", "grantTrust", "trustState"].any({ own => own == name }) { return import_act(root, name, args)? }
     let home = dir_name(root)
     let more: Vec<(str, str)> = []

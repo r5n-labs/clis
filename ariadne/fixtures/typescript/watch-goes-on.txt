@@ -1,0 +1,153 @@
+=== goes-on-new-work
+$ ari run --all --watch --interval 5 --json &
+. watch
+! ari run: watch pass 1 (first pass)
+! ari run: watch pass 1: run <run 1> finished, 1 blocked
+! ari run: In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+! ari run: watch pass 2 (the watched state changed)
+! ari run: watch pass 2: run <run 2> finished, 1 blocked
+! ari run: In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+! ari run: watching; next check in 5s
+! ari run: watch pass 3 (the watched state changed)
+! ari run: watch pass 3: run <run 3> finished, 1 integrated, 1 blocked
+! ari run: In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+! ari run: watch pass 4 (the watched state changed)
+! ari run: watch pass 4: run <run 4> finished, 1 blocked
+! ari run: In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+! ari run: watching; next check in 5s
+= 143
+-- commits
+late
+exit 0
+=== goes-on-broken
+$ ari run --all --watch --interval 5 --json &
+. watch
+! ari run: watch pass 1 (first pass)
+! ari run: watch pass 1: run <run 1> finished, 1 skipped, 1 integrated
+! ari run: watch pass 2 (the watched state changed)
+! ari run: watch pass 2: run <run 2> finished, 1 skipped
+! ari run: watching; next check in 5s
+= 143
+-- commits
+b
+exit 0
+=== goes-on-refused
+$ ari run --all --watch --interval 5 --json &
+. watch
+! ari run: the configuration does not load: Invalid config: run.retries must be at most 10; Fix the reported value in .ari/config.json; checking again in 5s
+! ari run: watch pass 1 (first pass)
+! error: The configuration has uncommitted changes, but task worktrees use the one committed on ari/integration
+! hint: Commit .ari/config.json and .ari/packs/, then run 'ari run --all' again
+! ari run: the pass was refused with RunConfigUncommitted: The configuration has uncommitted changes, but task worktrees use the one committed on ari/integration; trying again in 5s
+! ari run: watch pass 2 (trying again)
+! ari run: watch pass 2: run <run 1> finished, 1 integrated
+! ari run: watch pass 3 (the watched state changed)
+! ari run: watch pass 3: run <run 2> finished, no tasks
+! ari run: watching; next check in 5s
+= 143
+exit 0
+=== goes-on-stopped
+$ ari run --all --watch --interval 5 --json
+{
+  "report": {
+    "branch": "ari/integration",
+    "diverged": false,
+    "drafts": [],
+    "endedAt": "<time>",
+    "kept": [],
+    "notOnBranch": [],
+    "reason": "Agent \"missing\" could not start: ari-test-missing-agent; Fix agents.missing.command in .ari/config.json",
+    "recovered": [],
+    "root": "<home>/project",
+    "run": "<run 1>",
+    "startedAt": "<time>",
+    "state": "finished",
+    "tasks": [
+      {
+        "action": null,
+        "branch": "ari/task/a",
+        "changed": false,
+        "commit": null,
+        "costUsd": null,
+        "design": null,
+        "durationMs": 0,
+        "id": "a",
+        "interruptedLog": null,
+        "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+        "outcome": "unavailable",
+        "reason": "Agent \"missing\" could not start: ari-test-missing-agent; Fix agents.missing.command in .ari/config.json",
+        "stage": "implement",
+        "tail": null,
+        "tokens": null,
+        "turnCount": 1,
+        "usageTurns": 0,
+        "worker": null,
+        "worktree": "<home>/project/.ari-worktrees/a"
+      }
+    ],
+    "tip": "<hash 1>",
+    "version": 1,
+    "waitingOn": [],
+    "warnings": [],
+    "workers": 1
+  },
+  "watch": {
+    "endedAt": "<time>",
+    "passes": [
+      "<run 1>"
+    ],
+    "reason": "the queue stopped: Agent \"missing\" could not start: ari-test-missing-agent; Fix agents.missing.command in .ari/config.json",
+    "startedAt": "<time>"
+  }
+}
+! ari run: watch pass 1 (first pass)
+! ari run: watch pass 1: run <run 1> finished, 1 unavailable
+= 1
+$ ari run --all --watch --interval 5
+The watch ended after 1 reported pass(es): the queue stopped: Agent "missing" could not start: ari-test-missing-agent; Fix agents.missing.command in .ari/config.json
+Run <run 2> is finished on ari/integration at <hash 1>
+Agent "missing" could not start: ari-test-missing-agent; Fix agents.missing.command in .ari/config.json
+a: unavailable at implement: Agent "missing" could not start: ari-test-missing-agent; Fix agents.missing.command in .ari/config.json
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 2>/a-1.log
+! ari run: watch pass 1 (first pass)
+! ari run: watch pass 1: run <run 2> finished, 1 unavailable
+= 1
+exit 0
+=== goes-on-nowhere
+$ ari run --all --watch --json
+{
+  "error": {
+    "_tag": "RunInTaskWorktree",
+    "message": "ari run --all runs from a checkout that is not a task worktree",
+    "hint": "Run it in <home>/project",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! ari run: watch pass 1 (first pass)
+! error: ari run --all runs from a checkout that is not a task worktree
+! hint: Run it in <home>/project
+! error: ari run --all runs from a checkout that is not a task worktree
+! hint: Run it in <home>/project
+= 1
+$ ari run --all --watch
+! ari run: watch pass 1 (first pass)
+! error: ari run --all runs from a checkout that is not a task worktree
+! hint: Run it in <home>/project
+! error: ari run --all runs from a checkout that is not a task worktree
+! hint: Run it in <home>/project
+= 1
+$ ari run --all --watch --json
+{
+  "error": {
+    "_tag": "InsideRun",
+    "message": "'ari run' refuses to run inside an unattended 'ari run' (ARI_RUN is set)",
+    "hint": "A person runs 'ari run' outside the agent's session",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: 'ari run' refuses to run inside an unattended 'ari run' (ARI_RUN is set)
+! hint: A person runs 'ari run' outside the agent's session
+= 1
+exit 0

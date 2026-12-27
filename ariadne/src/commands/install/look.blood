@@ -1,0 +1,159 @@
+namespace ariadne
+
+/// The widest line of the texts of an installation, in cells.
+priv const INSTALL_WIDTH: u64 = 72
+priv const INSTALL_NAME_WIDTH: u64 = 20
+priv const INSTALL_RESULT_WIDTH: u64 = 26
+priv const INSTALL_ACTION_WIDTH: u64 = 11
+priv const INSTALL_FILE_WIDTH: u64 = 34
+priv const INSTALL_INDENT: str = "  "
+priv const SHOWN_VERSION_UNITS: u64 = 12
+priv const AGENTS_BLOCK_NAME: str = "AGENTS.md block"
+priv const GIT_HOOKS_NAME: str = "git hooks"
+priv const CUT_MARK: str = "…"
+priv const COLOUR_START: str = "\u{1b}["
+priv const WEIGHT_OFF: str = "\u{1b}[22m"
+priv const TINT_OFF: str = "\u{1b}[39m"
+
+/// `fitLine`: `line` within `INSTALL_WIDTH`, with an ellipsis for what is missing.
+priv fn fit_line(line: str) -> str {
+    if std.text.str_width(clikit.strip_vt(line)) <= INSTALL_WIDTH { return line.clone() }
+    "${cut_painted(line, INSTALL_WIDTH - 1)}$CUT_MARK"
+}
+
+/// `Bun.sliceAnsi(line, 0, room)`: the front of `line` in `room` cells. A colour that is still on at the cut is
+/// switched off there.
+priv fn cut_painted(line: str, room: u64) -> str {
+    let out = ""
+    let cells: u64 = 0
+    let at: u64 = 0
+    let ends: Vec<str> = []
+    while at < line.len() {
+        if colour_code_at(line, at) is .Some(end) {
+            let code = line[at..end]
+            if code == COLOUR_OFF { ends.clear() } else if cells == room { break } else { ends.push(if is_weight(code) { WEIGHT_OFF.clone() } else { TINT_OFF.clone() }) }
+            out.push(code)
+            at = end
+            continue
+        }
+        let next = std.text.next_grapheme(line, at)
+        let width = std.text.grapheme_width(line[at..next])
+        if cells + width > room { break }
+        cells += width
+        out.push(line[at..next])
+        at = next
+    }
+    for i in 0..ends.len() { out.push(ends[ends.len() - 1 - i]) }
+    out
+}
+
+/// Where the code for a colour that starts at `at` ends.
+priv fn colour_code_at(line: str, at: u64) -> Option<u64> {
+    if !line[at..].starts_with(COLOUR_START) { return .None }
+    let end = at + COLOUR_START.len()
+    while end < line.len() && is_digit(line.byte(end)) { end += 1 }
+    if end < line.len() && line.byte(end) == 'm' { .Some(end + 1) } else { .None }
+}
+
+priv fn is_weight(code: str) -> bool {
+    code == "\u{1b}[1m" || code == "\u{1b}[2m"
+}
+
+/// Every line of `lines` within the width, as one text.
+priv fn fitted_text(lines: [str]) -> str {
+    let out: Vec<str> = []
+    for line in lines { out.push(fit_line(line)) }
+    std.text.join(out, "\n")
+}
+
+/// `warningText` behind `label`: what is wrong, and below it what to do about it, every line beside the label.
+priv fn say_problem(label: str, colour: Colour, message: str, fix: str, colours: bool) needs { clikit.Console } {
+    let (_, columns) = clikit.Console.size()
+    let margin = std.text.repeat(" ", label.len() + 1)
+    let width = std.num.min(INSTALL_WIDTH, columns - std.num.min(columns, margin.len()))
+    let lines = wrapped(message, width)
+    for line in wrapped(fix, width) { lines.push(tinted(colours, .Dim, line)) }
+    say("${tinted(colours, colour, label)} ${std.text.join(lines, "\n$margin")}")
+}
+
+/// `versionOf`: the number of the version that the program of `info` printed.
+priv fn shown_version(info: AgentInfo) -> str {
+    if info.path.is_none() { return "not found" }
+    let printed: str = if info.version is .Some(text) { text.clone() } else { "found" }
+    let found = version_number_in(printed) ?? printed
+    if utf16_len(found) > SHOWN_VERSION_UNITS { "${utf16_prefix(found, SHOWN_VERSION_UNITS - 1)}$CUT_MARK" } else { found }
+}
+
+/// The first `\d+(?:\.\d+)+[\w.+-]*` of `text`.
+priv fn version_number_in(text: str) -> Option<str> {
+    let at: u64 = 0
+    while at < text.len() {
+        let end = past_digits(text, at)
+        if end == at { at += 1; continue }
+        let groups: u64 = 0
+        let to = end
+        while to < text.len() && text.byte(to) == '.' {
+            let next = past_digits(text, to + 1)
+            if next == to + 1 { break }
+            to = next
+            groups += 1
+        }
+        if groups > 0 {
+            while to < text.len() && is_version_byte(text.byte(to)) { to += 1 }
+            return .Some(text[at..to].clone())
+        }
+        at = end
+    }
+    .None
+}
+
+priv fn past_digits(text: str, from: u64) -> u64 {
+    let at = from
+    while at < text.len() && is_digit(text.byte(at)) { at += 1 }
+    at
+}
+
+/// `labelOf`: the name of `agent` for people.
+priv fn named_agent(state: InstallState, agent: str) -> str {
+    for info in state.agents { if name_of(HOOK_AGENTS, info.agent) == agent { return info.label.clone() } }
+    agent.clone()
+}
+
+/// `targetName`: what a row is about, for people.
+priv fn target_name(state: InstallState, agent: Option<str>, kind: TargetKind, file: str) -> str {
+    let label = if agent is .Some(name) { "${named_agent(state, name)} " } else { "" }
+    match kind {
+        .Git => GIT_HOOKS_NAME.clone(),
+        .Config => if file == AGENTS_FILE { AGENTS_BLOCK_NAME.clone() } else { SETTINGS_NAME.clone() },
+        .Routing => ROUTING_TARGET.clone(),
+        .Signing => SIGNING_NAME.clone(),
+        .Memory => "${label}auto memory",
+        .Hooks => "$label$HOOKS_LABEL",
+    }
+}
+
+priv fn row_name(state: InstallState, row: TargetReport) -> str {
+    target_name(state, row.agent, row.kind, row.file)
+}
+
+/// `actionWord`: `action` in its column. A plan says what will be done instead of what was.
+priv fn action_word(action: TargetAction, planned: bool, colours: bool) -> str {
+    let word = in_column(if planned { plan_word(action) } else { name_of(TARGET_ACTIONS, action) }, INSTALL_ACTION_WIDTH)
+    match action {
+        .Created => tinted(colours, .Green, word),
+        .Updated => tinted(colours, .Yellow, word),
+        .Failed => tinted(colours, .Red, word),
+        .Unchanged | .Skipped | .Pending => tinted(colours, .Dim, word),
+    }
+}
+
+priv fn plan_word(action: TargetAction) -> str {
+    match action {
+        .Created => "create",
+        .Failed => "fail",
+        .Pending => "not run",
+        .Skipped => "skip",
+        .Unchanged => "unchanged",
+        .Updated => "update",
+    }
+}

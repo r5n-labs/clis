@@ -1,0 +1,197 @@
+namespace ariadne
+
+/// `Suggestion` of cli-core: a command that fits the project now, and why.
+@derive(std.Eq, std.Show)
+priv struct HelpSuggestion {
+    command: str
+    reason: str
+}
+
+priv const MAX_HELP_SUGGESTIONS: u64 = 3
+/// The variables that name another repository than the one of the working directory.
+priv const GIT_PLACE_VARIABLES: [str; 2] = ["GIT_DIR", "GIT_WORK_TREE"]
+priv const GIT_COMMON_VARIABLE: str = "GIT_COMMON_DIR"
+priv const SUGGEST_MAX_REASON: u64 = 120
+priv const SUGGEST_ELLIPSIS: str = "…"
+priv const NEXT_COMMAND: str = "ari next"
+priv const CHECK_COMMAND: str = "ari check"
+priv const TASK_COMMAND: str = "ari task"
+priv const REPORT_COMMAND: str = "ari run --report"
+
+/// `suggestions`: at most three commands that fit the working directory, for the help and the menu. It reads few
+/// and small files, and starts a program only to find the home when `HOME` is not set; what cannot be read suggests
+/// nothing.
+priv fn help_suggestions() -> Vec<HelpSuggestion> needs { UserPlaces } {
+    let cwd = try working_directory()
+    if cwd is .Ok(place) { suggestions_at(place) } else { [] }
+}
+
+/// `help_suggestions` for the directory `cwd`.
+priv fn suggestions_at(cwd: str) -> Vec<HelpSuggestion> needs { UserPlaces } {
+    let out: Vec<HelpSuggestion> = []
+    for row in suggested_rows(cwd) {
+        if out.len() == MAX_HELP_SUGGESTIONS { break }
+        if out.any({ known => known.command == row.command }) { continue }
+        out.push(HelpSuggestion { command: clikit.sanitise(row.command, false), reason: clikit.sanitise(row.reason, false) })
+    }
+    out
+}
+
+/// Everything that fits, the most urgent first.
+priv fn suggested_rows(cwd: str) -> Vec<HelpSuggestion> needs { UserPlaces } {
+    let root: Option<str> = if GIT_PLACE_VARIABLES.any({ name => is_set_variable(name) }) { .None } else { suggest_root(cwd) }
+    let out: Vec<HelpSuggestion> = []
+    if root is .Some(place) { add_row(mut out, legacy_row(place, .Project)) }
+    let home = try home_directory()
+    if home is .Ok(place) { add_row(mut out, legacy_row(place, .User)) }
+    let probed = try run_setup_probes(SetupInput {}, HELP_SETUP)
+    let setup: Vec<SetupFinding> = if probed is .Ok(found) { found.findings.clone() } else { [] }
+    add_row(mut out, setup_row(setup, .User))
+    if root is .Some(place) && !is_set_variable(GIT_COMMON_VARIABLE) { out.append_move(project_rows(place)) }
+    add_row(mut out, setup_row(setup, .Update))
+    out
+}
+
+priv fn is_set_variable(name: str) -> bool needs { std.sys.Env } {
+    let value: str = std.sys.Env.var(name) ?? ""
+    !value.is_empty()
+}
+
+priv fn add_row(mut rows: Vec<HelpSuggestion>, row: Option<HelpSuggestion>) {
+    if row is .Some(one) { rows.push(one.clone()) }
+}
+
+/// Adds the row of a check that may fail; a failure suggests nothing.
+priv fn add_tried(mut rows: Vec<HelpSuggestion>, row: Result<Option<HelpSuggestion>, clikit.Fault>) {
+    if row is .Ok(found) { add_row(mut rows, found) }
+}
+
+/// `suggestion`: `command` with `reason`, which is cut when it is long.
+priv fn suggested(command: str, reason: str) -> HelpSuggestion {
+    let fitted: str = if utf16_len(reason) <= SUGGEST_MAX_REASON { reason.clone() } else { "${utf16_prefix(reason, SUGGEST_MAX_REASON - 1)}$SUGGEST_ELLIPSIS" }
+    HelpSuggestion { command: command.clone(), reason: fitted }
+}
+
+/// `repositoryRoot`: the nearest directory from `directory` upwards that holds a `.git`.
+priv fn suggest_root(directory: str) -> Option<str> needs { std.sys.Fs } {
+    let at = directory.clone()
+    loop {
+        if exists_at(join_path(at, GIT_ENTRY)) { return .Some(at) }
+        let parent = dir_name(at)
+        if parent == at { return .None }
+        at = parent
+    }
+}
+
+priv fn legacy_row(base: str, scope: InstallScope) -> Option<HelpSuggestion> needs { std.sys.Fs } {
+    let findings = detect_legacy(base, scope)
+    let .Some(command) = legacy_uninstall_command(findings) else { return .None }
+    .Some(suggested(command, legacy_reason(findings)))
+}
+
+priv fn setup_row(findings: [SetupFinding], scope: SetupScope) -> Option<HelpSuggestion> {
+    for one in findings { if setup_scope(one.probe) == scope { return .Some(suggested(one.command, one.problem)) } }
+    .None
+}
+
+/// `projectRows`: what fits the project `root`.
+priv fn project_rows(root: str) -> Vec<HelpSuggestion> needs { UserPlaces } {
+    if !exists_at(join_path(root, ARI_DIRECTORY)) { return [suggested(INSTALL_COMMAND, "set up ari here: .ari/ is missing")] }
+    let located = try git_locations_by(root) { path => suggest_text(path)? }
+    let config = match (try suggest_config(root)) {
+        .Ok(read) => read,
+        .Err(f) => return if is_broken(f) { [suggested(DOCTOR_COMMAND, f.message)] } else { [] },
+    }
+    let packs = try suggest_packs(root)
+    let out: Vec<HelpSuggestion> = []
+    if packs is .Err(f) && is_broken(f) { out.push(suggested(DOCTOR_COMMAND, f.message)) }
+    if packs is .Ok(read) && located is .Ok(places) { add_tried(mut out, try state_row(root, places.state, config, read)) }
+    if located is .Ok(places) { add_tried(mut out, try report_row(places)) }
+    add_tried(mut out, try block_row(root))
+    add_tried(mut out, try hooks_row(root))
+    if packs is .Ok(_) { add_tried(mut out, try trust_row(root, config)) }
+    if located is .Ok(places) {
+        add_tried(mut out, try auto_memory_row(root, places.main_checkout))
+        add_tried(mut out, try import_row(root, places))
+    }
+    out
+}
+
+/// `reportRow`: how many tasks of the last run wait for a person.
+priv fn report_row(places: GitLocations) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(path) = newest_report_file(run_paths_under(places.common, places.main_checkout).reports)? else { return .None }
+    let .Some(text) = suggest_text(path)? else { return .None }
+    let waiting = tasks_waiting_for_people(parse_report_text(text, path)?).len()
+    if waiting == 0 { .None } else { .Some(suggested(REPORT_COMMAND, "$waiting task(s) of the last run wait for a person")) }
+}
+
+/// `blockRow`: whether the block of ari in AGENTS.md is missing or old.
+priv fn block_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
+    let text = suggest_text(join_path(root, AGENTS_FILE))?
+    if text == .Some(agents_block_text(text)?) { return .None }
+    let is_there = text is .Some(given) && given.contains(BLOCK_BEGIN)
+    .Some(suggested(INSTALL_COMMAND, if is_there { "the AGENTS.md block is outdated; a bare run refreshes it" } else { "the AGENTS.md block is missing; a bare run writes it" }))
+}
+
+/// `hooksRow`: the agents with settings in this project and without the hooks of ari, or with old ones.
+priv fn hooks_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
+    let claude = adapter_of(.Claude)
+    let claude_runs = hooks_in_text(claude, suggest_text(join_path(root, claude.file))?)?
+    let (names, missing, outdated): (Vec<str>, Vec<str>, Vec<str>) = ([], [], [])
+    for adapter in hook_adapters() {
+        if !exists_at(join_path(root, dir_name(adapter.file))) { continue }
+        let text = suggest_text(join_path(root, adapter.file))?
+        if !hooks_in_text(adapter, text)? {
+            if claude_runs && HOOK_READERS.any({ reader => reader == adapter.agent }) { continue }
+            missing.push(adapter.label.clone())
+        } else if text != .Some(agent_hooks_text(adapter, text)?) {
+            outdated.push(adapter.label.clone())
+        } else {
+            continue
+        }
+        names.push(adapter.name.clone())
+    }
+    if names.is_empty() { return .None }
+    let parts: Vec<str> = []
+    if !missing.is_empty() { parts.push("missing for ${std.text.join(missing, ", ")}") }
+    if !outdated.is_empty() { parts.push("outdated for ${std.text.join(outdated, ", ")}") }
+    .Some(suggested("$INSTALL_COMMAND --agent ${std.text.join(names, ",")} --hooks", "ari's hooks are ${std.text.join(parts, ", and ")}"))
+}
+
+/// `trustRow`: whether a person has to trust the configured commands.
+priv fn trust_row(root: str, config: AriConfig) -> Option<HelpSuggestion> needs { UserPlaces } fails { clikit.Fault } {
+    if trusted_by_environment() { return .None }
+    let status = trust_status(root, config)?
+    if !needs_trust(status) { return .None }
+    let why = if status.state is .Changed { "the configured commands changed since a person trusted them" } else { "a person reviews the configured commands before ari runs them" }
+    .Some(suggested("ari approve --config", why))
+}
+
+/// `autoMemoryRow`: whether Claude Code keeps a memory beside that of ari, whose hooks it runs.
+priv fn auto_memory_row(root: str, checkout: str) -> Option<HelpSuggestion> needs { UserPlaces } fails { clikit.Fault } {
+    let claude = adapter_of(.Claude)
+    if !hooks_in_text(claude, suggest_text(join_path(root, claude.file))?)? { return .None }
+    let decision = suggested_memory_decision(root, checkout)?
+    if decision.off { return .None }
+    if install_decides(decision) { return .Some(suggested(AUTO_MEMORY_INSTALL_COMMAND, "Claude Code's auto memory is on beside ari's memory")) }
+    let why = match decision.by {
+        .Variable { value } => "$AUTO_MEMORY_VARIABLE=$value turns it on",
+        .Settings { label, value, .. } => "$label sets $AUTO_MEMORY_KEY to ${compact_json(value)}",
+        .Nothing => "nothing turns it off",
+    }
+    .Some(suggested(DOCTOR_COMMAND, "Claude Code's auto memory is on: $why"))
+}
+
+priv fn suggested_memory_decision(root: str, checkout: str) -> AutoMemoryDecision needs { UserPlaces } fails { clikit.Fault } {
+    auto_memory_decision_by(root, checkout) { base, file =>
+        let text = suggest_text(join_path(base, file))?
+        if text is .Some(given) { .Some(parse_json_object(file, given)?) } else { .None }
+    }?
+}
+
+/// `importRow`: whether Claude Code left notes that ari has not imported.
+priv fn import_row(root: str, places: GitLocations) -> Option<HelpSuggestion> needs { UserPlaces } fails { clikit.Fault } {
+    let context = ImportContext { root: root.clone(), local: local_directory_in(places.common), main_checkout: places.main_checkout.clone(), cwd: root.clone() }
+    let .Some(pending) = import_hint(context, true) { => suggested_memory_decision(root, places.main_checkout)?.off }? else { return .None }
+    .Some(suggested(IMPORT_COMMAND, "Claude Code's auto memory holds $pending file(s) that ari has not imported"))
+}

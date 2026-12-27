@@ -10,7 +10,7 @@ type Scanned = { name: string; bytes: number; sha256: string | null; skipped: st
 
 const STATE = ".git/ari";
 const PLACES = [".ari/knowledge", "docs", `${STATE}/local`, `${STATE}/locks`, `${STATE}/sleep`];
-const HOME_REFUSAL = "The home of this step lies outside the fixture";
+export const HOME_REFUSAL = "The home of this step lies outside the fixture";
 
 export function ownEnvironment(given: Record<string, string> = {}): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = { ...process.env, ...given };

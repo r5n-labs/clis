@@ -1,431 +1,91 @@
 namespace ariadne
 
-priv const THROWN_SETUP_STATES: u64 = 300
-priv const LIVE_SETUP_STATES: u64 = 4000
-/// A time in an answer, which is another one in every run.
-priv const ANSWER_TIME: str = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z"
-/// What the parser of JSON says, which differs between Bun and Blood.
-priv const ANSWER_PARSER_WORDS: str = r#"JSON Parse error: (?:[^"\\]|\\.)*"#
-priv const INTEGRATIONS_STEP: str = r#"["doctorSetup","integrations"]"#
+/// The day of the checks. The installations of the stories are older.
+priv const CHECK_TIME: str = "2026-01-20T10:00:00.000Z"
+priv const SKILL_MARK: str = "<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"
 
-/// The settings of a project, whole and damaged, and the trust in the programs that they name.
-priv const SETTINGS_CHECK_STORY: str = r##"
-["doctorSetup","configuration"]
-["shell","git init -q"]
-["doctorSetup","configuration"]
-["put","files/project/.ari","a file"]
-["doctorSetup","configuration"]
-["remove","files/project/.ari"]
-["makeDirectory","files/project/.ari"]
-["doctorSetup","configuration"]
-["put","files/project/.ari/config.json","{"]
-["doctorSetup","configuration"]
-["put","files/project/.ari/config.json","{\"pack\":7}"]
-["doctorSetup","configuration"]
-["put","files/project/.ari/config.json","{\"nobody\":7}"]
-["doctorSetup","configuration"]
-["remove","files/project/.ari/config.json"]
-["makeDirectory","files/project/.ari/config.json"]
-["doctorSetup","configuration"]
-["remove","files/project/.ari/config.json"]
-["put","files/project/.ari/config.json","{\"pack\":\"my own\"}"]
-["shell","chmod 000 .ari/config.json"]
-["doctorSetup","configuration"]
-["shell","chmod 644 .ari/config.json"]
-["doctorSetup","configuration"]
-["put","files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"build\",\"{prompt}\"]}}}"]
-["doctorSetup","configuration"]
-["doctorSetup","configuration",{"env":{"ARI_TRUST_CONFIG":"1"}}]
-["doctorSetup","configuration",{"env":{"ARI_TRUST_CONFIG":"true"}}]
-["doctorSetup","trust"]
-["doctorSetup","configuration"]
-["put","files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"other\",\"{prompt}\"]}},\"review\":{\"command\":[\"make\",\"review\"]}}"]
-["doctorSetup","configuration"]
-["doctorSetup","configuration",{"env":{"ARI_TRUST_CONFIG":"1"}}]
-["put","files/project/.ari/config.json","{}"]
-["doctorSetup","configuration"]
-["remove","files/home/.ari"]
-"##
+priv fn receipts_step() -> std.json.Value { words_step("checkReceipts project user") }
 
-/// The programs of agents that are there, that are not, and that the routing needs.
-priv const AGENT_PROGRAMS_STORY: str = r##"
-["shell","git init -q"]
-["put","files/project/.ari/config.json","{}"]
-["doctorSetup","agents"]
-["put","files/project/.ari/config.json","{\"agents\":{\"z\":{\"command\":[\"build\",\"{prompt}\"]},\"B\":{\"command\":[\"build\",\"{prompt}\"],\"reviewCommand\":[\"judge\",\"{prompt}\"]},\"a\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"b-2\":{\"command\":[\"nowhere\",\"{prompt}\"],\"reviewCommand\":[\"nowhere\",\"-r\",\"{prompt}\"]},\"b2\":{\"command\":[\"lost\",\"{prompt}\"],\"reviewCommand\":[\"plain\",\"{prompt}\"]}}}"]
-["put","files/bin/plain","#!/bin/sh\n"]
-["doctorSetup","agents"]
-["chmod","files/bin/plain","755"]
-["doctorSetup","agents"]
-["put","files/project/.ari/config.json","{\"agents\":{\"a\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"b\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"c\":{\"command\":[\"nowhere\",\"{prompt}\"],\"reviewCommand\":[\"nowhere-else\",\"{prompt}\"],\"roles\":[\"review\"]},\"d\":{\"command\":[\"nowhere\",\"{prompt}\"],\"reviewCommand\":[\"build\",\"{prompt}\"]},\"e\":{\"command\":[\"nowhere\",\"{prompt}\"]}},\"routing\":{\"default\":{\"agent\":\"a\"},\"review\":{\"agent\":\"c\"},\"stages\":{\"implement\":{\"agent\":\"b\"}}},\"review\":{\"agent\":\"d\"}}"]
-["doctorSetup","agents"]
-["put","files/project/.ari/config.json","{\"agents\":{\"a\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"b\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"c\":{\"command\":[\"nowhere\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"routing\":{\"default\":{\"agent\":\"a\"},\"review\":{\"agent\":\"c\"},\"stages\":{\"implement\":{\"agent\":\"b\"}}}}"]
-["doctorSetup","agents"]
-["put","files/project/.ari/config.json","{\"agents\":{\"a\":{\"command\":[\"files/project/tool\",\"{prompt}\"]},\"b\":{\"command\":[\"./tool\",\"{prompt}\"]}}}"]
-["put","files/project/tool","#!/bin/sh\n"]
-["chmod","files/project/tool","755"]
-["doctorSetup","agents"]
-["put","files/project/.ari/config.json","{"]
-["doctorSetup","agents"]
-"##
-
-/// The ari on the search path, whatever it answers.
-priv const EXECUTABLE_STORY: str = r##"
-["shell","git init -q"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-["put","files/bin/ari","#!/bin/sh\necho 'Ariadne 0.18.2'\n"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-["chmod","files/bin/ari","755"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-["doctorSetup","executable",{"running":"0.18.20"}]
-["put","files/bin/ari","#!/bin/sh\necho 'ari v1.2.3-beta.4+x_y, 9.9'\n"]
-["doctorSetup","executable",{"running":"1.2.3-beta.4+x_y"}]
-["doctorSetup","executable",{"running":"1.2.3"}]
-["put","files/bin/ari","#!/bin/sh\necho '1. 2 .3 44.é5 6.7é'\n"]
-["doctorSetup","executable",{"running":"6.7"}]
-["put","files/bin/ari","#!/bin/sh\necho 'seven'\n"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-["doctorSetup","executable",{"running":"seven"}]
-["put","files/bin/ari","#!/bin/sh\n"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-["put","files/bin/ari","#!/bin/sh\necho 0.18.2; exit 3\n"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-["put","files/bin/ari","#!/no/such/program\n"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-["remove","files/bin/ari"]
-["makeDirectory","files/bin/ari"]
-["doctorSetup","executable",{"running":"0.18.2"}]
-"##
-
-/// The permission for agents, whole and damaged.
-priv const PERMISSION_CHECK_STORY: str = r##"
-["doctorSetup","approvals"]
-["put","files/home/.ari/agent-approvals.json","{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"in the morning\"}"]
-["doctorSetup","approvals"]
-["put","files/home/.ari/agent-approvals.json","{\"v\":1,\"method\":\"key\",\"publicKey\":\"ssh-ed25519 AAAA\",\"setAt\":\"now\\tand\\nthen\\u202e\\u001b[2J\"}"]
-["doctorSetup","approvals"]
-["put","files/home/.ari/agent-approvals.json","{\"v\":1,\"method\":\"key\",\"publicKey\":null,\"setAt\":\"now\"}"]
-["doctorSetup","approvals"]
-["put","files/home/.ari/agent-approvals.json","{\"v\":2,\"method\":\"key\"}"]
-["doctorSetup","approvals"]
-["put","files/home/.ari/agent-approvals.json","{\"v\":1,\"a\\tb\\n\\u202e\":1}"]
-["doctorSetup","approvals"]
-["put","files/home/.ari/agent-approvals.json","{"]
-["doctorSetup","approvals"]
-["remove","files/home/.ari/agent-approvals.json"]
-["makeDirectory","files/home/.ari/agent-approvals.json"]
-["doctorSetup","approvals"]
-["remove","files/home/.ari/agent-approvals.json"]
-["link","files/home/.ari/agent-approvals.json","nowhere"]
-["doctorSetup","approvals"]
-"##
-
-/// What interrupted runs leave among the temporary files, which are those at the root of the tree.
-priv const LEFTOVERS_STORY: str = r##"
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["shell","git init -q; echo one >README.md; git add README.md; git commit -qm one"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["shell","git worktree add -q --detach ../../ari-base-linked HEAD; TZ=UTC touch -t 202601050900.00 ../../ari-base-linked"]
-["doctorSetup","leftovers",{"now":"2026-01-05T09:59:59Z"}]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:59:59Z"}]
-["doctorSetup","leftovers",{"now":"2026-01-05T11:00:00Z"}]
-["doctorSetup","leftovers",{"now":"2025-01-05T11:00:00Z"}]
-["doctorSetup","leftovers",{"now":"2026-03-05T11:00:00Z"}]
-["shell","rm ../../ari-base-linked/.git; mkdir ../../ari-base-linked/.git; TZ=UTC touch -t 202601050900.00 ../../ari-base-linked"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["shell","rmdir ../../ari-base-linked/.git; TZ=UTC touch -t 202601050900.00 ../../ari-base-linked"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["shell","git worktree remove --force ../../ari-base-linked || { rm -r ../../ari-base-linked; git worktree prune; }"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["shell","mkdir \"../../ari-base-it's here\" .git/worktrees .git/worktrees/one; printf \"../../../../../ari-base-it's here/.git\\n\" >.git/worktrees/one/gitdir; TZ=UTC touch -t 202601050800.00 \"../../ari-base-it's here\""]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["shell","mkdir ../../ari-base-foreign ../../ari-index-000000000000-elsewhere ../../ari-other; TZ=UTC touch -t 202601050800.00 ../../ari-base-foreign ../../ari-index-000000000000-elsewhere ../../ari-other"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z"}]
-["shell","ln -s \"ari-base-it's here\" ../../ari-base-link; echo x >../../ari-base-file; ln -s nowhere ../../ari-base-lost; TZ=UTC touch -t 202601050800.00 ../../ari-base-file"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
-["shell","tag=$(pwd -P | tr -d '\\n' | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-12); mkdir ../../ari-index-$tag-a ../../ari-index-$tag-b ../../ari-index-$tag; TZ=UTC touch -t 202601050700.00 ../../ari-index-$tag*"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
-["shell","rm \"../../ari-base-link\"; rmdir \"../../ari-base-it's here\"; mkdir .git/worktrees/two; printf 'nowhere' >.git/worktrees/two/gitdir; mkdir .git/worktrees/three/ .git/worktrees/three/gitdir; echo x >.git/worktrees/four"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
-["shell","rm -rf .git; TZ=UTC touch -t 202601050600.00 ../../ari-index-*"]
-["doctorSetup","leftovers",{"now":"2026-01-05T10:00:00Z","several":true}]
-"##
-
-/// The entries of one machine, within their budget, beyond it and damaged.
-priv const LOCAL_CHECK_STORY: str = r##"
-["shell","git init -q"]
-["doctorSetup","localKnowledge",{"most":10}]
-["makeDirectory","files/project/.git/ari/local/knowledge"]
-["doctorSetup","localKnowledge",{"most":0}]
-["put","files/project/.git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nThe ledger is slow: é.\n"]
-["doctorSetup","localKnowledge",{"most":24}]
-["doctorSetup","localKnowledge",{"most":23}]
-["doctorSetup","localKnowledge",{"most":22}]
-["put","files/project/.git/ari/local/knowledge/abcdefabcdef.md","---\nkind: gotcha\ncreated: \"2026-01-05\"\nstatus: archived\n---\nLong gone, and long enough to be over every budget here.\n"]
-["put","files/project/.git/ari/local/knowledge/notes.txt","x"]
-["doctorSetup","localKnowledge",{"most":100}]
-["put","files/project/.git/ari/local/knowledge/bbbbbbbbbbbb.md","no entry\n"]
-["doctorSetup","localKnowledge",{"most":100}]
-["remove","files/project/.git/ari/local/knowledge/bbbbbbbbbbbb.md"]
-["makeDirectory","files/project/.git/ari/local/knowledge/cccccccccccc.md"]
-["doctorSetup","localKnowledge",{"most":100}]
-["remove","files/project/.git/ari/local/knowledge"]
-["put","files/project/.git/ari/local/knowledge","a file"]
-["doctorSetup","localKnowledge",{"most":100}]
-"##
-
-/// What a step asks of a check of `ari doctor`: the same members as in reference-doctor-setup.ts.
-priv fn doctor_setup_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
-    let asked: std.json.Value = if args.len > 1 { copied(args[1]) } else { js_object([]) }
-    let vars: Vec<(str, str)> = []
-    if asked.get_view("env") is .Some(env) { for key in object_keys(env) { vars.push((key.clone(), member_text(env, key).replace("<root>", root))) } }
-    if !vars.any({ v => v.0 == "HOME" }) { vars.push(("HOME", join_path(root, TEST_HOME))) }
-    let env = fixture_env(root, vars) catch { e => fail plain_fault("The check $name has no environment") }
-    let now = member_text(asked, "now")
-    let time = if now.is_empty() { std.sys.Clock.wall() } else { std.time.parse_rfc3339(now) catch { e => fail plain_fault("$now is no time") } }
-    let owners: Map<str, u32> = Map.new()
-    let seen: Option<std.json.Value> = provide { StandingClock(time), std.sys.Env.Fixed(env), clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners) } {
-        if (try require_own_home(root)) is .Err(_) { fail plain_fault(HOME_REFUSAL) }
-        doctor_setup_answer(root, name, asked)?
-    }
-    let .Some(told) = seen else { return .None }
-    let project = join_path(root, TEST_PROJECT)
-    let timed = js_replaced(js_pattern(ANSWER_TIME, "g"), compact_json(told), "<time>") catch { e => fail plain_fault("The check $name has too many times") }
-    let worded = js_replaced(js_pattern(ANSWER_PARSER_WORDS, "g"), timed, "JSON Parse error: <words>") catch { e => fail plain_fault("The check $name has too many words") }
-    let text = worded.replace(index_directory_prefix(project), "ari-index-<tag>-").replace(dashed(project), "<project>")
-    .Some(parse_js(text) catch { e => fail plain_fault("The check $name gave no JSON") })
-}
-
-priv fn doctor_setup_answer(root: str, name: str, asked: std.json.Value) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
-    let project = join_path(root, TEST_PROJECT)
-    let most: u64 = if asked.get_view("most") is .Some(v) { v.as_u64() ?? 0 } else { 0 }
-    .Some(match name {
-        "agents" => doctor_checks_json(check_agent_binaries(read_ari_config(project)?)?),
-        "approvals" => doctor_check_json(check_agent_approvals()?),
-        "configuration" => {
-            let found = check_configuration(project)?
-            let trust: std.json.Value = if found.config is .Some(config) { doctor_check_json(check_trust(project, config)?) } else { .Null }
-            js_object([("check", doctor_check_json(found.check)), ("skipReason", clikit.opt_json(found.skip_reason)), ("trust", trust)])
-        },
-        "executable" => doctor_check_json(check_executable(member_text(asked, "running"))?),
-        "integrations" => {
-            let state = detect_install_state(project)?
-            js_object([("coverage", doctor_checks_json(coverage_checks(state))), ("legacy", doctor_checks_json(legacy_checks(state.legacy))), ("targets", doctor_checks_json(target_checks(state.targets)))])
-        },
-        "leftovers" => {
-            let check = check_leftovers(project)?
-            if asked.get_view("several").is_some() { in_any_order(check) } else { doctor_check_json(check) }
-        },
-        "localKnowledge" => doctor_checks_json(check_local_knowledge(join_path(project, ".git/ari/local"), most)?),
-        "memoryImport" => doctor_checks_json(check_memory_import(project)?),
-        "remember" => {
-            let home: str = if asked.get_view("env") is .Some(env) { member_text(env, "CLAUDE_CONFIG_DIR").replace("<root>", root) } else { "" }
-            let claude = if home.is_empty() { join_path(root, "$TEST_HOME/.claude") } else { home }
-            let path = join_path(claude, "projects/${dashed(project)}/memory/${member_text(asked, "file")}")
-            require_inside(root, path)?
-            make_dirs(dir_name(path), DIRECTORY_MODE)?
-            put_text(path, member_text(asked, "text"))
-            return .None
-        },
-        "trust" => {
-            let config = read_ari_config(project)?
-            let _ = grant_trust(project, config, trust_status(project, config)?)?
-            return .None
-        },
-        _ => fail plain_fault("No check $name"),
-    })
-}
-
-priv fn doctor_checks_json(checks: [DoctorCheck]) -> std.json.Value {
+/// `steps`, with a look at the receipts and at the setup of the user behind each.
+priv fn with_setup_checks(steps: [std.json.Value]) -> Vec<std.json.Value> {
     let out: Vec<std.json.Value> = []
-    for check in checks { out.push(doctor_check_json(check)) }
-    js_list(out)
-}
-
-/// `check` with the names and the commands of several leftovers sorted, because a file system lists them in an
-/// order of its own.
-priv fn in_any_order(check: DoctorCheck) -> std.json.Value {
-    let (head, rest): (str, str) = match (try check.detail.find(": ")) {
-        .Ok(at) => (check.detail[..at + 2].clone(), check.detail[at + 2..].clone()),
-        .Err(_) => (check.detail.clone(), ""),
-    }
-    let sorted = rest.split("; ")
-    sorted.sort_by { a, b => utf16_cmp(a, b) }
-    let names: Vec<str> = [head]
-    names.append_move(sorted)
-    let commands: Vec<str> = (check.hint ?? "").split(" && ")
-    commands.sort_by { a, b => utf16_cmp(a, b) }
-    js_object([("detail", texts_json(names)), ("hint", if check.hint.is_none() { .Null } else { texts_json(commands) }), ("name", clikit.str_json(check.name)), ("status", clikit.str_json(name_of(DOCTOR_STATUSES, check.status)))])
-}
-
-/// A step that asks the check `name`, with the members `asked`.
-priv fn setup_check_step(name: str, move asked: Vec<(str, std.json.Value)>) -> std.json.Value {
-    js_list([clikit.str_json("doctorSetup"), clikit.str_json(name), js_object(asked)])
-}
-
-priv fn variables_json(vars: [(str, str)]) -> (str, std.json.Value) {
-    ("env", texts_object(vars))
-}
-
-/// A step that leaves the memory `text` for Claude Code in the file `file`.
-priv fn remember_step(file: str, text: str) -> std.json.Value {
-    setup_check_step("remember", [("file", clikit.str_json(file)), ("text", clikit.str_json(text))])
-}
-
-/// A step that puts an import into the ledger: `files` with whether each was imported, as someone did it in
-/// `worktree`. `more` stands behind the time in its id.
-priv fn import_ledger_step(more: str, worktree: str, files: [(str, bool)]) -> std.json.Value {
-    let id = "20260105T100000000Z$more"
-    let decided: Vec<ImportedFile> = []
-    for (text, imported) in files { decided.push(ImportedFile { name: "${text.lower()}.md", sha256: hash_of(text), imported }) }
-    let text = stable_line(import_record_json(.Import(ImportEntry { id: id.clone(), at: FIRST_TIME, directory: "/memory", worktree: worktree.clone(), proposal: hash_of("p"), reason: .None, files: decided, created: [] })))
-    text_step("put", "files/project/.git/ari/local/imports/$id.json", text)
-}
-
-/// A step that asks for the memories with `value` for the variable that turns Claude Code's memory off.
-priv fn memory_check_step(value: str) -> std.json.Value {
-    setup_check_step("memoryImport", [variables_json([("CLAUDE_CODE_DISABLE_AUTO_MEMORY", value.clone())])])
-}
-
-/// The memories of Claude Code for a project, from none to one that was imported where nobody finds it any more.
-priv fn memory_check_story() -> Vec<std.json.Value> {
-    let elsewhere = setup_check_step("memoryImport", [variables_json([("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1"), ("CLAUDE_CONFIG_DIR", "<root>/files/other"), ("CLAUDE_CODE_PROJECT_DIR_NAME", "mine")])])
-    let ledger = "files/project/.git/ari/local/imports/20260105T100000000Z.json"
-    let told_twice = "files/project/.git/ari/local/imports/20260105T100000000Z-2.json"
-    [
-        plain_step("shell", "git init -q"), setup_check_step("memoryImport", []), memory_check_step("1"),
-        text_step("put", "files/project/.ari/config.json", "{}"),
-        setup_check_step("memoryImport", []), memory_check_step("1"),
-        remember_step("notes.txt", "no memory"), memory_check_step("1"),
-        remember_step("one.md", "One"), setup_check_step("memoryImport", []), memory_check_step("0"), memory_check_step("1"),
-        remember_step("two.md", "Two"), remember_step("three.md", "Three"), memory_check_step("yes"),
-        text_step("put", "files/project/.ari/knowledge/one.md", "---\nkind: fact\ncreated: \"2026-01-05\"\nsources: [\"claude-memory:${hash_of("One")}\"]\n---\nOne\n"), memory_check_step("1"),
-        import_ledger_step("", "/", [("Two", false)]), memory_check_step("1"),
-        import_ledger_step("", "/", [("Two", true)]), memory_check_step("1"),
-        import_ledger_step("", "/no/such/tree", [("Two", true)]), memory_check_step("1"),
-        import_ledger_step("-2", "/no/other/tree", [("Three", true)]), memory_check_step("1"),
-        import_ledger_step("-2", "/no/such/tree", [("Three", true)]), memory_check_step("1"),
-        import_ledger_step("-2", "/", [("Three", false)]), import_ledger_step("", "/", [("Two", true)]), memory_check_step("1"),
-        text_step("put", ledger, "{"), memory_check_step("1"),
-        plain_step("remove", ledger), plain_step("remove", told_twice),
-        text_step("put", "files/project/.ari/knowledge/one.md", "<<<<<<< ours\n"), memory_check_step("1"),
-        plain_step("remove", "files/project/.ari/knowledge/one.md"),
-        text_step("put", "files/home/.claude/settings.json", "{\"autoMemoryDirectory\":\"~/notes\",\"autoMemoryEnabled\":false}"), setup_check_step("memoryImport", []),
-        text_step("put", "files/home/notes/a.md", "A"), setup_check_step("memoryImport", []), memory_check_step("1"),
-        copied(elsewhere),
-        text_step("put", "files/other/projects/mine/memory/b.md", "B"),
-        copied(elsewhere),
-        plain_step("remove", "files/home/.claude"), plain_step("remove", "files/other"),
-    ]
-}
-
-/// The story `story` of an installation, with what `ari doctor` says wherever it looked at the whole state.
-priv fn doctor_view_of(story: str) -> Vec<std.json.Value> fails { std.json.Bad } {
-    let out: Vec<std.json.Value> = []
-    for line in story.split("\n") {
-        if line.is_empty() || line.starts_with(r#"["known""#) || line.starts_with(r#"["legacyState""#) { continue }
-        out.push(parse_js(if line == r#"["state"]"# { INTEGRATIONS_STEP } else { line.clone() })?)
-    }
+    for one in steps { out.append_move([copied(one), receipts_step(), plain_step("checkUserSetup", CHECK_TIME)]) }
     out
 }
 
-@timeout(ms: 600000)
-test "doctor-setup: the settings, their trust, the programs and the permission are judged as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
-        let r = recording("doctor-setup-settings")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-settings")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        assert_same_install(mut r, "settings", dir, [], written_steps(SETTINGS_CHECK_STORY)?)?
-        assert_same_install(mut r, "agents", dir, agent_programs([("build", 0), ("judge", 0)]), written_steps(AGENT_PROGRAMS_STORY)?)?
-        assert_same_install(mut r, "executable", dir, [], written_steps(EXECUTABLE_STORY)?)?
-        assert_same_install(mut r, "permission", dir, [], written_steps(PERMISSION_CHECK_STORY)?)?
-        close_recording(r)?
-    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+/// A store with receipts for `files`, each with the text that ari wrote there.
+priv fn receipts_text(files: [(str, str)]) -> str {
+    let out: Vec<(str, std.json.Value)> = []
+    for (file, installed) in files { out.push((file.clone(), js_object([("installed", clikit.str_json(installed)), ("original", .Null)]))) }
+    compact_json(js_object(out))
 }
 
-@timeout(ms: 600000)
-test "doctor-setup: an installation and what ari 0.7 left are judged as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
-        let r = recording("doctor-setup-targets")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-targets")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        assert_same_install(mut r, "found", dir, agent_programs([("claude", 0), ("codex", 1)]), doctor_view_of(FOUND_STORY)?)?
-        assert_same_install(mut r, "hooks", dir, agent_programs([("claude", 3)]), doctor_view_of(HOOK_FILES_STORY)?)?
-        let g = std.rand.seeded(97)
-        let (states, inputs, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
-        for i in 0..THROWN_SETUP_STATES + (if is_live(r) { live_rounds(LIVE_SETUP_STATES) } else { 0 }) {
-            let state = thrown_state(mut g)
-            let checks = target_checks(state.targets)
-            checks.append_move(coverage_checks(state))
-            checks.append_move(legacy_checks(state.legacy))
-            let shown = install_state_json(state)
-            inputs.push(compact_json(shown))
-            given.push(compact_json(doctor_checks_json(checks)))
-            states.push(shown)
-            if i + 1 == THROWN_SETUP_STATES {
-                assert_same_digests(mut r, "thrown", "doctor-setups", dir, js_list(states), inputs, given)?
-                states = []
-                inputs = []
-                given = []
-            }
-        }
-        if is_live(r) { assert_same_lines("more", inputs, reference_text(r, dir, "doctor-setups", [given_json(dir, js_list(states))?])?, given) }
-        close_recording(r)?
-    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
-}
-
-@timeout(ms: 600000)
-test "doctor-setup: leftovers, memories and the entries of one machine are judged as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
-        let r = recording("doctor-setup-memory")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-memory")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        assert_same_install(mut r, "leftovers", dir, [], written_steps(LEFTOVERS_STORY)?)?
-        assert_same_install(mut r, "local", dir, [], written_steps(LOCAL_CHECK_STORY)?)?
-        assert_same_install(mut r, "memories", dir, [], memory_check_story())?
-        close_recording(r)?
-    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
-}
-
-test "doctor-setup: a home outside the fixture is refused on both sides before a check looks there" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
-        let r = recording("doctor-setup-homes")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-homes")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        let (theirs, mine) = install_trees(dir, "homes", [])?
-        let steps: Vec<std.json.Value> = [plain_step("shell", "git init -q")]
-        for name in ["agents", "approvals", "configuration", "executable", "integrations", "leftovers", "localKnowledge", "memoryImport", "remember", "trust"] {
-            for variable in ["HOME", "CLAUDE_CONFIG_DIR", "TMPDIR"] { steps.push(setup_check_step(name, [variables_json([(variable.clone(), "/no/home/of/a/story")])])) }
-        }
-        let told = answer(mut r, "homes", theirs, "installation-steps", [given_json(theirs, js_list(steps.clone()))?])?
-        assert_same("homes", told, install_lines_at_home(mine, steps)?)
-        assert told.split(HOME_REFUSAL).len() == steps.len()
-        close_recording(r)?
+/// What the tests of TypeScript check of the receipts, for hooks and for what ari 0.7 installed.
+priv fn receipts_story() -> Vec<std.json.Value> {
+    let look = receipts_step()
+    let story: Vec<std.json.Value> = [look.clone(), words_step("checkReceipts user"), js_list([clikit.str_json("checkReceipts")])]
+    for agent in ["claude", "codex", "cursor"] { story.append_move([plain_step("install", agent), look.clone()]) }
+    story.append_move([
+        edit_step(settings_place(.Claude, false), "{", "{ \"mine\": 1,"), look.clone(), text_step("put", settings_place(.Codex, false), "{}\n"), look.clone(), plain_step("remove", settings_place(.Cursor, false)), look.clone(),
+        text_step("put", settings_place(.Codex, false), "{"), look.clone(), plain_step("remove", settings_place(.Codex, false)), plain_step("makeDirectory", settings_place(.Codex, false)), look.clone(),
+    ])
+    let servers = LEGACY_MCP_TEXTS[3].clone()
+    let toml = LEGACY_MCP_TEXTS[18].clone()
+    for (scope, home, store) in [("project", TEST_PROJECT, TEST_STATE), ("user", TEST_HOME, "$TEST_HOME/.ari/receipts")] {
+        let skill = ".gemini/skills/ariadne/SKILL.md"
+        story.append_move([
+            text_step("put", "$store/mcp.json", receipts_text([(".mcp.json", servers.clone()), (".codex/config.toml", toml.clone()), (".cursor/mcp.json", servers.clone()), ("other.json", "x")])), look.clone(), text_step("put", "$home/.mcp.json", servers), look.clone(),
+            text_step("put", "$home/.codex/config.toml", toml), text_step("put", "$home/.cursor/mcp.json", LEGACY_MCP_TEXTS[2]), look.clone(), text_step("put", "$home/.cursor/mcp.json", LEGACY_MCP_TEXTS[16]), look.clone(),
+            text_step("put", "$store/skills.json", receipts_text([(skill.clone(), SKILL_MARK), (".claude/skills/ariadne-setup/SKILL.md", SKILL_MARK), (".claude/skills/none/SKILL.md", SKILL_MARK)])), look.clone(), text_step("put", "$home/$skill", SKILL_MARK),
+            look.clone(), text_step("put", "$home/$skill", "# mine\n"), look.clone(), words_step("checkReceipts $scope"), text_step("put", "$store/skills.json", "{"), look.clone(), text_step("put", "$store/mcp.json", "[]"), look.clone(),
+        ])
     }
+    story.append_move([text_step("put", "$TEST_STATE/hooks.json", "{"), look.clone(), plain_step("remove", TEST_STATE), plain_step("remove", "$TEST_HOME/.ari"), look.clone()])
+    story
 }
 
-test "doctor-setup: an interrupted git is no answer about leftovers, and no check changes a file" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
-        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-quiet")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        let (_, mine) = install_trees(dir, "quiet", agent_programs([("claude", 0)]))?
-        let setup: Vec<std.json.Value> = [plain_step("shell", "git init -q"), text_step("put", "files/project/.ari/config.json", "{}"), remember_step("one.md", "One"), plain_step("install", "claude")]
-        let before = install_lines_at_home(mine, setup)?.split("\n")[setup.len() * 2..].to_vec()
-        let steps: Vec<std.json.Value> = []
-        for name in ["agents", "approvals", "configuration", "executable", "integrations", "leftovers", "localKnowledge", "memoryImport"] { steps.push(setup_check_step(name, [])) }
-        let after = install_lines_at_home(mine, steps)?.split("\n")
-        for at in 0..steps.len() { assert after[at * 2 + 1].starts_with("ok ") }
-        assert after[steps.len() * 2..].to_vec() == before
-        let project = join_path(mine, TEST_PROJECT)
-        provide { std.sys.Env.Fixed(install_env(mine)?), Interrupts.AfterWaits(0) } {
-            let look = try check_leftovers(project)
-            assert look is .Err(f) && is_interruption(f)
+/// What they check of the installation of a user, and of when each agent last ran its hook.
+priv fn user_checks_story() -> Vec<std.json.Value> {
+    let look = plain_step("checkUserSetup", CHECK_TIME)
+    let place = "$TEST_HOME/.ari/user-install.json"
+    let story: Vec<std.json.Value> = [
+        look.clone(), js_list([clikit.str_json("writeManifest"), texts_json(["claude", "codex"]), texts_json(["claude", "agents"]), clikit.str_json("0.17.1"), count_json(1767607200000)]), look.clone(),
+        plain_step("installUser", "claude"), look.clone(), plain_step("installUser", "codex"), plain_step("installSkill", "claude"), plain_step("installSkill", "agents"), look.clone(),
+    ]
+    for (claude, codex) in [
+        ("2026-01-20T09:59:59.999Z", "2026-01-20T10:00:00.000Z"), ("2026-01-19T10:00:00.001Z", "2026-01-19T10:00:00.000Z"), ("2026-01-18T10:00:00.001Z", "2026-01-18T10:00:00.000Z"), ("2026-01-06T10:00:00.000Z", "2026-01-06T09:59:59.999Z"),
+        ("2026-01-06T10:00:00.000Z", "2026-01-06T10:00:00.000Z"), ("2027-01-01T00:00:00.000Z", "2026-01-20T10:00:00.000Z"), ("2025-01-20T10:00:00.000Z", "never"), ("", "2026-01-20T11:00:00+02:00"),
+    ] { story.append_move([text_step("put", "$TEST_HOME/.ari/seen.json", compact_json(texts_object([("claude", claude.clone()), ("codex", codex.clone())]))), look.clone()]) }
+    for text in ["{", "[]", "{\"claude\":7,\"codex\":\"2026-01-20T10:00:00.000Z\"}"] { story.append_move([text_step("put", "$TEST_HOME/.ari/seen.json", text), look.clone()]) }
+    story.append_move([
+        edit_step(settings_place(.Claude, true), "\"timeout\"", "\"timeOut\""), look.clone(), plain_step("remove", "$TEST_HOME/.agents"), look.clone(), text_step("put", settings_place(.Codex, true), "{"), look.clone(), text_step("put", place, "{"), look.clone(),
+        plain_step("remove", place), look.clone(), js_list([clikit.str_json("writeManifest"), js_list([]), texts_json(["claude"]), clikit.str_json("0.17.1"), count_json(1767607200000)]), look.clone(),
+    ])
+    story
+}
+
+priv fn compare_setup_checks() needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("doctor-setup-state")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    assert_same_managed(mut r, "receipts", dir, receipts_story())?
+    assert_same_managed(mut r, "user", dir, user_checks_story())?
+    let g = std.rand.seeded(1227)
+    assert_same_managed(mut r, "made", dir, with_setup_checks(thrown_managed_story(mut g, MANAGED_STORY_STEPS)?))?
+    if is_live(r) {
+        let stories: Vec<Vec<std.json.Value>> = [steps_in(USER_SETUP_STORY)?, steps_in(USER_INSTALL_STORY)?, steps_in(USER_FILES_STORY)?, manifest_story(), steps_in(LEGACY_SKILL_STORY)?, managed_story()]
+        for _ in 0..live_rounds(20) { stories.append_move([thrown_managed_story(mut g, MANAGED_STORY_STEPS)?, thrown_legacy_story(mut g, 20)?, thrown_install_story(mut g, 40)]) }
+        for i in 0..stories.len() {
+            let steps = with_setup_checks(stories[i])
+            let (theirs, mine) = managed_trees(dir, "more-$i")?
+            let expected = reference_text(r, theirs, "managed", [given_json(theirs, js_list(steps.clone()))?])?
+            assert_same("more-$i", expected, managed_lines_at_home(mine, steps)?)
         }
     }
+    close_recording(r)?
+}
+
+test "doctor: the receipts and the setup of a user are told as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { compare_setup_checks()? }
 }

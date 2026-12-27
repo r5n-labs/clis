@@ -27,6 +27,11 @@ priv fn iso_now() -> str needs { std.sys.Clock } {
     iso_time(std.sys.Clock.wall())
 }
 
+/// `Date.now()`: the milliseconds since 1970.
+priv fn wall_ms() -> u64 needs { std.sys.Clock } {
+    (std.sys.Clock.wall().ns / NS_PER_MS.to_i64()).to_u64()
+}
+
 /// `t` as `toISOString` writes it: `2026-01-02T03:04:05.678Z`.
 priv fn iso_time(t: std.time.Timestamp) -> str {
     let u = std.time.utc(t)

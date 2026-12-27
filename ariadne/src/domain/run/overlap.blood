@@ -1,0 +1,69 @@
+namespace ariadne
+
+/// What a name in a glob holds before a character that stands for more than itself.
+priv const OVERLAP_WILDCARDS: [std.text.Char; 4] = ['*', '?', '[', '{']
+
+/// `Footprint`: which files a task may change, and which it keeps others from changing.
+@derive(std.Eq, std.Show)
+priv struct Footprint {
+    scope: Vec<str> = []
+    lock: Vec<str> = []
+}
+
+/// `staticPrefix`: the directories and the name that every path of `glob` starts with.
+priv fn static_prefix(glob: str) -> str {
+    let kept: Vec<str> = []
+    for segment in glob.split("/") {
+        let .Some(literal) = literal_segment(segment) else { break }
+        if !literal.is_empty() { kept.push(literal.clone()) }
+    }
+    std.text.join(kept, "/")
+}
+
+/// `prefixesMeet`: whether one of the two leads to the other.
+priv fn prefixes_meet(left: str, right: str) -> bool {
+    if left.is_empty() || right.is_empty() || left == right { return true }
+    right.starts_with("$left/") || left.starts_with("$right/")
+}
+
+/// `globsMeet`: whether a path may match both globs, judged by their beginnings alone.
+priv fn globs_meet(left: str, right: str) -> bool {
+    prefixes_meet(static_prefix(left), static_prefix(right))
+}
+
+/// `tasksConflict`: whether one task may change what the other changes or keeps still. Two tasks may keep the
+/// same file still, and the files of ari itself never stand in the way.
+priv fn tasks_conflict(left: Footprint, right: Footprint) -> bool {
+    let (left_scope, right_scope) = (globs_outside_state(left.scope), globs_outside_state(right.scope))
+    any_globs_meet(left_scope, right_scope) || any_globs_meet(left_scope, globs_outside_state(right.lock)) || any_globs_meet(right_scope, globs_outside_state(left.lock))
+}
+
+priv fn any_globs_meet(globs: [str], others: [str]) -> bool {
+    for glob in globs { if others.any({ other => globs_meet(glob, other) }) { return true } }
+    false
+}
+
+priv fn globs_outside_state(globs: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for glob in globs {
+        let prefix = static_prefix(glob)
+        if prefix != ARI_DIRECTORY && !prefix.starts_with("$ARI_DIRECTORY/") { out.push(glob.clone()) }
+    }
+    out
+}
+
+/// The name that `segment` stands for, or none when it stands for more than one.
+priv fn literal_segment(segment: str) -> Option<str> {
+    let literal = ""
+    let escaped = false
+    for c in segment.chars() {
+        if !escaped && c == '\\' {
+            escaped = true
+            continue
+        }
+        if !escaped && OVERLAP_WILDCARDS.any({ own => own == c }) { return .None }
+        escaped = false
+        literal.push_char(c)
+    }
+    .Some(literal)
+}

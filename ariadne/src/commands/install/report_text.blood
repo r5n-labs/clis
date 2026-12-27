@@ -1,0 +1,231 @@
+namespace ariadne
+
+priv const UNINSTALL_COMMAND: str = "ari uninstall"
+priv const UNDO_WIDTH: u64 = 44
+priv const RESUME_WIDTH: u64 = 28
+priv const MAX_UNDO_LINES: u64 = 8
+priv const KEPT_LINE: str = "Kept: .ari/ data, the AGENTS.md block, routing and trust"
+/// `NEXT_COMMANDS`: what a person does after an installation.
+priv const NEXT_COMMANDS: [str; 2] = ["ari task --new \"Describe the first task\"", "ari next"]
+/// The actions in the order of the summary.
+priv const COUNTED_ACTIONS: [TargetAction; 6] = [.Created, .Updated, .Unchanged, .Skipped, .Failed, .Pending]
+
+/// `InstallReport`: the answer of `ari install`.
+@derive(std.Eq, std.Show)
+priv struct InstallReport {
+    root: str
+    integrations: IntegrationReport
+    check: bool = false
+    dry_run: bool = false
+    ok: bool
+    up_to_date: bool
+    targets: Vec<TargetReport>
+    routing: Option<RoutingChoice> = .None
+    warnings: Vec<InstallWarning> = []
+    checks: Vec<InstallCheck> = []
+    next: Vec<str> = []
+    resume: Vec<str> = []
+}
+
+/// `nextCommands`.
+priv fn next_commands(import_pending: bool) -> Vec<str> {
+    let out: Vec<str> = if import_pending { [IMPORT_COMMAND] } else { [] }
+    for command in NEXT_COMMANDS { out.push(command.clone()) }
+    out
+}
+
+/// `renderReport`: the answer as text for a terminal without questions, a pipe or a log.
+priv fn render_install(report: InstallReport, colours: bool) -> str {
+    let lines: Vec<str> = []
+    for row in report.targets { lines.push(target_line(row)) }
+    for warning in report.warnings {
+        lines.push("warning: ${warning.message}")
+        lines.push("  ${warning.fix}")
+    }
+    if report.check {
+        let checks: Vec<DoctorCheck> = []
+        for check in report.checks { checks.push(doctor_check_of(check, INSTALL_COMMAND)) }
+        lines.append_move(render_checks(checks, colours))
+        lines.push(check_verdict(report))
+    } else {
+        for check in report.checks {
+            let hint = if check.hint is .Some(text) { " ($text)" } else { "" }
+            lines.push("check ${if check.ok { "ok" } else { "FAILED" }}: ${check.name}: ${check.detail}$hint")
+        }
+        if report.dry_run { lines.push("Dry run: nothing was written") } else if report.up_to_date { lines.push("Everything is up to date") }
+    }
+    if !report.ok || report.dry_run { return std.text.join(lines, "\n") }
+    for command in report.next { lines.push("next: $command") }
+    add_section(mut lines, "To undo", undo_lines(report))
+    add_section(mut lines, "To get back to your tasks", resume_lines(report))
+    std.text.join(lines, "\n")
+}
+
+priv fn add_section(mut lines: Vec<str>, title: str, shown: [str]) {
+    if shown.len == 0 { return }
+    lines.push("")
+    lines.push(title.clone())
+    for line in shown { lines.push("$INSTALL_INDENT$line") }
+}
+
+/// A row of the report. For a signature it also names the key.
+priv fn target_line(row: TargetReport) -> str {
+    let words: Vec<str> = []
+    if row.agent is .Some(agent) { words.push(agent.clone()) }
+    words.push(name_of(TARGET_KINDS, row.kind))
+    if row.key is .Some(key) { words.push(key.clone()) }
+    if row.kind == .Signing && row.detail is .Some(detail) { words.push(detail.clone()) }
+    let reason = if row.reason is .Some(text) { ": $text" } else { "" }
+    let hint = if row.hint is .Some(text) { " ($text)" } else { "" }
+    "${in_column(name_of(TARGET_ACTIONS, row.action), INSTALL_ACTION_WIDTH)}${in_column(row.file, INSTALL_FILE_WIDTH)} ${escape_hidden(std.text.join(words, " "))}$reason$hint"
+}
+
+priv fn check_verdict(report: InstallReport) -> str {
+    if report.ok { return "Up to date: nothing would change and every check passed" }
+    if report.up_to_date { "Up to date, but a check failed" } else { "Not up to date" }
+}
+
+/// `resultLine`: what became of one step.
+priv fn result_line(state: InstallState, rows: [TargetReport], colours: bool) -> str {
+    if rows.len == 0 { return "" }
+    let first = rows[0]
+    let is_edit = first.kind == .Signing || first.kind == .Routing
+    let changed = rows.any({ row => is_changed_action(row.action) })
+    let action: TargetAction = if !is_edit { first.action } else if changed { .Updated } else { .Unchanged }
+    let name = if first.kind == .Routing { "Routing" } else { row_name(state, first) }
+    let places: Vec<str> = if first.kind == .Routing { changed_keys(rows, "") } else { [] }
+    if first.kind != .Routing { for row in rows { places.push(row.file.clone()) } }
+    if places.is_empty() { places.push(CONFIG_PATH.clone()) }
+    fit_line("${in_column(name, INSTALL_RESULT_WIDTH)}${action_word(action, false, colours)}${std.text.join(places, ", ")}")
+}
+
+/// `checksText`.
+priv fn checks_text(checks: [InstallCheck], colours: bool) -> str {
+    let lines: Vec<str> = []
+    for check in checks {
+        let mark = if check.ok { tinted(colours, .Green, "✓") } else { tinted(colours, .Red, "✗") }
+        lines.push("$mark ${in_column(check.name, INSTALL_NAME_WIDTH)}${tinted(colours, if check.ok { .Dim } else { .Red }, check.detail)}")
+    }
+    fitted_text(lines)
+}
+
+/// `summaryText`: how many targets went which way, and what comes next.
+priv fn summary_text(report: InstallReport, colours: bool) -> str {
+    let counts: Vec<str> = []
+    for action in COUNTED_ACTIONS {
+        let count: u64 = 0
+        for row in report.targets { if row.action == action { count += 1 } }
+        if count > 0 { counts.push("$count ${if action == .Pending { "not run" } else { name_of(TARGET_ACTIONS, action) }}") }
+    }
+    let lines: Vec<str> = [std.text.join(counts, " · ")]
+    let passed: u64 = 0
+    for check in report.checks { if check.ok { passed += 1 } }
+    if !report.checks.is_empty() { lines.push("$passed of ${report.checks.len()} checks passed") }
+    lines.push("")
+    lines.push(tinted(colours, .Bold, "Next"))
+    for command in report.next { lines.push("$INSTALL_INDENT$command") }
+    fitted_text(lines)
+}
+
+/// `undoLines`: the commands that take the installation back, each once.
+priv fn undo_lines(report: InstallReport) -> Vec<str> {
+    let seen: Vec<str> = []
+    let targets: Vec<str> = []
+    for row in report.targets {
+        let .Some(command) = row.undo else { continue }
+        if seen.contains(command) { continue }
+        seen.push(command.clone())
+        targets.push("${in_column(command, UNDO_WIDTH)}${undo_label(row)}")
+    }
+    if targets.is_empty() { return [] }
+    let lines: Vec<str> = [fit_line("${in_column(UNINSTALL_COMMAND, UNDO_WIDTH)}everything ari installed")]
+    for i in 0..std.num.min(targets.len(), MAX_UNDO_LINES) { lines.push(fit_line(targets[i])) }
+    if targets.len() > MAX_UNDO_LINES { lines.push("and ${targets.len() - MAX_UNDO_LINES} more: see \"undo\" in --json") }
+    lines.push(KEPT_LINE.clone())
+    lines
+}
+
+priv fn undo_label(row: TargetReport) -> str {
+    if row.kind == .Git { return GIT_HOOKS_NAME.clone() }
+    js_trimmed("${row.agent ?? ""} ${name_of(TARGET_KINDS, row.kind)}")
+}
+
+/// `resumeLines`.
+priv fn resume_lines(report: InstallReport) -> Vec<str> {
+    let lines: Vec<str> = []
+    for command in report.resume { lines.push(fit_line("${in_column(command, RESUME_WIDTH)}${resume_note(command)}")) }
+    lines
+}
+
+/// What `command` of `resume_commands` is for.
+priv fn resume_note(command: str) -> str {
+    match command {
+        "ari next" => "what to do now",
+        "ari task" => "every task and where it stands",
+        "ari context" => "the context pack of the active task",
+        "ari memory --sleep --undo" => "undo the last memory consolidation",
+        "ari memory --sleep" => "consolidate memory, which is due",
+        _ => if command.starts_with("ari task ") { "adopt a task that no worktree holds" } else { "" },
+    }
+}
+
+/// The report as `ari install --json` prints it.
+priv fn install_document(report: InstallReport) -> std.json.Value {
+    let agents: Vec<std.json.Value> = []
+    for agent in report.integrations.agents { agents.push(agent_report_json(agent)) }
+    let targets: Vec<std.json.Value> = []
+    for row in report.targets { targets.push(target_report_json(row, "project")) }
+    let warnings: Vec<std.json.Value> = []
+    for w in report.warnings { warnings.push(js_object([("code", clikit.str_json(name_of(WARNING_CODES, w.code))), ("fix", clikit.str_json(w.fix)), ("message", clikit.str_json(w.message))])) }
+    let checks: Vec<std.json.Value> = []
+    for check in report.checks { checks.push(install_check_json(check)) }
+    js_object([
+        ("agents", js_list(agents)),
+        ("check", .Bool { value: report.check }),
+        ("checks", js_list(checks)),
+        ("dryRun", .Bool { value: report.dry_run }),
+        ("gitHooks", git_hooks_report_json(report.integrations.git_hooks)),
+        ("next", texts_json(report.next)),
+        ("ok", .Bool { value: report.ok }),
+        ("resume", texts_json(report.resume)),
+        ("root", clikit.str_json(report.root)),
+        ("routing", routing_choice_json(report.routing)),
+        ("scope", clikit.str_json("project")),
+        ("targets", js_list(targets)),
+        ("upToDate", .Bool { value: report.up_to_date }),
+        ("warnings", js_list(warnings)),
+    ])
+}
+
+priv fn git_hooks_report_json(git: GitHooksReport) -> std.json.Value {
+    js_object([("directory", clikit.str_json(git.directory)), ("installed", .Bool { value: git.installed }), ("manager", clikit.opt_json(git.manager))])
+}
+
+priv fn agent_report_json(agent: AgentReport) -> std.json.Value {
+    js_object([
+        ("agent", clikit.str_json(name_of(HOOK_AGENTS, agent.info.agent))),
+        ("binary", clikit.opt_json(agent.info.binary)),
+        ("hooks", js_object([("events", texts_json(agent.events)), ("file", clikit.str_json(agent.file)), ("installed", .Bool { value: agent.installed })])),
+        ("label", clikit.str_json(agent.info.label)),
+        ("path", clikit.opt_json(agent.info.path)),
+        ("preset", .Bool { value: agent.info.preset }),
+        ("support", clikit.str_json(name_of(AGENT_SUPPORTS, agent.info.support))),
+        ("version", clikit.opt_json(agent.info.version)),
+    ])
+}
+
+/// `row` as a report for `scope` prints it.
+priv fn target_report_json(row: TargetReport, scope: str) -> std.json.Value {
+    js_object([
+        ("action", clikit.str_json(name_of(TARGET_ACTIONS, row.action))),
+        ("agent", clikit.opt_json(row.agent)),
+        ("detail", clikit.opt_json(row.detail)),
+        ("file", clikit.str_json(row.file)),
+        ("hint", clikit.opt_json(row.hint)),
+        ("key", clikit.opt_json(row.key)),
+        ("kind", clikit.str_json(name_of(TARGET_KINDS, row.kind))),
+        ("reason", clikit.opt_json(row.reason)),
+        ("scope", clikit.str_json(scope)),
+        ("undo", clikit.opt_json(row.undo)),
+    ])
+}

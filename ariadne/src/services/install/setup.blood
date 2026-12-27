@@ -1,0 +1,153 @@
+namespace ariadne
+
+priv const EMPTY_SETUP_HINT: str = "Pass one command, for example --run-setup \"bun install --frozen-lockfile\""
+priv const SETUP_SHELL_HINT: str = "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script"
+priv const SETUP_OPERATORS: str = "|&;<>"
+priv const SETUP_SHELL_CHARACTERS: str = "()*?[{}"
+/// What means something to a shell at the start of a word only.
+priv const SETUP_WORD_STARTS: str = "~#"
+/// What a backslash quotes between double quotes.
+priv const SETUP_ESCAPED: str = "$$`\"\\\n"
+
+/// A word of `--run-setup` that is not finished yet.
+priv struct SetupWord {
+    text: str = ""
+    /// How many characters stand before the first quote.
+    plain: u64 = 0
+    quoted: bool = false
+    started: bool = false
+}
+
+/// `parseSetupCommand`: the words of one command, split as a shell splits them. What only a shell can do is
+/// refused, because ari starts the command without one.
+priv fn parse_setup_command(text: str) -> Vec<str> fails { clikit.Fault } {
+    let chars: Vec<str> = []
+    for c in text.chars() {
+        let one = ""
+        one.push_scalar(c)
+        chars.push(one)
+    }
+    let argv: Vec<str> = []
+    let word = SetupWord {}
+    let at: u64 = 0
+    while at < chars.len() {
+        if chars[at] == " " || chars[at] == "\t" {
+            if word.started { argv.push(finished_word(word, argv.is_empty())?) }
+            word = SetupWord {}
+            at += 1
+            continue
+        }
+        at = read_setup_part(chars, at, mut word)?
+    }
+    if word.started { argv.push(finished_word(word, argv.is_empty())?) }
+    if argv.is_empty() { fail clikit.usage_error("--run-setup needs a command", EMPTY_SETUP_HINT) }
+    argv
+}
+
+/// Takes the character or the quoted part at `at` into `word`, and gives the place behind it.
+priv fn read_setup_part(chars: [str], at: u64, mut word: SetupWord) -> u64 fails { clikit.Fault } {
+    match chars[at] {
+        "'" => single_quoted(chars, at + 1, mut word)?,
+        "\"" => double_quoted(chars, at + 1, mut word)?,
+        "\\" => {
+            if at + 1 >= chars.len { fail clikit.usage_error("--run-setup ends with a lone backslash", "Remove it, or quote it as '\\'") }
+            if chars[at + 1] != "\n" { add_quoted(mut word, chars[at + 1]) }
+            at + 2
+        },
+        c => {
+            refuse_shell_syntax(chars, at, word.started)?
+            if !word.quoted { word.plain += 1 }
+            word.started = true
+            word.text.push(c)
+            at + 1
+        },
+    }
+}
+
+priv fn single_quoted(chars: [str], from: u64, mut word: SetupWord) -> u64 fails { clikit.Fault } {
+    let content = ""
+    for at in from..chars.len {
+        if chars[at] == "'" {
+            add_quoted(mut word, content)
+            return at + 1
+        }
+        content.push(chars[at])
+    }
+    fail unclosed_quote()
+}
+
+priv fn double_quoted(chars: [str], from: u64, mut word: SetupWord) -> u64 fails { clikit.Fault } {
+    let content = ""
+    let at = from
+    while at < chars.len {
+        let c = chars[at].clone()
+        if c == "\"" {
+            add_quoted(mut word, content)
+            return at + 1
+        }
+        if c == "$$" || c == "`" { fail shell_syntax(expansion_at(chars, at)) }
+        if c == "\\" && at + 1 < chars.len && SETUP_ESCAPED.contains(chars[at + 1]) {
+            if chars[at + 1] != "\n" { content.push(chars[at + 1]) }
+            at += 2
+            continue
+        }
+        content.push(c)
+        at += 1
+    }
+    fail unclosed_quote()
+}
+
+priv fn add_quoted(mut word: SetupWord, content: str) {
+    word.quoted = true
+    word.started = true
+    word.text.push(content)
+}
+
+/// `refuseShellSyntax`: refuses the character at `at` when it means something to a shell there.
+priv fn refuse_shell_syntax(chars: [str], at: u64, started: bool) fails { clikit.Fault } {
+    let c = chars[at].clone()
+    if c == "\n" { fail clikit.usage_error("--run-setup holds a line break, which needs a shell", SETUP_SHELL_HINT) }
+    if SETUP_OPERATORS.contains(c) { fail shell_syntax(operator_at(chars, at)) }
+    if c == "$$" || c == "`" { fail shell_syntax(expansion_at(chars, at)) }
+    if SETUP_SHELL_CHARACTERS.contains(c) || (!started && SETUP_WORD_STARTS.contains(c)) { fail shell_syntax(c) }
+}
+
+priv fn operator_at(chars: [str], from: u64) -> str {
+    let out = ""
+    for at in from..chars.len {
+        if !SETUP_OPERATORS.contains(chars[at]) { break }
+        out.push(chars[at])
+    }
+    out
+}
+
+priv fn expansion_at(chars: [str], at: u64) -> str {
+    if chars[at] == "$$" && at + 1 < chars.len && (chars[at + 1] == "(" || chars[at + 1] == "{") { "$$${chars[at + 1]}" } else { chars[at].clone() }
+}
+
+priv fn finished_word(word: SetupWord, first: bool) -> str fails { clikit.Fault } {
+    if js_trimmed(word.text).is_empty() { fail clikit.usage_error("--run-setup has an empty argument", "Remove the empty quotes: run.setup takes no empty argument") }
+    if first && starts_with_assignment(word) { fail clikit.usage_error("--run-setup starts with the variable assignment '${word.text}', which needs a shell", SETUP_SHELL_HINT) }
+    word.text.clone()
+}
+
+/// Whether a shell would take `word` for the assignment of a variable: a name and `=`, none of it quoted.
+priv fn starts_with_assignment(word: SetupWord) -> bool {
+    let read: u64 = 0
+    for c in word.text.chars() {
+        read += 1
+        if read > word.plain { return false }
+        if c == '=' { return read > 1 }
+        let letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'
+        if !letter && (read == 1 || c < '0' || c > '9') { return false }
+    }
+    false
+}
+
+priv fn shell_syntax(found: str) -> clikit.Fault {
+    clikit.usage_error("--run-setup holds '$found', which needs a shell", SETUP_SHELL_HINT)
+}
+
+priv fn unclosed_quote() -> clikit.Fault {
+    clikit.usage_error("--run-setup has an unclosed quote", "Close the quote, or pass a command without shell quoting")
+}
