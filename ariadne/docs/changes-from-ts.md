@@ -62,8 +62,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| A word with a sequence that a double cannot count, such as `{99999999999999999999..99999999999999999999}`, keeps the hook in a loop without an end | the word stays as it is, as with a sequence of more than 64 words | one step changes nothing in a number above 2^53; a hook that never answers stops nothing |
-| About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`) | every level is read | TypeScript calls itself for each level |
+| About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`), which the hook answers with `ari could not check this before-shell event: Maximum call stack size exceeded.` | above 1,000 commands inside each other the same answer names the reason: `More than 1,000 commands stand inside each other` | the hook must answer, and each level is read again for the one above it, so many levels take long |
 | A string of about 20 MB between double quotes that holds more than a million here-documents is split at its first quote | read to its closing quote | the pattern of TypeScript gives up at a limit of its engine |
 
 ## Front matter

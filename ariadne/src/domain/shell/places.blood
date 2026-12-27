@@ -71,8 +71,8 @@ priv fn shell_plain_names(text: str) -> str {
 
 /// `readings`: the paths that `path` can name in `place`.
 priv fn shell_readings(path: str, place: ShellPlace) -> Vec<str> {
-    if path.starts_with("/") { return [std.path.normalize(path)] }
+    if path.starts_with("/") { return [resolve_path("/", path)] }
     let out: Vec<str> = []
-    for directory in place.directories { out.push(std.path.normalize("$directory/$path")) }
+    for directory in place.directories { out.push(resolve_path(directory, path)) }
     out
 }

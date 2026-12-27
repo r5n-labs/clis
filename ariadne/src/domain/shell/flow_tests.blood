@@ -207,7 +207,7 @@ test "shell: a text falls into the same parts as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("shell-parts")?
         let texts = thrown_texts(104, 700, PART_PIECES, 8)
-        assert_same_lines("parts", texts, answer(mut r, "parts", t.path(), "shell-parts", [given_json(t.path(), texts_json(texts))?])?, shell_part_lines(texts))
+        assert_same_digests(mut r, "parts", "shell-parts", t.path(), texts_json(texts), texts, shell_part_lines(texts))?
         if is_live(r) {
             let more = thrown_texts(105, live_rounds(LIVE_FLOWS), PART_PIECES, 12)
             assert_same_lines("more", more, reference_text(r, t.path(), "shell-parts", [given_json(t.path(), texts_json(more))?])?, shell_part_lines(more))
@@ -254,7 +254,7 @@ test "shell: names and paths are read as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("shell-names")?
         let (texts, asked, own) = thrown_names(106, 800)
-        assert_same_lines("names", texts, answer(mut r, "names", t.path(), "shell-names", [given_json(t.path(), list_json(move asked))?])?, own)
+        assert_same_digests(mut r, "names", "shell-names", t.path(), list_json(move asked), texts, own)?
         if is_live(r) {
             let (more, wanted, given) = thrown_names(107, live_rounds(LIVE_FLOWS))
             assert_same_lines("more", more, reference_text(r, t.path(), "shell-names", [given_json(t.path(), list_json(move wanted))?])?, given)
@@ -332,7 +332,7 @@ test "shell: programs, their options and the scripts of sed are told apart as in
         let given = chosen_programs(known)
         given.append_move(thrown_programs(108, 700))
         let (asked, shown) = asked_programs(given)
-        assert_same_lines("programs", shown, answer(mut r, "programs", t.path(), "shell-programs", [given_json(t.path(), asked)?])?, program_lines(given))
+        assert_same_digests(mut r, "programs", "shell-programs", t.path(), asked, shown, program_lines(given))?
         if is_live(r) {
             let more = thrown_programs(109, live_rounds(LIVE_FLOWS))
             let (wanted, names) = asked_programs(more)

@@ -110,7 +110,7 @@ test "shell: a command line gives the commands and words that TypeScript gives" 
         let chosen = chosen_shell_lines()
         assert_same_lines("chosen", chosen, answer(mut r, "chosen", t.path(), "shell-commands", [given_json(t.path(), texts_json(chosen))?])?, shell_command_lines(chosen))
         let thrown = thrown_shell_lines(91, RECORDED_LINES)
-        assert_same_lines("thrown", thrown, answer(mut r, "thrown", t.path(), "shell-commands", [given_json(t.path(), texts_json(thrown))?])?, shell_command_lines(thrown))
+        assert_same_digests(mut r, "thrown", "shell-commands", t.path(), texts_json(thrown), thrown, shell_command_lines(thrown))?
         if is_live(r) {
             let more = thrown_shell_lines(92, live_rounds(LIVE_LINES))
             assert_same_lines("more", more, reference_text(r, t.path(), "shell-commands", [given_json(t.path(), texts_json(more))?])?, shell_command_lines(more))
@@ -125,49 +125,54 @@ test "shell: a command line gives the commands and words that TypeScript gives" 
 }
 
 /// The words and documents of every command in each text, as the query `shell-every` writes them.
-priv fn every_command_lines(texts: [str]) -> Vec<str> {
+priv fn every_command_lines(texts: [str]) -> Vec<str> needs { Interrupts } fails { clikit.Fault } {
     let out: Vec<str> = []
     for text in texts {
         let commands: Vec<std.json.Value> = []
-        for command in shell_every_command(text) { commands.push(list_json([texts_json(command.words), texts_json(command.documents)])) }
+        for command in shell_every_command(text)? { commands.push(list_json([texts_json(command.words), texts_json(command.documents)])) }
         out.push(compact_json(list_json(move commands)))
     }
     out
 }
 
 test "shell: the commands inside words, inputs and documents follow the one that holds them" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-every")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("shell-every")?
         let texts: Vec<str> = ["bash -c 'a; b' 'c d' && e", "bash -c \"bash -c 'a && b' ; c\"", "bash <<EOF\na b\nbash <<X\nc d\nX\nEOF\ne", "x < 'a b' > 'c d'", "sh <<< 'a b'", "a 'b\tc' 'd\ne' 'f\rg' 'h\u{A0}i'"]
         texts.append_move(thrown_shell_lines(93, 300))
-        assert_same_lines("every", texts, answer(mut r, "every", t.path(), "shell-every", [given_json(t.path(), texts_json(texts))?])?, every_command_lines(texts))
+        assert_same_lines("every", texts, answer(mut r, "every", t.path(), "shell-every", [given_json(t.path(), texts_json(texts))?])?, every_command_lines(texts)?)
         if is_live(r) {
             let more = thrown_shell_lines(94, live_rounds(LIVE_LINES) / 2)
-            assert_same_lines("more", more, reference_text(r, t.path(), "shell-every", [given_json(t.path(), texts_json(more))?])?, every_command_lines(more))
+            assert_same_lines("more", more, reference_text(r, t.path(), "shell-every", [given_json(t.path(), texts_json(more))?])?, every_command_lines(more)?)
         }
         close_recording(r)?
     }
 }
 
-priv const BRACE_PIECES: [str; 34] = [
-    "{", "{", "{", "}", "}", "}", ",", ",", "..", "..", "a", "b", "Z", "z", "1", "3", "9", "10", "64", "65", "-1", "-", "0", "01", "$$", "$${", "{a,b}", "{1..3}", "{a..e..2}", "{,}", "ż", "🧵", ".", " ",
+priv const BRACE_PIECES: [str; 38] = [
+    "{", "{", "{", "}", "}", "}", ",", ",", "..", "..", "a", "b", "Z", "z", "1", "3", "9", "10", "64", "65", "-1", "-", "0", "01", "$$", "$${", "{a,b}", "{1..3}", "{a..e..2}", "{,}", "ż", "🧵", ".", " ", "9007199254740991", "9007199254740992", "-9007199254740990", "99999999999999999999",
 ]
-priv const BRACE_WORDS: [str; 56] = [
+priv const BRACE_WORDS: [str; 61] = [
     "", "a", "{}", "{a}", "{a,b}", "x{a,b}y", "{a,b}{c,d}", "{a,{b,c}}", "{{a,b},c}", "{a,b", "a,b}", "{a,b}}", "{{a,b}", "$${a,b}", "$${a}{b,c}", "x$${a,{b,c}}", "{,}", "{,a}", "{a,,b}", "{a,b,}", "{a\\,b}", "{1..3}", "{3..1}", "{1..1}", "{-2..2}", "{2..-2}", "{1..9..3}", "{9..1..3}", "{1..9..-3}", "{1..3..0}", "{1..3..-0}", "{01..03}", "{-0..0}",
     "{1..64}", "{1..65}", "{64..1}", "{65..1}", "{1..128..2}", "{1..129..2}", "{a..e}", "{e..a}", "{a..a}", "{Z..a}", "{A..z}", "{a..z..5}", "{a..1}", "{1..a}", "{a..bc}", "{1..}", "{..1}", "{1...3}", "{1..2..3..4}", "{1..3..}", "{ż..a}", "{{1..3}}", "{a,{1..3},b}",
+    "x{1..3}", "{3..-3..2}", "{a..e..2}", "{1..2}{7..7}", "{a..e..99999999999999999999}",
 ]
-/// Sequences with numbers that a double cannot count one by one, with an end.
-priv const LARGE_BRACE_WORDS: [str; 9] = [
-    "{1..99999999999999999999}", "{9007199254740990..9007199254740991}", "{9007199254740993..9007199254740999..2}", "{99999999999999999999..99999999999999999999..1000000}", "{999999999999999999999999..999999999999999999999999..999999999999999999999999}", "{1..3..99999999999999999999}", "{3..1..99999999999999999999}", "{-99999999999999999999..1}", "{-9007199254740991..-9007199254740989}",
+/// Sequences with numbers that a double cannot count one by one, and with the largest ones that it can.
+priv const LARGE_BRACE_WORDS: [str; 22] = [
+    "{1..99999999999999999999}", "{9007199254740990..9007199254740991}", "{9007199254740991..9007199254740990}", "{9007199254740991..9007199254740991}", "{9007199254740992..9007199254740992}", "{9007199254740991..9007199254740992}", "{9007199254740992..9007199254740991}", "{9007199254740992..9007199254740994}", "{9007199254740993..9007199254740999..2}",
+    "{99999999999999999999..99999999999999999999}", "{-99999999999999999999..-99999999999999999999}", "{99999999999999999999..99999999999999999999..1000000}", "{999999999999999999999999..999999999999999999999999..999999999999999999999999}", "{1..3..99999999999999999999}", "{3..1..99999999999999999999}", "{-99999999999999999999..1}", "{-9007199254740991..-9007199254740989}", "{-9007199254740992..-9007199254740991}",
+    "{-9007199254740991..9007199254740991..9007199254740991}", "{-9007199254740991..9007199254740991..300000000000001}", "{0..9007199254740991..4503599627370497}", "{9007199254740991..0..142971416741920}",
 ]
+/// What stands around each of them, where `@` is the sequence.
+priv const LARGE_BRACE_PLACES: [str; 6] = ["@", "{a,b}/@", "@/{a,b}", "{a,@}", "{1..65}@", "@{1..3}@"]
 
 /// Words in braces that a double cannot count, or that hold very many pairs of braces.
 priv fn long_brace_words() -> Vec<str> {
     let nines = repeated("9", 400)
-    let out: Vec<str> = ["{1..$nines}", "{$nines..1}", "{-$nines..1}", "{1..3..$nines}", "{3..1..-$nines}", repeated("{a,b}", 6), repeated("{a,b}", 7), repeated("{1..1}", 50), "${repeated("{", 50)}a,b${repeated("}", 50)}", "{${repeated("a,", 63)}a}", "{${repeated("a,", 64)}a}"]
-    for word in LARGE_BRACE_WORDS { out.push(word.clone()) }
+    let out: Vec<str> = ["{1..$nines}", "{$nines..1}", "{-$nines..1}", "{$nines..$nines}", "{-$nines..-$nines}", "{1..3..$nines}", "{3..1..-$nines}", repeated("{a,b}", 6), repeated("{a,b}", 7), repeated("{1..1}", 50), "${repeated("{", 50)}a,b${repeated("}", 50)}", "{${repeated("a,", 63)}a}", "{${repeated("a,", 64)}a}"]
+    for word in LARGE_BRACE_WORDS { for place in LARGE_BRACE_PLACES { out.push(place.replace("@", word)) } }
     out
 }
 
@@ -195,19 +200,30 @@ test "shell: braces stand for the words that TypeScript gives" {
     }
 }
 
-test "shell: a sequence that TypeScript would count for ever is left alone" {
-    let nines = repeated("9", 400)
-    for word in ["{99999999999999999999..99999999999999999999}", "x{9007199254740992..9007199254740993}", "{-9007199254740993..-9007199254740996}", "{99999999999999999999..99999999999999999000}", "{$nines..$nines}", "{-$nines..-$nines}", "{a,{$nines..$nines}}"] { assert shell_brace_words(word) == [word.clone()] }
+test "shell: a command line of more than a thousand levels is refused, not read in part" {
+    provide { std.sys.Host, Interrupts.Unheard } {
+        let deepest = repeated("bash <<X\n", 1000)
+        let every = shell_every_command(deepest)?
+        assert every.len() == 1000 && every[999].words == ["bash"]
+        assert shell_every_command("${deepest}a")?.len() == 1000
+        let refusal = refused(try shell_every_command("$deepest a"))
+        assert refusal.tag == ERROR_TAG && refusal.message == "More than 1,000 commands stand inside each other"
+        for text in ["ls; bash <<X\n$deepest", repeated("bash <<X\n", 30_000)] { assert refused(try shell_every_command(text)).message == refusal.message }
+    }
+}
+
+test "shell: the reading of nested commands ends when the time for it is over" {
+    provide { std.sys.Host, Interrupts.Unheard } {
+        provide { Interrupts.Until(std.sys.Clock.now()) } { assert refused(try shell_every_command("a 'b c'")).tag == LATE_TAG }
+        provide { Interrupts.Until(std.sys.Clock.now() + 60_000_000_000) } { assert shell_every_command("a 'b c'")?.len() == 2 }
+    }
 }
 
 test "shell: long and deep command lines are read to their end" {
-    let deep = repeated("bash <<X\n", 3000)
-    assert shell_commands(deep).len() == 1
-    let every = shell_every_command(deep)
-    assert every.len() == 3000 && every[2999].words == ["bash"]
+    assert shell_commands(repeated("bash <<X\n", 3000)).len() == 1
     let quoted = "rm x"
     for _ in 0..12 { quoted = "sh -c \"${quoted.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
-    let inner = shell_every_command(quoted)
+    let inner = provide { std.sys.Host, Interrupts.Unheard } { shell_every_command(quoted)? }
     assert inner.len() == 13 && inner[12].words == ["rm", "x"]
     for text in [repeated("a;", 30_000), repeated("$$(", 30_000), repeated("\"$$(cat <<A\n", 3000), repeated("((a", 30_000), repeated("<<A ", 30_000), repeated("\\", 30_001), repeated("'", 30_001), "\"${repeated("$$(cat <<A\n", 30_000)}", "\"${repeated("$$(cat <<'A'\n", 30_000)}", "\"${repeated("$$(cat <<ABCDEFGHIJ\nA\n", 30_000)}", "\"${repeated("$$(cat <<A ", 30_000)}"] { assert !shell_commands(text).is_empty() }
     let last = shell_commands("${repeated("echo \"a b\" 'c' > d; ", 10_000)}rm x")

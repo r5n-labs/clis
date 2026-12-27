@@ -1,5 +1,8 @@
 namespace ariadne
 
+/// Commands inside commands are read down to this level.
+priv const MAX_SHELL_DEPTH: u64 = 1000
+
 /// One command of a command line, `ShellCommand` of shell-words.ts.
 ///
 /// `before` is the separator in front of it and `separators` are all of them since the command before.
@@ -17,6 +20,12 @@ priv struct ShellCommand {
     expanded: Vec<str> = []
     verbatim: Vec<str> = []
     literal: bool = true
+}
+
+/// A command and how many commands it stands in, itself included.
+priv struct ShellNested {
+    command: ShellCommand
+    depth: u64
 }
 
 /// A here-document whose text starts at the next line end, for the command at the place `command`.
@@ -234,21 +243,29 @@ priv fn is_shell_dynamic(text: str) -> bool {
 }
 
 /// `everyCommand`: the commands of `text`, each followed by the commands of its words, inputs and
-/// documents that hold a blank, since another program may run them.
-priv fn shell_every_command(text: str) -> Vec<ShellCommand> {
+/// documents that hold a blank, since another program may run them. It fails when more than
+/// `MAX_SHELL_DEPTH` of them stand inside each other, and when something interrupts ari: each level is
+/// read again for the one above it, so a long line of many levels takes long.
+priv fn shell_every_command(text: str) -> Vec<ShellCommand> needs { Interrupts } fails { clikit.Fault } {
     let out: Vec<ShellCommand> = []
-    let waiting = shell_commands(text)
-    waiting.reverse()
-    while waiting.try_pop() is .Some(command) {
+    let waiting: Vec<ShellNested> = []
+    push_nested_commands(mut waiting, shell_commands(text), 1)?
+    while waiting.try_pop() is .Some(own) {
+        stop_if_interrupted()?
         let inner: Vec<ShellCommand> = []
-        for list in [command.words.clone(), command.inputs.clone(), command.documents.clone()] {
+        for list in [own.command.words.clone(), own.command.inputs.clone(), own.command.documents.clone()] {
             for word in list { if holds_shell_blank(word) { inner.append_move(shell_commands(word)) } }
         }
-        inner.reverse()
-        waiting.append_move(inner)
-        out.push(command)
+        push_nested_commands(mut waiting, move inner, own.depth + 1)?
+        out.push(own.command)
     }
     out
+}
+
+/// Puts `commands` onto `waiting`, the first one on top.
+priv fn push_nested_commands(mut waiting: Vec<ShellNested>, move commands: Vec<ShellCommand>, depth: u64) fails { clikit.Fault } {
+    if depth > MAX_SHELL_DEPTH && !commands.is_empty() { fail plain_fault("More than 1,000 commands stand inside each other") }
+    while commands.try_pop() is .Some(command) { waiting.push(ShellNested { command, depth }) }
 }
 
 priv fn holds_shell_blank(text: str) -> bool {

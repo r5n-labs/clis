@@ -258,7 +258,7 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 
 | TypeScript | Here |
 |------------|------|
-| `shellCommands(text)`, `everyCommand(text)` | `shell_commands(text)`, `shell_every_command(text)` give `ShellCommand`s |
+| `shellCommands(text)`, `everyCommand(text)` | `shell_commands(text)`, `shell_every_command(text)?` give `ShellCommand`s |
 | `gitCall(args)`, `baseName(word)` | `shell_git_call(args)`, `shell_base_name(word)` |
 | `SHELL`, `SHELL_CODE`, `INTERPRETER`, `runsCode(name)` | `is_shell_name(name)`, `is_shell_code_option(word)`, `is_interpreter_name(name)`, `shell_runs_code(name)` |
 | `commandWords`, `simpleWords`, `isReader`, `runnerOf` | `shell_command_words`, `shell_simple_words`, `is_shell_reader`, `shell_runner`, each with a `ShellCommand` |
@@ -270,9 +270,9 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 | `flowOf(placed, i)`, `isQuiet(placed, i)` | `let flows = shell_flows(placed)` once for a list, then `shell_flow(placed, flows, i)`, `is_shell_quiet(placed, flows, i, flow)` |
 | `feedsLater(placed, i, flow.outputs)`, `fedRunner(placed)` | `shell_feeds_later(flows, i)`, `shell_fed_runner(placed, flows)` |
 
-- The hook decides by these words which commands it stops, so a word that is split in another way is a hole. Compare each change on generated lines with `ARIADNE_ROUNDS=100000 sh ariadne/scripts/record.sh <checkout> -k shell:`; more than 60,000 rounds also compare every line of four signs.
+- The hook decides by these words which commands it stops, so a word that is split in another way is a hole. Compare each change on generated lines with `ARIADNE_ROUNDS=100000 sh ariadne/scripts/record.sh <checkout> -k shell:`; more than 60,000 rounds also compare every line of four signs. `<checkout>` needs the corrected `shell-braces.ts`, which came after ariadne 0.18.0: the one before it counts some sequences for ever, so the query refuses it.
 - The order of the rules in `shell_token` is the order of the alternatives in the pattern `TOKEN` of shell-words.ts.
-- An agent writes these lines. Read each text once, call nothing that calls itself for each level, and work out for the whole list what every command asks for: a hook that is slow on a long line may be ended before it answers. `shell_every_command` keeps the text of each level, so its result grows with the square of the depth.
+- An agent writes these lines. Read each text once, call nothing that calls itself for each level, and work out for the whole list what every command asks for: a hook that is slow on a long line may be ended before it answers. `shell_every_command` reads each level again for the one above it, so it refuses more than 1,000 levels and stops when `Interrupts.Until` says that the time is over. The hook turns that failure into its answer that it could not check the command; never go on with the commands read so far.
 - `placeCommands` looks at the disk, so it comes with the state. Until then the tests take the places from TypeScript.
 
 ## Recordings
@@ -282,6 +282,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/ariadne`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail.
+- For many made inputs whose answers nobody reads, use `assert_same_digests` in place of `answer` and `assert_same_lines`: the recording then keeps a digest for every 20 lines, and a run of `record.sh` still compares each line. Keep in full what a person may want to look up.
 - `scripts/reference-kit.ts` holds what the queries share. Give each area a file of its own, `scripts/reference-<area>.ts`, and add one line for it to `scripts/reference.ts`.
 
 ## Tests

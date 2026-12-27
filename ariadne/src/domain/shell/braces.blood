@@ -121,20 +121,14 @@ priv fn brace_sequence(body: str) -> BraceParts {
     }
     if brace_number(parts[0]) is .Some(first) {
         let .Some(last) = brace_number(parts[1]) else { return .Literal }
-        let .Some(values) = brace_steps(first, last, step) else { return .TooMany }
-        let out: Vec<str> = []
-        for value in values { out.push(js_number(value)) }
-        return .Parts(out)
+        return brace_steps(first, last, step, { value => js_number(value) })
     }
     if !is_brace_letter(parts[0]) || !is_brace_letter(parts[1]) { return .Literal }
-    let .Some(values) = brace_steps(parts[0].byte(0).to_f64(), parts[1].byte(0).to_f64(), step) else { return .TooMany }
-    let out: Vec<str> = []
-    for value in values {
+    brace_steps(parts[0].byte(0).to_f64(), parts[1].byte(0).to_f64(), step, { value =>
         let letter = ""
         letter.push_scalar(value.to_u32())
-        out.push(letter)
-    }
-    .Parts(out)
+        letter
+    })
 }
 
 priv fn is_brace_letter(text: str) -> bool {
@@ -148,17 +142,16 @@ priv fn brace_number(text: str) -> Option<f64> {
     .Some(js_number_value(text))
 }
 
-/// The numbers from `first` to `last`, or none when they are too many. JavaScript counts in doubles:
-/// where one step changes nothing any more, TypeScript would never end, so that is too many as well.
-priv fn brace_steps(first: f64, last: f64, step: f64) -> Option<Vec<f64>> {
-    if ((last - first).abs() / step).floor() + 1.0 > MAX_BRACE_WORDS.to_f64() { return .None }
+/// The words that `text` makes of the numbers from `first` to `last`. How many there are is known before
+/// the first one is made. Above 2^53 a step may change nothing, so a sequence that starts or ends there
+/// is none.
+priv fn brace_steps(first: f64, last: f64, step: f64, text: fn(f64) -> str) -> BraceParts {
+    let most = MAX_SAFE_INTEGER.to_f64()
+    if first.abs() > most || last.abs() > most { return .Literal }
+    let count = ((last - first).abs() / step).floor() + 1.0
+    if count > MAX_BRACE_WORDS.to_f64() { return .TooMany }
     let direction = if last >= first { step } else { -step }
-    let out: Vec<f64> = []
-    let value = first
-    while if direction > 0.0 { value <= last } else { value >= last } {
-        if value + direction == value { return .None }
-        out.push(value)
-        value += direction
-    }
-    .Some(out)
+    let out: Vec<str> = []
+    for at in 0..count.to_u64() { out.push(text(if at == 0 { first } else { first + at.to_f64() * direction })) }
+    .Parts(out)
 }

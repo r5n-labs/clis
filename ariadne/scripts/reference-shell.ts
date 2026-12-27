@@ -16,6 +16,7 @@ type File = { placed: Placed; text: string };
 type Named = { directories: string[]; names: Record<string, string>; text: string; unknown: boolean };
 
 const TEMPORARY = "/ari-temporary";
+const BRACES = "services/hooks/shell-braces.ts";
 const HOOK_TESTS = "packages/ariadne/tests/hooks";
 const SHELL_TESTS = ["shell", "shell-mentions", "shell-mentions-text", "people-only", "user-scope-guards"];
 const SHELL_SOURCES = ["shell-flow", "shell-words", "shell-writes"];
@@ -51,7 +52,10 @@ function sourceWords(): string[] {
 
 export const shellQueries: Record<string, Query> = {
   "shell-braces": async () => {
-    const { braceWords } = await loadSource("services/hooks/shell-braces.ts");
+    if (!readFileSync(join(sourceRoot, BRACES), "utf8").includes("Number.isSafeInteger")) {
+      throw new Error(`${checkout} counts some sequences for ever; take a checkout with the corrected ${BRACES}`);
+    }
+    const { braceWords } = await loadSource(BRACES);
     return inputLines((word: string) => JSON.stringify(braceWords(word)));
   },
   "shell-commands": async () => {
