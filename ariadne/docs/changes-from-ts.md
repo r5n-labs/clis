@@ -189,3 +189,13 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A key or a time in `agent-approvals.json` or `confirm.json` may hold half a surrogate pair | the file is not valid, so nothing confirms until a person repairs it | texts are UTF-8 in Blood, and a damaged file must not permit anything |
 | The dialog could answer with a number in quotes, which counts as that number | it counts as no known answer: `LocalAuthentication failed with code NaN` | the script prints numbers only, and neither answer confirms |
 | A terminal that cannot be read ends with the error of the runtime | `Cannot ask at the terminal: <reason>` | the runtime is another one, and the message says what ari was doing |
+
+## Verify
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A record or a configuration of an earlier commit that holds an integer from 2^64 on, or nests deeper than 128 levels, is read | the run fails and names the file and its commit | TypeScript leaves out such a file only when it is not valid. This version cannot read it, and leaving it out would judge the task by other files |
+| The contract that a task had when a stage passed may repeat a `!(..)` that has an empty alternative in a glob of its scope or lock (see [Values](#values)) | the run fails and names the glob | the scope of a finished task must not be decided differently without a word |
+| The time of an event may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another text with a digit in it is refused with `VerifyTimeUnreadable` | the contract of a stage is chosen by these times, and the same history must not be judged differently on two machines |
+| `the configuration at <ref> cannot be read: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
+| A record that changed only from one half of a surrogate pair to another one has changed | both are read as U+FFFD, so it counts as the same | texts are UTF-8 in Blood; such a half stands in a record only where ari cut an output within a character |
