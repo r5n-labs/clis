@@ -211,6 +211,12 @@ test "verify: commands that are gone and those of a regression run again as in T
     }
 }
 
+test "verify: commands before a push and regressions that somebody spoiled are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        assert_same_reports(.Command, "verify-run-spoiled", COMMAND_STORIES[53..])?
+    }
+}
+
 test "verify: the paths of a range are covered as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
         assert_same_reports(.Coverage, "verify-run-coverage", COVERAGE_STORIES[..11])?

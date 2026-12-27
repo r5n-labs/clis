@@ -2,7 +2,7 @@ namespace ariadne
 
 /// The stories of `tell_command`: what the commands of a contract, of a pack and of a regression gate give
 /// now. Many of them change the checkout, so each side of the comparison gets a repository of its own.
-priv const COMMAND_STORIES: [str; 53] = [
+priv const COMMAND_STORIES: [str; 62] = [
     "check that fails now", "check with output", "check with private output", "check with hidden private output", "check with a long output", "check with one long line", "check with output that is no text",
     "check that runs out of time", "check that killed itself", "invariant that fails now", "check recorded as failing", "check that fails as expected", "check that no longer fails",
     "check that adds a file", "check that adds many files", "check that changes a file", "check that removes a file", "check that stages", "check that commits", "check that switches the branch",
@@ -10,7 +10,9 @@ priv const COMMAND_STORIES: [str; 53] = [
     "check that repairs a contract", "check that commits a locked file", "check of an earlier stage", "check that restores what it changed", "two tasks with one check", "two tasks after a change", "two tasks in the order of their start", "one failing check of two tasks",
     "command gate that nobody trusts", "command gate", "command gate that fails", "command gate that changes a file", "command gate after a change", "command gate that is gone", "review as a command gate", "command gate before the push", "command gates that changed",
     "regression", "regression that fails nowhere", "regression with an older base", "regression with a base that is gone", "regression with a setup that nobody trusts", "regression with a setup", "regression without a check",
-    "regression without a base", "check that adds three files",
+    "regression without a base", "check that adds three files", "check with a time of its own", "regression before the push", "regression after a change", "regression with a forged base",
+    "regression that fails nowhere without its base", "regression without a check or its base", "regression that changes the checkout",
+    "check that takes the trust away", "one check with two expectations",
 ]
 
 priv const PROBE_FILE: str = "tests/probe.sh"
@@ -73,6 +75,21 @@ priv fn tell_command(mut w: World, name: str) -> Vec<VerifyMode> needs { TrustSt
     }
     match name {
         "invariant that fails now" => finished_one(mut w, WorldContract { invariants: ["test -f src/app.txt", "test -f src/gone.txt", "true"] })?,
+        "one check with two expectations" => {
+            write_in(mut w, ".ari/packs/commanding.yaml", commanding_pack([], "fail"))
+            save_world(mut w, "add a pack", [])?
+            let _one = work_on(mut w, "one", WorldContract { run: "test -d src" }, [("src/done.txt", "done\n")])?
+            looks = [.Base("main~4")]
+            work_on(mut w, "two", WorldContract { title: "Finish the rest", pack: "commanding", run: "test -d src" }, [("src/rest.txt", "rest\n")])?
+        },
+        "check with a time of its own" => {
+            plan_in(mut w, "one", WorldContract { more: [("other", "test -d src")] })?
+            write_in(mut w, contract_file("one")?, world_file(w, contract_file("one")?)?.replace("  works:\n", "  works:\n    timeout: 7\n"))
+            start_in(mut w, "one")?
+            finish_in(mut w, "one")?
+            write_in(mut w, "src/done.txt", "done\n")
+            commit_world(mut w, "finish one", [])?
+        },
         "check recorded as failing" => {
             finished_one(mut w, WorldContract { run: "test -d src" })?
             let record = world_record(w, "one")?
@@ -115,7 +132,7 @@ priv fn tell_command(mut w: World, name: str) -> Vec<VerifyMode> needs { TrustSt
             work_on(mut w, second, other, [("src/rest.txt", "rest\n")])?
         },
         "command gate that nobody trusts" | "command gate" | "command gate that fails" | "command gate that changes a file" | "command gate after a change" | "command gate that is gone" | "review as a command gate" | "command gate before the push"
-        | "command gates that changed" => {
+        | "command gates that changed" | "check that takes the trust away" => {
             let commands: Vec<str> = match name {
                 "command gate that fails" => ["echo no >&2; exit 4", "true"],
                 "command gate that changes a file" => ["echo new >src/new.txt", "true"],
@@ -124,7 +141,12 @@ priv fn tell_command(mut w: World, name: str) -> Vec<VerifyMode> needs { TrustSt
             }
             write_in(mut w, ".ari/packs/commanding.yaml", commanding_pack(commands, "pass"))
             save_world(mut w, "add a pack", [])?
-            finished_one(mut w, WorldContract { pack: "commanding", run: if name == "command gate after a change" { "echo new >src/new.txt" } else { WORLD_CHECK } })?
+            if name == "command gate before the push" { push_world(w, "main")? }
+            finished_one(mut w, WorldContract { pack: "commanding", run: match name {
+                "command gate after a change" => "echo new >src/new.txt",
+                "check that takes the trust away" => "mv ../.ari/trust ../taken",
+                _ => WORLD_CHECK,
+            } })?
             if name == "command gate before the push" { looks = [.Local] }
             if name == "command gate that is gone" {
                 let record = world_record(w, "one")?
@@ -156,20 +178,32 @@ priv fn tell_regression(mut w: World, name: str) -> Vec<VerifyMode> needs { Trus
     if name.contains("setup") { write_in(mut w, CONFIG_PATH, "{\"regression\":{\"setup\":[\"echo ready >ready.txt\"]}}\n") }
     write_in(mut w, "src/legacy.txt", "legacy\n")
     let base = commit_world(mut w, "prepare", [])?
-    let own = WorldContract { pack: "bugfix", scope: ["src/**", "tests/**"], run: "sh $PROBE_FILE", expect: if name == "regression without a check" { "" } else { "regression" } }
+    let is_pushed = name == "regression before the push" || name.starts_with("regression without a check")
+    if is_pushed { push_world(w, "main")? }
+    let own = WorldContract { pack: "bugfix", scope: ["src/**", "tests/**"], run: "sh $PROBE_FILE", expect: if name.starts_with("regression without a check") { "" } else { "regression" } }
     plan_in(mut w, "one", own)?
     start_in(mut w, "one")?
     let record = world_record(w, "one")?
-    if name == "regression with an older base" { record.base = .Some(old) }
-    if name == "regression with a base that is gone" { record.base = .Some(repeated("f", 40)) }
+    if name == "regression with an older base" { record.base = .Some(old.clone()) }
+    if name == "regression with a base that is gone" || name.ends_with("its base") { record.base = .Some(repeated("f", 40)) }
     if name == "regression without a base" { record.base = .None }
     keep_record(mut w, record)?
     save_world(mut w, "start one", [])?
-    write_in(mut w, PROBE_FILE, if name == "regression that fails nowhere" { "echo weak\n" } else { PROBE })
+    write_in(mut w, PROBE_FILE, match name {
+        "regression that fails nowhere" | "regression that fails nowhere without its base" => "echo weak\n",
+        "regression that changes the checkout" => "[ ! -d .git ] || if [ -f .git/ran ]; then echo new >src/new.txt; else echo >.git/ran; fi; $PROBE",
+        "regression after a change" => "echo new >src/new.txt; $PROBE",
+        _ => PROBE,
+    })
     write_in(mut w, "src/app.txt", "v2\n")
     finish_in(mut w, "one")?
+    if name == "regression with a forged base" {
+        record = world_record(w, "one")?
+        record.base = .Some(old)
+        keep_record(mut w, record)?
+    }
     save_world(mut w, "finish one", [])?
     check_out_world(w)?
     if name == "regression with a setup" { trust_world(w)? }
-    if name == "regression without a check" { [.Base(base), .Local] } else { [.Base(base)] }
+    if is_pushed { [.Base(base), .Local] } else { [.Base(base)] }
 }
