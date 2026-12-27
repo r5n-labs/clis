@@ -1,0 +1,54 @@
+namespace ariadne
+
+priv const REPLAY_FORM: str = "Run 'ari verify --replay [--since <ref>]'"
+
+priv fn verify_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "verify",
+        description: "Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay",
+        tier: ADVANCED_TIER,
+        options: [
+            clikit.OptionDoc { flag: "--all", description: "Verify every done task over the whole history of HEAD" },
+            clikit.OptionDoc { flag: "--base", value: "value", description: "CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference" },
+            clikit.OptionDoc { flag: "--replay", description: "Re-run the checks of done tasks whose scope changed since --since" },
+            clikit.OptionDoc { flag: "--since", value: "value", description: "With --replay: the reference to compare with (default: $DEFAULT_REPLAY_SINCE)" },
+        ],
+        examples: ["ari verify", "ari verify --base origin/develop", "ari verify --all --json", "ari verify --replay --since origin/develop --json"],
+    }
+}
+
+/// What a person asked `ari verify` for; `verify_command` says what each option does.
+priv struct VerifyFlags {
+    all: bool = false
+    base: Option<str> = .None
+    replay: bool = false
+    since: Option<str> = .None
+}
+
+/// The flags that `options` hold, as `options_json` gives them.
+priv fn asked_verify_flags(options: std.json.Value) -> VerifyFlags {
+    VerifyFlags {
+        all: member_of(options, "all") is .Some(.Bool(true)),
+        base: verify_reference(options, "base"),
+        replay: member_of(options, "replay") is .Some(.Bool(true)),
+        since: verify_reference(options, "since"),
+    }
+}
+
+priv fn verify_reference(options: std.json.Value, name: str) -> Option<str> {
+    if member_of(options, name) is .Some(.Str(text)) { .Some(text.clone()) } else { .None }
+}
+
+/// `ari verify`.
+priv fn run_verify(flags: VerifyFlags) -> clikit.Outcome needs { Judging } fails { clikit.Fault } {
+    if flags.replay {
+        if flags.all || flags.base.is_some() { fail clikit.usage_error("--replay cannot be combined with ${if flags.all { "--all" } else { "--base" }}", REPLAY_FORM) }
+        let report = replay(project_root()?, flags.since.clone() ?? DEFAULT_REPLAY_SINCE)?
+        return clikit.Outcome { doc: replay_report_json(report), text: render_replay(report), code: if report.regressed.is_empty() { 0 } else { 1 } }
+    }
+    if flags.since.is_some() { fail clikit.usage_error("--since applies only with --replay", REPLAY_FORM) }
+    if flags.all && flags.base.is_some() { fail clikit.usage_error("--all and --base exclude each other", "Pass one of them") }
+    let mode: VerifyMode = if flags.base is .Some(name) { .Base(name.clone()) } else if flags.all { .All } else { .Local }
+    let report = verify(project_root()?, mode)?
+    clikit.Outcome { doc: verify_report_json(report), text: render_verify(report), code: if report.failed.is_empty() && report.uncovered.is_empty() { 0 } else { 1 } }
+}

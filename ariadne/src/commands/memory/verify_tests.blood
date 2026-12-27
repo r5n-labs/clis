@@ -1,0 +1,319 @@
+namespace ariadne
+
+/// Stories of other groups whose text a person reads in a way of its own.
+priv const TEXT_STORIES: [(StoryGroup, str); 22] = [
+    (.History, "finished"), (.History, "rules"), (.History, "rules broken at the base"), (.History, "notes only"), (.History, "every task gone"), (.History, "references that are none"),
+    (.People, "approvals without events"), (.People, "design with private data"), (.People, "gates left out"), (.Scope, "outside the scope"), (.Scope, "lock changed"), (.Signed, "nothing signed"),
+    (.Coverage, "stray commit"), (.Coverage, "names like those of a log"), (.Coverage, "stray and pushed"), (.Coverage, "rules in the unpushed commits"),
+    (.Command, "check with output"), (.Command, "check that runs out of time"), (.Command, "check that adds a file"), (.Command, "command gate that fails"), (.Command, "command gate before the push"),
+    (.Command, "one failing check of two tasks"),
+]
+
+/// The stories of `tell_output`: what a report shows of the output of commands and of names.
+priv const OUTPUT_STORIES: [str; 9] = [
+    "noisy check", "noisy check of two tasks", "command like one of a log", "check that printed blanks", "approver with a line break", "nothing to verify", "no task at all", "base that is an option",
+    "base that is a name",
+]
+
+/// The stories of `tell_replay`.
+priv const REPLAY_STORIES: [str; 10] = [
+    "replay", "replay that passes", "replay with knowledge", "replay of a failing check", "replay of a regression", "replay without evidence", "replay of nothing", "replay of a noisy check",
+    "replay with changes in the working tree", "replay from a name",
+]
+
+/// Words that `ari verify` refuses before it reads anything.
+priv const REFUSED_CALLS: [str; 7] = ["--replay --all", "--replay --base main", "--replay --all --base main", "--since main", "--since main --all", "--all --base main", "--since main --json"]
+
+priv const NOISE: str = "echo 'first line'; printf '%s_%s\\n' ghp ${"a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2"}; printf '\\033[31mred\\n'; echo '::error::boom'; echo '##[error]boom'; printf 'a\\tb\\rc\\n\\n'; test -f src/gone.txt"
+
+/// Makes the history `name` in `w` and gives the calls of `ari verify` that look at it.
+priv fn tell_output(mut w: World, name: str) -> Vec<Vec<str>> needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let seed = world_tip(w, "main")?.commit
+    let calls: Vec<Vec<str>> = [["--base", seed.clone()], ["--base", seed, "--json"], ["--all"]]
+    match name {
+        "noisy check" => finished_one(mut w, WorldContract { run: NOISE, more: [("fine", "test -d src")], invariants: ["test -d src", "echo no; exit 4"] })?,
+        "noisy check of two tasks" => {
+            let _one = work_on(mut w, "one", WorldContract { run: NOISE }, [("src/done.txt", "done\n")])?
+            work_on(mut w, "two", WorldContract { title: "Finish the docs", scope: [DOCS_SCOPE], run: NOISE, more: [("other", "echo no; exit 1")] }, [("docs/done.md", "done\n")])?
+        },
+        "command like one of a log" => finished_one(mut w, WorldContract { run: "echo '##[group]x'; exit 1 # ##[error]x \u{1b}[31m \u{202e}" })?,
+        "check that printed blanks" => finished_one(mut w, WorldContract { run: "printf ' \\n\\t\\n\\n'; exit 1" })?,
+        "approver with a line break" => {
+            plan_in(mut w, "one", WorldContract { pack: "spec-driven" })?
+            start_in(mut w, "one")?
+            approve_in(mut w, "one")?
+            finish_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            for i in 0..record.approvals.len() { record.approvals[i].by = "Ari\nok two (implement)\t\u{1b}[2K" }
+            for i in 0..record.history.len() { if record.history[i].type_ is .Approved { record.history[i].by = .Some("Ari\nok two (implement)\t\u{1b}[2K") } }
+            keep_record(mut w, record)?
+            write_in(mut w, "src/done.txt", "done\n")
+            commit_world(mut w, "finish one", [])?
+        },
+        "nothing to verify" => commit_world(mut w, "nothing", [])?,
+        "no task at all" => {
+            write_in(mut w, CONFIG_PATH, "{\"requireTask\":true}\n")
+            write_in(mut w, "src/app.txt", "v2\n")
+            commit_world(mut w, "change the rules", [])?
+        },
+        "base that is an option" | "base that is a name" => {
+            let own = finished_one(mut w, WorldContract { run: "true" })?
+            let text = world_file(w, record_file("one")?)?
+            let base = world_record(w, "one")?.base ?? ""
+            let forged = if name == "base that is a name" { "HEAD" } else { "--output=written-by-git" }
+            write_in(mut w, record_file("one")?, text.replace("\"base\": \"$base\"", "\"base\": \"$forged\""))
+            save_world(mut w, "forge the base", [])?
+            own
+        },
+        _ => fail plain_fault("No story is called $name"),
+    }
+    check_out_world(w)?
+    calls
+}
+
+/// Makes the history `name` in `w` and gives the calls of `ari verify --replay` that look at it.
+priv fn tell_replay(mut w: World, name: str) -> Vec<Vec<str>> needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let seed = world_tip(w, "main")?.commit
+    let calls: Vec<Vec<str>> = [["--replay"], ["--replay", "--json"], ["--replay", "--since", seed.clone()]]
+    let own = WorldContract {}
+    match name {
+        "replay of a failing check" => { own = WorldContract { run: "test -f src/never.txt", expect: "fail", more: [("other", "true")] } },
+        "replay of a regression" | "replay without evidence" => { own.expect = "regression" },
+        "replay of a noisy check" => { own.run = NOISE },
+        _ => {},
+    }
+    let _one = work_on(mut w, "one", own, [("src/done.txt", "done\n")])?
+    if name == "replay without evidence" {
+        let record = world_record(w, "one")?
+        record.evidence = []
+        keep_record(mut w, record)?
+        save_world(mut w, "drop the evidence", [])?
+    }
+    if name == "replay of a failing check" {
+        let record = world_record(w, "one")?
+        for i in 0..record.evidence[0].gates.len() { for j in 0..record.evidence[0].gates[i].checks.len() { if record.evidence[0].gates[i].checks[j].name == "works" { record.evidence[0].gates[i].checks[j].expect = .Pass } } }
+        keep_record(mut w, record)?
+        save_world(mut w, "say that it passed", [])?
+        write_in(mut w, "src/never.txt", "never\n")
+    }
+    let _two = work_on(mut w, "two", docs_contract(), [("docs/done.md", "done\n")])?
+    plan_in(mut w, "three", WorldContract { scope: ["**"] })?
+    start_in(mut w, "three")?
+    if name == "replay with knowledge" {
+        let entry = KnowledgeEntry { id: "from-one", kind: .Gotcha, sources: ["one", "two"], created: "2026-01-05T10:00:00.000Z", text: "The proof needs done.txt." }
+        for id in ["from-one", "from-both"] {
+            entry.id = id.clone()
+            write_in(mut w, ".ari/knowledge/$id.md", serialise_entry(entry))
+        }
+    }
+    save_world(mut w, "start three", [])?
+    match name {
+        "replay that passes" => write_in(mut w, "docs/more.md", "more\n"),
+        "replay of nothing" => write_in(mut w, "other/file.txt", "other\n"),
+        "replay of a failing check" => write_in(mut w, "src/more.txt", "more\n"),
+        _ => { let _gone = w.files.remove("src/done.txt") },
+    }
+    if name != "replay with changes in the working tree" { save_world(mut w, "change it", [])? }
+    if name == "replay from a name" { calls = [["--replay", "--since", "main~2"], ["--replay", "--since", "no-such-name"], ["--replay", "--since=--output=written-by-git", "--json"]] }
+    check_out_world(w)?
+    calls
+}
+
+/// The calls of `ari verify` for `looks`: each one as text, and the first one as JSON too. An empty reference
+/// is left out, since the command line refuses it before `ari verify` begins.
+priv fn verify_calls(looks: [VerifyMode]) -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = []
+    for look in looks {
+        if look == VerifyMode.Base("") { continue }
+        let words: Vec<str> = match look {
+            .Base(name) => ["--base=$name"],
+            .All => ["--all"],
+            .Local => [],
+        }
+        out.push(words.clone())
+        if out.len() == 1 {
+            words.push("--json")
+            out.push(words)
+        }
+    }
+    out
+}
+
+/// Where `verify_transcript` runs ari: the program, the fixture that is its home, and its search path.
+priv struct VerifySeat {
+    program: str
+    dir: str
+    path: str
+}
+
+/// What the program prints for `ari verify` and `words` in `place` below the fixture of `seat`, as the query
+/// `verify-command` writes it.
+priv fn verify_transcript(seat: VerifySeat, place: str, words: [str]) -> str needs { std.sys.Process } fails { clikit.Fault } {
+    let dir = seat.dir.clone()
+    let cmd = std.sys.command(seat.program)
+    cmd.args.push("verify")
+    for word in words { cmd.args.push(word.clone()) }
+    cmd.cwd = std.path.join(dir, place)
+    cmd.env = .Some(["HOME=$dir", "PATH=${seat.path}", "TMPDIR=$dir", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$dir"])
+    let ran = std.sys.Process.run_status(cmd) catch { std.sys.IoError { kind, .. } => fail plain_fault("Could not run ari: ${kind.message()}") }
+    "verify ${std.text.join(words.to_vec(), " ")}\nexit ${exit_code(ran.status)}\n${ran.stdout}--- stderr\n${ran.stderr}"
+}
+
+/// What `verify_transcript` gives for each of `calls`, without what differs from run to run and between the two
+/// JSON parsers.
+priv fn verify_transcripts(seat: VerifySeat, place: str, calls: [Vec<str>]) -> Vec<str> needs { std.sys.Process } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for words in calls { out.append_move(verify_transcript(seat, place, words)?.replace(seat.dir, "<dir>").split("\n")) }
+    out.map({ line => without_limits(without_file_words(with_own_parser_words(without_duration(line)))) })
+}
+
+/// The input of the query `verify-command` for `calls` in `place` below `dir`.
+priv fn asked_calls(dir: str, place: str, calls: [Vec<str>]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let lists: Vec<std.json.Value> = []
+    for words in calls { lists.push(texts_json(words)) }
+    given_json(dir, js_object([("calls", js_list(lists)), ("directory", clikit.str_json(place))]))?
+}
+
+/// The seat for tests in the fixture `dir`. It is taken before the environment is that of the fixture.
+priv fn verify_seat(dir: str) -> VerifySeat needs { Programs } fails { clikit.Fault } {
+    let .Some(program) = std.sys.Env.var("ARIADNE_BIN") else { fail plain_fault("ARIADNE_BIN is not set; run the tests with scripts/test.sh") }
+    VerifySeat { program, dir: dir.clone(), path: quick_path()? }
+}
+
+/// Where the calls of a story come from.
+@derive(Copy, std.Eq)
+priv enum CallSource {
+    Group(StoryGroup),
+    Output,
+    Replay,
+}
+
+priv fn tell_calls(source: CallSource, mut w: World, story: str) -> Vec<Vec<str>> needs { TrustStore } fails { clikit.Fault, std.sys.IoError } {
+    match source {
+        .Group(group) => verify_calls(tell_story(group, mut w, story)?),
+        .Output => tell_output(mut w, story)?,
+        .Replay => tell_replay(mut w, story)?,
+    }
+}
+
+/// Compares what both versions print about `stories`, and keeps it in the recording `file`. Each version gets
+/// a repository of its own, since a command may change it.
+priv fn compare_texts(file: str, stories: [(CallSource, str)]) needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-$file")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = canonical_path(t.path())
+    let r = recording(file)?
+    let seat = verify_seat(dir)?
+    let differing: Vec<str> = []
+    for (source, story) in stories {
+        if source is .Group(group) { seat.path = story_path(dir, seat.path, group, story)? }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", seat.path.clone())])?) } {
+            require_own_home(dir)?
+            let name = story.replace(" ", "-")
+            let root = std.path.join(dir, name)
+            let w = new_world(root)?
+            let calls = tell_calls(source, mut w, story)?
+            let told = answer(mut r, story, dir, "verify-command", [asked_calls(dir, name, calls)?])?
+            if is_live(r) {
+                std.sys.Fs.remove_tree(root)?
+                w = new_world(root)?
+                let _calls = tell_calls(source, mut w, story)?
+            }
+            if !is_same_report(story, told, verify_transcripts(seat, name, calls)?) { differing.push(story.clone()) }
+            assert !exists_at(std.path.join(root, "written-by-git"))
+        }
+    }
+    assert differing.is_empty()
+    close_recording(r)?
+}
+
+/// `compare_texts`, and the message of a failure that no story expects.
+priv fn assert_same_texts(file: str, stories: [(CallSource, str)]) needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    compare_texts(file, stories) catch {
+        clikit.Fault { message, .. } => {
+            std.sys.Stdio.eprintln("$file: $message")
+            fail plain_fault(message)
+        },
+        _ => ?,
+    }
+}
+
+priv fn sourced(source: CallSource, stories: [str]) -> Vec<(CallSource, str)> {
+    let out: Vec<(CallSource, str)> = []
+    for story in stories { out.push((source, story.clone())) }
+    out
+}
+
+test "verify-text: the text of a report is the one of TypeScript for histories and decisions" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
+        assert_same_texts("verify-text", TEXT_STORIES[..12].to_vec().map({ one => (CallSource.Group(one.0), one.1.clone()) }))?
+    }
+}
+
+test "verify-text: the text of a report is the one of TypeScript for uncovered paths and commands" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
+        assert_same_texts("verify-text-commands", TEXT_STORIES[12..].to_vec().map({ one => (CallSource.Group(one.0), one.1.clone()) }))?
+    }
+}
+
+test "verify-text: what a command or a person wrote cannot leave its place in the text" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } { assert_same_texts("verify-text-output", sourced(.Output, OUTPUT_STORIES))? }
+}
+
+test "verify-text: checks of done tasks are replayed as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } { assert_same_texts("verify-replay", sourced(.Replay, REPLAY_STORIES))? }
+}
+
+test "verify-text: words that exclude each other are refused as in TypeScript, and a place without ari is no failure" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-verify-words")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        let r = recording("verify-words")?
+        let seat = verify_seat(dir)?
+        std.sys.Fs.make_dir_all(std.path.join(dir, "bare"))?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            std.sys.Fs.make_dir_all(std.path.join(dir, "empty"))?
+            run_git(std.path.join(dir, "empty"), ["init", "-q", "-b", "main"], GitOptions {})?
+            let _w = new_world(std.path.join(dir, "seeded"))?
+        }
+        for place in ["bare", "empty", "seeded"] {
+            let calls: Vec<Vec<str>> = [[], ["--json"], ["--all"], ["--base", "main"], ["--base", "gone", "--json"], ["--replay"], ["--replay", "--since", "main"]]
+            for words in REFUSED_CALLS { calls.push(words.split(" ")) }
+            let told = answer(mut r, place, dir, "verify-command", [asked_calls(dir, place, calls)?])?
+            assert is_same_report(place, told, verify_transcripts(seat, place, calls)?)
+        }
+        close_recording(r)?
+    }
+}
+
+/// The first seed of the thrown histories whose text is compared.
+priv const TEXT_SEED: u64 = 9_000
+priv const MADE_TEXT_HISTORIES: u64 = 4
+priv const LIVE_TEXT_HISTORIES: u64 = 6
+
+test "verify-text: the text about thrown and forged histories is the one of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-verify-made")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        let r = recording("verify-text-made")?
+        let seat = verify_seat(dir)?
+        let rounds = live_rounds(LIVE_TEXT_HISTORIES)
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            let places = made_histories(dir, TEXT_SEED, MADE_TEXT_HISTORIES)?
+            let kept = places.len()
+            if is_live(r) { places.append_move(made_histories(dir, TEXT_SEED + LIVE_SEED, rounds)?) }
+            for i in 0..places.len() {
+                let place = places[i].clone()
+                let calls = verify_calls(place.looks)
+                let given = asked_calls(dir, place.name, calls)?
+                let told = if i < kept { answer(mut r, place.name, dir, "verify-command", [given])? } else { reference_text(r, dir, "verify-command", [given])? }
+                assert is_same_report(place.name, told, verify_transcripts(seat, place.name, calls)?)
+            }
+        }
+        close_recording(r)?
+    }
+}
