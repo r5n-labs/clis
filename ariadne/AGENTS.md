@@ -318,6 +318,183 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - `needs { Gates }` stands for all that evaluating a gate takes.
 - A course in `regression_courses()` is a repository, a gate and the environment; both versions run it, and the recording holds the result, the messages, every git command and what is left. Its commands print what they find, so the output tells how the worktree looked.
 
+## Workflow
+
+The shapes that the other parts of the port may rely on. **Nothing in this section exists yet**: `services/workflow/` gets it once context, signed decisions and the processes of agents are there. Write no substitute for one of these functions; leave the call out, and say so in the contract of your task.
+
+The gates (`services/gates.ts`):
+
+```blood
+priv struct StageInput {
+    root: str
+    task: Task
+    pack: Pack
+    config: AriConfig
+}
+
+priv fn evaluate_stage(input: StageInput, mut ledger: Option<Ledger>) -> Vec<GateResult> needs { Workflow } fails { clikit.Fault }
+priv fn scoped_test_hashes(root: str, config: AriConfig, contract: Contract) -> Map<str, str> needs { Programs } fails { clikit.Fault }
+priv fn reviewed_state(root: str, stage: Stage, id: str) -> ReviewedState needs { Programs, std.sys.Random } fails { clikit.Fault }
+priv fn hash_differences(expected: Map<str, str>, actual: Map<str, str>) -> Vec<str>
+```
+
+The life of a task (`services/workflow.ts`; `finish_stage` comes from `services/run-loop.ts`):
+
+```blood
+priv struct CreateOptions {
+    pack: Option<str> = .None
+    scope: Vec<str> = []
+    priority: Option<Priority> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct CreatedTask {
+    task: Task
+    contract_path: str
+    designs: Vec<ScaffoldedDesign>
+}
+
+priv struct StageInstruction {
+    stage: str
+    instruction: str
+}
+
+priv struct StartedTask {
+    task: Task
+    next: StageInstruction
+}
+
+priv struct StageCheck {
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    ok: bool
+    contract_changed: bool
+    gates_changed: bool
+}
+
+priv struct CompletionOptions {
+    /// The task that has to be the active one.
+    task: Option<str> = .None
+    /// Records nothing for a stage that did not pass.
+    success_only: bool = false
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum CompletionOutcome {
+    Advanced,
+    Done,
+    Failed,
+    Blocked,
+    Waiting,
+    Unavailable,
+}
+
+priv struct StageCompletion {
+    outcome: CompletionOutcome
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    next: Option<StageInstruction>
+    attempts: u64
+    budget: u64
+    recorded: bool
+    warnings: Vec<str>
+}
+
+/// A completion, and the snapshot that ari made because the stage advanced.
+priv struct FinishedStage {
+    completion: StageCompletion
+    snapshot: Option<str>
+}
+
+priv struct AmendOptions {
+    onto: Option<str> = .None
+    signer: Option<DecisionSigner> = .None
+}
+
+priv struct BlockedTask {
+    task: Task
+    /// Why parts of the question were left out of the record.
+    withheld: Vec<str>
+}
+
+priv struct ResolvedTask {
+    task: Task
+    knowledge_id: Option<str>
+}
+
+priv struct TaskFilter {
+    statuses: Option<Vec<TaskStatus>> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct TaskView {
+    task: Task
+    /// What to do now, for a task that is active or blocked.
+    next: Option<StageInstruction>
+    active: bool
+}
+
+priv fn create_task(root: str, title: str, options: CreateOptions) -> CreatedTask needs { Workflow } fails { clikit.Fault }
+priv fn ready_task(root: str, id: str) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn start_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
+priv fn start_draft_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
+priv fn check_active(root: str, mut ledger: Option<Ledger>) -> StageCheck needs { Workflow } fails { clikit.Fault }
+priv fn complete_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> StageCompletion needs { Workflow } fails { clikit.Fault }
+priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> FinishedStage needs { Workflow } fails { clikit.Fault }
+priv fn frozen_inputs_changed(root: str, id: str) -> bool needs { Programs } fails { clikit.Fault }
+priv fn amend_task(root: str, id: str, reason: str, options: AmendOptions) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask needs { Workflow } fails { clikit.Fault }
+priv fn resolve_task(root: str, id: str, answer: str, signer: Option<DecisionSigner>) -> ResolvedTask needs { Workflow } fails { clikit.Fault }
+priv fn approve_stage(root: str, id: str, by: str, signer: Option<DecisionSigner>) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn note_on_task(root: str, text: str, by_run: bool) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn next_action_for(root: str) -> NextAction needs { Programs } fails { clikit.Fault }
+priv fn tasks_matching(root: str, filter: TaskFilter) -> TaskListing needs { std.sys.Fs } fails { clikit.Fault }
+priv fn show_task(root: str, id: str) -> TaskView needs { Programs } fails { clikit.Fault }
+```
+
+What the commands print (`services/documents.ts`, `services/task-notes.ts`, `services/done-amendment.ts`):
+
+```blood
+priv struct NoteInput {
+    global: bool = false
+    local: bool = false
+    kind: Option<str> = .None
+    scope: Option<Vec<str>> = .None
+    supersedes: Option<str> = .None
+    force: bool = false
+}
+
+priv enum NoteDocument {
+    Task { task: str, index: u64, note: TaskNoteLine },
+    Knowledge(KnowledgeEntry),
+    Superseded(SupersedeResult),
+    Local(KnowledgeEntry),
+}
+
+/// A note as it got into the record of the task.
+priv struct TaskNoteLine {
+    at: str
+    text: str
+}
+
+priv fn check_document(root: str) -> StageCheck needs { Workflow } fails { clikit.Fault }
+priv fn done_document(root: str) -> FinishedStage needs { Workflow } fails { clikit.Fault }
+priv fn is_completed(outcome: CompletionOutcome) -> bool
+priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails E) -> NoteDocument needs { Workflow } fails { clikit.Fault, E }
+priv fn context_document(root: str, id: Option<str>, budget: Option<f64>) -> ContextPack needs { Programs } fails { clikit.Fault }
+priv fn parse_statuses(values: [str]) -> Vec<TaskStatus> fails { clikit.Fault }
+priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_text: str) needs { Programs } fails { clikit.Fault }
+```
+
+- `Workflow` is the bundle of all that changing a task takes: `Gates`, `Guard` and `TrustPrompt`, and what signed decisions and the processes of agents add to it. A caller writes `needs { Workflow }`, so that a new service in it changes no other part. What only reads asks for `Programs` or `std.sys.Fs`.
+- A result carries the `Task`, and its document comes from a function with the name of the result: `created_task_json`, `started_task_json`, `blocked_task_json`, `stage_check_json`, `finished_stage_json`, `task_view_json`, `task_list_json` and `note_document_json`. So `newTaskDocument`, `readyDocument`, `startDocument`, `blockDocument` and `listDocument` have no counterpart. A stage that did not pass is `!check.ok` or `!is_completed(outcome)`, and the command turns it into its exit code.
+- The ledger is a parameter of its own and `mut`, because the review gate writes down in it which reviews it started, and `run-loop` reads them afterwards. `check_document` and `done_document` take it from the environment; give `.None` where no run is involved.
+- The clock is always `std.sys.Clock`, there is no parameter for it. A test sets it with a layer.
+- Expected failures that a caller tells apart have a tag: `FrozenGatesChanged`, `TaskDoneOnBranch`, `PointerNotRestored`, `TreeChangedDuringGates` and `UnwritableScope`. Compare with the constant, `f.tag == FROZEN_GATES_CHANGED`, never with a text.
+- `CompletionOutcome.Unavailable` and `CompletionOutcome.Waiting` are not failures of the task and cost no attempt. An interrupted wait is neither: it fails, and nothing is recorded.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
