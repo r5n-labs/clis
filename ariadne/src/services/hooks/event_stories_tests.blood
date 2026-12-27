@@ -89,6 +89,145 @@ priv const PAYLOAD_STEPS: str = r#"
 ["hook","vim","before-lunch",{}]
 "#
 
+/// `stop` of hooks.test.ts and `sleep-on-stop.test.ts`: ari stops an agent once for the same files, not in a run, not
+/// for a task that is not active, and also when the journal cannot be written.
+priv const STOP_STEPS: str = r#"
+["hook","claude","stop",{"cwd":"<root>"}]
+["put",".ari/packs/twice.yaml","name: twice\ndescription: Two passing stages\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]\n"]
+["sh","echo a >src/app.ts; git add src; git commit -qm files"]
+["begun","Add the feature","add-the-feature",{"pack":"twice","checks":{"app":{"run":"test -f src/app.ts"}},"criteria":[{"id":"AC-1","text":"The app exists","checks":["app"]}]}]
+["run","run-1"]
+["hook","claude","stop",{"cwd":"<root>","stop_hook_active":false}]
+["run",null]
+["hook","claude","stop",{"cwd":"<root>","stop_hook_active":false}]
+["hook","claude","stop",{"cwd":"<root>/src","stop_hook_active":true}]
+["put","src/app.ts","b\n"]
+["hook","claude","stop",{"cwd":"<root>/src"}]
+["hook","codex","stop",{"cwd":"<root>"}]
+["done"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put","src/app.ts","c\n"]
+["hook","codex","stop",{"cwd":"<root>"}]
+["hook","codex","stop",{"cwd":"<root>"}]
+["put","src/app.ts","d\n"]
+["hook","gemini","stop",{"cwd":"<root>"}]
+["hook","gemini","stop",{"cwd":"<root>"}]
+["put","src/app.ts","e\n"]
+["hook","cursor","stop",{"cwd":"<root>"}]
+["hook","cursor","stop",{"cwd":"<root>"}]
+["put","src/app.ts","f\n"]
+["hook","copilot","stop",{"cwd":"<root>"}]
+["hook","copilot","stop",{"cwd":"<root>"}]
+["put",".git/ari/stop.json","{\"task\":\"add-the-feature\"}"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put",".git/ari/stop.json","{\"task\":\"another\",\"tree\":\"x\",\"more\":1}"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put",".git/ari/stop.json","broken"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put",".ari/packs/mine.txt","A file of ari changes the tree too.\n"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["addNote","Only the record and the contract change",false]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put","src/app.ts","g\n"]
+["sh","rm -f .git/ari/journal/add-the-feature.jsonl; mkdir .git/ari/journal/add-the-feature.jsonl"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["hook","claude","stop",{"cwd":"<root>"}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"ls"}}]
+["put","src/app.ts","h\n"]
+["sh","rm .git/ari/stop.json; mkdir .git/ari/stop.json"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["sh","rmdir .git/ari/stop.json .git/ari/journal/add-the-feature.jsonl"]
+["blockTask","add-the-feature","Which format?",false]
+["hook","claude","stop",{"cwd":"<root>"}]
+["resolveTask","add-the-feature","JSON",false]
+["hook","claude","stop",{"cwd":"<root>"}]
+["done"]
+["hook","claude","stop",{"cwd":"<root>"}]
+"#
+
+/// `other events` of hooks.test.ts: what ari notes after a tool.
+priv const TOOL_STEPS: str = r#"
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/src/app.ts"}}]
+["sh","echo a >src/app.ts; mkdir docs; ln -s ../src docs/link; git add -A; git commit -qm files"]
+["begun","Add the feature","add-the-feature",{}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/src/app.ts"}}]
+["hook","claude","after-tool",{"cwd":"<root>/docs","tool_name":"Write","tool_input":{"file_path":"link/new.ts"}}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"/elsewhere/file"}}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"../another/src/x"}}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>"}}]
+["hook","codex","after-tool",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"bun test"}}]
+["hook","codex","after-tool",{"cwd":"<root>","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: docs/a.md\n+hi\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** Add File: /out/b.ts\n+hi\n*** End Patch\n"}}]
+["hook","gemini","after-tool",{"cwd":"<root>","tool_name":"run_shell_command","tool_input":{"command":"ls","dir_path":"src"}}]
+["hook","cursor","after-tool",{"cwd":"<root>","tool_name":"Shell","tool_input":{"command":"ls"}}]
+["hook","cursor","after-tool",{"cwd":"<root>","file_path":"<root>/src/app.ts","edits":[{"old_string":"a","new_string":"b"}]}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"WebFetch","tool_input":{"url":"x"}}]
+["hook","claude","after-tool",{"cwd":"<root>"}]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć żółć"}}]
+["hook","claude","after-tool",{"cwd":"/","tool_name":"Write","tool_input":{"file_path":"<root>/src/app.ts"}}]
+["run","run-1"]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"ls"}}]
+["run",null]
+["put",".ari/tasks/add-the-feature.json","{"]
+["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Bash","tool_input":{"command":"ls"}}]
+["hook","claude","stop",{"cwd":"<root>"}]
+"#
+
+/// `memory-events.test.ts` and `sleep-on-stop.test.ts`: the snapshot and the sleep pass that an event starts.
+priv const SLEEP_STEPS: str = r#"
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+["begun","Ship it","ship-it",{}]
+["put","src/done.txt","done\n"]
+["done"]
+["appendJournal",{"at":"2026-01-05T10:00:30.000Z","detail":{"ids":["late-entry"]},"task":"ship-it","type":"context"}]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put",".ari/config.json","{\"knowledge\":{\"sleepOnStop\":true}}\n"]
+["run","run-1"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+["run",null]
+["put",".ari/knowledge/broken.md","not a knowledge entry\n"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+["remove",".ari/knowledge/broken.md"]
+["at","2026-01-05T10:01:00.000Z"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["at","2026-01-05T10:02:00.000Z"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["appendJournal",{"at":"2026-01-05T10:02:30.000Z","detail":{"ids":["late-entry"]},"task":"ship-it","type":"context"}]
+["begun","Keep going","keep-going",{"checks":{"works":{"run":"test -f src/next.txt"}}}]
+["at","2026-01-05T10:03:00.000Z"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["at","2026-01-05T10:04:00.000Z"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["appendJournal",{"at":"2026-01-05T10:04:30.000Z","detail":{"ids":["late-entry"]},"task":"ship-it","type":"context"}]
+["at","2026-01-05T10:05:00.000Z"]
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+["at","2026-01-05T10:06:00.000Z"]
+["hook","cursor","pre-compact",{"cwd":"<root>"}]
+["appendJournal",{"at":"2026-01-05T10:06:30.000Z","detail":{"ids":["late-entry"]},"task":"ship-it","type":"context"}]
+["sh","mv .git/ari/sleep .git/ari/sleep.old; echo 'not a directory' >.git/ari/sleep"]
+["at","2026-01-05T10:07:00.000Z"]
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+["sh","rm .git/ari/sleep; mv .git/ari/snapshots .git/ari/snapshots.old; echo 'not a directory' >.git/ari/snapshots"]
+["at","2026-01-05T10:08:00.000Z"]
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+["sh","rm .git/ari/snapshots; rm -f .git/ari/journal/keep-going.jsonl; mkdir .git/ari/journal/keep-going.jsonl"]
+["at","2026-01-05T10:09:00.000Z"]
+["hook","claude","pre-compact",{"cwd":"<root>"}]
+"#
+
+test "event: a stop, a tool and a compaction change what TypeScript changes" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("hook-reactions")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-reactions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let stories: [(str, str); 3] = [("stop", STOP_STEPS), ("tool", TOOL_STEPS), ("sleep", SLEEP_STEPS)]
+        for (title, story) in stories { assert_same_tasks(mut r, title, dir, task_steps_of("$HOME_STEPS$story")?, .Kept)? }
+        close_recording(r)?
+    }
+}
+
 test "event: every agent gets the decision about an edit and a command in its own form" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("hook-events")?
