@@ -186,7 +186,7 @@ priv fn refuse_repeated(words: [str], options: [clikit.OptionDoc], known_only: b
     let seen: Vec<str> = []
     for word in words[..options_end(words)] {
         if !starts_option(word) || is_malformed_option(word) { continue }
-        let names: Vec<str> = if word.starts_with("--$NEGATION") { [word[2 + NEGATION.len()..].clone()] } else if option_word(word) is .Some(read) { read.names.clone() } else { [] }
+        let names: Vec<str> = if word.starts_with("--$NEGATION") { [word[2 + NEGATION.len()..].clone()] } else if word.starts_with("-=") { [] } else if word.starts_with("--=") { [""] } else if option_word(word) is .Some(read) { read.names.clone() } else { [] }
         for name in names {
             let found = option_spelled(options, name)
             if known_only && found.is_none() { continue }
@@ -194,6 +194,17 @@ priv fn refuse_repeated(words: [str], options: [clikit.OptionDoc], known_only: b
             if seen.contains(key) { fail clikit.usage_error("$key can only be provided once", "") }
             seen.push(key)
         }
+    }
+}
+
+/// Fails when `given` holds an option twice that no earlier look has found: one that names nothing, such as `---x`,
+/// or a letter behind `-=`. The first is the one that JavaScript lists first.
+priv fn refuse_doubled(given: [GivenOption], options: [clikit.OptionDoc]) fails { clikit.Fault } {
+    for i in js_key_order(given.to_vec().map({ option => option.name.clone() })) {
+        let name = given[i].name.clone()
+        if given.to_vec().filter({ option => option.name == name }).len() < 2 { continue }
+        let flag: str = if option_spelled(options, name) is .Some(option) { option.flag.clone() } else if utf16_len(name) == 1 { "-$name" } else { "--$name" }
+        fail clikit.usage_error("$flag can only be provided once", "")
     }
 }
 
@@ -254,6 +265,7 @@ priv fn parse_words(words: [str], options: [clikit.OptionDoc]) -> Words fails { 
     refuse_repeated(words, options, false)?
     refuse_bad_values(words, options)?
     let read = read_words(words, options)
+    refuse_doubled(read.given, options)?
     refuse_bad_numbers(read, options)?
     read
 }

@@ -89,7 +89,9 @@ priv fn open_words(args: [str]) -> Opening fails { clikit.Fault } {
     refuse_bad_values(before, globals)?
     let given = read_words(before, globals)
     refuse_unknown(given, globals, "Place command options after the command name")?
-    for option in read_words(rest, shared).given { if option.known { given.given.push(option.clone()) } }
+    let behind = read_words(rest, shared).given.filter({ option => option.known })
+    refuse_doubled(behind, shared)?
+    given.given.append_move(behind)
     Opening { command: if at < args.len { .Some(args[at].clone()) } else { .None }, given, rest }
 }
 
