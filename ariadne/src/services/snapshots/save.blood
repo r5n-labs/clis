@@ -1,0 +1,154 @@
+namespace ariadne
+
+priv const ARTIFACT_LIMIT_BYTES: u64 = 1_048_576
+
+/// How a snapshot is saved.
+@derive(std.Eq, std.Show)
+priv struct SnapshotOptions {
+    /// The task, or the active one.
+    task: Option<str> = .None
+    reason: Option<str> = .None
+    trigger: SnapshotTrigger = .Manual
+}
+
+/// A snapshot that was saved, or the last one when it holds the same plan.
+@derive(std.Eq, std.Show)
+priv struct SavedSnapshot {
+    saved: bool
+    id: str
+    task: str
+    plan: SnapshotPlan
+    /// The entries that were removed for it.
+    pruned: Vec<str>
+    warnings: Vec<str>
+}
+
+/// What came of a snapshot that nobody asked for.
+@derive(std.Eq, std.Show)
+priv struct AutomaticSnapshot {
+    /// None when nothing had changed, when it is turned off or when it failed.
+    id: Option<str> = .None
+    warning: Option<str> = .None
+}
+
+/// `saveSnapshot`: keeps the plan of a task, so that a person can bring its designs back.
+priv fn save_snapshot(root: str, options: SnapshotOptions) -> SavedSnapshot needs { Store } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let task = if options.task is .Some(given) { given.clone() } else { task_to_save(state)? }
+    let (plan, warnings) = capture_plan(root, task, config)?
+    with_snapshot_lock(state) { =>
+        let own = snapshots_of_task(state, task)?
+        let latest: Option<(str, SnapshotPlan)> = .None
+        for entry in own { if entry.work is .Save { plan: kept, .. } { latest = .Some((entry.id.clone(), kept.clone())) } }
+        if latest is .Some((id, kept)) && is_same_plan(kept, plan) { return SavedSnapshot { saved: false, id: id.clone(), task: task.clone(), plan: plan.clone(), pruned: [], warnings: warnings.clone() } }
+        let pruned = surplus_snapshots(own, own.len(), config.snapshots.keep)
+        let entry = write_snapshot_entry(state, iso_now(), task, pruned, .Save { trigger: options.trigger, reason: options.reason.clone(), plan: plan.clone() })?
+        remove_snapshots(state, pruned)?
+        SavedSnapshot { saved: true, id: entry.id.clone(), task: task.clone(), plan: plan.clone(), pruned, warnings: warnings.clone() }
+    }?
+}
+
+/// `snapshotAutomatically`: saves a snapshot of `task` when the configuration allows it. A snapshot that
+/// fails is a warning and stops nothing, but a signal still does.
+priv fn snapshot_automatically(root: str, task: str, trigger: SnapshotTrigger) -> AutomaticSnapshot needs { Store } fails { clikit.Fault } {
+    match (try saved_automatically(root, task, trigger)) {
+        .Ok(done) => done,
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            AutomaticSnapshot { warning: .Some("ari could not save a snapshot of task \"$task\" (${f.message})") }
+        },
+    }
+}
+
+priv fn saved_automatically(root: str, task: str, trigger: SnapshotTrigger) -> AutomaticSnapshot needs { Store } fails { clikit.Fault } {
+    if !read_ari_config(root)?.snapshots.auto { return AutomaticSnapshot {} }
+    let done = save_snapshot(root, SnapshotOptions { task: .Some(task.clone()), trigger })?
+    AutomaticSnapshot { id: if done.saved { .Some(done.id.clone()) } else { .None }, warning: if done.warnings.is_empty() { .None } else { .Some(std.text.join(done.warnings, "; ")) } }
+}
+
+priv fn task_to_save(state: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(active) = read_active(state)? else { fail exit_fault("No task is active in this worktree", "Pass --task <id>, or run 'ari next' to see what to do") }
+    active.task
+}
+
+/// `capturePlan`: the plan of the task `id` as it is now, and a warning for each artifact that cannot be kept.
+priv fn capture_plan(root: str, id: str, config: AriConfig) -> (SnapshotPlan, Vec<str>) needs { Programs, FileMode } fails { clikit.Fault } {
+    let stored = read_task(root, id, config)?
+    let pack = resolve_pack(stored.task.contract.pack, list_project_packs(root)?)?
+    let artifacts: Vec<SnapshotArtifact> = []
+    let warnings: Vec<str> = []
+    let known: Map<str, bool> = Map.new()
+    for path in snapshot_artifact_paths(pack, id) {
+        match captured_artifact(root, path, mut known)? {
+            .Kept(file) => artifacts.push(SnapshotArtifact { path: path.clone(), file }),
+            .Skipped(reason) => warnings.push("$path was not captured: $reason"),
+            .Missing => {},
+        }
+    }
+    let context = build_context(root, ContextOptions { id: .Some(id.clone()), journal: false, command_output: false })?
+    let record = stored.task.record
+    let plan = SnapshotPlan {
+        contract_sha256: hash_contract(stored.contract_text),
+        contract_text: stored.contract_text.clone(),
+        record: SnapshotRecord { pack: pack.name.clone(), stage: record.stage, stage_name: if record.stage < pack.stages.len() { .Some(pack.stages[record.stage].name.clone()) } else { .None }, status: record.status },
+        artifacts,
+        notes: record.notes.clone(),
+        context: SnapshotContext { budget: context.budget, estimated_tokens: context.estimated_tokens, knowledge: context.knowledge.clone(), sha256: context.sha256.clone(), text: context.text.clone() },
+    }
+    (plan, warnings)
+}
+
+/// `planKey`: whether two plans hold the same. How the context was built does not count, only what it says.
+priv fn is_same_plan(left: SnapshotPlan, right: SnapshotPlan) -> bool {
+    left.contract_sha256 == right.contract_sha256 && left.context.sha256 == right.context.sha256 && left.notes == right.notes && left.record == right.record && artifact_hashes(left) == artifact_hashes(right)
+}
+
+priv fn artifact_hashes(plan: SnapshotPlan) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for one in plan.artifacts { out.push((one.path.clone(), one.file.sha256.clone())) }
+    out
+}
+
+/// `artifactPaths`: the files that the gates of `pack` ask the task `id` for, each once and in order.
+priv fn snapshot_artifact_paths(pack: Pack, id: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for stage in pack.stages {
+        for gate in stage.gates {
+            let .Artifact { path, .. } = gate else { continue }
+            let file = artifact_file(path, id)
+            if !out.contains(file) { out.push(file) }
+        }
+    }
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+/// What stands at the path of an artifact.
+priv enum CapturedArtifact {
+    Kept(FileSnapshot),
+    /// Why ari does not keep it.
+    Skipped(str),
+    Missing,
+}
+
+/// `readArtifact`.
+priv fn captured_artifact(root: str, path: str, mut known: Map<str, bool>) -> CapturedArtifact needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(found) = entry_at(join_path(root, path))? else { return .Missing }
+    if found.kind is .Symlink || through_link(root, path, mut known)? { return .Skipped("it is a symbolic link or lies behind one") }
+    if !(found.kind is .File) { return .Skipped("it is not a regular file") }
+    if found.len > ARTIFACT_LIMIT_BYTES { return .Skipped("it is larger than $ARTIFACT_LIMIT_BYTES bytes") }
+    .Kept(snapshot_of(read_bytes(join_path(root, path))?))
+}
+
+/// `result` as `ari memory --snapshot --json` writes it.
+priv fn saved_snapshot_json(result: SavedSnapshot) -> std.json.Value {
+    let paths: Vec<str> = []
+    for one in result.plan.artifacts { paths.push(one.path.clone()) }
+    let (context, record) = (result.plan.context.clone(), result.plan.record.clone())
+    js_object([
+        ("artifacts", texts_json(paths)), ("context", js_object([("estimatedTokens", count_json(context.estimated_tokens)), ("knowledge", texts_json(context.knowledge)), ("sha256", clikit.str_json(context.sha256))])),
+        ("id", clikit.str_json(result.id)), ("pack", clikit.str_json(record.pack)), ("pruned", texts_json(result.pruned)), ("saved", std.json.Value.Bool(result.saved)), ("stage", clikit.opt_json(record.stage_name)),
+        ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))), ("task", clikit.str_json(result.task)), ("warnings", texts_json(result.warnings)),
+    ])
+}

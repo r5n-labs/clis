@@ -1,0 +1,180 @@
+namespace ariadne
+
+priv const NOTHING_CHANGED: str = "Nothing was changed."
+priv const OUTSIDE_DESIGNS: str = "it lies outside .ari/designs/, and a restore writes only designs"
+
+/// What a restore wrote, or would write.
+@derive(std.Eq, std.Show)
+priv struct RestoreReport {
+    snapshot: str
+    task: str
+    dry_run: bool
+    written: Vec<RestoredFile> = []
+    /// The designs that already were as in the snapshot.
+    unchanged: Vec<str> = []
+    /// The artifacts outside of `.ari/designs/`, which a restore never writes.
+    not_restored: Vec<str>
+    /// The entry of the history that keeps what was replaced, none when nothing was.
+    ledger: Option<str> = .None
+    context: SnapshotContext
+}
+
+/// A snapshot whose designs may be written.
+priv struct RestorableSnapshot {
+    task: str
+    context: SnapshotContext
+    designs: Vec<SnapshotArtifact>
+    not_restored: Vec<str>
+}
+
+/// What stands at the path of a design.
+priv enum DesignPlace {
+    Free(Option<FileSnapshot>),
+    /// Why ari does not write there.
+    Blocked(str),
+}
+
+/// `restoreSnapshot`: gives the designs of a task the bytes that they had in the snapshot `id`. Only a
+/// person may ask for it. `dry_run` tells what it would write.
+priv fn restore_snapshot(root: str, id: str, dry_run: bool) -> RestoreReport needs { Store } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    if dry_run { return restored_from(root, state, config, id, true)? }
+    with_snapshot_lock(state) { => restored_from(root, state, config, id, false)? }?
+}
+
+/// `restoreFrom`. Every path is looked at before the first design is written, and once more just before its
+/// own turn.
+priv fn restored_from(root: str, state: str, config: AriConfig, id: str, dry_run: bool) -> RestoreReport needs { Store } fails { clikit.Fault } {
+    let found = restorable_snapshot(root, state, config, id)?
+    let report = RestoreReport { snapshot: id.clone(), task: found.task.clone(), dry_run, not_restored: found.not_restored.clone(), context: found.context.clone() }
+    let pending: Vec<SnapshotArtifact> = []
+    let problems: Vec<str> = []
+    for artifact in found.designs {
+        match design_place(root, artifact.path)? {
+            .Blocked(problem) => problems.push(problem),
+            .Free(before) => {
+                if is_design_of(before, artifact) { report.unchanged.push(artifact.path.clone()) } else {
+                    pending.push(artifact.clone())
+                    if dry_run { report.written.push(RestoredFile { path: artifact.path.clone(), before, sha256: artifact.file.sha256.clone() }) }
+                }
+            },
+        }
+    }
+    if !problems.is_empty() { fail not_ordinary(problems) }
+    if dry_run || pending.is_empty() { return report }
+    let at = iso_now()
+    let stopped: Option<str> = .None
+    for artifact in pending {
+        match design_place(root, artifact.path)? {
+            .Blocked(problem) => { stopped = .Some(problem) },
+            .Free(before) => {
+                if is_design_of(before, artifact) { report.unchanged.push(artifact.path.clone()) } else {
+                    write_atomically(join_path(root, artifact.path), artifact.file.bytes)?
+                    report.written.push(RestoredFile { path: artifact.path.clone(), before, sha256: artifact.file.sha256.clone() })
+                }
+            },
+        }
+        if stopped.is_some() { break }
+    }
+    if !report.written.is_empty() { report.ledger = .Some(logged_restore(state, config, report, at)?) }
+    if stopped is .Some(problem) { fail stopped_midway(problem, report) }
+    report
+}
+
+priv fn is_design_of(now: Option<FileSnapshot>, artifact: SnapshotArtifact) -> bool {
+    if now is .Some(file) { file.sha256 == artifact.file.sha256 } else { false }
+}
+
+/// `loadRestorable`: the snapshot `id` when it is whole, its task is not done, and neither the contract nor
+/// the pack asks for other designs now.
+priv fn restorable_snapshot(root: str, state: str, config: AriConfig, id: str) -> RestorableSnapshot needs { std.sys.Fs } fails { clikit.Fault } {
+    let entry = read_snapshot(state, id)?
+    let .Save { plan, .. } = entry.work else { fail exit_fault("Snapshot entry $id records a restore, not a saved plan", "Restore an entry that 'ari memory --snapshots' shows as a save") }
+    let problems = integrity_problems(entry)
+    if !problems.is_empty() { fail exit_fault("Snapshot $id is not intact: ${std.text.join(problems, "; ")}", "$NOTHING_CHANGED Restore another snapshot, or delete the entry file") }
+    let stored = read_task(root, entry.task, config)?
+    require_restorable(entry, plan, stored)?
+    let pack = resolve_pack(stored.task.contract.pack, list_project_packs(root)?)?
+    let allowed = snapshot_artifact_paths(pack, entry.task)
+    let stray: Vec<str> = []
+    let out = RestorableSnapshot { task: entry.task.clone(), context: plan.context.clone(), designs: [], not_restored: [] }
+    for one in plan.artifacts {
+        if !allowed.contains(one.path) { stray.push(one.path.clone()) }
+        if one.path.starts_with(DESIGNS_PREFIX) { out.designs.push(one.clone()) } else { out.not_restored.push(one.path.clone()) }
+    }
+    if !stray.is_empty() {
+        let verb = if stray.len() == 1 { "is" } else { "are" }
+        fail exit_fault("Snapshot $id names ${std.text.join(stray, ", ")}, which $verb not an artifact path of pack \"${pack.name}\"", "$NOTHING_CHANGED The entry was edited or the pack changed; delete the entry file")
+    }
+    out
+}
+
+/// `requireRestorable`.
+priv fn require_restorable(entry: SnapshotEntry, plan: SnapshotPlan, stored: StoredTask) fails { clikit.Fault } {
+    let (task, id) = (entry.task.clone(), entry.id.clone())
+    if stored.task.record.status is .Done {
+        fail exit_fault("Task \"$task\" is done, so its plan is final and snapshot $id cannot be restored", "$NOTHING_CHANGED 'ari memory --snapshots $id' prints what the snapshot held")
+    }
+    if hash_contract(stored.contract_text) == plan.contract_sha256 { return }
+    let hint = "$NOTHING_CHANGED If the change was intended, ask a person to accept it ('${accept_command(task)}') and take a new snapshot, or put the contract back from 'ari memory --snapshots $id' first"
+    fail exit_fault("The contract of \"$task\" changed since snapshot $id was taken, so the designs of that plan may no longer fit it", hint)
+}
+
+/// `inspect`: what stands at `path`, which must be an ordinary file or nothing.
+priv fn design_place(root: str, path: str) -> DesignPlace needs { std.sys.Fs } fails { clikit.Fault } {
+    let target = join_path(root, path)
+    let found = entry_at(target)?
+    let known: Map<str, bool> = Map.new()
+    if (found is .Some(s) && s.kind is .Symlink) || through_link(root, path, mut known)? { return .Blocked("$path is a symbolic link or lies behind one") }
+    let .Some(entry) = found else { return .Free(.None) }
+    if !(entry.kind is .File) { return .Blocked("$path is not a regular file") }
+    .Free(.Some(snapshot_of(read_bytes(target)?)))
+}
+
+/// `logRestore`: writes down what `report` replaced, and gives the id of the entry. The snapshot that was
+/// restored stays, however old it is.
+priv fn logged_restore(state: str, config: AriConfig, report: RestoreReport, at: str) -> str needs { Store } fails { clikit.Fault } {
+    let own = snapshots_of_task(state, report.task)?
+    let count = own.len()
+    own.retain { entry => entry.id != report.snapshot }
+    let pruned = surplus_snapshots(own, count, config.snapshots.keep)
+    let entry = write_snapshot_entry(state, at, report.task, pruned, .Restore { restores: report.snapshot.clone(), written: report.written.clone() })?
+    remove_snapshots(state, pruned)?
+    entry.id
+}
+
+priv fn not_ordinary(problems: [str]) -> clikit.Fault {
+    exit_fault("A restore would write through a path that is not an ordinary file: ${std.text.join(problems.to_vec(), "; ")}", "$NOTHING_CHANGED Replace it with a regular file or remove it, then restore again")
+}
+
+/// `stoppedMidway`: `problem` was found once some designs had been written.
+priv fn stopped_midway(problem: str, report: RestoreReport) -> clikit.Fault {
+    let .Some(ledger) = report.ledger else { return not_ordinary([problem.clone()]) }
+    let paths: Vec<str> = []
+    for one in report.written { paths.push(one.path.clone()) }
+    let hint = "The bytes that it replaced are kept in snapshot entry $ledger, which 'ari memory --snapshots $ledger' prints. Replace the path with a regular file or remove it, then restore again"
+    exit_fault("A restore stopped part-way: after it had written ${std.text.join(paths, ", ")}, $problem", hint)
+}
+
+/// `approvalNotice`: what a person has to do once designs were restored, nothing when none was.
+priv fn restore_notice(report: RestoreReport) -> Option<str> {
+    if report.written.is_empty() { return .None }
+    .Some("An approval covers the exact bytes it was given for, so an approval of the previous bytes no longer applies to the restored files; a human runs 'ari approve ${report.task}' again after reviewing them")
+}
+
+/// `report` as `ari memory --restore --json` writes it.
+priv fn restore_report_json(report: RestoreReport) -> std.json.Value {
+    let (left, written): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for path in report.not_restored { left.push(js_object([("path", clikit.str_json(path)), ("reason", clikit.str_json(OUTSIDE_DESIGNS))])) }
+    for one in report.written {
+        let before: Option<str> = if one.before is .Some(file) { .Some(file.sha256.clone()) } else { .None }
+        written.push(js_object([("before", clikit.opt_json(before)), ("path", clikit.str_json(one.path)), ("sha256", clikit.str_json(one.sha256))]))
+    }
+    let context = report.context
+    js_object([
+        ("context", js_object([("estimatedTokens", count_json(context.estimated_tokens)), ("knowledge", texts_json(context.knowledge)), ("sha256", clikit.str_json(context.sha256)), ("text", clikit.str_json(context.text))])),
+        ("dryRun", std.json.Value.Bool(report.dry_run)), ("ledger", clikit.opt_json(report.ledger)), ("notRestored", js_list(left)), ("notice", clikit.opt_json(restore_notice(report))), ("snapshot", clikit.str_json(report.snapshot)),
+        ("task", clikit.str_json(report.task)), ("unchanged", texts_json(report.unchanged)), ("written", js_list(written)),
+    ])
+}

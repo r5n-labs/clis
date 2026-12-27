@@ -1,0 +1,63 @@
+namespace ariadne
+
+/// The history as `ari memory --snapshots` lists it.
+priv struct SnapshotListing {
+    entries: Vec<SnapshotEntry>
+    unreadable: Vec<UnreadableSnapshot>
+}
+
+/// An entry of the history, and what of it is no longer as it was written down.
+@derive(std.Eq, std.Show)
+priv struct SnapshotView {
+    entry: SnapshotEntry
+    problems: Vec<str>
+}
+
+/// `listSnapshots`: the entries of `task`, or all of them. Those that cannot be read are always there, since
+/// nobody can tell whose they are.
+priv fn list_snapshots(root: str, task: Option<str>) -> SnapshotListing needs { Programs } fails { clikit.Fault } {
+    let wanted: Option<str> = if task is .Some(id) { .Some(require_task_id(id)?) } else { .None }
+    let history = read_snapshots(state_directory(root)?)?
+    history.entries.retain { entry => wanted.is_none() || wanted == .Some(entry.task.clone()) }
+    SnapshotListing { entries: history.entries.clone(), unreadable: history.unreadable.clone() }
+}
+
+/// `showSnapshot`.
+priv fn show_snapshot(root: str, id: str) -> SnapshotView needs { Programs } fails { clikit.Fault } {
+    let entry = read_snapshot(state_directory(root)?, id)?
+    let problems = integrity_problems(entry)
+    SnapshotView { entry, problems }
+}
+
+priv fn snapshot_listing_json(listing: SnapshotListing) -> std.json.Value {
+    let (rows, unreadable): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for entry in listing.entries { rows.push(snapshot_row_json(entry)) }
+    for one in listing.unreadable { unreadable.push(js_object([("id", clikit.str_json(one.id)), ("problem", clikit.str_json(one.problem))])) }
+    js_object([("entries", js_list(rows)), ("unreadable", js_list(unreadable))])
+}
+
+priv fn snapshot_view_json(view: SnapshotView) -> std.json.Value {
+    js_object([("entry", snapshot_entry_json(view.entry)), ("integrity", js_object([("ok", std.json.Value.Bool(view.problems.is_empty())), ("problems", texts_json(view.problems))]))])
+}
+
+/// `rowOf`: `entry` without what the files held.
+priv fn snapshot_row_json(entry: SnapshotEntry) -> std.json.Value {
+    let paths: Vec<str> = []
+    let nothing: std.json.Value = .Null
+    let (kind, tokens, reason, restores): (str, std.json.Value, Option<str>, Option<str>) = match entry.work {
+        .Save { plan, reason, .. } => (SNAPSHOT_SAVE_KIND.clone(), count_json(plan.context.estimated_tokens), reason.clone(), .None),
+        .Restore { restores, .. } => (SNAPSHOT_RESTORE_KIND.clone(), nothing, .None, .Some(restores.clone())),
+    }
+    let (stage, status, trigger): (Option<str>, Option<str>, Option<str>) = match entry.work {
+        .Save { trigger, plan, .. } => (plan.record.stage_name.clone(), .Some(name_of(TASK_STATUSES, plan.record.status)), .Some(name_of(SNAPSHOT_TRIGGERS, trigger))),
+        .Restore { .. } => (.None, .None, .None),
+    }
+    match entry.work {
+        .Save { plan, .. } => { for one in plan.artifacts { paths.push(one.path.clone()) } },
+        .Restore { written, .. } => { for one in written { paths.push(one.path.clone()) } },
+    }
+    js_object([
+        ("artifacts", texts_json(paths)), ("at", clikit.str_json(entry.at)), ("estimatedTokens", tokens), ("id", clikit.str_json(entry.id)), ("kind", clikit.str_json(kind)), ("pruned", texts_json(entry.pruned)),
+        ("reason", clikit.opt_json(reason)), ("restores", clikit.opt_json(restores)), ("stage", clikit.opt_json(stage)), ("status", clikit.opt_json(status)), ("task", clikit.str_json(entry.task)), ("trigger", clikit.opt_json(trigger)),
+    ])
+}
