@@ -96,8 +96,8 @@ priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask
     BlockedTask { task: Task { contract: task.contract.clone(), record }, withheld: shown.withheld.clone() }
 }
 
-/// `resolveTask`: a person answers a blocked task. The answer becomes a decision of the project, unless
-/// `ari run` asked.
+/// `resolveTask`: a person answers a blocked task. The question and the answer become a decision of the project,
+/// unless `ari run` asked.
 priv fn resolve_task(root: str, id: str, answer: str, signing: Signing) -> ResolvedTask needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let task = read_task(root, id, workspace.config)?.task
@@ -113,26 +113,26 @@ priv fn resolve_task(root: str, id: str, answer: str, signing: Signing) -> Resol
     if !by_run { require_entry_room(text, limit)? }
     let guard = entry_guard(root, answered, task.record.base)?
     let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: task.record.clone(), kind: .Answer, signing: signing.clone() }) { current => resolve_record(current, answer, at)? }?
-    let created: Option<str> = .None
+    let kept: Option<KeptAnswer> = .None
     let written = try update_record(root, workspace.state, id) { fresh =>
         let resolved = seal_decision(fresh, signed, .Answer) { current => resolve_record(current, answer, at)? }?
         if blocked_by_run(fresh) { return with_guard(guard) { => resolved.clone() }? }
         require_writable_scope(id, scope)?
         require_entry_room(text, limit)?
-        let draft = EntryDraft { kind: .Decision, scope: scope.clone(), text: text.clone() }
-        created = .Some(create_entry(root, workspace.state, draft, EntryOrigin { created: date_of(at), sources: [id.clone()] }, guard, .None)?.id.clone())
+        kept = .Some(keep_answer(root, workspace.state, fresh, text, scope, at, guard)?)
         resolved
     }
     match move written {
-        .Ok(record) => ResolvedTask { task: Task { contract: task.contract.clone(), record }, knowledge_id: created },
+        .Ok(record) => ResolvedTask { task: Task { contract: task.contract.clone(), record }, knowledge_id: if kept is .Some(entry) { .Some(kept_answer_id(entry)) } else { .None } },
         .Err(f) => {
-            if created is .Some(entry) { remove_file(knowledge_path(root, entry))? }
+            if kept is .Some(entry) { take_back_answer(root, entry)? }
             fail f
         },
     }
 }
 
-/// `requireEntryRoom`.
+/// `requireEntryRoom`: the limit counts the answer only. An agent wrote the question, so a person could not answer
+/// a long one otherwise.
 priv fn require_entry_room(text: str, limit: u64) fails { clikit.Fault } {
     if text.len() <= limit { return }
     fail exit_fault("The answer is ${text.len()} bytes, but a knowledge entry holds at most $limit", "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json")

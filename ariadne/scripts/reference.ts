@@ -1,5 +1,6 @@
 import { agentQueries } from "./reference-agents";
 import { approvalQueries } from "./reference-approvals";
+import { approveQueries } from "./reference-approve";
 import { cliQueries } from "./reference-cli";
 import { commandQueries } from "./reference-commands";
 import { decisionQueries } from "./reference-decisions";
@@ -53,6 +54,7 @@ import { yamlQueries } from "./reference-yaml";
 const queries: Record<string, Query> = {
   ...agentQueries,
   ...approvalQueries,
+  ...approveQueries,
   ...cliQueries,
   ...commandQueries,
   ...decisionQueries,

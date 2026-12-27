@@ -144,6 +144,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
 | `ari context --budget` takes any whole number, `1e21` too | at most 9,007,199,254,740,991 tokens; more is refused with exit code 2 | the number is printed in the answer and in the text, and above this limit it could not be kept exactly |
+| `ari approve <id> --answer <text>` records the answer alone as a decision, which `knowledge.maxEntryBytes` limits | the decision is the question, an empty line and `Answer: <text>`, and its id comes from the words of the question; the limit still counts the answer only, so an entry can be longer than `knowledge.maxEntryBytes` | a decision such as "yup" tells nobody what was decided, and a person cannot shorten what an agent asked |
+| | the characters of the question that nobody sees are written out, such as `\u001b`, and private data and local knowledge that got into the record by hand or became local after the block are taken out | the question is data of an agent, and the entry is committed |
+| The same answer to the same question of a task becomes a second entry | the active decision that holds both stays the only one; one that holds only the answer, as earlier versions wrote it, gets the question and keeps its id, scope and date. Another answer to the same question becomes an entry of its own, as before | one decision stands once in the knowledge |
 
 ## Sleep
 
@@ -232,6 +235,9 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | `Skipped the proposal file <name>: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
 | A signal while the proposal of a recorded decision is put away ends ari at once | ari says that it was interrupted and ends with the code of the signal; the decision stands, and its proposal shows as stale | a failed clean-up is only a warning, but an interruption must not be taken for one |
 | The list of what waits for a person holds every blocked task | a question of a task that is done on the default branch (`refs/remotes/origin/HEAD`) is left out; `ari approve <id> --answer` still answers it, and when ari cannot tell, the question is shown | the branch of a merged task keeps its last state, so a clone with several working trees went on asking what nobody has to answer |
+| Enter with nothing ticked in the form of `ari approve` says "Please select at least one option." and explains Space and Enter in place of the line with the keys | it says "Pick at least one decision, or press Esc to record nothing", and the keys stay below it | who wants to record nothing looks for the way out |
+| A tab in a question of the form stands as a tab | it stands as two spaces | the width of a tab depends on the place where it starts, so a line with one could leave the frame |
+| The description of a decision in the form is cut after 99 UTF-16 units, also inside a character | it is cut in front of that character | half a character is not text |
 
 ## Presence
 

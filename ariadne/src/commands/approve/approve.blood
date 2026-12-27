@@ -1,0 +1,168 @@
+namespace ariadne
+
+/// The options of `ari approve`, as the command line gives them.
+@derive(std.Eq, std.Show)
+priv struct ApproveFlags {
+    accept: Option<str> = .None
+    answer: Option<str> = .None
+    config: bool = false
+    contract: bool = false
+    onto: Option<str> = .None
+    reason: Option<str> = .None
+    revoke: bool = false
+    yes: bool = false
+}
+
+/// `ApproveMode`: what `ari approve` is asked to do.
+@derive(std.Eq, std.Show)
+priv enum ApproveMode {
+    /// Lists what waits, and has a person pick from it.
+    List,
+    Accept { codes: Vec<str> },
+    /// Shows the commands that ari would run, and trusts them when the person says so or `yes` is set.
+    Trust { yes: bool },
+    Revoke,
+    Stage { task: str },
+    Answer { task: str, text: str },
+    Contract { task: str, reason: str, onto: Option<str> },
+}
+
+priv const STAGE_FORM: str = "ari approve <id>"
+priv const ACCEPT_FORM: str = "ari approve --accept <code>[,<code>...]"
+priv const ANSWER_FORM: str = "ari approve <id> --answer <text>"
+priv const CONTRACT_FORM: str = "ari approve <id> --contract --reason <text> [--onto <ref>]"
+priv const CONFIG_FORM: str = "ari approve --config [--yes | --revoke]"
+
+priv fn approve_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "approve",
+        description: "Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands",
+        options: [
+            clikit.OptionDoc { flag: "--accept", value: "value", description: "Record the listed decisions with these codes, comma-separated, after one confirmation" },
+            clikit.OptionDoc { flag: "--answer", value: "value", description: "Answer a blocked task's question, record it as a decision and resume it" },
+            clikit.OptionDoc { flag: "--config", description: "Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke" },
+            clikit.OptionDoc { flag: "--contract", description: "Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)" },
+            clikit.OptionDoc { flag: "--onto", value: "value", description: "With --contract: move the base to the merge base of HEAD and this ref" },
+            clikit.OptionDoc { flag: "--reason", value: "value", description: "With --contract: why the contract or locked files changed" },
+            clikit.OptionDoc { flag: "--revoke", description: "With --config: forget the trust record of this repository" },
+            clikit.OptionDoc { flag: "--yes", short: "-y", description: "With --config: trust the commands without asking" },
+        ],
+        positionals: [clikit.PositionalDoc { name: "id", description: "Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal" }],
+        examples: [
+            "ari approve",
+            "ari approve --accept 7K2M9QXA",
+            "ari approve --accept 7K2M9QXA,3FW8R1TB",
+            "ari approve add-profile-inheritance",
+            "ari approve add-profile-inheritance --answer \"No; secrets stay per profile\"",
+            "ari approve add-profile-inheritance --contract --reason \"Widen scope to the loader\"",
+            "ari approve --config",
+            "ari approve --config --yes",
+            "ari approve --config --revoke --json",
+        ],
+    }
+}
+
+/// `ari approve`. Only a person runs it: every decision waits until they confirm that they are there.
+priv fn run_approve(flags: ApproveFlags, id: Option<str>, json: bool) -> clikit.Outcome needs { Deciding } fails { clikit.Fault } {
+    require_outside_run("ari approve", .None)?
+    let mode = approve_mode(flags, id)?
+    let here = project_root()?
+    let (task, asked): (str, Verdict) = match mode {
+        .List => return decide_from_list(here, json)?,
+        .Accept { codes } => return accept_codes(here, codes, json)?,
+        .Trust { yes } => {
+            let report = show_or_grant_trust(here, json, yes)?
+            return clikit.Outcome { doc: trust_report_json(report), text: render_trust(report), code: if trust_report_failed(report) { 1 } else { 0 } }
+        },
+        .Revoke => {
+            confirm_revoke(trust_key(here), json)?
+            let report = revoke_trust(here)?
+            return clikit.Outcome { doc: revoke_report_json(report), text: render_revoke(report) }
+        },
+        .Stage { task } => (task.clone(), .Stage { by: "" }),
+        .Answer { task, text } => (task.clone(), .Answer { text: text.clone() }),
+        .Contract { task, reason, onto } => (task.clone(), .Contract { reason: reason.clone(), onto: onto.clone() }),
+    }
+    let root = holder_of(here, task)?
+    let verdict: Verdict = if asked is .Stage { .. } { .Stage { by: named_approver(root)? } } else { asked.clone() }
+    let choice = choice_of(root, PendingDecision { id: task, verdict })?
+    let recorded = decide_one(here, choice, json)?
+    clikit.Outcome { doc: recorded_json(recorded), text: done_text(.Task(recorded), [], colour_supported()) }
+}
+
+/// `approver`: the person whom git names in `root`.
+priv fn named_approver(root: str) -> str needs { Programs } fails { clikit.Fault } {
+    if git_user_name(root)? is .Some(by) { return by }
+    fail clikit.fault(
+        "ApproverUnknown",
+        "git user.name is not set in $root, so the approval cannot say who gave it",
+        "Run 'git config --global user.name \"<your name>\"', then run the command again",
+    )
+}
+
+/// `resultOf`: the document about one recorded decision.
+priv fn recorded_json(recorded: RecordedDecision) -> std.json.Value {
+    let id = ("id", clikit.str_json(recorded.record.id))
+    let status = ("status", clikit.str_json(name_of(TASK_STATUSES, recorded.record.status)))
+    match recorded.outcome {
+        .Answer { knowledge_id } => js_object([id, ("knowledgeId", clikit.opt_json(knowledge_id)), status]),
+        .Contract { reason } => js_object([("base", clikit.opt_json(recorded.record.base)), id, ("reason", clikit.str_json(reason)), status]),
+        .Stage { by, stage, snapshot, .. } => {
+            let members: Vec<(str, std.json.Value)> = [("by", clikit.str_json(by)), id, ("stage", clikit.opt_json(stage))]
+            if snapshot is .Some(saved) { members.push(("snapshot", clikit.str_json(saved))) }
+            js_object(members)
+        },
+    }
+}
+
+/// `acceptedCodes`: the codes of the list `text`, each once.
+priv fn accepted_codes(text: str) -> Vec<str> fails { clikit.Fault } {
+    let words: Vec<str> = []
+    for word in text.split(CODE_SEPARATOR) { words.push(js_trimmed(word)) }
+    if words.all({ word => word.is_empty() }) { fail clikit.usage_error("--accept needs a code", "Run '$ACCEPT_FORM'") }
+    let out: Vec<str> = []
+    for word in words {
+        let .Some(code) = read_item_code(word) else { fail clikit.usage_error("\"$word\" is not a code of the list", "Run '$ACCEPT_FORM' with codes that the list shows") }
+        if !out.contains(code) { out.push(code) }
+    }
+    out
+}
+
+/// `approveMode`: what `flags` and the operand `id` ask for, or what is wrong with them.
+priv fn approve_mode(flags: ApproveFlags, id: Option<str>) -> ApproveMode fails { clikit.Fault } {
+    let modes: Vec<str> = []
+    if flags.accept.is_some() { modes.push("--accept") }
+    if flags.answer.is_some() { modes.push("--answer") }
+    if flags.contract { modes.push("--contract") }
+    if flags.config { modes.push("--config") }
+    if modes.len() > 1 {
+        fail clikit.usage_error("${std.text.join(modes, " and ")} exclude each other", "Pass one of them: '$ACCEPT_FORM', '$ANSWER_FORM', '$CONTRACT_FORM' or '$CONFIG_FORM'")
+    }
+    if !flags.config && (flags.yes || flags.revoke) { fail clikit.usage_error("${if flags.yes { "--yes" } else { "--revoke" }} applies only with --config", "Run '$CONFIG_FORM'") }
+    if !flags.contract && (flags.reason.is_some() || flags.onto.is_some()) {
+        fail clikit.usage_error("${if flags.reason.is_some() { "--reason" } else { "--onto" }} applies only with --contract", "Run '$CONTRACT_FORM'")
+    }
+    if flags.accept is .Some(codes) {
+        if id.is_some() { fail clikit.usage_error("--accept takes codes, not a task id", "Run '$ACCEPT_FORM'") }
+        return .Accept { codes: accepted_codes(codes)? }
+    }
+    if flags.config {
+        if id.is_some() { fail clikit.usage_error("--config takes no task id", "Run '$CONFIG_FORM'") }
+        if flags.yes && flags.revoke { fail clikit.usage_error("--yes and --revoke conflict", "Run '$CONFIG_FORM'") }
+        return if flags.revoke { .Revoke } else { .Trust { yes: flags.yes } }
+    }
+    let form: str = if flags.answer.is_some() { ANSWER_FORM } else if flags.contract { CONTRACT_FORM } else { STAGE_FORM }
+    let .Some(task) = id else {
+        if flags.answer.is_none() && !flags.contract { return .List }
+        fail clikit.usage_error("ari approve needs a task id", "Run '$form', or '$CONFIG_FORM'")
+    }
+    if flags.answer is .Some(text) {
+        if is_js_blank(text) { fail clikit.usage_error("--answer needs a non-empty text", "Run '$form'") }
+        return .Answer { task: task.clone(), text: text.clone() }
+    }
+    if !flags.contract { return .Stage { task: task.clone() } }
+    let reason = flags.reason.clone() ?? ""
+    if is_js_blank(reason) { fail clikit.usage_error("--contract needs --reason with a non-empty text", "Run '$form'") }
+    if flags.onto is .Some(onto) && is_js_blank(onto) { fail clikit.usage_error("--onto must not be empty", "Leave --onto out, or run '$form'") }
+    .Contract { task: task.clone(), reason, onto: flags.onto.clone() }
+}

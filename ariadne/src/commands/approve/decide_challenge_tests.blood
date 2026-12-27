@@ -1,0 +1,62 @@
+namespace ariadne
+
+/// A security key that never signs, and what it was asked to sign stands in the home.
+priv const REFUSING_KEY: str = r#"
+["sh","mkdir -p ../keys; echo '<touch-key> a security key' >../keys/touch.pub; echo handle >../keys/touch; git config --global gpg.format ssh; git config --global gpg.ssh.program \"$(cd ../bin; pwd)/ssh-keygen\"; git config --global user.signingkey \"$(cd ../keys; pwd)/touch\"; echo refuse >../mode"]
+"#
+
+/// Command lines, whose words stand between bars.
+priv const CHALLENGED: [str; 4] = [
+    "approve|--accept|<answer first-part>,<answer second-part>",
+    "approve|first-part|--answer|Plain",
+    "approve|first-part|--contract|--reason|Moved|--onto|base",
+    "approve|--config|--revoke",
+]
+
+/// Command lines that another ari keeps waiting, each with what stays as it was. A story cannot hold the lock, because
+/// the clock of the recorder stands still and TypeScript would wait for ever.
+priv const BUSY: [(str, str); 2] = [
+    ("approve|--accept|<answer first-part>,<answer second-part>", "one touch must not answer two requests, so nothing was recorded"),
+    ("approve|--config|--revoke", "one touch must not answer two requests, so the trust record was kept"),
+]
+
+/// `line` as the words of a step, behind the surroundings that the step `ari` takes first.
+priv fn barred_words(line: str) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [js_object([])]
+    for word in line.split("|") { out.push(clikit.str_json(word)) }
+    out
+}
+
+/// The stories compare the texts of `pictured` with TypeScript, and this one shows that the key signs their digests.
+@timeout(ms: 600000)
+test "decide: a security key signs the digest of the text that stands for the decisions, one request at a time" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-challenge")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        let story = "${REFUSING_KEY.replace("<touch-key>", ECDSA_TOUCH_KEY)}${TWO_ANSWERS.trim_start()}"
+        let vars = std.sys.EnvMap.set(story_user(home, .Kept)?, STAND_IN_VARIABLE, "unavailable")?
+        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            for line in task_lines(root, task_steps_of(story)?)? { assert !line.starts_with("refused") }
+            let asked = std.path.join(home, "asked-$PRESENCE_NAMESPACE")
+            for line in CHALLENGED {
+                let words = barred_words(line)
+                let texts = texts_of(deciding_act(root, "pictured", words[1..])? ?? .Null)
+                assert texts.len() == 1
+                let told = compact_json(deciding_act(root, "ari", words)? ?? .Null)
+                assert told.starts_with("{\"code\":1")
+                assert read_file(asked)?.starts_with("$PRESENCE_NAMESPACE v1\ndigest ${sha256_hex(std.bytes.of_str(texts[0]))}\nnonce ")
+                remove_file(asked)?
+            }
+            std.sys.Fs.make_dir_all(dir_name(touch_lock_path()?))?
+            put(touch_lock_path()?, "${std.sys.Process.pid()}\n")?
+            for (line, kept) in BUSY {
+                let told = compact_json(deciding_act(root, "ari", barred_words("$line|--json"))? ?? .Null)
+                assert told.contains("\"_tag\":\"PresenceBusy\"") && told.contains(kept) && !std.sys.Fs.exists(asked)?
+            }
+        }
+    }
+}
