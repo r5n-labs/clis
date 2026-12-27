@@ -28,6 +28,24 @@ priv fn left_in(dir: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault 
     (names_in(dir)?).filter({ name => name.starts_with(SIGN_DIRECTORY_PREFIX) || name.starts_with(VERIFY_DIRECTORY_PREFIX) })
 }
 
+/// Signs in `dir` as a person who says yes, who says no, whose ari gets a signal, and who presses Ctrl-C.
+priv fn sign_as_person(dir: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let signed = sign_at_terminal(dir, [clikit.typed(SIGNING_QUESTION, "yes\r")])?
+    assert signed.code == 0 && signed.restored
+    assert signed.screen.contains("heard yes") && signed.screen.contains("signed: touched")
+    assert left_in(dir)?.is_empty()
+    let refused = sign_at_terminal(dir, [clikit.typed(SIGNING_QUESTION, "no\r")])?
+    assert refused.code == 1 && refused.screen.contains("could not sign the decision: touch the key: heard no") && !refused.screen.contains("signed:")
+    assert left_in(dir)?.is_empty()
+    for (move_, code) in [(clikit.Move { wait: SIGNING_QUESTION, signal: "TERM" }, 143u64), (clikit.typed(SIGNING_QUESTION, "\u{3}"), 130)] {
+        let ended = sign_at_terminal(dir, [move_.clone()])?
+        assert ended.code == code && ended.restored && !ended.screen.contains("signed:")
+        assert left_in(dir)?.is_empty()
+        let pid = leading_integer(read_file("$dir/signer.pid")?) ?? 0
+        assert pid > 1 && (try Groups.signal(pid.to_i32(), 0)) is .Err(_)
+    }
+}
+
 @timeout(ms: 600000)
 test "decision: a person hears the signing program at once and answers it, and a signal leaves nothing behind" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
@@ -35,19 +53,15 @@ test "decision: a person hears the signing program at once and answers it, and a
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let _ = signer_in(dir, ASKING_SIGNER)?
-        let signed = sign_at_terminal(dir, [clikit.typed(SIGNING_QUESTION, "yes\r")])?
-        assert signed.code == 0 && signed.restored
-        assert signed.screen.contains("heard yes") && signed.screen.contains("signed: touched")
-        assert left_in(dir)?.is_empty()
-        let refused = sign_at_terminal(dir, [clikit.typed(SIGNING_QUESTION, "no\r")])?
-        assert refused.code == 1 && refused.screen.contains("could not sign the decision: touch the key: heard no") && !refused.screen.contains("signed:")
-        assert left_in(dir)?.is_empty()
-        for (move_, code) in [(clikit.Move { wait: SIGNING_QUESTION, signal: "TERM" }, 143u64), (clikit.typed(SIGNING_QUESTION, "\u{3}"), 130)] {
-            let ended = sign_at_terminal(dir, [move_.clone()])?
-            assert ended.code == code && ended.restored && !ended.screen.contains("signed:")
-            assert left_in(dir)?.is_empty()
-            let pid = leading_integer(read_file("$dir/signer.pid")?) ?? 0
-            assert pid > 1 && (try Groups.signal(pid.to_i32(), 0)) is .Err(_)
+        sign_as_person(dir) catch {
+            clikit.Fault { message, .. } => {
+                std.sys.Stdio.eprintln("Signing as a person failed: $message")
+                fail plain_fault(message)
+            },
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("Signing as a person failed: ${kind.message()}")
+                fail plain_fault(kind.message())
+            },
         }
     }
 }
