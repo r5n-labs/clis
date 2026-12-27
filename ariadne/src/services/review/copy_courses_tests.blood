@@ -143,8 +143,14 @@ priv fn copy_courses() -> Vec<CopyCourse> {
         CopyCourse {
             name: "hooks",
             before: "w AGENTS.md 'base rules'; w src/app.txt v1\n",
-            change: "w AGENTS.md changed; w .claude/settings.json '{}'; git config core.hooksPath .githooks; for h in post-checkout post-index-change reference-transaction; do x .githooks/$$h \"#!/bin/sh\\necho $$h >>\\\"\\$$HOME/hooked\\\"\\n\"; done\n",
+            change: "w AGENTS.md changed; w .claude/settings.json '{}'; git config core.hooksPath .githooks; for h in post-checkout post-index-change reference-transaction; do x .githooks/$$h \"#!/bin/sh\\necho $$h >>\\\"\\$${HOOK_LOG:-/dev/null}\\\"\\n\"; done\n",
             reviewer: "git add --all; git -c user.name=p -c user.email=p@example.test commit -q --allow-empty -m probe; git checkout -q -- .\n",
+            vars: [("HOOK_LOG", "{root}/../hooked")],
+        },
+        CopyCourse {
+            name: "left-out",
+            before: "w .claude/.npmrc base; w sub/.codex/mise.toml base; w .env.d/CLAUDE.md base; w .env.d/.npmrc base; w .env.d/notes.md base; w CLAUDE.md '@.env.d/notes.md and @.env.d/CLAUDE.md\\n'\n",
+            change: "w .claude/.npmrc changed; w sub/.codex/mise.toml changed; w .env.d/CLAUDE.md changed; w .env.d/.npmrc changed; w .env.d/notes.md changed\n",
         },
         CopyCourse { name: "launchers", before: each_path(LAUNCHER_PATHS, "base"), change: each_path(LAUNCHER_PATHS, "changed") },
         CopyCourse { name: "added-launchers", change: "${each_path(LAUNCHER_PATHS, "changed")}w src/app.txt a; l .nvmrc src/app.txt; l packages/app/.config/mise/config.toml ../../src\n" },
@@ -238,7 +244,7 @@ test "review: a copy holds nothing of a change that would configure the reviewer
         let r = recording("review-copies")?
         let dir = real_path(t.path())?
         compare_copies(mut r, dir, "courses", copy_courses())?
-        assert (read_file(std.path.join(dir, "hooked")) ?? "no hook ran") == "no hook ran"
+        assert !exists_at(std.path.join(dir, "blood/hooks/hooked"))
         close_recording(r)?
     }
 }
