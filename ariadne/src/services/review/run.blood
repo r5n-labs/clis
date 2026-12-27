@@ -1,0 +1,8 @@
+namespace ariadne
+
+/// `agentReviewGate`: the review of the change by the agent that the configuration names. The rest of B2
+/// writes it; until then the gate fails and never passes.
+priv fn agent_review_gate(input: StageInput, stage: str, mut ledger: Option<Ledger>) -> GateResult needs { Workflow } fails { clikit.Fault } {
+    let _ = ledger
+    fail plain_fault("This ari cannot start a reviewer for stage \"$stage\" of \"${input.task.contract.id}\" yet")
+}
