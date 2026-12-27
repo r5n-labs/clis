@@ -1,0 +1,47 @@
+#!/bin/sh
+# Stands in for ssh-keygen in the tests of signed decisions. It writes every call to keygen.log in the
+# directory above its own, and does what the word in the file `mode` there says. A signature is the
+# namespace, the key and the signed text in the clear, so a changed text, another namespace and a key
+# that is not listed are refused, in words that no version of the real program can change.
+top=$(dirname "$0")/..
+log=$top/keygen.log
+mode=$(cat "$top/mode" 2>/dev/null || echo right)
+relative=no
+case ":$PATH:" in *::* | *:[!/]*) relative=yes ;; esac
+echo "$(basename "$0") $2 TZ=${TZ-none} relative=$relative mode=$mode" >>"$log"
+for word in "$@"; do echo "  $word" >>"$log"; done
+
+refuse() {
+  echo "$1" >&2
+  exit 255
+}
+
+case $2 in
+  sign)
+    public=$6
+    case $6 in *.pub) ;; *) public=$6.pub ;; esac
+    { ls -l "$7" | cut -c1-10; cat "$public"; } >>"$log"
+    case $mode in
+      refuse) refuse 'touch the key' ;;
+      silent) exit 3 ;;
+      none) exit 0 ;;
+      half) echo part >"$7.sig" && refuse 'lost the key' ;;
+      bytes) printf 'a\377b\015\012\012  c \012' >&2 && exit 1 ;;
+      killed) kill -KILL $$ ;;
+    esac
+    { echo "signature $4 $(cut -d' ' -f2 "$public")"; cat "$7"; } >"$7.sig"
+    ;;
+  verify)
+    case $mode in
+      quiet) exit 4 ;;
+      twice) echo "$4:1: bad line in $4" && echo "  see $4  " >&2 && exit 1 ;;
+      lines) printf 'one\015\012\012 two \015\012' >&2 && printf 'three' && exit 1 ;;
+      anything) exit 0 ;;
+    esac
+    { read -r word namespace key; signed=$(cat; echo .); } <"${10}"
+    given=$(cat; echo .)
+    [ "$word $namespace" = "signature $8" ] || refuse 'the signature is for something else'
+    [ "$signed" = "$given" ] || refuse 'the text was changed'
+    grep -q "^$6 .*$key" "$4" || refuse "$6 is not allowed by $4"
+    ;;
+esac

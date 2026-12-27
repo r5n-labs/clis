@@ -30,7 +30,9 @@ const TEMPORARY = /ari-(sign|verify)-[^/\s">]+/g;
 const LOG = "keygen.log";
 const root = fs.realpathSync(process.cwd());
 const at = (path = ""): string => join(root, path);
-const text = (words: string[]): string => words.join(" ").replaceAll("\\n", "\n").replaceAll("<dir>", root);
+const searchPath = process.env.PATH ?? "";
+const text = (words: string[]): string =>
+  words.join(" ").replaceAll("\\n", "\n").replaceAll("<dir>", root).replaceAll("<path>", searchPath);
 
 function put(path: string, content: string): void {
   fs.mkdirSync(dirname(at(path)), { recursive: true });
