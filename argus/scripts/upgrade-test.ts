@@ -20,6 +20,8 @@ const SYSTEM_PATH = "/usr/bin:/bin";
 const PATH = process.env.PATH ?? SYSTEM_PATH;
 const PATH_WITH_BUN = `${dirname(process.execPath)}:${SYSTEM_PATH}`;
 const MAX_QUESTIONS = 16;
+const PATTERNS_SINCE_FORMER = ["**/*.blood"];
+const JSON_INDENT = 2;
 const SOURCE = "export function total(values: number[]): number {\n  return values.length;\n}\n";
 
 const releases: Record<string, Release> = {};
@@ -165,7 +167,9 @@ async function survivesUpdate({ install, name, root }: Installer, former: Manife
 
   const fresh = newProject(`fresh project of ${name}`);
   await argus(["init"], fresh.directory);
-  assert.equal(fresh.config(), written);
+  const formerConfig = JSON.parse(written) as { include: string[] };
+  const expected = { ...formerConfig, include: [...formerConfig.include, ...PATTERNS_SINCE_FORMER] };
+  assert.equal(fresh.config(), `${JSON.stringify(expected, null, JSON_INDENT)}\n`);
 }
 
 try {
