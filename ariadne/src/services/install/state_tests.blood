@@ -188,7 +188,7 @@ priv const PLACES_STORY: str = r##"
 priv fn install_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { StoryPlaces } fails { clikit.Fault } {
     let project = join_path(root, TEST_PROJECT)
     match name {
-        "ari" | "person" | "run-ari" | "run-person" => .Some(installing_step(root, name, args)?),
+        "ari" | "person" | "take" | "person-take" | "run-ari" | "run-person" | "run-take" | "run-person-take" => .Some(installing_step(root, name, args)?),
         "trust" => {
             let config = read_ari_config(project)?
             let status = trust_status(project, config)?
@@ -314,7 +314,6 @@ priv fn fenced_install_step(root: str, name: str, args: [std.json.Value]) -> Opt
 
 /// Fails unless the home, everything that an installation writes there and the hooks of git lie in `root`.
 priv fn require_story_inside(root: str) needs { UserPlaces } fails { clikit.Fault } {
-    require_installation_inside(root)?
     require_user_files_inside(root)?
     let project = join_path(root, TEST_PROJECT)
     if exists_at(join_path(project, ".git")) && (try git_hooks_directory(project)) is .Ok(directory) { require_inside(root, join_path(project, directory))? }
@@ -356,6 +355,7 @@ priv fn file_line(root: str, file: str) -> str needs { std.sys.Fs } fails { clik
     let place = join_path(root, file)
     let stats = std.sys.Fs.lstat(place)?
     if stats.kind is .Symlink { return "$file link ${std.sys.Fs.read_link(place)?}" }
+    if stats.kind is .Dir { return "$file ${if (stats.mode & 0o077) == 0 { "private" } else { "open" }} directory" }
     "$file ${if (stats.mode & 0o077) == 0 { "private" } else { "open" }} ${js_string(read_file(place)?)}"
 }
 

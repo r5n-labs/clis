@@ -173,7 +173,9 @@ priv fn store_json(store: ReceiptStore) -> std.json.Value {
 /// may touch the settings of the person who runs it.
 priv fn require_user_files_inside(root: str) needs { UserPlaces } fails { clikit.Fault } {
     require_installation_inside(root)?
-    for (_, agent) in HOOK_AGENTS { require_inside(root, user_hook_location(agent)?)? }
+    let places: Vec<str> = []
+    for (_, agent) in HOOK_AGENTS { places.push(user_hook_location(agent)?) }
+    require_all_inside(root, places)?
 }
 
 /// `managed_step` behind a fence around `root`. A refusal of the fence fails the whole story, also when the step
