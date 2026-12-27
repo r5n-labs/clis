@@ -1,0 +1,144 @@
+namespace ariadne
+
+priv const DONE_COMMAND: str = "ari done"
+
+/// `SessionStart`: what an agent reads when its session starts, and what the person does.
+priv struct SessionStart {
+    text: str
+    notice: Option<SetupNotice> = .None
+}
+
+/// `sessionStart`: the brief or the context of the active task, the next action, the first problem of the setup, the
+/// rules and the import hint. A part that cannot be built is left out, and `warnings` says so. The hook of
+/// the user shows nothing of a project whose commands nobody has trusted.
+priv fn session_start(workspace: ActiveWorkspace, agent: HookAgent, mut warnings: Vec<str>, scope: InstallScope) -> SessionStart needs { Store, clikit.Sys } fails { clikit.Fault } {
+    if scope is .User && is_untrusted(workspace)? { return SessionStart { text: fixed_session_text(UNTRUSTED_SETUP_LINE)? } }
+    let first_name = if workspace.task.is_none() { "the session brief" } else { "the context pack" }
+    let first = session_part(mut warnings, first_name, try first_part(workspace))?
+    if first is .Some((_, more)) { warnings.append_move(more.clone()) }
+    let action = session_part(mut warnings, "the next action", try next_lines(workspace.root))?
+    if start_update_refresh()? is .Some(warning) { warnings.push(warning.clone()) }
+    let setup = setup_part(workspace, agent, mut warnings, scope)?
+    let imports = import_part(workspace, mut warnings)?
+    let parts = SessionParts { action, setup: if setup_line(setup) is .Some(line) { [line.clone()] } else { [] }, imports }
+    if first is .Some((.Some(text), _)) { parts.first = .Some(text.clone()) }
+    SessionStart { text: with_fixed_parts(parts, scope)?, notice: setup_notice(setup, workspace.root) }
+}
+
+/// `attemptPart`: what `built` gave, or `.None` and a warning that `name` is missing.
+priv fn session_part<T>(mut warnings: Vec<str>, name: str, move built: Result<T, clikit.Fault>) -> Option<T> fails { clikit.Fault } {
+    match move built {
+        .Ok(value) => .Some(value),
+        .Err(f) => {
+            left_out(mut warnings, "$name out of the session start", f)?
+            .None
+        },
+    }
+}
+
+/// Adds the warning that ari left `what`, because of `f`. The end of an interrupted wait goes on.
+priv fn left_out(mut warnings: Vec<str>, what: str, f: clikit.Fault) fails { clikit.Fault } {
+    if is_interruption(f) { fail f.clone() }
+    warnings.push("ari left $what (${f.message})")
+}
+
+/// `untrusted`: whether the configuration names commands that nobody has trusted here, or that cannot be told.
+priv fn is_untrusted(workspace: ActiveWorkspace) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    if trusted_by_environment() { return false }
+    match (try trust_status(workspace.root, workspace.config)) {
+        .Ok(status) => needs_trust(status),
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            true
+        },
+    }
+}
+
+/// `firstPart`: the context of the active task, or the brief unless `hooks.brief` turns it off, and the warnings of the
+/// brief.
+priv fn first_part(workspace: ActiveWorkspace) -> (Option<str>, Vec<str>) needs { Programs, FileMode } fails { clikit.Fault } {
+    let .Some(task) = workspace.task else {
+        if !workspace.config.hooks_brief { return (.None, []) }
+        let brief = session_brief(workspace)?
+        return (.Some(brief.text), brief.warnings)
+    }
+    let id = task.contract.id
+    append_journal(workspace.state, JournalEvent { at: iso_now(), type_: .Session, task: id.clone(), detail: Map.new() })?
+    (.Some(build_context(workspace.root, ContextOptions { id: .Some(id.clone()) })?.text), [])
+}
+
+/// `nextLines`: the one thing to do next, and the command or the person that it takes.
+priv fn next_lines(root: str) -> str needs { Programs } fails { clikit.Fault } {
+    let next = next_action_for(root)?
+    "Next: ${next.instruction}\n${action_line(next)}"
+}
+
+priv fn action_line(next: NextAction) -> str needs { std.sys.Env } {
+    let task = next.task ?? ""
+    match next.action {
+        .Resolve => "Wait: a person answers. Suggest an answer with 'ari propose $task --answer \"<text>\"', and tell them the one command that it prints.",
+        .Wait => "Wait: ask a person to run 'ari approve $task' for stage ${next.stage ?? ""}.",
+        .Continue | .Start | .Fix | .Ready | .New => {
+            let commands = next.commands.clone()
+            if inside_run() { commands.retain { command => command != DONE_COMMAND } }
+            "Run: ${std.text.join(commands, ", ")}"
+        },
+    }
+}
+
+/// `setupPart`: the problems of the setup. An agent of `ari run` cannot repair them, so it hears of none.
+priv fn setup_part(workspace: ActiveWorkspace, agent: HookAgent, mut warnings: Vec<str>, scope: InstallScope) -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
+    if inside_run() { return [] }
+    let input = SetupInput { agent: .Some(agent), workspace: .Some(workspace.clone()), user_copy: scope is .User }
+    match (try run_setup_probes(input, ALL_SETUP)) {
+        .Ok(result) => result.findings.clone(),
+        .Err(f) => {
+            left_out(mut warnings, "the setup check out of the session start", f)?
+            []
+        },
+    }
+}
+
+/// `importPart`: the hint that the memory of Claude Code holds files that nobody decided about.
+priv fn import_part(workspace: ActiveWorkspace, mut warnings: Vec<str>) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    if inside_run() { return [] }
+    let root = workspace.root
+    let context = ImportContext { root: root.clone(), local: workspace.local.clone(), main_checkout: workspace.main_checkout.clone(), cwd: root.clone() }
+    match (try import_hint(context, false) { => auto_memory_decision_at(root, workspace.main_checkout)?.off }) {
+        .Ok(pending) => if pending is .Some(count) { import_hint_lines(count) } else { [] },
+        .Err(f) => {
+            left_out(mut warnings, "the import hint out", f)?
+            []
+        },
+    }
+}
+
+/// `repositoryRootOf`: the innermost repository around the absolute `path`, by the entry `.git` alone.
+priv fn repository_root_of(path: str) -> Option<str> needs { std.sys.Fs } {
+    for directory in directories_from(path) { if exists_at(join_path(directory, GIT_ENTRY)) { return .Some(directory.clone()) } }
+    .None
+}
+
+/// `ariStateAbove`: whether a directory around the absolute `path` is a project of ari.
+priv fn is_below_project(path: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    let known = KnownPlaces {}
+    for directory in directories_from(path) { if holds_project(mut known, directory)? { return true } }
+    false
+}
+
+/// `path`, or its directory when it is none, and every directory above.
+priv fn directories_from(path: str) -> Vec<str> needs { std.sys.Fs } {
+    directories_above(if is_directory_at(path) { path } else { dir_name(path) })
+}
+
+/// `hooksWithoutState`: whether the repository around `path` has the hooks of ari for `agent`. Settings that cannot
+/// be read have none.
+priv fn has_hooks_at(path: str, agent: HookAgent) -> bool needs { std.sys.Fs } {
+    let .Some(root) = repository_root_of(path) else { return false }
+    agent_hooks_installed(root, adapter_of(agent)) ?? false
+}
+
+/// `ariInstalledAt`.
+priv fn is_ari_installed_at(path: str, agent: HookAgent) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    is_below_project(path)? || has_hooks_at(path, agent)
+}

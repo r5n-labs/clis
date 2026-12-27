@@ -7,6 +7,7 @@ import { formatQueries } from "./reference-formats";
 import { gateQueries } from "./reference-gates";
 import { gitQueries } from "./reference-git";
 import { guardQueries } from "./reference-guard";
+import { hookEventQueries } from "./reference-hook-events";
 import { hookQueries } from "./reference-hooks";
 import { importQueries } from "./reference-import";
 import { journalQueries } from "./reference-journal";
@@ -56,6 +57,7 @@ const queries: Record<string, Query> = {
   ...gateQueries,
   ...gitQueries,
   ...guardQueries,
+  ...hookEventQueries,
   ...hookQueries,
   ...importQueries,
   ...journalQueries,
