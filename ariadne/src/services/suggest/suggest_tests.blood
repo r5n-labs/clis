@@ -308,17 +308,32 @@ test "cli: the watch over the suggestions sees a program that ari starts by its 
     }
 }
 
-test "cli: the help suggests what TypeScript suggests for the same project, home and environment, and starts no program" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
-        let r = recording("suggestions")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-suggestions")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        try {
-            compare_suggestions(mut r, "states", dir, SUGGEST_CASES)?
-            compare_suggestions(mut r, "thrown", dir, thrown_states(1, THROWN_STATES))?
-            if is_live(r) { compare_suggestions(mut r, LIVE_TITLE, dir, thrown_states(2, live_rounds(MORE_STATES)))? }
-        } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
+/// Compares the states `cases` with the recording `name` and, while recording, `more` thrown ones that it does not keep.
+/// Each state is a tree of its own, so a test has at most 60 of them.
+priv fn compare_suggested(name: str, cases: [str], more: u64) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-suggestions")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    try {
+        compare_suggestions(mut r, "states", dir, cases)?
+        if is_live(r) && more > 0 { compare_suggestions(mut r, LIVE_TITLE, dir, thrown_states(2, live_rounds(more)))? }
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
+}
+
+test "cli: the help suggests what TypeScript suggests for the same project, home and environment, and starts no program" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { compare_suggested("suggestions", SUGGEST_CASES[..54], 0)? }
+}
+
+test "cli: the help suggests the same as TypeScript for hooks, settings, trust and reports" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { compare_suggested("suggestions-settings", SUGGEST_CASES[54..], 0)? }
+}
+
+test "cli: the help suggests the same as TypeScript for thrown states" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { compare_suggested("suggestions-thrown", thrown_states(1, THROWN_STATES)[..60], 0)? }
+}
+
+test "cli: the help suggests the same as TypeScript for more thrown states" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { compare_suggested("suggestions-thrown-more", thrown_states(1, THROWN_STATES)[60..], MORE_STATES)? }
 }
