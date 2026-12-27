@@ -1,0 +1,248 @@
+=== verdicts
+["put",".ari/packs/judged.yaml","name: judged\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: review }\n  - name: close\n    instruction: Close {id}.\n    gates:\n      - { kind: review }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/judged.yaml open "name: judged\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: review }\n  - name: close\n    instruction: Close {id}.\n    gates:\n      - { kind: review }\n"
+["put","../argus/config.json","{}"]
+ok nothing
+["sh","mkdir -p .git/argus; touch .git/argus/calls .git/asked"]
+ok nothing
+["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\",\"argus\":{\"command\":[\"sh\",\"-c\",\"d=.git/argus; mkdir -p $d; case \\\"$1 $2\\\" in \\\"run --dry-run\\\") n=check;; \\\"report create\\\") n=snapshot;; \\\"report verify\\\") n=import;; *) n=run;; esac; { printf '%s|' $n \\\"$@\\\"; env | cut -d= -f1 | grep -E '^(ARI|GIT|TYPESAFE|CLEF|CLOUDFLARE)' | sort | tr '\\\\n' ' '; echo; } >>$d/calls; if [ $n = import ]; then echo \\\"$3\\\" >$d/path; ls -l \\\"$3\\\" | cut -c1-10 >>$d/calls; cp \\\"$3\\\" $d/imported.json; fi; if [ -f $d/$n.sh ]; then . $d/$n.sh; fi; sed \\\"s,<main>,$PWD,g; s,<home>,$HOME,g\\\" $d/$n.json; exit $(cat $d/$n.code 2>/dev/null || echo 0)\",\"argus\"],\"config\":\"../argus/config.json\",\"verdicts\":true}}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\",\"argus\":{\"command\":[\"sh\",\"-c\",\"d=.git/argus; mkdir -p $d; case \\\"$1 $2\\\" in \\\"run --dry-run\\\") n=check;; \\\"report create\\\") n=snapshot;; \\\"report verify\\\") n=import;; *) n=run;; esac; { printf '%s|' $n \\\"$@\\\"; env | cut -d= -f1 | grep -E '^(ARI|GIT|TYPESAFE|CLEF|CLOUDFLARE)' | sort | tr '\\\\n' ' '; echo; } >>$d/calls; if [ $n = import ]; then echo \\\"$3\\\" >$d/path; ls -l \\\"$3\\\" | cut -c1-10 >>$d/calls; cp \\\"$3\\\" $d/imported.json; fi; if [ -f $d/$n.sh ]; then . $d/$n.sh; fi; sed \\\"s,<main>,$PWD,g; s,<home>,$HOME,g\\\" $d/$n.json; exit $(cat $d/$n.code 2>/dev/null || echo 0)\",\"argus\"],\"config\":\"../argus/config.json\",\"verdicts\":true}}}"
+["sh","git add -A; git commit -qm 'judged pack'"]
+ok nothing
+["trust"]
+ok nothing
+["createTask","Answer it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"answer-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Answer it"},"contractPath":".ari/tasks/answer-it.md","designs":[],"id":"answer-it","task":["answer-it","draft","187c93aed880"]}
+.ari/tasks open directory
+.ari/tasks/answer-it.json open 187c93aed880 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"answer-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/answer-it.md open "---\ntitle: \"Answer it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/answer-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Answer it\"\nbudget: {\"attempts\":20}\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/answer-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Answer it\"\nbudget: {\"attempts\":20}\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","answer-it"]
+ok ["answer-it","ready","6be2b63f3b01"]
+.ari/tasks/answer-it.json open 6be2b63f3b01 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","answer-it"]
+ok nothing
+.ari/tasks/answer-it.json open 3ebd1cfe2229 {"base":"38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2","contractHash":"6966adad0ea78a7c4dcc3e0c6d30f52f664ae8f5218e49e9e433ed43388ad8d7","gatesHash":"007b2bda972f019e0a8b7bfbf8c5de0484023f223df947a22a170b885c77c4ea","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\"\n}\n"
+["put","src/done.txt","done\n"]
+ok nothing
+["put",".git/argus/snapshot.json","{\"results\":[{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.5}},\"flagged\":true,\"line\":1,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"status\":\"checked\",\"target\":\"target-a\"},{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.4}},\"flagged\":true,\"line\":2,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"status\":\"checked\",\"target\":\"target-b\"},{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.3}},\"flagged\":true,\"line\":3,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"status\":\"checked\",\"target\":\"target-c\"},{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.2}},\"flagged\":true,\"line\":4,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\",\"status\":\"checked\",\"target\":\"target-z\"}],\"root\":\"<main>\",\"snapshotId\":\"s1\",\"verdictFile\":\"<main>/../argus/reviews/s1.json\"}"]
+ok nothing
+["put","../argus/reviews/s1.json","{\"reviewer\":{\"model\":\"unknown\",\"promptVersion\":\"protocol-1\"},\"snapshotId\":\"s1\",\"verdicts\":[{\"rationale\":\"\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"verdict\":\"\"},{\"rationale\":\"\",\"reviewId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"verdict\":\"\"},{\"rationale\":\"\",\"reviewId\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"verdict\":\"\"},{\"rationale\":\"\",\"reviewId\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"verdict\":\"\"},{\"rationale\":\"\",\"reviewId\":\"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\",\"verdict\":\"\"}],\"version\":2}"]
+ok nothing
+["put",".git/argus/import.json","{\"imported\":2,\"remaining\":1}"]
+ok nothing
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"},{\"id\":\"cccccccc\",\"verdict\":\"false_positive\",\"rationale\":\" It is not \"}]}'"]
+ok nothing
+["reviewTask",{}]
+ok ["{\"agent\":\"critic\",\"argus\":{\"blocked\":0,\"candidates\":3,\"checked\":4,\"included\":3,\"mode\":\"cached\",\"modelRequestsAllowed\":false,\"omitted\":0,\"pending\":0,\"used\":true,\"warnings\":[],\"verdicts\":{\"answered\":2,\"offered\":3,\"saved\":2,\"sent\":2,\"snapshotId\":\"s1\"}},\"durationMs\":0,\"exitCode\":0,\"findings\":[],\"model\":\"judge-1\",\"ok\":true,\"problems\":[],\"question\":null,\"timedOut\":false,\"verdict\":\"pass\",\"stage\":\"build\",\"task\":\"answer-it\"}",[]]
+["read",".git/argus/calls"]
+ok "snapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\nimport|report|verify|<dir>/ari-verdicts-<x>/verdicts.json|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--json|\n-rw-------\n"
+["read",".git/argus/imported.json"]
+ok "{\n  \"snapshotId\": \"s1\",\n  \"verdicts\": [\n    {\n      \"evidence\": [],\n      \"rationale\": \"It is so\",\n      \"reviewId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"verdict\": \"confirmed\"\n    },\n    {\n      \"evidence\": [],\n      \"rationale\": \"\",\n      \"reviewId\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"verdict\": \"\"\n    },\n    {\n      \"evidence\": [],\n      \"rationale\": \" It is not \",\n      \"reviewId\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\n      \"verdict\": \"false_positive\"\n    },\n    {\n      \"evidence\": [],\n      \"rationale\": \"\",\n      \"reviewId\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n      \"verdict\": \"\"\n    },\n    {\n      \"evidence\": [],\n      \"rationale\": \"\",\n      \"reviewId\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\",\n      \"verdict\": \"\"\n    }\n  ],\n  \"version\": 2,\n  \"reviewer\": {\n    \"model\": \"judge-1\",\n    \"promptVersion\": \"protocol-1\"\n  }\n}\n"
+["sh","if [ -e \"$(dirname \"$(cat .git/argus/path)\")\" ]; then echo stays; else echo gone; fi >.git/left"]
+ok nothing
+["read",".git/left"]
+ok "gone\n"
+["sh","sed -n '/^## Candidates/,/^## Files/p' .git/prompt.txt >.git/section"]
+ok nothing
+["read",".git/section"]
+ok "## Candidates from a decision model (not verified defects)\n\nA decision model answered review questions about the files that this change touches, and flagged the answers below.\nEach line is a lead, not a finding: the model can be wrong, and a file without a lead is not thereby clean.\nCheck a lead against the code before you report it, and judge the change by the contract, as above.\nEach lead has an ID in square brackets. You may answer a lead that you checked against the code, in the same JSON object, under an optional \"candidates\" key:\n\"candidates\":[{\"id\":\"<ID>\",\"verdict\":\"confirmed\",\"rationale\":\"<why, citing the code>\"}]\nA verdict is confirmed (a real problem), false_positive (not a problem), deferred (real, but fine to leave in this change) or uncertain (you cannot tell).\nAnswer only the leads that you checked and leave the others out; a lead that you leave out stays unreviewed. These answers are stored with the decision model's candidates and never change your own verdict or findings.\n\n- [aaaaaaaa] src/done.txt:1 target-a: question \"naming-accuracy\", answer \"unexpected\", confidence 0.50\n- [bbbbbbbb] src/done.txt:2 target-b: question \"naming-accuracy\", answer \"unexpected\", confidence 0.40\n- [cccccccc] src/done.txt:3 target-c: question \"naming-accuracy\", answer \"unexpected\", confidence 0.30\n\n## Diff\n\n```diff\ndiff --git a/.ari/tasks/answer-it.md b/.ari/tasks/answer-it.md\nnew file mode 100644\nindex 0000000..022df8d\n--- /dev/null\n+++ b/.ari/tasks/answer-it.md\n@@ -0,0 +1,9 @@\n+---\n+checks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\n+criteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\n+scope: [\"src/**\"]\n+title: \"Answer it\"\n+budget: {\"attempts\":20}\n+pack: \"judged\"\n+---\n+A task used by the Ariadne service tests.\ndiff --git a/src/done.txt b/src/done.txt\nnew file mode 100644\nindex 0000000..19f86f4\n--- /dev/null\n+++ b/src/done.txt\n@@ -0,0 +1 @@\n+done\n``` --model judge-1\n"
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 2 saved"]
+["completeStage",null,false]
+ok {"attempts":0,"budget":20,"gates":[{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[{"command":"sh -c main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\n' \"$*\" >\"$main/prompt.txt\"; . \"$main/critic.sh\" critic {prompt} --model judge-1","durationMs":0,"exitCode":0,"expect":"pass","name":"review:critic","ok":true,"outputSha256":"3cb4f2094d2b21c0d80692f4edbfeb86d37ba8bdf80a15eda8fd886f6f05ab05","outputTail":"{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"},{\"id\":\"cccccccc\",\"verdict\":\"false_positive\",\"rationale\":\" It is not \"}]}","timedOut":false}],"details":["argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked","argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 2 saved"],"gate":"review","ok":true,"summary":"the review agent critic passed the change"}],"next":{"instruction":"Close answer-it.","stage":"close"},"outcome":"advanced","recorded":true,"stage":"build","task":["answer-it","active","8e27bbe11daf"],"warnings":[]}
+.ari/tasks/answer-it.json open 8e27bbe11daf {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[{"command":"sh -c main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\n' \"$*\" >\"$main/prompt.txt\"; . \"$main/critic.sh\" critic {prompt} --model judge-1","durationMs":0,"exitCode":0,"expect":"pass","name":"review:critic","ok":true,"outputSha256":"3cb4f2094d2b21c0d80692f4edbfeb86d37ba8bdf80a15eda8fd886f6f05ab05","outputTail":"{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"},{\"id\":\"cccccccc\",\"verdict\":\"false_positive\",\"rationale\":\" It is not \"}]}","timedOut":false}],"details":["argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked","argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 2 saved"],"gate":"review","ok":true,"summary":"the review agent critic passed the change"}],"stage":"build","testHashes":{},"treeHash":"63d41140f1c83e319c11640f775a689a65084176"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"advanced"}],"stage":1}
+.git/ari/journal private directory
+.git/ari/journal/answer-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"63d41140f1c83e319c11640f775a689a65084176\"},\"task\":\"answer-it\",\"type\":\"done\"}\n"
+["put",".git/argus/import.json","{\"imported\":0.5}"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 0.5 saved\n  ~ argus verdicts: argus saved 0.5 of 2 verdicts"]
+["put",".git/argus/import.json","{\"imported\":3}"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 3 saved"]
+["put",".git/argus/import.json","{\"error\":{\"message\":\"the snapshot\\nis old\"}}"]
+ok nothing
+["put",".git/argus/import.code","2"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 0 saved\n  ~ argus verdicts: argus rejected the verdicts: the snapshot is old; nothing was saved, and the review is not affected"]
+["put",".git/argus/import.json","{\"error\":\"old\"}"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 0 saved\n  ~ argus verdicts: argus exited with 2 and did not print its JSON result; nothing was saved, and the review is not affected"]
+["put",".git/argus/import.json",""]
+ok nothing
+["review",{"argusVerdicts":true}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 2 answered, 2 sent to argus, 0 saved\n  ~ argus verdicts: argus exited with 2 and did not print its JSON result; nothing was saved, and the review is not affected"]
+["put",".git/argus/import.code","0"]
+ok nothing
+["put",".git/argus/import.json","{\"imported\":2}"]
+ok nothing
+["put",".git/argus/import.sh","echo x >src/late.txt"]
+ok nothing
+["review",{}]
+refused ArgusChangedTree "The working tree changed while argus imported the verdicts, so the review stops" | "Keep the state of the argus config outside the repository or ignored by git, make sure that the argus command only reads the project, and leave the files alone while the review runs"
+["remove","src/late.txt"]
+ok nothing
+["put",".git/argus/import.sh",""]
+ok nothing
+["put",".git/argus/calls",""]
+ok nothing
+["put",".git/critic.sh","echo '{\"verdict\":\"fail\",\"findings\":[],\"candidates\":[{\"id\":\"bbbbbbbb\",\"verdict\":\"uncertain\",\"rationale\":\"Who knows\"},{\"id\":\"bbbbbbbb\",\"verdict\":\"confirmed\",\"rationale\":\"Again\"},{\"id\":\"zzzzzzzz\",\"verdict\":\"confirmed\",\"rationale\":\"Unknown\"},{\"id\":\"aaaaaaaa\",\"verdict\":\"maybe\",\"rationale\":\"x\"},{\"id\":\"cccccccc\",\"verdict\":\"confirmed\",\"rationale\":\"\"},7]}'"]
+ok nothing
+["review",{}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 0 answered, 0 sent to argus, 0 saved\n  ~ argus verdicts: candidates[2].id \"zzzzzzzz\" is not a candidate of this review; dropped\n  ~ argus verdicts: candidates[3].verdict must be one of confirmed, false_positive, deferred, uncertain; dropped\n  ~ argus verdicts: candidates[4].rationale must not be empty; dropped\n  ~ argus verdicts: candidates[5] must be an object; dropped\n  ~ argus verdicts: candidate bbbbbbbb was answered more than once; none of its answers was sent"]
+["completeStage",null,false]
+ok {"attempts":1,"budget":20,"gates":[{"checks":[{"command":"sh -c main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\n' \"$*\" >\"$main/prompt.txt\"; . \"$main/critic.sh\" critic {prompt} --model judge-1","durationMs":0,"exitCode":0,"expect":"pass","name":"review:critic","ok":false,"outputSha256":"cc86b70f44e74862f2e1f1c0ba8fc54fd019566c8616ecaef5e14caca1f3a7d9","outputTail":"{\"verdict\":\"fail\",\"findings\":[],\"candidates\":[{\"id\":\"bbbbbbbb\",\"verdict\":\"uncertain\",\"rationale\":\"Who knows\"},{\"id\":\"bbbbbbbb\",\"verdict\":\"confirmed\",\"rationale\":\"Again\"},{\"id\":\"zzzzzzzz\",\"verdict\":\"confirmed\",\"rationale\":\"Unknown\"},{\"id\":\"aaaaaaaa\",\"verdict\":\"maybe\",\"rationale\":\"x\"},{\"id\":\"cccccccc\",\"verdict\":\"confirmed\",\"rationale\":\"\"},7]}","timedOut":false}],"details":["argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked","argus verdicts: 3 candidates offered to the reviewer, 0 answered, 0 sent to argus, 0 saved","argus verdicts: candidates[2].id \"zzzzzzzz\" is not a candidate of this review; dropped","argus verdicts: candidates[3].verdict must be one of confirmed, false_positive, deferred, uncertain; dropped","argus verdicts: candidates[4].rationale must not be empty; dropped","argus verdicts: candidates[5] must be an object; dropped","argus verdicts: candidate bbbbbbbb was answered more than once; none of its answers was sent"],"gate":"review","ok":false,"summary":"the review agent critic failed the change"}],"next":null,"outcome":"failed","recorded":true,"stage":"close","task":["answer-it","active","bae8cd923322"],"warnings":[]}
+.ari/tasks/answer-it.json open bae8cd923322 {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"advanced"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 20: review","stage":"close","type":"failed"}],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"sh -c main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\n' \"$*\" >\"$main/prompt.txt\"; . \"$main/critic.sh\" critic {prompt} --model judge-1","durationMs":0,"exitCode":0,"expect":"pass","name":"review:critic","ok":false,"outputSha256":"cc86b70f44e74862f2e1f1c0ba8fc54fd019566c8616ecaef5e14caca1f3a7d9","outputTail":"{\"verdict\":\"fail\",\"findings\":[],\"candidates\":[{\"id\":\"bbbbbbbb\",\"verdict\":\"uncertain\",\"rationale\":\"Who knows\"},{\"id\":\"bbbbbbbb\",\"verdict\":\"confirmed\",\"rationale\":\"Again\"},{\"id\":\"zzzzzzzz\",\"verdict\":\"confirmed\",\"rationale\":\"Unknown\"},{\"id\":\"aaaaaaaa\",\"verdict\":\"maybe\",\"rationale\":\"x\"},{\"id\":\"cccccccc\",\"verdict\":\"confirmed\",\"rationale\":\"\"},7]}","timedOut":false}],"details":["argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked","argus verdicts: 3 candidates offered to the reviewer, 0 answered, 0 sent to argus, 0 saved","argus verdicts: candidates[2].id \"zzzzzzzz\" is not a candidate of this review; dropped","argus verdicts: candidates[3].verdict must be one of confirmed, false_positive, deferred, uncertain; dropped","argus verdicts: candidates[4].rationale must not be empty; dropped","argus verdicts: candidates[5] must be an object; dropped","argus verdicts: candidate bbbbbbbb was answered more than once; none of its answers was sent"],"gate":"review","ok":false,"summary":"the review agent critic failed the change"}],"stage":"close","treeHash":"63d41140f1c83e319c11640f775a689a65084176"}}
+.git/ari/journal/answer-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"63d41140f1c83e319c11640f775a689a65084176\"},\"task\":\"answer-it\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"close\",\"tree\":\"63d41140f1c83e319c11640f775a689a65084176\"},\"task\":\"answer-it\",\"type\":\"done\"}\n"
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":\"all\"}'"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 0 answered, 0 sent to argus, 0 saved\n  ~ argus verdicts: candidates must be a list, so no answer was sent"]
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[]}'"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 0 answered, 0 sent to argus, 0 saved"]
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"answer-it\" by critic (judge-1): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 0 answered, 0 sent to argus, 0 saved"]
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"}]}'; exit 3"]
+ok nothing
+["review",{}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the review agent exited with 3\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 1 answered, 0 sent to argus, 0 saved\n  ~ argus verdicts: the review did not finish cleanly, so no answer was sent"]
+["put",".git/critic.sh","echo x >\"$main/../src/new.txt\"; echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"}]}'"]
+ok nothing
+["review",{}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the working tree changed while the review ran\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 1 answered, 0 sent to argus, 0 saved\n  ~ argus verdicts: the review did not finish cleanly, so no answer was sent"]
+["remove","src/new.txt"]
+ok nothing
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"}]}'"]
+ok nothing
+["review",{"argusVerdicts":false}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the review agent's answer: verdict object has unknown key \"candidates\"; expected verdict, findings, question\n  ~ argus gave no evidence: argus exited with 0 and did not print its JSON report"]
+["put",".git/argus/check.json","{\"results\":[{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.5}},\"flagged\":true,\"line\":1,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"status\":\"checked\",\"target\":\"target-a\"}],\"root\":\"<main>\"}"]
+ok nothing
+["review",{"argusVerdicts":false}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the review agent's answer: verdict object has unknown key \"candidates\"; expected verdict, findings, question\n  ~ argus (cached): 1 candidates in the changed files, 1 added to the prompt; 1 checks answered, 0 without an answer, 0 blocked"]
+["read",".git/argus/calls"]
+ok "snapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\nsnapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\nsnapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\nsnapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\nsnapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\nsnapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\nsnapshot|report|create|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--only|.ari/tasks/answer-it.md\nsrc/done.txt|--json|\ncheck|run|--dry-run|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--json|\ncheck|run|--dry-run|--config|<dir>/argus/config.json|--base|38b3f1e5222eed1d3cb3cf684bd837a232a6ebe2|--json|\n"
+["review",{"model":"other-2"}]
+ok [0,"Review of \"answer-it\" by critic (other-2): pass\n  ~ argus (cached): 3 candidates in the changed files, 3 added to the prompt; 4 checks answered, 0 without an answer, 0 blocked\n  ~ argus verdicts: 3 candidates offered to the reviewer, 1 answered, 1 sent to argus, 2 saved"]
+["sh","sed -n 's/.*\"model\"/model/p' .git/argus/imported.json >.git/model"]
+ok nothing
+["read",".git/model"]
+ok "model: \"other-2\",\n"
+["put","../argus/reviews/s1.json","{\"reviewer\":{\"model\":\"unknown\",\"promptVersion\":\"protocol-1\"},\"snapshotId\":\"s2\",\"verdicts\":[{\"rationale\":\"\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"verdict\":\"\"},{\"rationale\":\"\",\"reviewId\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"verdict\":\"\"},{\"rationale\":\"\",\"reviewId\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"verdict\":\"\"}],\"version\":2}"]
+ok nothing
+["review",{}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the review agent's answer: verdict object has unknown key \"candidates\"; expected verdict, findings, question\n  ~ argus gave no evidence: its verdict template belongs to another snapshot"]
+["review",{"argusVerdicts":true}]
+refused ArgusUnavailable "argus was requested with --argus-verdicts, but its verdict template belongs to another snapshot" | "Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out --argus-verdicts to review without it"
+["review",{"argus":true}]
+refused ArgusUnavailable "argus was requested with --argus, but its verdict template belongs to another snapshot" | "Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out --argus to review without it"
+["put","../argus/reviews/s1.json","{}"]
+ok nothing
+["review",{}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the review agent's answer: verdict object has unknown key \"candidates\"; expected verdict, findings, question\n  ~ argus gave no evidence: its verdict template <root>/../argus/reviews/s1.json cannot be read"]
+["put",".git/argus/snapshot.json","{\"results\":[{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.5}},\"flagged\":true,\"line\":1,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"status\":\"checked\",\"target\":\"target-a\"}],\"root\":\"<main>\",\"snapshotId\":\"s1\",\"verdictFile\":\"<main>/../argus/s1.json\"}"]
+ok nothing
+["put","../argus/s1.json","{}"]
+ok nothing
+["review",{}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the review agent's answer: verdict object has unknown key \"candidates\"; expected verdict, findings, question\n  ~ argus gave no evidence: its verdict template <root>/../argus/s1.json is not in <dir>/argus/reviews"]
+["put",".git/argus/snapshot.json","{\"results\":[{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.5}},\"flagged\":true,\"line\":1,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"status\":\"checked\",\"target\":\"target-a\"}],\"root\":\"<main>\"}"]
+ok nothing
+["review",{}]
+ok [1,"Review of \"answer-it\" by critic (judge-1): FAIL\n  ! the review agent's answer: verdict object has unknown key \"candidates\"; expected verdict, findings, question\n  ~ argus gave no evidence: argus report create saved no snapshot"]
+["review",{"argusVerdicts":true}]
+refused ArgusUnavailable "argus was requested with --argus-verdicts, but argus report create saved no snapshot" | "Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out --argus-verdicts to review without it"
+=== imports
+["put",".ari/packs/judged.yaml","name: judged\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: review }\n  - name: close\n    instruction: Close {id}.\n    gates:\n      - { kind: review }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/judged.yaml open "name: judged\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: review }\n  - name: close\n    instruction: Close {id}.\n    gates:\n      - { kind: review }\n"
+["put","../argus/config.json","{}"]
+ok nothing
+["sh","mkdir -p .git/argus; touch .git/argus/calls"]
+ok nothing
+["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\",\"argus\":{\"command\":[\"sh\",\"-c\",\"d=.git/argus; mkdir -p $d; case \\\"$1 $2\\\" in \\\"run --dry-run\\\") n=check;; \\\"report create\\\") n=snapshot;; \\\"report verify\\\") n=import;; *) n=run;; esac; { printf '%s|' $n \\\"$@\\\"; env | cut -d= -f1 | grep -E '^(ARI|GIT|TYPESAFE|CLEF|CLOUDFLARE)' | sort | tr '\\\\n' ' '; echo; } >>$d/calls; if [ $n = import ]; then echo \\\"$3\\\" >$d/path; ls -l \\\"$3\\\" | cut -c1-10 >>$d/calls; cp \\\"$3\\\" $d/imported.json; fi; if [ -f $d/$n.sh ]; then . $d/$n.sh; fi; sed \\\"s,<main>,$PWD,g; s,<home>,$HOME,g\\\" $d/$n.json; exit $(cat $d/$n.code 2>/dev/null || echo 0)\",\"argus\"],\"config\":\"../argus/config.json\",\"mode\":\"run\",\"timeoutSeconds\":1.5}}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\",\"argus\":{\"command\":[\"sh\",\"-c\",\"d=.git/argus; mkdir -p $d; case \\\"$1 $2\\\" in \\\"run --dry-run\\\") n=check;; \\\"report create\\\") n=snapshot;; \\\"report verify\\\") n=import;; *) n=run;; esac; { printf '%s|' $n \\\"$@\\\"; env | cut -d= -f1 | grep -E '^(ARI|GIT|TYPESAFE|CLEF|CLOUDFLARE)' | sort | tr '\\\\n' ' '; echo; } >>$d/calls; if [ $n = import ]; then echo \\\"$3\\\" >$d/path; ls -l \\\"$3\\\" | cut -c1-10 >>$d/calls; cp \\\"$3\\\" $d/imported.json; fi; if [ -f $d/$n.sh ]; then . $d/$n.sh; fi; sed \\\"s,<main>,$PWD,g; s,<home>,$HOME,g\\\" $d/$n.json; exit $(cat $d/$n.code 2>/dev/null || echo 0)\",\"argus\"],\"config\":\"../argus/config.json\",\"mode\":\"run\",\"timeoutSeconds\":1.5}}}"
+["sh","git add -A; git commit -qm 'judged pack'"]
+ok nothing
+["trust"]
+ok nothing
+["createTask","Import it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"import-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Import it"},"contractPath":".ari/tasks/import-it.md","designs":[],"id":"import-it","task":["import-it","draft","c89de9ce2152"]}
+.ari/tasks open directory
+.ari/tasks/import-it.json open c89de9ce2152 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"import-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/import-it.md open "---\ntitle: \"Import it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/import-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Import it\"\nbudget: {\"attempts\":20}\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/import-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Import it\"\nbudget: {\"attempts\":20}\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","import-it"]
+ok ["import-it","ready","d79255d7b252"]
+.ari/tasks/import-it.json open d79255d7b252 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","import-it"]
+ok nothing
+.ari/tasks/import-it.json open 408abdb82c89 {"base":"96f25fdf496fd0291b40f9135ae4d8849d0a073b","contractHash":"3af8d94a818c50c9f748b3aad9ac375ef732c1ff513ef9006dfcaf9d4915ccfe","gatesHash":"db4d7aff4109469c88833bdcfd4380b59233cca7a03f94dc129b5ff887b0ae64","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"96f25fdf496fd0291b40f9135ae4d8849d0a073b","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"import-it\"\n}\n"
+["put","src/done.txt","done\n"]
+ok nothing
+["vars",{"TYPESAFE_API_URL":"http://127.0.0.1:9/a","TYPESAFE_API_KEY":"x","CLOUDFLARE_AUTH_TOKEN":"z"}]
+ok nothing
+["put",".git/argus/run.json","{\"results\":[{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.5}},\"flagged\":true,\"line\":1,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"status\":\"checked\",\"target\":\"target-a\"}],\"root\":\"<main>\"}"]
+ok nothing
+["put",".git/argus/snapshot.json","{\"results\":[{\"evaluation\":{\"answer\":{\"choice\":\"unexpected\",\"confidence\":0.5}},\"flagged\":true,\"line\":1,\"path\":\"src/done.txt\",\"question\":\"naming-accuracy\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"status\":\"checked\",\"target\":\"target-a\"}],\"root\":\"<main>\",\"snapshotId\":\"s1\",\"verdictFile\":\"<main>/../argus/reviews/s1.json\"}"]
+ok nothing
+["put","../argus/reviews/s1.json","{\"reviewer\":{\"model\":\"unknown\",\"promptVersion\":\"protocol-1\"},\"snapshotId\":\"s1\",\"verdicts\":[{\"rationale\":\"\",\"reviewId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"verdict\":\"\"}],\"version\":2}"]
+ok nothing
+["put",".git/argus/import.json","{\"imported\":1}"]
+ok nothing
+["put",".git/critic.sh","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"}]}'"]
+ok nothing
+["reviewTask",{"argusVerdicts":true}]
+ok ["{\"agent\":\"critic\",\"argus\":{\"blocked\":0,\"candidates\":1,\"checked\":1,\"included\":1,\"mode\":\"run\",\"modelRequestsAllowed\":true,\"omitted\":0,\"pending\":0,\"used\":true,\"warnings\":[],\"verdicts\":{\"answered\":1,\"offered\":1,\"saved\":1,\"sent\":1,\"snapshotId\":\"s1\"}},\"durationMs\":0,\"exitCode\":0,\"findings\":[],\"model\":\"judge-1\",\"ok\":true,\"problems\":[],\"question\":null,\"timedOut\":false,\"verdict\":\"pass\",\"stage\":\"build\",\"task\":\"import-it\"}",["argus (mode run) may send the source of the changed files to its model endpoint, in at most 25 requests"]]
+["read",".git/argus/calls"]
+ok "run|run|--config|<dir>/argus/config.json|--base|96f25fdf496fd0291b40f9135ae4d8849d0a073b|--limit|25|--only|.ari/tasks/import-it.md\nsrc/done.txt|--json|CLOUDFLARE_AUTH_TOKEN TYPESAFE_API_KEY TYPESAFE_API_URL \nsnapshot|report|create|--config|<dir>/argus/config.json|--base|96f25fdf496fd0291b40f9135ae4d8849d0a073b|--only|.ari/tasks/import-it.md\nsrc/done.txt|--json|TYPESAFE_API_URL \nimport|report|verify|<dir>/ari-verdicts-<x>/verdicts.json|--config|<dir>/argus/config.json|--base|96f25fdf496fd0291b40f9135ae4d8849d0a073b|--json|TYPESAFE_API_URL \n-rw-------\n"
+["put",".git/argus/run.code","2"]
+ok nothing
+["review",{"argusVerdicts":true}]
+refused ArgusUnavailable "argus was requested with --argus-verdicts, but argus exited with 2 and did not print its JSON report" | "Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out --argus-verdicts to review without it"
+["put",".git/argus/run.code","0"]
+ok nothing
+["put",".git/argus/import.sh","exec sleep 20"]
+ok nothing
+["review",{"argusVerdicts":true}]
+ok [0,"Review of \"import-it\" by critic (judge-1): pass\n  ~ argus (run): 1 candidates in the changed files, 1 added to the prompt; 1 checks answered, 0 without an answer, 0 blocked\n  ~ argus (run) was allowed to send the source of the changed files to its model endpoint\n  ~ argus verdicts: 1 candidates offered to the reviewer, 1 answered, 1 sent to argus, 0 saved\n  ~ argus verdicts: argus did not finish importing within 1.5 seconds; nothing was saved, and the review is not affected"]
+["sh","if [ -e \"$(dirname \"$(cat .git/argus/path)\")\" ]; then echo stays; else echo gone; fi >.git/left"]
+ok nothing
+["read",".git/left"]
+ok "gone\n"
+["put",".git/argus/import.sh",""]
+ok nothing
+["put",".ari/config.json","{\"agents\":{\"plain\":{\"command\":[\"sh\",\"-c\",\"echo '{\\\"verdict\\\":\\\"pass\\\",\\\"findings\\\":[],\\\"candidates\\\":[{\\\"id\\\":\\\"aaaaaaaa\\\",\\\"verdict\\\":\\\"confirmed\\\",\\\"rationale\\\":\\\"So\\\"}]}'\",\"plain\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"plain\",\"argus\":{\"config\":\"../argus/config.json\",\"verdicts\":true,\"command\":[\"./tools/argus\"]}}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"plain\":{\"command\":[\"sh\",\"-c\",\"echo '{\\\"verdict\\\":\\\"pass\\\",\\\"findings\\\":[],\\\"candidates\\\":[{\\\"id\\\":\\\"aaaaaaaa\\\",\\\"verdict\\\":\\\"confirmed\\\",\\\"rationale\\\":\\\"So\\\"}]}'\",\"plain\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"plain\",\"argus\":{\"config\":\"../argus/config.json\",\"verdicts\":true,\"command\":[\"./tools/argus\"]}}}"
+["put","tools/argus","#!/bin/sh\nif [ \"$2\" = verify ]; then cp \"$3\" .git/argus/imported.json; echo '{\"imported\":1}'; else sed \"s,<main>,$PWD,g\" .git/argus/snapshot.json; fi\n"]
+ok nothing
+["sh","chmod +x tools/argus"]
+ok nothing
+["trust"]
+ok nothing
+["reviewTask",{}]
+ok ["{\"agent\":\"plain\",\"argus\":{\"blocked\":0,\"candidates\":1,\"checked\":1,\"included\":1,\"mode\":\"cached\",\"modelRequestsAllowed\":false,\"omitted\":0,\"pending\":0,\"used\":true,\"warnings\":[],\"verdicts\":{\"answered\":1,\"offered\":1,\"saved\":1,\"sent\":1,\"snapshotId\":\"s1\"}},\"durationMs\":0,\"exitCode\":0,\"findings\":[],\"model\":null,\"ok\":true,\"problems\":[],\"question\":null,\"timedOut\":false,\"verdict\":\"pass\",\"stage\":\"build\",\"task\":\"import-it\"}",[]]
+["read",".git/argus/imported.json"]
+ok "{\n  \"snapshotId\": \"s1\",\n  \"verdicts\": [\n    {\n      \"evidence\": [],\n      \"rationale\": \"So\",\n      \"reviewId\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"verdict\": \"confirmed\"\n    }\n  ],\n  \"version\": 2\n}\n"
