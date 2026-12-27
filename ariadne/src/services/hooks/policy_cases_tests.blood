@@ -38,14 +38,14 @@ priv fn assert_same_cases(name: str, dir: str, groups: [PolicyGroup]) needs { Us
 }
 
 test "policy: a name in another case is the same file where the file system says so" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-case")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         build_policy_fixture(dir)?
         let any = exists_at("$dir$PLACES_LEVELS/WORK")
         assert_same_cases(if any { "policy-any-case" } else { "policy-exact-case" }, dir, case_groups(["home", "linked"], ["work", "plain", "outer/inner"], OTHER_CASE_COMMANDS, OTHER_CASE_PATHS))?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 /// Opens the directories of `CLOSED_PLACES` below `deep` again, so that the fixture can be removed.
@@ -54,7 +54,7 @@ priv fn open_places(deep: str) needs { Programs } {
 }
 
 test "policy: a directory that ari may not enter stops what TypeScript stops" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-closed")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -70,7 +70,7 @@ test "policy: a directory that ari may not enter stops what TypeScript stops" {
         for (name, closed) in CLOSED_PLACES { close_place("$deep/$name/$closed", "000")? }
         if (try read_bytes("$deep/sealed/src/app.ts")).is_ok() { return }
         assert_same_cases("policy-closed", dir, case_groups(["home", "home-shut"], ["sealed", "shut", "walled", "gated"], CLOSED_COMMANDS, CLOSED_PATHS))?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 /// Which commands git gets while the policy decides about `command` in `cwd`.
@@ -84,7 +84,7 @@ priv fn git_calls_of(dir: str, cwd: str, command: str) -> Vec<str> needs { UserP
 }
 
 test "policy: git runs once for a project, and not once for each file or command" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-calls")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -103,11 +103,11 @@ test "policy: git runs once for a project, and not once for each file or command
             assert git_calls_of(dir, work, line)?.len() == one
             assert git_calls_of(dir, work, repeated("rm docs/one.md; ", 60))?.len() == one
         }
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 test "policy: what ari cannot follow ends in a failure, which the hook turns into a denial" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-limits")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -130,5 +130,5 @@ test "policy: what ari cannot follow ends in a failure, which the hook turns int
             assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", "$dir/plain")? is .Allow
             assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", dir)? is .Deny { .. }
         }
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

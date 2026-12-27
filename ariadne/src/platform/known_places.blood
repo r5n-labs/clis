@@ -1,0 +1,71 @@
+namespace ariadne
+
+/// How many links to something missing `canonical_path` follows.
+priv const LINK_LIMIT: u64 = 40
+
+/// What ari finds out about the file system while it answers one question, so that it lists no directory and
+/// follows no path twice. Files change between two questions, so each needs its own.
+priv struct KnownPlaces {
+    /// The names in each directory, none when it cannot be listed.
+    listed: Map<str, Vec<str>> = Map.new()
+    /// The stored spelling of each name, at the path under which ari asked for it.
+    spelled: Map<str, str> = Map.new()
+    /// Where each path leads.
+    followed: Map<str, str> = Map.new()
+}
+
+/// `real_path` for a question that asks about more than one path.
+priv fn known_real_path(mut known: KnownPlaces, path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let flat = std.path.normalize(path)
+    let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(flat)) catch { e => fail file_fault("lstat", path, e) }
+    known.stored(std.sys.Fs.resolve(flat) catch { e => fail file_fault("lstat", path, e) })
+}
+
+/// `canonical_path` for a question that asks about more than one path.
+priv fn known_place(mut known: KnownPlaces, path: str) -> str needs { std.sys.Fs } {
+    known.place_within(path, LINK_LIMIT)
+}
+
+/// The same when only `links` more links to something missing may be followed. An answer that was found with
+/// fewer than `LINK_LIMIT` is not kept, because another question about the path may follow more.
+priv fn KnownPlaces.place_within(mut k: KnownPlaces, path: str, links: u64) -> str needs { std.sys.Fs } {
+    if links < LINK_LIMIT { return k.end_of(path, links) }
+    if k.followed.get_cloned(path) is .Some(known) { return known }
+    let out = k.end_of(path, links)
+    k.followed.insert(path.clone(), out.clone())
+    out
+}
+
+priv fn KnownPlaces.end_of(mut k: KnownPlaces, path: str, links: u64) -> str needs { std.sys.Fs } {
+    let real = try known_real_path(mut k, path)
+    if real is .Ok(found) { return found.clone() }
+    let parent = dir_name(path)
+    if parent == path { return path.clone() }
+    let located = join_path(k.place_within(parent, links), base_name(path, ""))
+    let link: Option<str> = if links > 0 { link_at(located) } else { .None }
+    if link is .Some(target) { k.place_within(resolve_path(dir_name(located), target), links - 1) } else { located }
+}
+
+/// The absolute `path`, which stands and has no links, as the file system spells it. macOS finds a file by
+/// a name in another case or another normal form too, and `realpathSync` gives the stored name.
+priv fn KnownPlaces.stored(mut k: KnownPlaces, path: str) -> str needs { std.sys.Fs } {
+    let out = ""
+    for name in path.split(SEPARATOR) {
+        if !name.is_empty() { out = "$out/${k.stored_name(out, name)}" }
+    }
+    if out.is_empty() { return SEPARATOR.clone() }
+    without_data_volume(out)
+}
+
+/// The name in the directory `parent` that `name` finds.
+priv fn KnownPlaces.stored_name(mut k: KnownPlaces, parent: str, name: str) -> str needs { std.sys.Fs } {
+    let path = "$parent/$name"
+    if k.spelled.get_cloned(path) is .Some(known) { return known }
+    let out = name.clone()
+    if has_other_spelling(parent, name) {
+        if !k.listed.contains(parent) { k.listed.insert(parent.clone(), listed_names(parent)) }
+        out = spelling_among(k.listed.get_cloned(parent) ?? [], parent, name)
+    }
+    k.spelled.insert(path, out.clone())
+    out
+}

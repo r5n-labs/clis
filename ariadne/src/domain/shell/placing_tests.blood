@@ -155,7 +155,8 @@ priv fn kind_name(kind: WriteKind) -> str {
 priv fn stepped_lines(dir: str, texts: [str]) -> Vec<str> needs { std.sys.Fs, Interrupts } fails { clikit.Fault } {
     let out: Vec<str> = []
     for text in texts {
-        let steps = shell_steps(shell_commands(text.replace(PLACES_MARK, "$dir$PLACES_LEVELS")), join_path("$dir$PLACES_LEVELS", "work"))?
+        let known = KnownPlaces {}
+        let steps = shell_steps(mut known, shell_commands(text.replace(PLACES_MARK, "$dir$PLACES_LEVELS")), join_path("$dir$PLACES_LEVELS", "work"))?
         let shown: Vec<std.json.Value> = []
         for step in steps.steps {
             let targets: Vec<std.json.Value> = []

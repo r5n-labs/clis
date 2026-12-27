@@ -137,7 +137,10 @@ priv fn hook_answer(root: str, name: str, args: [std.json.Value]) -> std.json.Va
     let text = match name {
         "checkScope" => compact_json(scope_report_json(check_scope(root, args[0].as_bool() ?? false)?)),
         "governing" => governing_text(root, args)?,
-        "holdsProject" => return .Bool(holds_project(join_path(root, text_at(args, 0)))?),
+        "holdsProject" => {
+            let known = KnownPlaces {}
+            return .Bool(holds_project(mut known, join_path(root, text_at(args, 0)))?)
+        },
         "openActiveWorkspace" => compact_json(shown_workspace(open_active_workspace(root)?)),
         _ => fail plain_fault("No question $name"),
     }
@@ -191,11 +194,11 @@ priv fn assert_same_hook_answers(mut r: Recording, dir: str, scenarios: [GitScen
 }
 
 test "scope: every report and every active task is that of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let r = recording("scope-answers")?
         let t = std.r#test.TempDir.with_prefix("ariadne-scope")?
         defer std.r#test.TempDir.close_quiet(move t)
         assert_same_hook_answers(mut r, real_path(t.path())?, scope_scenarios())?
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

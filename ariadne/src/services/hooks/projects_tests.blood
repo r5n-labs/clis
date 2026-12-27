@@ -65,17 +65,17 @@ priv fn project_scenarios() -> Vec<GitScenario> {
 }
 
 test "project: the projects that govern a path are those of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let r = recording("project-answers")?
         let t = std.r#test.TempDir.with_prefix("ariadne-projects")?
         defer std.r#test.TempDir.close_quiet(move t)
         assert_same_hook_answers(mut r, real_path(t.path())?, project_scenarios())?
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 test "project: a home directory that is a repository needs a configuration, and all it holds counts" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let r = recording("project-homes")?
         let kept = GitScenario { name: "work", script: "git init -q ..; mkdir -p ../.ari; $SEEDED", questions: "[[\"holdsProject\",\"..\"],[\"holdsProject\",\"\"],[\"governing\",\"<root>/src/a.txt\",\"<root>/../x\"]]" }
         for config in [false, true] {
@@ -85,11 +85,11 @@ test "project: a home directory that is a repository needs a configuration, and 
             assert_same_hook_answers(mut r, real_path(t.path())?, [GitScenario { name: kept.name.clone(), script: "${kept.script}$more", questions: kept.questions.clone() }])?
         }
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 test "project: a path that names its file by numbers is refused, also behind a link" {
-    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-numbered")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -100,7 +100,7 @@ test "project: a path that names its file by numbers is refused, also behind a l
         for path in ["$numbered/src/a.txt", "/x/../.vol/1/2", "$dir/link/a.txt"] {
             assert refused(try governing_projects(mut finder, path)).message == "ari cannot tell which file $path is"
         }
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 priv const RELATION_PLACES:[str; 18] = ["/", "/a", "/a/", "/a/b", "/a/b/c", "/ab", "/a/..b", "/a/..", "/a/../b", "/a/./b", "/a//b", "/b/c", "/A/b", "/a/é", "/a/...", "/a/b ", "/..", "/a/b/../../c"]

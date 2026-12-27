@@ -16,6 +16,13 @@ priv fn logged_git(dir: str) -> std.sys.EnvMap needs { std.sys.Fs, std.sys.Env, 
     fixture_env(dir, [("PATH", "$dir/bin:${std.sys.Env.var("PATH") ?? ""}")])?
 }
 
+/// Shows what the fault says that ends a test, because the runner names only its type.
+priv fn ends_with(message: str, hint: str) needs { std.sys.Stdio } fails { clikit.Fault } {
+    let f = clikit.fault("Error", message, hint)
+    std.sys.Stdio.eprintln("The test ends with: ${fault_text(f)}")
+    fail f
+}
+
 /// Runs the shell script `script`, which builds a fixture, in `directory`. It stops at the first command
 /// that fails, and every commit in it has the same date, so its name is the same in every run.
 priv fn build_fixture(directory: str, script: str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
