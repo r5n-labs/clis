@@ -12,7 +12,8 @@ const WANTED_DIFFERENCE = "packages/ariadne/src/services/knowledge.ts";
 /**
  * Gives TypeScript the text that Blood writes on purpose for the answer of a person: the question, then the answer. An
  * entry of the task that holds both already is not written again. The id, the file and everything else of the entry
- * are still those of TypeScript.
+ * are still those of TypeScript. It loads cli-core, which keeps the functions of clack that it finds then: call
+ * `takeQuestions` before it.
  */
 export async function answersKeepTheirQuestion(): Promise<void> {
   const { mock } = await import("bun:test");
