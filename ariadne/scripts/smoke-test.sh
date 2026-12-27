@@ -153,6 +153,7 @@ expect 1 '.ok == false' check --json
 echo hello > "$scratch/project/greeting.txt"
 expect 0 '.ok == true' check --json
 expect 0 '.outcome == "done"' done --json
+expect 0 '.active == false and .task.record.status == "done" and (.task.record.evidence | length) > 0' task say-hello --json
 commit_all "say hello"
 expect 0 '.failed == [] and .uncovered == []' verify --base "$base" --json
 echo "smoke-test: ok, Ariadne $version"
