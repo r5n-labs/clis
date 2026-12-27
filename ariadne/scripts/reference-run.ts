@@ -45,9 +45,10 @@ async function lineShown(): Promise<Shown> {
 }
 
 function steady(line: Record<string, unknown>): Record<string, unknown> {
+  const ended = typeof line.exitCode === "number";
   const shown = Object.entries(line).map(([key, value]) => [
     key,
-    UNSTABLE.has(key) && value !== null && value !== 0 ? `a ${typeof value}` : value,
+    UNSTABLE.has(key) && value !== null && (ended || value !== 0) ? `a ${typeof value}` : value,
   ]);
   return Object.fromEntries(shown);
 }

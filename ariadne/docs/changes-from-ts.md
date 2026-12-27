@@ -167,3 +167,12 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A base commit whose configuration requires signatures and holds a value that only Blood refuses (see [Values](#values) and [Configuration](#configuration)) requires them | every command that asks for the rule fails with the refusal | the answer "nothing has to be signed" would let the working tree turn the rule off |
 | The time of a decision may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another one gives `the decision's time <time> cannot be read`, as a time that is none does in TypeScript | a person signs only times that ari wrote, and the same record must not be good on one machine and bad on another |
 | The payload of a signature may hold half a surrogate pair | it does not match: `payload` | texts are UTF-8 in Blood; ari never signs such a text |
+
+## Presence
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `~/.ari/agent-approvals.json is not a valid permission for agents: JSON Parse error: <words>`, and the same for `confirm.json` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
+| A key or a time in `agent-approvals.json` or `confirm.json` may hold half a surrogate pair | the file is not valid, so nothing confirms until a person repairs it | texts are UTF-8 in Blood, and a damaged file must not permit anything |
+| The dialog could answer with a number in quotes, which counts as that number | it counts as no known answer: `LocalAuthentication failed with code NaN` | the script prints numbers only, and neither answer confirms |
+| A terminal that cannot be read ends with the error of the runtime | `Cannot ask at the terminal: <reason>` | the runtime is another one, and the message says what ari was doing |

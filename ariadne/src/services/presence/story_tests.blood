@@ -1,0 +1,160 @@
+namespace ariadne
+
+/// The operations of the query `decision-story` that `reference-presence.ts` has.
+priv const PRESENCE_ACTS: [str; 16] = ["ask", "challenge", "confirm", "evidence", "forbid", "home", "keys", "may", "permission", "permit", "pinned", "preference", "resolve", "show", "touch-id", "turn"]
+priv const PRESENCE_SAID: str = "said"
+priv const TOLD_TIME: str = "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z"
+priv const TOLD_PARSER: str = "JSON Parse error: "
+priv const NONCE_BYTE: u8 = 7
+
+/// Random bytes as usual, but the same ones for every challenge, so that a signature can be made before.
+priv layer OneNonce: std.sys.Random needs { std.sys.Random } {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
+        if n != NONCE_BYTES { return std.sys.Random.bytes(n)? }
+        let out: Vec<u8> = []
+        for _ in 0..n { out.push(NONCE_BYTE) }
+        out
+    }
+}
+
+/// `message` without what the parser of JSON says, which differs between Bun and Blood.
+priv fn unworded(message: str) -> str {
+    let .Ok(from) = try message.find(TOLD_PARSER) else { return message.clone() }
+    let rest = message[from..]
+    let end = rest.len()
+    for i in 0..rest.len() { if rest[i..].starts_with(", so ") { end = i } }
+    "${message[..from]}$TOLD_PARSER<reason>${rest[end..]}"
+}
+
+/// A failure as an answer, with its tag.
+priv fn told_fault(f: clikit.Fault) -> std.json.Value {
+    js_object([("hint", clikit.str_json(f.hint)), ("message", clikit.str_json(unworded(f.message))), ("refused", clikit.str_json(f.tag))])
+}
+
+/// Runs the operation `name` for the story `s`. What `ask` and `confirm` show the person goes to the file `said`.
+priv fn presence_answer(s: DecisionStory, name: str, words: [str]) -> std.json.Value needs { PresencePrompt } fails { clikit.Fault, std.sys.IoError } {
+    provide { std.sys.Stdio.Capture, OneNonce } {
+        std.sys.Stdio.Capture.set_tty(s.seated)
+        let told = try presence_told(s, name, words)
+        if name == "ask" || name == "confirm" { std.sys.Fs.write(std.path.join(s.dir, PRESENCE_SAID), std.sys.Stdio.Capture.stderr_bytes())? }
+        let shown = match told {
+            .Ok(value) => compact_json(value),
+            .Err(f) => compact_json(told_fault(f)),
+        }
+        let timeless = js_replaced(js_pattern(TOLD_TIME, "g"), shown, "<time>") catch { _ => fail plain_fault("No times in $shown") }
+        parse_js(timeless) catch { _ => fail plain_fault("No JSON in $timeless") }
+    }
+}
+
+priv fn presence_told(s: DecisionStory, name: str, words: [str]) -> std.json.Value needs { PresencePrompt } fails { clikit.Fault } {
+    let place = if words.len > 0 { std.path.join(s.dir, words[0]) } else { s.dir.clone() }
+    match name {
+        "ask" => confirmed_json(confirm_presence(if words[0] == "terminal" { .Terminal } else { .TouchId }, told_request(s, "", words[1..]))?),
+        "challenge" => clikit.str_json(presence_challenge(words[0])?),
+        "confirm" => {
+            let request = told_request(s, words[1], words[2..])
+            confirmed_json(confirm_presence(resolve_presence(place)?, request)?)
+        },
+        "evidence" => {
+            let pinned: Option<str> = if words[2] == "-" { .None } else { .Some(js_trimmed(read_file(std.path.join(s.dir, words[2]))?)) }
+            require_touch(read_file(std.path.join(s.dir, words[3]))?, words[0], TouchDemand { require_verified: words[1] == "verified", pinned, kept: PROBE_KEPT })?
+            .Null
+        },
+        "forbid" => .Bool(remove_agent_permission()?),
+        "home" => match account_home_match()? {
+            .Same => js_object([("status", clikit.str_json("same"))]),
+            .Unknown => js_object([("status", clikit.str_json("unknown"))]),
+            .Other(account) => js_object([("account", clikit.str_json(account)), ("status", clikit.str_json("other"))]),
+        },
+        "keys" => {
+            let places: Vec<str> = []
+            for word in words { places.push(std.path.join(s.dir, word)) }
+            count_json(security_key_signatures(places)?)
+        },
+        "may" => js_list([std.json.Value.Bool(agents_may_start()?), std.json.Value.Bool(agents_may_open_dialog()?)]),
+        "permission" => told_read(read_agent_permission()?, permission_json),
+        "permit" => permission_json(write_agent_permission(if words[0] == "key" { .Key } else { .TouchId }, if words.len > 1 { .Some(decision_text(s, words[1..])) } else { .None })?),
+        "pinned" => {
+            let places: Vec<str> = []
+            for word in words[1..] { places.push(std.path.join(s.dir, word)) }
+            require_pinned_keys(resolve_presence(place)?, places)?
+            .Null
+        },
+        "preference" => told_read(read_presence_preference()?, preference_json),
+        "resolve" => choice_json(resolve_presence(place)?),
+        "show" => {
+            if !exists_at(place) { return .Null }
+            let shown: Vec<str> = [read_file(place)?]
+            if words[0].starts_with(".ari/") { for own in [place.clone(), dir_name(place)] { shown.push(mode_digits(own)?) } }
+            texts_json(shown)
+        },
+        "touch-id" => {
+            let command = touch_id_command(if words[0] == "check" { .Check } else { .Confirm }, decision_text(s, words[1..]))?
+            js_list([texts_json(command.argv), vars_json(command.vars)])
+        },
+        "turn" => {
+            let kept = decision_text(s, words[2..])
+            let used = one_touch_at_a_time(told_method(words[0]), kept) { =>
+                if words[1] == "-" { "one" } else { one_touch_at_a_time(told_method(words[1]), kept) { => "both" }? }
+            }?
+            js_list([clikit.str_json(used), std.json.Value.Bool(exists_at(touch_lock_path()?))])
+        },
+        _ => fail plain_fault("No operation $name"),
+    }
+}
+
+/// The request that `words` spell: the reason, the screen and what is kept, with ` | ` between them.
+priv fn told_request(s: DecisionStory, digest: str, words: [str]) -> PresenceRequest {
+    let parts = decision_text(s, words).split(" | ")
+    PresenceRequest { digest: digest.clone(), reason: parts[0].clone(), screen: parts[1].clone(), kept: parts[2].clone() }
+}
+
+priv fn confirmed_json(method: PresenceMethod) -> std.json.Value {
+    js_object([("method", clikit.str_json(name_of(PRESENCE_METHODS, method)))])
+}
+
+priv fn told_method(name: str) -> PresenceMethod {
+    for (own, method) in PRESENCE_METHODS { if own == name { return method } }
+    .Terminal
+}
+
+/// The permission bits of the entry at `path` in octal digits.
+priv fn mode_digits(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let bits: u32 = if entry_at(path)? is .Some(own) { own.mode.to_u32() & 0o777 } else { 0 }
+    "${bits >> 6}${bits >> 3 & 7}${bits & 7}"
+}
+
+priv fn vars_json(vars: [(str, str)]) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for v in vars { out.push((v.0.clone(), clikit.str_json(v.1))) }
+    js_object(out)
+}
+
+/// What reading a file of the user gave, as TypeScript has it.
+priv fn told_read<T>(read: HomeFileRead<T>, shown: T -> std.json.Value) -> std.json.Value {
+    match read {
+        .Absent => js_object([("status", clikit.str_json("absent"))]),
+        .Valid(value) => js_object([("status", clikit.str_json("valid")), ("value", shown(value))]),
+        .Invalid(why) => js_object([("reason", clikit.str_json(unworded(why))), ("status", clikit.str_json("invalid"))]),
+    }
+}
+
+priv fn permission_json(own: AgentPermission) -> std.json.Value {
+    js_object([("method", clikit.str_json(name_of(STORED_METHODS, own.method))), ("publicKey", clikit.opt_json(own.public_key)), ("setAt", clikit.str_json(own.set_at)), ("v", count_json(1))])
+}
+
+priv fn preference_json(own: PresencePreference) -> std.json.Value {
+    js_object([
+        ("method", clikit.str_json(name_of(STORED_METHODS, own.method))),
+        ("publicKey", clikit.opt_json(own.public_key)),
+        ("requireVerified", std.json.Value.Bool(own.require_verified)),
+        ("setAt", clikit.str_json(own.set_at)),
+        ("v", count_json(1)),
+    ])
+}
+
+priv fn choice_json(choice: PresenceChoice) -> std.json.Value {
+    let method = ("method", clikit.str_json(name_of(PRESENCE_METHODS, method_of(choice))))
+    let .Key { setup, require_verified, pinned } = choice else { return js_object([method]) }
+    js_object([method, ("pinned", clikit.opt_json(pinned)), ("requireVerified", std.json.Value.Bool(require_verified)), ("setup", setup_json(setup))])
+}

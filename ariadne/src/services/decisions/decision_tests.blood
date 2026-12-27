@@ -419,15 +419,20 @@ priv fn thrown_decision_story(seed: u64, count: u64) -> Vec<str> {
     out
 }
 
-/// Compares what both versions tell about `lines`, each in a directory of its own.
+/// `assert_same_telling` for a story that begins with `DECISION_START`.
 priv fn assert_same_decisions(mut r: Recording, title: str, dir: str, lines: [str]) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, PatternStopped } {
     let all = DECISION_START.to_vec()
     for line in lines { all.push(line.clone()) }
+    assert_same_telling(mut r, title, dir, all)?
+}
+
+/// Compares what both versions tell about `lines`, each in a directory of its own.
+priv fn assert_same_telling(mut r: Recording, title: str, dir: str, lines: [str]) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, PatternStopped } {
     let theirs = decision_story(std.path.join(dir, "$title-theirs"))?
     let ours = decision_story(std.path.join(dir, "$title-ours"))?
-    let expected = answer(mut r, title, theirs.dir, "decision-story", [given_json(dir, texts_json(all))?])?
+    let expected = answer(mut r, title, theirs.dir, "decision-story", [given_json(dir, texts_json(lines))?])?
     assert !expected.contains("does not hold")
-    assert_same(title, expected, std.text.join(decision_story_lines(mut ours, all)?, "\n"))
+    assert_same(title, expected, std.text.join(decision_story_lines(mut ours, lines)?, "\n"))
 }
 
 @timeout(ms: 1200000)

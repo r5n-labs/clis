@@ -4,7 +4,7 @@ namespace ariadne
 priv fn put_launched(directory: str) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
     let place = std.path.join(directory, "programs")
     let whose = "echo \"${std.path.file_name(directory) ?? ""} $$0 $$*\"\n"
-    for program in [("tool", "#!/bin/sh\n$whose"), ("spaced", "#! \t/bin/sh\t-e\n$whose"), ("a=b", "#!/bin/sh\n$whose"), ("lost", "#!/no/such/reader\n"), ("near", "#!.build/ari\n"), ("text", whose.clone())] {
+    for program in [("tool", "#!/bin/sh\n$whose"), ("spaced", "#! \t/bin/sh\t-e\n$whose"), ("a=b", "#!/bin/sh\n$whose"), ("lost", "#!/no/such/reader\n"), ("near", "#!.build/helper\n"), ("text", whose.clone())] {
         put(std.path.join(place, program.0), program.1)?
         change_mode(std.path.join(place, program.0), 0o755)?
     }

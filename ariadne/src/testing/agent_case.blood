@@ -128,14 +128,16 @@ priv fn case_outcome(ran: Result<AgentRan, clikit.Fault>) -> str {
     }
 }
 
-/// `line` with the kind of value instead of the value where that differs from run to run.
+/// `line` with the kind of value instead of the value where that differs from run to run. A 0 stays
+/// where nothing ran; a program that did run may have taken less than a millisecond.
 priv fn stable_members(line: std.json.Value) -> str {
     let .Object { keys, values } = line else { return compact_json(line) }
+    let ended = field(line, "exitCode") is .Some(.Number(_))
     let out: Vec<(str, std.json.Value)> = []
     for i in 0..keys.len() {
         let kind = match values[i] {
             .Str(_) => "a string",
-            .Number(n) if n.text != "0" => "a number",
+            .Number(n) if ended || n.text != "0" => "a number",
             _ => "",
         }
         let steady = kind.is_empty() || !UNSTABLE_MEMBERS.any({ name => name == keys[i] })

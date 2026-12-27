@@ -2,7 +2,8 @@
 # Stands in for ssh-keygen in the tests of signed decisions. It writes every call to keygen.log in the
 # directory above its own, and does what the word in the file `mode` there says. A signature is the
 # namespace, the key and the signed text in the clear, so a changed text, another namespace and a key
-# that is not listed are refused, in words that no version of the real program can change.
+# that is not listed are refused, in words that no version of the real program can change. A file
+# `touch-<namespace>` there is the signature instead, one of a security key that was made before.
 top=$(dirname "$0")/..
 log=$top/keygen.log
 mode=$(cat "$top/mode" 2>/dev/null || echo right)
@@ -29,6 +30,7 @@ case $2 in
       bytes) printf 'a\377b\015\012\012  c \012' >&2 && exit 1 ;;
       killed) kill -KILL $$ ;;
     esac
+    [ ! -e "$top/touch-$4" ] || { cp "$top/touch-$4" "$7.sig" && exit 0; }
     { echo "signature $4 $(cut -d' ' -f2 "$public")"; cat "$7"; } >"$7.sig"
     ;;
   verify)
