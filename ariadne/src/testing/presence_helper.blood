@@ -1,0 +1,50 @@
+namespace ariadne
+
+priv const PROBE_KEPT: str = "the test kept everything"
+
+/// Asks the person whom the stand-in or the terminal has in the way that `resolve_presence` finds for the
+/// directory `args[1]`, or does another of these acts:
+/// - `probe <root> <screen>` prints how the question ended;
+/// - `dialog <program>` runs `program` in place of the one that opens the dialog, and prints its answer.
+priv fn help_with_presence(args: [str]) -> u8 needs { TrustPrompt } fails { clikit.Fault } {
+    let line = match args[0] {
+        "probe" => {
+            let asked = provide { Presence.StandIn } { try probe_presence(args[1], args[2]) }
+            match asked {
+                .Ok(method) => "confirmed ${name_of(PRESENCE_METHODS, method)}",
+                .Err(f) => {
+                    if is_interruption(f) { fail f }
+                    print_line("refused ${f.tag}")
+                    return f.code
+                },
+            }
+        },
+        "dialog" => {
+            let command = touch_id_command(.Check, "a reason")?
+            command.argv[0] = args[1].clone()
+            shown_outcome(ask_touch_id(command)?)
+        },
+        _ => fail plain_fault("No act ${args[0]}"),
+    }
+    print_line(line)
+    0
+}
+
+priv fn probe_presence(root: str, screen: str) -> PresenceMethod needs { PresencePrompt } fails { clikit.Fault } {
+    let request = PresenceRequest { digest: "probe", reason: "approve a probe", screen: screen.clone(), kept: PROBE_KEPT }
+    confirm_presence(resolve_presence(root)?, request)?
+}
+
+/// An outcome as the query `presence-outcomes` writes it.
+priv fn shown_outcome(outcome: TouchIdOutcome) -> str {
+    let (status, detail): (str, Option<str>) = match outcome {
+        .Confirmed => ("confirmed", .None),
+        .Refused(why) => ("refused", .Some(why.clone())),
+        .Unavailable(why) => ("unavailable", .Some(why.clone())),
+    }
+    compact_json(js_list([clikit.str_json(status), clikit.opt_json(detail)]))
+}
+
+priv fn print_line(line: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out(std.bytes.of_str("$line\n")) ?? ()
+}

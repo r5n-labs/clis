@@ -9,6 +9,8 @@ priv struct DecisionStory {
     /// The search path of the tests, which `<path>` stands for.
     path: str
     vars: Vec<(str, str)>
+    /// Whether standard input and output count as terminals for the questions about presence.
+    seated: bool = false
 }
 
 /// A story in `dir`, where a user has the stand-in for `ssh-keygen` on their search path.
@@ -51,12 +53,18 @@ priv fn decision_act(mut s: DecisionStory, name: str, words: [str]) -> Option<st
             s.vars = s.vars.filter({ own => own.0 != words[0] })
             if words.len > 1 { s.vars.push((words[0].clone(), decision_text(s, words[1..]))) }
         },
+        "terminals" => {
+            s.seated = words[0] == "on"
+            return .Some(.Null)
+        },
         _ => {
-            let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(std.sys.EnvMap.from(s.vars)?), clikit.Sys.Fixed(s.dir.clone(), clikit.Sys.euid(), Map.new()) } {
+            let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(std.sys.EnvMap.from(s.vars)?), clikit.Sys.Fixed(s.dir.clone(), clikit.Sys.euid(), Map.new()), Presence.StandIn } {
                 require_own_home(s.dir)?
                 if name == "sh" {
                     build_fixture(s.dir, std.text.join(words.to_vec(), " "))?
                     .None
+                } else if PRESENCE_ACTS.any({ act => act == name }) {
+                    .Some(presence_answer(s, name, words)?)
                 } else {
                     decision_answer(s, place, name, words)?
                 }
@@ -81,7 +89,7 @@ priv fn local_task(place: str, id: str) -> LocalDecisions needs { std.sys.Fs } f
 }
 
 /// The operations that change a task or ask about one; the others are in `decision_told`.
-priv fn decision_answer(s: DecisionStory, place: str, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault } {
+priv fn decision_answer(s: DecisionStory, place: str, name: str, words: [str]) -> Option<std.json.Value> needs { PresencePrompt } fails { clikit.Fault } {
     match name {
         "answer" => decide_in(place, .Answer, words) { record => resolve_record(record, decision_text(s, words[4..]), words[2])? }?,
         "approve" => decide_in(place, .Stage, words) { record => approve_record(record, decision_reviewed(words[4]), words[2])? }?,
@@ -110,8 +118,9 @@ priv fn decision_answer(s: DecisionStory, place: str, name: str, words: [str]) -
 
 /// Makes a decision about the task `words[1]` in the way that `words[3]` says:
 /// - `signed` as a command does, `noted` with a note that came meanwhile, `moved` with another base;
+/// - `touched` as a command does that asks for the presence of the person;
 /// - `alone` without asking for a signer, and `forged` past everything, as with an editor.
-priv fn decide_in(place: str, kind: DecisionKind, words: [str], apply: TaskRecord -> TaskRecord fails E) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault, E } {
+priv fn decide_in(place: str, kind: DecisionKind, words: [str], apply: TaskRecord -> TaskRecord fails E) -> Option<std.json.Value> needs { PresencePrompt } fails { clikit.Fault, E } {
     let local = local_task(place, words[1])?
     let how = words[3].clone()
     if how == "forged" {
@@ -119,6 +128,7 @@ priv fn decide_in(place: str, kind: DecisionKind, words: [str], apply: TaskRecor
         return .None
     }
     let signer: Option<DecisionSigner> = if how == "alone" { .None } else { decision_signer(place, words[1])? }
+    if how == "touched" && signer is .Some(own) { signer = .Some(with_touch(own, resolve_presence(place)?, PROBE_KEPT)) }
     let summary: Option<str> = if signer is .Some(own) { .Some(own.summary.clone()) } else { .None }
     let fresh = local.record.clone()
     if how == "moved" { fresh.base = .Some(repeated("b", 40)) }
@@ -132,7 +142,7 @@ priv fn decide_in(place: str, kind: DecisionKind, words: [str], apply: TaskRecor
     .Some(js_object([("count", count), ("signed", made), ("summary", clikit.opt_json(summary))]))
 }
 
-priv fn decision_told(s: DecisionStory, place: str, name: str, words: [str]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
+priv fn decision_told(s: DecisionStory, place: str, name: str, words: [str]) -> std.json.Value needs { PresencePrompt } fails { clikit.Fault } {
     match name {
         "contract-at" => {
             let .Some(found) = contract_at(place, words[1], words[2], read_ari_config(place)?)? else { return .Null }
