@@ -82,6 +82,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The request offers compressed answers | it offers none | the answer has a few hundred bytes |
 | A time in `update.json` may have any form that `Date.parse` takes | the form of RFC 3339, which ari writes; with another one the cache is old | the others depend on the time zone of the machine |
 | Bytes in `cli-state.json` that are not UTF-8 become U+FFFD and are written back | refused, and the file stays as it is | a file of the user must not change behind their back |
+| The package runs wherever Bun runs | on macOS on arm64 and on Linux with glibc on x64 and arm64; elsewhere, and where the package of the platform is missing, every command and hook ends with exit code 1 and one line that says so | the program is native, and these are the platforms that it is built for |
+| `dist/cli.js` is ari | `dist/cli.js` is left for an `ari run` that started before the update, and turns into the native ari | such a run starts its workers with Bun and this path, and a worker must be its child |
 | An ari below `node_modules/@r5n/ariadne` counts as installed by a package manager | one below `node_modules/@r5n/ariadne-<machine>` as well, for bun and npm | the program lies in the package of its platform |
 
 ## Setup
