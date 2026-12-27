@@ -1,0 +1,84 @@
+namespace ariadne
+
+priv const TURNS_EXTENSION: str = ".jsonl"
+priv const TURNS_LOCK: str = "turns"
+
+/// `turnsFile`: the turns file of `run`, one line for each start and end of an agent and for each turn
+/// that the run has settled.
+priv fn turns_file(paths: RunPaths, run: str) -> str {
+    join_path(paths.turns, "$run$TURNS_EXTENSION")
+}
+
+/// `turnsFileExists`.
+priv fn turns_file_exists(paths: RunPaths, run: str) -> bool needs { std.sys.Fs } {
+    exists_at(turns_file(paths, run))
+}
+
+/// `withTurnsLock`: calls `use` while no other ari changes a turns file.
+priv fn with_turns_lock<T>(paths: RunPaths, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
+    with_lock(run_lock_path(paths, TURNS_LOCK), "the run's turns file", use)?
+}
+
+/// `privateDirectory`: makes `path` with the directories above it, and gives it to the user alone.
+priv fn private_directory(path: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    make_dirs(path, PRIVATE_DIRECTORY_MODE)?
+    change_mode(path, PRIVATE_DIRECTORY_MODE) catch { e => fail file_fault("chmod", path, e) }
+}
+
+/// `appendTurn`.
+priv fn append_turn(paths: RunPaths, line: TurnLine) needs { Programs, FileMode } fails { clikit.Fault } {
+    with_turns_lock(paths) { => append_turn_locked(paths, line)? }?
+}
+
+/// `appendLaunch`: writes that an agent is about to start, with the next number of its task and the log
+/// that belongs to it.
+priv fn append_launch(paths: RunPaths, base: LineBase, role: AgentRole, turn: Option<u64>, fields: LaunchFields) -> LaunchLine needs { Programs, FileMode } fails { clikit.Fault } {
+    with_turns_lock(paths) { =>
+        let n: u64 = 1
+        for line in read_turns(paths, base.run)? { if line is .Launch(own) && own.base.task == base.task { n += 1 } }
+        let launch = LaunchLine { base: base.clone(), n, role, turn, fields: fields.clone(), log: process_log_path(paths, base.run, base.task, n, role) }
+        append_turn_locked(paths, .Launch(launch.clone()))?
+        launch
+    }?
+}
+
+/// `readTurns`: the lines about `run` that this ari knows, none when there is no such file.
+priv fn read_turns(paths: RunPaths, run: str) -> Vec<TurnLine> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<TurnLine> = []
+    let .Some(text) = read_file_if_there(turns_file(paths, run))? else { return out }
+    for source in text.split("\n") {
+        if parse_js_loosely(source) is .Some(value) && read_turn_line(value) is .Some(line) { out.push(line.clone()) }
+    }
+    out
+}
+
+/// Adds `line` on a line of its own, also when an agent left the last one unfinished.
+priv fn append_turn_locked(paths: RunPaths, line: TurnLine) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    private_directory(paths.turns)?
+    let run = match line {
+        .Launch(own) => own.base.run.clone(),
+        .Exit(own) => own.base.run.clone(),
+        .Settled(own) => own.base.run.clone(),
+    }
+    let path = turns_file(paths, run)
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .Append, PRIVATE_FILE_MODE) catch { e => fail file_fault("open", path, e) }
+    let written = try {
+        let start = if ends_with_line_break(path)? { "" } else { "\n" }
+        std.sys.Fs.write_all(fd, std.bytes.of_str("$start${stable_line(turn_line_json(line))}")) catch { e => fail plain_fault("${system_words(e.kind)}, write") }
+    }
+    std.sys.Fs.close_quiet(move fd)
+    written?
+}
+
+/// Whether the file `path` is empty or ends with a line break.
+priv fn ends_with_line_break(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd = std.sys.Fs.open(path, .Read) catch { e => fail file_fault("open", path, e) }
+    let last = std.bytes.Bytes.new()
+    let read = try {
+        let size = std.sys.Fs.size(fd)?
+        if size > 0 { let _ = std.sys.Fs.read_at(fd, size - 1, 1, mut last)? }
+    }
+    std.sys.Fs.close_quiet(move fd)
+    if read is .Err(e) { fail plain_fault("${system_words(e.kind)}, read") }
+    last.len() == 0 || last.view_of()[0] == '\n'
+}

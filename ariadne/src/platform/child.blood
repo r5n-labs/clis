@@ -31,6 +31,9 @@ pub struct Program {
     bare: bool = false
     /// Its standard input; `/dev/null` when there is none.
     input: Option<str> = .None
+    /// Gives it the standard input of ari instead, for a program that asks a person. Its standard output
+    /// goes nowhere then, so that nothing which it leaves behind keeps ari waiting.
+    shares_input: bool = false
     /// The longest it may take, without a limit at 0.
     limit_ms: u64 = 0
     /// Puts it into a session of its own, where no key of the terminal reaches it. Everything it
@@ -62,13 +65,28 @@ priv fn decoded(bytes: [u8]) -> str {
     std.text.from_utf8_lossy(if marked { bytes[3..] } else { bytes })
 }
 
-/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words. Bytes that
-/// are not UTF-8 become U+FFFD, as when Bun hands its environment on.
+/// Every variable of ari, as Bun reads them: the last of two with one name counts, and bytes that are not
+/// UTF-8 become U+FFFD.
+priv fn own_environment() -> Vec<(str, str)> needs { std.sys.Env } {
+    let out: Vec<(str, str)> = []
+    let places: Map<str, u64> = Map.new()
+    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) {
+        let (name, value) = (std.text.from_utf8_lossy(e.key.view_of()), std.text.from_utf8_lossy(e.value.view_of()))
+        if places.lookup(name) is .Some(at) {
+            out[at].1 = value
+            continue
+        }
+        places.insert(name.clone(), out.len())
+        out.push((name, value))
+    }
+    out
+}
+
+/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words.
 priv fn child_vars(changes: [(str, Option<str>)], bare: bool) -> Vec<str> needs { std.sys.Env } {
     let out: Vec<str> = []
-    for e in std.sys.EnvMap.entries_bytes(if bare { std.sys.EnvMap.empty() } else { std.sys.Env.snapshot() }) {
-        let name = std.text.from_utf8_lossy(e.key.view_of())
-        if !changes.any({ c => c.0 == name }) { out.push("$name=${std.text.from_utf8_lossy(e.value.view_of())}") }
+    for (name, value) in (if bare { [] } else { own_environment() }) {
+        if !changes.any({ c => c.0 == name }) { out.push("$name=$value") }
     }
     for i in 0..changes.len {
         let (name, value) = changes[i]
@@ -105,12 +123,45 @@ priv fn start_child(p: Program) -> std.sys.IoChild needs { std.sys.Fs, std.sys.E
     let what = "Could not run ${std.text.join(p.argv, " ")} in ${p.cwd}"
     let found: Option<str> = if p.argv[0].contains("/") { .Some(p.argv[0].clone()) } else { absolute_program(p.argv[0]) }
     let .Some(program) = found else { fail clikit.Fault { tag: ERROR_TAG, message: what, causes: ["Executable not found in $$PATH: \"${p.argv[0]}\""] } }
+    start_child_as(p, program) catch { e => fail clikit.io_fault(ERROR_TAG, what, "", e) }
+}
+
+/// `start_child` with `program` as the path of what runs. The caller has asked for an interruption.
+priv fn start_child_as(p: Program, program: str) -> std.sys.IoChild needs { std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     let cmd = std.sys.command(program)
     for a in p.argv[1..] { cmd.args.push(a.clone()) }
     cmd.cwd = p.cwd.clone()
     cmd.env = .Some(child_vars(p.vars, p.bare))
-    let options = std.sys.SpawnOptions { stdin: if p.input.is_some() { .Pipe } else { .Null }, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: true, detached: p.apart }
-    std.sys.spawn_io(cmd, options) catch { e => fail clikit.io_fault(ERROR_TAG, what, "", e) }
+    let options = std.sys.SpawnOptions { stdin: if p.shares_input { .Inherit } else if p.input.is_some() { .Pipe } else { .Null }, stdout: if p.shares_input { .Null } else { .Capture }, stderr: .Capture, own_group: false, reset_sigpipe: true, detached: p.apart }
+    std.sys.spawn_io(cmd, options)?
+}
+
+/// Starts `argv` in `cwd` with `vars` and nothing else as its environment, in ari's own group, where the
+/// keys of the terminal reach it too. What it writes goes into two files, `out` from its beginning and
+/// `err` behind what it holds.
+priv fn start_beside(argv: [str], cwd: str, vars: [(str, str)], out: str, err: str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(argv[0])
+    for word in argv[1..] { cmd.args.push(word.clone()) }
+    cmd.cwd = cwd.clone()
+    let words: Vec<str> = []
+    for v in vars { words.push("${v.0}=${v.1}") }
+    cmd.env = .Some(words)
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .File { path: out.clone() }, stderr: .File { path: err.clone(), append: true }, own_group: false, reset_sigpipe: true }
+    std.sys.spawn_io(cmd, options)?
+}
+
+/// Starts `argv` in `cwd`, in a session of its own, with `vars` and nothing else as its environment. Its
+/// program is a path or stands on ari's search path. The caller has the duties of one of `start_child`.
+priv fn start_apart(argv: [str], cwd: str, vars: [(str, str)], options: std.sys.SpawnOptions) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(argv[0])
+    for word in argv[1..] { cmd.args.push(word.clone()) }
+    cmd.cwd = cwd.clone()
+    let words: Vec<str> = []
+    for v in vars { words.push("${v.0}=${v.1}") }
+    cmd.env = .Some(words)
+    let own = options.clone()
+    own.detached = true
+    std.sys.spawn_io(cmd, own)?
 }
 
 /// Ends `child`, started as `pid`, and with `apart` everything in its session: it is told to end and has
@@ -132,7 +183,11 @@ priv fn send_to_child(pid: u32, apart: bool, sig: i32) needs { Groups } {
 /// Runs `p` and waits for its end and the end of its outputs. When something interrupts ari, the program
 /// is told to end, and the wait fails once it has.
 priv fn run_program(p: Program) -> Ran needs { Programs } fails { clikit.Fault } {
-    let child = start_child(p)?
+    finish_program(start_child(p)?, p)?
+}
+
+/// `run_program` for a `child` that `start_child` or `start_child_as` has started from `p`.
+priv fn finish_program(move child: std.sys.IoChild, p: Program) -> Ran needs { Programs } fails { clikit.Fault } {
     let pid = child.pid()
     let ran = try tend_child(mut child, pid, p)
     match move ran {

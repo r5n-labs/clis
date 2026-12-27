@@ -1,0 +1,125 @@
+namespace ariadne
+
+/// Files that a package manager or a version manager reads before it starts a program.
+priv const LAUNCHER_NAMES: [str; 19] = [
+    ".corepack.env", ".mise.toml", ".miserc.local.toml", ".miserc.toml", ".node-version", ".npmrc", ".nvmrc", ".pnpmfile.cjs", ".pnpmfile.mjs", ".python-version", ".ruby-version", ".tool-versions", ".yarnrc", ".yarnrc.yml", "bunfig.toml", "mise.toml",
+    "pnpm-workspace.yaml", "rust-toolchain", "rust-toolchain.toml",
+]
+priv const LAUNCHER_FILE_GLOBS: [str; 12] = [
+    "**/.config/miserc.toml", "**/.config/mise/config.toml", "**/.config/mise/config.*.toml", "**/.config/mise/conf.d/*.toml", "**/.mise/config.toml", "**/.mise/config.*.toml", "**/.mise/conf.d/*.toml", "**/mise/config.toml", "**/mise/config.*.toml",
+    "**/mise/conf.d/*.toml", "**/.yarn/releases/**", "**/.yarn/plugins/**",
+]
+priv const LAUNCHER_DIRECTORY_GLOBS: [str; 10] = ["**/.config", "**/.config/mise", "**/.config/mise/conf.d", "**/.mise", "**/.mise/conf.d", "**/mise", "**/mise/conf.d", "**/.yarn", "**/.yarn/releases", "**/.yarn/plugins"]
+priv const MANIFEST_NAME: str = "package.json"
+/// The members of a manifest that choose the program which runs.
+priv const MANIFEST_FIELDS: [str; 3] = ["packageManager", "devEngines", "volta"]
+priv const TOML_ENDING: str = ".toml"
+
+/// What says whether a file is a launcher. Build it once and pass it on.
+priv struct LauncherRules {
+    files: Vec<Glob>
+    directories: Vec<Glob>
+    /// The folded paths of the manifests whose change can choose another program.
+    manifests: Set<str>
+}
+
+priv fn launcher_rules(move manifests: Set<str>) -> LauncherRules {
+    LauncherRules { files: globs_of(LAUNCHER_FILE_GLOBS), directories: globs_of(LAUNCHER_DIRECTORY_GLOBS), manifests }
+}
+
+/// `isLauncher`: whether the file with the folded path `path`, a symbolic link or not, says which program
+/// a package manager or a version manager starts.
+priv fn is_launcher(rules: LauncherRules, path: str, link: bool) -> bool {
+    let name = last_segment(path)
+    if LAUNCHER_NAMES.any({ known => known == name }) || is_mise_variant(name) || is_rtx_file(name) { return true }
+    if any_glob_matches(rules.files, path) { return true }
+    if name == MANIFEST_NAME { return link || rules.manifests.contains(path) }
+    link && any_glob_matches(rules.directories, path)
+}
+
+/// `/^\.?mise\..+\.toml$/`.
+priv fn is_mise_variant(name: str) -> bool {
+    holds_variant(name, "mise.") || holds_variant(name, ".mise.")
+}
+
+/// `/^\.rtx(\..+)?\.toml$/`.
+priv fn is_rtx_file(name: str) -> bool {
+    name == ".rtx.toml" || holds_variant(name, ".rtx.")
+}
+
+/// Whether something stands between `start` and `.toml` in `name`.
+priv fn holds_variant(name: str, start: str) -> bool {
+    if !name.starts_with(start) || !name.ends_with(TOML_ENDING) || name.len() <= start.len() + TOML_ENDING.len() { return false }
+    !has_dotless(name[start.len()..name.len() - TOML_ENDING.len()])
+}
+
+/// What stands behind the last slash of `path`.
+priv fn last_segment(path: str) -> str {
+    let start = path.len()
+    while start > 0 && path.byte(start - 1) != '/' { start -= 1 }
+    path[start..].clone()
+}
+
+/// `manifestLaunches`: whether another program may start, by the manifests before and after a change. A
+/// file without a manifest that can be read counts as a change.
+priv fn manifest_launches(before: Option<std.json.Value>, after: Option<std.json.Value>) -> bool {
+    let .Some(old) = before else { return true }
+    let .Some(new) = after else { return true }
+    for name in MANIFEST_FIELDS {
+        if !same_member(old, new, name) { return true }
+    }
+    false
+}
+
+/// The object in `text`, with its members as they are written.
+priv fn manifest_in(text: str) -> Option<std.json.Value> {
+    let .Ok(doc) = try std.json.Doc.parse_with(text, std.json.ParseOptions { surrogates: .Reject }) else { return .None }
+    let value = doc.to_value()
+    if value.is_object() { .Some(value) } else { .None }
+}
+
+priv fn same_member(left: std.json.Value, right: std.json.Value, name: str) -> bool {
+    match (last_member(left, name), last_member(right, name)) {
+        (.Some(a), .Some(b)) => is_deeply_equal(a, b),
+        (.None, .None) => true,
+        _ => false,
+    }
+}
+
+/// The value that `JSON.parse` keeps for `name`: that of its last member with this name.
+priv fn last_member(v: std.json.Value, name: str) -> Option<view std.json.Value> from { v } {
+    let .Object { keys, values } = v else { return .None }
+    let at = keys.len()
+    while at > 0 {
+        at -= 1
+        if keys[at] == name { return .Some(values[at]) }
+    }
+    .None
+}
+
+/// `isDeepStrictEqual` for values of JSON: the order of members does not count, and `-0` is not `0`.
+priv fn is_deeply_equal(left: std.json.Value, right: std.json.Value) -> bool {
+    match (left, right) {
+        (.Null, .Null) => true,
+        (.Bool(a), .Bool(b)) => a == b,
+        (.Str(a), .Str(b)) => a == b,
+        (.Number(a), .Number(b)) => std.f64.to_bits(js_number_value(a.text)) == std.f64.to_bits(js_number_value(b.text)),
+        (.List { items: a }, .List { items: b }) => {
+            if a.len() != b.len() { return false }
+            for i in 0..a.len() {
+                if !is_deeply_equal(a[i], b[i]) { return false }
+            }
+            true
+        },
+        (.Object { .. }, .Object { .. }) => {
+            for name in object_keys(left) {
+                if !same_member(left, right, name) { return false }
+            }
+            for name in object_keys(right) {
+                if last_member(left, name).is_none() { return false }
+            }
+            true
+        },
+        _ => false,
+    }
+}

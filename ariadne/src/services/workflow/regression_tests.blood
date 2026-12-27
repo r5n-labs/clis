@@ -19,7 +19,7 @@ priv struct RegressionCourse {
 }
 
 /// The base commit, and a hook that no gate may run.
-priv const BASE_FILES: str = "git init -q; mkdir -p src tests/deep swap.test.d; echo v1 >src/app.txt; echo old >tests/a.test.sh; echo gone >tests/gone.test.txt; echo deep >tests/deep/x.test.txt; echo t >target.txt; ln -s ../target.txt tests/link.test.txt; echo plain >tests/turned.test.txt; echo in >swap.test.d/x.test.txt; echo was >was.test; ln -s ../outside held; mkdir ../outside; echo kept >../outside/kept.test.txt; echo keep >kept.txt; git add -A; git commit -qm base; git tag base; mkdir -p .git/hooks; printf '#!/bin/sh\\necho ran >>\"$$HOME/hooked\"\\n' >.git/hooks/post-checkout; chmod 755 .git/hooks/post-checkout\n"
+priv const BASE_FILES: str = "git init -q; mkdir -p src tests/deep swap.test.d; echo v1 >src/app.txt; echo old >tests/a.test.sh; echo gone >tests/gone.test.txt; echo deep >tests/deep/x.test.txt; echo t >target.txt; ln -s ../target.txt tests/link.test.txt; echo plain >tests/turned.test.txt; echo in >swap.test.d/x.test.txt; echo was >was.test; ln -s ../outside held; mkdir ../outside; echo kept >../outside/kept.test.txt; echo keep >kept.txt; git add -A; git commit -qm base; git tag base; mkdir -p .git/hooks; printf '#!/bin/sh\\necho ran >>\"%s/hooked\"\\n' \"$$PWD/.git\" >.git/hooks/post-checkout; chmod 755 .git/hooks/post-checkout\n"
 /// Shows the files of the directory: links with their targets, the others with what they hold.
 priv const SHOW_FILES: str = "find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$$f\" ]; then echo \"$$f -> $$(readlink \"$$f\")\"; elif [ -f \"$$f\" ]; then echo \"$$f: $$(tr '\\n' ' ' <\"$$f\")\"; else echo \"$$f/\"; fi; done"
 /// Fails in the worktree of the base commit and passes elsewhere.
@@ -201,9 +201,12 @@ test "regression: the checks run on the base commit and on the working tree as i
         let courses = regression_courses()
         provide { std.sys.Env.Fixed(logged_git(dir)?) } {
             for course in courses {
-                for side in ["typescript", "blood"] { build_fixture(std.path.join(dir, "$side/${course.name}/repo"), "$BASE_FILES${course.script}")? }
+                for side in ["typescript", "blood"] {
+                    let root = std.path.join(dir, "$side/${course.name}/repo")
+                    build_fixture(root, "$BASE_FILES${course.script}")?
+                    std.sys.Fs.remove(std.path.join(root, ".git/hooked")) ?? ()
+                }
             }
-            std.sys.Fs.remove(std.path.join(dir, "hooked")) ?? ()
             for name in ["kept.test.txt", "deep/kept.test.txt"] { put(std.path.join(dir, "outside/$name"), "what the link of the base commit leads to")? }
             for (title, live) in [("courses", false), ("courses of git", true)] {
                 if live && !is_live(r) { continue }
@@ -216,7 +219,7 @@ test "regression: the checks run on the base commit and on the working tree as i
                 assert_same(title, expected, settled(std.text.join(lines, "\n").replace("$dir/blood", "<dir>").replace(dir, "<home>")))
             }
         }
-        assert !exists_at(std.path.join(dir, "hooked"))
+        for course in courses { assert !exists_at(std.path.join(dir, "blood/${course.name}/repo/.git/hooked")) }
         assert exists_at(std.path.join(dir, "outside/kept.test.txt"))
         assert !exists_at(std.path.join(dir, "outside/deep/new.test.txt"))
         close_recording(r)?

@@ -12,7 +12,7 @@ priv const CLOSE_SETTINGS: [str; 12] = [
 
 /// What becomes of the settings `settings` and of `recorded`, as the query `recorded-keys` tells it.
 priv fn recorded_keys_line(settings: std.json.Value, recorded: std.json.Value) -> str {
-    let keys = object_members(recorded)
+    let keys = json_members(recorded)
     let actions: Vec<str> = []
     for change in planned_keys(keys, .Some("{}"), settings) { actions.push(name_of(KEY_ACTIONS, change.action)) }
     compact_json(js_list([without_recorded_keys(settings, keys), js_object(missing_keys(keys, settings)), changes_json(planned_keys(keys, .None, settings)), texts_json(actions)]))

@@ -1,0 +1,193 @@
+namespace ariadne
+
+priv const CHOSEN_DECISIONS: u64 = 12
+priv const RECORDED_DECISIONS: u64 = 600
+priv const LIVE_DECISIONS: u64 = 12_000
+priv const DECISION_SIGNER_NAME: str = "ari@example.test"
+priv const DECISION_STEP_TIME: str = "2026-01-05T11:00:"
+priv const DECISION_VALUES: [str; 16] = ["null", "0", "1", "2", "3", "-0", "-1", "1.5", "1e300", "1e999", "18446744073709551616", "\"3\"", "\"x\"", "{}", "[]", "true"]
+priv const DECISION_NAMES: [str; 14] = ["v", "index", "at", "by", "base", "gatesHash", "stage", "treeHash", "blockedAt", "previousBase", "previousGatesHash", "testsDigest", "extra", "__proto__"]
+/// What a verifier of the tests says about a signature: only the first one is good.
+priv const DECISION_VERDICTS: [str; 4] = ["good", "good", "bad", "worse"]
+
+/// A record whose newest event is asked about as a decision that changed `prior`.
+priv struct AskedDecision {
+    prior: TaskRecord
+    record: TaskRecord
+    signer: str
+}
+
+/// The entry for the newest event of `record`, a decision that changed `prior`: mostly a true one, else
+/// one whose payload was changed.
+priv fn thrown_signature_entry(mut g: std.rand.Rng, record: TaskRecord, prior: TaskRecord, kind: DecisionKind) -> SignatureEntry fails { clikit.Fault, std.json.Bad } {
+    let payload = decision_payload(record, kind, DECISION_SIGNER_NAME, prior)?
+    let changed: str = match g.below(12) {
+        0 => js_trimmed(payload),
+        1 => " $payload",
+        2 | 3 => stable_line(with_change(mut g, parse_js(payload)?, DECISION_VALUES, DECISION_NAMES)?),
+        _ => payload.clone(),
+    }
+    let at = record.history[record.history.len() - 1].at.clone()
+    SignatureEntry { kind, at, signer: DECISION_SIGNER_NAME, payload: changed, signature: DECISION_VERDICTS[g.below(4)].clone() }
+}
+
+priv fn other_hash(mut g: std.rand.Rng, size: u64) -> Option<str> {
+    if g.below(3) == 0 { .None } else { .Some(step_hash(mut g, size)) }
+}
+
+/// Changes `record` as someone with an editor could.
+priv fn damage_record(mut g: std.rand.Rng, mut record: TaskRecord) {
+    let events = record.history.len()
+    let i = g.below(std.num.max(events, 1))
+    match g.below(14) {
+        0 => { record.base = other_hash(mut g, 40) },
+        1 => { record.contract_hash = other_hash(mut g, DIGEST_DIGITS) },
+        2 => { record.gates_hash = other_hash(mut g, DIGEST_DIGITS) },
+        3 => { if events > 0 { record.history = without_item(record.history, i) } },
+        4 => { if events > 0 { record.history.push(record.history[i].clone()) } },
+        5 => { if events > 0 { record.history[i].type_ = [HistoryType.Started, .Resolved, .Amended, .Approved, .Blocked][g.below(5)] } },
+        6 => { if events > 0 { record.history[i].detail = if g.below(3) == 0 { .None } else { .Some(step_text(mut g)) } } },
+        7 => { if events > 0 { record.history[i].at = "later" } },
+        8 => { if events > 0 { record.history[i].by = .Some(step_text(mut g)) } },
+        9 => record.history.push(HistoryEvent { at: "again", type_: .Started, detail: .Some("x") }),
+        10 => { record.id = "other" },
+        11 => {
+            if !record.approvals.is_empty() {
+                let at = g.below(record.approvals.len())
+                record.approvals[at].state = ReviewedState { tree_hash: other_hash(mut g, 40), artifact_hashes: step_hashes(mut g) }
+            }
+        },
+        12 => { if !record.approvals.is_empty() { record.approvals[0].at = "later" } },
+        _ => {
+            if record.signatures is .Some(given) && !given.is_empty() {
+                let entries = given.clone()
+                let at = g.below(entries.len())
+                match g.below(4) {
+                    0 => { entries[at].kind = DECISION_KINDS[g.below(3)].1 },
+                    1 => { entries[at].at = "later" },
+                    2 => { entries[at].signer = "eve@example.test" },
+                    _ => { entries[at].payload = entries[0].payload.clone() },
+                }
+                record.signatures = .Some(entries)
+            }
+        },
+    }
+}
+
+/// `count` tasks with decisions, of which most are signed and some records were changed afterwards.
+priv fn thrown_decisions(seed: u64, count: u64) -> Vec<AskedDecision> fails { clikit.Fault, std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out: Vec<AskedDecision> = []
+    for _ in 0..count {
+        let record = first_record(mut g)
+        let prior = record.clone()
+        for i in 0..4 + g.below(16) {
+            let taken = take_step(mut g, record, [], "$DECISION_STEP_TIME${10 + i}.000Z")
+            let .Ok(next) = taken.result else { continue }
+            let grown = next.history.len() > record.history.len()
+            prior = record.clone()
+            record = next.clone()
+            if !grown || g.below(5) == 0 { continue }
+            let .Some(kind) = decision_kind_of(record.history[record.history.len() - 1].type_) else { continue }
+            for _ in 0..1 + g.below(5) / 4 { record = with_signature(record, thrown_signature_entry(mut g, record, prior, kind)?) }
+        }
+        if g.below(2) == 0 { for _ in 0..1 + g.below(3) { damage_record(mut g, mut record) } }
+        out.push(AskedDecision { prior, record, signer: if g.below(4) == 0 { step_text(mut g) } else { DECISION_SIGNER_NAME } })
+    }
+    out
+}
+
+priv fn asked_decisions(asked: [AskedDecision]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for own in asked { out.push(js_object([("prior", record_json(own.prior)), ("record", record_json(own.record)), ("signer", clikit.str_json(own.signer))])) }
+    js_list(move out)
+}
+
+priv fn in_force_json(in_force: Option<DecisionInForce>) -> std.json.Value {
+    let .Some(own) = in_force else { return .Null }
+    js_object([("base", clikit.opt_json(own.base)), ("contractHash", clikit.opt_json(own.contract_hash)), ("gatesHash", clikit.opt_json(own.gates_hash))])
+}
+
+/// A place in a list as JavaScript gives it: -1 for none.
+priv fn event_place(place: Option<u64>) -> std.json.Value {
+    if place is .Some(at) { count_json(at) } else { number_json(-1.0) }
+}
+
+/// The event that `entry` signs. No history has one beyond 64 bits, and Blood does not keep its number.
+priv fn payload_index_json(entry: SignatureEntry) -> std.json.Value {
+    let .Some(at) = payload_index(entry) else { return .Null }
+    if at == std.u64.MAX { clikit.str_json("beyond") } else { count_json(at) }
+}
+
+/// What the query `decision-records` tells about one record.
+priv fn decision_line(asked: AskedDecision) -> str {
+    let record = asked.record
+    let entries: Vec<SignatureEntry> = if record.signatures is .Some(own) { own.clone() } else { [] }
+    let payloads: Vec<std.json.Value> = []
+    for (_, kind) in DECISION_KINDS {
+        let made: Result<str, clikit.Fault> = try decision_payload(record, kind, asked.signer, asked.prior)
+        payloads.push(clikit.str_json(match made {
+            .Ok(text) => "ok ${js_string(text)}",
+            .Err(f) => thrown_line(.Err(f)),
+        }))
+    }
+    let problems: Vec<std.json.Value> = []
+    for entry in entries {
+        let told: Vec<std.json.Value> = [
+            payload_index_json(entry),
+            in_force_json(prior_in_force(entry)),
+            texts_json(decision_problems(entry, record, DecisionMatch {})),
+            texts_json(decision_problems(entry, record, DecisionMatch { in_force: .Some(in_force_of(record)) })),
+        ]
+        for approval in record.approvals { told.push(texts_json(decision_problems(entry, record, DecisionMatch { approval: .Some(approval.clone()) }))) }
+        problems.push(js_list(move told))
+    }
+    let seen: Vec<std.json.Value> = []
+    let judged = judged_decisions(record) { at, in_force =>
+        seen.push(in_force_json(in_force))
+        backing_of(record, at.index, at.kind, DecisionMatch { in_force: in_force.clone() }) { entry => SignatureCheck { ok: entry.signature == "good", reason: entry.signature.clone() } }
+    }
+    let decisions: Vec<std.json.Value> = []
+    for own in judged {
+        let place: Option<u64> = .None
+        for i in 0..entries.len() { if place.is_none() && own.backing.entry == .Some(entries[i].clone()) { place = .Some(i) } }
+        let reason: std.json.Value = if own.backing.problem is .Some(problem) { clikit.str_json(backing_reason(problem)) } else { .Null }
+        decisions.push(js_list([count_json(own.at.index), clikit.str_json(name_of(DECISION_KINDS, own.at.kind)), clikit.str_json(own.at.event.at), event_place(place), reason]))
+    }
+    let places: Vec<std.json.Value> = []
+    for approval in record.approvals { places.push(event_place(approval_index(record, approval))) }
+    let amended: Vec<std.json.Value> = []
+    for end in [0u64, 1, 2, record.history.len(), record.history.len() + 1] { amended.push(event_place(last_amended_before(record.history, end))) }
+    compact_json(js_list([js_list(move payloads), js_list(move problems), js_list(move seen), js_list(move decisions), js_list(move places), js_list(move amended), event_place(start_index(record.history))]))
+}
+
+priv fn decision_lines(asked: [AskedDecision]) -> Vec<str> {
+    let out: Vec<str> = []
+    for own in asked { out.push(decision_line(own)) }
+    out
+}
+
+/// The records of `asked` as texts, for the message about one that differs.
+priv fn decision_texts(asked: [AskedDecision]) -> Vec<str> {
+    let out: Vec<str> = []
+    for own in asked { out.push(compact_json(record_json(own.record))) }
+    out
+}
+
+@timeout(ms: 1200000)
+test "decision: payloads, what differs from them and what backs a decision are those of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-decisions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("decision-records")?
+        let chosen = thrown_decisions(91, CHOSEN_DECISIONS)?
+        assert_same_lines("chosen", decision_texts(chosen), answer(mut r, "chosen", t.path(), "decision-records", [given_json(t.path(), asked_decisions(chosen))?])?, decision_lines(chosen))
+        let made = thrown_decisions(92, RECORDED_DECISIONS)?
+        assert_same_digests(mut r, "made", "decision-records", t.path(), asked_decisions(made), decision_texts(made), decision_lines(made))?
+        if is_live(r) {
+            let more = thrown_decisions(93, live_rounds(LIVE_DECISIONS))?
+            assert_same_lines("more", decision_texts(more), reference_text(r, t.path(), "decision-records", [given_json(t.path(), asked_decisions(more))?])?, decision_lines(more))
+        }
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,144 @@
+namespace ariadne
+
+/// How much of the output of an agent its caller takes.
+priv const MAX_AGENT_OUTPUT: u64 = 1_048_576
+
+/// `AgentInvocation`: an agent that was chosen, and the model it gets.
+@derive(std.Eq, std.Show)
+priv struct AgentInvocation {
+    name: str
+    config: AgentConfig
+    model: Option<str>
+    role: AgentRole
+}
+
+/// `AgentRequest`: what a person asked for, and what the configuration says otherwise.
+priv struct AgentRequest {
+    agent: Option<str> = .None
+    model: Option<str> = .None
+    route: Option<AgentRef> = .None
+    role: AgentRole
+}
+
+/// `AgentProcessOptions`: where and how an agent runs.
+priv struct AgentProcess {
+    /// The checkout whose commands a person has to trust, and its configuration.
+    root: str
+    config: AriConfig
+    /// The directory it works in.
+    cwd: str
+    /// All its variables: those of `agent_environment` and what the caller adds.
+    vars: Vec<(str, str)>
+    stdout: AgentOutput
+    /// The longest it may take; the limit of the agent itself counts when there is none.
+    seconds: Option<f64> = .None
+}
+
+/// `selectAgent`: the agent for `request`, or why none can be started.
+priv fn select_agent(config: AriConfig, request: AgentRequest) -> AgentInvocation fails { clikit.Fault } {
+    let role = name_of(AGENT_ROLES, request.role)
+    let routed: Option<str> = if request.route is .Some(r) { .Some(r.agent.clone()) } else { .None }
+    let .Some(name) = (if request.agent.is_some() { request.agent } else { routed }) else {
+        let places = if request.role == .Task { "routing.default" } else { "routing.review or review.agent" }
+        fail clikit.fault("NoAgentChosen", "No $role agent is chosen", "Pass --agent <name>, or set $places in .ari/config.json")
+    }
+    let .Some(agent) = config.agents.get_view_str(name) else {
+        fail clikit.fault(
+            "AgentNotConfigured",
+            "No agent \"$name\" is configured",
+            "Run 'ari agents add <preset> --name $name', or add \"agents\": { \"$name\": { \"command\": [\"<binary>\", \"<non-interactive flag>\", \"{prompt}\"] } } to .ari/config.json",
+        )
+    }
+    if !has_role(agent, request.role) {
+        fail clikit.fault("AgentRoleMismatch", "Agent \"$name\" is not configured as a $role agent", "Add \"$role\" to agents.$name.roles in .ari/config.json")
+    }
+    let model = request.model.clone()
+    if model.is_none() && request.agent.is_none() && request.route is .Some(r) { model = r.model.clone() }
+    if model.is_none() { model = agent.model.clone() }
+    let invocation = AgentInvocation { name: name.clone(), config: agent.to_owned(), model, role: request.role }
+    let _ = agent_argv(invocation, "")?
+    invocation
+}
+
+/// `agentArgv`: the command of `agent` with `prompt` and its model in their places.
+priv fn agent_argv(agent: AgentInvocation, prompt: str) -> Vec<str> fails { clikit.Fault } {
+    let name = agent.name
+    if agent.model is .Some(model) && !is_model_name(model) {
+        fail clikit.fault("AgentModelInvalid", "The model \"${escape_hidden(model)}\" of agent \"$name\" is not a model name", "$MODEL_NAME_HINT; $MODEL_NAME_RULE")
+    }
+    let review: Option<Vec<str>> = if agent.role == .Review { agent.config.review_command.clone() } else { .None }
+    let place = "agents.$name.${if review.is_some() { "reviewCommand" } else { "command" }}"
+    let command = review ?? agent.config.command.clone()
+    if !command.any({ part => part.contains(PROMPT_PLACEHOLDER) }) {
+        fail clikit.fault("AgentCommandInvalid", "The command of agent \"$name\" has no $PROMPT_PLACEHOLDER argument", "Put $PROMPT_PLACEHOLDER where the agent takes its prompt in $place")
+    }
+    let takes_model = command.any({ part => part.contains(MODEL_PLACEHOLDER) })
+    if takes_model && agent.model.is_none() {
+        fail clikit.fault("AgentCommandInvalid", "Agent \"$name\" needs a model for $MODEL_PLACEHOLDER in $place", "Set agents.$name.model, give a model in routing, or pass --model")
+    }
+    let argv: Vec<str> = []
+    for part in command { argv.push(with_places_filled(part, prompt, agent.model ?? "")) }
+    let .Some(model) = agent.model else { return argv }
+    if takes_model { return argv }
+    let .Some(flag) = agent.config.model_flag else {
+        fail clikit.fault("AgentCommandInvalid", "Agent \"$name\" has no way to take the model \"$model\"", "Put $MODEL_PLACEHOLDER in $place, or set agents.$name.modelFlag")
+    }
+    argv.push(flag.clone())
+    argv.push(model.clone())
+    argv
+}
+
+/// `part` with both placeholders replaced in one pass, so that one inside the prompt stays as it is.
+priv fn with_places_filled(part: str, prompt: str, model: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < part.len() {
+        let rest = part[at..]
+        if rest.starts_with(PROMPT_PLACEHOLDER) {
+            out.push(prompt)
+            at += PROMPT_PLACEHOLDER.len()
+        } else if rest.starts_with(MODEL_PLACEHOLDER) {
+            out.push(model)
+            at += MODEL_PLACEHOLDER.len()
+        } else {
+            let next = rest[1..].find("{") ?? rest.len() - 1
+            out.push(rest[..next + 1])
+            at += next + 1
+        }
+    }
+    out
+}
+
+/// `runAgentProcess`: runs `agent` with `prompt`, once a person trusts the commands of the repository.
+priv fn run_agent_process(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder) -> AgentRan needs { AgentStarts } fails { clikit.Fault } {
+    run_trusted_process(agent_program(agent, prompt, o)?, mut recorder) { action => refuse_untrusted(action)? }?
+}
+
+/// `runAgentProcess` with `onSpawn`: the agent starts only after `spawned` has written down its group.
+priv fn run_held_agent(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { AgentStarts } fails { clikit.Fault } {
+    run_held_process(agent_program(agent, prompt, o)?, mut recorder, { action => refuse_untrusted(action)? }, spawned)?
+}
+
+/// Refuses every start. The check whether a person trusts the commands of the repository takes this
+/// place, and no agent runs before it does.
+priv fn refuse_untrusted(action: str) fails { clikit.Fault } {
+    fail exit_fault("Cannot $action: this ari cannot tell yet whether a person trusts the commands in .ari", "Run it with the released ari")
+}
+
+/// What `run_agent_process` starts.
+priv fn agent_program(agent: AgentInvocation, prompt: str, o: AgentProcess) -> TrustedProcess fails { clikit.Fault } {
+    let name = agent.name
+    let path_hint = if agent.role == .Review { ", and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others)" } else { "" }
+    TrustedProcess {
+        argv: agent_argv(agent, prompt)?,
+        cwd: o.cwd.clone(),
+        vars: o.vars.clone(),
+        stdout: o.stdout,
+        seconds: if o.seconds.is_some() { o.seconds } else { agent.config.timeout_seconds },
+        gentle: agent.role == .Task,
+        max_capture: MAX_AGENT_OUTPUT,
+        action: "start the agent \"$name\"",
+        start_fault: clikit.fault("AgentStartFailed", "Agent \"$name\" could not start", "Fix agents.$name.command in .ari/config.json$path_hint"),
+        too_long: .Some(clikit.fault("PromptTooLarge", "The prompt for agent \"$name\" is too large to pass as an argument", "Shorten the contract or the context pack, or lower knowledge.maxBytes in .ari/config.json")),
+    }
+}

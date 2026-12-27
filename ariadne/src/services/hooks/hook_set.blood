@@ -63,7 +63,7 @@ priv fn hook_set_in_text(set: HookSet, text: Option<str>) -> bool fails { clikit
     let .Some(given) = text else { return false }
     let settings = parse_json_object(set.file, given)?
     let .Some(hooks) = member_of(settings, HOOKS_KEY) else { return false }
-    for (_, value) in object_members(hooks) {
+    for (_, value) in json_members(hooks) {
         for entry in list_items(value) ?? [copied(value)] {
             if !entry_commands(entry, set).is_empty() { return true }
         }
@@ -79,10 +79,10 @@ priv fn without_hook_set(set: HookSet, text: str) -> std.json.Value fails { clik
 /// `withRegistrations`: `settings` with exactly the hooks `registrations` of `set`. Every other hook keeps its
 /// place, and an event that held nothing else goes.
 priv fn with_registrations(settings: std.json.Value, set: HookSet, registrations: [HookRegistration]) -> std.json.Value fails { clikit.Fault } {
-    let members = object_members(settings)
+    let members = json_members(settings)
     let existing = member_value(members, HOOKS_KEY) ?? js_object([])
     if !(existing is .Object { .. }) { fail malformed_hooks(set, "\"hooks\" value that is not an object") }
-    let events = object_members(existing)
+    let events = json_members(existing)
     for r in registrations {
         if !events.any({ entry => entry.0 == r.agent_event }) { events.push((r.agent_event.clone(), .Null)) }
     }
@@ -140,7 +140,7 @@ priv fn without_managed(entry: std.json.Value, set: HookSet) -> Vec<std.json.Val
     }
     if kept.len() == handlers.len() { return [copied(entry)] }
     if kept.is_empty() { return [] }
-    [js_object(with_members(object_members(entry), [(HOOKS_KEY.clone(), js_list(kept))]))]
+    [js_object(with_members(json_members(entry), [(HOOKS_KEY.clone(), js_list(kept))]))]
 }
 
 /// The commands of ari in `entry`.
@@ -154,13 +154,13 @@ priv fn entry_commands(entry: std.json.Value, set: HookSet) -> Vec<str> {
 
 priv fn handlers_of(entry: std.json.Value, set: HookSet) -> Vec<std.json.Value> {
     if set.layout == .Flat { return [copied(entry)] }
-    list_items(member_value(object_members(entry), HOOKS_KEY) ?? .Null) ?? []
+    list_items(member_value(json_members(entry), HOOKS_KEY) ?? .Null) ?? []
 }
 
 /// The texts of `handler` that run a hook of `set`.
 priv fn managed_commands(handler: std.json.Value, set: HookSet) -> Vec<str> {
     let out: Vec<str> = []
-    for (_, value) in object_members(handler) {
+    for (_, value) in json_members(handler) {
         if value is .Str(text) && set_owns(set, text) { out.push(text.clone()) }
     }
     out

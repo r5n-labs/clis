@@ -1,0 +1,116 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum ReviewSeverity {
+    Critical,
+    Major,
+    Minor,
+    Info,
+}
+
+priv const REVIEW_SEVERITIES: [(str, ReviewSeverity); 4] = [("critical", .Critical), ("major", .Major), ("minor", .Minor), ("info", .Info)]
+
+@derive(Copy, std.Eq, std.Show)
+priv enum VerdictName {
+    Pass,
+    Fail,
+    Escalate,
+}
+
+priv const VERDICT_NAMES: [(str, VerdictName); 3] = [("pass", .Pass), ("fail", .Fail), ("escalate", .Escalate)]
+
+@derive(std.Eq, std.Show)
+priv struct ReviewFinding {
+    severity: ReviewSeverity
+    file: Option<str>
+    line: Option<u64>
+    summary: str
+}
+
+@derive(std.Eq, std.Show)
+priv struct ReviewVerdict {
+    verdict: VerdictName
+    findings: Vec<ReviewFinding>
+    /// What a person is asked, with the verdict `Escalate` only.
+    question: Option<str>
+}
+
+/// What a reviewer answered.
+priv enum ParsedVerdict {
+    /// The verdict, and the members that the caller asked for, in the order in which it named them.
+    Read { verdict: ReviewVerdict, extras: Vec<(str, std.json.Value)> },
+    /// Why the answer is none.
+    Unread(str),
+}
+
+/// `parseVerdict`: the verdict in what the review agent printed, one JSON object, in a code block or not.
+/// The object may have the members `extra_keys` too.
+priv fn parse_verdict(output: str, extra_keys: [str]) -> ParsedVerdict {
+    let text = js_trimmed(output)
+    if text.is_empty() { return .Unread("the review agent printed nothing") }
+    let .Ok(value) = try parse_js(fenced_body(text) ?? text) else { return .Unread("the review agent's answer is not one JSON object") }
+    let keys: Vec<str> = ["verdict", "findings", "question"]
+    for key in extra_keys { keys.push(key.clone()) }
+    match try read_verdict(value, keys) {
+        .Err(e) => .Unread("the review agent's answer: ${e.message}"),
+        .Ok(verdict) => {
+            let extras: Vec<(str, std.json.Value)> = []
+            for key in extra_keys {
+                if field(value, key) is .Some(given) { extras.push((key.clone(), copied(given))) }
+            }
+            .Read { verdict, extras }
+        },
+    }
+}
+
+/// What stands in the code block that is all of `text`: ``/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/``.
+priv fn fenced_body(text: str) -> Option<str> {
+    if !text.starts_with("```") { return .None }
+    let at: u64 = 3
+    if text[at..].starts_with("json") { at += 4 }
+    while at < text.len() && (text.byte(at) == ' ' || text.byte(at) == '\t') { at += 1 }
+    if text[at..].starts_with("\r") { at += 1 }
+    if !text[at..].starts_with("\n") { return .None }
+    let rest = text[at + 1..].clone()
+    if !rest.ends_with("\n```") { return .None }
+    let end = rest.len() - 4
+    if end > 0 && rest.byte(end - 1) == '\r' { end -= 1 }
+    .Some(rest[..end].clone())
+}
+
+priv fn read_verdict(value: std.json.Value, keys: [str]) -> ReviewVerdict fails { ValidationError } {
+    let raw = read_object(.Some(value), "verdict object", keys)?
+    let verdict = read_enum(VERDICT_NAMES, field(raw, "verdict"), "verdict")?
+    let findings = read_list(field(raw, "findings"), "findings") { item, path => read_finding(item, path)? }?
+    let asked = field(raw, "question")
+    if !(verdict is .Escalate) {
+        if asked.is_some() { fail invalid("question is only allowed with the verdict escalate") }
+        return ReviewVerdict { verdict, findings, question: .None }
+    }
+    if asked.is_none() { fail invalid("question is required with the verdict escalate") }
+    ReviewVerdict { verdict, findings, question: .Some(js_trimmed(read_non_empty_string(asked, "question")?)) }
+}
+
+priv fn read_finding(v: Option<view std.json.Value>, path: str) -> ReviewFinding fails { ValidationError } {
+    let keys: [str; 4] = ["severity", "file", "line", "summary"]
+    let raw = read_object(v, path, keys)?
+    for key in keys {
+        if field(raw, key).is_none() { fail invalid("${child_path(path, key)} is required") }
+    }
+    let file: Option<str> = if field(raw, "file") is .Some(.Null) { .None } else { .Some(read_non_empty_string(field(raw, "file"), child_path(path, "file"))?) }
+    let line: Option<u64> = if field(raw, "line") is .Some(.Null) { .None } else { .Some(read_positive_integer(field(raw, "line"), child_path(path, "line"))?) }
+    let severity = read_enum(REVIEW_SEVERITIES, field(raw, "severity"), child_path(path, "severity"))?
+    ReviewFinding { severity, file, line, summary: read_non_empty_string(field(raw, "summary"), child_path(path, "summary"))? }
+}
+
+/// `blockingFindings`: the findings that a change may not pass with.
+priv fn blocking_findings(verdict: ReviewVerdict) -> Vec<ReviewFinding> {
+    verdict.findings.clone().filter({ finding => finding.severity is .Critical || finding.severity is .Major })
+}
+
+/// `describeFinding`.
+priv fn describe_finding(finding: ReviewFinding) -> str {
+    let line: str = if finding.line is .Some(number) { ":$number" } else { "" }
+    let place: str = if finding.file is .Some(file) { " $file$line" } else { "" }
+    "${name_of(REVIEW_SEVERITIES, finding.severity)}$place: ${finding.summary}"
+}

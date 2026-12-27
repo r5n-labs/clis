@@ -1,0 +1,117 @@
+namespace ariadne
+
+priv struct ReviewStopped { why: str }
+
+/// A repository of its own for a test of the copy, and the commit of its working tree.
+priv fn copy_fixture(dir: str) -> (str, str) needs { Programs, std.sys.Random } fails { clikit.Fault, std.sys.IoError } {
+    let root = std.path.join(dir, "repo")
+    build_fixture(root, "${COPY_TOOLS}git init -q; w README.md r; w .mcp.json '{}'; w AGENTS.md base; git add -A; git commit -qm base; git tag base; w AGENTS.md changed")?
+    let tree = tree_hash(root, [])?
+    (root.clone(), review_snapshot(root, ReviewedTree { tree, base: "base", id: "task" })?)
+}
+
+/// What a review may leave neither in the repository `root` nor in the temporary directory `dir`.
+priv fn copy_leftovers(dir: str, root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out = names_in(dir)?.filter({ name => name.starts_with("ari-") })
+    if exists_at(join_path(root, ".git/worktrees")) { out.append_move(names_in(join_path(root, ".git/worktrees"))?) }
+    out
+}
+
+test "review: the worktree of a copy belongs to its repository again after a reviewer that failed" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-copy-fails")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let (root, snapshot) = copy_fixture(dir)?
+            let settings = copy_settings(root)?
+            with_base_worktree(root, snapshot, setting_arguments(settings)) { directory =>
+                let link = read_file(join_path(directory, GIT_ENTRY))?
+                let git = copy_git(settings, directory)
+                let stopped = try {
+                    with_isolated_repository(git, settings, directory, snapshot) { copy =>
+                        assert entry_at(join_path(copy, GIT_ENTRY))? is .Some(own) && own.kind is .Dir
+                        fail ReviewStopped { why: "the reviewer failed" }
+                    }?
+                    "nothing failed"
+                } catch {
+                    ReviewStopped { why } => why,
+                    clikit.Fault { message, .. } => message,
+                }
+                assert stopped == "the reviewer failed"
+                assert read_file(join_path(directory, GIT_ENTRY))? == link
+            }?
+            let left = try {
+                let _ = with_review_copy(root, "base", snapshot) { directory => fail ReviewStopped { why: directory.clone() } }?
+                "nothing failed"
+            } catch {
+                ReviewStopped { why } => why,
+                clikit.Fault { message, .. } => message,
+            }
+            assert left.contains("/$BASE_WORKTREE_PREFIX") && !exists_at(left)
+            assert copy_leftovers(dir, root)?.is_empty()
+        }
+    }
+}
+
+/// A `git` that sends its parent, ari, a signal when it is about to remove a worktree.
+priv const SIGNALLING_REMOVAL: str = "case \"$$*\" in *'worktree remove'*) kill -TERM $$PPID;; esac\n"
+
+/// A review of `snapshot` during which a signal arrives: in the last wait of the reviewer, after it, or,
+/// with neither, while `git` cleans up. It gives no answer and leaves nothing.
+priv fn interrupted_review(dir: str, root: str, snapshot: str, waits: bool, after: bool) needs { Programs, FileMode, std.sys.Random, std.sys.Signals } fails { clikit.Fault, std.sys.IoError } {
+    let finished = false
+    provide { Interrupts.Live } {
+        let answer = try with_review_copy(root, "base", snapshot) { _ =>
+            if waits || after { signal_self(std.os.SIGTERM) }
+            if waits { pause(60_000)? }
+            finished = true
+        }
+        assert is_interruption(refused(answer))
+    }
+    assert finished != waits
+    assert copy_leftovers(dir, root)?.is_empty()
+}
+
+test "review: a signal at any time of a review leaves no copy and no answer" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-copy-signal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            let (root, snapshot) = copy_fixture(dir)?
+            interrupted_review(dir, root, snapshot, true, false)?
+            interrupted_review(dir, root, snapshot, false, true)?
+            let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
+            put(std.path.join(dir, "signalling/git"), "#!/bin/sh\n${SIGNALLING_REMOVAL}exec '$git' \"$$@\"\n")?
+            change_mode(std.path.join(dir, "signalling/git"), 0o755)?
+            provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", "$dir/signalling:${std.sys.Env.var("PATH") ?? ""}")])?) } {
+                interrupted_review(dir, root, snapshot, false, false)?
+            }
+        }
+    }
+}
+
+test "review: a snapshot is the same commit for the same tree, and no ref names it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let (root, snapshot) = copy_fixture(dir)?
+            assert review_snapshot(root, ReviewedTree { tree: tree_hash(root, [])?, base: "base", id: "task" })? == snapshot
+            assert !run_git(root, ["for-each-ref"], GitOptions {})?.stdout.contains(snapshot)
+        }
+    }
+}
+
+test "review: a name that is not UTF-8 stops the copy" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-copy-name")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let made = run_program(Program { argv: ["sh", "-c", "printf x >\"$$(printf '.env.\\377')\"", "sh"], cwd: dir.clone() })?
+        let refused = try copied_names(dir)
+        if exit_number(made.exit) == SUCCESS { assert refused is .Err(f) && f.tag == "ReviewCopyUnreadableName" } else { assert refused is .Ok(names) && names.is_empty() }
+    }
+}

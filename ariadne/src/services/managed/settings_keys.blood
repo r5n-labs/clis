@@ -43,14 +43,14 @@ priv fn missing_keys(defaults: [(str, std.json.Value)], settings: std.json.Value
 
 /// `recordedKeys`: the settings that ari added to `file`, as it wrote them.
 priv fn recorded_keys(state: str, file: str) -> Vec<(str, std.json.Value)> needs { std.sys.Fs } {
-    object_members(member_value(read_key_receipts(state), file) ?? .Null)
+    json_members(member_value(read_key_receipts(state), file) ?? .Null)
 }
 
 /// `recordKeys`: remembers that ari added `keys` to `file`.
 priv fn record_keys(state: str, file: str, keys: [(str, std.json.Value)]) needs { Store } fails { clikit.Fault } {
     if keys.is_empty() { return }
     let receipts = read_key_receipts(state)
-    let merged = with_members(object_members(member_value(receipts, file) ?? .Null), keys)
+    let merged = with_members(json_members(member_value(receipts, file) ?? .Null), keys)
     write_key_receipts(state, with_members(receipts, [(file.clone(), js_object(merged))]))?
 }
 
@@ -64,7 +64,7 @@ priv fn forget_keys(state: str, file: str) needs { Store } fails { clikit.Fault 
 /// `withoutRecordedKeys`: `settings` without the members of `recorded` that still have the value which ari gave
 /// them.
 priv fn without_recorded_keys(settings: std.json.Value, recorded: [(str, std.json.Value)]) -> std.json.Value {
-    js_object(object_members(settings).filter({ entry => !(member_value(recorded, entry.0) is .Some(own) && is_same_json(entry.1, own)) }))
+    js_object(json_members(settings).filter({ entry => !(member_value(recorded, entry.0) is .Some(own) && is_same_json(entry.1, own)) }))
 }
 
 /// The recorded settings of every file, each an object; none when the store cannot be read.

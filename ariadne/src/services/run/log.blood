@@ -1,0 +1,63 @@
+namespace ariadne
+
+/// How many bytes ari writes into one log.
+priv const LOG_MAX_BYTES: u64 = 67_108_864
+priv const CUT_NOTE: str = "[ari] log cut at 64 MiB"
+/// Where the output of a process goes that nobody records.
+priv const NO_LOG: str = "/dev/null"
+
+/// `LogWriter`: a log that takes the output of a process. A log that cannot be written is cut, and the
+/// process goes on.
+priv linear struct LogWriter {
+    fd: std.os.Fd
+    written: u64
+    ends_line: bool
+    cut: bool
+}
+
+/// `openLog`: a new log, which only the user can read.
+priv fn open_log(path: str) -> LogWriter needs { std.sys.Fs } fails { clikit.Fault } {
+    open_log_as(path, .CreateNew)?
+}
+
+/// `appendLog`: the log at `path`, to write behind what it holds.
+priv fn append_log(path: str) -> LogWriter needs { std.sys.Fs } fails { clikit.Fault } {
+    open_log_as(path, .Append)?
+}
+
+priv fn open_log_as(path: str, how: std.sys.OpenHow) -> LogWriter needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), how, PRIVATE_FILE_MODE) catch { e => fail file_fault("open", path, e) }
+    LogWriter { fd: move fd, written: 0, ends_line: true, cut: false }
+}
+
+/// `write`: adds `bytes`, up to the limit of a log.
+priv fn write_log(mut log: LogWriter, bytes: [u8]) needs { std.sys.Fs } {
+    if log.cut { return }
+    let room = LOG_MAX_BYTES - log.written
+    if bytes.len <= room { return put_log_bytes(mut log, bytes) }
+    put_log_bytes(mut log, bytes[..room])
+    log.cut = true
+    note_log(mut log, CUT_NOTE)
+}
+
+/// `note`: adds a line of ari's own, also behind a cut.
+priv fn note_log(mut log: LogWriter, line: str) needs { std.sys.Fs } {
+    let start = if log.ends_line { "" } else { "\n" }
+    put_log_bytes(mut log, std.bytes.of_str("$start$line\n"))
+}
+
+priv fn put_log_bytes(mut log: LogWriter, bytes: [u8]) needs { std.sys.Fs } {
+    if bytes.len == 0 { return }
+    if (try std.sys.Fs.write_all(log.fd, bytes)) is .Err(_) {
+        log.cut = true
+        return
+    }
+    log.written += bytes.len
+    log.ends_line = bytes[bytes.len - 1] == '\n'
+}
+
+/// `close`.
+priv fn close_log(move log: LogWriter) needs { std.sys.Fs } {
+    let LogWriter { fd, .. } = move log
+    std.sys.Fs.close_quiet(move fd)
+}

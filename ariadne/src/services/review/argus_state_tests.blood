@@ -1,0 +1,131 @@
+namespace ariadne
+
+priv const REVIEW_HASHES: [str; 6] = [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaabaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "ABCDEF6789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "short",
+]
+/// Where a template may stand, and what it may hold; `<ids>` is the list of its verdicts.
+priv const TEMPLATE_PLACES: [str; 8] = ["state/reviews/a.json", "state/reviews/deep/a.json", "state/a.json", "elsewhere/a.json", "state/reviews-old/a.json", "state/reviews/linked.json", "state/reviews/none.json", "state/reviews"]
+priv const TEMPLATE_TEXTS: [str; 7] = [
+    "{\"snapshotId\":\"s\",\"reviewer\":{\"promptVersion\":\"3\",\"model\":null},\"verdicts\":[<ids>],\"version\":2}", "{\"snapshotId\":\"s\",\"reviewer\":{\"promptVersion\":\"3\"},\"verdicts\":[<ids>]}", "{\"snapshotId\":\"other\",\"reviewer\":{\"promptVersion\":\"3\"},\"verdicts\":[<ids>]}",
+    "{\"snapshotId\":\"s\",\"reviewer\":{},\"verdicts\":[]}", "{\"snapshotId\":\"s\",\"reviewer\":{\"promptVersion\":\"3\"},\"verdicts\":[{}]}", "{\"snapshotId\":\"s\"", "[]",
+]
+
+test "review: a reviewer may answer the same candidates of argus as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-offer")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let r = recording("argus-offers")?
+        let g = std.rand.seeded(241)
+        let state = std.path.join(dir, "state")
+        let location = ArgusLocation { config_path: std.path.join(state, "config.json"), state_directory: state.clone() }
+        for round in 0..24u64 {
+            let ids: Vec<str> = []
+            for _ in 0..g.below(7) { ids.push("{\"reviewId\":${js_string(REVIEW_HASHES[g.below(REVIEW_HASHES.len)])}}") }
+            for place in ["state/reviews/a.json", "state/reviews/deep/a.json", "state/a.json", "elsewhere/a.json", "state/reviews-old/a.json"] {
+                put(std.path.join(dir, place), TEMPLATE_TEXTS[if round < 7 { round } else { g.below(3) }].replace("<ids>", std.text.join(ids, ",")))?
+            }
+            if round == 0 { std.sys.Fs.symlink("../../elsewhere/a.json", std.path.join(state, "reviews/linked.json"))? }
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for place in TEMPLATE_PLACES {
+                let candidates: Vec<ArgusCandidate> = []
+                for i in 0..g.below(6) { candidates.push(ArgusCandidate { review_id: REVIEW_HASHES[g.below(REVIEW_HASHES.len)].clone(), path: "p$i", line: 1.0, target: "t", question: "q", answer: "a", confidence: 0.5 }) }
+                let snapshot = ArgusSnapshot { id: "s", verdict_file: std.path.join(dir, place) }
+                let included = g.below(6)
+                asked.push(members_json([("candidates", candidates_json(candidates)), ("included", count_json(included)), ("snapshot", members_json([("id", clikit.str_json(snapshot.id)), ("verdictFile", clikit.str_json(snapshot.verdict_file))]))]))
+                own.push(match try read_offer(snapshot, candidates, location) {
+                    .Ok(read) => compact_json(list_json([offered_json(read), pairs_json(offered_ids(read.candidates, included))])),
+                    .Err(e) => js_string(e.why),
+                }.replace(state, "<state>").replace(dir, "<home>"))
+            }
+            compare_lines(mut r, dir, "round $round", "argus-offers", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn offered_json(read: ArgusOffered) -> std.json.Value {
+    let offer = members_json([("configPath", clikit.str_json(read.offer.config_path)), ("promptVersion", clikit.str_json(read.offer.prompt_version)), ("reviewIds", texts_json(read.offer.review_ids)), ("snapshotId", clikit.str_json(read.offer.snapshot_id))])
+    members_json([("candidates", candidates_json(read.candidates)), ("offer", offer)])
+}
+
+priv fn pairs_json(pairs: Map<str, str>) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for key in pairs.keys_view() { out.push(texts_json([key.clone(), pairs.lookup(key) ?? ""])) }
+    js_list(out)
+}
+
+test "review: argus runs only when its state cannot change the tree under review, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-argus-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let r = recording("argus-states")?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            build_fixture(std.path.join(dir, "plain"), "git init -q; mkdir -p .argus sub 'ignored é'; echo '{}' >.argus/config.json; echo '{}' >config.json; echo '{}' >'ignored é/config.json'; echo '/ignored*/' >.gitignore; ln -s ../outside link")?
+            build_fixture(std.path.join(dir, "listed"), "git init -q; mkdir .argus; echo '{}' >.argus/config.json; printf '.argus/cache/\\n.argus/reports/\\n.argus/reviews/\\n.argus/verifications/\\n' >.gitignore")?
+            build_fixture(std.path.join(dir, "partly"), "git init -q; mkdir .argus; echo '{}' >.argus/config.json; printf '.argus/cache/\\n.argus/reports/\\n' >.gitignore")?
+            build_fixture(std.path.join(dir, "outside"), "echo '{}' >config.json; mkdir cache; cd cache; git init -q")?
+            build_fixture(std.path.join(dir, "none"), "mkdir .argus; echo '{}' >.argus/config.json")?
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for (directory, configured) in [
+                ("plain", ".argus/config.json"), ("plain", "config.json"), ("plain", "ignored é/config.json"), ("plain", "missing.json"), ("plain", "link/config.json"), ("plain", "../outside/config.json"), ("plain", "{home}/outside/config.json"), ("plain", "sub/../.argus//config.json"), ("plain", ".argus/config.json/x"), ("plain", ".argus"),
+                ("listed", ".argus/config.json"), ("partly", ".argus/config.json"), ("outside/cache", "../config.json"), ("none", ".argus/config.json"),
+            ] {
+                asked.push(members_json([("configured", clikit.str_json(configured)), ("directory", clikit.str_json(directory))]))
+                own.push(argus_state_line(std.path.join(dir, directory), configured.replace("{home}", dir)).replace(dir, "<home>"))
+            }
+            compare_lines(mut r, dir, "places", "argus-states", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn argus_state_line(root: str, configured: str) -> str needs { Programs } {
+    match try locate_argus_config(root, configured) {
+        .Err(e) => compact_json(list_json([.Null, clikit.str_json(e.why), clikit.str_json("")])),
+        .Ok(location) => {
+            let quiet: str = match try require_quiet_state(root, location) {
+                .Ok(_) => "quiet",
+                .Err(f) => "refused ${compact_json(texts_json([f.tag, f.message, f.hint]))}",
+            }
+            compact_json(list_json([members_json([("configPath", clikit.str_json(location.config_path)), ("stateDirectory", clikit.str_json(location.state_directory))]), .Null, clikit.str_json(quiet)]))
+        },
+    }
+}
+
+test "review: an interrupted question about the state of argus is no answer" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-argus-asked")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(root, [])?) } {
+            build_fixture(root, "git init -q; echo '{}' >config.json; echo 'cache reports reviews verifications' | tr ' ' '\\n' >.gitignore")?
+            let location = locate_argus_config(root, "config.json") catch { e => fail plain_fault(e.why) }
+            require_quiet_state(root, location)?
+            provide { Interrupts.Until(0) } { assert is_interruption(refused(try require_quiet_state(root, location))) }
+        }
+    }
+}
+
+test "review: a tree that changes under argus stops the review, but not by what ari writes" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-argus-tree")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let root = std.path.join(dir, "repo")
+            build_fixture(root, "git init -q; mkdir -p .ari/tasks .ari/knowledge; echo a >a.txt; echo '{}' >.ari/tasks/x.json; echo k >.ari/knowledge/k.md")?
+            let before = watched_tree(root)?
+            put(std.path.join(root, ".ari/tasks/x.json"), "{\"a\":1}")?
+            put(std.path.join(root, ".ari/knowledge/deep/n.md"), "n")?
+            require_unchanged_tree(root, before, "collected evidence")?
+            put(std.path.join(root, ".ari/tasks/x.md"), "contract")?
+            let changed = try require_unchanged_tree(root, before, "imported the verdicts")
+            assert changed is .Err(f) && f.tag == "ArgusChangedTree" && f.message == "The working tree changed while argus imported the verdicts, so the review stops"
+        }
+    }
+}

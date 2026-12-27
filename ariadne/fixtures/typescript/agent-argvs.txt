@@ -1,0 +1,121 @@
+=== argvs
+NoAgentChosen No task agent is chosen | Pass --agent <name>, or set routing.default in .ari/config.json | 
+NoAgentChosen No task agent is chosen | Pass --agent <name>, or set routing.default in .ari/config.json | 
+AgentModelInvalid The model "" of agent "plain" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentCommandInvalid Agent "plain" has no way to take the model "asked" | Put {model} in agents.plain.command, or set agents.plain.modelFlag | 
+AgentModelInvalid The model "two words" of agent "plain" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentCommandInvalid Agent "plain" has no way to take the model "asked" | Put {model} in agents.plain.command, or set agents.plain.modelFlag | 
+AgentModelInvalid The model "{prompt}" of agent "flagged" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+["flagged","m-2","task",["tool","é{","--model","m-2"]]
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["flagged","asked","task",["tool","","--model","asked"]]
+AgentModelInvalid The model "m
+x" of agent "flagged" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+["placed","m-2","task",["tool","--model=m-2","atwo\nlines \"quoted\" $HOMEbtwo\nlines \"quoted\" $HOME","m-2two\nlines \"quoted\" $HOME{x}{"]]
+AgentModelInvalid The model "m
+x" of agent "placed" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+["placed","asked","task",["tool","--model=asked","aDo itbDo it","askedDo it{x}{"]]
+AgentModelInvalid The model "" of agent "placed" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["placed","asked","task",["tool","--model=asked","atwo\nlines \"quoted\" $HOMEbtwo\nlines \"quoted\" $HOME","askedtwo\nlines \"quoted\" $HOME{x}{"]]
+AgentModelInvalid The model "-x" of agent "placed-own" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+["placed-own","own/m:2","task",["tool","own/m:2","Do it"]]
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["placed-own","asked","task",["tool","asked","{model} and {prompt} stay"]]
+AgentModelInvalid The model "m\u202ex" of agent "placed-own" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentModelInvalid The model "two words" of agent "mute" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid The command of agent "mute" has no {prompt} argument | Put {prompt} where the agent takes its prompt in agents.mute.command | 
+AgentModelInvalid The model "-x" of agent "mute" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentCommandInvalid The command of agent "mute" has no {prompt} argument | Put {prompt} where the agent takes its prompt in agents.mute.command | 
+AgentRoleMismatch Agent "judge" is not configured as a task agent | Add "task" to agents.judge.roles in .ari/config.json | 
+AgentRoleMismatch Agent "judge" is not configured as a task agent | Add "task" to agents.judge.roles in .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentRoleMismatch Agent "judge" is not configured as a task agent | Add "task" to agents.judge.roles in .ari/config.json | 
+AgentRoleMismatch Agent "judge" is not configured as a task agent | Add "task" to agents.judge.roles in .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentCommandInvalid Agent "both" has no way to take the model "a/b:c@1" | Put {model} in agents.both.command, or set agents.both.modelFlag | 
+AgentModelInvalid The model "é" of agent "both" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "both" has no way to take the model "a/b:c@1" | Put {model} in agents.both.command, or set agents.both.modelFlag | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentCommandInvalid Agent "both" has no way to take the model "asked" | Put {model} in agents.both.command, or set agents.both.modelFlag | 
+AgentModelInvalid The model "é" of agent "both" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentModelInvalid The model "" of agent "both-model" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["both-model","asked","task",["tool","asked","é{"]]
+AgentModelInvalid The model "two words" of agent "both-model" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["both-model","asked","task",["tool","asked","{model} and {prompt} stay"]]
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+NoAgentChosen No review agent is chosen | Pass --agent <name>, or set routing.review or review.agent in .ari/config.json | 
+AgentRoleMismatch Agent "plain" is not configured as a review agent | Add "review" to agents.plain.roles in .ari/config.json | 
+AgentRoleMismatch Agent "plain" is not configured as a review agent | Add "review" to agents.plain.roles in .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentRoleMismatch Agent "plain" is not configured as a review agent | Add "review" to agents.plain.roles in .ari/config.json | 
+AgentRoleMismatch Agent "plain" is not configured as a review agent | Add "review" to agents.plain.roles in .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentRoleMismatch Agent "flagged" is not configured as a review agent | Add "review" to agents.flagged.roles in .ari/config.json | 
+AgentRoleMismatch Agent "flagged" is not configured as a review agent | Add "review" to agents.flagged.roles in .ari/config.json | 
+AgentRoleMismatch Agent "flagged" is not configured as a review agent | Add "review" to agents.flagged.roles in .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentRoleMismatch Agent "flagged" is not configured as a review agent | Add "review" to agents.flagged.roles in .ari/config.json | 
+AgentRoleMismatch Agent "flagged" is not configured as a review agent | Add "review" to agents.flagged.roles in .ari/config.json | 
+AgentModelInvalid The model "" of agent "placed" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["placed","asked","review",["tool","--model=asked","aé{bé{","askedé{{x}{"]]
+AgentModelInvalid The model "two words" of agent "placed" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["placed","asked","review",["tool","--model=asked","a{model} and {prompt} stayb{model} and {prompt} stay","asked{model} and {prompt} stay{x}{"]]
+AgentRoleMismatch Agent "placed-own" is not configured as a review agent | Add "review" to agents.placed-own.roles in .ari/config.json | 
+AgentRoleMismatch Agent "placed-own" is not configured as a review agent | Add "review" to agents.placed-own.roles in .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentRoleMismatch Agent "placed-own" is not configured as a review agent | Add "review" to agents.placed-own.roles in .ari/config.json | 
+AgentRoleMismatch Agent "placed-own" is not configured as a review agent | Add "review" to agents.placed-own.roles in .ari/config.json | 
+AgentRoleMismatch Agent "mute" is not configured as a review agent | Add "review" to agents.mute.roles in .ari/config.json | 
+AgentRoleMismatch Agent "mute" is not configured as a review agent | Add "review" to agents.mute.roles in .ari/config.json | 
+AgentRoleMismatch Agent "mute" is not configured as a review agent | Add "review" to agents.mute.roles in .ari/config.json | 
+AgentRoleMismatch Agent "mute" is not configured as a review agent | Add "review" to agents.mute.roles in .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentRoleMismatch Agent "mute" is not configured as a review agent | Add "review" to agents.mute.roles in .ari/config.json | 
+AgentModelInvalid The model "-x" of agent "judge" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+["judge",null,"review",["judge","Do it","--strict"]]
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+["judge","asked","review",["judge","{model} and {prompt} stay","--strict","--model","asked"]]
+AgentModelInvalid The model "m\u202ex" of agent "judge" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentModelInvalid The model "two words" of agent "both" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid The command of agent "both" has no {prompt} argument | Put {prompt} where the agent takes its prompt in agents.both.reviewCommand | 
+AgentModelInvalid The model "-x" of agent "both" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentCommandInvalid The command of agent "both" has no {prompt} argument | Put {prompt} where the agent takes its prompt in agents.both.reviewCommand | 
+["both-model",null,"review",["judge","Do it"]]
+AgentModelInvalid The model "m\u202ex" of agent "both-model" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentCommandInvalid Agent "both-model" has no way to take the model "asked" | Put {model} in agents.both-model.reviewCommand, or set agents.both-model.modelFlag | 
+AgentModelInvalid The model "{prompt}" of agent "both-model" is not a model name | Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4; it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "gone" is configured | Run 'ari agents add <preset> --name gone', or add "agents": { "gone": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+AgentCommandInvalid Agent "placed" needs a model for {model} in agents.placed.command | Set agents.placed.model, give a model in routing, or pass --model | 
+AgentNotConfigured No agent "" is configured | Run 'ari agents add <preset> --name ', or add "agents": { "": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 

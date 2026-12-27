@@ -1,0 +1,109 @@
+=== routes
+-- 0 0
+"out\n"
+err
+[0,false,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-0","log":"<dir>/case-0/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":8,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"out\nerr\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 1 0
+""
+out
+err
+[0,false,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-1","log":"<dir>/case-1/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":8,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"out\nerr\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 2 0
+""
+err
+[0,false,"out\n",false]
+start a stand-in
+[null,[1]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-2","log":"<dir>/case-2/ari/run/logs/2026-01-05-120000/task-a-1-review.log","model":null,"n":1,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":8,"pgid":"a number","pid":"a number","role":"review","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"out\nerr\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1-review.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 3 0
+""
+[0,false,"",false]
+start a stand-in
+[null,[]]
+"[ari] heading\nout\nerr\n"
+ari/ 700
+ari/run/ 700
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/notify.log 600
+-- 4 0
+"out\n"
+err
+[0,false,"",false]
+start a stand-in
+[null,[]]
+no log
+-- 5 0
+""
+out
+err
+[0,false,"",false]
+start a stand-in
+[null,[]]
+no log
+-- 6 0
+""
+err
+[0,false,"out\n",false]
+start a stand-in
+[null,[]]
+no log
+-- 7 0
+""
+err
+[0,false,"",false]
+start a stand-in
+[null,[]]
+no log
+-- 8 0
+"�é\n"
+[0,false,"",false]
+start a stand-in held true true
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-8","log":"<dir>/case-8/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":4,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"�é\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600

@@ -1,0 +1,322 @@
+namespace ariadne
+
+priv const ABSENT_MODE: str = "000000"
+priv const REGULAR_MODE_PREFIX: str = "100"
+
+/// What one commit has for a path.
+priv struct ChangeSide {
+    mode: str
+    oid: str
+}
+
+/// A path that differs between the base and the snapshot.
+priv struct CopyChange {
+    path: str
+    base: ChangeSide
+    snapshot: ChangeSide
+}
+
+/// A file in the index of the copy.
+priv struct IndexedFile {
+    mode: str
+    oid: str
+    path: str
+}
+
+/// A regular file of the index that stands at `to` now.
+priv struct MovedFile {
+    file: IndexedFile
+    to: str
+}
+
+/// The review copy while it is prepared.
+priv struct ReviewCopy {
+    git: GitRunner
+    directory: str
+    base: str
+    /// The changes by the folded path.
+    changes: Map<str, Vec<CopyChange>>
+    rules: LauncherRules
+    staged: Vec<IndexedFile>
+    /// The folded paths that hold the version of the base.
+    at_base: Set<str> = Set.new()
+    /// The renames in the order in which they were made.
+    renames: Vec<(str, str)> = []
+}
+
+/// `requireCopyOutside`: refuses a review whose copy would stand inside the repository `root`.
+priv fn require_copy_outside(root: str) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let temporary = real_path(temporary_root())?
+    let real_root = real_path(root)?
+    if temporary != real_root && !temporary.starts_with(if real_root == SEPARATOR { SEPARATOR } else { "$real_root$SEPARATOR" }) { return }
+    fail clikit.fault(
+        "ReviewCopyInsideRepository",
+        "Cannot prepare the review copy: the temporary directory $temporary is inside the repository, so the copy would sit below the files that it is meant to be apart from",
+        "Set TMPDIR to a directory outside the repository, then run the review again",
+    )
+}
+
+/// `withholdAgentConfig`: prepares the worktree `directory` of the commit `snapshot` for a reviewer.
+/// Nothing in it configures an agent, a package manager or a filter as the change wants it: such files
+/// carry `WITHHELD_SUFFIX`, and what a reviewer reads as instructions is as in the commit `base`.
+priv fn withhold_agent_config(git: GitRunner, directory: str, base: str, snapshot: str) needs { Programs, FileMode } fails { clikit.Fault } {
+    let changes = copy_changes(git, directory, base, snapshot)?
+    let staged = indexed_files(git, directory)?
+    let rules = launcher_rules(changed_manifests(git, directory, changes)?)
+    let grouped: Map<str, Vec<CopyChange>> = Map.new()
+    for change in changes {
+        let key = fold_name(change.path)
+        let same = grouped.remove(key) ?? []
+        same.push(change.clone())
+        grouped.insert(key, same)
+    }
+    let copy = ReviewCopy { git: git.clone(), directory: directory.clone(), base: base.clone(), changes: grouped, rules, staged }
+    withhold_within(mut copy, "", false)?
+    let kept: Vec<str> = []
+    for change in changes {
+        if is_regular_file(change.base) && is_kept_path(copy, change.path) { kept.push(change.path.clone()) }
+    }
+    for moved in moved_files(copy)? {
+        if !copy.changes.contains(fold_name(moved.file.path)) && is_kept_path(copy, moved.file.path) { kept.push(moved.file.path.clone()) }
+    }
+    restore_from_base(mut copy, kept)?
+    withhold_imported(mut copy)?
+    keep_stored_content(copy)?
+    let _ = run_git_by(git, directory, ["add", "--all", "--force", "--sparse", "--", "."], GitOptions {})?
+}
+
+priv fn is_present(side: ChangeSide) -> bool {
+    side.mode != ABSENT_MODE
+}
+
+priv fn is_regular_file(side: ChangeSide) -> bool {
+    side.mode.starts_with(REGULAR_MODE_PREFIX)
+}
+
+/// `changesBetween`: what `git diff --raw` lists, as `:<mode> <mode> <object> <object> <letter>` and a path.
+priv fn copy_changes(git: GitRunner, directory: str, base: str, snapshot: str) -> Vec<CopyChange> needs { Programs } fails { clikit.Fault } {
+    let raw = run_git_by(git, directory, ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base.clone(), snapshot.clone(), "--"], GitOptions {})?
+    let fields = split_nul(raw.stdout)
+    let out: Vec<CopyChange> = []
+    for i in 0..fields.len() / 2 {
+        let words = fields[i * 2][1..].clone().split(" ")
+        if words.len() < 4 { fail plain_fault("git diff --raw wrote a line that ari cannot read: ${fields[i * 2]}") }
+        out.push(CopyChange { path: fields[i * 2 + 1].clone(), base: ChangeSide { mode: words[0].clone(), oid: words[2].clone() }, snapshot: ChangeSide { mode: words[1].clone(), oid: words[3].clone() } })
+    }
+    out
+}
+
+/// `stagedFiles`: what `git ls-files --stage` lists, as `<mode> <object> <stage>`, a tab and a path.
+priv fn indexed_files(git: GitRunner, directory: str) -> Vec<IndexedFile> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<IndexedFile> = []
+    for entry in split_nul(run_git_by(git, directory, ["ls-files", "--stage", "-z"], GitOptions {})?.stdout) {
+        let tab = entry.find("\t") ?? entry.len()
+        let words = entry[..tab].clone().split(" ")
+        if tab == entry.len() || words.len() < 2 { fail plain_fault("git ls-files wrote a line that ari cannot read: $entry") }
+        out.push(IndexedFile { mode: words[0].clone(), oid: words[1].clone(), path: entry[tab + 1..].clone() })
+    }
+    out
+}
+
+/// `changedManifests`: the folded paths of the changed manifests that may choose another program.
+priv fn changed_manifests(git: GitRunner, directory: str, changes: [CopyChange]) -> Set<str> needs { Programs } fails { clikit.Fault } {
+    let out: Set<str> = Set.new()
+    for change in changes {
+        let path = fold_name(change.path)
+        if last_segment(path) != MANIFEST_NAME { continue }
+        let before = manifest_at(git, directory, change.base)?
+        let after = manifest_at(git, directory, change.snapshot)?
+        if manifest_launches(before, after) { let _ = out.insert(path) }
+    }
+    out
+}
+
+/// The manifest on one side of a change: empty for no file, and `.None` for a link, a submodule or a
+/// text that is no object.
+priv fn manifest_at(git: GitRunner, directory: str, side: ChangeSide) -> Option<std.json.Value> needs { Programs } fails { clikit.Fault } {
+    if !is_present(side) { return .Some(std.json.object().finish()) }
+    if !is_regular_file(side) { return .None }
+    manifest_in(run_git_by(git, directory, ["cat-file", "blob", side.oid.clone()], GitOptions {})?.stdout)
+}
+
+/// Walks through `parent` in the copy, takes environments away and withholds what could configure the
+/// reviewer. `configured` says that a directory above is withheld already.
+priv fn withhold_within(mut copy: ReviewCopy, parent: str, configured: bool) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    for name in copied_names(join_path(copy.directory, parent))? {
+        let path = join_path(parent, name)
+        let place = join_path(copy.directory, path)
+        if is_left_out(name) {
+            remove_all(place)?
+            continue
+        }
+        let config = is_agent_config(name)
+        let found = entry_at(place)?
+        let link = found is .Some(own) && own.kind is .Symlink
+        if found is .Some(own) && own.kind is .Dir { withhold_within(mut copy, path, configured || config)? }
+        let kept = is_instruction_name(name) || is_launcher(copy.rules, fold_name(path), link)
+        if config || kept && (configured || link || copy.changes.contains(fold_name(path))) { withhold(mut copy, path)? }
+    }
+}
+
+/// The names in `directory` of the copy. One that is not UTF-8 is refused, because ari could neither
+/// open what it names nor take it away.
+priv fn copied_names(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let listing = std.sys.Fs.list_lossless(directory) catch { e => fail file_fault("scandir", directory, e) }
+    if !listing.invalid.is_empty() {
+        let name = std.text.from_utf8_lossy(listing.invalid[0].view_of())
+        fail clikit.fault("ReviewCopyUnreadableName", "Cannot prepare the review copy: the name of ${join_path(directory, name)} is not UTF-8, so ari cannot tell whether it configures the reviewer", "Rename the file, then run the review again")
+    }
+    let out: Vec<str> = []
+    for entry in listing.entries { out.push(entry.name.clone()) }
+    out
+}
+
+/// Gives `path` in the copy the suffix.
+priv fn withhold(mut copy: ReviewCopy, path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let withheld = "$path$WITHHELD_SUFFIX"
+    if entry_at(join_path(copy.directory, withheld))?.is_some() {
+        fail clikit.fault(
+            "ReviewCopyNameTaken",
+            "Cannot prepare the review copy: the repository has both \"$path\" and \"$withheld\", so the first cannot be renamed",
+            "Rename \"$withheld\", then run the review again",
+        )
+    }
+    move_file(join_path(copy.directory, path), join_path(copy.directory, withheld))?
+    copy.renames.push((path.clone(), withheld))
+}
+
+/// Whether the reviewer gets the version of the base of `path`.
+priv fn is_kept_path(copy: ReviewCopy, path: str) -> bool {
+    is_instruction_path(path) || is_launcher_path(copy.rules, path)
+}
+
+/// Checks out those of `paths` from the base that nothing stands in the way of.
+priv fn restore_from_base(mut copy: ReviewCopy, paths: [str]) needs { Programs } fails { clikit.Fault } {
+    let wanted: Vec<str> = []
+    for path in paths {
+        if copy.at_base.contains(fold_name(path)) || !has_directories_above(copy, path)? || entry_at(join_path(copy.directory, path))?.is_some() { continue }
+        wanted.push(path.clone())
+    }
+    if wanted.is_empty() { return }
+    for path in wanted { let _ = copy.at_base.insert(fold_name(path)) }
+    keep_attributes(copy, wanted)?
+    let args: Vec<str> = ["--literal-pathspecs", "restore", "--source=${copy.base}", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"]
+    let _ = run_git_by(copy.git, copy.directory, args, GitOptions { input: .Some(nul_terminated(wanted)) })?
+}
+
+/// Copies the attributes of a withheld directory back for the files that come back into it, so that git
+/// checks these out as before.
+priv fn keep_attributes(copy: ReviewCopy, restored: [str]) needs { std.sys.Fs } fails { clikit.Fault } {
+    for moved in moved_files(copy)? {
+        let path = moved.file.path.clone()
+        let parent = dir_name(path)
+        if fold_name(last_segment(path)) != ATTRIBUTES_FILE || !restored.any({ file => file.starts_with("$parent/") }) { continue }
+        make_dirs(join_path(copy.directory, parent), DIRECTORY_MODE)?
+        copy_whole_file(join_path(copy.directory, moved.to), join_path(copy.directory, path))?
+    }
+}
+
+/// Gives what the instructions of the copy import the version of the base, and what that imports.
+priv fn withhold_imported(mut copy: ReviewCopy) needs { Programs } fails { clikit.Fault } {
+    let reading: Vec<str> = []
+    push_instructions(copy.directory, "", mut reading)?
+    let followed: Set<str> = Set.new()
+    let i: u64 = 0
+    while i < reading.len() {
+        for target in import_targets(copy.directory, reading[i])? {
+            if !followed.insert(target.clone()) { continue }
+            hold_at_base(mut copy, target)?
+            if entry_at(join_path(copy.directory, target))? is .Some(found) && found.kind is .File { reading.push(target.clone()) }
+        }
+        i += 1
+    }
+}
+
+priv fn push_instructions(directory: str, parent: str, mut out: Vec<str>) needs { std.sys.Fs } fails { clikit.Fault } {
+    for name in copied_names(join_path(directory, parent))? {
+        let path = join_path(parent, name)
+        let .Some(found) = entry_at(join_path(directory, path))? else { continue }
+        if found.kind is .Dir { push_instructions(directory, path, mut out)? }
+        if found.kind is .File && (is_instruction_name(name) || is_instruction_path(path)) { out.push(path) }
+    }
+}
+
+/// The paths in the copy that the instruction file `file` imports.
+priv fn import_targets(directory: str, file: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for path in imported_paths(read_file(join_path(directory, file))?) {
+        let target = join_path(dir_name(file), path)
+        let first = target.split("/")[0].clone()
+        if first == "." || first == ".." || first == GIT_ENTRY || target.ends_with("/") || fold_name(last_segment(target)) == ATTRIBUTES_FILE { continue }
+        if can_be_named(join_path(directory, target))? { out.push(target) }
+    }
+    out
+}
+
+/// Whether the system takes `path` for a name at all.
+priv fn can_be_named(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Err(e) = try std.sys.Fs.lstat(path) else { return true }
+    if e.kind is .Other { code } && code == std.os.ENAMETOOLONG { return false }
+    if is_absence(e.kind) { true } else { fail file_fault("lstat", path, e) }
+}
+
+/// Withholds the version of the change of the imported file `target`, and a link that leads there.
+priv fn hold_at_base(mut copy: ReviewCopy, target: str) needs { Programs } fails { clikit.Fault } {
+    for path in path_prefixes(target) {
+        if entry_at(join_path(copy.directory, path))? is .Some(found) && found.kind is .Symlink {
+            withhold(mut copy, path)?
+            break
+        }
+    }
+    let key = fold_name(target)
+    if copy.at_base.contains(key) { return }
+    let changes: Vec<CopyChange> = copy.changes.get_cloned(key) ?? []
+    let restorable: Vec<str> = []
+    for change in changes {
+        if is_present(change.snapshot) && entry_at(join_path(copy.directory, change.path))?.is_some() { withhold(mut copy, change.path)? }
+        if is_regular_file(change.base) && is_importable(change.path) { restorable.push(change.path.clone()) }
+    }
+    restore_from_base(mut copy, restorable)?
+}
+
+/// Gives every withheld file the content that git stores, so that no filter leaves decrypted text in the
+/// copy or in the object database.
+priv fn keep_stored_content(copy: ReviewCopy) needs { Programs } fails { clikit.Fault } {
+    let entries: Vec<str> = []
+    let names: Vec<str> = []
+    for moved in moved_files(copy)? {
+        entries.push("${moved.file.mode} ${moved.file.oid}\t${moved.to}")
+        names.push(moved.to.clone())
+    }
+    if names.is_empty() { return }
+    let _ = run_git_by(copy.git, copy.directory, ["update-index", "-z", "--index-info"], GitOptions { input: .Some(nul_terminated(entries)) })?
+    let _ = run_git_by(copy.git, copy.directory, ["checkout-index", "--force", "--index", "-z", "--stdin"], GitOptions { input: .Some(nul_terminated(names)) })?
+}
+
+/// `movedFiles`: the regular files of the index that a rename took somewhere else.
+priv fn moved_files(copy: ReviewCopy) -> Vec<MovedFile> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<MovedFile> = []
+    for file in copy.staged {
+        let to = file.path.clone()
+        for rename in copy.renames {
+            if to == rename.0 || to.starts_with("${rename.0}/") { to = "${rename.1}${to[rename.0.len()..]}" }
+        }
+        if to == file.path || !file.mode.starts_with(REGULAR_MODE_PREFIX) { continue }
+        if entry_at(join_path(copy.directory, to))? is .Some(found) && found.kind is .File { out.push(MovedFile { file: file.clone(), to }) }
+    }
+    out
+}
+
+/// Whether every entry above `path` in the copy is a directory or missing.
+priv fn has_directories_above(copy: ReviewCopy, path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let above = path_prefixes(path)
+    let _ = above.pop() ?? ""
+    for parent in above {
+        if entry_at(join_path(copy.directory, parent))? is .Some(found) && !(found.kind is .Dir) { return false }
+    }
+    true
+}
+
+priv fn nul_terminated(entries: [str]) -> str {
+    "${std.text.join(entries.to_vec(), "\0")}\0"
+}

@@ -60,3 +60,15 @@ test "design: the templates of a new task are written as in TypeScript and repla
         close_recording(r)?
     }
 }
+
+test "design: an interrupted ari writes no template" {
+    provide { std.sys.Host, FileMode.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-scaffold-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let one = scaffold_cases()[0].clone()
+        let pack = parse_pack(scaffold_pack(one), "pack")?
+        provide { Interrupts.Until(0) } { assert is_interruption(refused(try scaffold_designs(t.path(), pack, "a-task", one.title))) }
+        assert names_in(t.path())?.is_empty()
+        assert !scaffold_designs(t.path(), pack, "a-task", one.title)?.is_empty()
+    }
+}

@@ -49,7 +49,7 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
         "readReceipt" => .Some(receipt_json(read_receipt(state, first, second))),
         "recordedKeys" => .Some(js_object(recorded_keys(state, first))),
         "recordKeys" => {
-            record_keys(state, first, object_members(args[1]))?
+            record_keys(state, first, json_members(args[1]))?
             .None
         },
         "remove" => {

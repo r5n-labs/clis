@@ -1,0 +1,37 @@
+namespace ariadne
+
+/// How many lines a report shows of the log of the process that is to blame.
+priv const REPORT_TAIL_LINES: u64 = 20
+
+/// `taskTotals`: what the turns of `task` in `run` took, with the end of the log of the process that is
+/// to blame when the task is `unavailable`.
+priv fn task_totals(paths: RunPaths, run: str, task: str, unavailable: bool) -> LedgerTotals needs { std.sys.Fs } fails { clikit.Fault } {
+    let (totals, fault) = ledger_totals(read_turns(paths, run)?, task, unavailable)
+    if fault is .Some(log) { totals.tail = log_tail(log)? }
+    totals
+}
+
+/// `interruptedLog`: the log of the turn of `task` that `run` left open.
+priv fn interrupted_log(paths: RunPaths, run: str, task: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if open_task_turn(read_turns(paths, run)?, task) is .Some(open) { .Some(open.log.clone()) } else { .None }
+}
+
+/// `fileTail`: the last lines of the file `path`, or none when it is gone.
+priv fn log_tail(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let window = std.bytes.Bytes.new()
+    let read = try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        let taken = try {
+            let size = std.sys.Fs.size(fd)?
+            let length = std.num.min(size, TAIL_WINDOW_BYTES)
+            let _ = std.sys.Fs.read_at(fd, size - length, length, mut window)?
+        }
+        std.sys.Fs.close_quiet(move fd)
+        taken?
+    }
+    if read is .Err(e) {
+        if e.kind is .NotFound { return .None }
+        fail file_fault("open", path, e)
+    }
+    .Some(lines_tail(window.view_of(), REPORT_TAIL_LINES))
+}

@@ -28,6 +28,16 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A directory without the right to write, which a check left in the worktree of the base commit, makes its removal fail: the gate ends with `ENOTEMPTY`, and the directory stays | ari gives itself the right and removes it | the worktree has to go on every path, and the directory is ari's own |
 | When git is stopped while it makes that worktree, `.git/worktrees` keeps an entry for it | ari looks for the entry that names its directory and removes it | nothing of a gate should stay after a signal |
 
+## Reviews
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A file of the change whose name is not UTF-8 stays in the review copy, or the review fails in the middle with `ENOENT` | the review is refused before it starts, with the tag `ReviewCopyUnreadableName`: `the name of <path> is not UTF-8, so ari cannot tell whether it configures the reviewer` | the name could be one of an environment or a settings file, and ari can neither judge nor rename it |
+| A `package.json` with half a surrogate pair or more than 128 levels is compared like any other | it counts as changed, so the reviewer gets the version of the base | the limits of Blood's reader, see [Values](#values); the stricter answer |
+| What argus or a reviewer prints may hold half a surrogate pair or more than 128 levels | it is read as no JSON: argus gives no evidence, and the review has no verdict | the same limits; neither is ever a pass |
+| A text of a candidate of argus that is too long can be cut inside a character above U+FFFF, and half of it stays | the character is left out | texts are UTF-8 in Blood and cannot be cut there |
+| A finding of a reviewer may name a line from 2^64 on | the answer is refused | see [Values](#values) |
+
 ## Files
 
 | TypeScript | Blood | Reason |
@@ -40,6 +50,17 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given, and also for a file with two names in one directory that differ only in letters such as `I` and `ı` | Blood has no call that names an open file |
 | On macOS, `/.vol/<device>/<inode>` becomes the path of the file | it stays as it is | no call tells ari the path of an inode |
 | A settings file, `AGENTS.md` or the configuration may hold bytes that are not UTF-8; an installation or a removal writes U+FFFD over them | the file is refused and stays as it is: `<file> is not UTF-8 text` | the file belongs to the user, and what stood there would be lost |
+
+## Agents and runs
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A signal while ari writes down the group of an agent that is held back is heard afterwards, and the agent starts | the agent never starts, and the run ends | the write is a wait like any other |
+| A file that is neither a program nor a text (it holds a NUL byte) fails as `AgentStartFailed` when it is started directly, and ends with 126 behind the gate | it ends with 126 in both ways | Blood hands such a file to a shell when the system refuses it, as the gate does |
+| An agent named like a property of every JavaScript object (`--agent constructor`) is found, and fails with a `TypeError`, or as a review agent with `is not configured as a review agent` | `No agent "constructor" is configured` | there is no such agent |
+| The result of Claude with a `subtype` named like such a property gives a line without `status`, which no later ari can read | the status is `error`, as for every other unknown `subtype` | the turn would be missing from the totals |
+| A number from 2^64 on, or an exit code beyond 2^53 - 1, may stand in a line of a turns file | the line is passed over, like every line that ari does not know | counts are 64-bit integers; ari writes no such number |
+| A ledger entry with a number from 2^53 - 1 on makes ari count for ever when it names the next one | refused: `The ledger entry <name> has a number that nothing can follow` | a double cannot count any further there, so no name is ever free |
 
 ## Patterns
 
@@ -124,3 +145,11 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A text may start with a `...` line, or with a byte order mark in a later line | refused | Bun counts one more document, or reads the mark as a letter |
 | Tabs may stand among the blanks of a block scalar; an empty one that names its indentation and keeps its line breaks (`a: \|2+`) may be followed by a last line of blanks | refused in some places where Bun reads them | the two parsers draw the line elsewhere, and Bun counts one more line break for the second |
 | A value may be nested as deep as memory allows, and aliases may repeat each other without end | more than 128 levels, more than 100,000 values with every alias counted as what it stands for, and more than 1,000 brackets left of their mapping are refused | limits against files made to exhaust ari |
+
+## Decisions
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A base commit whose configuration requires signatures and holds a value that only Blood refuses (see [Values](#values) and [Configuration](#configuration)) requires them | every command that asks for the rule fails with the refusal | the answer "nothing has to be signed" would let the working tree turn the rule off |
+| The time of a decision may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another one gives `the decision's time <time> cannot be read`, as a time that is none does in TypeScript | a person signs only times that ari wrote, and the same record must not be good on one machine and bad on another |
+| The payload of a signature may hold half a surrogate pair | it does not match: `payload` | texts are UTF-8 in Blood; ari never signs such a text |

@@ -21,7 +21,7 @@ priv fn with_members(members: [(str, std.json.Value)], more: [(str, std.json.Val
 }
 
 /// The members of the object `v`.
-priv fn object_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+priv fn json_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
     let out: Vec<(str, std.json.Value)> = []
     if v is .Object { keys, values } {
         for i in 0..keys.len() { out.push((keys[i].clone(), copied(values[i]))) }
@@ -33,7 +33,7 @@ priv fn object_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
 /// as keys; `.None` when `v` is neither.
 priv fn record_members(v: std.json.Value) -> Option<Vec<(str, std.json.Value)>> {
     match v {
-        .Object { .. } => .Some(object_members(v).filter({ entry => entry.0 != PROTOTYPE_KEY })),
+        .Object { .. } => .Some(json_members(v).filter({ entry => entry.0 != PROTOTYPE_KEY })),
         .List { items } => {
             let out: Vec<(str, std.json.Value)> = []
             for i in 0..items.len() { out.push(("$i", copied(items[i]))) }
@@ -47,8 +47,8 @@ priv fn record_members(v: std.json.Value) -> Option<Vec<(str, std.json.Value)>> 
 priv fn is_same_json(a: std.json.Value, b: std.json.Value) -> bool {
     match a {
         .Object { keys, .. } => {
-            let own = object_members(b)
-            b is .Object { .. } && keys.len() == own.len() && object_members(a).all({ entry => member_value(own, entry.0) is .Some(other) && is_same_json(entry.1, other) })
+            let own = json_members(b)
+            b is .Object { .. } && keys.len() == own.len() && json_members(a).all({ entry => member_value(own, entry.0) is .Some(other) && is_same_json(entry.1, other) })
         },
         .List { items } => {
             let .Some(own) = list_items(b) else { return false }

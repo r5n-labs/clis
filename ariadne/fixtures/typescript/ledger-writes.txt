@@ -1,0 +1,27 @@
+=== writes
+[6,[4,5]]
+{"v":1,"type":"launch","run":"r","task":"task-a","at":"t1","n":1,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["w","{prompt}"],"attempts":0,"cwd":"/w","log":"/l/a-1.log"}
+{"v":1,"type":"launch","run":"r","task":"b","at":"t3","n":1,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["{prompt}"],"attempts":2,"cwd":"/b","log":"/l/b-1.log"}
+{"v":1,"type":"launch","run":"2026-01-05-120000","task":"task-a","n":1,"role":"review","turn":1,"stage":"implement","agent":"judge","model":null,"command":["x"],"attempts":0,"cwd":"/w","log":"/l","at":"then"}
+{"v":1,"broken
+{"agent":"stand-in","at":"2026-01-05T12:00:00.000Z","attempts":1,"command":["x","{prompt}"],"cwd":"/w","log":"<dir>/typescript/ari/run/logs/2026-01-05-120000/task-a-3.log","model":null,"n":3,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"2026-01-05T12:00:00.000Z","attempts":1,"command":["x","{prompt}"],"cwd":"/w","log":"<dir>/typescript/ari/run/logs/2026-01-05-120000/task-a-4-review.log","model":null,"n":4,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":3,"type":"launch","v":1}
+{"at":"2026-01-05T12:00:00.000Z","durationMs":4,"error":null,"exitCode":0,"interrupted":false,"n":4,"outputBytes":9,"pgid":5,"pid":5,"role":"review","run":"2026-01-05-120000","signal":null,"start":"x","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+{"agent":"judge","at":"2026-01-05T12:00:00.000Z","attempts":1,"command":["x","{prompt}"],"cwd":"/w","log":"<dir>/typescript/ari/run/logs/2026-01-05-120000/task-a-5-review.log","model":"m-1","n":5,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":3,"type":"launch","v":1}
+{"at":"2026-01-05T12:00:00.000Z","durationMs":null,"error":null,"exitCode":null,"interrupted":true,"n":5,"outputBytes":0,"pgid":null,"pid":null,"role":"review","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+{"at":"2026-01-05T12:00:00.000Z","durationMs":4,"error":null,"exitCode":143,"interrupted":false,"n":3,"outputBytes":9,"pgid":5,"pid":5,"role":"task","run":"2026-01-05-120000","signal":"SIGTERM","start":"x","task":"task-a","timedOut":true,"truncated":false,"type":"exit","usage":null,"v":1}
+{"at":"2026-01-05T12:00:00.000Z","attempts":1,"failing":["a \"b\"","é"],"fault":3,"outcome":"failed","run":"2026-01-05-120000","stage":"implement","task":"task-a","tree":"t","turn":2,"type":"settled","v":1}
+{"at":"2026-01-05T12:00:00.000Z","attempts":0,"failing":[],"fault":null,"outcome":"unavailable","run":"2026-01-05-120000","stage":"","task":"task-a","tree":null,"turn":null,"type":"settled","v":1}
+{"agent":"stand-in","at":"2026-01-05T12:00:00.000Z","attempts":1,"command":["x","{prompt}"],"cwd":"/w","log":"<dir>/typescript/ari/run/logs/2026-01-05-120000/task-a-6.log","model":null,"n":6,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+
+ari/ 755
+ari/run/ 755
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-3.log 600
+ari/run/logs/2026-01-05-120000/task-a-4-review.log 600
+ari/run/logs/2026-01-05-120000/task-a-5-review.log 600
+ari/run/logs/2026-01-05-120000/task-a-6.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 644

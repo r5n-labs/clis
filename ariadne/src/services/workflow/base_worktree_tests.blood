@@ -72,9 +72,9 @@ test "regression: what git keeps for a worktree it could not finish goes by hand
 }
 
 /// A `git` that says when it begins to remove a worktree, and takes its time for it.
-priv const SLOW_REMOVAL: str = "case \"$$*\" in *'worktree remove'*) : >\"$$HOME/removing\"; sleep 0.6;; esac\n"
+priv const SLOW_REMOVAL: str = "case \"$$*\" in *'worktree remove'*) : >\"$$CONTROL/removing\"; sleep 0.6;; esac\n"
 /// A `git` that says when it has made a worktree, and does not end.
-priv const SLOW_ADDITION: str = "case \"$$*\" in *'worktree add'*) \"$$REAL_GIT\" \"$$@\"; : >\"$$HOME/started\"; sleep 60;; esac\n"
+priv const SLOW_ADDITION: str = "case \"$$*\" in *'worktree add'*) \"$$REAL_GIT\" \"$$@\"; : >\"$$CONTROL/started\"; sleep 60;; esac\n"
 
 /// Starts the regression gate of a check that waits, sends it `sig` once `<control>/started` is there and,
 /// with `again`, a second time while the worktree is removed. The gate has to end with the code of the
@@ -86,7 +86,7 @@ priv fn interrupt_regression(dir: str, name: str, sig: i32, shim: str, again: bo
         build_fixture(root, "${BASE_FILES}git worktree add -q -b side ../linked 2>/dev/null; mv ../linked ../moved")?
     }
     let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
-    put(std.path.join(home, "bin/git"), "#!/bin/sh\nREAL_GIT='$git'\n${shim}exec '$git' \"$$@\"\n")?
+    put(std.path.join(home, "bin/git"), "#!/bin/sh\nREAL_GIT='$git' CONTROL='$home'\n${shim}exec '$git' \"$$@\"\n")?
     let check = "case \"$$PWD\" in *ari-base-*) echo $$$$ >'$home/pid'; : >'$home/started'; sleep 60;; esac; exit 1"
     let vars: Vec<(str, Option<str>)> = [("HOME", .Some(home.clone())), ("TMPDIR", .Some(home.clone())), ("PATH", .Some("$home/bin:${std.sys.Env.var("PATH") ?? ""}"))]
     start_background(home, "gate", ["${package_root()?}/.build/helper", "regression", root.clone(), "base", check], vars)?

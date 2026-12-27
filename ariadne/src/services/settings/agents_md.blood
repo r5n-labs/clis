@@ -43,14 +43,14 @@ priv fn config_text(text: Option<str>, pack: Option<str>, run_setup: Option<Vec<
     let base: str = if text is .Some(given) { given.clone() } else { default_config_text()? }
     let settings = parse_json_object(CONFIG_PATH, base)?
     let current = parse_config(settings)?
-    let members = object_members(settings)
+    let members = json_members(settings)
     let changed = false
     if pack is .Some(name) && name != current.pack {
         members = with_members(members, [("pack", clikit.str_json(name))])
         changed = true
     }
     if run_setup is .Some(command) && current.run.setup != [command.clone()] {
-        let run = with_members(object_members(member_value(members, "run") ?? .Null), [("setup", js_list([texts_json(command)]))])
+        let run = with_members(json_members(member_value(members, "run") ?? .Null), [("setup", js_list([texts_json(command)]))])
         members = with_members(members, [("run", js_object(run))])
         changed = true
     }

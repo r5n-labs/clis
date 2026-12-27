@@ -1,0 +1,194 @@
+namespace ariadne
+
+/// Agents as `.ari/config.json` lists them. Every one has another name.
+priv const CASE_AGENTS: str = r#"{
+  "plain": {"command": ["tool", "-p", "{prompt}"]},
+  "flagged": {"command": ["tool", "{prompt}"], "modelFlag": "--model", "model": "m-1"},
+  "placed": {"command": ["tool", "--model={model}", "a{prompt}b{prompt}", "{model}{prompt}{x}{"], "roles": ["task", "review"]},
+  "placed-own": {"command": ["tool", "{model}", "{prompt}"], "model": "own/m:2", "modelFlag": "-m"},
+  "mute": {"command": ["tool", "{model}"], "model": "m-1"},
+  "judge": {"command": ["tool", "{prompt}"], "reviewCommand": ["judge", "{prompt}", "--strict"], "modelFlag": "--model", "roles": ["review"]},
+  "both": {"command": ["tool", "{prompt}"], "reviewCommand": ["judge", "{model}"], "roles": ["review", "task"]},
+  "both-model": {"command": ["tool", "{model}", "{prompt}"], "reviewCommand": ["judge", "{prompt}"], "roles": ["review", "task"]}
+}"#
+priv const CASE_NAMES: [str; 10] = ["plain", "flagged", "placed", "placed-own", "mute", "judge", "both", "both-model", "gone", ""]
+priv const CASE_MODELS: [str; 9] = ["m-2", "a/b:c@1", "-x", "", "two words", "{prompt}", "m\u{202e}x", "m\nx", "é"]
+priv const CASE_PROMPTS: [str; 5] = ["Do it", "", "{model} and {prompt} stay", "two\nlines \"quoted\" $$HOME", "é{"]
+
+/// Every request that names an agent of the fixture, a model or neither, for both roles.
+priv fn agent_requests() -> Vec<AgentRequest> {
+    let out: Vec<AgentRequest> = []
+    let none: Option<str> = .None
+    let names: Vec<Option<str>> = [none.clone()]
+    for name in CASE_NAMES { names.push(.Some(name.clone())) }
+    let models: Vec<Option<str>> = [none.clone()]
+    for model in CASE_MODELS { models.push(.Some(model.clone())) }
+    for role in [AgentRole.Task, .Review] {
+        for name in names {
+            for model in models { out.push(AgentRequest { agent: name.clone(), model: model.clone(), role }) }
+            let .Some(routed) = name else { continue }
+            for model in models {
+                out.push(AgentRequest { route: .Some(AgentRef { agent: routed.clone(), model: model.clone() }), role })
+                out.push(AgentRequest { agent: .Some("placed"), route: .Some(AgentRef { agent: routed.clone(), model: model.clone() }), role })
+                out.push(AgentRequest { model: .Some("asked"), route: .Some(AgentRef { agent: routed.clone(), model: model.clone() }), role })
+            }
+        }
+    }
+    out
+}
+
+priv fn request_json(request: AgentRequest) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("role", clikit.str_json(name_of(AGENT_ROLES, request.role)))]
+    if request.agent is .Some(name) { members.push(("agent", clikit.str_json(name))) }
+    if request.model is .Some(model) { members.push(("model", clikit.str_json(model))) }
+    if request.route is .Some(route) {
+        let own: Vec<(str, std.json.Value)> = [("agent", clikit.str_json(route.agent))]
+        if route.model is .Some(model) { own.push(("model", clikit.str_json(model))) }
+        members.push(("route", js_object(own)))
+    }
+    js_object(members)
+}
+
+priv fn argv_line(config: AriConfig, request: AgentRequest, prompt: str) -> str {
+    let made = try {
+        let agent = select_agent(config, request)?
+        js_list([clikit.str_json(agent.name), clikit.opt_json(agent.model), clikit.str_json(name_of(AGENT_ROLES, agent.role)), texts_json(agent_argv(agent, prompt)?)])
+    }
+    match made {
+        .Ok(line) => compact_json(line),
+        .Err(f) => "${f.tag} ${f.message} | ${f.hint} | ",
+    }
+}
+
+test "agent: the choice of an agent and its command are those of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("agent-argvs")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-argvs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let agents = parse_js(CASE_AGENTS)?
+        let config = AriConfig {}
+        config.agents = read_agents(.Some(agents))?
+        let requests = agent_requests()
+        let kept: Vec<AgentRequest> = []
+        for i in 0..requests.len() { if i % 7 == 0 { kept.push(requests[i].clone()) } }
+        let some = argv_answers(config, agents, kept)
+        assert some.2.filter({ line => line.starts_with("[") }).len() > 10
+        assert_same_lines("argvs", some.0, answer(mut r, "argvs", t.path(), "agent-argvs", [given_json(t.path(), some.1)?])?, some.2)
+        if is_live(r) {
+            let all = argv_answers(config, agents, requests)
+            assert_same_lines("all argvs", all.0, reference_text(r, t.path(), "agent-argvs", [given_json(t.path(), all.1)?])?, all.2)
+        }
+        close_recording(r)?
+    }
+}
+
+/// `requests` as they are shown and asked, and what Blood makes of them.
+priv fn argv_answers(config: AriConfig, agents: std.json.Value, requests: [AgentRequest]) -> (Vec<str>, std.json.Value, Vec<str>) {
+    let shown: Vec<str> = []
+    let asked: Vec<std.json.Value> = []
+    let given: Vec<str> = []
+    for i in 0..requests.len {
+        let prompt = CASE_PROMPTS[i % CASE_PROMPTS.len()]
+        shown.push("${compact_json(request_json(requests[i]))} ${js_string(prompt)}")
+        asked.push(js_list([copied(agents), request_json(requests[i]), clikit.str_json(prompt)]))
+        given.push(argv_line(config, requests[i], prompt))
+    }
+    (shown, js_list(asked), given)
+}
+
+/// A made-up environment of ari: every base variable, those that only a configuration can ask for, those
+/// that tell git where to work, and some that must never get through.
+priv const OWN_VARIABLES: [(str, str); 46] = [
+    ("HOME", "/home/ari"), ("PATH", "/usr/bin:rel::/bin:./x"), ("USER", "ari"), ("LOGNAME", ""), ("SHELL", "/bin/sh"), ("TERM", "dumb"), ("TMPDIR", "/tmp/a b"), ("TZ", "UTC"), ("LANG", "C"), ("LC_ALL", "C"),
+    ("LC_CTYPE", "é"), ("XDG_CONFIG_HOME", "/x/config"), ("XDG_DATA_HOME", "/x/data"), ("XDG_CACHE_HOME", "/x/cache"), ("XDG_STATE_HOME", "/x/state"), ("ARI_RUN", "2026-01-05-120000"), ("ARI_TRUST_CONFIG", "0"),
+    ("ARI_OTHER", "1"), ("GIT_DIR", "/g/dir"), ("GIT_WORK_TREE", "/g/tree"), ("GIT_INDEX_FILE", "/g/index"), ("GIT_OBJECT_DIRECTORY", "/g/objects"), ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/g/more"),
+    ("GIT_COMMON_DIR", "/g/common"), ("GIT_NAMESPACE", "space"), ("GIT_PREFIX", "pre/"), ("GIT_CONFIG", "/g/config"), ("GIT_CONFIG_GLOBAL", "/g/global"), ("GIT_CONFIG_COUNT", "0"), ("GIT_CONFIG_PARAMETERS", "'a.b=c'"),
+    ("GIT_GRAFT_FILE", "/g/graft"), ("GIT_SHALLOW_FILE", "/g/shallow"), ("GIT_REPLACE_REF_BASE", "refs/x/"), ("GIT_NO_REPLACE_OBJECTS", "1"), ("GIT_IMPLICIT_WORK_TREE", "0"), ("GIT_INTERNAL_SUPER_PREFIX", "s/"),
+    ("GIT_EDITOR", "true"), ("GIT_AUTHOR_NAME", "Ari"), ("GIT_CEILING_DIRECTORIES", "/"), ("SERVICE_TOKEN", "made-up"), ("EMPTY", ""), ("LINES_OF_TEXT", "one\ntwo=2\n"), ("constructor", "c"), ("toString", "t"), ("lower_case", "x"),
+    ("home", "/other"),
+]
+/// What an agent asks for beyond the base.
+priv const ASKED_VARIABLES: [[str; 4]; 7] = [
+    ["", "", "", ""], ["SERVICE_TOKEN", "EMPTY", "MISSING", "lower_case"], ["HOME", "PATH", "LINES_OF_TEXT", "home"], ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"],
+    ["ARI_RUN", "ARI_TRUST_CONFIG", "ARI_OTHER", "Home"], ["constructor", "toString", "valueOf", "GIT_EDITOR"], ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_COMMON_DIR"],
+]
+
+test "agent: each variable that reaches a program is one that TypeScript gives it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("agent-environments")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-environments")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let helper = std.path.join(package_root()?, ".build/helper")
+        let shown: Vec<str> = []
+        let asked: Vec<std.json.Value> = []
+        let given: Vec<str> = []
+        provide { std.sys.Env.Fixed(std.sys.EnvMap.from(OWN_VARIABLES)?) } {
+            for names in ASKED_VARIABLES {
+                let own = names.to_vec().filter({ name => !name.is_empty() })
+                for kind in ["minimal", "agent", "unset", "all", "review"] {
+                    let unset = kind == "unset"
+                    let agent = AgentConfig { command: [], env: if unset && own.is_empty() { .None } else { .Some(own.clone()) }, inherit_env: if unset { .None } else { .Some(kind == "all") } }
+                    let chosen = if kind == "minimal" { minimal_environment(own) } else { agent_environment(agent) }
+                    let p = TrustedProcess {
+                        argv: [helper.clone(), "environment"],
+                        cwd: t.path().clone(),
+                        vars: if kind == "review" { with_absolute_path(chosen) } else { chosen },
+                        stdout: .Capture,
+                        max_capture: MAX_AGENT_OUTPUT,
+                        action: "",
+                        start_fault: plain_fault("The helper did not start"),
+                    }
+                    let nobody = no_recorder()
+                    let ran = run_trusted_process(p, mut nobody) { _ => {} }?
+                    shown.push("$kind ${std.text.join(own, " ")}")
+                    asked.push(js_list([clikit.str_json(kind), if unset && own.is_empty() { std.json.Value.Null } else { texts_json(own) }]))
+                    given.push(js_trimmed(ran.stdout))
+                }
+            }
+        }
+        let members: Vec<(str, std.json.Value)> = []
+        for v in OWN_VARIABLES { members.push((v.0.clone(), clikit.str_json(v.1))) }
+        let expected = if is_live(r) {
+            answer(mut r, "environments", t.path(), "agent-environments", [compact_json(js_list([texts_json([helper, "environment"]), js_object(members), js_list(asked)]))])?
+        } else { answer(mut r, "environments", t.path(), "agent-environments", [])? }
+        assert_same_lines("environments", shown, expected, given)
+        close_recording(r)?
+    }
+}
+
+test "agent: of two variables with one name ari passes the last one on" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-twice")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let helper = std.path.join(package_root()?, ".build/helper")
+        let given = [("TWICE", "first"), ("ONCE", "x"), ("TWICE", "last")]
+        let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: true }
+        let words: Vec<str> = [helper, "passed"]
+        let p = Program { argv: words.clone(), apart: true }
+        let ran = finish_program(start_apart(words, t.path(), given, options)?, p)?
+        assert js_trimmed(decoded(ran.stderr.view_of())) == r#"["TWICE=last","ONCE=x"]"#
+    }
+}
+
+test "agent: an agent never starts before a person trusts the commands of the repository" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-trust")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let ran = std.path.join(t.path(), "ran")
+        let agent = AgentInvocation { name: "stand-in", config: AgentConfig { command: ["/bin/sh", "-c", ": >'$ran'", "{prompt}"] }, model: .None, role: .Task }
+        let o = AgentProcess { root: t.path().clone(), config: AriConfig {}, cwd: t.path().clone(), vars: [("PATH", "/usr/bin:/bin")], stdout: .Capture }
+        let paths = run_paths_under(t.path(), t.path())
+        let fields = LaunchFields { stage: "implement", agent: "stand-in", model: .None, command: [], attempts: 0, cwd: t.path().clone() }
+        let recorder = task_recorder(run_ledger(paths, CASE_RUN, CASE_TASK), fields, .None)
+        assert refused(try run_agent_process(agent, "x", o, mut recorder)).message.starts_with("Cannot start the agent \"stand-in\"")
+        assert refused(try run_held_agent(agent, "x", o, mut recorder) { _ => .Ok(()) }).message.starts_with("Cannot start the agent \"stand-in\"")
+        assert recorder.n.is_none() && !exists_at(ran) && !turns_file_exists(paths, CASE_RUN)
+        let p = agent_program(agent, "x", o)?
+        let own = clikit.fault("Untrusted", "Nobody trusts it", "")
+        assert refused(try run_trusted_process(p, mut recorder) { _ => fail own.clone() }).tag == "Untrusted"
+        assert refused(try run_held_process(p, mut recorder, { _ => fail own.clone() }) { _ => .Ok(()) }).tag == "Untrusted"
+        assert recorder.n.is_none() && !exists_at(ran) && !turns_file_exists(paths, CASE_RUN)
+        let _ = run_trusted_process(p, mut recorder) { _ => {} }?
+        assert recorder.n == .Some(1) && exists_at(ran)
+    }
+}
