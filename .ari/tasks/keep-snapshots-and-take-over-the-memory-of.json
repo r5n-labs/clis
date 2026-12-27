@@ -3,7 +3,145 @@
   "attempts": 0,
   "base": "9d093218f122e42cfffd701c58d339518275c730",
   "contractHash": "caf5c9c7f239a8592c1c9e30dcd2b00fefbbb1b7e65c7bf23d042e17f928fefe",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T07:43:48.502Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 2295,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k snapshot:",
+              "durationMs": 27735,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "snapshot",
+              "ok": true,
+              "outputSha256": "300252487e223ec82bc9ff60426d160995b3a8d00c52713380257fce8aca8ff3",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k import:",
+              "durationMs": 36971,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "import",
+              "ok": true,
+              "outputSha256": "ad78b5ff6a9aa4ccac48637951ed9a10fada35c92dea547d7a8ca736fe64ca14",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/snapshots.txt && test -s ariadne/fixtures/typescript/imported.txt",
+              "durationMs": 3,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test ariadne/scripts/waits.test.ts --timeout 30000",
+              "durationMs": 38,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "waits",
+              "ok": true,
+              "outputSha256": "250b306954fb6ddc9f85d2f03bc79e1f92ac5ad181cddb425818a12d9896f244",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 1 pass\n 0 fail\n 1 expect() calls\nRan 1 test across 1 file. [28.00ms]",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'snapshot_automatically' ariadne/AGENTS.md && grep -q 'restore_snapshot' ariadne/AGENTS.md && grep -q 'pending_import' ariadne/AGENTS.md && grep -q 'apply_import' ariadne/AGENTS.md",
+              "durationMs": 15,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 108,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "fbbd0860e0b79a5d5b8ca376ad7080d7d7c9a45703abb537d240e3e142d9de94",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1197 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 928,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "ab2d9fe7445ef326a4af965f0fa9ae23e0dca5234e266112031e5d9961186889",
+              "outputTail": "Checked 1323 files in 846ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "56 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/own-home.test.ts": "580c019f8ab89b0534e2fb63d7398a949d1f295b147bf173eeff04bdc41321d1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "b54891212ff1efa8ba1b9b331e8c4e84b374d5e2"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +164,22 @@
       "detail": "9d093218f122e42cfffd701c58d339518275c730",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T07:43:48.502Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "keep-snapshots-and-take-over-the-memory-of",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 156317506946779
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2211,7 +2361,23 @@
     "sisyphus/src/testing/unit_harness_tests.blood": "52bd9789ca404326153fb7433bc41ca8e6dd1c41a53f67681277b14fc1833e35",
     "sisyphus/src/version.blood": "51b8e3cf21a92cb8ed480629c8a44de2fe2fbab42c9125e087cbdf2d31d7b95e"
   },
-  "notes": [],
+  "notes": [
+    {
+      "at": "2026-12-27T07:39:19.114Z",
+      "promoted": false,
+      "text": "A story that asks from a linked working tree must create its .ari directory first: without it both versions refuse the question alike, and the comparison proves nothing."
+    },
+    {
+      "at": "2026-12-27T07:39:19.263Z",
+      "promoted": false,
+      "text": "The import ledger is created private but not closed again when its directory has other rights, in TypeScript and Blood alike; the snapshot history is."
+    },
+    {
+      "at": "2026-12-27T07:39:19.400Z",
+      "promoted": false,
+      "text": "A full run of the ariadne tests in a used worktree can also pick argus tests through the incremental store of the compiler; they fail there because they look for their recordings below ariadne/. A fresh extract picks only ariadne."
+    }
+  ],
   "question": null,
   "stage": 0,
   "stageTestHashes": {
@@ -2219,5 +2385,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
