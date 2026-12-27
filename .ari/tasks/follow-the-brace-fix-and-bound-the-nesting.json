@@ -3,7 +3,111 @@
   "attempts": 0,
   "base": "e55da889769201bb834e558afb95801ddca29953",
   "contractHash": "855c701d6af2d7745694d542b82516b9281c5a412f11f8a2d3880a71e5e45a0a",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T00:59:37.802Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 77,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k shell:",
+              "durationMs": 2593,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "shell",
+              "ok": true,
+              "outputSha256": "24cacc5a40c1d36db7f5469f17d8844d0d04765a6891188c90372872050f21de",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '1,000 commands inside each other' ariadne/docs/changes-from-ts.md",
+              "durationMs": 6,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "changes",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 232,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "a1cb5322e03891602d04402fe9ad70c247c6710fcd19b06d251ffeb0a13cdeb8",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1174 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 465,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "fd78c07a01f3e848c60ffd4eeade7ee0980f14a35fbaa8e13e4ab20a05950864",
+              "outputTail": "Checked 1300 files in 381ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "15 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "137ab0d53d818e78556e8ff5965c234bc166f57a"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +130,22 @@
       "detail": "e55da889769201bb834e558afb95801ddca29953",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T00:59:37.802Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "follow-the-brace-fix-and-bound-the-nesting",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 41254843303334
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2218,5 +2334,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
