@@ -905,6 +905,7 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 - With `--json`, `answered` runs the command under `JsonConsole`, so nobody is asked anywhere below it.
 - **Compare a command as a whole program too.** The query `program` runs a list of command lines, each with its standard input and its directory, and `program_tests.blood` starts the built `ari` for the same list. A function that is right can still get the wrong options or write to the wrong stream.
 - In a `CommandDoc`, `value` is empty for a flag, `"number"` for a number and `"value"` for a text. `negatable` marks a flag that has no default in TypeScript, so that the command can tell `--no-x` from nothing.
+- **A test starts the built program with `ari_transcript`, or with the path that `released_program(args)` gives for the words of one call.** It refuses words that can open a real dialog, so ask it again for each call, and never read the path yourself: `safety_tests.blood` looks for that. The environment of a fixture does not hold the path, so ask outside `Env.Fixed`.
 - A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. Commands below commands (`ari agents`), the removed ones (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
 
 ## Recordings
