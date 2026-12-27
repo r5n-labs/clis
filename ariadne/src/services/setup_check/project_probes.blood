@@ -1,0 +1,137 @@
+namespace ariadne
+
+priv const TRUST_COMMAND: str = "ari approve --config"
+priv const BLOCK_COMMAND: str = "ari install"
+priv const GIT_HOOKS_COMMAND: str = "ari install --git-hooks"
+/// The settings of git in a repository, and those of one of its worktrees.
+priv const GIT_CONFIG_FILES: [str; 2] = ["config", "config.worktree"]
+/// The setting that moves the git hooks elsewhere, and the section that may bring it in from another file.
+priv const HOOKS_PATH_SETTING: str = "hookspath"
+priv const INCLUDE_SECTION: str = "include"
+priv const OWNER_MAY_EXECUTE: u16 = 0o100
+
+/// `trustFindings`: commands of the project that nobody has trusted on this machine.
+priv fn trust_findings(input: SetupInput) -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(workspace) = input.workspace else { return [] }
+    if trusted_by_environment() { return [] }
+    let status = trust_status(workspace.root, workspace.config)?
+    if !needs_trust(status) { return [] }
+    let problem = if status.state == .Changed { "the commands in $CONFIG_PATH changed since a person trusted them on this machine" } else { "no person has trusted the commands in $CONFIG_PATH on this machine" }
+    [SetupFinding { probe: .Trust, problem, command: TRUST_COMMAND.clone() }]
+}
+
+/// `projectHooksFindings`: old hooks of ari for the agent in the settings of the project, or none at all where
+/// the hook of the user runs in their place.
+priv fn project_hooks_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(workspace) = input.workspace else { return [] }
+    let .Some(agent) = input.agent else { return [] }
+    let adapter = adapter_of(agent)
+    let problem = if input.user_copy {
+        let readers: Vec<HookAdapter> = [adapter.clone()]
+        if agent == .Cursor || agent == .Copilot { readers.push(adapter_of(.Claude)) }
+        for held in readers {
+            let state = project_hooks_state(held, workspace.root, mut reader, false)?
+            if state != .Some(.Missing) { return [] }
+        }
+        "this repository has no ari project hooks for ${adapter.label}, so nothing enforces ari's rules in this session"
+    } else {
+        if project_hooks_state(adapter, workspace.root, mut reader, true)? != .Some(.Outdated) { return [] }
+        "ari's project hooks for ${adapter.label} are outdated"
+    }
+    [SetupFinding { probe: .ProjectHooks, problem, command: "ari install --agent ${adapter.name} --hooks" }]
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum ProjectHooksState { Missing, Present, Outdated }
+
+/// What the settings of the project `root` hold for `adapter`, or `.None` when they cannot be read. `aged` asks
+/// too whether the hooks are old.
+priv fn project_hooks_state(adapter: HookAdapter, root: str, mut reader: SetupReader, aged: bool) -> Option<ProjectHooksState> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(root, adapter.file)
+    let .Read { text } = setup_text(mut reader, path)? else { return .None }
+    let read = try {
+        if !hooks_in_text(adapter, text)? {
+            ProjectHooksState.Missing
+        } else if aged && text != .Some(agent_hooks_text(adapter, text)?) {
+            ProjectHooksState.Outdated
+        } else {
+            ProjectHooksState.Present
+        }
+    }
+    match read {
+        .Ok(state) => .Some(state),
+        .Err(f) => {
+            note_unreadable(mut reader, path, f)?
+            .None
+        },
+    }
+}
+
+/// `agentsBlockFindings`: an old block of ari in the instructions of the project. One that is not there is no
+/// problem.
+priv fn agents_block_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(workspace) = input.workspace else { return [] }
+    let path = join_path(workspace.root, AGENTS_FILE)
+    let .Read { text: .Some(text) } = setup_text(mut reader, path)? else { return [] }
+    let next = agents_block_text(.Some(text.clone())) catch { f => {
+        note_unreadable(mut reader, path, f)?
+        return []
+    } }
+    if next.starts_with(text) { return [] }
+    [SetupFinding { probe: .AgentsBlock, problem: "the AGENTS.md block is outdated", command: BLOCK_COMMAND.clone() }]
+}
+
+/// `gitHooksFindings`: what is wrong with the git hooks of ari where 'ari install --git-hooks' can repair it: no
+/// hook manager, no other place for the hooks and no hook of someone else.
+priv fn git_hooks_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(workspace) = input.workspace else { return [] }
+    if hook_manager_file(workspace.root) { return [] }
+    let common = dir_name(dir_name(workspace.local))
+    for path in [join_path(common, GIT_CONFIG_FILES[0]), join_path(dir_name(workspace.state), GIT_CONFIG_FILES[1])] {
+        let .Read { text } = setup_text(mut reader, path)? else { return [] }
+        if moves_git_hooks(text ?? "") { return [] }
+    }
+    let managed: Vec<(str, str, str)> = []
+    let foreign = false
+    for (name, _) in GIT_HOOKS {
+        let path = join_path(common, "$GIT_HOOKS_DIRECTORY/$name")
+        let .Read { text } = setup_text(mut reader, path)? else { return [] }
+        let .Some(script) = text else { continue }
+        if script.contains(MANAGED_MARKER) { managed.push((name.clone(), path, script)) } else { foreign = true }
+    }
+    if managed.is_empty() || foreign { return [] }
+    let .Some(problem) = managed_hooks_problem(managed)? else { return [] }
+    [SetupFinding { probe: .GitHooks, problem, command: GIT_HOOKS_COMMAND.clone() }]
+}
+
+/// What is wrong with `managed`, the name, the path and the text of each git hook that ari wrote.
+priv fn managed_hooks_problem(managed: [(str, str, str)]) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if managed.len < GIT_HOOKS.len {
+        let names: Vec<str> = []
+        for hook in managed { names.push(hook.0.clone()) }
+        return .Some("only ${std.text.join(names, ", ")} of ari's git hooks is installed")
+    }
+    for hook in managed { if git_hook_script(hook.0) != .Some(hook.2.clone()) { return .Some("ari's git hooks are outdated") } }
+    for hook in managed { if !(target_at(hook.1)? is .Some(s) && (s.mode & OWNER_MAY_EXECUTE) != 0) { return .Some("ari's git hooks are not executable") } }
+    .None
+}
+
+/// `redirects`: whether the settings of git in `text` may put the hooks elsewhere, as `/hookspath/i` and
+/// `/^\s*\[\s*include/im` tell.
+priv fn moves_git_hooks(text: str) -> bool {
+    let given = std.text.ascii_lower_str(text)
+    if given.contains(HOOKS_PATH_SETTING) { return true }
+    let parts = given.split("[")
+    for i in 1..parts.len() {
+        let space = parts[i - 1][js_trimmed_end(parts[i - 1]).len()..]
+        let starts_line = i == 1 && space.len() == parts[0].len() || holds_line_end(space)
+        if starts_line && js_trimmed(parts[i]).starts_with(INCLUDE_SECTION) { return true }
+    }
+    false
+}
+
+/// Whether `space` holds the end of a line, as `^` of a pattern of JavaScript sees one.
+priv fn holds_line_end(space: str) -> bool {
+    for c in space.chars() { if c == '\n' || c == '\r' || is_line_separator(c) { return true } }
+    false
+}

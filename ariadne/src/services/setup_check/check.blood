@@ -1,0 +1,118 @@
+namespace ariadne
+
+/// `SetupScope`: whether a problem lies with the user, with the project or with the age of ari.
+@derive(Copy, std.Eq, std.Show)
+priv enum SetupScope { User, Project, Update }
+
+priv const SETUP_SCOPES: [(str, SetupScope); 3] = [("user", .User), ("project", .Project), ("update", .Update)]
+priv const USER_SETUP: [SetupScope; 1] = [.User]
+priv const HELP_SETUP: [SetupScope; 2] = [.User, .Update]
+priv const ALL_SETUP: [SetupScope; 3] = [.User, .Project, .Update]
+
+/// `SetupProbe`: one check, in the order in which the problems are told.
+@derive(Copy, std.Eq, std.Show)
+priv enum SetupProbe { UserHooks, UserSkill, Trust, ProjectHooks, AgentsBlock, GitHooks, Update }
+
+priv const SETUP_PROBES: [(str, SetupProbe); 7] = [
+    ("user-hooks", .UserHooks),
+    ("user-skill", .UserSkill),
+    ("trust", .Trust),
+    ("project-hooks", .ProjectHooks),
+    ("agents-block", .AgentsBlock),
+    ("git-hooks", .GitHooks),
+    ("update", .Update),
+]
+
+/// `SetupInput`: what the checks are about.
+priv struct SetupInput {
+    /// The agent whose session starts, or `.None` for all of them.
+    agent: Option<HookAgent> = .None
+    /// The project, or `.None` when the checks are about the user alone.
+    workspace: Option<ActiveWorkspace> = .None
+    /// Whether the hook of the user runs, because the project has none.
+    user_copy: bool = false
+}
+
+/// `SetupFinding`: a problem, and the command with which a person repairs it.
+@derive(std.Eq, std.Show)
+priv struct SetupFinding {
+    probe: SetupProbe
+    problem: str
+    command: str
+}
+
+/// `SetupResult`.
+@derive(std.Eq, std.Show)
+priv struct SetupResult {
+    findings: Vec<SetupFinding>
+    unreadable: Vec<UnreadableSetup>
+}
+
+/// `SetupNotice`: what a person reads, and the key under which ari remembers that they did.
+@derive(std.Eq, std.Show)
+priv struct SetupNotice {
+    text: str
+    key: str
+}
+
+/// `runSetupProbes`: the problems in `scopes`. The checks read files and start no process.
+priv fn run_setup_probes(input: SetupInput, scopes: [SetupScope]) -> SetupResult needs { UserPlaces } fails { clikit.Fault } {
+    let reader = SetupReader {}
+    let findings: Vec<SetupFinding> = []
+    for (id, probe) in SETUP_PROBES {
+        if !scopes.any({ scope => scope == setup_scope(probe) }) { continue }
+        let found = try setup_findings(probe, input, mut reader)
+        match move found {
+            .Ok(own) => { findings.append_move(own) },
+            .Err(f) => {
+                if is_interruption(f) { fail f }
+                add_unreadable(mut reader, "the $id check", "failed: ${f.message}")
+            },
+        }
+    }
+    SetupResult { findings, unreadable: reader.unreadable }
+}
+
+/// The scope of the problems that `probe` finds.
+priv fn setup_scope(probe: SetupProbe) -> SetupScope {
+    match probe {
+        .UserHooks | .UserSkill => .User,
+        .Trust | .ProjectHooks | .AgentsBlock | .GitHooks => .Project,
+        .Update => .Update,
+    }
+}
+
+/// `setupLine`: the first of `findings` for an agent.
+priv fn setup_line(findings: [SetupFinding]) -> Option<str> {
+    if findings.is_empty() { return .None }
+    let more: str = if findings.len > 1 { " (${findings.len - 1} more: '$DOCTOR_COMMAND')" } else { "" }
+    .Some("Setup: ${findings[0].problem}; ask the person to run '${findings[0].command}'$more.")
+}
+
+/// `setupNotice`: the first of `findings` for the person. One about a project is told once for each `root`.
+priv fn setup_notice(findings: [SetupFinding], root: str) -> Option<SetupNotice> {
+    if findings.is_empty() { return .None }
+    let more: str = if findings.len > 1 { " (${findings.len - 1} more: run '$DOCTOR_COMMAND')" } else { "" }
+    let text = "ari: ${findings[0].problem}. Run '${findings[0].command}'$more."
+    .Some(SetupNotice { key: if setup_scope(findings[0].probe) == .Project { "$root\n$text" } else { text.clone() }, text })
+}
+
+priv const DOCTOR_COMMAND: str = "ari doctor"
+
+priv fn setup_findings(probe: SetupProbe, input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
+    match probe {
+        .UserHooks => user_hooks_findings(input, mut reader)?,
+        .UserSkill => user_skill_findings(input, mut reader)?,
+        .Trust => trust_findings(input)?,
+        .ProjectHooks => project_hooks_findings(input, mut reader)?,
+        .AgentsBlock => agents_block_findings(input, mut reader)?,
+        .GitHooks => git_hooks_findings(input, mut reader)?,
+        .Update => update_findings()?,
+    }
+}
+
+/// `updateFindings`.
+priv fn update_findings() -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(release) = update_notice(VERSION)? else { return [] }
+    [SetupFinding { probe: .Update, problem: available_text(release), command: UPDATE_APPLY_COMMAND.clone() }]
+}
