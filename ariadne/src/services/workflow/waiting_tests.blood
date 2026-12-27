@@ -1,0 +1,44 @@
+namespace ariadne
+
+/// Hears a signal as soon as ari waits for a lock that another process holds, and at no other wait.
+pub layer Interrupts.AtLocks: Interrupts needs { std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == LOCK_POLL_MS * NS_PER_MS { return .Some(.Signal { number: 15 }) }
+        std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() })
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+/// A person may approve while the gates run, so a stage that waits for them is dated by its start. The end of
+/// a task is written before ari takes the pointer back: a signal there is a signal, and no warning.
+test "gate: a stage that waits is dated by its start, and a signal at the claim lock is no warning" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-waiting")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            put(std.path.join(root, ".ari/packs/patient.yaml"), "name: patient\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: approval }\n")?
+            let members = js_object([("pack", clikit.str_json("patient")), ("checks", js_object([("works", texts_object([("run", "touch .git/ran; sleep 0.1")]))]))])
+            for own in [step("createTask", [clikit.str_json("Wait"), js_object([])]), contract_step("wait", "Wait", members), told(["readyTask", "wait"]), told(["begin", "wait"])] {
+                let words = items_of(own)
+                let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+            }
+            let none: Option<Ledger> = .None
+            let waiting = complete_stage(root, CompletionOptions {}, mut none)?
+            assert waiting.outcome is .Waiting
+            let .Some(attempt) = waiting.task.record.last_failure else { assert false }
+            assert utf16_cmp(attempt.at, iso_time(std.sys.Fs.lstat(std.path.join(root, ".git/ran"))?.modified)) is .Less
+
+            let _ = approve_stage(root, "wait", "Ada", .None)?
+            let lock = claim_lock_path(root)?
+            put(lock, lock_owner()?)?
+            let ended = provide { Interrupts.AtLocks } { try complete_stage(root, CompletionOptions {}, mut none) }
+            assert is_interruption(refused(ended))
+            assert read_task_record(root, "wait")?.status is .Done && exists_at(std.path.join(root, ".git/ari/$ACTIVE_FILE"))
+        }
+    }
+}

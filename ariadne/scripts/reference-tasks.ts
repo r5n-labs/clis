@@ -20,13 +20,23 @@ const SAMPLE_TOKEN = `gh${"p_"}${"A".repeat(36)}`;
 const DIGEST_SHOWN = 12;
 const GIT_COMMAND = "git ";
 const RUN_VARIABLE = "ARI_RUN";
+const LEDGER = /^\.git\/ari\/run\/(logs|turns)(\/|\b)/;
+const TEMPORARY = /\b(ari-(?:base|verdicts)-)[A-Za-z0-9]{6}/g;
+const UNFINISHED_FILE = /\/\.\d+\.[0-9a-f-]{36}\.tmp/g;
 
 const timeless = (text: string): string =>
-  text.replaceAll(DURATION, (_, mark: string) => `${mark}0`).replaceAll(SAMPLE_TOKEN, "<token>");
+  text
+    .replaceAll(DURATION, (_, mark: string) => `${mark}0`)
+    .replaceAll(SAMPLE_TOKEN, "<token>")
+    .replaceAll(TEMPORARY, "$1<x>")
+    .replaceAll(UNFINISHED_FILE, "/.<tmp>");
 const now = (): string => new Date().toISOString();
 
 function filesOf(root: string, paths: readonly string[]): string[] {
-  return paths.filter((path) => fs.existsSync(join(root, path))).flatMap((path) => filesUnder(root, path));
+  return paths
+    .filter((path) => fs.existsSync(join(root, path)))
+    .flatMap((path) => filesUnder(root, path))
+    .filter((line) => !LEDGER.test(line));
 }
 
 function watched(root: string): Files {
