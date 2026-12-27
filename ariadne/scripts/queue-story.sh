@@ -2,8 +2,7 @@
 # `run_queue/story_tests.blood` run a story behind them in an empty home, and `queue-story.pl` takes out of
 # what it prints whatever differs from run to run. "$HOME/bin/ari" is the version that the story is about.
 set -eu
-export GIT_AUTHOR_NAME=Story GIT_AUTHOR_EMAIL=story@example.com
-export GIT_COMMITTER_NAME=Story GIT_COMMITTER_EMAIL=story@example.com
+printf '[user]\n\tname = Story\n\temail = story@example.com\n' >"$HOME/.gitconfig"
 export ARI_UPDATE_CHECK=0 NO_COLOR=1
 GIT=$(command -v git)
 export PATH="$HOME/bin:$PATH"

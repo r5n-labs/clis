@@ -406,6 +406,22 @@ git_with 'case "$*" in *"worktree remove $HOME/project/.ari-worktrees/a"*) exit 
 ari run --all --json
 state
 "#),
+("creating-committed", r#"project
+agent 'if [ "$id" = c ]; then ari task c --block "Which?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready c
+commit first-task
+ari run --all --json
+ready a
+ready b
+commit tasks
+git worktree add -q -b ari/task/a .ari-worktrees/a HEAD
+sed "s/\"task\": \"c\"/\"task\": \"a\"/; s|/c\"|/a\"|" .git/ari/run/tasks/c.json >"$HOME/lease"
+cp "$HOME/lease" .git/ari/run/tasks/a.json
+edit .git/ari/run/tasks/a.json action=null reason=null 'state="creating"' "fork=\"$(git rev-parse HEAD)\""
+(cd .ari-worktrees/a && echo mine >by-hand.txt && git add by-hand.txt && git commit -qm "by hand")
+ari run --all --json
+state
+"#),
 ("kept-shut", r#"project ',"run":{"setup":[["sh","-c","git init -q nested"]]}'
 agent "$WORK"
 ready k
