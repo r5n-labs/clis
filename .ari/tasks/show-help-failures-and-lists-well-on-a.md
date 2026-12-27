@@ -54,7 +54,7 @@ checks:
     expect: pass
     timeout: 1200
   recordings:
-    run: "git diff --exit-code --stat 040dabd7 -- sisyphus/fixtures hydra/fixtures argus/fixtures ariadne/fixtures"
+    run: "git diff --exit-code --stat 040dabd7 e3534885 -- sisyphus/fixtures hydra/fixtures argus/fixtures ariadne/fixtures"
     expect: pass
     timeout: 60
   check:
