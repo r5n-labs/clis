@@ -1,0 +1,39 @@
+namespace ariadne
+
+priv const DETECT_VERSION_FLAG: str = "--version"
+priv const DETECT_LIMIT_MS: u64 = 5000
+priv const MAX_VERSION_UNITS: u64 = 200
+
+/// A program that stands on the search path of ari, or the first name that was looked for when none does.
+@derive(std.Eq, std.Show)
+priv struct DetectedBinary {
+    binary: str
+    path: Option<str> = .None
+    version: Option<str> = .None
+}
+
+/// `detectBinary`: the first of `binaries` that is on the search path of ari, and the version that it tells.
+priv fn detect_binary(binaries: [str]) -> DetectedBinary needs { UserPlaces } fails { clikit.Fault } {
+    for binary in binaries {
+        let .Some(path) = own_program(binary)? else { continue }
+        return DetectedBinary { binary: binary.clone(), path: .Some(path.clone()), version: told_version(path, DETECT_LIMIT_MS)? }
+    }
+    DetectedBinary { binary: if binaries.len == 0 { "" } else { binaries[0].clone() } }
+}
+
+/// `versionOf`: the first line that the program `path` answers to `--version`, or `.None` when it does not start,
+/// does not succeed or takes longer than `limit_ms`. It gets the base variables only, and whatever it started ends
+/// with it.
+priv fn told_version(path: str, limit_ms: u64) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let argv: Vec<str> = [path.clone(), DETECT_VERSION_FLAG.clone()]
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: false, reset_sigpipe: true }
+    let .Ok(child) = try start_apart(argv, "", minimal_environment([]), options) else { return .None }
+    let ran = finish_program(move child, Program { argv, limit_ms, apart: true })?
+    if exit_number(ran.exit) != SUCCESS { return .None }
+    for part in decoded(ran.stdout.view_of()).split("\n") {
+        let line = js_trimmed(part)
+        if !line.is_empty() { return .Some(utf16_prefix(line, MAX_VERSION_UNITS).to_owned()) }
+    }
+    .None
+}
