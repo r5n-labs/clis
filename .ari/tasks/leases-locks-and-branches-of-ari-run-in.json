@@ -3,7 +3,166 @@
   "attempts": 0,
   "base": "42315e64900ad22046593c28b44a1fb50e692b2e",
   "contractHash": "301160f9d3e0b4594896f0683739a6684df3bb2552665940adaaaf52f09c2e5c",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T04:17:54.902Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 411,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k lease:",
+              "durationMs": 19931,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "leases",
+              "ok": true,
+              "outputSha256": "898fc1bf32563f13e7c7857dcaf45397a694521817c232e027f45a0fa48e4c09",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=5 executed=4 passed=5 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k queue:",
+              "durationMs": 15881,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "queue",
+              "ok": true,
+              "outputSha256": "87ee4d128cb2781d33c719d0e2a56dfbc03031b09b63fd12b634a164a990aaa4",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=10 executed=9 passed=10 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k claim:",
+              "durationMs": 15911,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "claims",
+              "ok": true,
+              "outputSha256": "b065e1ddbb0df02c7acb3a501b331691aa7f9d398514f7fdfae90e6f340d5ded",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k worker:",
+              "durationMs": 20545,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "workers",
+              "ok": true,
+              "outputSha256": "8af9a0f85fd242d6b0180820990a45002d30ef13cd4d264ca10c379029c13044",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k agent:",
+              "durationMs": 24271,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "agents",
+              "ok": true,
+              "outputSha256": "ad78b5ff6a9aa4ccac48637951ed9a10fada35c92dea547d7a8ca736fe64ca14",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=10 executed=10 passed=10 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "grep -rq 'require_trusted_config(' ariadne/src/services/processes",
+              "durationMs": 25,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "trust",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Leases, locks and branches' ariadne/AGENTS.md",
+              "durationMs": 26,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "8 of 8 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 684,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "42a0872c07efa07229e905d303102be14991c059b0d12240644507eee0be6601",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1189 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 886,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "1bfc3e4846e612cbe6440417bb47ec2c4849fa94fb78840925f7bebed4e1cd50",
+              "outputTail": "Checked 1315 files in 715ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "51 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "6335c80dd7ad573b021b697dc79d1e5299297653"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +185,22 @@
       "detail": "42315e64900ad22046593c28b44a1fb50e692b2e",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T04:17:54.902Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "leases-locks-and-branches-of-ari-run-in",
-  "journalStats": null,
+  "journalStats": {
+    "check": 2,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 229282250298732
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2218,5 +2389,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
