@@ -22,7 +22,7 @@ priv fn layer_command(verb: str, kind: TargetKind, agent: Option<str>) -> Option
 }
 
 /// `hintOf`: what a person can do about `f`, or `retry` when it does not say.
-priv fn hint_of(f: clikit.Fault, retry: str) -> str {
+priv fn hint_or(f: clikit.Fault, retry: str) -> str {
     if is_exit(f) && !f.hint.is_empty() { f.hint.clone() } else { retry.clone() }
 }
 

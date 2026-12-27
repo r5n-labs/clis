@@ -1,5 +1,27 @@
 # @r5n/tools
 
+## ✨ 0.14.0 (2026-12-27)
+
+### 🪨 Features
+
+- [`feb40a7`](https://github.com/r5n-labs/clis/commit/feb40a7) feat(argus): review Blood code (#265)
+  <details>
+  <summary>Details</summary>
+
+  Argus reads Blood sources and has eleven questions about them in the preset
+  blood: failures that turn into ordinary values, default arms that swallow a
+  variant, traps on outside input, closures that miss the layer of their
+  helper, cleanup, error context, ownership in names, repeated work, illegal
+  states, effect boundaries and tests that touch the machine.
+  
+  A configuration without an include reviews .blood files from now on, which
+  costs requests. To leave them out, add **/*.blood to exclude. Saved answers
+  keep counting, except for .blood files that were already included.
+  
+  The tables of the grammars are stored sparsely, so the binary grows by less
+  than a megabyte.
+  </details>
+
 ## ✨ 0.13.0 (2026-12-27)
 
 ### 🪨 Features

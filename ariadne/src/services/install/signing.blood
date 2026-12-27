@@ -45,7 +45,7 @@ priv const SIGNING_PRINCIPAL_HINT: str = "Set user.email to your plain address, 
 /// signers `signers`. Fails when git cannot sign with SSH here, or when the list limits the key on purpose.
 priv fn signing_edit(signing: SigningFound, config: Option<str>, signers: Option<str>, now: u64) -> SigningEdit fails { clikit.Fault } {
     let checked = listed_setup(signing, signers, now)?
-    let signers_next = if checked.listed { (signers ?? "").clone() } else { with_signer(signers, checked.setup) }
+    let signers_next = if checked.listed { (signers ?? "").clone() } else { with_signer_line(signers, checked.setup) }
     let config_next = signing_config_text(config)?
     SigningEdit {
         changes: [
@@ -108,7 +108,7 @@ priv fn is_safe_principal(principal: str) -> bool {
 }
 
 /// `appendedSigner`: the list `text` with a line for `setup` at its end.
-priv fn with_signer(text: Option<str>, setup: SigningSetup) -> str {
+priv fn with_signer_line(text: Option<str>, setup: SigningSetup) -> str {
     let before = text ?? ""
     let separator = if before.is_empty() || before.ends_with("\n") { "" } else { "\n" }
     "$before$separator${setup.principal} namespaces=\"$DECISION_NAMESPACE\" ${setup.public_key}\n"
