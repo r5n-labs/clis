@@ -61,7 +61,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
-| `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
+| `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, their order and what happens to one that stops (`run.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
 | `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), what the flags ask for (`answers.blood`, `setup.blood`), how a plan is carried out (`apply.blood`), what follows from it (`report.blood`, `resume.blood`), and the types of all of them (`types.blood`) |
 | `services/uninstall/` | taking away what ari installed: what there is to remove (`plan.blood`), the removal of each target and what a row says about it (`execute.blood`), the hooks, the skill and the manifest of a user (`user.blood`), and what ari keeps for the user (`user_state.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
@@ -896,6 +896,8 @@ What a person and an installation write below `agents`, `routing` and `review` o
 
 | TypeScript | Here |
 |------------|------|
+| `runDoctor({ cwd, version })`, which gives a `DoctorReport`; the command `doctor` | `run_doctor(cwd, version)`, with `doctor_report_json(report)` and `render_doctor(checks, skipped, colours)`; `doctor_command()`, `run_doctor_command()` |
+| `attempt(name, run)`, `stopped(name, error)` | `attempted_checks(name, try …)` for a list of checks and `attempted_check(name, try …)` for one; `stopped_check(name, f)` |
 | `checkMemory(root)`, `checkTasks(root, config)` | `check_memory(root)`, `check_tasks(root, config)`, each a list of checks |
 | `checkSnapshots(root)`, `checkReceipts(scopes)`, `checkSigning(root, config)` | `check_snapshots(root)`, `check_receipts(scopes)`, `check_signing(root, config)`, each one check |
 | `checkUpdate(current, env)`, `checkUserSetup(env, now)` | `check_update(current)`, `check_user_setup()`, lists that are empty when there is nothing to say |
@@ -904,9 +906,11 @@ What a person and an installation write below `agents`, `routing` and `review` o
 | `accessSync(path, constants.W_OK)` | `may_write(path)` in `platform/access.blood`, which asks the shell |
 
 - **A check only looks.** It writes nothing, starts no program that signs and asks no registry. A failure for a person becomes a check with the state `fail`; only one that nobody expected leaves the function, and the report turns it into a check too.
+- **The order of the report is that of `run_doctor`, not that in which the checks run.** `REPOSITORY_ONLY` and `NEEDS_CONFIGURATION` name what is left out, with a reason for each. Give a new check its place there, and a name for the case that it stops.
+- **A check that stops never ends the report.** Call it through `attempted_checks` or `attempted_check`; they let only an interruption pass.
 - `check_signing` never proves that a key signs. It compares the settings of git with `.ari/allowed_signers`, and says of a key without a touch that any process can use it.
 - The groups of `run_state_checks` come from the leases. A group counts as left behind when the run of its lease has ended and something of the group still runs. `ari run` stops it only while its first process is there, because the number may belong to someone else later; without it the hint names the commands for a person.
-- The tests are the step `doctor` of `scripts/reference-doctor.ts`, in the stories of the queue and of the memory commands, and the steps `checkReceipts` and `checkUserSetup` of the managed stories. Each step asks for the home first. In a live run, `with_checks` and `with_setup_checks` put a check behind every step of the stories of other areas.
+- The tests are the step `doctor` of `scripts/reference-doctor.ts`, in the stories of the queue and of the memory commands, and the steps `checkReceipts` and `checkUserSetup` of the managed stories. Each step asks for the home first. In a live run, `with_checks` and `with_setup_checks` put a check behind every step of the stories of other areas. The whole report is the step `doctor` of the stories of an installation. A test of it needs a search path without the real agents of the machine, because the report asks each of them for its version: `lone_env` gives one.
 
 ## What ari doctor says about an installation
 
