@@ -12,6 +12,11 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
     let path = join_path(root, first)
     match name {
         "applyUser" | "installationOfUser" | "planUser" | "previewUser" => .Some(user_install_step(root, name, args[0])?),
+        "installGitHooksHere" | "installHere" | "keptBy" | "uninstallFrom" => .Some(uninstall_step(root, name, args)?),
+        "putHere" => {
+            put_rooted(root, first, second)?
+            .None
+        },
         "putBytes" => {
             require_inside(root, path)?
             make_dirs(dir_name(path), DIRECTORY_MODE) ?? ()

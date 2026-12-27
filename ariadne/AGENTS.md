@@ -23,7 +23,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 
 | Path | Holds |
 |------|-------|
-| `main.blood`, `cli/` | the entry point, the commands of the program (`commands.blood`), what a command line asks for (`exec.blood`, `words.blood`, `did_you_mean.blood`), the help (`help.blood`), the version (`info.blood`), and whether an answer may hold colours (`colour.blood`) |
+| `main.blood`, `cli/` | the entry point, the commands of the program (`commands.blood`), what a command line asks for (`exec.blood`, `words.blood`, `did_you_mean.blood`), the help (`help.blood`), the menu (`menu.blood`), the commands that were removed (`retired.blood`), the version (`info.blood`), and whether an answer may hold colours (`colour.blood`) |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
 | `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`) and to one member as cli-core makes them (`member.blood`), SHA-256 (`hash.blood`) |
@@ -60,10 +60,12 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
 | `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, their order and what happens to one that stops (`run.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
-| `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), and the types of all of them (`types.blood`) |
+| `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), what the flags ask for (`answers.blood`, `setup.blood`), how a plan is carried out (`apply.blood`), what follows from it (`report.blood`, `resume.blood`), and the types of all of them (`types.blood`) |
+| `services/uninstall/` | taking away what ari installed: what there is to remove (`plan.blood`), the removal of each target and what a row says about it (`execute.blood`), the hooks, the skill and the manifest of a user (`user.blood`), and what ari keeps for the user (`user_state.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
+| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`) |
 | `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`), `ari verify` (`verify.blood`, `verify_render.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
@@ -82,8 +84,10 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
 
 - The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
+- The help does not suggest `ari run --report` when tasks of the last run wait for a person. That row of `suggest.ts` (`reportRow`) needs the saved reports of the queue; its place is behind the state of the task in `project_rows`.
 - `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
-- `ari install` and `ari uninstall` have the parts that write and remove files, and no plan, no questions and no command.
+- `ari install` refuses `--scope user` and `--presence` with `unported`; the parts that write files for a user are there.
+- `ari uninstall` has the parts that remove files, and no plan, no questions and no command.
 
 ## Text
 
@@ -826,6 +830,8 @@ What a person and an installation write below `agents`, `routing` and `review` o
 - The receipts and the settings have the same bytes in both versions, because one installs what the other removes. `assert_same_turns` lets both take turns on the same files.
 - `with_file_lock` judges a lock by its age, as cli-core does, and `with_lock` by the process that holds it. A file that the TypeScript CLIs lock with `withFileLock` needs the first one.
 - **A test that installs at user scope calls `require_user_files_inside(root)` first.** It calls `require_own_home(root)` and also looks at the settings file of each agent and at the receipts; `acts` in `scripts/reference-managed.ts` does the same. One run without such a check has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
+- **A test that installs or removes provides `FencedFiles(root)` around it and calls `require_unfenced(root)` after it.** The fence stands below everything that writes and refuses each change outside of `root`, whichever way ari was led there; the second call fails when ari took such a refusal for a failure that it passes over. `scripts/fence.ts` does the same for TypeScript, through the functions that `scripts/fence-preload.ts` replaces before a query imports them. Programs that ari starts are not behind the fence. An operation of `std.sys.Fs` that changes something and is new to ari gets its line in `FencedFiles` and in `FENCED_CHANGES` of its test before anything calls it.
+- An uninstall looks at every file before it removes the first one, because one skill can be a link to another. A target that fails keeps its receipt and its place in the manifest, and the others go on; only the end of an interrupted wait leaves `execute_uninstall`.
 
 ## The plan of an installation
 
@@ -842,7 +848,26 @@ What a person and an installation write below `agents`, `routing` and `review` o
 - **A state is read once and names every agent.** `agent_info` and `option_of` assert that; build a state with `install_state_with` and never by hand outside a test.
 - **A file that ari cannot work with is a problem of its target, not of the command.** `problem_of` takes a refusal of ari and the errors in `FILE_ERRORS`. Any other failure, an interruption too, ends the command.
 - **A target that git does not know is asked for in one go** (`untracked_files`). A file behind a link or in a submodule belongs to another repository, so ari says nothing about it.
-- **Nothing here writes.** What a plan does to the files is the work of the step that carries it out.
+- **Nothing here writes.** What a plan does to the files is the work of `execute_plan`.
+
+## The installation in a project
+
+| TypeScript | Blood |
+|------------|-------|
+| the command `install`, `ctx.args` | `install_command_doc()`, `asked_install(options)`, which gives an `InstallRequest` |
+| `runInstall(ctx)` | `run_install(request, version, visual, colours)?` gives a `clikit.Outcome` |
+| `flagAnswers`, `unattendedAnswers`, `needsSetup` | the same names in snake case, in `answers.blood`; `kind_flags` holds the targets that the flags name |
+| `promptAnswers(state, fixed)` | `ask_answers(state, fixed, colours)?` |
+| `executePlan(root, plan, mode, events)` | `execute_plan(root, plan, mode, tell)?` gives an `Execution`; `tell` hears an `ExecutionStep` after each target |
+| `parseSetupCommand(text)` | `parse_setup_command(text)?` |
+| `resumeCommands(root)`, `integrationReport(state)` | `resume_commands(root)`, `integration_report(state)` |
+| `planDrift(state, rows, flags)` | `plan_drift(state, rows, flags)`, with the `InstallFlags` of the request |
+
+- **Nothing is written before a person agrees.** `run_install` carries a plan out as `ExecutionMode.Preview` first, shows what that found and asks. `--dry-run` and `--check` end there. A question that a person leaves is `clikit.cancelled()`, and nothing has changed.
+- **A run that stops half way says what it has written.** `execute_plan` stops at the first target that fails: the rows before it keep what was done, its own says why it failed, and all others are `pending`. A target of several files fails as a whole, so its row does not name those of its files that were written before.
+- **`carry_trust` surrounds the writing, not the preview.** Without it every change of ari itself would take the trust of a person away. `--run-setup` alone never gives trust.
+- **`--signing` needs a person who confirms the plan.** `--yes`, a stream that is no terminal and an unattended run are refused before ari reads anything.
+- What a person sees goes to stderr in the layouts of `look.blood`: nothing is wider than the terminal, and a cut never splits a character or a colour.
 - A story of an installation runs with `install_lines_at_home`: its search path holds git and the programs of the story, and it proves before every step that could lead out that the home and the hooks of git lie in its own directory.
 
 ## The setup of a user and of a project
@@ -852,6 +877,8 @@ What a person and an installation write below `agents`, `routing` and `review` o
 | `userSkillFile(skill)`, `userSkillPath`, `isUserSkill`; `USER_SKILL_READERS`, `USER_SKILL_LABELS` | `user_skill_file(skill)`, a target for `install_managed_file` and `remove_managed_file`; `user_skill_path(skill)`, `is_user_skill(text)`, `user_skill_readers(skill)`, `user_skill_label(skill)` |
 | `readUserManifest()`, `manifestAction(current)`, `writeUserManifest(current, now)`, `rewriteUserManifest(manifest)`, `removeUserManifest()` | the same names in snake case; `UserManifest` has the current `schema` unless one is given |
 | `missingDirectories(files)`, `recordCreatedDirectories`, `takeCreatedDirectories`, `removeEmptyCreated` | the same names in snake case |
+| `planUserInstall({ agents, hooksOnly })`, `executeUserInstall(plan, mode)`; `userSelfCheck(rows)`, `userPlanDrift`, `userInstallation()`, `rowName(target)` | `plan_user_install(agents, hooks_only)`, `preview_user_install(plan)` and `apply_user_install(plan)`; the other names in snake case, `user_row_name(subject)` |
+| `planUninstall(root, selection, bases)`, `executeUninstall(root, plan, bases, mode)`, `requireScopeFits`, `keptByUninstall(scope)`; `homeDisplay(file)` | `plan_uninstall(selection, base)`, `execute_uninstall(plan, base, mode)` with `.Preview` or `.Apply`, and the other names in snake case; `base` is what `scope_base` gives |
 | `LEGACY_MCP_TARGETS`, `legacyMcpTarget(agent)`, `legacyMcpFile(target, scope)`; `LEGACY_SKILL_TARGETS`, `legacySkillTarget(agent)`, `legacySkillFiles(target, scope)`, `skillPlace(file, agent)`, `removeEmptyDirectories` | `legacy_mcp_targets()`, `legacy_skill_targets()`, and the other names in snake case; the files are targets for `remove_managed_file` |
 | `detectLegacy(base, scope)`, `hasLegacy`, `legacyUninstallCommand`, `legacyReason`; `claudeStateServers()`, `claudeStateFixes(servers)` | the same names in snake case |
 | `runSetupProbes({ agent, workspace, env, userCopy }, scopes)`; `USER_SETUP`, `HELP_SETUP`, `ALL_SETUP`; `setupLine(findings)`, `setupNotice(findings, root)` | `run_setup_probes(SetupInput { .. }, scopes)`; the same constants; `setup_line(findings)`, `setup_notice(findings, root)` |
@@ -891,7 +918,7 @@ What a person and an installation write below `agents`, `routing` and `review` o
 | `cachedRelease()`, `updateNotice()`, `availableText(release)` | `cached_release(current)`, `update_notice(current)`, `available_text(release)`; `current` is the version of this ari |
 | `networkOff`, `checkOff`, `notifySetting`; `setCliState` | `network_off()`, `check_off()`, `notify_setting()`; `set_cli_state(key, value)` |
 | `installMethod(entry)`, `globalInstallCommand(method)`, `userInstallPresent()` | `install_method(entry)`, `global_install_command(method)`, `user_install_present()`; `running_entry()` tells where this ari is |
-| `updateJson(text, value)` of cli-core for one text | `with_text_member(text, key, value)` |
+| `updateJson(text, value)` of cli-core for one text, or without one member | `with_text_member(text, key, value)`, `without_text_member(text, key)` |
 | the command `update` | `run_update(current, entry, options)`, and `update_outcome(answer)` for its document and text |
 | `inheritedRun` | `Program { attached: true }` gives a program the terminal of ari whole |
 | `withFileLock` with an owner that another process gives back | `take_aged_lock(lock, owner, untouched_ms, wait_ms)`, then `release_lock(lock, owner)` in the other process |
@@ -987,19 +1014,28 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 | `defineCommand({ name, args, positionals, .. })` | `<name>_command()` gives a `clikit.CommandDoc`, and `run_<name>(..)?` a `clikit.Outcome` with the document, the text and the exit code |
 | `defineCli({ commands })` | `ari_commands()` and `run_named_command` in `cli/commands.blood` |
 | `defineCommand({ name, subcommands })` | a `CommandDoc` for the command itself, and one for each below it, whose name is the whole path: `agents` and `agents list`. `commands_below(commands, above)` gives them |
-| `execute`, `route` | `exec`, `read_request(args, commands)?`, which answers for help and the version and starts nothing |
+| `execute`, `route` | `exec`, `read_request(args, commands)?`, which starts nothing and gives a `Request`: a text that is there, the general help, the menu, or a command to run |
+| `formatGlobalHelp`, `formatCommandHelp`, `describeCli` | `root_page(commands, suggestions, all, json)`, `command_page(commands, command, all, json)` |
+| `suggestions(cwd)`, `collectSuggestions` | `suggestions_at(cwd)`, `help_suggestions()` in `services/suggest/rows.blood` |
+| `openMenu` | `open_menu(commands, json)?` |
+| `RETIRED_COMMANDS`, `rejectRetired` | `RETIRED_COMMANDS`, `refuse_removed(words)?` |
 | `walkCommands`, `locate` | `located(commands, command, words)?` |
 | `parseGlobalArgs`; `parseCommandArgs` and what `runCommand` checks | `open_words(args)?`; `command_call(command, words, json)?` |
 | `ctx.args`, `ctx.positionals`, `ctx.json` | `CommandCall { options, operands, json }` |
 
 - **A command joins the program with two lines in `cli/commands.blood`:** its `CommandDoc` in `ari_commands()`, in the order of `packages/ariadne/src/cli.ts`, and its call in `run_named_command`, for example `"context" => run_context(operand_at(call.operands, 0), ..)?`. Help, `--help --json`, the options and every refusal follow from the `CommandDoc`. A layer that only one command needs, such as `Progress.Verifying`, is provided in the line of that command. Add the command to `known_commands()` in `cli/words_tests.blood` too: that compares its help and its words with TypeScript.
-- **A command with others below it takes no words of its own:** alone it prints its help, as in TypeScript, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and the calls that both whole programs answer. A removed command below another stands in `REMOVED_BELOW`, so that ari does not call it unknown.
+- **A command with others below it takes no words of its own:** alone it prints its help, as in TypeScript, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and the calls that both whole programs answer.
 - `options` is a JSON object with the names of TypeScript, `dryRun` for `--dry-run`. It holds only what was given: a flag as a boolean, and everything else as text, a number in JavaScript's spelling. Defaults belong to the function of the command. `commands/options.blood` turns the object into the flags of a command with `is_on(flags, name)` and `flag_text(flags, name)`.
 - With `--json`, `answered` runs the command under `JsonConsole`, so nobody is asked anywhere below it.
 - **Compare a command as a whole program too.** The query `program` runs a list of command lines, each with its standard input and its directory, and `program_tests.blood` starts the built `ari` for the same list. A function that is right can still get the wrong options or write to the wrong stream.
 - In a `CommandDoc`, `value` is empty for a flag, `"number"` for a number and `"value"` for a text. `negatable` marks a flag that has no default in TypeScript, so that the command can tell `--no-x` from nothing.
 - **A test starts the built program with `ari_transcript`, or with the path that `released_program(args)` gives for the words of one call.** It refuses words that can open a real dialog, so ask it again for each call, and never read the path yourself: `safety_tests.blood` looks for that. The environment of a fixture does not hold the path, so ask outside `Env.Fixed`.
-- A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. The removed commands (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
+- **A test gets the menu only from `released_menu(lines)`,** because the menu leads to every command, also to those that ask a person. It takes the lines that the test picks and refuses `approve`, `install` and `uninstall`. Take the keys from `menu_keys`, which knows only these lines, and leave a list with Escape: a bare Enter picks whatever stands there once ari has another command.
+- **A page of the help carries its colours until `write_page` prints it,** and that takes them out where the reader wants none. Measure a column without them, as `help_columns` does. The query `cli-pages` compares the coloured pages of every command in `ari_commands()`, so a new command needs no test of its own for its help.
+- **`help_suggestions` runs for every general help, so it stays cheap:** it starts no program but the one that `home_directory` needs without `HOME`, and reads a file only through `suggest_text` or after `is_small_file`. Each row is tried on its own, and one that fails suggests nothing. A new row gets its place in `suggested_rows` or `project_rows`, where the most urgent comes first, and a part in `SUGGEST_PARTS` of `suggest_tests.blood`, which also puts states together at random.
+- **A command that goes away gets an entry in `RETIRED_COMMANDS`** with what replaces it. A command line that starts with it ends with exit 2 and the tag `RetiredCommand`, and `ari --help --json` lists it.
+- The menu runs a command as if it was called without words, tells its failure, and comes back to the line where the person was. Only a signal ends it from below. The query `cli-menus` compares what a scripted person sees.
+- A command that this build lacks is refused with exit 1 by `unported`, and a word that no ari knows with exit 2 by `unknown_command`. `EVERY_COMMAND` in `cli/exec.blood` tells them apart: it names the commands of TypeScript in their order, and a test compares it with the TypeScript program.
 
 ## Recordings
 

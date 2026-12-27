@@ -14,9 +14,11 @@ priv fn ari_info() -> clikit.Info {
         description: DESCRIPTION,
         globals: [
             clikit.OptionDoc { flag: "--help", short: "-h", description: "Show help" },
+            clikit.OptionDoc { flag: "--interactive", short: "-i", description: "Open interactive mode" },
             clikit.OptionDoc { flag: "--version", short: "-v", description: "Show version" },
             clikit.OptionDoc { flag: "--json", short: "-j", description: "Write one JSON document to stdout" },
         ],
         exit_codes: [("0", "success"), ("1", "failure"), ("2", "usage error")],
+        retired: retired_commands(),
     }
 }

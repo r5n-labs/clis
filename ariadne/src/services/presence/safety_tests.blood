@@ -94,6 +94,38 @@ test "presence: only the entry point has the real dialog, and no test starts the
     }
 }
 
+/// Command lines that open the menu, and some that name it without opening it.
+priv const MENU_LINES: [str; 16] = [
+    "-i", "--interactive", "--i", "-i=true", "--interactive=true", "-ji", "-ij", "-j -i", "--json --interactive", "-i --json", "--interactive -j=true", "--no-json -i", "--no-help --no-version -i", "--help=false --interactive", "-i --", "-i --no-version",
+]
+priv const LINES_WITHOUT_MENU: [str; 12] = ["", "-i note", "note -i", "memory --interactive", "-- -i", "-i --help", "-hi", "-i --version", "-vi", "--no-interactive", "--interactive=false", "-i=false"]
+
+test "presence: a test opens the menu of the released program only for lines that it names, and never for one that a person decides" {
+    provide { std.sys.Host } {
+        for line in MENU_LINES {
+            for refused_ in [refused(try released_program(line.split(" "))), refused(try ari_transcript(line.split(" "), "/"))] {
+                assert_same(line, "A test must not start 'ari $line', which opens the menu and with it every command", refused_.message)
+            }
+        }
+        let built = "${BUILT_PATH.0}${BUILT_PATH.1}"
+        for line in LINES_WITHOUT_MENU { assert released_program(line.split(" "))?.ends_with(built) }
+        let nothing: Vec<str> = []
+        assert !opens_menu(nothing) && released_program(nothing)?.ends_with(built)
+        for name in ["approve", "install", "uninstall"] {
+            assert EVERY_COMMAND.any({ known => known == name })
+            for line in [name.clone(), "$name one", "some $name"] {
+                assert_same(line, "A test must not pick '$line' in the menu of the released program, which can open a real dialog or change a home", refused(try released_menu(["note", line.clone()])).message)
+            }
+        }
+        let approval = note_command()
+        approval.name = "approve"
+        let (menu, commands, more) = (released_menu(["note"])?, [approval, note_command()], MenuLevel { message: "", is_advanced: true })
+        assert menu.program.ends_with(built)
+        assert menu_keys(menu, commands, more, "note")? == "${clikit.DOWN}${clikit.ENTER}"
+        assert_same("approve", "The test did not name approve for released_menu", refused(try menu_keys(menu, commands, more, "approve")).message)
+    }
+}
+
 test "presence: the stand-in answers nothing unless its variable says what the person does" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-stand-in")?

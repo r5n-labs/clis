@@ -27,7 +27,7 @@ const withoutWords = ({ file, reason }: Unreadable): Unreadable => ({
   reason: file.endsWith("/user-install.json") && reason.startsWith(UNREADABLE) ? `${UNREADABLE}<words>` : reason,
 });
 
-const variable = (name: string, value: string | null): void => {
+export const variable = (name: string, value: string | null): void => {
   const { [name]: _before, ...rest } = process.env;
   process.env = value === null ? rest : { ...rest, [name]: value };
 };

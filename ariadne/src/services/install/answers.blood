@@ -1,0 +1,136 @@
+namespace ariadne
+
+priv const KIND_FLAGS: str = "--hooks or --git-hooks"
+priv const MISSING_FLAGS_HINT: str = "For example: ari install --agent claude,codex --hooks, or --yes for every supported target; a bare 'ari install' writes only .ari/config.json and the AGENTS.md block"
+
+/// `InstallFlags`: the options of `ari install` that choose something.
+@derive(std.Eq, std.Show)
+priv struct InstallFlags {
+    agent: Option<str> = .None
+    hooks: bool = false
+    git_hooks: bool = false
+    pack: Option<str> = .None
+    task_agent: Option<str> = .None
+    review_agent: Option<str> = .None
+    task_model: Option<str> = .None
+    review_model: Option<str> = .None
+    run_setup: Option<str> = .None
+    /// `.None` when neither `--signing` nor `--no-signing` was given.
+    signing: Option<bool> = .None
+}
+
+/// `FlagAnswers`: what the options answer, so that nobody is asked for it.
+@derive(std.Eq, std.Show)
+priv struct FlagAnswers {
+    pack: Option<str> = .None
+    agents: Option<Vec<HookAgent>> = .None
+    /// `.Hooks` and `.Git` only.
+    kinds: Option<Vec<TargetKind>> = .None
+    routing: Option<RoutingChoice> = .None
+    run_setup: Option<Vec<str>> = .None
+    signing: Option<bool> = .None
+}
+
+/// `kindFlags`: the kinds that `--hooks` and `--git-hooks` name, or `.None` without either.
+priv fn kind_flags(hooks: bool, git_hooks: bool) -> Option<Vec<TargetKind>> {
+    let out: Vec<TargetKind> = []
+    if hooks { out.push(.Hooks) }
+    if git_hooks { out.push(.Git) }
+    if out.is_empty() { .None } else { .Some(out) }
+}
+
+/// `flagAnswers`.
+priv fn flag_answers(flags: InstallFlags) -> FlagAnswers fails { clikit.Fault } {
+    let out = FlagAnswers { signing: flags.signing }
+    if flags.agent is .Some(names) { out.agents = .Some(parse_agents(names, "install")?) }
+    out.kinds = kind_flags(flags.hooks, flags.git_hooks)
+    out.pack = install_text(flags.pack, "--pack")?
+    out.routing = routing_flags(flags)?
+    if flags.run_setup is .Some(command) { out.run_setup = .Some(parse_setup_command(command)?) }
+    out
+}
+
+/// `hasChoices`: whether the options answer anything.
+priv fn has_choices(fixed: FlagAnswers) -> bool {
+    fixed.signing == .Some(true) || has_layers(fixed) || fixed.pack.is_some() || fixed.run_setup.is_some()
+}
+
+priv fn has_layers(fixed: FlagAnswers) -> bool {
+    fixed.agents.is_some() || fixed.kinds.is_some() || fixed.routing.is_some()
+}
+
+/// `signingOnly`.
+priv fn signing_only(fixed: FlagAnswers) -> bool {
+    fixed.signing == .Some(true) && !has_layers(fixed)
+}
+
+/// `signingOnlyAnswers`.
+priv fn signing_only_answers(state: InstallState, fixed: FlagAnswers) -> InstallAnswers {
+    InstallAnswers { init: needs_setup(state, fixed), pack: fixed.pack.clone(), run_setup: fixed.run_setup.clone() }
+}
+
+/// `explicitTargets`: the targets of `agents` that `kinds` name.
+priv fn explicit_targets(agents: [HookAgent], kinds: [TargetKind]) -> Vec<str> {
+    let out: Vec<str> = []
+    if kinds.any({ k => k == .Hooks }) { for agent in agents { out.push(hooks_target(agent)) } }
+    if kinds.any({ k => k == .Git }) { out.push(GIT_TARGET.clone()) }
+    out
+}
+
+/// `needsSetup`: whether the settings and the block of AGENTS.md have to be written.
+priv fn needs_setup(state: InstallState, fixed: FlagAnswers) -> bool {
+    !state.initialised || !has_agents_block(state) || fixed.pack.is_some()
+}
+
+/// `unattendedAnswers`: what the options mean when nobody can be asked. With `yes` ari chooses the rest.
+priv fn unattended_answers(state: InstallState, fixed: FlagAnswers, yes: bool) -> InstallAnswers fails { clikit.Fault } {
+    if signing_only(fixed) { return signing_only_answers(state, fixed) }
+    if !has_layers(fixed) && !yes { return InstallAnswers { init: true, pack: fixed.pack.clone(), run_setup: fixed.run_setup.clone() } }
+    let only_git = fixed.kinds is .Some(kinds) && kinds.all({ k => k == .Git })
+    let chosen: Vec<HookAgent> = if fixed.agents is .Some(agents) { agents.clone() } else if only_git || !yes { [] } else { relevant_agents(state) }
+    let none_found = yes && fixed.agents.is_none() && !only_git && chosen.is_empty()
+    let missing: Vec<str> = []
+    if fixed.agents.is_none() && !only_git && (!yes || none_found) { missing.push("--agent") }
+    if fixed.kinds.is_none() && !yes { missing.push(KIND_FLAGS.clone()) }
+    if !missing.is_empty() {
+        let found = if none_found { "; no agent was found on PATH" } else { "" }
+        fail clikit.usage_error("ari install needs ${std.text.join(missing, " and ")} when it cannot ask$found", MISSING_FLAGS_HINT)
+    }
+    let init = needs_setup(state, fixed)
+    let targets = if fixed.kinds is .Some(kinds) { explicit_targets(chosen, kinds) } else { candidate_targets(state, chosen, init) }
+    InstallAnswers { init, pack: fixed.pack.clone(), agents: chosen, targets, recommended: fixed.kinds.is_none(), routing: fixed.routing.clone(), run_setup: fixed.run_setup.clone() }
+}
+
+priv fn routing_flags(flags: InstallFlags) -> Option<RoutingChoice> fails { clikit.Fault } {
+    let task = install_text(flags.task_agent, "--task-agent")?
+    let review = install_text(flags.review_agent, "--review-agent")?
+    let task_model = install_model(flags.task_model, "--task-model")?
+    let review_model = install_model(flags.review_model, "--review-model")?
+    if task.is_none() && review.is_none() {
+        if task_model.is_none() && review_model.is_none() { return .None }
+        let stray = if task_model.is_some() { "--task-model" } else { "--review-model" }
+        fail clikit.usage_error("$stray needs --task-agent and --review-agent", "Pass both agents to set the routing")
+    }
+    let .Some(task_agent) = task else { fail lone_routing("--task-agent") }
+    let .Some(review_agent) = review else { fail lone_routing("--review-agent") }
+    .Some(RoutingChoice { task: AgentRef { agent: task_agent.clone(), model: task_model }, review: AgentRef { agent: review_agent.clone(), model: review_model } })
+}
+
+priv fn lone_routing(absent: str) -> clikit.Fault {
+    clikit.usage_error("Routing needs $absent as well", "Pass --task-agent and --review-agent together")
+}
+
+/// `text`: the value of the option `flag` without the space around it, which must not be empty.
+priv fn install_text(value: Option<str>, flag: str) -> Option<str> fails { clikit.Fault } {
+    let .Some(given) = value else { return .None }
+    let trimmed = js_trimmed(given)
+    if trimmed.is_empty() { fail clikit.usage_error("$flag must not be empty", "Leave $flag out, or give it a value") }
+    .Some(trimmed)
+}
+
+/// `model`: the same for the name of a model.
+priv fn install_model(value: Option<str>, flag: str) -> Option<str> fails { clikit.Fault } {
+    let model = install_text(value, flag)?
+    if model is .Some(name) && !is_model_name(name) { fail clikit.usage_error(model_name_problem(flag), MODEL_NAME_HINT) }
+    model
+}

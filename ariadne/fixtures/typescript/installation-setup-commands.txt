@@ -1,0 +1,458 @@
+=== named
+ok ["bun","install","--frozen-lockfile","--ignore-scripts"]
+ok ["bun","install"]
+ok ["bun","install","--filter=a b","--flag=c d"]
+ok ["bun","install","--cwd=path with spaces"]
+ok ["bun","install","--label=say \"hi\""]
+ok ["echo","cost $5","a\\b","keep \\x"]
+ok ["echo","tick ` here"]
+ok ["echo","onetwo"]
+ok ["echo","single \\ and \" and $HOME and `x`"]
+ok ["sh","-c","line one\nline two"]
+ok ["echo","first\nsecond"]
+ok ["bun","install"]
+ok ["bun install"]
+ok ["$HOME","*","~","#"]
+ok ["echo","a","b"]
+ok ["sh","-c","bun install && bun run build > build.log"]
+ok ["bun","add","pkg@~1.2","--filter=a#b","build*"]
+ok ["bun","install","FOO=1"]
+ok ["FOO=1","bun","install"]
+ok ["FOO=1","bun"]
+ok ["~","#"]
+refused "--run-setup holds '&&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '||', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'FOO=1', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'FOO=a b', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment '_x1=', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup needs a command" | "Pass one command, for example --run-setup \"bun install --frozen-lockfile\"" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup ends with a lone backslash" | "Remove it, or quote it as '\\'" UsageError
+=== thrown
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'A_1=', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+ok ["﻿=x","y"]
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup needs a command" | "Pass one command, for example --run-setup \"bun install --frozen-lockfile\"" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["?"]
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'A_1=', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["éA_1="]
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["bun"]
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["bun"]
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["bun"]
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["="]
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["bun"]
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds ';<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup ends with a lone backslash" | "Remove it, or quote it as '\\'" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["é]A_1=#"]
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok [" $"]
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'a=1x', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup ends with a lone backslash" | "Remove it, or quote it as '\\'" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["]"]
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup ends with a lone backslash" | "Remove it, or quote it as '\\'" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["]"]
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'a=1=x', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["x","y"]
+refused "--run-setup holds '<&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["é"]
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'a=1', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["]éx","y"]
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '`', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'a=1', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'a=1#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup ends with a lone backslash" | "Remove it, or quote it as '\\'" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an empty argument" | "Remove the empty quotes: run.setup takes no empty argument" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '>', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup needs a command" | "Pass one command, for example --run-setup \"bun install --frozen-lockfile\"" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+ok [" éa=1"]
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+ok ["﻿x","yé"]
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '$(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '[', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup starts with the variable assignment 'bun=', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|;', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup needs a command" | "Pass one command, for example --run-setup \"bun install --frozen-lockfile\"" UsageError
+refused "--run-setup holds '&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '$', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '|', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '?', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds ';', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ')', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '#', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds ';&', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup has an unclosed quote" | "Close the quote, or pass a command without shell quoting" UsageError
+refused "--run-setup holds '<', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '}', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '~', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '${', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '*', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '{', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds a line break, which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError
+refused "--run-setup holds '(', which needs a shell" | "run.setup runs one command without a shell: quote the character, or wrap the command in sh -c '<command>' or a script" UsageError

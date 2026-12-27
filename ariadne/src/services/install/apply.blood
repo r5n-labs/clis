@@ -1,0 +1,168 @@
+namespace ariadne
+
+priv const APPLY_RETRY_HINT: str = "Fix the cause, then run 'ari install' again; it keeps what is already done"
+
+/// `ExecutionMode`: whether a plan is only worked out or carried out.
+@derive(Copy, std.Eq, std.Show)
+priv enum ExecutionMode {
+    Preview,
+    Apply,
+}
+
+/// `ExecutionEvents`: what the person who waits is told once a step has ended.
+priv enum ExecutionStep {
+    Done(Vec<TargetReport>),
+    Failed(TargetReport),
+}
+
+/// `Execution`: a row for everything that was planned, in its order. After a failure the rows before it say
+/// what is written already, and those behind it are `pending`.
+@derive(std.Eq, std.Show)
+priv struct Execution {
+    rows: Vec<TargetReport> = []
+    failed: bool = false
+}
+
+/// What the steps of a plan work with. A preview writes into `view` only.
+priv struct Execute {
+    root: str
+    plan: InstallPlan
+    mode: ExecutionMode
+    view: FileView
+}
+
+/// `executePlan`: carries out `plan` in the project `root` step by step and stops at the first one that fails.
+priv fn execute_plan(root: str, plan: InstallPlan, mode: ExecutionMode, tell: ExecutionStep -> ()) -> Execution needs { Store } fails { clikit.Fault } {
+    let x = Execute { root: root.clone(), plan: plan.clone(), mode, view: overlay_view() }
+    let out = Execution {}
+    for target in plan.targets {
+        if out.failed || target.skip.is_some() {
+            out.rows.push(TargetReport { reason: if out.failed { .None } else { target.skip.clone() }, ..target_row(target, if out.failed { .Pending } else { .Skipped }) })
+            continue
+        }
+        match (try run_target(mut x, target)) {
+            .Ok(done) => {
+                for row in done { out.rows.push(row.clone()) }
+                tell(.Done(done.clone()))
+            },
+            .Err(f) => {
+                if is_interruption(f) { fail f.clone() }
+                let row = TargetReport { reason: .Some(f.message.clone()), hint: .Some(hint_or(f, APPLY_RETRY_HINT)), ..target_row(target, .Failed) }
+                out.rows.push(row.clone())
+                out.failed = true
+                tell(.Failed(row))
+            },
+        }
+    }
+    out
+}
+
+priv fn run_target(mut x: Execute, target: PlannedTarget) -> Vec<TargetReport> needs { Store } fails { clikit.Fault } {
+    if target.id == CONFIG_TARGET { return [target_row(target, target_action(write_config(mut x)?))] }
+    if target.id == AGENTS_MD_TARGET { return [target_row(target, target_action(write_agents_block(mut x)?))] }
+    match target.kind {
+        .Hooks => write_hooks(mut x, target)?,
+        .Git => write_git_hooks(x, target)?,
+        .Routing => write_routing(mut x, target)?,
+        .Signing => write_signing(mut x, target)?,
+        .Config | .Memory => fail plain_fault("ari has no ${name_of(TARGET_KINDS, target.kind)} target \"${target.id}\""),
+    }
+}
+
+priv fn write_config(mut x: Execute) -> InstallAction needs { Store } fails { clikit.Fault } {
+    if x.mode == .Apply { return initialise_config(x.root, x.plan.pack, x.plan.run_setup)? }
+    let before = view_text(x.view, x.root, CONFIG_PATH)?
+    let next = config_text(before, x.plan.pack, x.plan.run_setup)?
+    write_view(mut x.view, x.root, CONFIG_PATH, next)?
+    planned_action(before, next)
+}
+
+priv fn write_agents_block(mut x: Execute) -> InstallAction needs { Store } fails { clikit.Fault } {
+    if x.mode == .Apply { return upsert_agents_block(x.root)? }
+    let before = view_text(x.view, x.root, AGENTS_FILE)?
+    let next = agents_block_text(before)?
+    write_view(mut x.view, x.root, AGENTS_FILE, next)?
+    planned_action(before, next)
+}
+
+/// The hooks of an agent, and a row for every setting that ari makes beside them.
+priv fn write_hooks(mut x: Execute, target: PlannedTarget) -> Vec<TargetReport> needs { Store } fails { clikit.Fault } {
+    let .Some(agent) = target.agent else { fail plain_fault("This target needs an agent") }
+    let adapter = adapter_of(agent)
+    let action: InstallAction = .Unchanged
+    let settings: Vec<KeyChange> = []
+    if x.mode == .Apply {
+        let done = install_agent_hooks(x.root, adapter, state_directory(x.root)?)?
+        action = done.action
+        settings = done.settings.clone()
+    } else {
+        let plan = plan_hook_file(adapter, view_text(x.view, x.root, adapter.file)?)?
+        write_view(mut x.view, x.root, adapter.file, plan.next)?
+        action = plan.hooks
+        settings = plan.settings.clone()
+    }
+    let out: Vec<TargetReport> = [target_row(target, target_action(action))]
+    for change in settings {
+        let reason: Option<str> = if change.action == .Skipped { .Some("${target.file} sets ${change.key} itself; ari leaves a value you set") } else { .None }
+        out.push(TargetReport { kind: .Memory, key: .Some(change.key.clone()), reason, undo: .None, ..target_row(target, key_target_action(change.action)) })
+    }
+    out
+}
+
+/// The action of a row about a setting.
+priv fn key_target_action(action: KeyAction) -> TargetAction {
+    match action {
+        .Created => .Created,
+        .Updated => .Updated,
+        .Unchanged => .Unchanged,
+        .Skipped => .Skipped,
+    }
+}
+
+priv fn write_git_hooks(x: Execute, target: PlannedTarget) -> Vec<TargetReport> needs { Store } fails { clikit.Fault } {
+    let files: Vec<GitHookFile> = []
+    if x.mode == .Apply { files = install_git_hooks(x.root)? } else { for hook in plan_git_hooks(x.root)? { files.push(hook.file.clone()) } }
+    let out: Vec<TargetReport> = []
+    for file in files { out.push(TargetReport { file: file.path.clone(), ..target_row(target, target_action(file.action)) }) }
+    out
+}
+
+priv fn write_routing(mut x: Execute, target: PlannedTarget) -> Vec<TargetReport> needs { Store } fails { clikit.Fault } {
+    let .Some(choice) = x.plan.routing.clone() else { return [] }
+    let .Some(before) = current_text(x, CONFIG_PATH)? else { fail exit_fault("$CONFIG_PATH does not exist, so ari cannot set the routing", "Run 'ari install' first") }
+    let edit = routing_edit(before, choice)?
+    write_next(mut x, CONFIG_PATH, edit.next)?
+    let out: Vec<TargetReport> = []
+    for change in edit.changes {
+        out.push(TargetReport { agent: .Some(change.agent.clone()), key: .Some(change.key.clone()), detail: .Some(change.detail.clone()), ..target_row(target, target_action(change.action)) })
+    }
+    out
+}
+
+priv fn write_signing(mut x: Execute, target: PlannedTarget) -> Vec<TargetReport> needs { Store } fails { clikit.Fault } {
+    let .Some(signing) = x.plan.signing.clone() else { return [] }
+    let edit = signing_edit(signing, current_text(x, CONFIG_PATH)?, current_text(x, ALLOWED_SIGNERS_PATH)?, wall_ms())?
+    for write in edit.writes { write_next(mut x, write.file, write.next)? }
+    let out: Vec<TargetReport> = []
+    for change in edit.changes {
+        out.push(TargetReport { file: change.file.clone(), key: .Some(change.key.clone()), detail: .Some(change.detail.clone()), ..target_row(target, target_action(change.action)) })
+    }
+    out
+}
+
+/// The text of the file `file` of the project, or what the preview would have made of it.
+priv fn current_text(x: Execute, file: str) -> Option<str> needs { Store } fails { clikit.Fault } {
+    if x.mode == .Apply { settings_text(x.root, file)? } else { view_text(x.view, x.root, file)? }
+}
+
+priv fn write_next(mut x: Execute, file: str, next: str) needs { Store } fails { clikit.Fault } {
+    if x.mode == .Preview { return write_view(mut x.view, x.root, file, next)? }
+    let _ = write_settings(x.root, file, next)?
+}
+
+/// `report`: the row of `target` after `action`.
+priv fn target_row(target: PlannedTarget, action: TargetAction) -> TargetReport {
+    let agent: Option<str> = if target.agent is .Some(a) { .Some(name_of(HOOK_AGENTS, a)) } else { .None }
+    let undo: Option<str> = if is_installed_action(action) { undo_command(target.kind, agent) } else { .None }
+    TargetReport { agent, kind: target.kind, file: target.file.clone(), action, undo }
+}

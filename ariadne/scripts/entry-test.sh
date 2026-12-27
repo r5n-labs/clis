@@ -8,6 +8,17 @@
 # old Bun releases.
 set -eu
 
+# A caller can ignore signals and leave files open, as the runner of GitHub does. The native program would
+# inherit both and Bun's part of them, so the script starts itself again without either.
+if [ "${1:-}" != --afresh ]; then
+  exec perl -MPOSIX -e '
+    $SIG{$_} = "DEFAULT" for qw(PIPE XFSZ);
+    POSIX::close($_) for 3 .. 1023;
+    exec @ARGV or die "exec: $!";
+  ' sh "$0" --afresh "$@"
+fi
+shift
+
 [ $# -gt 0 ] || { echo "usage: entry-test.sh <Bun>..." >&2; exit 2; }
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -140,9 +151,10 @@ for given in "$@"; do
   done
 
   # A reader that leaves early ends the writer in both cases, and nobody hears of it.
-  { ari flood 2> "$scratch/said"; echo "exit $?" >> "$scratch/said"; } | head -n 1 > /dev/null
-  { "$native" flood 2> "$scratch/said directly"; echo "exit $?" >> "$scratch/said directly"; } | head -n 1 > /dev/null
+  { ari flood 2> "$scratch/said" || echo "exit $?" >> "$scratch/said"; } | head -n 1 > /dev/null
+  { "$native" flood 2> "$scratch/said directly" || echo "exit $?" >> "$scratch/said directly"; } | head -n 1 > /dev/null
   expect_eq "$name: a reader that leaves" "$(cat "$scratch/said")" "$(cat "$scratch/said directly")"
+  expect_eq "$name: a reader that leaves the program itself" "$(cat "$scratch/said directly")" "exit 141"
 
   mv "$native" "$native.away"
   expect_eq "$name: without the program" "$(ari arguments 2>&1 || echo "exit $?")" "$missing"

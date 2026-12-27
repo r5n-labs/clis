@@ -1,0 +1,513 @@
+namespace ariadne
+
+/// An installation for a user and its removal: untouched, edited, linked, in parts, and with what cannot be read.
+priv const USER_REMOVAL_STORY: str = r##"
+["uninstallFrom","user","-","-","both"]
+["put","files/home/.claude/settings.json","{\n  // mine\n  \"model\": \"opus\"\n}\n"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["uninstallFrom","user","-","-","both"]
+["show","files/home/.claude/settings.json"]
+["uninstallFrom","user","-","-","both"]
+["put","files/home/dotfiles/codex.json","{\n  \"keep\": true\n}\n"]
+["makeDirectory","files/home/.codex"]
+["link","files/home/.codex/hooks.json","../dotfiles/codex.json"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["edit","files/home/.claude/settings.json","{\n","{\n  \"theme\": \"dark\",\n"]
+["edit","files/home/.claude/skills/ari/SKILL.md","\n","\nMy own line.\n"]
+["put","files/home/.agents/skills/ari/SKILL.md","# mine\n"]
+["uninstallFrom","user","-","-","both"]
+["manifest"]
+["show","files/home/.ari/receipts/user-skills.json"]
+["uninstallFrom","user","-","user-skill","both"]
+["remove","files/home"]
+["makeDirectory","files/home"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":true,"others":[]}]
+["writeManifest",["claude","codex"],[],"0.18.1",1000]
+["put","files/home/.claude/skills/ari/SKILL.md","# mine\n"]
+["put","files/home/dotfiles/SKILL.md","# also mine\n"]
+["makeDirectory","files/home/.agents/skills/ari"]
+["link","files/home/.agents/skills/ari/SKILL.md","../../../dotfiles/SKILL.md"]
+["uninstallFrom","user","-","-","both"]
+["remove","files/home"]
+["makeDirectory","files/home"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["remove","files/home/.claude/skills/ari/SKILL.md"]
+["makeDirectory","files/home/.claude/skills/ari/SKILL.md"]
+["put","files/home/.gemini/settings.json","{ not json\n"]
+["uninstallFrom","user","-","-","both"]
+["manifest"]
+["remove","files/home/.claude/skills/ari/SKILL.md"]
+["remove","files/home/.gemini"]
+["uninstallFrom","user","-","-","both"]
+"##
+
+/// The parts that a person can name, each with what the manifest says afterwards.
+priv const USER_PARTS_STORY: str = r##"
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["uninstallFrom","user","codex","-","both"]
+["manifest"]
+["uninstallFrom","user","-","hooks","both"]
+["manifest"]
+["uninstallFrom","user","-","skill,user-skill","both"]
+["manifest"]
+["applyUser",{"agents":["claude","codex","gemini","cursor","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex","gemini","cursor","copilot"],["claude","agents"],"0.18.1",1000]
+["uninstallFrom","user","codex","hooks","both"]
+["uninstallFrom","user","codex","skill,user-skill","both"]
+["uninstallFrom","user","claude","hooks","preview"]
+["uninstallFrom","user","claude,cursor","-","both"]
+["uninstallFrom","user","claude","-","both"]
+["uninstallFrom","user","claude","mcp","both"]
+["uninstallFrom","user","copilot","mcp,skill","both"]
+["uninstallFrom","user","gemini,copilot","hooks","both"]
+["manifest"]
+["uninstallFrom","user","gemini","hooks","both"]
+["uninstallFrom","user","-","git","both"]
+["uninstallFrom","user","claude","hooks,git","both"]
+["keptBy","user"]
+["keptBy","project"]
+"##
+
+/// A home where links tie the files of ari together, or to files of the person.
+priv const USER_LINK_REMOVAL_STORY: str = r##"
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["remove","files/home/.claude/skills/ari/SKILL.md"]
+["link","files/home/.claude/skills/ari/SKILL.md","../../../.agents/skills/ari/SKILL.md"]
+["uninstallFrom","user","-","-","both"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["remove","files/home/.agents/skills/ari/SKILL.md"]
+["link","files/home/.agents/skills/ari/SKILL.md","../../../.claude/skills/ari/SKILL.md"]
+["uninstallFrom","user","claude","skill,user-skill","both"]
+["manifest"]
+["uninstallFrom","user","-","-","both"]
+["makeDirectory","files/home/.claude/skills"]
+["makeDirectory","files/home/.agents"]
+["link","files/home/.agents/skills","../.claude/skills"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["uninstallFrom","user","codex","user-skill","preview"]
+["uninstallFrom","user","-","-","both"]
+["remove","files/home"]
+["makeDirectory","files/home/dot/skill"]
+["makeDirectory","files/home/.claude/skills"]
+["link","files/home/.claude/skills/ari","<root>/files/home/dot/skill"]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["put","files/home/dot/skill/notes.md","mine"]
+["uninstallFrom","user","-","-","both"]
+["remove","files/home"]
+["put","files/away/SKILL.md","# theirs\n<!-- ari:user-skill -->\n"]
+["makeDirectory","files/home/.claude/skills/ari"]
+["link","files/home/.claude/skills/ari/SKILL.md","<root>/files/away/SKILL.md"]
+["uninstallFrom","user","-","-","both"]
+["show","files/away/SKILL.md"]
+["makeDirectory","files/home/.agents/skills/ari"]
+["link","files/home/.agents/skills/ari/SKILL.md","nowhere.md"]
+["putHere","files/home/.ari/receipts/user-skills.json","{\"<root>/files/home/.agents/skills/ari/SKILL.md\":{\"installed\":\"x\",\"original\":\"before\"}}"]
+["uninstallFrom","user","-","-","both"]
+["remove","files/home"]
+["makeDirectory","files/away/gemini"]
+["makeDirectory","files/home"]
+["link","files/home/.gemini","<root>/files/away/gemini"]
+["old","user","mcp"]
+["applyUser",{"agents":["gemini"],"env":{},"hooksOnly":true,"others":[]}]
+["uninstallFrom","user","-","-","both"]
+["show","files/away/gemini/settings.json"]
+"##
+
+/// What ari keeps for the user goes with the last file that it installed, and not before.
+priv const USER_STATE_STORY: str = r##"
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["put","files/home/.ari/update.json","{\"schema\":1}\n"]
+["put","files/home/.ari/update.lock","lock\n"]
+["put","files/home/.ari/notices.json","{}\n"]
+["put","files/home/.ari/seen.json","{\"claude\":\"2026-12-01T00:00:00.000Z\"}\n"]
+["put","files/home/.ari/cli-state.json","{\"updates\":\"off\"}\n"]
+["put","files/home/.ari/trust/record.json","{}\n"]
+["uninstallFrom","user","codex","-","both"]
+["uninstallFrom","user","-","user-skill","both"]
+["uninstallFrom","user","-","-","both"]
+["put","files/home/.ari/notices.json","{}\n"]
+["put","files/home/.ari/cli-state.json","{\n  \"other\": 1,\n  \"updates\": \"off\"\n}\n"]
+["uninstallFrom","user","-","mcp,skill,user-skill","both"]
+["uninstallFrom","user","codex","mcp","both"]
+["uninstallFrom","user","-","-","both"]
+["show","files/home/.ari/cli-state.json"]
+["uninstallFrom","user","-","-","both"]
+["put","files/home/.ari/cli-state.json","{\"updates\":\"off\",\r\n\t\"other\":[1, 2],\"updates\":\"on\"}"]
+["uninstallFrom","user","-","hooks","both"]
+["show","files/home/.ari/cli-state.json"]
+["put","files/home/.ari/cli-state.json","{ \"updates\": \"off\""]
+["uninstallFrom","user","-","-","both"]
+["put","files/home/.ari/cli-state.json","[\"updates\"]"]
+["uninstallFrom","user","-","-","both"]
+["put","files/home/.ari/cli-state.json","{\"updates\":null}"]
+["uninstallFrom","user","-","-","both"]
+["put","files/home/dot/state.json","{\"updates\":\"off\",\"a\":1}"]
+["link","files/home/.ari/cli-state.json","../dot/state.json"]
+["uninstallFrom","user","-","-","both"]
+["show","files/home/dot/state.json"]
+["put","files/home/dot/state.json","{\"updates\":\"off\"}"]
+["uninstallFrom","user","-","-","both"]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":true,"others":[]}]
+["put","files/home/.ari/seen.json","{}\n"]
+["uninstallFrom","user","codex","-","both"]
+["writeManifest",["claude"],[],"0.18.1",1000]
+["makeDirectory","files/home/.ari/notices.json/inside"]
+["uninstallFrom","user","-","-","both"]
+["manifest"]
+["remove","files/home/.ari/notices.json"]
+["uninstallFrom","user","-","-","both"]
+"##
+
+/// Directories that ari made go again when nothing else is in them.
+priv const USER_DIRECTORY_STORY: str = r##"
+["makeDirectory","files/home/.codex"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["put","files/home/.agents/notes.md","mine\n"]
+["uninstallFrom","user","-","-","both"]
+["applyUser",{"agents":["claude","copilot"],"env":{"CLAUDE_CONFIG_DIR":"<root>/files/home/deep/claude","COPILOT_HOME":"<root>/files/home/deep/pilot"},"hooksOnly":false,"others":[]}]
+["uninstallFrom","user","-","-","both"]
+["uninstallFrom","user","-","-","both",{"CLAUDE_CONFIG_DIR":"<root>/files/home/deep/claude","COPILOT_HOME":"<root>/files/home/deep/pilot"}]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["putHere","files/home/.ari/receipts/user-directories.json","[\"<root>/files/home/kept\",\"<root>/files/home/.claude\"]"]
+["put","files/home/kept/file","mine"]
+["uninstallFrom","user","-","-","both"]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["put","files/home/.ari/receipts/user-hooks.json","{"]
+["uninstallFrom","user","-","-","both"]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["put","files/home/.ari/user-install.json","{"]
+["uninstallFrom","user","-","-","both"]
+["putBytes","files/home/.claude/settings.json","{\"caf\u00e9\":1}"]
+["uninstallFrom","user","-","-","both"]
+["remove","files/home/.claude/settings.json"]
+["installUser","claude"]
+["uninstallFrom","user","-","-","both"]
+"##
+
+/// A repository without a commit, which is all that ari asks for.
+priv const REPOSITORY_STEPS: str = r##"
+["put","files/project/.git/HEAD","ref: refs/heads/main\n"]
+["makeDirectory","files/project/.git/objects"]
+["makeDirectory","files/project/.git/refs"]
+"##
+
+/// A project with everything that ari and ari 0.7 put there, taken away as a whole and in parts.
+priv const PROJECT_REMOVAL_STORY: str = r##"
+["uninstallFrom","project","-","-","both"]
+["uninstallFrom","project","gemini","-","both"]
+["uninstallFrom","project","copilot","-","both"]
+["put","files/project/.claude/settings.json","{\n  \"permissions\": { \"allow\": [\"Bash(ls)\"] }\n}\n"]
+["installHere","claude"]
+["installHere","codex"]
+["installGitHooksHere"]
+["old","project","mcp,skills"]
+["uninstallFrom","project","-","-","both"]
+["show","files/project/.claude/settings.json"]
+["remove","files/project/.claude"]
+["installHere","claude"]
+["installHere","codex"]
+["installGitHooksHere"]
+["old","project","mcp,skills"]
+["edit","files/project/.claude/settings.json","{\n","{\n  \"model\": \"opus\",\n"]
+["edit","files/project/.mcp.json","\"mcpServers\"","\"theme\": \"dark\", \"mcpServers\""]
+["uninstallFrom","project","claude","-","both"]
+["uninstallFrom","project","-","git","both"]
+["uninstallFrom","project","-","mcp","both"]
+["uninstallFrom","project","codex,cursor","git,hooks","both"]
+["uninstallFrom","project","-","-","both"]
+["put","files/project/.gemini/settings.json","{\n  \"theme\": \"Dracula\"\n}\n"]
+["installHere","gemini"]
+["edit","files/project/.gemini/settings.json","{\n","{\n  \"mcpServers\": { \"ari\": { \"command\": \"ari\", \"args\": [\"mcp\", \"serve\"] } },\n"]
+["uninstallFrom","project","-","-","both"]
+["show","files/project/.gemini/settings.json"]
+["installHere","claude"]
+["old","project","mcp"]
+["remove","files/project/.claude/settings.json"]
+["remove","files/project/.mcp.json"]
+["uninstallFrom","project","claude","mcp","both"]
+["uninstallFrom","project","-","-","both"]
+["installHere","claude"]
+["installGitHooksHere"]
+["old","project","mcp"]
+["put","files/project/.claude/settings.json","{"]
+["put","files/project/.codex/config.toml","# ari:begin\n"]
+["uninstallFrom","project","-","-","both"]
+["show","files/project/.claude/settings.json"]
+["remove","files/project/.claude/settings.json"]
+["makeDirectory","files/project/.claude/settings.json"]
+["uninstallFrom","project","-","-","both"]
+["remove","files/project/.claude"]
+["put","files/project/.claude/settings.json","{\"autoMemoryEnabled\":true}"]
+["installHere","claude"]
+["uninstallFrom","project","-","-","both"]
+["remove","files/project/.claude"]
+["installHere","claude"]
+["edit","files/project/.claude/settings.json","\"autoMemoryEnabled\": false","\"autoMemoryEnabled\": true"]
+["uninstallFrom","project","-","-","both"]
+["put","files/project/.git/ari/settings-keys.json","{\".claude/settings.json\":{\"autoMemoryEnabled\":true}}"]
+["uninstallFrom","project","-","-","both"]
+["installGitHooksHere"]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\nmake test\n"]
+["uninstallFrom","project","claude","git","both"]
+["put","files/project/.git/config","[core]\n\thooksPath = team/hooks\n"]
+["put","files/project/team/hooks/pre-push","#!/bin/sh\nmake test\n"]
+["uninstallFrom","project","-","-","both"]
+["uninstallFrom","project","-","git","both"]
+"##
+
+/// The skills of ari 0.7 behind links of every kind: a skill goes only where it stands.
+priv const OLD_SKILL_REMOVAL_STORY: str = r##"
+["old","project","skills"]
+["put","files/project/.claude/skills/ariadne/my-notes.md","mine\n"]
+["put","files/project/.claude/skills/ariadne-review/SKILL.md","---\nname: ariadne-review\n---\nThe team's own.\n"]
+["put","files/project/.claude/skills/team-style/SKILL.md","Keep functions short.\n"]
+["edit","files/project/.claude/skills/ariadne-setup/SKILL.md","\n","\nedited\n"]
+["uninstallFrom","project","claude","skill","both"]
+["uninstallFrom","project","-","skill","both"]
+["uninstallFrom","project","claude","skill","both"]
+["remove","files/project/.claude"]
+["old","project","skills"]
+["remove","files/project/.agents/skills"]
+["link","files/project/.agents/skills","../.claude/skills"]
+["uninstallFrom","project","codex","skill","both"]
+["uninstallFrom","project","claude","skill","both"]
+["show","files/project/.git/ari/skills.json"]
+["uninstallFrom","project","codex","skill","both"]
+["show","files/project/.git/ari/skills.json"]
+["remove","files/project/.agents"]
+["old","project","skills"]
+["remove","files/project/.agents/skills"]
+["link","files/project/.agents/skills","../.claude/skills"]
+["uninstallFrom","project","-","skill","both"]
+["show","files/project/.git/ari/skills.json"]
+["remove","files/project/.agents"]
+["makeDirectory","files/project/.agents/skills"]
+["makeDirectory","files/project/.claude"]
+["link","files/project/.claude/skills","../.agents/skills"]
+["old","project","skills"]
+["uninstallFrom","project","-","skill","both"]
+["remove","files/project/.claude"]
+["remove","files/project/.agents"]
+["makeDirectory","files/project/shared/skills"]
+["makeDirectory","files/project/.claude"]
+["makeDirectory","files/project/.agents"]
+["link","files/project/.claude/skills","../shared/skills"]
+["link","files/project/.agents/skills","../shared/skills"]
+["old","project","skills"]
+["uninstallFrom","project","claude,codex","skill","both"]
+["remove","files/project/.claude"]
+["remove","files/project/.agents"]
+["makeDirectory","files/project/shared/ariadne"]
+["makeDirectory","files/project/.claude/skills"]
+["makeDirectory","files/project/.agents/skills"]
+["link","files/project/.claude/skills/ariadne","../../shared/ariadne"]
+["link","files/project/.agents/skills/ariadne","../../shared/ariadne"]
+["old","project","skills"]
+["uninstallFrom","project","codex,claude","skill","both"]
+["remove","files/project/.claude"]
+["remove","files/project/.agents"]
+["old","project","skills"]
+["remove","files/project/.claude/skills/ariadne/SKILL.md"]
+["link","files/project/.claude/skills/ariadne/SKILL.md","../../../.agents/skills/ariadne/SKILL.md"]
+["uninstallFrom","project","codex,claude","skill","both"]
+["makeDirectory","files/away/cursor"]
+["makeDirectory","files/project/.cursor"]
+["link","files/project/.cursor/skills","<root>/files/away/cursor"]
+["makeDirectory","files/project/dotfiles/gemini"]
+["makeDirectory","files/project/.gemini"]
+["link","files/project/.gemini/skills","../dotfiles/gemini"]
+["old","project","skills"]
+["uninstallFrom","project","cursor","skill","both"]
+["uninstallFrom","project","gemini","skill","both"]
+["put","files/away/shared/SKILL.md","# ariadne\n<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\n"]
+["remove","files/project/.claude/skills/ariadne/SKILL.md"]
+["link","files/project/.claude/skills/ariadne/SKILL.md","<root>/files/away/shared/SKILL.md"]
+["put","files/project/.git/ari/skills.json","{\".claude/skills/ariadne/SKILL.md\":{\"installed\":\"# ariadne\\n<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\\n\",\"original\":\"The team's skill before ari.\\n\"}}"]
+["uninstallFrom","project","claude","skill","both"]
+["show","files/away/shared/SKILL.md"]
+["remove","files/project/.claude"]
+["makeDirectory","files/project/.claude/skills/ariadne/SKILL.md"]
+["put","files/project/.claude/skills/ariadne-memory/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]
+["uninstallFrom","project","claude","skill","both"]
+["uninstallFrom","project","-","skill","both"]
+["makeDirectory","files/away/home-cursor"]
+["makeDirectory","files/home/.cursor"]
+["link","files/home/.cursor/skills","<root>/files/away/home-cursor"]
+["old","user","mcp,skills"]
+["uninstallFrom","user","codex","-","both"]
+["uninstallFrom","user","claude","-","both"]
+["uninstallFrom","user","-","skill,user-skill","both"]
+["uninstallFrom","user","-","-","both"]
+"##
+
+priv const REMOVAL_SELECTIONS: [(str, str); 12] = [
+    ("-", "-"), ("-", "-"), ("-", "-"), ("claude", "-"), ("codex", "-"), ("gemini,cursor", "-"), ("claude,copilot", "hooks"), ("-", "hooks"), ("-", "skill,user-skill"), ("codex", "skill,user-skill"), ("-", "mcp"), ("cursor,codex", "mcp,hooks"),
+]
+/// Files of the state of a user, and texts for them.
+priv const USER_STATE_CHANGES: [(str, str); 7] = [
+    ("update.json", "{}"), ("notices.json", "{}\n"), ("seen.json", "{"), ("cli-state.json", "{\"updates\":\"off\"}"), ("cli-state.json", "{\n  \"a\": 1,\n  \"updates\": \"off\"\n}\n"), ("cli-state.json", "{"), ("user-install.json", "{}"),
+]
+/// Links inside of a project, each with what stands there.
+priv const PROJECT_LINKS: [(str, str); 7] = [
+    ("files/project/.agents/skills", "../.claude/skills"), ("files/project/.claude/skills", "../.agents/skills"), ("files/project/.cursor/skills", "<root>/files/away"), ("files/project/.gemini", ".claude"),
+    ("files/project/.claude/skills/ariadne/SKILL.md", "../../../.agents/skills/ariadne/SKILL.md"), ("files/project/.agents/skills/ariadne", "../../shared"), ("files/project/.claude/settings.json", "../shared/claude.json"),
+]
+priv const PROJECT_FILE_PLACES: [str; 9] = [
+    "files/project/.claude/settings.json", "files/project/.codex/hooks.json", "files/project/.gemini/settings.json", "files/project/.cursor/hooks.json", "files/project/.mcp.json",
+    "files/project/.codex/config.toml", "files/project/.agents/skills/ariadne/SKILL.md", "files/project/.git/hooks/pre-commit", "files/project/.git/ari/hooks.json",
+]
+
+/// A step that takes away a part of what `scope` holds.
+priv fn thrown_removal(mut g: std.rand.Rng, scope: str) -> std.json.Value {
+    let (agents, kinds) = REMOVAL_SELECTIONS[g.below(REMOVAL_SELECTIONS.len)].clone()
+    let mode = ["both", "both", "both", "preview", "apply"][g.below(5)]
+    let words = "uninstallFrom $scope $agents $kinds $mode"
+    if scope != "user" || g.below(6) > 0 { return words_step(words) }
+    let step = items_of(words_step(words))
+    step.push(js_object([("CLAUDE_CONFIG_DIR", clikit.str_json("<root>/files/home/moved"))]))
+    js_list(step)
+}
+
+/// About `count` steps in a home: those of `thrown_user_story` with removals and changes of the state between them.
+priv fn thrown_user_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    if g.below(3) == 0 { out.append_move(removal_steps("[\"old\",\"user\",\"mcp,skills\"]")?) }
+    for step in thrown_user_story(mut g, count) {
+        out.push(copied(step))
+        if g.below(5) == 0 { out.push(words_step("installUser ${HOOK_AGENTS[g.below(HOOK_AGENTS.len)].0}")) }
+        if g.below(8) == 0 {
+            let (file, text) = USER_STATE_CHANGES[g.below(USER_STATE_CHANGES.len)].clone()
+            out.push(text_step("put", "files/home/.ari/$file", text))
+        }
+        if g.below(8) == 0 { out.append_move(steps_in("[\"writeManifest\",[\"claude\",\"codex\"],[\"claude\"],\"0.18.1\",1000]")?) }
+        if g.below(3) == 0 { out.push(thrown_removal(mut g, "user")) }
+    }
+    out
+}
+
+/// `count` steps in a project that install, change, link and take away.
+priv fn thrown_project_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out = steps_in(REPOSITORY_STEPS)?
+    for _ in 0..count {
+        let place = PROJECT_FILE_PLACES[g.below(PROJECT_FILE_PLACES.len)]
+        out.push(match g.below(12) {
+            0 | 1 => words_step("installHere ${HOOK_AGENTS[g.below(HOOK_AGENTS.len)].0}"),
+            2 => words_step("installGitHooksHere"),
+            3 => text_step("put", place, USER_FILE_TEXTS[g.below(USER_FILE_TEXTS.len)]),
+            4 => edit_step(place, ["ari", "\n", "{", "false"][g.below(4)], ["my", "\r\n", "{ ", "true"][g.below(4)]),
+            5 => plain_step("remove", place),
+            6 => {
+                let (from, to) = PROJECT_LINKS[g.below(PROJECT_LINKS.len)].clone()
+                if g.below(2) == 0 { out.push(plain_step("remove", from)) }
+                text_step("link", from, to)
+            },
+            7 => {
+                out.append_move(removal_steps("[\"old\",\"project\",\"${["mcp", "skills", "mcp,skills"][g.below(3)]}\"]")?)
+                words_step("makeDirectory files/project/shared")
+            },
+            _ => thrown_removal(mut g, "project"),
+        })
+    }
+    out
+}
+
+/// Files that ari takes for its own, in a directory that no removal may reach.
+priv const BAIT_FILES: [str; 4] = ["skills/ari/SKILL.md", ".claude/skills/ari/SKILL.md", ".agents/skills/ari/SKILL.md", "ari/SKILL.md"]
+
+/// Steps that would remove something in `<root>-outside`, a directory beside the tree of the story, each in another way.
+priv fn leaving_removals() -> Vec<std.json.Value> {
+    let outside = "<root>-outside"
+    let out: Vec<std.json.Value> = []
+    for variable in ["HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "GEMINI_CLI_HOME"] {
+        for words in ["user - - both", "user - - apply", "user claude hooks,user-skill apply", "project - - both"] {
+            let step = items_of(words_step("uninstallFrom $words"))
+            step.push(js_object([(variable.clone(), clikit.str_json(outside))]))
+            out.push(js_list(step))
+        }
+    }
+    for place in [".ari", ".agents", ".claude", ".codex/hooks.json"] {
+        out.push(words_step("makeDirectory $TEST_HOME/.codex"))
+        out.push(text_step("link", "$TEST_HOME/$place", outside))
+        out.push(words_step("uninstallFrom user - - apply"))
+        out.push(plain_step("remove", "$TEST_HOME/$place"))
+    }
+    for made in ["../beside", "$outside/empty"] {
+        out.push(text_step("putHere", "$TEST_HOME/.ari/receipts/user-directories.json", "[\"$made\"]"))
+        out.push(words_step("uninstallFrom user - - apply"))
+    }
+    out
+}
+
+test "uninstall: a step that would leave its tree removes nothing" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("uninstall-outside")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-uninstall-outside")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (theirs, mine) = managed_trees(dir, "story")?
+        for root in [theirs.clone(), mine.clone()] {
+            for name in BAIT_FILES { put("$root-outside/$name", USER_SKILL_TEXT)? }
+            std.sys.Fs.make_dir_all("$root-outside/empty")?
+        }
+        let before: Vec<Vec<str>> = [files_under(dir, "story/typescript-outside")?, files_under(dir, "story/blood-outside")?]
+        let steps = leaving_removals()
+        let given = given_json(theirs, js_list(steps.clone()))?
+        for text in [managed_lines_at_home(mine, steps)?, answer(mut r, "outside", theirs, "managed", [given])?] {
+            let lines = text.split("\n")
+            for i in 0..steps.len() {
+                let is_refused = lines[2 * i + 1].contains("must not reach")
+                assert_same("step ${i}: ${lines[2 * i]}", if lines[2 * i].starts_with("uninstallFrom") { "refused" } else { "done" }, if is_refused { "refused" } else { "done" })
+            }
+        }
+        assert before[0].len() > BAIT_FILES.len
+        assert before == [files_under(dir, "story/typescript-outside")?, files_under(dir, "story/blood-outside")?]
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "uninstall: what ari installed for a user goes as in TypeScript, and what is not ari's stays" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("uninstall-user")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-uninstall-user")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for (title, story) in [("whole", USER_REMOVAL_STORY), ("parts", USER_PARTS_STORY), ("links", USER_LINK_REMOVAL_STORY), ("state", USER_STATE_STORY), ("directories", USER_DIRECTORY_STORY)] {
+            assert_same_managed(mut r, title, dir, removal_steps(story)?)?
+        }
+        let g = std.rand.seeded(1227)
+        for i in 0..3u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_user_removals(mut g, 24)?)? }
+        if is_live(r) {
+            for i in 0..live_rounds(20) { assert_same_turns(r, "more-$i", dir, thrown_user_removals(mut g, 40)?, 10 + g.below(30))? }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "uninstall: what ari put into a project goes as in TypeScript, also behind links" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("uninstall-project")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-uninstall-project")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for (title, story) in [("whole", PROJECT_REMOVAL_STORY), ("skills", OLD_SKILL_REMOVAL_STORY)] {
+            let steps = steps_in(REPOSITORY_STEPS)?
+            steps.append_move(removal_steps(story)?)
+            assert_same_managed(mut r, title, dir, steps)?
+        }
+        let g = std.rand.seeded(2712)
+        for i in 0..3u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_project_removals(mut g, 30)?)? }
+        if is_live(r) {
+            for i in 0..live_rounds(20) { assert_same_turns(r, "more-$i", dir, thrown_project_removals(mut g, 50)?, 10 + g.below(30))? }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

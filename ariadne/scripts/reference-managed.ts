@@ -7,6 +7,7 @@ import { installationActs } from "./reference-installation";
 import { inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 import { answeredAtHome, setupActs } from "./reference-setup";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
+import { uninstallActs } from "./reference-uninstall";
 
 type Step = [name: string, ...args: never[]];
 type Act = (...args: never[]) => unknown;
@@ -57,6 +58,7 @@ export async function managedActs(root: string): Promise<Record<string, Act>> {
   return {
     ...(await installationActs(root, home)),
     ...(await setupActs({ home, project, root, state }, viewOf)),
+    ...(await uninstallActs({ home, project, root })),
     agentsBlock: () => agents.upsertAgentsBlock(project).action,
     configure: (pack, setup) => agents.initialiseConfig(project, pack, setup),
     edit: (path, from: string, to: string) =>

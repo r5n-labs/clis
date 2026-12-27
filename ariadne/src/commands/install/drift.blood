@@ -1,0 +1,48 @@
+namespace ariadne
+
+priv const PLAN_CHECK: str = "install plan"
+/// How many targets the check names.
+priv const LISTED_TARGETS: u64 = 6
+priv const PLAIN_WORD_SIGNS: str = "_@%+=:,./-"
+
+/// `planDrift`: the failed check of `ari install --check`, when the plan would change something.
+priv fn plan_drift(state: InstallState, rows: [TargetReport], flags: InstallFlags) -> Option<InstallCheck> {
+    let names: Vec<str> = []
+    let changing: u64 = 0
+    for row in rows {
+        if !is_changed_action(row.action) { continue }
+        changing += 1
+        let name = row_name(state, row)
+        if !names.contains(name) { names.push(name) }
+    }
+    if changing == 0 { return .None }
+    let more = if names.len() > LISTED_TARGETS { " and ${names.len() - LISTED_TARGETS} more" } else { "" }
+    let shown = std.text.join(names[..std.num.min(names.len(), LISTED_TARGETS)].to_vec(), ", ")
+    .Some(InstallCheck { name: PLAN_CHECK, ok: false, detail: "$changing file(s) would change: $shown$more", hint: .Some(rerun_command(flags)) })
+}
+
+/// `rerunCommand`: the command that writes what `flags` ask for.
+priv fn rerun_command(flags: InstallFlags) -> str {
+    let words: Vec<str> = [INSTALL_COMMAND]
+    add_option(mut words, "--pack", flags.pack)
+    add_option(mut words, "--agent", flags.agent)
+    if flags.hooks { words.push("--hooks") }
+    if flags.git_hooks { words.push("--git-hooks") }
+    add_option(mut words, "--run-setup", flags.run_setup)
+    add_option(mut words, "--task-agent", flags.task_agent)
+    add_option(mut words, "--task-model", flags.task_model)
+    add_option(mut words, "--review-agent", flags.review_agent)
+    add_option(mut words, "--review-model", flags.review_model)
+    words.push(if flags.signing == .Some(true) { "--signing" } else { "--yes" })
+    std.text.join(words, " ")
+}
+
+priv fn add_option(mut words: Vec<str>, name: str, value: Option<str>) {
+    if value is .Some(given) { words.push("$name ${shell_word(given)}") }
+}
+
+/// `shellWord`: `value` as a shell reads it back.
+priv fn shell_word(value: str) -> str {
+    let plain = !value.is_empty() && std.bytes.of_str(value).all({ b => is_letter(b) || is_digit(b) || std.bytes.of_str(PLAIN_WORD_SIGNS).contains(b) })
+    if plain { value.clone() } else { "'${value.replace("'", "'\\''")}'" }
+}

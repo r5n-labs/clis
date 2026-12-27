@@ -185,9 +185,17 @@ priv const PLACES_STORY: str = r##"
 "##
 
 /// What Blood does for the step `name` of an installation; the other steps are those of managed files.
-priv fn install_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
+priv fn install_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { StoryPlaces } fails { clikit.Fault } {
     let project = join_path(root, TEST_PROJECT)
     match name {
+        "ari" | "person" | "run-ari" | "run-person" => .Some(installing_step(root, name, args)?),
+        "trust" => {
+            let config = read_ari_config(project)?
+            let status = trust_status(project, config)?
+            let shown = clikit.str_json(name_of(TRUST_STATES, status.state))
+            if needs_trust(status) { let _ = grant_trust(project, config, status)? }
+            .Some(shown)
+        },
         "commands" => .Some(target_commands_json()),
         "known" => .Some(install_state_json(install_state_with(project, if args[0].as_bool() ?? false { .Some(read_ari_config(project)?) } else { .None })?)),
         "legacyState" => .Some(legacy_state_json(detect_legacy_state(if args[0].as_bool() ?? false { .Some(project) } else { .None })?)),
@@ -224,7 +232,7 @@ priv fn given_row(row: std.json.Value) -> TargetReport fails { clikit.Fault } {
 
 priv fn install_checks_json(checks: [InstallCheck]) -> std.json.Value {
     let out: Vec<std.json.Value> = []
-    for c in checks { out.push(js_object([("detail", clikit.str_json(c.detail)), ("hint", clikit.opt_json(c.hint)), ("name", clikit.str_json(c.name)), ("ok", .Bool(c.ok))])) }
+    for check in checks { out.push(install_check_json(check)) }
     js_list(out)
 }
 
@@ -237,6 +245,12 @@ priv fn run_story_shell(project: str, script: str) needs { Programs } fails { cl
 
 /// What git says when it fails, which differs between its versions.
 priv const FAILED_GIT_WORDS: str = r#" with exit code \d+: [^"]*""#
+
+/// The digest of a place in the name of a file, and a time.
+priv const PLACE_AND_TIME: str = r"\b[0-9a-f]{64}(?=\.json)|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"
+
+/// The rows for a person that hold a path and are cut to the width of the text.
+priv const CUT_PLACES: str = r#"(Repository|ari on PATH) {2,}[^"\\]*"#
 
 /// The variable that keeps the search path of the test for the scripts of a story.
 priv const WHOLE_PATH_VARIABLE: str = "WHOLE_PATH"
@@ -266,7 +280,7 @@ priv fn install_trees(dir: str, title: str, programs: [(str, str)]) -> (str, str
 }
 
 /// What Blood does below `root` for `steps`: two lines for each, and then every file but those of git itself.
-priv fn install_lines(root: str, steps: [std.json.Value]) -> str needs { Store, clikit.Sys } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
+priv fn install_lines(root: str, steps: [std.json.Value]) -> str needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
     require_story_inside(root)?
     let lines: Vec<str> = []
     for step in steps {
@@ -279,7 +293,9 @@ priv fn install_lines(root: str, steps: [std.json.Value]) -> str needs { Store, 
     for file in installed_files(root, "files")? { lines.push(file.clone()) }
     let text = std.text.join(lines, "\n").replace(root, "<dir>")
     let named = js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), text, "/<temporary>")?
-    js_replaced(js_pattern(FAILED_GIT_WORDS, "g"), named, " with exit code <words>\"")?
+    let told = js_replaced(js_pattern(FAILED_GIT_WORDS, "g"), named, " with exit code <words>\"")?
+    let placed = js_replaced(js_pattern(PLACE_AND_TIME, "g"), told, "<place or time>")?
+    js_replaced(js_pattern(CUT_PLACES, "g"), placed, "$$1  <cut>")?
 }
 
 /// Fails unless the home, everything that an installation writes there and the hooks of git lie in `root`.
@@ -331,16 +347,22 @@ priv fn file_line(root: str, file: str) -> str needs { std.sys.Fs } fails { clik
 
 /// The environment of the story is given to the call itself, because a closure keeps the one of the place where it
 /// was written.
-priv fn install_lines_at_home(root: str, steps: [std.json.Value]) -> str needs { Store, clikit.Sys } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+priv fn install_lines_at_home(root: str, steps: [std.json.Value]) -> str needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
     let env = install_env(root)?
     provide { std.sys.Env.Fixed(env) } { install_lines(root, steps)? }
 }
 
 /// Compares what both versions do for `steps`, each in a tree of its own.
-priv fn assert_same_install(mut r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+priv fn assert_same_install(mut r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
     let (theirs, mine) = install_trees(dir, title, programs)?
     let expected = answer(mut r, title, theirs, "installation-steps", [given_json(theirs, js_list(steps.to_vec()))?])?
     assert_same(title, expected, install_lines_at_home(mine, steps)?)
+}
+
+/// `assert_same_install` for a story that no recording keeps.
+priv fn assert_same_made_up_install(r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let (theirs, mine) = install_trees(dir, title, programs)?
+    assert_same(title, reference_text(r, theirs, "installation-steps", [given_json(theirs, js_list(steps.to_vec()))?])?, install_lines_at_home(mine, steps)?)
 }
 
 /// The steps of a story that has one on each line.
@@ -381,7 +403,7 @@ priv fn thrown_state_story(mut g: std.rand.Rng, steps: u64) -> Vec<std.json.Valu
 }
 
 test "installation: a story starts only for a home and hooks of git inside its tree" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, clikit.Console.Live } {
         let t = std.r#test.TempDir.with_prefix("ariadne-install-home")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -399,7 +421,7 @@ test "installation: a story starts only for a home and hooks of git inside its t
 }
 
 test "installation: a project is seen as in TypeScript, whatever stands there" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, clikit.Console.Live } { try {
         let r = recording("installation-states")?
         let t = std.r#test.TempDir.with_prefix("ariadne-install-states")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -411,10 +433,8 @@ test "installation: a project is seen as in TypeScript, whatever stands there" {
         if is_live(r) {
             let g = std.rand.seeded(89)
             for i in 0..live_rounds(LIVE_STATE_STORIES) {
-                let title = "more-$i"
                 let steps = thrown_state_story(mut g, STATE_STORY_STEPS)?
-                let (theirs, mine) = install_trees(dir, title, thrown_agent_programs(mut g))?
-                assert_same(title, reference_text(r, theirs, "installation-steps", [given_json(theirs, js_list(steps.clone()))?])?, install_lines_at_home(mine, steps)?)
+                assert_same_made_up_install(r, "more-$i", dir, thrown_agent_programs(mut g), steps)?
             }
         }
         close_recording(r)?

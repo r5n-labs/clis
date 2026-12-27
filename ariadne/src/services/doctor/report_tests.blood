@@ -25,7 +25,7 @@ priv fn report_programs(ari: u64, given: [(str, u64)]) -> Vec<(str, str)> {
 }
 
 test "doctor: the whole report is told as in TypeScript, in the same order" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, clikit.Console.Live } { try {
         let r = recording("doctor-report")?
         let t = std.r#test.TempDir.with_prefix("ariadne-doctor-report")?
         defer std.r#test.TempDir.close_quiet(move t)

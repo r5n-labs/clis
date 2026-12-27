@@ -34,7 +34,8 @@ priv fn thrown_group_lines(seed: u64, count: u64) -> Vec<Vec<str>> {
 }
 
 /// What a page of the help is about, as the query `cli-groups` writes it.
-priv fn told_page(text: str) -> str fails { std.json.Bad } {
+priv fn told_page(page: str) -> str fails { std.json.Bad } {
+    let text = clikit.strip_vt(page)
     if !text.starts_with("{") { return "text of ${text.split("\n")[0].replace(VERSION, "0")}" }
     let doc = parse_js(text)?
     let about: str = text_member(doc, "path") ?? text_member(doc, "name") ?? ""
@@ -47,8 +48,10 @@ priv fn told_group_line(args: [str]) -> str fails { std.json.Bad } {
     commands.append_move(agents_commands())
     let told: str = match (try read_request(args, commands)) {
         .Ok(.Say(text)) => "exit 0 ${told_page(text)?}",
+        .Ok(.Overview { all, json }) => "exit 0 ${told_page(root_page(commands, [], all, json))?}",
+        .Ok(.Menu { .. }) => "exit 0 the menu",
         .Ok(.Run(name, call)) => "runs ${compact_json(js_object([("args", copied(call.options)), ("command", clikit.str_json(name)), ("json", .Bool(call.json)), ("operands", texts_json(call.operands))]))}",
-        .Err(f) => told_refusal(args, f),
+        .Err(f) => told_known_refusal(args, f),
     }
     "${compact_json(texts_json(args))} $told"
 }
@@ -77,7 +80,12 @@ test "cli: a command below another is found, refused and described as in TypeScr
 /// What the program prints for `words` in the repository `root`, which is its home too, as the query `cli` writes
 /// it.
 priv fn transcript_at_home(root: str, words: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
-    let cmd = std.sys.command(released_program(words)?)
+    program_at_home(released_program(words)?, root, words)?
+}
+
+/// `transcript_at_home` for `program`, which the caller has asked for.
+priv fn program_at_home(program: str, root: str, words: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let cmd = std.sys.command(program)
     for word in words { cmd.args.push(word.clone()) }
     cmd.cwd = root.clone()
     cmd.env = .Some(["HOME=$root", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$root", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$root"])
@@ -107,13 +115,5 @@ test "cli: ari agents answers its help, its mistakes and its commands as the Typ
         assert told.contains("\"path\": \"ari agents remove\"")
         assert_same("agents in the whole document", told, command_in_document(transcript_at_home(mine, ["--help", "--json"])?, "agents")?)
         close_recording(r)?
-    }
-}
-
-test "cli: a removed command below another is not called unknown while this build cannot name what replaces it" {
-    let commands = ari_commands()
-    for line in ["agents detect", "agents --json detect --help", "help agents detect"] {
-        let f = refused(try read_request(line.split(" "), commands))
-        assert f.code == 1 && f.message.starts_with("This build of ari cannot answer \"agents detect\"")
     }
 }
