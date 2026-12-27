@@ -181,7 +181,7 @@ ari run --all --json
 notify_logs
 "#),
 ("process-late", r#"project "$(notified '"timeoutSeconds":1')"
-notifier 'sleep 170'
+notifier 'sleep 20'
 agent "$WORK"
 ready a
 commit tasks
