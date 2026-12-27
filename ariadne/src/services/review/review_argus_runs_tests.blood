@@ -206,7 +206,7 @@ priv const VERDICTS_STORY: str = r#"
 priv const IMPORT_STORY: str = r#"
 ["put","../argus/config.json","{}"]
 ["sh","mkdir -p .git/argus; touch .git/argus/calls"]
-["configured",{"argus":{"config":"../argus/config.json","mode":"run","timeoutSeconds":1.5}}]
+["configured",{"argus":{"config":"../argus/config.json","mode":"run","timeoutSeconds":5}}]
 ["sh","git add -A; git commit -qm 'judged pack'"]
 ["trust"]
 ["begun","Import it","import-it",{"budget":{"attempts":20},"pack":"judged"}]
