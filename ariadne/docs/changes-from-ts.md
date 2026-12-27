@@ -18,6 +18,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A wait for a lock hears no signal until it is over, up to ten seconds | it ends at once | the wait is the same as any other |
 | `ps`, which tells the start of a process, is looked up in every entry of `PATH` | in the absolute entries only, like git | an entry such as `.` lets a project put a program of its own in the way |
 | An agent or a command given as a relative path is started as it is written; whether the system looks it up from the directory of the program or from that of ari depends on the version of macOS | from the directory of the program everywhere | the wrong directory finds no program, or another one with the same name |
+| On macOS a program given as a relative path keeps the `DYLD_*` variables of its environment | it loses them; by its whole path it keeps them | ari starts a relative program through `/usr/bin/env`, and macOS takes these variables away from every program of its own. A script that `/bin/sh` or another program of macOS reads never had them |
 | The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
 | A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
 
