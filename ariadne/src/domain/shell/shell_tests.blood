@@ -15,10 +15,10 @@ priv const SHELL_PIECES: [str; 97] = [
     ";", ";;", "&", "&&", "|", "||", "|&", "<", ">", ">>", ">|", "<>", "&>", "2>&1", ">&-", "<&3-", ">&", "<(", ">(", "<<<", "<<EOF", "<<-EOF", "<<'EOF'", "<<", "EOF", "\nEOF\n", "#", " # c",
 ]
 /// Here-documents in every form, and the forms that are almost one.
-priv const HEREDOC_LINES: [str; 40] = [
+priv const HEREDOC_LINES: [str; 42] = [
     "cat <<EOF\nbody\nEOF\nls", "cat <<EOF\nbody\nEOF", "cat <<EOF\nbody", "cat <<EOF", "cat <<EOF\n", "cat <<EOF\nEOF\n", "cat <<-EOF\n\tbody\n\t\tEOF\nls", "cat <<EOF\n\tEOF\nEOF\n", "cat <<- EOF\nx\nEOF\n", "cat << \t EOF\nx\nEOF\n",
     "cat <<'E F'\n$$x\nE F\nls", "cat <<\"EOF\"\n`x`\nEOF\n", "cat <<E\\OF\n$$(x)\nEOF\n", "cat <<E'O'\"F\"\n\\$$x\nEOF\n", "cat <<''\nbody\n\nls", "cat <<A <<B\n1\nA\n2\nB\nls", "cat <<A; cat <<B\n1\nA\n2\nB\nls", "cat <<A\n1\nA\ncat <<B\n2\nB\n", "cat <<A && rm x\n1\nA\nrm y", "cat <<A > out\n1\nA\n",
-    "cat <<-\nx\n-\n", "cat <<- ;x\n-\n", "cat <<-;x", "cat <<;x", "cat <<(x)", "cat << <x", "cat <<<x", "cat <<< 'a b' c", "cat 3<<EOF\nx\nEOF\n", "cat <<EOF\r\nx\r\nEOF\r\n", "cat <<EOF#x\ny\nEOF#x\n", "cat <<'EOF\nx\nEOF\n", "cat <<$$x\ny\n$$x\nls", "cat <<\\\nEOF\nx\nEOF\n", "cat <<\\\u{2028}\nx\n\u{2028}\n",
+    "cat <<-\nx\n-\n", "cat <<- ;x\n-\n", "cat <<-;x", "cat <<-;x\n\t-\n-\nls", "cat <<-\n\ta\n\t-\nb\n-\nls", "cat <<;x", "cat <<(x)", "cat << <x", "cat <<<x", "cat <<< 'a b' c", "cat 3<<EOF\nx\nEOF\n", "cat <<EOF\r\nx\r\nEOF\r\n", "cat <<EOF#x\ny\nEOF#x\n", "cat <<'EOF\nx\nEOF\n", "cat <<$$x\ny\n$$x\nls", "cat <<\\\nEOF\nx\nEOF\n", "cat <<\\\u{2028}\nx\n\u{2028}\n",
     "(cat <<EOF)\nx\nEOF\n", "<<EOF\nx\nEOF\n", "<<EOF;<<EOF\nx\nEOF\ny\nEOF\n", "cat <<EOF # c\nx\nEOF\n", "cat <<\"a\\\"b\"\nx\na\\b\n",
 ]
 /// Texts between double quotes that hold `$(cat <<MARK .. MARK)`, which may hold quotes.
