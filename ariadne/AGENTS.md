@@ -31,11 +31,13 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
+| `domain/workflow/` | what a stage and the next step come to: a design and its sections (`design.blood`), the classes of gate results (`outcomes.blood`), the limit of a review (`review_limit.blood`), the next action (`next.blood`) |
 | `domain/ids.blood`, `domain/faults.blood` | ids made of titles; the two kinds of failure |
-| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) |
+| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) and whole directories (`trees.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`) |
+| `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -212,6 +214,31 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - The tests of git ask both versions the same questions about small repositories that shell scripts build, and a `git` in front of the search path writes down each command, so both must also run the same ones. Add a repository to `git_scenarios()` for a new question.
 - The tests of the store let both versions do the same steps and compare the answers and every file. Add a step to `STORE_STORY` and to both sides of the query `store` for a new operation.
 
+## Gates
+
+| TypeScript | Here |
+|------------|------|
+| `designTemplate(title, required)`, `designReport(reading)` | `design_template(title, required)`, `design_report(DesignReading { .. })`; `requirements` are the fields `sections` and `traceable` |
+| `classifyStage`, `gateClass`, `escalationOf`, `escalationQuestion`, `unavailableProblems`, `isWaiting`, `holdsWaitingResult`, `approvalsSinceWait`, `notesSinceWait`, `waitingInstruction`, `questionDetail` | the same names in snake case, with the enums `StageClass` and `GateClass` |
+| `reviewSummary(agent, kind)`, `reviewSummaryKind`, `reviewSummaryAgent`, `ariFilesHeld(count, held)` | the same names in snake case, with the enums `ReviewSummaryKind` and `AriFileHeld` |
+| `reviewLimit(config, agent)`, `reviewLimitDetail` | `review_limit(config, agent)`, `review_limit_detail`; the agent is a `ReviewLimitAgent { name, timeout_seconds }` or none |
+| `nextAction(input)`, `startableTasks(tasks, candidates)` | `next_action(NextInput { .. })`, `startable_tasks(tasks, candidates)`, and `next_action_json` for the document |
+| `gateResult(gate, ok, summary, details, checks)` | `GateResult { gate, ok, summary, details, checks }` |
+| `runSpecs(specs, expect, cwd, progress)` | `run_specs(specs, expect, cwd, label)`; `command_specs(checks)` makes the commands of a contract |
+| `runConfigSpecs(trust, action, ..)` | ask for trust, then `run_specs` |
+| `announcedProgress(label, notify)`, `QUIET_PROGRESS`, `Notify` | the label of `run_specs`, `.None` for silence, and the service `Progress`: a command that has somewhere to write provides a layer of it, every other one `Progress.Quiet` |
+| `checkRun`, `describeCheck`, `failingChecks`, `checkEvidence` | the same names in snake case, and `check_run_json` |
+| `withBaseWorktree(root, base, use, settings)` | `with_base_worktree(root, base, settings) { directory => .. }` |
+| `evaluateRegression(input)` | `evaluate_regression(RegressionInput { .. }) { action => .. }`, where the closure fails when nobody trusts the configuration (`requireTrustedConfig`) |
+| `artifactResult({ .., tier })`, `workingArtifact`, `textArtifact`, `isStructured` | `artifact_result(ArtifactInput { .. }) { text => .. }`, where the closure gives what must not be committed (`committableFileMessages`) and `[]` stands for `tier: null`; the others have the same names in snake case, and `artifact_gate(gate)` gives the `ArtifactGate` of a `Gate` |
+| `scaffoldDesigns(root, pack, id, title)` | `scaffold_designs(root, pack, id, title)` |
+
+- **A gate that could not run has not passed.** `CheckEvidence.ok` comes from `check_evidence` alone: a command that was killed, ran out of time or could not start is neither the pass nor the failure that a stage expects. A failure of a wait is no evidence at all and goes on to the caller.
+- **The worktree of a base commit goes on every path.** `with_base_worktree` takes it away after a result, after a failure and after a signal, under `Interrupts.Unheard`. It touches what git keeps for a worktree only when that names the very directory that it made. Never add or remove a worktree in another way.
+- The regression gate copies the changed test files into that worktree. A link on the way there is replaced by a directory first, so that nothing is written outside of it.
+- `needs { Gates }` stands for all that evaluating a gate takes.
+- A course in `regression_courses()` is a repository, a gate and the environment; both versions run it, and the recording holds the result, the messages, every git command and what is left. Its commands print what they find, so the output tells how the worktree looked.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -223,7 +250,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.
