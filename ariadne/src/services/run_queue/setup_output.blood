@@ -46,5 +46,5 @@ priv fn is_safe_path(worktree: str, path: str) -> bool needs { std.sys.Fs } fail
 /// Removes a file or a link, nothing else.
 priv fn remove_plain_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(s) = entry_at(path)? else { return }
-    if s.kind is .File || s.kind is .Symlink { std.sys.Fs.remove(path) catch { e => fail file_fault("unlink", path, e) } }
+    if s.kind is .File || s.kind is .Symlink { unlink_file(path)? }
 }
