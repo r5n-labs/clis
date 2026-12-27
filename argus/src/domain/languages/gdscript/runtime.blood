@@ -1,0 +1,28 @@
+namespace argus
+
+priv const GODOT_PROJECT_FILE: str = "project.godot"
+
+/// What a Godot project says about its scripts beside their sources, `ScriptRuntime` in
+/// gdscript/runtime.ts. `frameworks/godot` reads it from the scenes and from `project.godot`.
+///
+/// `singletons` holds the `res://` path of each autoload by its name, `attached` the script on the
+/// root of a scene or resource by the path of that, `scenes` the places of the scenes whose root has
+/// a script by the path of the script, and `nodes` the script on a node by the place of its scene and
+/// its node path.
+priv struct ScriptRuntime {
+    singletons: Map<str, str>
+    attached: Map<str, str>
+    scenes: Map<str, Vec<u64>>
+    nodes: Map<(u64, str), str>
+}
+
+/// The script that the node `node` has in every scene of the script at `path`, or none when the
+/// scenes do not agree.
+priv fn script_on_node(runtime: ScriptRuntime, path: str, node: str) -> Option<str> {
+    let .Some(scenes) = runtime.scenes.get_view(path) else { return .None }
+    let first = runtime.nodes.lookup((scenes[0], node.clone()))
+    for scene in scenes[0..] {
+        if runtime.nodes.lookup((scene, node.clone())) != first { return .None }
+    }
+    first
+}

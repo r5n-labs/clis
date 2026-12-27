@@ -1,0 +1,333 @@
+namespace argus
+
+priv const SCRIPT_REFERENCE_DEPTH: u64 = 1
+/// How many expressions may wait for each other. A longer chain of members or calls stays
+/// unresolved instead of running out of stack.
+priv const SCRIPT_NESTING_LIMIT: u64 = 1000
+priv const SCRIPT_NODE_LOOKUPS: [str; 2] = ["get_node", "get_node_or_null"]
+
+/// What an expression was followed to, `ResolvedValue` in gdscript/reference-index.ts. Classes are
+/// places in the index and a scene is the place of its file; `Data` is a value of no script type.
+@derive(Copy, Eq)
+priv enum ScriptValue {
+    Class(u64)
+    Method(ScriptMethodPlace)
+    Constructor(u64)
+    Scene(u64)
+    Data
+}
+
+/// Where an expression is read: a method of a class, or the class outside its methods.
+@derive(Copy, Eq)
+priv struct ScriptSite {
+    class: u64
+    method: Option<u64> = .None
+}
+
+/// What a lookup starts from: the file whose depth counts, and whether it follows what a class
+/// inherits, which no depth limits.
+@derive(Copy)
+priv struct ScriptLookup {
+    origin: u64
+    contract: bool = false
+}
+
+/// A member that a class declares: the first binding of its name, or else the first method.
+@derive(Copy)
+priv enum ScriptMember {
+    Binding {
+        class: u64
+        binding: u64
+    }
+    Method(ScriptMethodPlace)
+}
+
+/// An expression or a member that is being looked up. Reaching it again gives nothing.
+@derive(Eq, Hash)
+priv enum ScriptVisit {
+    Expression {
+        class: u64
+        method: Option<str>
+        number: u64
+    }
+    Member {
+        class: u64
+        name: str
+    }
+}
+
+/// How deep the files are that a selection has reached, and what is being looked up,
+/// `ReferenceResolver.ts`. `recorder` takes every effect and check while `recording`. `changes` holds
+/// the former depth of each file whose depth has changed.
+priv struct ScriptReach {
+    limit: u64
+    depths: Map<u64, u64>
+    visited: Set<ScriptVisit>
+    nesting: u64 = 0
+    recording: bool = false
+    recorder: ScriptRecorder
+    changes: Vec<(u64, Option<u64>)> = []
+}
+
+/// What a member expression leads to, and what stands before the dot when that was `read`.
+priv struct ScriptMemberValue {
+    read: bool = false
+    receiver: Option<ScriptValue> = .None
+    value: Option<ScriptValue>
+}
+
+priv fn script_reach(file: u64, depth: Option<u64>) -> ScriptReach {
+    let depths: Map<u64, u64> = Map.new()
+    depths.insert(file, 0)
+    ScriptReach { limit: depth ?? SCRIPT_REFERENCE_DEPTH, depths, visited: Set.new(), recorder: script_recorder() }
+}
+
+/// Whether the file at the place `file` may be read from `look.origin`. If so it becomes as deep as
+/// this lookup when it was deeper.
+priv fn within_script_reach(mut r: ScriptReach, file: u64, look: ScriptLookup) -> bool {
+    let from: u64 = r.depths.lookup(look.origin) ?? 0
+    let depth = if file == look.origin || look.contract { from } else { from + 1 }
+    let within = look.contract || depth <= r.limit
+    if r.recording { record_script_check(mut r.recorder, file, look.origin, look.contract, within) }
+    if !within { return false }
+    let known = r.depths.lookup(file)
+    if known is .Some(former) { if former <= depth { return true } }
+    r.changes.push((file, known))
+    r.depths.insert(file, depth)
+    true
+}
+
+/// What the expression `number`, read at `site`, stands for, or none when that cannot be said.
+priv fn resolve_script_expression(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, number: u64, site: ScriptSite, look: ScriptLookup) -> Option<ScriptValue> {
+    match script_expression_at(index, site.class, number) {
+        .Unknown { .. } => .None,
+        .Value { .. } => .Some(.Data),
+        .Path { path } => resolve_script_path(mut s, index, files, path, look),
+        .Member { receiver, .. } => resolve_script_member(mut s, index, files, number, receiver, site, look).value,
+        .Name { position, .. } => {
+            let visit = script_visit(index, number, site)
+            if !enter_script_visit(mut s.reach, visit) { return .None }
+            let value = resolve_script_name(mut s, index, files, number, position, site, look)
+            leave_script_visit(mut s.reach, visit)
+            value
+        },
+        .Call { callee, arguments } => {
+            let visit = script_visit(index, number, site)
+            if !enter_script_visit(mut s.reach, visit) { return .None }
+            let value = resolve_script_call(mut s, index, files, callee, arguments, site, look)
+            leave_script_visit(mut s.reach, visit)
+            value
+        },
+    }
+}
+
+priv fn script_visit(index: ScriptIndex, number: u64, site: ScriptSite) -> ScriptVisit {
+    let method: Option<str> = if site.method is .Some(place) { .Some(script_class_at(index, site.class).methods[place].name.clone()) } else { .None }
+    .Expression { class: index.classes[site.class].same, method, number }
+}
+
+/// Starts the lookup of `visit`, unless it is under way or too many others wait for it.
+priv fn enter_script_visit(mut r: ScriptReach, visit: ScriptVisit) -> bool {
+    if r.nesting == SCRIPT_NESTING_LIMIT || !r.visited.insert(visit.clone()) { return false }
+    r.nesting += 1
+    true
+}
+
+priv fn leave_script_visit(mut r: ScriptReach, visit: ScriptVisit) {
+    r.visited.remove(visit)
+    r.nesting -= 1
+}
+
+/// The member expression `number`: its name in what `receiver` stands for.
+priv fn resolve_script_member(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, number: u64, receiver: u64, site: ScriptSite, look: ScriptLookup) -> ScriptMemberValue {
+    let visit = script_visit(index, number, site)
+    if !enter_script_visit(mut s.reach, visit) { return ScriptMemberValue { value: .None } }
+    let name = script_last_name(index, site.class, number)
+    let on = resolve_script_expression(mut s, index, files, receiver, site, look)
+    let value: Option<ScriptValue> = match on {
+        .Some(.Scene(file)) if name == "instantiate" => if attached_script_class(index, files, file) is .Some(owner) { .Some(.Constructor(owner)) } else { .None },
+        .Some(.Class(owner)) => if name == "new" { .Some(.Constructor(owner)) } else { resolve_class_script_member(mut s, index, files, owner, name, look) },
+        _ => .None,
+    }
+    leave_script_visit(mut s.reach, visit)
+    ScriptMemberValue { read: true, receiver: on, value }
+}
+
+/// The class of the script on the root of the scene or resource at the place `file`.
+priv fn attached_script_class(index: ScriptIndex, files: SourceFiles, file: u64) -> Option<u64> {
+    let .Some(script) = index.runtime.attached.get_view(files.files[file].path) else { return .None }
+    script_class_of(index, files, script)
+}
+
+/// What the name `number` means at the byte `position`: a local name, a member, an autoload, or a
+/// class.
+priv fn resolve_script_name(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, number: u64, position: u64, site: ScriptSite, look: ScriptLookup) -> Option<ScriptValue> {
+    let name = script_last_name(index, site.class, number)
+    if name == "self" { return .Some(.Class(site.class)) }
+    if name == "super" { return if script_base_class(mut s, index, files, site.class, look) is .Some(base) { .Some(.Class(base)) } else { .None } }
+    if site.method is .Some(method) {
+        let own = script_method_at(index, ScriptMethodPlace { class: site.class, method })
+        if script_local_binding(own, name, position) is .Some(place) { return resolve_script_expression(mut s, index, files, own.bindings[place].value, site, look) }
+    }
+    if find_script_member(mut s, index, files, site.class, name, look) is .Some(member) { return resolve_found_script_member(mut s, index, files, member, site.class, look) }
+    if index.runtime.singletons.get_view(name) is .Some(reference) {
+        add_script_effect(mut s, index, files, .Autoload(name.clone()))
+        return resolve_script_path(mut s, index, files, reference, look)
+    }
+    let nested: Vec<u64> = index.owners.get_cloned((index.classes[site.class].file, "${script_class_at(index, site.class).owner}.$name")) ?? []
+    let candidates: Vec<u64> = if nested.is_empty() { index.globals.get_cloned(name) ?? [] } else { nested }
+    if candidates.len() != 1 || !within_script_reach(mut s.reach, index.classes[candidates[0]].file, look) { return .None }
+    add_script_effect(mut s, index, files, .Class(candidates[0]))
+    .Some(.Class(candidates[0]))
+}
+
+/// The member `name` of the class at `owner`: a class inside it, or what it declares or inherits.
+priv fn resolve_class_script_member(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, owner: u64, name: str, look: ScriptLookup) -> Option<ScriptValue> {
+    if script_class_named(index, index.classes[owner].file, "${script_class_at(index, owner).owner}.$name") is .Some(nested) {
+        add_script_effect(mut s, index, files, .Class(nested))
+        return .Some(.Class(nested))
+    }
+    let .Some(member) = find_script_member(mut s, index, files, owner, name, look) else { return .None }
+    resolve_found_script_member(mut s, index, files, member, owner, look)
+}
+
+/// What `member` stands for when it was found from the class at `owner`. The value of a variable is
+/// read in the class that declares it.
+priv fn resolve_found_script_member(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, member: ScriptMember, owner: u64, look: ScriptLookup) -> Option<ScriptValue> {
+    match member {
+        .Method(place) => {
+            add_script_effect(mut s, index, files, .Class(place.class))
+            .Some(.Method(place))
+        },
+        .Binding { class, binding } => {
+            add_script_effect(mut s, index, files, .Class(class))
+            let file = index.classes[class].file
+            let from = if class == owner { look } else { ScriptLookup { origin: file, ..look } }
+            let site = ScriptSite { class }
+            add_script_effect(mut s, index, files, .Binding { class, binding })
+            if script_class_at(index, class).bindings[binding].initialiser is .Some(initialiser) {
+                if resolve_script_expression(mut s, index, files, initialiser, site, from).is_none() {
+                    add_script_effect(mut s, index, files, .Unresolved { file, note: script_expression_text(index.symbols[file].expressions, initialiser) })
+                }
+            }
+            resolve_script_expression(mut s, index, files, script_class_at(index, class).bindings[binding].value, site, from)
+        },
+    }
+}
+
+/// The member `name` that the class at `owner` declares or inherits.
+priv fn find_script_member(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, owner: u64, name: str, look: ScriptLookup) -> Option<ScriptMember> {
+    let entered: Vec<ScriptVisit> = []
+    let at = owner
+    let from = look
+    let found: Option<ScriptMember> = loop {
+        if !within_script_reach(mut s.reach, index.classes[at].file, from) { break .None }
+        let visit = ScriptVisit.Member { class: index.classes[at].same, name: name.clone() }
+        if !s.reach.visited.insert(visit.clone()) { break .None }
+        entered.push(move visit)
+        if index.classes[at].bindings.lookup(name) is .Some(binding) { break .Some(.Binding { class: at, binding }) }
+        if index.classes[at].methods.lookup(name) is .Some(method) { break .Some(.Method(ScriptMethodPlace { class: at, method })) }
+        let .Some(base) = script_base_class(mut s, index, files, at, from) else { break .None }
+        at = base
+        from.contract = true
+    }
+    for visit in entered { s.reach.visited.remove(visit) }
+    found
+}
+
+/// The class that the class at `owner` extends, when it is one of the project.
+priv fn script_base_class(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, owner: u64, look: ScriptLookup) -> Option<u64> {
+    let .Some(base) = script_class_at(index, owner).base else { return .None }
+    if resolve_script_expression(mut s, index, files, base, ScriptSite { class: owner }, ScriptLookup { contract: true, ..look }) is .Some(.Class(class)) { .Some(class) } else { .None }
+}
+
+/// What the call of `callee` gives: an object of a class, what a method returns, or the script on a
+/// node of the scene.
+priv fn resolve_script_call(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, callee: u64, arguments: [u64], site: ScriptSite, look: ScriptLookup) -> Option<ScriptValue> {
+    let changes = s.reach.changes.len()
+    let called = match script_expression_at(index, site.class, callee) {
+        .Member { receiver, .. } => resolve_script_member(mut s, index, files, callee, receiver, site, look),
+        _ => ScriptMemberValue { value: resolve_script_expression(mut s, index, files, callee, site, look) },
+    }
+    match called.value {
+        .Some(.Constructor(owner)) => {
+            if find_script_member(mut s, index, files, owner, "_init", look) is .Some(.Method(place)) { add_script_effect(mut s, index, files, .Method(place)) }
+            .Some(.Class(owner))
+        },
+        .Some(.Method(place)) => {
+            add_script_effect(mut s, index, files, .Method(place))
+            let .Some(returned) = script_method_at(index, place).return_type else { return .Some(.Data) }
+            .Some(resolve_script_expression(mut s, index, files, returned, ScriptSite { class: place.class }, look) ?? .Data)
+        },
+        .Some(_) => .None,
+        .None => {
+            let known = ScriptMemberValue { read: called.read && s.reach.changes.len() == changes, ..called }
+            let .Some(receiver) = script_node_receiver(mut s, index, files, callee, known, site, look) else { return .None }
+            if arguments.is_empty() { return .None }
+            let .Value { text: .Some(node) } = script_expression_at(index, site.class, arguments[0]) else { return .None }
+            resolve_script_node(mut s, index, files, receiver, node, look)
+        },
+    }
+}
+
+/// The class whose scene `callee` looks a node up in. `known` is what `callee` was followed to: its
+/// receiver is not followed twice, which would double the work with each call of a chain.
+priv fn script_node_receiver(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, callee: u64, known: ScriptMemberValue, site: ScriptSite, look: ScriptLookup) -> Option<u64> {
+    let lookup = script_last_name(index, site.class, callee)
+    if !has_text(SCRIPT_NODE_LOOKUPS, lookup) { return .None }
+    let owner: u64 = match script_expression_at(index, site.class, callee) {
+        .Name { name, position } => {
+            if site.method is .Some(method) {
+                if script_local_binding(script_method_at(index, ScriptMethodPlace { class: site.class, method }), name, position).is_some() { return .None }
+            }
+            site.class
+        },
+        .Member { receiver, .. } => {
+            let on = if known.read { known.receiver } else { resolve_script_expression(mut s, index, files, receiver, site, look) }
+            let .Some(.Class(class)) = on else { return .None }
+            class
+        },
+        _ => return .None,
+    }
+    if find_script_member(mut s, index, files, owner, lookup, look).is_some() { .None } else { .Some(owner) }
+}
+
+/// The name that the name or member expression `number` ends in.
+priv fn script_last_name(index: ScriptIndex, class: u64, number: u64) -> str {
+    match script_expression_at(index, class, number) {
+        .Name { name, .. } | .Member { name, .. } => name.clone(),
+        _ => "",
+    }
+}
+
+/// The script on the node `node` of the scenes that the class at `receiver` is the root of.
+priv fn resolve_script_node(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, receiver: u64, node: str, look: ScriptLookup) -> Option<ScriptValue> {
+    if node.is_empty() { return .None }
+    let path = script_path(index, files, receiver).to_owned()
+    let .Some(script) = script_on_node(index.runtime, path, node) else { return .None }
+    for scene in index.runtime.scenes.get_cloned(path) ?? [] { add_script_effect(mut s, index, files, .File(scene)) }
+    resolve_script_path(mut s, index, files, "$RESOURCE_PREFIX$script", look)
+}
+
+/// What the file that `reference` names stands for: a script is its class, a scene a scene, and a
+/// resource the class of the script on it.
+priv fn resolve_script_path(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, reference: str, look: ScriptLookup) -> Option<ScriptValue> {
+    let .Some(path) = project_path(reference) else { return .None }
+    let .Some(file) = file_place(files, path) else { return .None }
+    if !within_script_reach(mut s.reach, file, look) { return .None }
+    if index.scripts.lookup(file) is .Some(owner) {
+        add_script_effect(mut s, index, files, .Class(owner))
+        return .Some(.Class(owner))
+    }
+    add_script_effect(mut s, index, files, .File(file))
+    let attached = attached_script_class(index, files, file)
+    if attached is .Some(owner) {
+        if within_script_reach(mut s.reach, index.classes[owner].file, look) {
+            add_script_effect(mut s, index, files, .Class(owner))
+            add_script_effect(mut s, index, files, .Scene(owner))
+        }
+    }
+    if path.ends_with(SCENE_EXTENSION) { return .Some(.Scene(file)) }
+    if path.ends_with(RESOURCE_EXTENSION) { if attached is .Some(owner) { return .Some(.Class(owner)) } }
+    .Some(.Data)
+}

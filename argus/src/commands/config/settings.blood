@@ -47,6 +47,6 @@ priv fn ask_positive(key: str, current: u64) -> std.json.Value needs { clikit.Co
 priv fn problem_in(looked: Result<u64, Invalid>) -> Option<str> {
     match looked {
         .Ok(_) => .None,
-        .Err(e) => .Some(e.message),
+        .Err(e) => .Some(e.message.clone()),
     }
 }

@@ -1,0 +1,68 @@
+namespace ariadne
+
+/// `Gates` of finished-gates.ts: what decided about a stage at one time.
+priv struct StoredGates {
+    packs: Vec<Pack>
+    config: AriConfig
+}
+
+/// `GateReference`: the pack that a task is compared with. `exact` says that the record froze these gates.
+priv struct GateReference {
+    pack: Option<Pack>
+    exact: bool
+}
+
+/// `currentGates`.
+priv fn current_gates(packs: [Pack], task: Task) -> GateReference {
+    GateReference { pack: pack_named(packs, task.contract.pack), exact: true }
+}
+
+/// `matchesFrozenGates`: whether the record of `task` froze the gates of `packs` and `config`.
+priv fn matches_frozen_gates(packs: [Pack], config: AriConfig, task: Task) -> bool {
+    let (.Some(frozen), .Some(pack)) = (task.record.gates_hash.clone(), pack_named(packs, task.contract.pack)) else { return false }
+    gates_hash(pack, config) == frozen
+}
+
+/// `finishedGates`: the gates that the record of `task` froze, first among those of `today`, then among
+/// `stored`, the ones of the commits that a caller names. Without them it is the first of `stored`.
+priv fn finished_gates(task: Task, today: Option<StoredGates>, stored: [StoredGates]) -> GateReference {
+    if today is .Some(now) && matches_frozen_gates(now.packs, now.config, task) { return current_gates(now.packs, task) }
+    for gates in stored { if matches_frozen_gates(gates.packs, gates.config, task) { return current_gates(gates.packs, task) } }
+    if stored.len > 0 { return GateReference { pack: pack_named(stored[0].packs, task.contract.pack), exact: false } }
+    GateReference { pack: if today is .Some(now) { pack_named(now.packs, task.contract.pack) } else { .None }, exact: false }
+}
+
+/// `gatesAt`: the configuration and the pack `name` as `commit` holds them, beside the built-in packs.
+/// `.None` when one of the two cannot be read.
+priv fn gates_at(root: str, commit: str, name: str) -> Option<StoredGates> needs { Programs } fails { clikit.Fault } {
+    let file = pack_file(name)
+    let pack_text = file_at(root, commit, file)?
+    let config_text = file_at(root, commit, CONFIG_PATH)?
+    let config = AriConfig {}
+    if config_text is .Some(text) {
+        let .Some(value) = stored_json(text, "$CONFIG_PATH at ${short_commit(commit)}")? else { return .None }
+        let .Some(own) = readable(try parse_config(value))? else { return .None }
+        config = own
+    }
+    let project: Vec<Pack> = []
+    if pack_text is .Some(text) {
+        let .Some(own) = readable(try parse_pack(text, file))? else { return .None }
+        project.push(own)
+    }
+    .Some(StoredGates { packs: available_packs(project), config })
+}
+
+/// `packNamed`.
+priv fn pack_named(packs: [Pack], name: str) -> Option<Pack> {
+    for pack in packs { if pack.name == name { return .Some(pack.clone()) } }
+    .None
+}
+
+/// What reading a file of an earlier commit gave, or `.None` for one that is refused. A refusal that
+/// TypeScript does not know is a failure: the two versions would judge by different files without a word.
+priv fn readable<T>(move read: Result<T, clikit.Fault>) -> Option<T> fails { clikit.Fault } {
+    match move read {
+        .Ok(value) => .Some(value),
+        .Err(f) => if is_exit(f) && !is_refused_here_alone(f.message) { .None } else { fail f },
+    }
+}

@@ -1,0 +1,72 @@
+namespace ariadne
+
+/// The tag of a policy that cannot be read.
+pub const REF_CONFIG_INVALID: str = "VerifyRefConfigInvalid"
+
+/// `PolicySource`: the command that asks for a policy, and the reference that the user named for it.
+priv struct PolicySource {
+    command: str
+    reference: Option<str> = .None
+}
+
+/// `RangePolicy`: what a range has to keep to. Several commits set a rule only when each of them has it.
+@derive(std.Eq, std.Show)
+priv struct RangePolicy {
+    label: str
+    require_task: bool
+    signing: bool
+}
+
+/// `rangePolicy`: the policy in the configurations of `commits`.
+priv fn range_policy(root: str, commits: [str], source: PolicySource) -> RangePolicy needs { Programs } fails { clikit.Fault } {
+    let policies: Vec<VerifyPolicy> = []
+    for commit in commits { policies.push(policy_at(root, commit, source)?) }
+    RangePolicy {
+        label: policy_label(commits, source.reference),
+        require_task: commits.len > 0 && policies.all({ policy => policy.require_task }),
+        signing: commits.len > 0 && policies.all({ policy => requires_signing(policy.signing) }),
+    }
+}
+
+/// `policyLabel`.
+priv fn policy_label(commits: [str], reference: Option<str>) -> str {
+    if reference is .Some(name) { return name.clone() }
+    let shorts: Vec<str> = []
+    for commit in commits { shorts.push(short_commit(commit)) }
+    std.text.join(shorts, " and ")
+}
+
+/// `rangeSigners`: the allowed signers of all `commits` in one text.
+priv fn range_signers(root: str, commits: [str]) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let out: Option<str> = .None
+    for commit in commits {
+        let .Some(text) = signers_at(root, commit)? else { continue }
+        let end = if text.ends_with("\n") || text.is_empty() { "" } else { "\n" }
+        out = .Some("${out ?? ""}$text$end")
+    }
+    out
+}
+
+/// `refConfig`: the policy at `commit`. Without a configuration there is no rule; one that cannot be read is
+/// a failure, because nobody may get out of a rule by it.
+priv fn policy_at(root: str, commit: str, source: PolicySource) -> VerifyPolicy needs { Programs } fails { clikit.Fault } {
+    let .Some(text) = file_at(root, commit, CONFIG_PATH)? else { return VerifyPolicy { require_task: false, signing: .None } }
+    let label = policy_label([commit.clone()], source.reference)
+    let .Some(value) = parse_js_loosely(text) else { fail policy_refusal(label, source.command, no_json_words(text)) }
+    parse_verify_policy(value) catch { f => fail if is_exit(f) { policy_refusal(label, source.command, f.message) } else { f } }
+}
+
+/// What is wrong with `text`, which is no JSON.
+priv fn no_json_words(text: str) -> str {
+    let read = try parse_js(text)
+    if read is .Err(e) { "JSON Parse error: ${e.format_in(std.bytes.of_str(text))}" } else { "JSON Parse error" }
+}
+
+priv fn policy_refusal(label: str, command: str, refusal: str) -> clikit.Fault {
+    clikit.Fault {
+        tag: REF_CONFIG_INVALID,
+        message: "the configuration at $label cannot be read: $refusal",
+        hint: "Fix $CONFIG_PATH at $label, or pass a ref whose configuration parses, then run '$command' again",
+        causes: [refusal.clone()],
+    }
+}

@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { type Ask, answersTo } from "./reference-git";
 import { inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
+import { answeredAtHome, setupActs } from "./reference-setup";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
 
 type Step = [name: string, ...args: never[]];
@@ -52,6 +53,7 @@ async function acts(root: string): Promise<Record<string, Act>> {
   };
   const text = (adapter: Adapter): string | null => settingsText(project, adapter.file);
   return {
+    ...(await setupActs({ home, project, root, state }, viewOf)),
     agentsBlock: () => agents.upsertAgentsBlock(project).action,
     configure: (pack, setup) => agents.initialiseConfig(project, pack, setup),
     edit: (path, from: string, to: string) =>
@@ -151,9 +153,12 @@ export const managedQueries: Record<string, Query> = {
   "git-hooks": async () => answersTo(await gitAsks()),
   managed: async () => {
     const root = process.cwd();
+    const steps = JSON.parse(inputFile(0)) as Step[];
+    const told = answeredAtHome(root, join(root, HOME), steps);
+    if (told !== null) return told;
     const known = await acts(root);
     const lines: string[] = [];
-    for (const [name, ...args] of JSON.parse(inputFile(0)) as Step[]) {
+    for (const [name, ...args] of steps) {
       const act = known[name];
       if (!act) throw new Error(`No step ${name}`);
       lines.push(`${name} ${JSON.stringify(args)}`, withoutReasons(await answered(() => act(...args))));

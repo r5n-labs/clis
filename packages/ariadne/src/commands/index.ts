@@ -4,6 +4,7 @@ export * from "./doctor";
 export * from "./gates";
 export * from "./hooks";
 export * from "./install";
+export * from "./propose";
 export * from "./review";
 export * from "./run";
 export * from "./task";

@@ -78,7 +78,10 @@ describe("the managed AGENTS.md block", () => {
     );
     expect(text).toContain("`.ari/tasks/` and `.ari/knowledge/` are committed");
     expect(text).toContain("Before you ask a person to approve a design, run `ari memory --snapshot`.");
-    expect(text).toContain("Only people run `ari approve` and `ari memory --restore`.");
+    expect(text).toContain("with `ari propose`, tell the person the one command that it prints, and stop");
+    expect(text).toContain(
+      "Only people decide: never run `ari memory --restore`, and start `ari approve` only when the session start says that you may.",
+    );
     for (const retired of ["ari knowledge", "ari snapshot`", "ari block", "ari amend", "ari resolve", "ari trust"]) {
       expect(text).not.toContain(retired);
     }

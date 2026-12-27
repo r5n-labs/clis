@@ -1,0 +1,401 @@
+namespace ariadne
+
+priv const RECORDED_CACHES: u64 = 200
+priv const LIVE_CACHES: u64 = 3_000
+priv const RECORDED_ANSWERS: u64 = 200
+priv const LIVE_ANSWERS: u64 = 5_000
+/// The moment of every story about the cache, which counts until the next millisecond, and times as a cache may hold them.
+priv const STORY_MOMENT: str = "2027-01-15T12:00:00.000Z"
+priv const STORY_TIMES: [str; 14] = [
+    "2027-01-15T11:00:00.000Z", "2027-01-15T12:00:00.000Z", "2027-01-15T12:00:00.001Z", "2027-01-14T12:00:00.000Z", "2027-01-14T12:00:00.001Z", "2027-01-15T06:00:00.000Z", "2027-01-15T06:00:00.001Z",
+    "2027-01-15T14:00:00.000Z", "2027-01-15T12:30:00+01:00", "2027-01-15T07:00:00.123456Z", "yesterday", "", "2027-13-01T00:00:00Z", " 2027-01-15T11:00:00Z",
+]
+priv const STORY_REGISTRY: str = "http://registry.invalid/"
+priv const STORY_VERSIONS: [str; 9] = ["0.17.1", "0.17.2", "99.0.0", "0.18.0-beta.1", "100.0.0-rc.1", "not-a-version", "", "1.2", "0.17.0"]
+priv const STORY_STATES: [str; 14] = [
+    "{\"updates\":\"off\"}", "{\"updates\":\"on\"}", "{\"updates\":\"OFF\"}", "{\"updates\":false}", "{}", "[\"off\"]", "null", "\"off\"", "{\"updates\":\"off\"", "", "{\"updates\":\"on\",\"updates\":\"off\"}", "\u{feff}{\"updates\":\"off\"}",
+    "{\"a\":{\"updates\":\"off\"}}", "{\"updates\":[\"off\"]}",
+]
+priv const STORY_VARIABLES: [(str, str); 22] = [
+    ("ARI_UPDATE_CHECK", "0"), ("ARI_UPDATE_CHECK", "1"), ("ARI_UPDATE_CHECK", ""), ("ARI_UPDATE_CHECK", " 0"), ("ARI_UPDATE_CHECK", "false"), ("NO_UPDATE_NOTIFIER", ""), ("NO_UPDATE_NOTIFIER", "0"), ("NO_UPDATE_NOTIFIER", " "),
+    ("CI", ""), ("CI", "0"), ("CI", "false"), ("CI", " FALSE\n"), ("CI", "true"), ("CI", "1"), ("CI", "\u{a0}0"), ("CI", "no"), ("ARI_RUN", ""), ("ARI_RUN", "run-1"), ("ARI_UPDATE_REGISTRY", "http://other.invalid"), ("ARI_UPDATE_REGISTRY", "no address"), ("npm_config_registry", "http://other.invalid"),
+    ("npm_config_registry", ""),
+]
+priv const SMALL_FILE_BYTES: u64 = 65_536
+
+/// A cache, a state file and the variables of a person. No file stands there for `.None`.
+priv struct CacheStory {
+    cache: Option<str>
+    state: Option<str>
+    vars: Vec<(str, str)>
+    current: str
+}
+
+priv fn cache_story_json(s: CacheStory, now: std.time.Timestamp) -> std.json.Value {
+    js_object([
+        ("cache", clikit.opt_json(s.cache)),
+        ("state", clikit.opt_json(s.state)),
+        ("vars", js_object(with_registry(s.vars).map({ v => (v.0.clone(), clikit.str_json(v.1)) }))),
+        ("now", count_json(whole_ms(now).to_u64())),
+        ("current", clikit.str_json(s.current)),
+    ])
+}
+
+/// `vars` with a registry that does not exist, unless they name one.
+priv fn with_registry(vars: [(str, str)]) -> Vec<(str, str)> {
+    let own: Vec<(str, str)> = vars.to_vec()
+    if !own.any({ v => v.0 == REGISTRY_VARIABLE || v.0 == NPM_REGISTRY_VARIABLE }) { own.push((REGISTRY_VARIABLE.clone(), STORY_REGISTRY.clone())) }
+    own
+}
+
+/// The variables of a story whose home is `home`.
+priv fn update_env(home: str, vars: [(str, str)]) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
+    fixture_env(home, with_registry(vars))?
+}
+
+/// Leaves neither a cache nor a state file in the home `home` of the fixture `dir`.
+priv fn empty_state(dir: str, home: str) needs { UserPlaces } fails { clikit.Fault, std.sys.IoError } {
+    require_own_home(dir)?
+    let state = user_state()?
+    require_inside(home, state)?
+    std.sys.Fs.make_dir_all(state)?
+    for name in [UPDATE_CACHE_FILE, CLI_STATE_FILE] { remove_file(join_path(state, name))? }
+}
+
+priv fn cache_json(cache: Option<UpdateCache>) -> std.json.Value {
+    let .Some(own) = cache else { return .Null }
+    js_list([
+        clikit.str_json(own.attempted_at),
+        clikit.opt_json(own.checked_at),
+        clikit.opt_json(own.failure),
+        clikit.opt_json(own.tags.latest),
+        clikit.opt_json(own.tags.next),
+        clikit.str_json(own.registry),
+        count_json(UPDATE_CACHE_SCHEMA),
+    ])
+}
+
+/// What ari makes of the story `s` at `now`, in the shape of `update-caches` of the reference.
+priv fn cache_story_line(dir: str, s: CacheStory, now: std.time.Timestamp) -> str needs { UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let home = std.path.join(dir, "home")
+    provide { std.sys.Env.Fixed(update_env(home, s.vars)?) } {
+        empty_state(dir, home)?
+        if s.cache is .Some(text) { put(update_cache_path()?, text)? }
+        if s.state is .Some(text) { put(join_path(user_state()?, CLI_STATE_FILE), text)? }
+        let read = read_update_cache()?
+        let registry = match own_registry() { .Ok(url) => url, .Err(_) => "none" }
+        let release = cached_release(s.current)?
+        let notice = update_notice(s.current)?
+        compact_json(js_list([
+            cache_json(read),
+            .Bool(is_stale_cache(read, registry, now)),
+            cache_json(.Some(failed_cache(read, registry, now, "why"))),
+            cache_json(.Some(attempted_cache(read, registry, now))),
+            clikit.opt_json(network_off()),
+            clikit.opt_json(check_off()?),
+            clikit.str_json(name_of(NOTIFY_SETTINGS, notify_setting()?)),
+            if release is .Some(own) { js_list([clikit.str_json(own.current), clikit.str_json(own.latest), .Bool(own.newer), clikit.str_json(own.checked_at)]) } else { .Null },
+            if notice is .Some(own) { texts_json([UPDATE_APPLY_COMMAND.clone(), available_text(own)]) } else { .Null },
+        ]))
+    }
+}
+
+/// The text of a cache with these members, and with `size` bytes when that is more.
+priv fn cache_text(attempted: str, checked: Option<str>, registry: str, latest: Option<str>, next: Option<str>, failure: Option<str>, size: u64) -> str {
+    let text = compact_json(update_cache_json(UpdateCache { attempted_at: attempted.clone(), checked_at: checked.clone(), registry: registry.clone(), tags: ReleaseTags { latest: latest.clone(), next: next.clone() }, failure: failure.clone() }))
+    while text.len() < size { text.push(" ") }
+    text
+}
+
+/// Every switch and every age once, with a cache that names a newer release.
+priv fn chosen_stories() -> Vec<CacheStory> {
+    let told = STORY_TIMES[0].clone()
+    let good = cache_text(told, .Some(told.clone()), STORY_REGISTRY, .Some("99.0.0"), .Some("100.0.0-rc.1"), .None, 0)
+    let out: Vec<CacheStory> = [CacheStory { cache: .None, state: .None, vars: [], current: "0.17.1" }]
+    for (name, value) in STORY_VARIABLES { out.push(CacheStory { cache: .Some(good.clone()), state: .None, vars: [(name.clone(), value.clone())], current: "0.17.1" }) }
+    for state in STORY_STATES { out.push(CacheStory { cache: .Some(good.clone()), state: .Some(state.clone()), vars: [], current: "0.17.1" }) }
+    for time in STORY_TIMES {
+        for failed in [false, true] {
+            let failure: Option<str> = if failed { .Some("the registry answered HTTP 503") } else { .None }
+            out.push(CacheStory { cache: .Some(cache_text(time, .Some(told.clone()), STORY_REGISTRY, .Some("99.0.0"), .None, failure, 0)), state: .None, vars: [], current: "0.17.1" })
+        }
+    }
+    for size in [SMALL_FILE_BYTES, SMALL_FILE_BYTES + 1] {
+        out.push(CacheStory { cache: .Some(cache_text(told, .Some(told.clone()), STORY_REGISTRY, .Some("99.0.0"), .None, .None, size)), state: .None, vars: [], current: "0.17.1" })
+        let off = STORY_STATES[0].clone()
+        while off.len() < size { off.push("\n") }
+        out.push(CacheStory { cache: .Some(good.clone()), state: .Some(off), vars: [], current: "0.17.1" })
+    }
+    out
+}
+
+priv fn thrown_version(mut g: std.rand.Rng) -> Option<str> {
+    if g.below(5) == 0 { .None } else { .Some(STORY_VERSIONS[g.below(STORY_VERSIONS.len)].clone()) }
+}
+
+priv fn thrown_stories(seed: u64, count: u64) -> Vec<CacheStory> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out: Vec<CacheStory> = []
+    let names: [str; 8] = ["attemptedAt", "checkedAt", "failure", "latest", "next", "registry", "schema", "more"]
+    let pool: [str; 7] = ["1", "null", "\"0.18.0\"", "\"http://other.invalid/\"", "\"2027-01-15T11:59:59Z\"", "2", "1.0"]
+    for _ in 0..count {
+        let time = STORY_TIMES[g.below(STORY_TIMES.len)].clone()
+        let registry = if g.below(5) == 0 { "http://other.invalid/" } else { STORY_REGISTRY.clone() }
+        let text = cache_text(time, if g.below(6) == 0 { .None } else { .Some(STORY_TIMES[0].clone()) }, registry, thrown_version(mut g), thrown_version(mut g), if g.below(2) == 0 { .None } else { .Some("why") }, 0)
+        if g.below(3) == 0 { text = compact_json(mangled(mut g, parse_js(text)?, pool, names)?) }
+        if g.below(12) == 0 { text = text[..g.below(text.len())].clone() }
+        let vars: Vec<(str, str)> = []
+        for _ in 0..g.below(3) {
+            let v = STORY_VARIABLES[g.below(STORY_VARIABLES.len)].clone()
+            if !vars.any({ known => known.0 == v.0 }) { vars.push(v) }
+        }
+        out.push(CacheStory { cache: .Some(text), state: if g.below(3) == 0 { .Some(STORY_STATES[g.below(STORY_STATES.len)].clone()) } else { .None }, vars, current: STORY_VERSIONS[[0u64, 0, 3, 8][g.below(4)]].clone() })
+    }
+    out
+}
+
+test "update: the cache, the switches and the notice are those of TypeScript" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-caches")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let now = std.time.parse_rfc3339(STORY_MOMENT)?
+        let late = std.time.Timestamp { ns: now.ns + NS_PER_MS.to_i64() - 1 }
+        let r = recording("update-caches")?
+        for (title, stories) in [("chosen", chosen_stories()), ("thrown", thrown_stories(181, RECORDED_CACHES)?), (LIVE_TITLE.clone(), thrown_stories(182, live_rounds(LIVE_CACHES))?)] {
+            if title == LIVE_TITLE && !is_live(r) { continue }
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for story in stories {
+                asked.push(cache_story_json(story, now))
+                own.push(cache_story_line(dir, story, late)?)
+            }
+            if title == "thrown" {
+                assert_same_digests(mut r, title, "update-caches", dir, list_json(asked.map({ one => copied(one) })), asked.map({ one => compact_json(one) }), own)?
+            } else {
+                compare_lines(mut r, dir, title, "update-caches", asked, own)?
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+test "update: the cache is written as TypeScript writes it, for the user alone, and read back" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cache")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(update_env(std.path.join(dir, "home"), [])?) } {
+            empty_state(dir, std.path.join(dir, "home"))?
+            let now = std.time.parse_rfc3339(STORY_MOMENT)?
+            let cache = answered_cache(STORY_REGISTRY, now, ReleaseTags { latest: .Some("99.0.0"), next: .None })
+            write_update_cache(cache)?
+            assert read_file(update_cache_path()?)? == "{\n  \"attemptedAt\": \"$STORY_MOMENT\",\n  \"checkedAt\": \"$STORY_MOMENT\",\n  \"failure\": null,\n  \"latest\": \"99.0.0\",\n  \"next\": null,\n  \"registry\": \"$STORY_REGISTRY\",\n  \"schema\": 1\n}\n"
+            assert read_update_cache()? == .Some(cache)
+            let .Some(s) = target_at(update_cache_path()?)? else { fail plain_fault("There is no cache") }
+            assert s.mode.to_u32() & MODE_BITS == PRIVATE_FILE_MODE
+        }
+    }
+}
+
+/// Bodies of an answer as they are, and what is thrown together from pieces of one.
+priv const ANSWER_BODIES: [str; 24] = [
+    "{\"latest\":\"99.0.0\"}", "{\"latest\":\"99.0.0\",\"next\":\"100.0.0-beta.1\"}", "{\"latest\":\"99.0.0\",\"next\":\"soon\"}", "{\"latest\":\"99.0.0\",\"next\":null}", "{\"latest\":\"99.0.0\",\"other\":1}", "{\"latest\":\"not-a-version\"}", "{\"next\":\"1.0.0\"}", "{}", "[]", "[\"latest\"]", "null", "\"1.0.0\"", "1", "",
+    "<html>not json</html>", "{\"latest\":\"1.0.0\",\"latest\":\"2.0.0\"}", "{\"latest\":\"1.0.0\",\"latest\":2}", "\u{feff}{\"latest\":\"99.0.0\"}", "\u{feff}\u{feff}{\"latest\":\"99.0.0\"}", " {\"latest\" : \"99.0.0\"}\n", "{\"latest\":\"99.0.0\"} x", "{\"latest\":\"99.0.0\",}", "{\"\\u006catest\":\"99.0.0\"}", "{\"__proto__\":\"1\",\"latest\":\"99.0.0\"}",
+]
+priv const ANSWER_PIECES: [str; 16] = ["{", "}", "\"latest\":", "\"next\":", "\"99.0.0\"", "\"1.0.0-rc.1\"", "\"x\"", ",", ",", "null", "1", " ", "{\"latest\":\"1.0.0\"", "[", "]", "\"other\":"]
+priv const ANSWER_STATUSES: [u64; 8] = [200, 200, 200, 200, 201, 299, 404, 503]
+
+priv fn answer_line(status: u64, body: str) -> str {
+    let answer = if is_http_success(status) { dist_tags_of(decoded(std.bytes.of_str(body))) } else { answer_of(.Answered { status, body: [] }) }
+    match answer {
+        .Named { tags } => compact_json(js_list([clikit.opt_json(tags.latest), clikit.opt_json(tags.next)])),
+        .Unknown { reason } => js_string(reason),
+    }
+}
+
+test "update: an answer of the registry is read as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-answers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("update-answers")?
+        let g = std.rand.seeded(191)
+        let chosen: Vec<(u64, str)> = []
+        for body in ANSWER_BODIES { chosen.push((200, body.clone())) }
+        for status in ANSWER_STATUSES { chosen.push((status, ANSWER_BODIES[1].clone())) }
+        for (title, count) in [("chosen", 0u64), ("thrown", RECORDED_ANSWERS), (LIVE_TITLE.clone(), live_rounds(LIVE_ANSWERS))] {
+            let cases = if count == 0 { chosen.clone() } else { [] }
+            for _ in 0..count { cases.push((ANSWER_STATUSES[g.below(ANSWER_STATUSES.len)], thrown(mut g, ANSWER_PIECES, 9))) }
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for (status, body) in cases {
+                asked.push(js_list([count_json(status), clikit.str_json(body)]))
+                own.push(answer_line(status, body))
+            }
+            compare_lines(mut r, t.path(), title, "update-answers", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// Where an ari may run from.
+priv const ENTRY_CASES: [str; 16] = [
+    "/home/u/.bun/install/global/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/npm-prefix/lib/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/Library/pnpm/global/5/.pnpm/@r5n+ariadne@0.17.1/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/.config/yarn/global/node_modules/@r5n/ariadne/dist/cli.js", "/work/clis/checkout/src/cli.ts", "", "/",
+    "/home/u/.bun/install/global/node_modules/@r5n/ariadne", "/home/u/.bun/install/global/node_modules/@r5n/other/lib/node_modules/@r5n/ariadne/x", "/yarn/global/pnpm/global/x", "/pnpm/global/lib/node_modules/@r5n/ariadne/x", "/yarn/global/lib/node_modules/@r5n/ariadne/x", "/pnpm/globals/x", "yarn/global/x", "/project/node_modules/@r5n/ariadne/dist/cli.js", "/.bun/install/global/node_modules/@r5n/ariadne/yarn/global/",
+]
+
+test "update: ari knows the package manager by the place it runs from, and its commands" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-methods")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("update-methods")?
+        let own: Vec<str> = []
+        for entry in ENTRY_CASES {
+            let method = install_method(entry)
+            own.push(compact_json(js_list([
+                if method is .Some(m) { clikit.str_json(name_of(INSTALL_METHODS, m)) } else { .Null },
+                if method is .Some(m) { clikit.str_json(std.text.join(update_words(m, "1.2.3"), " ")) } else { .Null },
+                clikit.str_json(global_install_command(method)),
+            ])))
+        }
+        compare_lines(mut r, t.path(), "entries", "update-methods", ENTRY_CASES.to_vec().map({ one => clikit.str_json(one) }), own)?
+        close_recording(r)?
+        assert install_method("/home/u/.bun/install/global/node_modules/@r5n/ariadne-darwin-arm64/bin/ari") == .Some(.Bun)
+        assert install_method("/usr/local/lib/node_modules/@r5n/ariadne/node_modules/@r5n/ariadne-linux-x64/bin/ari") == .Some(.Npm)
+        assert install_method("/usr/local/lib/node_modules/@r5n/ariadne-linux-x64/bin/ari") == .Some(.Npm)
+        assert install_method("/usr/local/lib/node_modules/@r5n/argus/bin/argus") == .None
+    }
+}
+
+test "update: ari knows where its program is behind the link that a package manager made" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-entry")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let link = std.path.join(t.path(), "ari")
+        let program = "${package_root()?}/.build/helper"
+        std.sys.Fs.symlink(program, link)?
+        for start in [link, program.clone()] {
+            let ran = run_program(Program { argv: [start.clone(), "entry"] })?
+            assert std.text.from_utf8_lossy(ran.stderr.view_of()) == "${real_path(program)?}\n"
+        }
+    }
+}
+
+/// A state file with its link and its mode, and what `--notify` writes into it.
+priv struct StateStory {
+    text: Option<str>
+    link: Option<str> = .None
+    mode: u64 = 0o644
+    value: str = "off"
+}
+
+priv fn state_stories() -> Vec<StateStory> {
+    let out: Vec<StateStory> = [
+        StateStory { text: .None },
+        StateStory { text: .None, value: "on" },
+        StateStory { text: .None, link: .Some("elsewhere/state.json") },
+        StateStory { text: .Some("{ \"updates\": \"on\", \"seen\": [1] }\n"), link: .Some("elsewhere/state.json"), mode: 0o600 },
+        StateStory { text: .Some("{\"updates\":\"off\"}"), mode: 0o600 },
+        StateStory { text: .Some("{}"), mode: 0o664 },
+    ]
+    for text in ["{\n  \"seen\": 1\n}\n", "{\"a\":1,\"a\":2}", "", " ", "[]", "null", "1", "\"x\"", "{", "{\"a\":1,}", "// note\n{}", "\u{feff}{}"] { out.push(StateStory { text: .Some(text.clone()) }) }
+    out
+}
+
+test "update: --notify writes the state file as cli-core does and leaves what it cannot read" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-state")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for s in state_stories() {
+            let home = std.path.join(dir, "home-${own.len()}")
+            asked.push(js_object([("text", clikit.opt_json(s.text)), ("link", clikit.opt_json(s.link)), ("mode", count_json(s.mode)), ("value", clikit.str_json(s.value))]))
+            provide { std.sys.Env.Fixed(update_env(home, [])?) } {
+                empty_state(dir, home)?
+                let state = user_state()?
+                let path = join_path(state, CLI_STATE_FILE)
+                if s.link is .Some(target) { std.sys.Fs.symlink(target, path)? }
+                if s.text is .Some(text) {
+                    let file = if s.link is .Some(target) { std.path.join(state, target) } else { path }
+                    put(file, text)?
+                    change_mode(file, s.mode.to_u32())?
+                }
+                let said: Result<(), clikit.Fault> = try { provide { std.sys.Stdio.Null } { set_cli_state(NOTIFY_KEY, s.value)? } }
+                if said is .Err(f) { assert f.tag == STATE_FAULT }
+                let kept: std.json.Value = if target_at(path)? is .Some(found) { texts_json([read_file(path)?, octal(found.mode.to_u64() & MODE_BITS.to_u64())]) } else { .Null }
+                let names = names_in(state)?
+                names.sort()
+                let line = thrown_line(match said { .Ok(_) => .Ok(.Null), .Err(f) => .Err(clikit.fault("ConfigError", f.message, f.hint)) })
+                own.push("$line ${compact_json(js_list([kept, texts_json(names)]))}".replace(home, "<dir>/home"))
+            }
+        }
+        let r = recording("cli-state")?
+        compare_lines(mut r, dir, "stories", "cli-state", asked, own)?
+        close_recording(r)?
+    }
+}
+
+/// Three octal digits of a mode.
+priv fn octal(mode: u64) -> str {
+    "${mode / 64 % 8}${mode / 8 % 8}${mode % 8}"
+}
+
+/// Lets the holder of the lock `lock` write `text` into `path` and give the lock back while ari waits.
+priv layer Interrupts.SavedMeanwhile(path: str, text: str): Interrupts needs { std.sys.Fs } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == FILE_LOCK_POLL_MS * NS_PER_MS && exists_at("$path.lock") {
+            std.sys.Fs.write(path, std.bytes.of_str(text)) ?? ()
+            std.sys.Fs.remove("$path.lock") ?? ()
+        }
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+test "update: a state file that another program spoils while ari waits for it stays as it is" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-spoilt")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(update_env(std.path.join(dir, "home"), [])?) } {
+            empty_state(dir, std.path.join(dir, "home"))?
+            let path = join_path(user_state()?, CLI_STATE_FILE)
+            put(path, "{}")?
+            put("$path.lock", "somebody")?
+            provide { Interrupts.SavedMeanwhile(path, "{\"updates\":") } {
+                let said = refused(try set_cli_state(NOTIFY_KEY, "off"))
+                assert said.tag == STATE_FAULT && said.message == "Cannot overwrite unreadable config at $path"
+            }
+            assert read_file(path)? == "{\"updates\":"
+        }
+    }
+}
+
+test "update: a state file that is no text, or that another program holds, stays as it is" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-held")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(update_env(std.path.join(dir, "home"), [])?) } {
+            empty_state(dir, std.path.join(dir, "home"))?
+            let path = join_path(user_state()?, CLI_STATE_FILE)
+            let bytes: Vec<u8> = ['{', '"', 'a', '"', ':', '"', 0xff, '"', '}', ' ', '\n']
+            std.sys.Fs.write(path, bytes)?
+            let said = refused(try { provide { std.sys.Stdio.Null } { set_cli_state(NOTIFY_KEY, "off")? } })
+            assert said.tag == STATE_FAULT && said.message == "Cannot overwrite unreadable config at $path"
+            assert std.sys.Fs.read(path)?.view_of() == bytes
+            put(path, "{}")?
+            put("$path.lock", "somebody")?
+            provide { std.sys.Clock.Test } {
+                provide { Interrupts.OnlyFileLocks } {
+                    let held = refused(try set_cli_state(NOTIFY_KEY, "off"))
+                    assert held.tag == STATE_FAULT && held.message == "Cannot save config at $path: timed out waiting for $path.lock, which another process holds"
+                    assert held.hint == "Check that ${dir_name(path)} is writable and that no other process is saving the file"
+                }
+            }
+            assert read_file(path)? == "{}"
+        }
+    }
+}

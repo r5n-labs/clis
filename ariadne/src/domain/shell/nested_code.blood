@@ -1,0 +1,147 @@
+namespace ariadne
+
+/// The code in a command line is read down to this level when ari looks for its own files in the home
+/// directory.
+priv const SHELL_NESTING_LIMIT: u64 = 8
+/// How many bytes of code ari reads for one command line. A substitution is read again for each one around
+/// it, so a short line can ask for more than ari can read in time.
+priv const SHELL_CODE_LIMIT: u64 = 67108864
+
+/// Which code ari has read, and how much it may still read.
+priv struct ShellCodeReader {
+    /// The level at which each code was read first.
+    seen: Map<str, u64> = Map.new()
+    left: u64 = SHELL_CODE_LIMIT
+}
+
+/// Whether `code` has to be read at `depth`: not when it was read at the same level or further out, where
+/// ari reads more of what is in it. `key` stands for the code and for what is known about it.
+priv fn enters_shell_code(mut r: ShellCodeReader, key: str, depth: u64) -> bool needs { Interrupts } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    if depth > SHELL_NESTING_LIMIT { return false }
+    if r.seen.get_cloned(key) is .Some(known) && known <= depth { return false }
+    r.seen.insert(key.clone(), depth)
+    true
+}
+
+/// Keeps `code` in `out`, for as much code as ari reads for one command line.
+priv fn ShellCodeReader.keep(mut r: ShellCodeReader, mut out: Vec<str>, code: str) fails { clikit.Fault } {
+    if code.len() >= r.left { fail exit_fault("The command holds too much code inside other code for ari to read it", "Put the code into a file, or split the command") }
+    r.left -= code.len() + 1
+    out.push(code.clone())
+}
+
+/// `commandLines`: the commands of `text` and those of the code in it.
+priv fn shell_command_lines_in(text: str) -> Vec<ShellCommand> needs { Interrupts } fails { clikit.Fault } {
+    let out: Vec<ShellCommand> = []
+    let reader = ShellCodeReader {}
+    let level: Vec<str> = [text.clone()]
+    for depth in 0..SHELL_NESTING_LIMIT + 1 {
+        let inner: Vec<str> = []
+        for code in level {
+            if !enters_shell_code(mut reader, code, depth)? { continue }
+            for command in shell_commands(code) {
+                inner.append_move(shell_code_of(mut reader, command)?)
+                out.push(command.clone())
+            }
+        }
+        level = inner
+    }
+    out
+}
+
+/// `codeOf`: the code that `command` gives a shell, and the code in its substitutions.
+priv fn shell_code_of(mut r: ShellCodeReader, command: ShellCommand) -> Vec<str> fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for code in shell_inline_code(command) { r.keep(mut out, code)? }
+    for text in command.expanded { r.push_substitutions(mut out, text)? }
+    out
+}
+
+/// `shellCode`: the code that `command` gives a shell as an argument or as its input.
+priv fn shell_inline_code(command: ShellCommand) -> Vec<str> {
+    let .Some(runner) = shell_runner(command) else { return [] }
+    if runner.name == SHELL_EVAL { return [std.text.join(runner.rest, " ")] }
+    if !is_shell_name(runner.name) { return [] }
+    if runner.rest.find_index({ word => is_shell_code_option(word) }) is .Some(flag) {
+        for word in runner.rest[flag + 1..] { if !is_shell_option(word) { return [word.clone()] } }
+        return []
+    }
+    if runner.rest.all({ word => is_shell_option(word) }) { command.documents.clone() } else { [] }
+}
+
+/// `substitutions`: adds what stands in each `$(…)` of `text`, also in one inside another, and between
+/// backticks.
+priv fn ShellCodeReader.push_substitutions(mut r: ShellCodeReader, mut out: Vec<str>, text: str) fails { clikit.Fault } {
+    let closers = matching_parentheses(text)
+    let at = shell_find(text, 0, '$')
+    while at < text.len() {
+        if is_shell_byte(text, at + 1, '(') && closers.get_cloned(at + 1) is .Some(end) {
+            let code: str = text[at + 2..end].clone()
+            r.keep(mut out, code)?
+        }
+        at = shell_find(text, at + 1, '$')
+    }
+    let ticks = text.split("`")
+    let i: u64 = 1
+    while i + 1 < ticks.len() {
+        r.keep(mut out, ticks[i])?
+        i += 2
+    }
+}
+
+/// `closingParenthesis`: where each parenthesis of `text` that opens is closed.
+priv fn matching_parentheses(text: str) -> Map<u64, u64> {
+    let out: Map<u64, u64> = Map.new()
+    let open: Vec<u64> = []
+    for at in 0..text.len() {
+        if text.byte(at) == '(' { open.push(at) }
+        if text.byte(at) == ')' && open.try_pop() is .Some(start) { out.insert(start, at) }
+    }
+    out
+}
+
+/// `bracesOf`: the words that the shell makes of the braces in `word`. When they are more than ari lists,
+/// each group of braces is a sign that stands for anything.
+priv fn shell_brace_forms(word: str) -> Vec<str> {
+    let words = shell_brace_words(word)
+    if words.len() != 1 || words[0] != word || !holds_brace_choice(word) { return words }
+    [without_brace_groups(word)]
+}
+
+/// `/(?<!\$)\{[^{}]*(?:,|\.\.)[^{}]*\}/`: whether braces without others in them offer a choice.
+priv fn holds_brace_choice(word: str) -> bool {
+    let open: Option<u64> = .None
+    for at in 0..word.len() {
+        if word.byte(at) == '{' { open = if at > 0 && word.byte(at - 1) == '$' { .None } else { .Some(at) } }
+        if word.byte(at) != '}' { continue }
+        if open is .Some(start) && (word[start..at].contains(",") || word[start..at].contains("..")) { return true }
+        open = .None
+    }
+    false
+}
+
+/// `word` with `ANY_BRACES` for each group of braces that holds none, again and again until none is left.
+/// The braces of `$${NAME}` stay, and so does every group around them.
+priv fn without_brace_groups(word: str) -> str {
+    let kept: Vec<u32> = []
+    let open: Vec<(u64, bool)> = []
+    let at: u64 = 0
+    while at < word.len() {
+        let (c, width) = char_at(word, at)
+        at += width
+        if c == '{' { open.push((kept.len(), kept.is_empty() || kept[kept.len() - 1] != '$')) }
+        if c == '}' && open.try_pop() is .Some(group) {
+            if group.1 {
+                kept.truncate(group.0)
+                kept.push(ANY_BRACES)
+                continue
+            }
+            if open.try_pop() is .Some(around) { open.push((around.0, false)) }
+        }
+        kept.push(c)
+    }
+    let out = std.text.with_capacity(word.len())
+    for c in kept { out.push_scalar(c) }
+    out
+}

@@ -1,0 +1,149 @@
+namespace argus
+
+priv const PO_THROWS: u64 = 500
+
+/// Catalogues that were written to show one rule each.
+priv fn written_catalogues() -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [
+        ("adjacent.po", "# First\nmsgctxt \"menu\"\nmsgid \"Start\"\nmsgstr \"Begin\"\n# Second\nmsgid \"Stop\"\nmsgstr \"End\"\n"),
+        ("fuzzy.po", "#~ msgid \"Old\"\n#~ msgstr \"Gone\"\n\n#, fuzzy\nmsgid \"Say \\\"\"\n\"hello\\\"\"\nmsgstr \"Greeting\"\n"),
+        ("twice.po", "msgid \"Same\"\nmsgstr \"One\"\nmsgid \"Same\"\nmsgstr \"Two\""),
+        ("untranslated.po", "msgid \"Missing translation\""),
+        ("quote.po", "msgid \"Broken quote\nmsgstr \"Value\""),
+        ("open.po", "msgid \"Value\"\nmsgstr \"Unterminated"),
+        ("backslash.po", "msgid \"Value\"\nmsgstr \"Unterminated\\"),
+        ("open-more.po", "msgid \"Value\"\nmsgstr \"Complete\"\n\"Unterminated"),
+        ("garbage.po", "msgid \"Value\"\nmsgstr \"Text\"\ntrailing_garbage"),
+        ("plural.po", "msgid \"\"\nmsgstr \"Language: pl\\nPlural-Forms: nplurals=3; plural=(n != 1);\\n\"\n\nmsgctxt \"combat\"\nmsgid \"One hit\"\nmsgid_plural \"%d hits\"\nmsgstr[0] \"Jedno \"\n\"uderzenie\"\nmsgstr[1] \"%d uderzenia\"\nmsgstr[2] \"%d uderzeń\"\n"),
+        ("revision.po", "msgid \"\"\nmsgstr \"\"\n\"PO-Revision-Date: 2024-01-01 10:00+0000\\n\"\n\"Last-Translator: Someone\\n\"\n\"X-Generator: Poedit\\n\"\n\"Language: pl\\n\"\n\"Plural-Forms: nplurals=3; plural=(n != 1);\\n\"\n\nmsgid \"Hello\"\nmsgstr \"Cześć\"\n"),
+        ("twice-later.po", "msgid \"First\"\nmsgstr \"A\"\n\nmsgid \"Twice\"\nmsgstr \"B\"\n\nmsgid \"Twice\"\nmsgstr \"C\"\n"),
+        ("few-plurals.po", "msgid \"\"\nmsgstr \"Plural-Forms: nplurals=3; plural=(n != 1);\\n\"\n\nmsgid \"Fine\"\nmsgstr \"A\"\n\nmsgid \"One\"\nmsgid_plural \"Many\"\nmsgstr[0] \"X\"\nmsgstr[1] \"Y\"\n"),
+        ("en.po", "msgctxt \"a\"\nmsgid \"b:c\"\nmsgstr \"One\"\n\nmsgctxt \"a:b\"\nmsgid \"c\"\nmsgstr \"Two\"\n"),
+        ("prefix.po:part.po", "msgid \"x\"\nmsgstr \"First\"\n"),
+        ("prefix.po", "msgctxt \"part.po\"\nmsgid \":x\"\nmsgstr \"Second\"\n"),
+        ("quotes.po", "\n\nmsgid \"Say \\\"cześć\\\"\"\nmsgstr \"Greeting 🦊\"\n"),
+        ("empty.po", ""),
+        ("blank.po", " \n\t\u{A0}\n\u{FEFF}\n"),
+        ("comments.po", "# only\n#. comments\n"),
+        ("bom.po", "\u{FEFF}msgid \"a\"\nmsgstr \"b\"\n"),
+        ("indented.po", "  msgid \"a\"\n\t\u{3000}msgstr \"b\"  \n"),
+        ("wide-space.po", "msgid\u{A0}\"a\"\nmsgstr\u{2003}\"b\"\n"),
+        ("no-space.po", "msgid\"a\"\nmsgstr \"b\"\n"),
+        ("single.po", "msgid 'a \"b\"'\nmsgstr 'it\\'s'\n"),
+        ("escapes.po", "msgid \"\\t\\n\\r\\a\\\\\\\"\\ż\\🦊\\x41\"\nmsgstr \"\"\n"),
+        ("joined.po", "msgid \"a\\\nb\"\nmsgstr \"c\\\r\"\n"),
+        ("joined-lines.po", "msgid \"a\"\n\"b\\\n\"\nmsgstr \"c\"\n"),
+        ("crlf-joined.po", "msgid \"a\\\r\nb\"\nmsgstr \"c\"\n"),
+        ("two-in-line.po", "msgid \"a\" msgstr \"b\" msgid \"c\" msgstr \"d\"\n"),
+        ("same-in-line.po", "msgid \"a\" msgid \"a\"\nmsgstr \"b\"\n"),
+        ("capital-end.po", "msgid \"a\" MSGSTR"),
+        ("cut-end.po", "msgid \"a\"\nmsgstr \"b\" msgid"),
+        ("odd-end.po", "msgid \"a\"\nmsgstr \"b\" msgstr[x"),
+        ("unknown-end.po", "msgid \"a\"\nmsgstr \"b\" what"),
+        ("unknown.po", "msgid \"a\"\nmsgstr \"b\" what \"c\"\n"),
+        ("unknown-line-end.po", "msgid \"a\"\nmsgstr \"b\" what\nmsgid \"c\"\nmsgstr \"d\"\n"),
+        ("unknown-letter.po", "msgid \"a\" ż\nmsgstr \"b\"\n"),
+        ("unknown-fox.po", "msgid \"a\" 🦊\nmsgstr \"b\"\n"),
+        ("bad-index.po", "msgid \"a\"\nmsgstr[] \"b\"\n"),
+        ("bad-index-inside.po", "msgid \"a\" msgstr[1a] \"b\"\n"),
+        ("after-key.po", "msgid \"a\"\nmsgstr\t\"b\"\nmsgid \"c\"\nmsgstr \"d\nmsgid \"e\"\n"),
+        ("first-string.po", "\"loose\"\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("only-string.po", "\"loose\"\n"),
+        ("first-translation.po", "msgstr \"b\"\nmsgid \"a\"\nmsgstr \"c\"\n"),
+        ("first-plural.po", "msgid_plural \"b\"\nmsgid \"a\"\nmsgstr \"c\"\n"),
+        ("context-only.po", "msgctxt \"a\"\n"),
+        ("context-dropped.po", "msgid \"a\"\nmsgctxt \"b\"\nmsgstr \"c\"\nmsgid \"d\"\nmsgstr \"e\"\n"),
+        ("context-empty.po", "msgctxt \"\"\nmsgid \"a\"\nmsgstr \"b\"\n\nmsgid \"a\"\nmsgstr \"c\"\n"),
+        ("context-twice.po", "msgctxt \"a\"\nmsgctxt \"b\"\nmsgid \"c\"\nmsgstr \"d\"\n"),
+        ("header-context.po", "msgctxt \"menu\"\nmsgid \"\"\nmsgstr \"Language: de\\n\"\n\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("header-twice.po", "msgid \"\"\nmsgstr \"Language: de\\n\"\n\nmsgid \"\"\nmsgstr \"Language: pl\\n\"\n\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("header-late.po", "msgid \"a\"\nmsgstr \"b\"\n\nmsgid \"\"\nmsgstr \"Language: de\\n\"\n"),
+        ("header-repeats.po", "msgid \"\"\nmsgstr \"LANGUAGE : de : at \\nlanguage: pl\\n: none\\nno colon\\nPLURAL-forms:\\n\"\n\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("header-empty.po", "msgid \"\"\nmsgstr \"\"\n\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("header-plural-late.po", "msgid \"a\"\nmsgid_plural \"b\"\nmsgstr[0] \"c\"\n\nmsgid \"\"\nmsgstr \"Plural-Forms: nplurals=1;\\n\"\n"),
+        ("latin.po", "msgid \"\"\nmsgstr \"Content-Type: text/plain; charset=iso-8859-1\\n\"\n\nmsgid \"zażółć\"\nmsgstr \"🦊\"\n"),
+        ("no-forms.po", "msgid \"a\"\nmsgid_plural \"b\"\nmsgstr[0] \"c\"\n"),
+        ("empty-plural.po", "msgid \"a\"\nmsgid_plural \"\"\nmsgstr \"c\"\n"),
+        ("two-plurals.po", "msgid \"a\"\nmsgid_plural \"\"\nmsgid_plural \"b\"\nmsgstr \"c\"\n"),
+        ("two-translations.po", "msgid \"a\"\nmsgstr \"b\"\nmsgstr \"c\"\n"),
+        ("obsolete-between.po", "msgid \"a\"\nmsgstr \"b\"\n# kept\n#~ msgid \"old\"\n#~ msgstr \"gone\"\n# next\nmsgid \"c\"\nmsgstr \"d\"\n"),
+        ("obsolete-same.po", "#~ msgid \"a\"\n#~ msgstr \"b\"\n#~ msgid \"a\"\n#~ msgstr \"c\"\nmsgid \"a\"\nmsgstr \"d\"\n"),
+        ("obsolete-previous.po", "#~| msgid \"older\"\n#~ msgid \"old\"\n#~ msgstr \"gone\"\n\n#| msgid \"was\"\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("obsolete-open.po", "#~\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("obsolete-continued.po", "#~ msgid \"a\"\n#~ \"b\"\n#~ msgstr \"c\"\nmsgstr \"d\"\n"),
+        ("obsolete-return.po", "#\r~ msgid \"a\"\nmsgid \"b\"\nmsgstr \"c\"\n"),
+        ("comment-quotes.po", "# \"open\nmsgid \"a\"\n# inside 'one\nmsgstr \"b\"\n"),
+        ("comment-inside.po", "msgid \"a\"\n# between\n\"b\"\n\nmsgstr \"c\"\n"),
+        ("comment-tail.po", "msgid \"a\" # tail\nmsgstr \"b\" # \"tail\n\n# last\n"),
+        ("separated.po", "msgid \"\"\nmsgstr \"Language: pl\\n\"\n\n  \n\nmsgid \"Hello\"\nmsgstr \"Cześć\"\n\n\n# Greeting\nmsgid \"Bye\"\nmsgstr \"Pa\"\n"),
+        ("broken-line.po", "msgid \"\"\nmsgstr \"Language: pl\\n\"\n\n  \n\nbroken"),
+        ("commented-translation.po", "# note\nmsgstr \"b\"\nmsgid \"a\"\nmsgstr \"c\"\n"),
+        ("commented-plural.po", "# note\nmsgid_plural \"b\"\n"),
+        ("header-untranslated.po", "msgid \"a\"\nmsgstr \"b\"\n\nmsgid \"\"\n"),
+        ("header-twice-bare.po", "msgid \"\"\nmsgstr \"Language: de\\n\"\nmsgid \"\"\n"),
+        ("hyphen.po", "msgid \"a\"\nmsgstr \"b\" what-now \"c\"\n"),
+        ("obsolete-wrong.po", "msgid \"a\"\nmsgstr \"b\"\n#~ what \"c\"\n"),
+        ("obsolete-return-wrong.po", "msgid \"a\"\nmsgstr \"b\"\n#\r~ what \"c\"\n"),
+        ("comment-tilde.po", "msgid \"a\"\nmsgstr \"b\"\n# see ~ what \"c\"\n"),
+        ("obsolete-previous-tilde.po", "msgid \"a\"\nmsgstr \"b\"\n#~|~ what \"c\"\n"),
+        ("joined-entry.po", "msgid \"a\\\nmsgid \"\nmsgstr \"c\"\n"),
+        ("header-colon.po", "msgid \"\"\nmsgstr \"Language: de : at\\n\"\n\nmsgid \"a\"\nmsgstr \"b\"\n"),
+        ("two-comments.po", "msgid \"a\"\nmsgstr \"b\"\n\n# first\n\n# second\nmsgid \"c\"\nmsgstr \"d\"\n"),
+        ("obsolete-tail.po", "msgid \"a\"\nmsgstr \"b\"\n#~ msgid \"o\"\n#~ msgstr \"p\"\n\"tail\"\nmsgid \"c\"\nmsgstr \"d\"\n"),
+        ("header-twice-line.po", "msgid \"\" msgstr \"Language: de\\n\" msgid \"\"\n"),
+        ("broken-column.po", "msgid \"a\"\n \u{A0}\tzażółć 🦊 \"b\"\n"),
+    ]
+    for id in ["constructor", "toString", "__proto__", "1"] {
+        let entry = "msgid ${js_string(id)}\nmsgstr \"Value\"\n"
+        out.push(("valid-$id.po", entry.clone()))
+        out.push(("duplicate-$id.po", "$entry$entry"))
+        out.push(("contexts-$id.po", "${entry}msgctxt \"constructor\"\n$entry"))
+    }
+    for forms in ["nplurals=2;", "nplurals = 2", "nplurals=0;", "nplurals=x; nplurals=1", "nplurals=99999999999999999999", "plurals=2", "nplurals\u{A0}=\u{3000}02 "] {
+        out.push(("forms $forms", "msgid \"\"\nmsgstr \"Plural-Forms: $forms\\n\"\n\nmsgid \"a\"\nmsgid_plural \"b\"\nmsgstr[0] \"c\"\nmsgstr[1] \"d\"\n"))
+    }
+    let endings: Vec<(str, str)> = []
+    for c in out { if c.1.contains("\n") { endings.push(("crlf ${c.0}", c.1.replace("\n", "\r\n"))) } }
+    for c in endings { out.push((c.0.clone(), c.1.clone())) }
+    out
+}
+
+/// Catalogues thrown together from what one can hold, most of them broken somewhere.
+priv fn thrown_catalogues(count: u64) -> Vec<(str, str)> {
+    let lines: Vec<str> = [
+        "msgid \"a\"\nmsgstr \"b\"\n", "msgid \"c\"\n", "msgstr \"d\"\n", "msgctxt \"x\"\n", "msgid \"\"\nmsgstr \"Language: pl\\nPlural-Forms: nplurals=2;\\n\"\n", "msgid_plural \"p\"\n",
+        "msgstr[0] \"e\"\n", "msgstr[1] \"f\"\n", "\"more\"\n", "\n", "\r\n", "  \n", "# note\n", "#, fuzzy\n", "#~ msgid \"o\"\n", "#~ msgstr \"p\"\n", "#~\n", "msgid \"ż🦊\"\nmsgstr \"\"\n",
+        "msgid \"a\" ", "msgstr \"q\" ", "msgid 'z'\n", "\"open\n", "msgid \"n\\\n\"\n", "MSGID ", "what \"x\"\n", "msgstr", "#", "~", "msgid \"g\"\nmsgid_plural \"h\"\nmsgstr[0] \"i\"\nmsgstr[1] \"j\"\n",
+    ]
+    let d = Dice { state: 88172645463325252 }
+    let out: Vec<(str, str)> = []
+    for i in 0..count { out.push(("$i.po", thrown(mut d, lines, 9))) }
+    out
+}
+
+/// The outcome of reading each of `sources` as a catalogue. Where TypeScript gave an error of the
+/// JavaScript engine for a reason, the recording holds `<engine error>`.
+priv fn catalogues_text(sources: [(str, str)]) -> str {
+    let out = files_text(sources) { path, text => try parse_catalogue_file(path, text.clone()) }
+    for reason in ["The header entry has no msgstr", "A msgstr stands before the first msgid", "A msgstr[0] stands before the first msgid", "A msgstr[1] stands before the first msgid", "A msgid_plural stands before the first msgid"] {
+        out = out.replace(",\"$reason\"]", ",\"<engine error>\"]")
+    }
+    out
+}
+
+test "gettext: a catalogue gives the targets of TypeScript, and a broken one its message, line and reason" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-gettext")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("gettext-targets")?
+        for group in [("written", written_catalogues()), ("thrown", thrown_catalogues(PO_THROWS))] {
+            assert_same(group.0, answer(mut r, group.0, t.path(), "gettext-files", [sources_file(t.path(), group.1)?])?, catalogues_text(group.1))
+        }
+        close_recording(r)?
+    }
+}
+
+test "gettext: a catalogue without a header text or a first id says so instead of failing inside" {
+    let lines = files_text([("a.po", "msgid \"\"\n"), ("b.po", "# note\nmsgstr[0] \"b\"\n")]) { path, text => try parse_catalogue_file(path, text.clone()) }
+    assert lines == "[\"SyntaxNotUnderstood\",\"Unsupported or invalid gettext syntax: a.po:1\",\"The header entry has no msgstr\"]\n[\"SyntaxNotUnderstood\",\"Unsupported or invalid gettext syntax: b.po:1\",\"A msgstr[0] stands before the first msgid\"]"
+}

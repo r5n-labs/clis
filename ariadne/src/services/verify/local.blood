@@ -1,0 +1,99 @@
+namespace ariadne
+
+/// The record and the contract of a task as a commit holds them.
+@derive(std.Eq)
+priv struct TaskFiles {
+    record: Option<str> = .None
+    contract: Option<str> = .None
+}
+
+/// `localWindow`: the commits of `head` that no remote has. Without a remote, or with nothing to push,
+/// it holds no commit.
+priv fn local_window(root: str, head: str) -> VerifyWindow needs { Programs } fails { clikit.Fault } {
+    let .Some(boundary) = unpushed_boundary(root, head)? else { return empty_window(.Local, head) }
+    let newest = newest_of(root, boundary)?
+    let fork = fork_of(root, newest)?
+    let commits: Option<Set<str>> = if fork is .Some(own) { .Some(range_commits(root, own, head)?) } else { .None }
+    VerifyWindow { mode: .Local, head: head.clone(), fork: fork.clone(), ranged: true, target: fork, commits, policy: newest }
+}
+
+/// `newestOf`: those of `boundary` that no other one of them holds.
+priv fn newest_of(root: str, boundary: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    if boundary.len < 2 { return boundary.to_vec() }
+    let args: Vec<str> = ["merge-base", "--independent"]
+    args.append_move(boundary.to_vec())
+    let newest = listed_commits(root, args)?
+    boundary.to_vec().filter({ commit => newest.contains(commit) })
+}
+
+/// `forkOf`: the commit that all of `boundary` grew from.
+priv fn fork_of(root: str, boundary: [str]) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if boundary.len == 0 { return .None }
+    if boundary.len == 1 { return .Some(boundary[0].clone()) }
+    let args: Vec<str> = ["merge-base", "--octopus"]
+    args.append_move(boundary.to_vec())
+    let found = run_git(root, args, GitOptions { allowed: [SUCCESS, GIT_NO] })?
+    let fork = js_trimmed(found.stdout)
+    if found.exit_code == SUCCESS && !fork.is_empty() { .Some(fork) } else { .None }
+}
+
+/// `isPushedSquash`: whether a pushed commit holds the one in which the task both started and finished.
+priv fn is_pushed_squash(root: str, window: VerifyWindow, commits: Option<TaskCommits>) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(own) = commits else { return false }
+    if window.mode != .Local || own.started != own.finished { return false }
+    for pushed in window.policy { if is_ancestor(root, own.finished, pushed)? { return true } }
+    false
+}
+
+/// `localIds`: the active task, the done ones that the working tree changes, and those of the unpushed
+/// commits that no merge brought in as they are.
+priv fn local_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let head = window.head.clone()
+    let active: Option<str> = if read_active(state_directory(root)?)? is .Some(pointer) { .Some(pointer.task.clone()) } else { .None }
+    let out: Vec<str> = []
+    if active is .Some(id) { out.push(id.clone()) }
+    for id in ids_of(changed_files_since(root, head)?, TASK_FILE_GLOBS) {
+        let done = is_done_name(current_status(root, id, head, readable)?) || is_done_name(status_name_at(root, head, id)?)
+        if done && !out.contains(id) { out.push(id.clone()) }
+    }
+    if !window.ranged { return out }
+    let unpushed = changed_task_ids(root, window, readable)?
+    let own = own_pushed(root, head)?
+    for id in unpushed {
+        if active != .Some(id.clone()) && brought_in_unchanged(root, window, own, id)? { continue }
+        if !out.contains(id) { out.push(id.clone()) }
+    }
+    out
+}
+
+/// `broughtInUnchanged`: whether a merge of a pushed commit brought the task `id` in as it is there, while
+/// the commits of this branch left it alone. `own` is the pushed commit that this branch grew from.
+priv fn brought_in_unchanged(root: str, window: VerifyWindow, own: Option<str>, id: str) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(record) = record_at(root, window.head, id)? else { return false }
+    let done = record.status is .Done
+    if !done && !is_unfinished(record.status) { return false }
+    let held = task_files_of(root, window.head, id)?
+    if held.record.is_none() || held.contract.is_none() { return false }
+    let merged = false
+    for pushed in window.policy {
+        if !done && record_at(root, pushed, id)? is .Some(theirs) && theirs.status is .Done { return false }
+        if own != .Some(pushed.clone()) && task_files_of(root, pushed, id)? == held { merged = true }
+    }
+    if !merged { return false }
+    let .Some(base) = own else { return true }
+    let owned = task_files_of(root, base, id)?
+    if owned == held { return true }
+    owned == (if window.fork is .Some(fork) { task_files_of(root, fork, id)? } else { TaskFiles {} })
+}
+
+/// `ownPushed`: the pushed commit that the first unpushed one of this branch grew from.
+priv fn own_pushed(root: str, head: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let listed = listed_commits(root, ["rev-list", "--first-parent", head.clone(), "--not", "--remotes"])?
+    if listed.is_empty() { .None } else { parent_of(root, listed[listed.len() - 1])? }
+}
+
+/// `taskFilesOf`.
+priv fn task_files_of(root: str, commit: str, id: str) -> TaskFiles needs { Programs } fails { clikit.Fault } {
+    let record = file_at(root, commit, record_file(id)?)?
+    TaskFiles { record, contract: file_at(root, commit, contract_file(id)?)? }
+}

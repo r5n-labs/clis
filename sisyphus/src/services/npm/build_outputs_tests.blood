@@ -93,6 +93,13 @@ test "npm: refuses tracked build outputs and cleans ignored ones, nested reposit
             assert !(std.sys.Fs.exists("$root/packages/a/dist/x.js")?) && !(std.sys.Fs.exists("$root/sub/out/gen.js")?)
             assert std.sys.Fs.exists("$root/node_modules/dep/dist/z.js")? && std.sys.Fs.exists("$root/debug.log")?
             assert clean_build_outputs(root, "", build_output_matcher([]))? == 0
+            for dir in ["a", "b"] { put("$root/packages/$dir/dist/x.js", "built")? }
+            let but_b = build_output_matcher(["packages/!(b)/dist"])
+            assert_build_outputs_untracked(root, but_b)?
+            assert clean_build_outputs(root, "", but_b)? == 1
+            assert !(std.sys.Fs.exists("$root/packages/a/dist/x.js")?) && std.sys.Fs.exists("$root/packages/b/dist/x.js")?
+            let negated = try assert_build_outputs_untracked(root, build_output_matcher(["packages/*/dist/**", "!packages/b/dist/**"]))
+            assert fault_of(move negated).message == "Declared build output .gitignore is tracked by Git"
             put("$root/packages/a/dist/x.js", "built")?
             let _ = tgit(root, ["add", "-f", "packages/a/dist/x.js"])?
             let tracked = try assert_build_outputs_untracked(root, matcher)

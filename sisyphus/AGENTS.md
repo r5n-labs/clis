@@ -46,7 +46,7 @@ What every Blood CLI shares comes from `clikit`, always qualified and never copi
 | `domain/json/json.blood`, `domain/text.blood` | `std.json.Value` helpers (members, `with_path`, `deep_merge`), `JSON.stringify` (`js_text`, `js_stringify`, `js_number_text`, `js_members`) and JavaScript white space |
 | `domain/json/update.blood` | `update_json`: a JSON text changed to a new value with its layout kept (cli-core's `updateJson`), and the only JSON tokenizer; the config save, the version writer and the member pins go through it |
 | `services/config/config.blood` | `.sisyphus/config.json`: the default document, validation into `Config`, loading, the locked, layout-preserving save and the reset |
-| `services/glob.blood`, `services/scan.blood` | Bun-style globs and the workspace scan with its release units (`Package`, `Workspace`, `add_units`) |
+| `services/glob.blood`, `services/glob_scan.blood`, `services/scan.blood` | globs as `Bun.Glob.match` reads them, the files that `Bun.Glob.scanSync` finds, and the workspace scan with its release units (`Package`, `Workspace`, `add_units`) |
 | `domain/semver.blood`, `domain/bump.blood` | strict versions and precedence; bumps, prerelease channels, snapshots, labels and `apply_stone` (`Bumped`) |
 | `domain/stone.blood`, `services/stones.blood` | the `Stone` record, its validation, file format and merging; stone files, archives and the commits pending stones cover |
 | `services/git/git.blood` | the `Child` service (the environment of subprocesses), `child_env_with` (that environment with one variable set), `child_command` (programs found on the child `PATH`), `command_run`, `git_run` and `git_out` |
@@ -107,11 +107,12 @@ Commands fail with a `clikit.Fault` carrying a specific `_tag`; only the entry p
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`, `source:`, `prepared:`, `summary:`, `rollplan:`, `remotegit:`, `rollpr:`, `carry:`, `ledger:`, `npm:`, `push:`, `publish:`, `resume:`, `provider:`, `units:`, `cli:`, `ci:` for the scripts in the generated workflows, and `terminal:` for every test on a pseudo-terminal.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `config:`, `workspace:`, `glob:`, `versions:`, `stones:`, `commits:`, `changelog:`, `graph:`, `writer:`, `lock:`, `gitstate:`, `source:`, `prepared:`, `summary:`, `rollplan:`, `remotegit:`, `rollpr:`, `carry:`, `ledger:`, `npm:`, `push:`, `publish:`, `resume:`, `provider:`, `units:`, `cli:`, `ci:` for the scripts in the generated workflows, and `terminal:` for every test on a pseudo-terminal.
 - Test in process with substituted services: `std.sys.MemFs` for files (paths under `/work/repo`), `std.sys.Env.Fixed`, `FixedWall(TEST_WALL_NS)` for the clock, `std.sys.Random.Fixed`. Use `std.r#test.TempDir` with `provide { std.sys.Host }` for anything that needs real files, locks, Git or npm, and run git under `provide { Child.Fixed(git_test_env()) }` so it sees no global or system config and no network remote; `init_repo` and `write_workspace` build fixtures. `std.sys.Host` already provides a clock and random source, so do not provide `FixedWall` or `Random.Fixed` beside it.
 - Git and npm run as real subprocesses in temporary directories; tests never touch the network, real npm registries or the user's configuration.
 - Cover each question in a `terminal:` test: `at_terminal(root, args, [typed("? Create this stone?", ENTER)])` types the keys once the text is on the screen. Include the cancel, and assert that it exits 0 and changes nothing.
 - Pin every bug fix with a test that fails without it.
+- Nothing describes what `Bun.Glob` does at the edges, and `scanSync` reads a pattern differently from `match`, so after a change to a glob compare with both: `SIS_GLOB_ROUNDS=40 sh sisyphus/scripts/record.sh <checkout> -k "glob: while recording" --show-output --release` takes half a minute and says how many random pairs and workspace lists differ.
 - A `ci:` test reads the workflow files that `sis init --ci all` writes, through `generated_files`, and runs the scripts in their steps with `bash`, against stand-ins for `gh` and, on GitLab, `sis`. Test the written file, not the template constant.
 
 ### Recordings

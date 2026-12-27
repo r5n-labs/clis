@@ -1,0 +1,71 @@
+namespace argus
+
+/// What resolving an expression adds to a selection, and the checks of depth that decided how it went,
+/// `ResolutionEffect` and `ScopeCheck` in gdscript/resolution-trace.ts. Files and classes are places.
+@derive(Eq, Hash)
+priv enum ScriptStep {
+    Class(u64)
+    Binding {
+        class: u64
+        binding: u64
+    }
+    File(u64)
+    Autoload(str)
+    Unresolved {
+        file: u64
+        note: str
+    }
+    Method(ScriptMethodPlace)
+    Scene(u64)
+    Reach {
+        file: u64
+        origin: u64
+        contract: bool
+        within: bool
+    }
+}
+
+/// Records the steps of one method, without those that change nothing when they are repeated.
+priv struct ScriptRecorder {
+    steps: Vec<ScriptStep> = []
+    seen: Set<ScriptStep>
+    origins: Set<u64>
+    data: Map<str, ScriptStep>
+    last_check: Option<ScriptStep> = .None
+}
+
+/// A method, or the statements of a class outside its methods, and how many files away from it a
+/// reference may still lead.
+@derive(Copy, Eq, Hash)
+priv struct ScriptTraceKey {
+    class: u64
+    method: Option<u64>
+    remaining: i64
+}
+
+priv fn script_recorder() -> ScriptRecorder {
+    ScriptRecorder { seen: Set.new(), origins: Set.new(), data: Map.new() }
+}
+
+/// Records the effect `step`; `path` is the file whose text it adds, when it adds one.
+priv fn record_script_effect(mut r: ScriptRecorder, step: ScriptStep, path: Option<str>) {
+    let .Some(file) = path else {
+        if r.seen.insert(step.clone()) { r.steps.push(step.clone()) }
+        return
+    }
+    if r.data.lookup(file) == .Some(step.clone()) { return }
+    r.data.insert(file.clone(), step.clone())
+    r.steps.push(step.clone())
+}
+
+/// Records a check of depth. A file asked about from itself is recorded once.
+priv fn record_script_check(mut r: ScriptRecorder, file: u64, origin: u64, contract: bool, within: bool) {
+    let step = ScriptStep.Reach { file, origin, contract, within }
+    if file == origin {
+        if r.origins.insert(file) { r.steps.push(move step) }
+        return
+    }
+    if r.last_check == .Some(step.clone()) { return }
+    r.last_check = .Some(step.clone())
+    r.steps.push(move step)
+}

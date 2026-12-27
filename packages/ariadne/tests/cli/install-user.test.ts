@@ -361,7 +361,10 @@ describe("ari install --scope user", () => {
     for (const taught of ["`ari next`", "`ari check`", "`ari done`", "`ari note ", "`ari context`", " --block "]) {
       expect(body).toContain(taught);
     }
-    expect(body).toContain("Never run `ari approve`, `ari memory --restore` or `ari install --signing`");
+    expect(body).toContain("with `ari propose`, tell the person the one command that it prints, and stop");
+    expect(body).toContain(
+      "Only people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.",
+    );
     expect(USER_SKILL_TEXT).not.toContain(SKILL_MARKER);
     expect(USER_SKILL_TEXT.toLowerCase()).not.toContain("ariadne");
 

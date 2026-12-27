@@ -1,0 +1,140 @@
+namespace argus
+
+/// Lets a test read the requests that a choosing provider got.
+priv service AskedBodies {
+    fn bodies() -> Vec<str>;
+}
+
+/// A provider that answers at once: every question of the request `n` with the choice at `n`, or with
+/// its first one where that is empty or missing.
+pub layer ModelWire.Choosing(move choices: Vec<str>): ModelWire, AskedBodies needs { std.sys.Process } {
+    let asked: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    fn send(request: ModelRequest) -> WireCall {
+        let call = refused_call("")
+        call.number = std.sync.Shared.with_mutex<Vec<str>, u64>(asked, |mut bodies: Vec<str>| -> u64 {
+            bodies.push(request.body.clone())
+            bodies.len() - 1
+        })
+        call
+    }
+    fn look(mut call: WireCall) -> Option<WireResult> {
+        let number = call.number
+        let body = std.sync.Shared.with_mutex<Vec<str>, str>(asked, |mut bodies: Vec<str>| -> str { bodies[number].clone() })
+        let choice: str = if number < choices.len() { choices[number].clone() } else { "" }
+        .Some(.Answered { status: 200, retry_after: .None, body: chosen_answers(body, choice) ?? "" })
+    }
+    fn hang_up(move call: WireCall) { hang_up_nothing(move call) }
+    fn rest(_until_turn: Option<f64>) {}
+    fn bodies() -> Vec<str> { std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(asked, |mut bodies: Vec<str>| -> Vec<str> { bodies.clone() }) }
+}
+
+/// The answer to the request `body`, `response` in scripts/reference-planner.ts.
+priv fn chosen_answers(body: str, choice: str) -> str fails { std.json.Bad } {
+    let request = parse_js(body)?
+    let answers: Vec<(str, std.json.Value)> = []
+    for (key, question) in js_members(js_member(request, "questions")) {
+        let names: Vec<str> = []
+        for (name, _) in js_members(js_member(question, "criteria")) { names.push(name.clone()) }
+        let chosen: str = if choice.is_empty() { names[0].clone() } else { choice.clone() }
+        let probabilities: Vec<(str, f64)> = []
+        for name in names { probabilities.push((name.clone(), if name == chosen { 1.0 } else { 0.0 })) }
+        answers.push((key.clone(), answer_json(Answer { choice: chosen, confidence: 1.0, probabilities })))
+    }
+    compact_json(moved_object([("model", clikit.str_json("jev-1.13.0")), ("answers", moved_object(answers)), ("usage", object_of([("input_tokens", count_json(100)), ("output_tokens", count_json(10))]))]))
+}
+
+priv fn js_member(v: std.json.Value, name: str) -> std.json.Value {
+    member(js_members(v), name) ?? .Null
+}
+
+/// One command of a user: a run on the project of `files` with the members `more` in its
+/// configuration, whose provider makes `choices`.
+priv struct SessionStep {
+    files: Vec<(str, str)>
+    more: str
+    bytes: u64 = SAMPLE_REQUEST_BYTES
+    choices: Vec<str> = []
+    requests: u64 = 0
+    follow_ups: u64 = 10
+}
+
+/// What a step did: how many questions and related sources each request had, the plans before and
+/// after it, the requests that were left and the queues of the candidates.
+priv struct PlayedStep {
+    asked: Vec<(u64, u64)>
+    before: ReviewPlan
+    after: ReviewPlan
+    left: u64
+    queues: Vec<str>
+}
+
+/// The steps as cases of the planner. Each has a project of its own, and all have one cache.
+priv fn session_cases(home: str, steps: [SessionStep]) -> Vec<PlannerCase> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out: Vec<PlannerCase> = []
+    for step in steps {
+        let root = "$home/project-${out.len()}"
+        for (path, text) in step.files { put(std.path.join(root, path), text)? }
+        let config = std.path.join(root, ".argus/config.json")
+        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd,po,tscn}\"],${step.more}}")?
+        out.push(PlannerCase { project: ContextCase { title: "", config, base: .None, bytes: step.bytes }, cache: "$home/cache" })
+    }
+    out
+}
+
+priv fn session_json(title: str, cases: [PlannerCase], steps: [SessionStep]) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for i in 0..cases.len() {
+        let members = planner_members(cases[i], "${cases[i].cache}-typescript")
+        members.push(("choices", texts_json(steps[i].choices)))
+        members.push(("quota", object_of([("limit", count_json(steps[i].requests)), ("followUpLimit", count_json(steps[i].follow_ups))])))
+        items.push(moved_object(members))
+    }
+    moved_list([object_of([("title", clikit.str_json(title)), ("steps", moved_list(items))])])
+}
+
+/// Plays `step` on the project of `c` and adds what the query `planner-sessions` prints for it.
+priv fn play_step(c: PlannerCase, step: SessionStep, mut lines: Vec<str>) -> PlayedStep needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, std.sys.Clock, EndSignals, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault, Invalid, std.json.Bad } {
+    let (planner, plan, config) = planned_case(c)?
+    let before = plan.clone()
+    lines.append_move(plan_lines(plan, .Contexts))
+    provide { ModelWire.Choosing(step.choices.clone()) } {
+        let runner = review_runner(planner.store, 1, false)?
+        let pending = request_batches(plan, config)?
+        let calls = open_calls(sample_client()?)
+        let quota = BatchQuota { requests: step.requests, follow_ups: step.follow_ups }
+        let ran = try run_session(runner, mut calls, mut plan, config, quota, pending, { _ => {} }, { p => try refresh_plan(mut planner, mut p) })
+        end_calls(move calls)
+        let left = ran?.len()
+        let asked: Vec<(u64, u64)> = []
+        for body in AskedBodies.bodies() {
+            let request = parse_js(body)?
+            let related: u64 = if js_member(js_member(request, "state"), "related") is .List { items } { items.len() } else { 0 }
+            asked.push((js_members(js_member(request, "questions")).len(), related))
+            lines.push("asked [${asked[asked.len() - 1].0},$related,\"${checksum(body)}\"]")
+        }
+        let report = report_data(plan.clone(), left, REPORT_TIME)
+        let queues: Vec<str> = []
+        for at in review_candidates(report, false) { queues.push(result_queue(report, report.results[at]).clone()) }
+        lines.push("left $left ${joined(queues, " ")}")
+        lines.append_move(plan_lines(plan, .Contexts))
+        PlayedStep { asked, before, after: plan, left, queues }
+    }
+}
+
+/// Plays `steps` one after the other, asserts that TypeScript sees the same and gives what they did.
+priv fn play_session(mut r: Recording, title: str, steps: [SessionStep]) -> Vec<PlayedStep> needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, std.sys.Clock, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault, Invalid, std.json.Bad, std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("argus-session")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let home = std.sys.Fs.resolve(t.path())?
+    let cases = session_cases(home, steps)?
+    let out: Vec<PlayedStep> = []
+    let lines: Vec<str> = ["## $title"]
+    provide { Child.Fixed(git_test_vars(home)), EndSignals.Noted([]) } {
+        for i in 0..steps.len() {
+            lines.push("step $i")
+            out.push(play_step(cases[i], steps[i], mut lines)?)
+        }
+    }
+    assert_same(title, answer(mut r, title, home, "planner-sessions", [input_file(home, session_json(title, cases, steps))?])?, std.text.join(lines, "\n"))
+    out
+}

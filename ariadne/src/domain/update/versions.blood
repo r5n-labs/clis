@@ -1,0 +1,115 @@
+namespace ariadne
+
+priv const VERSION_NUMBERS: u64 = 3
+
+/// `ReleaseTags`: the releases that the registry calls `latest` and `next`.
+@derive(std.Eq, std.Show)
+priv struct ReleaseTags {
+    latest: Option<str> = .None
+    next: Option<str> = .None
+}
+
+/// `isSemver`: whether `version` is a whole semantic version, without a `v` before it.
+priv fn is_semver(version: str) -> bool {
+    let plus: u64 = version.find("+") ?? version.len()
+    let dash: u64 = version[..plus].find("-") ?? plus
+    let numbers = version[..dash].clone().split(".")
+    if numbers.len() != VERSION_NUMBERS || !numbers.all({ n => is_version_number(n) }) { return false }
+    (dash == plus || are_identifiers(version[dash + 1..plus])) && (plus == version.len() || are_identifiers(version[plus + 1..]))
+}
+
+/// `0|[1-9]\d*`.
+priv fn is_version_number(text: str) -> bool {
+    is_digits(text) && (text.len() == 1 || text.byte(0) != '0')
+}
+
+priv fn is_digits(text: str) -> bool {
+    for i in 0..text.len() { if !is_digit(text.byte(i)) { return false } }
+    !text.is_empty()
+}
+
+/// Whether `text` holds identifiers of letters, digits and hyphens with dots between them.
+priv fn are_identifiers(text: str) -> bool {
+    for word in text.split(".") {
+        if word.is_empty() { return false }
+        for i in 0..word.len() {
+            let b = word.byte(i)
+            if !is_letter(b) && !is_digit(b) && b != '-' { return false }
+        }
+    }
+    true
+}
+
+/// `isPrerelease`: whether a hyphen stands before the build data of `version`.
+priv fn is_prerelease(version: str) -> bool {
+    let plus: u64 = version.find("+") ?? version.len()
+    version[..plus].contains("-")
+}
+
+/// `newestRelease`: the newest of `tags` that ari `current` may be offered. Only a pre-release is offered
+/// other pre-releases.
+priv fn newest_release(current: str, tags: ReleaseTags) -> Option<str> fails { clikit.Fault } {
+    let early = is_semver(current) && is_prerelease(current)
+    let best: Option<str> = .None
+    for tag in [tags.latest.clone(), if early { tags.next.clone() } else { .None }] {
+        let .Some(version) = tag else { continue }
+        if !is_semver(version) || !early && is_prerelease(version) { continue }
+        if best is .Some(known) && version_order(version, known)? <= 0 { continue }
+        best = .Some(version.clone())
+    }
+    best
+}
+
+/// `isNewer`: whether `candidate` is a later release than `current`.
+priv fn is_newer(candidate: Option<str>, current: str) -> bool fails { clikit.Fault } {
+    let .Some(version) = candidate else { return false }
+    is_semver(current) && version_order(version, current)? > 0
+}
+
+/// `Bun.semver.order` for two semantic versions: 1 when `a` is the later one, -1 when `b` is, and 0 when
+/// only their build data differ.
+priv fn version_order(a: str, b: str) -> i64 fails { clikit.Fault } {
+    let (left, right) = (release_numbers(a)?, release_numbers(b)?)
+    for i in 0..VERSION_NUMBERS {
+        if left[i] != right[i] { return if left[i] > right[i] { 1 } else { -1 } }
+    }
+    let (early, late) = (prerelease_words(a), prerelease_words(b))
+    if early.is_empty() || late.is_empty() { return if early.is_empty() == late.is_empty() { 0 } else if early.is_empty() { 1 } else { -1 } }
+    for i in 0..std.num.min(early.len(), late.len()) {
+        let order = identifier_order(early[i], late[i])
+        if order != 0 { return order }
+    }
+    if early.len() == late.len() { 0 } else if early.len() > late.len() { 1 } else { -1 }
+}
+
+/// The three numbers of `version`. Bun refuses those that need more than 64 bits.
+priv fn release_numbers(version: str) -> Vec<u64> fails { clikit.Fault } {
+    let end: u64 = std.text.find_byte_from(version, 0, { b => b == 0x2d || b == 0x2b }) ?? version.len()
+    let out: Vec<u64> = []
+    for word in version[..end].clone().split(".") {
+        out.push(std.num.parse_u64(word) catch { _ => fail plain_fault("Invalid SemVer: $version\n") })
+    }
+    out
+}
+
+/// The identifiers of the pre-release `version`, none when it is a release.
+priv fn prerelease_words(version: str) -> Vec<str> {
+    let plus: u64 = version.find("+") ?? version.len()
+    let .Ok(dash) = try version[..plus].find("-") else { return [] }
+    version[dash + 1..plus].clone().split(".")
+}
+
+/// Numbers come before words and follow each other by their value, words by their bytes. A number that
+/// needs more than 64 bits is a word to Bun.
+priv fn identifier_order(a: str, b: str) -> i64 {
+    let (left, right) = (identifier_number(a), identifier_number(b))
+    if left is .Some(x) && right is .Some(y) { return if x == y { 0 } else if x > y { 1 } else { -1 } }
+    if left.is_some() != right.is_some() { return if left.is_some() { -1 } else { 1 } }
+    if a == b { 0 } else if a > b { 1 } else { -1 }
+}
+
+priv fn identifier_number(text: str) -> Option<u64> {
+    if !is_digits(text) { return .None }
+    let read: Option<u64> = try std.num.parse_u64(text)
+    read
+}

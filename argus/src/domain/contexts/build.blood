@@ -1,0 +1,167 @@
+namespace argus
+
+priv const EXPANDED_SOURCE_BYTES: u64 = 85000
+priv const SUPPORTING_BYTES: u64 = 16000
+priv const ENVELOPE_RESERVE_BYTES: u64 = 2000
+priv const QUESTION_KEY: str = ",\"question\":"
+priv const CHANGES_NOTE: str = "Before dependencies come from the baseline commit; after dependencies come from the working tree. Callers, runtime configuration and intentional contract changes may still be missing."
+
+/// Makes the contexts of a run, `ContextBuilder` in ContextBuilder.ts. `evidence` holds what the
+/// target `place` rests on for each context mode, before and after expansion, until another target
+/// comes. `selected` counts how often a target was looked at.
+priv struct ContextBuilder {
+    request_bytes: u64
+    place: Option<TargetPlace> = .None
+    evidence: Vec<(str, bool, ContextEvidence)> = []
+    selected: u64 = 0
+}
+
+/// What a model sees of the target at `at` when it is asked `q`, `build` in ContextBuilder.ts.
+/// `expanded` gives more to a question that the first context did not answer.
+priv fn build_context(mut b: ContextBuilder, mut v: ProjectVersions, at: ReviewTarget, q: ContextQuestion, expanded: bool = false) -> ReviewContext fails { clikit.Fault } {
+    match at {
+        .Source(place) => source_context(mut b, mut v.current, v.modules, place, q, expanded)?,
+        .Change(change) => change_context(b.request_bytes, mut v, change, q, expanded)?,
+    }
+}
+
+/// The mode that a question asks for, or the one that its expansion takes.
+priv fn context_mode(q: ContextQuestion, expanded: bool) -> str {
+    if expanded && q.context != "file" { "references" } else { q.context.clone() }
+}
+
+priv fn source_context(mut b: ContextBuilder, mut p: Project, modules: [TsModule], at: TargetPlace, q: ContextQuestion, expanded: bool) -> ReviewContext fails { clikit.Fault } {
+    check_language(p.indexes, p.kinds[at.file])?
+    let mode = context_mode(q, expanded)
+    let entry = source_evidence(mut b, mut p, modules, at, q.context, mode, expanded)
+    let support = supporting_evidence(b.request_bytes, b.evidence[entry].2, q.bytes)
+    add_translations(mut support, mut p, modules, at)?
+    add_scenes(mut support, p, p.files.files[at.file].path, mode)
+    let group = p.files.files[at.file].targets[at.target].group.clone()
+    if expanded && (group == "methods" || group == "tests") { add_usages(mut support, mut p, modules, at) }
+    finished_context(p, p.files.files[at.file].path, p.files.files[at.file].language, b.evidence[entry].2, support, q)?
+}
+
+/// Adds the scenes of the script at `path` when the whole of its surroundings is wanted,
+/// `frameworkEvidence` in AnalysisRegistry.ts.
+priv fn add_scenes(mut support: SupportingEvidence, p: Project, path: str, mode: str) {
+    if mode != "references" && mode != "file" { return }
+    add_godot_evidence(p.indexes.scripts.runtime, p.files, p.indexes.resources, path, mut support)
+}
+
+/// The place in `b.evidence` of what the target at `at` rests on, which is collected once for every
+/// question with the same context, `evidence` in ContextBuilder.ts.
+priv fn source_evidence(mut b: ContextBuilder, mut p: Project, modules: [TsModule], at: TargetPlace, context: str, mode: str, expanded: bool) -> u64 {
+    if b.place != .Some(at) {
+        b.place = .Some(at)
+        b.evidence = []
+    }
+    let known = b.evidence.find_index { entry => entry.0 == context && entry.1 == expanded }
+    if known is .Some(entry) { return entry }
+    b.selected += 1
+    let fixtures = is_test_target(mut p, at)
+    b.evidence.push((context.clone(), expanded, collect_evidence(b.request_bytes, mut p, modules, at, context, mode, expanded, fixtures)))
+    b.evidence.len() - 1
+}
+
+/// `collectEvidence` in ContextBuilder.ts for a target of a file.
+priv fn collect_evidence(request_bytes: u64, mut p: Project, modules: [TsModule], at: TargetPlace, context: str, mode: str, expanded: bool, fixtures: bool) -> ContextEvidence {
+    let file = p.files.files[at.file]
+    let target = file.targets[at.target]
+    if mode == "target" { return measured_evidence(ContextEvidence { source: commented_source(target) }) }
+    let options = ReferenceOptions { depth: .Some(if mode == "class" { 0 } else if expanded { 2 } else { 1 }), fixtures, source_bytes: if expanded { .Some(EXPANDED_SOURCE_BYTES) } else { .None } }
+    let own = target.source.clone()
+    let notes: Vec<str> = []
+    if target.group == "classes" && (context == "class" || context == "references") {
+        if architecture_overview(target, file, request_bytes) is .Some(overview) {
+            own = overview
+            notes.push(OVERVIEW_NOTE.clone())
+        }
+    }
+    let kind = p.kinds[at.file]
+    let selection = if notes.is_empty() {
+        select_references(mut p.indexes, kind, p.files, modules, target, options)
+    } else {
+        let prepared = target.clone()
+        prepared.source = own.clone()
+        select_references(mut p.indexes, kind, p.files, modules, prepared, options)
+    }
+    let e = match move selection {
+        .Some(s) => ContextEvidence { source: s.source.clone(), related: s.related.clone(), unresolved: s.unresolved.clone(), scope: s.scope.clone(), notes },
+        .None => ContextEvidence { source: own, unresolved: if mode == "references" { .Some([]) } else { .None }, notes },
+    }
+    if mode == "file" { e.source = file.source.clone() }
+    measured_evidence(move e)
+}
+
+/// The source of `target` below its documentation and its comments, without what is empty.
+priv fn commented_source(target: SourceTarget) -> str {
+    let parts: Vec<str> = []
+    if target.documentation is .Some(text) { parts.push(text.clone()) }
+    parts.push(if target.leading_comments is .Some(text) { text.clone() } else { target.comments.clone() })
+    parts.push(target.source.clone())
+    std.text.join(parts.filter { part => !part.is_empty() }, "\n")
+}
+
+priv fn measured_evidence(move e: ContextEvidence) -> ContextEvidence {
+    e.bytes = evidence_bytes(e)
+    e
+}
+
+/// The evidence beside `e`, which may take what the request has left.
+priv fn supporting_evidence(request_bytes: u64, e: ContextEvidence, question_bytes: u64) -> SupportingEvidence {
+    let used = e.bytes + QUESTION_KEY.len() + question_bytes + ENVELOPE_RESERVE_BYTES
+    let left = if used < request_bytes { request_bytes - used } else { 0 }
+    SupportingEvidence { budget: std.num.min(SUPPORTING_BYTES, left), notes: e.notes.clone() }
+}
+
+/// Puts `e`, `support` and the files that `q` names into the context of the file at `path`.
+priv fn finished_context(p: Project, path: str, language: str, e: ContextEvidence, support: SupportingEvidence, q: ContextQuestion) -> ReviewContext fails { clikit.Fault } {
+    let texts = e.related.clone()
+    let places: Map<str, u64> = Map.new()
+    for i in 0..texts.len() { places.insert(texts[i].0.clone(), i) }
+    for pair in support.related {
+        let .Some(at) = places.lookup(pair.0) else {
+            places.insert(pair.0.clone(), texts.len())
+            texts.push(pair.clone())
+            continue
+        }
+        let former = texts[at].1.clone()
+        texts[at].1 = if former.is_empty() || pair.1.is_empty() { "$former${pair.1}" } else { "$former\n\n${pair.1}" }
+    }
+    if q.missing is .Some(pattern) { fail fault("Context pattern $pattern for ${q.id} matched no readable files", "") }
+    for i in q.files {
+        let file = p.files.files[i]
+        if file.path == path { continue }
+        if places.lookup(file.path) is .Some(at) {
+            texts[at].1 = file.source.clone()
+            continue
+        }
+        places.insert(file.path.clone(), texts.len())
+        texts.push((file.path.clone(), file.source.clone()))
+    }
+    let names: Vec<str> = []
+    for pair in texts { names.push(pair.0.clone()) }
+    let related: Vec<RelatedSource> = []
+    for at in sorted_places(names) { related.push(RelatedSource { path: texts[at].0.clone(), source: texts[at].1.clone() }) }
+    let notes = distinct_texts(support.notes)
+    ReviewContext {
+        language: language.clone(),
+        path: path.clone(),
+        source: e.source.clone(),
+        related,
+        unresolved: if e.unresolved is .Some(gaps) { if gaps.is_empty() { .None } else { .Some(gaps.clone()) } } else { .None },
+        reference_scope: e.scope.clone(),
+        notes: if notes.is_empty() { .None } else { .Some(notes) },
+    }
+}
+
+/// The texts of `items` without those that came before.
+priv fn distinct_texts(items: [str]) -> Vec<str> {
+    let seen: Set<str> = Set.new()
+    let out: Vec<str> = []
+    for item in items {
+        if seen.insert(item.clone()) { out.push(item.clone()) }
+    }
+    out
+}

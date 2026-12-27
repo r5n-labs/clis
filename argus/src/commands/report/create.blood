@@ -1,11 +1,11 @@
 namespace argus
 
 /// `argus report create`.
-priv fn run_report_create(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, FileMode, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+priv fn run_report_create(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, FileMode, clikit.Sys, clikit.Console, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, Child, NativeTrees } fails { clikit.Fault } {
     let loaded = open_review(call)?
     let base = asked_base(call, loaded, call.interactive)?
     let files = capture_files(loaded)?
-    let report = fresh_report(call, loaded, FreshReview { store: evaluation_store(loaded), base: base.clone(), only: only_globs(call), counts_requests: true })?
+    let report = fresh_report(loaded, FreshReview { store: evaluation_store(loaded), base: base.clone(), only: only_globs(call), counts_requests: true })?
     save_review(call, loaded, base, files, move report)?
 }
 

@@ -74,7 +74,7 @@ test "syntax: a tree that cannot be read whole is refused, and closed" {
             (TreeFault.BadNames, "A name of grammar number 0 is not UTF-8"),
         ] {
             let (failure, made, closed) = faulty_parse("const a = 1;", c.0)
-            assert failure.tag == EXIT_TAG && failure.message == "Cannot parse a.ts" && failure.causes == [c.1]
+            assert failure.tag == EXIT_TAG && failure.message == "Cannot parse a.ts" && failure.causes == [c.1.clone()]
             assert made == 1 && closed == 1
         }
     }
@@ -90,7 +90,7 @@ test "syntax: a source that gives no tree is refused, and nothing is closed" {
             (4095, "tree-sitter gave no tree"),
         ] {
             let (failure, _, closed) = faulty_parse("const a = 1;", .NoTree, c.0)
-            assert failure.message == "Cannot parse a.ts" && failure.causes == [c.1] && closed == 0
+            assert failure.message == "Cannot parse a.ts" && failure.causes == [c.1.clone()] && closed == 0
         }
     }
 }
@@ -115,5 +115,91 @@ test "syntax: the foreign calls refuse an unknown grammar, a handle that is no t
         assert NativeTrees.names(0, false, mut little, mut ends) == 0
         assert NativeTrees.names(0, false, mut text, mut few) == 0
         for language in 0u32..4 { assert NativeTrees.names(language, false, mut text, mut ends) > 0 }
+    }
+}
+
+/// Every character that musl calls white space.
+priv const SPACES: str = "\t\n\u{B}\u{C}\r \u{85}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{205F}\u{3000}"
+
+/// The neighbours of those characters, and the spaces of Unicode that musl leaves out.
+priv const NO_SPACES: str = "\u{8}\u{E}\u{1F}!\u{84}\u{86}\u{A0}\u{1680}\u{180E}\u{1FFF}\u{2007}\u{200B}\u{2027}\u{202A}\u{202F}\u{205E}\u{2060}\u{2FFF}\u{3001}\u{FEFF}"
+
+/// Letters and other characters from every part of musl's table, and from the planes after it.
+priv const LETTERS: str = "az_$1aéżß×Ωж٣अ中한\u{2118}\u{10400}\u{1D49C}🦊\u{1FFFF}\u{20000}\u{2FFFD}\u{2FFFE}\u{30000}\u{E0100}"
+
+/// The code point `c` as `U+03000`.
+priv fn code_label(c: u32) -> str {
+    let out = "U+"
+    for place in [16u32, 12, 8, 4, 0] {
+        let digit = ((c >> place) & 15).to_u64()
+        out.push(HEX_DIGITS[digit..digit + 1])
+    }
+    out
+}
+
+/// The characters of `text`, each with its label.
+priv fn labelled(text: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let at = 0u64
+    for c: u32 in text.chars() {
+        let (_, width) = char_at(text, at)
+        out.push((code_label(c), text[at..at + width].clone()))
+        at += width
+    }
+    out
+}
+
+/// Sources whose trees depend on what the scanners of the grammars take for white space, letters
+/// and digits.
+priv fn character_samples() -> Vec<Sample> {
+    let out: Vec<Sample> = []
+    for (label, c) in labelled("$SPACES$NO_SPACES") {
+        out.push(ts("$label before a line end", "let a = 1$c\nlet b = 2\n"))
+        out.push(tsx("$label in JSX text", "a = <p>\n$c</p>;\n"))
+        out.push(tres("$label before a string", "[resource]\na = $c\"b\"\n"))
+    }
+    for (label, c) in labelled(LETTERS) {
+        out.push(ts("in and $label", "let a = b\nin$c = 3\n"))
+        out.push(ts("instanceof and $label", "let a = b\ninstanceof$c = 3\n"))
+    }
+    out.push(ts("after a block", "const f = ({ a }\u{3000}: { a: number }) => a;\nif (a) { b }\u{2003}\nc\n"))
+    out.push(ts("before comments", "let a = 1\n\u{3000}// b\n\u{2003}/* c */\u{3000}let d = 2\n"))
+    out.push(ts("before an HTML comment", "let a = 1\n\u{3000}--> b\nlet c = 2\n"))
+    out.push(ts("around question marks", "const a = b\u{3000}? c : d;\nfunction f(a?\u{3000}: number) {}\n"))
+    for digit in ["0", "5", "9", "٣", "c"] {
+        out.push(ts("a question mark and $digit", "a = b ?.$digit : 1;\nfunction f(d? .$digit) {}\ne = b ? .$digit : 1;\n"))
+    }
+    out.push(tsx("JSX", "const ż = (\n  <p>\u{3000}b {c}\u{3000}\n\u{2003}<b />\n\u{A0}\n\u{3000}\n</p>\u{3000}\n)\nindeksé(ż)\n"))
+    out.push(tres("Godot resource", "[gd_resource type=\u{3000}\"Theme\" format=3]\n\n[resource]\na = {\u{2003}\"k\":\u{3000}\"v\" }\nb = [\u{A0}\"c\"]\n"))
+    out
+}
+
+test "syntax: the characters that the scanners take for spaces, letters and digits are those of web-tree-sitter" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("syntax-characters")?
+        let samples = character_samples()
+        let shown: Vec<str> = []
+        for s in samples {
+            let tree = sample_tree(s)?
+            shown.push("${s.path} ${lines_digest(tree_lines(tree, field_names(tree)))}")
+        }
+        assert_same("characters", answer(mut r, "characters", t.path(), "syntax-digests", [samples_json(samples)])?, std.text.join(shown, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "syntax: Unicode spaces before a line end and identifiers that begin with in and a letter are read" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for s in [
+            ts("space.ts", "let a = 1\u{3000}\nlet b = 2\n"),
+            ts("in.ts", "let a = b\niné = 3\n"),
+            ts("instanceof.ts", "let a = b\ninstanceofé = 3\n"),
+            tsx("element.tsx", "const a = <p>\u{3000}b</p>\u{3000}\nconst c = 1\n"),
+            tres("resource.tres", "[resource]\na = \u{3000}\"b\"\n"),
+        ] {
+            assert !parse_outcome(s).contains("SyntaxNotUnderstood")
+        }
     }
 }

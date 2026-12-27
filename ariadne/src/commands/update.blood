@@ -1,0 +1,96 @@
+namespace ariadne
+
+/// What a person asked `ari update` for.
+priv struct UpdateOptions {
+    /// `--apply`: "Update ari through the package manager that installed it; a person runs it in a terminal".
+    apply: bool = false
+    /// `--dry-run`, `-d`: "Show the command that --apply would run, and run nothing".
+    dry_run: bool = false
+    /// `--notify`: "Turn the update notices and the daily check on or off: on or off".
+    notify: Option<str> = .None
+    json: bool = false
+}
+
+/// What `ari update` answers: the setting of the notices with `--notify`, a report without it.
+priv enum UpdateAnswer { Notices { setting: NotifySetting }, Report { report: UpdateReport } }
+
+/// `runUpdate`: "Check for a newer ari, or update it with --apply", for ari `current` that runs from
+/// `entry`.
+priv fn run_update(current: str, entry: str, options: UpdateOptions) -> UpdateAnswer needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    if options.notify is .Some(value) { return .Notices { setting: store_notify(value, options.apply || options.dry_run)? } }
+    let applies = options.apply && !options.dry_run
+    if applies { require_attended(options.json)? }
+    let method = install_method(entry)
+    if options.apply || options.dry_run { let _ = require_method(method, entry)? }
+    let checked = foreground_check(current)?
+    let report = update_report(current, checked, method)?
+    let .Some(manager) = method else { return .Report { report } }
+    let up_to_date = checked.latest.is_some() && !report.update_available
+    if up_to_date || !options.apply && !options.dry_run { return .Report { report } }
+    let present = user_install_present()?
+    if !applies {
+        report.user_install = .Some(if present { .Planned } else { .Absent })
+        return .Report { report }
+    }
+    run_manager(manager_run(manager, target_version(current, checked.latest))?)?
+    if present { continue_user_install(checked.latest)? }
+    report.applied = true
+    report.user_install = .Some(if present { .Ran } else { .Absent })
+    .Report { report }
+}
+
+/// `foregroundCheck`: `check_now`, and then the lock of whoever started this ari for it.
+priv fn foreground_check(current: str) -> CheckResult needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    let checked = try check_now(current)
+    release_refresh_lock()?
+    let result = checked?
+    if result.warning is .Some(warning) { write_warnings([warning.clone()]) }
+    result
+}
+
+/// `updateDocument`.
+priv fn update_report(current: str, checked: CheckResult, method: Option<InstallMethod>) -> UpdateReport needs { UserPlaces } fails { clikit.Fault } {
+    let version = target_version(current, checked.latest)
+    UpdateReport {
+        current: current.clone(),
+        latest: checked.latest.clone(),
+        update_available: is_newer(checked.latest, current)?,
+        checked_at: checked.checked_at.clone(),
+        method,
+        command: if method is .Some(own) { .Some(std.text.join(update_words(own, version), " ")) } else { .None },
+        reason: checked.reason.clone(),
+        notify: notify_setting()?,
+    }
+}
+
+/// `storeNotify`: keeps what `--notify` says, which goes with none of the other options (`combined`).
+priv fn store_notify(value: str, combined: bool) -> NotifySetting needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    if combined { fail clikit.usage_error("--notify cannot be combined with --apply or --dry-run", "Run them one at a time") }
+    for (name, setting) in NOTIFY_SETTINGS {
+        if name != value { continue }
+        set_cli_state(NOTIFY_KEY, value)?
+        return setting
+    }
+    fail clikit.usage_error("--notify takes on or off, not \"$value\"", "Run 'ari update --notify off' or 'ari update --notify on'")
+}
+
+/// `requireAttended`: refuses `--apply` unless a person runs it.
+priv fn require_attended(json: bool) needs { std.sys.Env, std.sys.Stdio } fails { clikit.Fault } {
+    if inside_run() {
+        fail clikit.fault("UpdateInsideRun", "'$UPDATE_APPLY_COMMAND' refuses to run inside an unattended 'ari run' ($RUN_VARIABLE is set)", "A person runs '$UPDATE_APPLY_COMMAND' outside the agent's session")
+    }
+    if std.sys.Stdio.is_tty(0) && std.sys.Stdio.is_tty(1) && !json { return }
+    fail clikit.fault(
+        "UpdateNeedsTerminal",
+        "'$UPDATE_APPLY_COMMAND' installs a new ari, so it runs only when a person starts it in a terminal: stdin and stdout must both be terminals, without --json",
+        "A person runs '$UPDATE_APPLY_COMMAND' in a terminal; 'ari update --dry-run' shows the command without running it",
+    )
+}
+
+/// What `answer` prints: a document with `--json`, a text without it.
+priv fn update_answer_text(answer: UpdateAnswer, json: bool) -> str {
+    match answer {
+        .Notices { setting } => if json { clikit.pretty(notify_json(setting)) } else { "${render_notify(setting)}\n" },
+        .Report { report } => if json { clikit.pretty(update_report_json(report)) } else { "${render_update(report)}\n" },
+    }
+}

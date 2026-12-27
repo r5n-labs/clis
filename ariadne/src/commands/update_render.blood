@@ -1,0 +1,88 @@
+namespace ariadne
+
+/// `UserInstallStep`: what becomes of the user-scope install after an update.
+@derive(Copy, Eq)
+pub enum UserInstallStep { Planned, Ran, Absent }
+
+pub const USER_INSTALL_STEPS: [(str, UserInstallStep); 3] = [("planned", .Planned), ("ran", .Ran), ("absent", .Absent)]
+
+/// `UpdateDocument`: the answer of `ari update`.
+priv struct UpdateReport {
+    current: str
+    latest: Option<str> = .None
+    update_available: bool = false
+    checked_at: Option<str> = .None
+    method: Option<InstallMethod> = .None
+    /// The command that updates this ari, when ari knows its package manager.
+    command: Option<str> = .None
+    /// Why the newest release is not known.
+    reason: Option<str> = .None
+    notify: NotifySetting = .On
+    applied: bool = false
+    user_install: Option<UserInstallStep> = .None
+}
+
+/// `renderUpdate`.
+priv fn render_update(report: UpdateReport) -> str {
+    let lines: Vec<str> = [update_status_line(report)]
+    lines.append_move(update_action_lines(report))
+    if report.notify == .Off { lines.push("Update notices are off; 'ari update --notify on' turns them on.") }
+    std.text.join(lines, "\n")
+}
+
+/// `renderNotify`.
+priv fn render_notify(setting: NotifySetting) -> str {
+    match setting {
+        .On => "Update notices are on: ari checks for a newer release at most once a day.",
+        .Off => "Update notices are off: ari checks for a newer release only when you run 'ari update'.",
+    }
+}
+
+priv fn update_status_line(report: UpdateReport) -> str {
+    let .Some(latest) = report.latest else { return "Ariadne ${report.current}; the newest release is unknown: ${report.reason ?? "no answer"}." }
+    if report.update_available { return "Ariadne $latest is available (this is ${report.current})." }
+    "Ariadne ${report.current} is up to date (the newest release is $latest)."
+}
+
+priv fn update_action_lines(report: UpdateReport) -> Vec<str> {
+    let command: str = report.command ?? ""
+    if report.user_install.is_some() || report.applied {
+        let lines: Vec<str> = [if report.applied { "Updated with: $command" } else { "Would run: $command" }]
+        if report.user_install is .Some(own) { lines.push(user_install_text(own)) }
+        return lines
+    }
+    if !report.update_available && report.latest.is_some() { return [] }
+    if report.method.is_none() { return ["This ari was not installed by a package manager that ari knows; update it by hand."] }
+    ["Update with: $UPDATE_APPLY_COMMAND (runs '$command')"]
+}
+
+priv fn user_install_text(step: UserInstallStep) -> str {
+    match step {
+        .Absent => "No user-scope install of ari exists, so there is nothing more to update.",
+        .Planned => "Then the new ari runs its user-scope install, which shows its changes and asks before it writes.",
+        .Ran => "The new ari ran its user-scope install.",
+    }
+}
+
+/// The document of `ari update`.
+priv fn update_report_json(report: UpdateReport) -> std.json.Value {
+    let method: Option<str> = if report.method is .Some(own) { .Some(name_of(INSTALL_METHODS, own)) } else { .None }
+    let step: Option<str> = if report.user_install is .Some(own) { .Some(name_of(USER_INSTALL_STEPS, own)) } else { .None }
+    js_object([
+        ("applied", std.json.Value.Bool(report.applied)),
+        ("checkedAt", clikit.opt_json(report.checked_at)),
+        ("command", clikit.opt_json(report.command)),
+        ("current", clikit.str_json(report.current)),
+        ("latest", clikit.opt_json(report.latest)),
+        ("method", clikit.opt_json(method)),
+        ("notify", clikit.str_json(name_of(NOTIFY_SETTINGS, report.notify))),
+        ("reason", clikit.opt_json(report.reason)),
+        ("updateAvailable", std.json.Value.Bool(report.update_available)),
+        ("userInstall", clikit.opt_json(step)),
+    ])
+}
+
+/// The document of `ari update --notify`.
+priv fn notify_json(setting: NotifySetting) -> std.json.Value {
+    js_object([("notify", clikit.str_json(name_of(NOTIFY_SETTINGS, setting)))])
+}

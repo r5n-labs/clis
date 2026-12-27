@@ -1,0 +1,194 @@
+namespace ariadne
+
+/// How many made versions and addresses a recording keeps, and how many more it compares.
+priv const KEPT_RELEASES: u64 = 400
+priv const LIVE_RELEASES: u64 = 20_000
+priv const KEPT_ADDRESSES: u64 = 400
+priv const LIVE_ADDRESSES: u64 = 20_000
+
+/// Versions as the ari that runs, the tag `latest` and the tag `next`.
+priv const RELEASE_CASES: str = r#"["0.12.1","0.13.0",null]
+["0.12.1","0.12.1","0.14.0-beta.1"]
+["0.12.1","0.13.0-rc.1","0.14.0-beta.1"]
+["0.12.1",null,"0.14.0-beta.1"]
+["0.13.0-beta.1","0.12.1","0.13.0-beta.2"]
+["0.13.0-beta.1","0.13.0","0.13.0-beta.2"]
+["0.13.0-beta.1","0.13.0",null]
+["0.13.0-beta.1",null,"not-a-version"]
+["1.2.3+build.5","1.2.3+build.6","1.2.3"]
+["10.20.30-alpha.beta+exp.sha","10.20.30-alpha.beta.1","10.20.30-alpha.beta+exp-sha"]
+["1.2.3+a-b","1.2.4","1.2.5-0"]
+["1.2","v1.2.3","01.2.3"]
+["","latest","1.2.3 "]
+["1.2.3-","1.2.3+","1.2.3-a..b"]
+["1.2.3-01","1.2.3-1","1.2.3-2"]
+["1.2.3-9","1.2.3-10","1.2.3-a"]
+["1.2.3-99999999999999999999","1.2.3-100000000000000000000","1.2.3-5"]
+["1.2.3-a.9","1.2.3-a.10","1.2.3-a"]
+["1.2.3-A","1.2.3-a","1.2.3--"]
+["99999999999999999999.0.0","99999999999999999999.0.1","1.0.0"]
+["1.0.0","99999999999999999999.0.0",null]
+["1.0.0-a","99999999999999999999.0.0",null]
+["1.0.0-a","18446744073709551615.0.0","18446744073709551614.0.0"]"#
+
+/// What the variables of a registry hold: that of ari and that of npm.
+priv const ADDRESS_CASES: str = r##"[null,null]
+["",""]
+["  ","\t"]
+["https://registry.example.com",null]
+[null,"https://registry.example.com/npm"]
+["","https://registry.example.com/npm/"]
+[" http://one.example/ ","http://two.example/"]
+["not a url","http://two.example/"]
+["http://someone:hunter2@127.0.0.1:4873/?token=x#frag",null]
+["http://a@b@c/d",null]
+["http://user@/",null]
+["ftp://a.example/",null]
+["file:///srv/npm",null]
+["http//a.example",null]
+["http:a.example",null]
+["HTTPS:\\\\A.Example\\npm\\",null]
+["http:///a.example",null]
+["https://a.example:443/x",null]
+["https://a.example:80/x",null]
+["http://a.example:0080",null]
+["http://a.example:",null]
+["http://a.example:65535",null]
+["http://a.example:65536",null]
+["http://a.example:000000000000000000000000000001",null]
+["http://a.example:8x",null]
+["http://a.example:-1",null]
+["http://a:b:c",null]
+["http://a.example/%7e/../b/./c/%2E%2e/d?x",null]
+["http://a.example/a//b/..",null]
+["http://a.example/a/b/.",null]
+["http://a.example/^|`{}\"<>'%zz é\u007f",null]
+["http://a.example?x=/",null]
+["http://a.example#/",null]
+["ht\ntp://a\t.example/\r",null]
+["http://%41.example/",null]
+["http://a%2fb/",null]
+["http://a%",null]
+["http://a%4",null]
+["http://a%ff/",null]
+["http://a b/",null]
+["http://a^b/",null]
+["http://a_b.example/",null]
+["http://-a-/",null]
+["http://ü.example/",null]
+["http://ß.example/",null]
+["http://xn--tda.example/",null]
+["http://xn--a/",null]
+["http://127.1/",null]
+["http://0x7F.1/",null]
+["http://010.0.0.1/",null]
+["http://09/",null]
+["http://0x/",null]
+["http://0xg/",null]
+["http://1../",null]
+["http://1./",null]
+["http://a.1/",null]
+["http://1.2.3.4.5/",null]
+["http://1.2.3.256/",null]
+["http://1.256.3.4/",null]
+["http://4294967295/",null]
+["http://4294967296/",null]
+["http://99999999999999999999999/",null]
+["http://[::1]:4873/x",null]
+["http://[1:0:0:2:0:0:0:3]/",null]
+["http://[1:0:0:2:3:0:0:4]/",null]
+["http://[1:0:2:3:4:5:6:7]/",null]
+["http://[2001:DB8::]/",null]
+["http://[::ffff:1.2.3.4]/",null]
+["http://[::1%25en0]/",null]
+["http://[::1]x/",null]
+["http://[::1/",null]
+["http://[]/",null]
+["http://",null]
+["http:",null]
+[":",null]
+["http://.",null]
+["http://a..b/",null]"##
+
+priv const RELEASE_PIECES: [str; 24] = ["0", "1", "2", "10", "01", "9", ".", ".", ".", "-", "-", "+", "a", "b", "rc", "beta", "A", "1.0.0", "1.0.0-", "2.1.0-rc.", "18446744073709551616", "0.1.", " ", "é"]
+priv const ADDRESS_PIECES: [str; 52] = [
+    "http://", "http://", "https://", "http:", "HTTP:/", "\\", "/", "/", "//", "..", ".", "%2e", "%2E", "%41", "%zz", "%", "a", "B", "example", ".com", ":80", ":443", ":", "8080", "0", "1", "127", "255", "256", "0x", "0x1f", "010", "@", "u:p@", "?", "#",
+    "[::1]", "[", "]", "::", "1:2", " ", "\t", "^", "|", "\"", "'", "é", "xn--", "-", "_", "~",
+]
+
+/// The items of the list `given`: texts, and `null` for what is not there.
+priv fn configured_texts(given: std.json.Value) -> Vec<Option<str>> {
+    items_of(given).map({ one => one.as_str() })
+}
+
+priv fn release_line(given: std.json.Value) -> str {
+    let words = configured_texts(given)
+    let current: str = words[0].clone() ?? ""
+    let tags = ReleaseTags { latest: words[1].clone(), next: words[2].clone() }
+    let offered = try { optional_json(newest_release(current, tags)?) }
+    let out: Vec<str> = ["${is_semver(current)}", "${is_prerelease(current)}", thrown_line(offered)]
+    for one in [tags.latest.clone(), tags.next.clone()] {
+        if one is .Some(tag) && !is_semver(tag) {
+            out.push("none")
+            continue
+        }
+        out.push(thrown_line(try { std.json.Value.Bool(is_newer(one, current)?) }))
+    }
+    std.text.join(out, " ")
+}
+
+priv fn address_line(given: std.json.Value) -> str {
+    match configured_registry(configured_texts(given)) {
+        .Ok(url) => compact_json(clikit.str_json(url)),
+        .Err(reason) => compact_json(texts_json([reason.clone()])),
+    }
+}
+
+/// The lines of `text`, each of them a JSON value.
+priv fn json_lines(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for line in text.split("\n") { out.push(parse_js(line)?) }
+    out
+}
+
+/// `count` lists of `width` texts that `pieces` make up, with `null` for some of them.
+priv fn thrown_lists(seed: u64, count: u64, pieces: [str], width: u64, most: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let items: Vec<std.json.Value> = []
+        for i in 0..width { items.push(if i > 0 && g.below(4) == 0 { .Null } else { clikit.str_json(thrown(mut g, pieces, most)) }) }
+        out.push(js_list(move items))
+    }
+    out
+}
+
+test "update: versions are read and ordered as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-versions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("update-versions")?
+        let cases = json_lines(RELEASE_CASES)?
+        compare_lines(mut r, t.path(), "cases", "update-versions", cases, cases.map({ one => release_line(one) }))?
+        let made = thrown_lists(91, KEPT_RELEASES, RELEASE_PIECES, 3, 6)
+        assert_same_digests(mut r, "thrown", "update-versions", t.path(), list_json(made.map({ one => copied(one) })), made.map({ one => compact_json(one) }), made.map({ one => release_line(one) }))?
+        let more = thrown_lists(92, live_rounds(LIVE_RELEASES), RELEASE_PIECES, 3, 6)
+        compare_lines(mut r, t.path(), LIVE_TITLE, "update-versions", more, more.map({ one => release_line(one) }))?
+        close_recording(r)?
+    }
+}
+
+test "update: the address of the registry is what TypeScript makes of the variables" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-registries")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("update-registries")?
+        let cases = json_lines(ADDRESS_CASES)?
+        compare_lines(mut r, t.path(), "cases", "update-registries", cases, cases.map({ one => address_line(one) }))?
+        let made = thrown_lists(93, KEPT_ADDRESSES, ADDRESS_PIECES, 2, 8)
+        assert_same_digests(mut r, "thrown", "update-registries", t.path(), list_json(made.map({ one => copied(one) })), made.map({ one => compact_json(one) }), made.map({ one => address_line(one) }))?
+        let more = thrown_lists(94, live_rounds(LIVE_ADDRESSES), ADDRESS_PIECES, 2, 8)
+        compare_lines(mut r, t.path(), LIVE_TITLE, "update-registries", more, more.map({ one => address_line(one) }))?
+        close_recording(r)?
+    }
+}

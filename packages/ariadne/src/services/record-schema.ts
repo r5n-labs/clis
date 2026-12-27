@@ -78,6 +78,7 @@ const CHECK_EVIDENCE_KEYS = [
   "outputTail",
   "timedOut",
 ];
+const COMMIT_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 export function parseRecord(id: string, value: unknown): TaskRecord {
   return withValidation(`task record "${id}"`, `Restore .ari/tasks/${id}.json from git; only ari writes it`, () => {
@@ -102,7 +103,7 @@ function readRecord(value: unknown): TaskRecord {
   return {
     approvals: readList(raw.approvals, "approvals", readApproval),
     attempts: readNonNegativeInteger(raw.attempts, "attempts"),
-    base: readNullableString(raw.base, "base"),
+    base: readBase(raw.base, "base"),
     contractHash: readNullableString(raw.contractHash, "contractHash"),
     evidence: readList(raw.evidence, "evidence", readStageEvidence),
     gatesHash: readOptional(raw.gatesHash, null, (value) => readNullableString(value, "gatesHash")),
@@ -119,6 +120,12 @@ function readRecord(value: unknown): TaskRecord {
     status: readEnum(TASK_STATUSES, raw.status, "status"),
     ...readSignatures(raw.signatures),
   };
+}
+
+function readBase(value: unknown, path: string): string | null {
+  const base = readNullableString(value, path);
+  if (base === null || COMMIT_HASH.test(base)) return base;
+  throw new ValidationError(`${path} must be a full commit hash or null, got ${JSON.stringify(base)}`);
 }
 
 function readSignatures(value: unknown): Pick<TaskRecord, "signatures"> {

@@ -17,15 +17,18 @@ import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
 import { noteQueries } from "./reference-note";
 import { patternQueries } from "./reference-patterns";
+import { policyQueries } from "./reference-policy";
 import { presenceQueries } from "./reference-presence";
 import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
 import { queueQueries } from "./reference-queue";
 import { recordQueries } from "./reference-records";
+import { refreshQueries } from "./reference-refresh";
 import { reviewQueries } from "./reference-review";
 import { runQueries } from "./reference-run";
 import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
+import { setupQueries } from "./reference-setup";
 import { shellQueries } from "./reference-shell";
 import { signingQueries } from "./reference-signing";
 import { sleepQueries } from "./reference-sleep";
@@ -35,7 +38,9 @@ import { storeQueries } from "./reference-store";
 import { taskQueries } from "./reference-tasks";
 import { textQueries } from "./reference-text";
 import { trustQueries } from "./reference-trust";
+import { updateQueries } from "./reference-update";
 import { valueQueries } from "./reference-values";
+import { verifyQueries } from "./reference-verify";
 import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
@@ -58,6 +63,7 @@ const queries: Record<string, Query> = {
   ...memoryQueries,
   ...noteQueries,
   ...patternQueries,
+  ...policyQueries,
   ...presenceQueries,
   ...privacyQueries,
   ...processQueries,
@@ -67,6 +73,7 @@ const queries: Record<string, Query> = {
   ...runQueries,
   ...searchQueries,
   ...settingsQueries,
+  ...setupQueries,
   ...shellQueries,
   ...signingQueries,
   ...sleepQueries,
@@ -76,7 +83,10 @@ const queries: Record<string, Query> = {
   ...taskQueries,
   ...textQueries,
   ...trustQueries,
+  ...refreshQueries,
+  ...updateQueries,
   ...valueQueries,
+  ...verifyQueries,
   ...workflowQueries,
   ...yamlQueries,
 };

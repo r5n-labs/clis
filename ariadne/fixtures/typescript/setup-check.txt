@@ -1,0 +1,604 @@
+=== user
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+writeManifest [["claude","codex","gemini","cursor","copilot"],["claude","agents"],"0.17.1",1767607200000]
+ok ["created","created"]
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Codex CLI are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Gemini CLI are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Cursor are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for GitHub Copilot CLI are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (6 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (6 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (6 more: run 'ari doctor')."},"unreadable":[]}
+installUser ["claude"]
+ok "created"
+installUser ["codex"]
+ok "created"
+installUser ["gemini"]
+ok "created"
+installUser ["cursor"]
+ok "created"
+installUser ["copilot"]
+ok "created"
+installSkill ["claude"]
+ok "created"
+installSkill ["agents"]
+ok "created"
+probes [["user","project","update"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+edit ["files/home/.claude/settings.json","\"timeout\"","\"timeOut\""]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Claude Code are outdated","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are outdated; ask the person to run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","notice":{"key":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","text":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'."},"unreadable":[]}
+probes [["user"],{"agent":"claude","workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Claude Code are outdated","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are outdated; ask the person to run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","notice":{"key":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","text":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'."},"unreadable":[]}
+probes [["user"],{"agent":"codex","workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/home/.codex/hooks.json","{}"]
+ok nothing
+probes [["user"],{"agent":"codex","workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Codex CLI are missing","scope":"user"}],"line":"Setup: ari's user hooks for Codex CLI are missing; ask the person to run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","notice":{"key":"ari: ari's user hooks for Codex CLI are missing. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","text":"ari: ari's user hooks for Codex CLI are missing. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'."},"unreadable":[]}
+put ["files/home/.gemini/settings.json","{"]
+ok nothing
+put ["files/home/.cursor/hooks.json","[]"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Claude Code are outdated","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Codex CLI are missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are outdated; ask the person to run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (1 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (1 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (1 more: run 'ari doctor')."},"unreadable":[{"file":"<dir>/files/home/.gemini/settings.json","reason":"cannot be read: <dir>/files/home/.gemini/settings.json is not valid JSON (<reason>)"},{"file":"<dir>/files/home/.cursor/hooks.json","reason":"cannot be read: <dir>/files/home/.cursor/hooks.json does not hold a JSON object"}]}
+remove ["files/home/.agents"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Claude Code are outdated","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-hooks","problem":"ari's user hooks for Codex CLI are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are outdated; ask the person to run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (2 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (2 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are outdated. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot' (2 more: run 'ari doctor')."},"unreadable":[{"file":"<dir>/files/home/.gemini/settings.json","reason":"cannot be read: <dir>/files/home/.gemini/settings.json is not valid JSON (<reason>)"},{"file":"<dir>/files/home/.cursor/hooks.json","reason":"cannot be read: <dir>/files/home/.cursor/hooks.json does not hold a JSON object"}]}
+probes [["user"],{"agent":"copilot","workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,gemini,cursor,copilot","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing","scope":"user"}],"line":"Setup: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing; ask the person to run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","notice":{"key":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'.","text":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing. Run 'ari install --scope user --agent claude,codex,gemini,cursor,copilot'."},"unreadable":[]}
+probes [["user"],{"agent":"cursor","workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/home/.cursor/hooks.json","reason":"cannot be read: <dir>/files/home/.cursor/hooks.json does not hold a JSON object"}]}
+put ["files/home/.agents/skills/ari/SKILL.md","# mine"]
+ok nothing
+probes [["user"],{"agent":"gemini","workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/home/.gemini/settings.json","reason":"cannot be read: <dir>/files/home/.gemini/settings.json is not valid JSON (<reason>)"}]}
+remove ["files/home/.agents/skills/ari/SKILL.md"]
+ok nothing
+makeDirectory ["files/home/.agents/skills/ari/SKILL.md"]
+ok nothing
+probes [["user"],{"agent":"gemini","workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/home/.gemini/settings.json","reason":"cannot be read: <dir>/files/home/.gemini/settings.json is not valid JSON (<reason>)"},{"file":"<dir>/files/home/.agents/skills/ari/SKILL.md","reason":"is not a regular file"}]}
+writeManifest [["claude"],["claude","agents"],"0.17.1",1767607200000]
+ok ["updated","updated"]
+remove ["files/home/.agents"]
+ok nothing
+remove ["files/home/.claude"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude,codex' (2 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,codex' (2 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,codex' (2 more: run 'ari doctor')."},"unreadable":[]}
+probes [["user"],{"agent":"claude","workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude,codex","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude,codex' (1 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,codex' (1 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,codex' (1 more: run 'ari doctor')."},"unreadable":[]}
+probes [["user"],{"agent":"gemini","workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,gemini","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it","scope":"user"}],"line":"Setup: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it; ask the person to run 'ari install --scope user --agent claude,gemini'.","notice":{"key":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent claude,gemini'.","text":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent claude,gemini'."},"unreadable":[]}
+probes [["user"],{"agent":"cursor","workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+writeManifest [["cursor"],["claude","agents"],"0.17.1",1767607200000]
+ok ["updated","updated"]
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,codex,cursor","id":"user-skill","problem":"ari's user skill for Claude Code is missing, and no agent that ~/.ari/user-install.json lists reads it","scope":"user"},{"command":"ari install --scope user --agent claude,codex,cursor","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it","scope":"user"}],"line":"Setup: ari's user skill for Claude Code is missing, and no agent that ~/.ari/user-install.json lists reads it; ask the person to run 'ari install --scope user --agent claude,codex,cursor' (1 more: 'ari doctor').","notice":{"key":"ari: ari's user skill for Claude Code is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent claude,codex,cursor' (1 more: run 'ari doctor').","text":"ari: ari's user skill for Claude Code is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent claude,codex,cursor' (1 more: run 'ari doctor')."},"unreadable":[{"file":"<dir>/files/home/.cursor/hooks.json","reason":"cannot be read: <dir>/files/home/.cursor/hooks.json does not hold a JSON object"}]}
+probes [["user"],{"agent":"copilot","workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,cursor,copilot","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it","scope":"user"}],"line":"Setup: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it; ask the person to run 'ari install --scope user --agent claude,cursor,copilot'.","notice":{"key":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent claude,cursor,copilot'.","text":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent claude,cursor,copilot'."},"unreadable":[]}
+installSkill ["claude"]
+ok "created"
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent codex,cursor","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it","scope":"user"}],"line":"Setup: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it; ask the person to run 'ari install --scope user --agent codex,cursor'.","notice":{"key":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent codex,cursor'.","text":"ari: ari's user skill for Codex, Gemini CLI and Copilot CLI is missing, and no agent that ~/.ari/user-install.json lists reads it. Run 'ari install --scope user --agent codex,cursor'."},"unreadable":[{"file":"<dir>/files/home/.cursor/hooks.json","reason":"cannot be read: <dir>/files/home/.cursor/hooks.json does not hold a JSON object"}]}
+writeManifest [["gemini","claude"],["claude","agents"],"0.17.1",1767607200000]
+ok ["updated","updated"]
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,gemini","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude,gemini","id":"user-skill","problem":"ari's user skill for Codex, Gemini CLI and Copilot CLI is missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude,gemini' (1 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,gemini' (1 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,gemini' (1 more: run 'ari doctor')."},"unreadable":[{"file":"<dir>/files/home/.gemini/settings.json","reason":"cannot be read: <dir>/files/home/.gemini/settings.json is not valid JSON (<reason>)"}]}
+remove ["files/home/.claude"]
+ok nothing
+writeManifest [["gemini","claude"],[],"0.17.1",1767607200000]
+ok ["updated","updated"]
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude,gemini --hooks","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude,gemini --hooks'.","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,gemini --hooks'.","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude,gemini --hooks'."},"unreadable":[{"file":"<dir>/files/home/.gemini/settings.json","reason":"cannot be read: <dir>/files/home/.gemini/settings.json is not valid JSON (<reason>)"}]}
+writeManifest [["claude","claude"],["claude","claude"],"0.17.1",1767607200000]
+ok ["updated","updated"]
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"},{"command":"ari install --scope user --agent claude","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude' (3 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (3 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (3 more: run 'ari doctor')."},"unreadable":[]}
+fill ["files/home/.ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}",262144]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude --hooks","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude --hooks'.","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude --hooks'.","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude --hooks'."},"unreadable":[]}
+fill ["files/home/.ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}",262145]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/home/.ari/user-install.json","reason":"is larger than 262144 bytes"}]}
+remove ["files/home/.ari/user-install.json"]
+ok nothing
+link ["files/home/.ari/user-install.json","../gone.json"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/home/gone.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude --hooks","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude --hooks'.","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude --hooks'.","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude --hooks'."},"unreadable":[]}
+remove ["files/home/.ari/user-install.json"]
+ok nothing
+makeDirectory ["files/home/.ari/user-install.json"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/home/.ari/user-install.json","reason":"is not a regular file"}]}
+remove ["files/home/.ari/user-install.json"]
+ok nothing
+put ["files/home/.ari/user-install.json","{"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/home/.ari/user-install.json","reason":"cannot be read: <words>"}]}
+put ["files/home/.ari/user-install.json","{\"agents\":[\"amp\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/home/.ari/user-install.json","reason":"cannot be read: <words>"}]}
+put ["files/home/.ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[\"claude\"],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"]
+ok nothing
+installUser ["claude"]
+ok "created"
+chmod ["files/home/.claude/settings.json","0"]
+ok nothing
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"}],"line":"Setup: ari's user skill for Claude Code is missing; ask the person to run 'ari install --scope user --agent claude'.","notice":{"key":"ari: ari's user skill for Claude Code is missing. Run 'ari install --scope user --agent claude'.","text":"ari: ari's user skill for Claude Code is missing. Run 'ari install --scope user --agent claude'."},"unreadable":[{"file":"<dir>/files/home/.claude/settings.json","reason":"cannot be read: EACCES: permission denied, open '<dir>/files/home/.claude/settings.json'"}]}
+remove ["files/home/.claude/settings.json"]
+ok nothing
+readSetup [2,["files/home/gone.json","files/home/none","files/home/gone.json","files/home/.ari","files/home/.claude","files/home/a","files/home/.gemini/settings.json","files/home/.cursor/hooks.json","files/home/.cursor/hooks.json","files/home/gone.json"]]
+ok {"texts":[true,true,true,false,false,true,true,false,false,true],"unreadable":[{"file":"<dir>/files/home/.ari","reason":"is not a regular file"},{"file":"<dir>/files/home/.claude","reason":"is not a regular file"},{"file":"<dir>/files/home/.cursor/hooks.json","reason":"is past the 2 files that the setup check reads"}]}
+readSetup [0,["files/home/gone.json","files/home/none"]]
+ok {"texts":[false,true],"unreadable":[{"file":"<dir>/files/home/gone.json","reason":"is past the 0 files that the setup check reads"}]}
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.codex/hooks.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook codex session-start'\\\",\\n            \\\"statusMessage\\\": \\\"ari session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\"<dir>/files/home/.gemini/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook gemini session-start\\\",\\n            \\\"name\\\": \\\"ari-user-session-start\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\"<dir>/files/home/.cursor/hooks.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\"<dir>/files/home/.copilot/hooks/ari.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"bash\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook copilot session-start\\\",\\n        \\\"timeoutSec\\\": 30,\\n        \\\"type\\\": \\\"command\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\"<dir>/files/home/.claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/home/.ari/receipts/user-skills.json private "{\"<dir>/files/home/.agents/skills/ari/SKILL.md\":{\"installed\":\"---\\nname: ari\\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\\n---\\n<!-- ari:user-skill -->\\n\\n# Working with ari\\n\\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\\n\\n1. Run `ari next` and follow the one action it prints.\\n2. Change only the files inside the active task's scope.\\n3. Run `ari check` to evaluate the gates of the current stage.\\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\\n\\n- Reload the context of the active task with `ari context`.\\n- Record what you learn with `ari note \\\"<text>\\\"`. Never record tokens or credentials.\\n- When only a person can decide, run `ari task <id> --block \\\"<question>\\\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\\n- `ari --help --json` describes every command.\\n\\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\\n\",\"original\":null},\"<dir>/files/home/.claude/skills/ari/SKILL.md\":{\"installed\":\"---\\nname: ari\\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\\n---\\n<!-- ari:user-skill -->\\n\\n# Working with ari\\n\\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\\n\\n1. Run `ari next` and follow the one action it prints.\\n2. Change only the files inside the active task's scope.\\n3. Run `ari check` to evaluate the gates of the current stage.\\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\\n\\n- Reload the context of the active task with `ari context`.\\n- Record what you learn with `ari note \\\"<text>\\\"`. Never record tokens or credentials.\\n- When only a person can decide, run `ari task <id> --block \\\"<question>\\\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\\n- `ari --help --json` describes every command.\\n\\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\\n\",\"original\":null}}\n"
+files/home/.ari/user-install.json open "{\"agents\":[\"claude\"],\"skills\":[\"claude\"],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"
+files/home/.claude open directory
+files/home/.codex open directory
+files/home/.codex/hooks.json open "{}"
+files/home/.copilot open directory
+files/home/.copilot/hooks open directory
+files/home/.copilot/hooks/ari.json open "{\n  \"version\": 1,\n  \"hooks\": {\n    \"sessionStart\": [\n      {\n        \"bash\": \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }\n}\n"
+files/home/.cursor open directory
+files/home/.cursor/hooks.json open "[]"
+files/home/.gemini open directory
+files/home/.gemini/settings.json open "{"
+files/home/gone.json open "{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"\"}"
+files/project open directory
+files/state open directory
+=== project
+put ["files/project/.git/HEAD","ref: refs/heads/main\n"]
+ok nothing
+put ["files/project/.git/config","[core]\n\tbare = false\n"]
+ok nothing
+makeDirectory ["files/project/.git/objects"]
+ok nothing
+makeDirectory ["files/project/.git/refs"]
+ok nothing
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+probes [["user","project","update"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari approve --config","id":"trust","problem":"no person has trusted the commands in .ari/config.json on this machine","scope":"project"}],"line":"Setup: no person has trusted the commands in .ari/config.json on this machine; ask the person to run 'ari approve --config'.","notice":{"key":"<dir>/files/project\nari: no person has trusted the commands in .ari/config.json on this machine. Run 'ari approve --config'.","text":"ari: no person has trusted the commands in .ari/config.json on this machine. Run 'ari approve --config'."},"unreadable":[]}
+probes [["user","update"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+with ["ARI_TRUST_CONFIG","1","probes",["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+with ["ARI_TRUST_CONFIG","yes","probes",["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari approve --config","id":"trust","problem":"no person has trusted the commands in .ari/config.json on this machine","scope":"project"}],"line":"Setup: no person has trusted the commands in .ari/config.json on this machine; ask the person to run 'ari approve --config'.","notice":{"key":"<dir>/files/project\nari: no person has trusted the commands in .ari/config.json on this machine. Run 'ari approve --config'.","text":"ari: no person has trusted the commands in .ari/config.json on this machine. Run 'ari approve --config'."},"unreadable":[]}
+trust []
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari approve --config","id":"trust","problem":"the commands in .ari/config.json changed since a person trusted them on this machine","scope":"project"}],"line":"Setup: the commands in .ari/config.json changed since a person trusted them on this machine; ask the person to run 'ari approve --config'.","notice":{"key":"<dir>/files/project\nari: the commands in .ari/config.json changed since a person trusted them on this machine. Run 'ari approve --config'.","text":"ari: the commands in .ari/config.json changed since a person trusted them on this machine. Run 'ari approve --config'."},"unreadable":[]}
+put ["files/project/.ari/packs/broken.yaml","{"]
+ok nothing
+put ["files/project/.ari/config.json","{\"pack\":\"broken\"}"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"the trust check","reason":"failed: Invalid .ari/packs/broken.yaml: the pack file is not valid YAML (<reason>)"}]}
+remove ["files/project/.ari/packs"]
+ok nothing
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+probes [["project"],{"agent":"claude","workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+ok {"findings":[{"command":"ari install --agent claude --hooks","id":"project-hooks","problem":"this repository has no ari project hooks for Claude Code, so nothing enforces ari's rules in this session","scope":"project"}],"line":"Setup: this repository has no ari project hooks for Claude Code, so nothing enforces ari's rules in this session; ask the person to run 'ari install --agent claude --hooks'.","notice":{"key":"<dir>/files/project\nari: this repository has no ari project hooks for Claude Code, so nothing enforces ari's rules in this session. Run 'ari install --agent claude --hooks'.","text":"ari: this repository has no ari project hooks for Claude Code, so nothing enforces ari's rules in this session. Run 'ari install --agent claude --hooks'."},"unreadable":[]}
+probes [["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+ok {"findings":[{"command":"ari install --agent cursor --hooks","id":"project-hooks","problem":"this repository has no ari project hooks for Cursor, so nothing enforces ari's rules in this session","scope":"project"}],"line":"Setup: this repository has no ari project hooks for Cursor, so nothing enforces ari's rules in this session; ask the person to run 'ari install --agent cursor --hooks'.","notice":{"key":"<dir>/files/project\nari: this repository has no ari project hooks for Cursor, so nothing enforces ari's rules in this session. Run 'ari install --agent cursor --hooks'.","text":"ari: this repository has no ari project hooks for Cursor, so nothing enforces ari's rules in this session. Run 'ari install --agent cursor --hooks'."},"unreadable":[]}
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+probes [["project"],{"agent":"claude","workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":"copilot","userCopy":true,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":"codex","userCopy":true,"workspace":true}]
+ok {"findings":[{"command":"ari install --agent codex --hooks","id":"project-hooks","problem":"this repository has no ari project hooks for Codex CLI, so nothing enforces ari's rules in this session","scope":"project"}],"line":"Setup: this repository has no ari project hooks for Codex CLI, so nothing enforces ari's rules in this session; ask the person to run 'ari install --agent codex --hooks'.","notice":{"key":"<dir>/files/project\nari: this repository has no ari project hooks for Codex CLI, so nothing enforces ari's rules in this session. Run 'ari install --agent codex --hooks'.","text":"ari: this repository has no ari project hooks for Codex CLI, so nothing enforces ari's rules in this session. Run 'ari install --agent codex --hooks'."},"unreadable":[]}
+probes [["project"],{"agent":"gemini","userCopy":true,"workspace":true}]
+ok {"findings":[{"command":"ari install --agent gemini --hooks","id":"project-hooks","problem":"this repository has no ari project hooks for Gemini CLI, so nothing enforces ari's rules in this session","scope":"project"}],"line":"Setup: this repository has no ari project hooks for Gemini CLI, so nothing enforces ari's rules in this session; ask the person to run 'ari install --agent gemini --hooks'.","notice":{"key":"<dir>/files/project\nari: this repository has no ari project hooks for Gemini CLI, so nothing enforces ari's rules in this session. Run 'ari install --agent gemini --hooks'.","text":"ari: this repository has no ari project hooks for Gemini CLI, so nothing enforces ari's rules in this session. Run 'ari install --agent gemini --hooks'."},"unreadable":[]}
+edit ["files/project/.claude/settings.json","\"timeout\"","\"timeOut\""]
+ok nothing
+probes [["project"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari install --agent claude --hooks","id":"project-hooks","problem":"ari's project hooks for Claude Code are outdated","scope":"project"}],"line":"Setup: ari's project hooks for Claude Code are outdated; ask the person to run 'ari install --agent claude --hooks'.","notice":{"key":"<dir>/files/project\nari: ari's project hooks for Claude Code are outdated. Run 'ari install --agent claude --hooks'.","text":"ari: ari's project hooks for Claude Code are outdated. Run 'ari install --agent claude --hooks'."},"unreadable":[]}
+probes [["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":"codex","workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.claude/settings.json","{"]
+ok nothing
+probes [["project"],{"agent":"claude","workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/project/.claude/settings.json","reason":"cannot be read: .claude/settings.json is not valid JSON (<reason>)"}]}
+probes [["project"],{"agent":"claude","userCopy":true,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/project/.claude/settings.json","reason":"cannot be read: .claude/settings.json is not valid JSON (<reason>)"}]}
+probes [["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/project/.claude/settings.json","reason":"cannot be read: .claude/settings.json is not valid JSON (<reason>)"}]}
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+probes [["project"],{"agent":"cursor","userCopy":true,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":"cursor","workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/AGENTS.md","# Mine\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/AGENTS.md","# Notes\n\n```\n<!-- ari:begin -->\n<!-- ari:end -->\n```\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+remove ["files/project/AGENTS.md"]
+ok nothing
+agentsBlock []
+ok "created"
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+edit ["files/project/AGENTS.md","ari next","ari then"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install","id":"agents-block","problem":"the AGENTS.md block is outdated","scope":"project"}],"line":"Setup: the AGENTS.md block is outdated; ask the person to run 'ari install'.","notice":{"key":"<dir>/files/project\nari: the AGENTS.md block is outdated. Run 'ari install'.","text":"ari: the AGENTS.md block is outdated. Run 'ari install'."},"unreadable":[]}
+agentsBlock []
+ok "updated"
+edit ["files/project/AGENTS.md","<!-- ari:end -->",""]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/project/AGENTS.md","reason":"cannot be read: The AGENTS.md block in AGENTS.md is damaged: expect one <!-- ari:begin --> followed by one <!-- ari:end -->"}]}
+remove ["files/project/AGENTS.md"]
+ok nothing
+put ["files/project/.git/hooks/pre-commit","#!/bin/sh\n# ari:managed\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"ari's git hooks are outdated","scope":"project"}],"line":"Setup: ari's git hooks are outdated; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: ari's git hooks are outdated. Run 'ari install --git-hooks'.","text":"ari: ari's git hooks are outdated. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/hooks/pre-push","#!/bin/sh\nmine\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+remove ["files/project/.git/hooks/pre-commit"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-push of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-push of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-push of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-push of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+gitHook ["pre-commit","755"]
+ok nothing
+gitHook ["pre-push","755"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+gitHook ["pre-push","700"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+gitHook ["pre-push","655"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"ari's git hooks are not executable","scope":"project"}],"line":"Setup: ari's git hooks are not executable; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: ari's git hooks are not executable. Run 'ari install --git-hooks'.","text":"ari: ari's git hooks are not executable. Run 'ari install --git-hooks'."},"unreadable":[]}
+gitHook ["pre-commit","600"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"ari's git hooks are not executable","scope":"project"}],"line":"Setup: ari's git hooks are not executable; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: ari's git hooks are not executable. Run 'ari install --git-hooks'.","text":"ari: ari's git hooks are not executable. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"ari's git hooks are outdated","scope":"project"}],"line":"Setup: ari's git hooks are outdated; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: ari's git hooks are outdated. Run 'ari install --git-hooks'.","text":"ari: ari's git hooks are outdated. Run 'ari install --git-hooks'."},"unreadable":[]}
+remove ["files/project/.git/hooks/pre-push"]
+ok nothing
+put ["files/project/lefthook.yml","a: 1\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+remove ["files/project/lefthook.yml"]
+ok nothing
+makeDirectory ["files/project/.husky"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+remove ["files/project/.husky"]
+ok nothing
+put ["files/project/.git/config","[core]\n\thooksPath = x\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[core]\n"]
+ok nothing
+put ["files/project/.git/config.worktree","[Core]\nHOOKSPATH=x\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+probes [["project"],{"agent":null,"workspace":true,"worktree":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/worktrees/tree/config.worktree","[include]\npath = x\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true,"worktree":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+remove ["files/project/.git/config.worktree"]
+ok nothing
+remove ["files/project/.git/config"]
+ok nothing
+makeDirectory ["files/project/.git/config"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/project/.git/config","reason":"is not a regular file"}]}
+remove ["files/project/.git/config"]
+ok nothing
+remove ["files/project/.git/hooks/pre-push"]
+ok nothing
+makeDirectory ["files/project/.git/hooks/pre-push"]
+ok nothing
+put ["files/project/.git/hooks/pre-commit","#!/bin/sh\n# ari:managed\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[{"file":"<dir>/files/project/.git/hooks/pre-push","reason":"is not a regular file"}]}
+remove ["files/home/.ari"]
+ok nothing
+files/home open directory
+files/project open directory
+files/project/.ari open directory
+files/project/.ari/config.json open "{}"
+files/project/.claude open directory
+files/project/.claude/settings.json open "{"
+files/project/.cursor open directory
+files/project/.cursor/hooks.json open "{\n  \"version\": 1,\n  \"hooks\": {\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }\n}\n"
+files/project/.git open directory
+files/project/.git/HEAD open "ref: refs/heads/main\n"
+files/project/.git/hooks open directory
+files/project/.git/hooks/pre-commit private "#!/bin/sh\n# ari:managed\n"
+files/project/.git/hooks/pre-push open directory
+files/project/.git/objects open directory
+files/project/.git/refs open directory
+files/project/.git/worktrees open directory
+files/project/.git/worktrees/tree open directory
+files/project/.git/worktrees/tree/config.worktree open "[include]\npath = x\n"
+files/state open directory
+files/state/hooks.json private "{\".claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"PreToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-edit\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-shell\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"PostToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude after-tool\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"Stop\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude stop\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"PreCompact\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude pre-compact\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"manual|auto\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  },\\n  \\\"autoMemoryEnabled\\\": false\\n}\\n\",\"original\":null},\".cursor/hooks.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"beforeShellExecution\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor before-shell\\\",\\n        \\\"failClosed\\\": true,\\n        \\\"timeout\\\": 30\\n      }\\n    ],\\n    \\\"afterFileEdit\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor after-tool\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ],\\n    \\\"stop\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor stop\\\",\\n        \\\"timeout\\\": 120\\n      }\\n    ],\\n    \\\"preCompact\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor pre-compact\\\",\\n        \\\"timeout\\\": 120\\n      }\\n    ],\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor session-start\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/state/settings-keys.json private "{\".claude/settings.json\":{\"autoMemoryEnabled\":false}}\n"
+=== update
+put ["files/home/.ari/update.json","{\"attemptedAt\":\"2026-01-05T10:00:00.000Z\",\"checkedAt\":\"2026-01-05T10:00:00.000Z\",\"failure\":null,\"latest\":\"99.0.0\",\"next\":null,\"registry\":\"https://registry.npmjs.org/\",\"schema\":1}"]
+ok nothing
+probes [["update"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: Ariadne 99.0.0 is available (this is <version>); ask the person to run 'ari update --apply'.","notice":{"key":"ari: Ariadne 99.0.0 is available (this is <version>). Run 'ari update --apply'.","text":"ari: Ariadne 99.0.0 is available (this is <version>). Run 'ari update --apply'."},"unreadable":[]}
+probes [["user"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+with ["ARI_UPDATE_CHECK","0","probes",["update"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+writeManifest [["claude"],["claude"],"0.17.1",1767607200000]
+ok ["created","created"]
+probes [["user","update"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"},{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude' (2 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (2 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (2 more: run 'ari doctor')."},"unreadable":[]}
+put ["files/home/.ari/cli-state.json","{\"updates\":\"off\"}"]
+ok nothing
+probes [["user","update"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari install --scope user --agent claude","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude' (1 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (1 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (1 more: run 'ari doctor')."},"unreadable":[]}
+remove ["files/home/.ari/cli-state.json"]
+ok nothing
+link ["files/home/.ari/cli-state.json","../state.json"]
+ok nothing
+fill ["files/home/state.json","{\"updates\":\"off\"}",65536]
+ok nothing
+probes [["update"],{"agent":null,"workspace":false}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+fill ["files/home/state.json","{\"updates\":\"off\"}",65537]
+ok nothing
+probes [["update"],{"agent":null,"workspace":false}]
+ok {"findings":[{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: Ariadne 99.0.0 is available (this is <version>); ask the person to run 'ari update --apply'.","notice":{"key":"ari: Ariadne 99.0.0 is available (this is <version>). Run 'ari update --apply'.","text":"ari: Ariadne 99.0.0 is available (this is <version>). Run 'ari update --apply'."},"unreadable":[]}
+remove ["files/home/state.json"]
+ok nothing
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/cli-state.json link ../state.json
+files/home/.ari/update.json open "{\"attemptedAt\":\"2026-01-05T10:00:00.000Z\",\"checkedAt\":\"2026-01-05T10:00:00.000Z\",\"failure\":null,\"latest\":\"99.0.0\",\"next\":null,\"registry\":\"https://registry.npmjs.org/\",\"schema\":1}"
+files/home/.ari/user-install.json private "{\n  \"agents\": [\n    \"claude\"\n  ],\n  \"skills\": [\n    \"claude\"\n  ],\n  \"ariVersion\": \"0.17.1\",\n  \"schema\": 1,\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\"\n}\n"
+files/project open directory
+files/state open directory
+=== order
+put ["files/home/.ari/update.json","{\"attemptedAt\":\"2026-01-05T10:00:00.000Z\",\"checkedAt\":\"2026-01-05T10:00:00.000Z\",\"failure\":null,\"latest\":\"99.0.0\",\"next\":null,\"registry\":\"https://registry.npmjs.org/\",\"schema\":1}"]
+ok nothing
+writeManifest [["claude"],["claude"],"0.17.1",1767607200000]
+ok ["created","created"]
+put ["files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+ok nothing
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+edit ["files/project/.claude/settings.json","\"timeout\"","\"timeOut\""]
+ok nothing
+put ["files/project/AGENTS.md","<!-- ari:begin -->\nold text\n<!-- ari:end -->\n"]
+ok nothing
+gitHook ["pre-commit","755"]
+ok nothing
+with ["PATH","<root>/files/none","probes",["user","project","update"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari install --scope user --agent claude","id":"user-hooks","problem":"ari's user hooks for Claude Code are missing","scope":"user"},{"command":"ari install --scope user --agent claude","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"},{"command":"ari approve --config","id":"trust","problem":"no person has trusted the commands in .ari/config.json on this machine","scope":"project"},{"command":"ari install --agent claude --hooks","id":"project-hooks","problem":"ari's project hooks for Claude Code are outdated","scope":"project"},{"command":"ari install","id":"agents-block","problem":"the AGENTS.md block is outdated","scope":"project"},{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"},{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: ari's user hooks for Claude Code are missing; ask the person to run 'ari install --scope user --agent claude' (6 more: 'ari doctor').","notice":{"key":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (6 more: run 'ari doctor').","text":"ari: ari's user hooks for Claude Code are missing. Run 'ari install --scope user --agent claude' (6 more: run 'ari doctor')."},"unreadable":[]}
+installUser ["claude"]
+ok "created"
+with ["PATH","<root>/files/none","probes",["user","project","update"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari install --scope user --agent claude","id":"user-skill","problem":"ari's user skill for Claude Code is missing","scope":"user"},{"command":"ari approve --config","id":"trust","problem":"no person has trusted the commands in .ari/config.json on this machine","scope":"project"},{"command":"ari install --agent claude --hooks","id":"project-hooks","problem":"ari's project hooks for Claude Code are outdated","scope":"project"},{"command":"ari install","id":"agents-block","problem":"the AGENTS.md block is outdated","scope":"project"},{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"},{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: ari's user skill for Claude Code is missing; ask the person to run 'ari install --scope user --agent claude' (5 more: 'ari doctor').","notice":{"key":"ari: ari's user skill for Claude Code is missing. Run 'ari install --scope user --agent claude' (5 more: run 'ari doctor').","text":"ari: ari's user skill for Claude Code is missing. Run 'ari install --scope user --agent claude' (5 more: run 'ari doctor')."},"unreadable":[]}
+installSkill ["claude"]
+ok "created"
+with ["PATH","<root>/files/none","probes",["update","project","user"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari approve --config","id":"trust","problem":"no person has trusted the commands in .ari/config.json on this machine","scope":"project"},{"command":"ari install --agent claude --hooks","id":"project-hooks","problem":"ari's project hooks for Claude Code are outdated","scope":"project"},{"command":"ari install","id":"agents-block","problem":"the AGENTS.md block is outdated","scope":"project"},{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"},{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: no person has trusted the commands in .ari/config.json on this machine; ask the person to run 'ari approve --config' (4 more: 'ari doctor').","notice":{"key":"<dir>/files/project\nari: no person has trusted the commands in .ari/config.json on this machine. Run 'ari approve --config' (4 more: run 'ari doctor').","text":"ari: no person has trusted the commands in .ari/config.json on this machine. Run 'ari approve --config' (4 more: run 'ari doctor')."},"unreadable":[]}
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+probes [["user","project","update"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari install --agent claude --hooks","id":"project-hooks","problem":"ari's project hooks for Claude Code are outdated","scope":"project"},{"command":"ari install","id":"agents-block","problem":"the AGENTS.md block is outdated","scope":"project"},{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"},{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: ari's project hooks for Claude Code are outdated; ask the person to run 'ari install --agent claude --hooks' (3 more: 'ari doctor').","notice":{"key":"<dir>/files/project\nari: ari's project hooks for Claude Code are outdated. Run 'ari install --agent claude --hooks' (3 more: run 'ari doctor').","text":"ari: ari's project hooks for Claude Code are outdated. Run 'ari install --agent claude --hooks' (3 more: run 'ari doctor')."},"unreadable":[]}
+put ["files/project/.claude/settings.json","{}"]
+ok nothing
+probes [["user","project","update"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari install","id":"agents-block","problem":"the AGENTS.md block is outdated","scope":"project"},{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"},{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: the AGENTS.md block is outdated; ask the person to run 'ari install' (2 more: 'ari doctor').","notice":{"key":"<dir>/files/project\nari: the AGENTS.md block is outdated. Run 'ari install' (2 more: run 'ari doctor').","text":"ari: the AGENTS.md block is outdated. Run 'ari install' (2 more: run 'ari doctor')."},"unreadable":[]}
+remove ["files/project/AGENTS.md"]
+ok nothing
+probes [["user","project","update"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"},{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks' (1 more: 'ari doctor').","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks' (1 more: run 'ari doctor').","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks' (1 more: run 'ari doctor')."},"unreadable":[]}
+gitHook ["pre-push","755"]
+ok nothing
+probes [["user","project","update"],{"agent":"claude","workspace":true}]
+ok {"findings":[{"command":"ari update --apply","id":"update","problem":"Ariadne 99.0.0 is available (this is <version>)","scope":"update"}],"line":"Setup: Ariadne 99.0.0 is available (this is <version>); ask the person to run 'ari update --apply'.","notice":{"key":"ari: Ariadne 99.0.0 is available (this is <version>). Run 'ari update --apply'.","text":"ari: Ariadne 99.0.0 is available (this is <version>). Run 'ari update --apply'."},"unreadable":[]}
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/home/.ari/receipts/user-skills.json private "{\"<dir>/files/home/.claude/skills/ari/SKILL.md\":{\"installed\":\"---\\nname: ari\\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\\n---\\n<!-- ari:user-skill -->\\n\\n# Working with ari\\n\\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\\n\\n1. Run `ari next` and follow the one action it prints.\\n2. Change only the files inside the active task's scope.\\n3. Run `ari check` to evaluate the gates of the current stage.\\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\\n\\n- Reload the context of the active task with `ari context`.\\n- Record what you learn with `ari note \\\"<text>\\\"`. Never record tokens or credentials.\\n- When only a person can decide, run `ari task <id> --block \\\"<question>\\\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\\n- `ari --help --json` describes every command.\\n\\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\\n\",\"original\":null}}\n"
+files/home/.ari/update.json open "{\"attemptedAt\":\"2026-01-05T10:00:00.000Z\",\"checkedAt\":\"2026-01-05T10:00:00.000Z\",\"failure\":null,\"latest\":\"99.0.0\",\"next\":null,\"registry\":\"https://registry.npmjs.org/\",\"schema\":1}"
+files/home/.ari/user-install.json private "{\n  \"agents\": [\n    \"claude\"\n  ],\n  \"skills\": [\n    \"claude\"\n  ],\n  \"ariVersion\": \"0.17.1\",\n  \"schema\": 1,\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\"\n}\n"
+files/home/.claude open directory
+files/home/.claude/settings.json open "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n"
+files/home/.claude/skills open directory
+files/home/.claude/skills/ari open directory
+files/home/.claude/skills/ari/SKILL.md open "---\nname: ari\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\n---\n<!-- ari:user-skill -->\n\n# Working with ari\n\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\n\n1. Run `ari next` and follow the one action it prints.\n2. Change only the files inside the active task's scope.\n3. Run `ari check` to evaluate the gates of the current stage.\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\n\n- Reload the context of the active task with `ari context`.\n- Record what you learn with `ari note \"<text>\"`. Never record tokens or credentials.\n- When only a person can decide, run `ari task <id> --block \"<question>\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\n- `ari --help --json` describes every command.\n\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\n"
+files/project open directory
+files/project/.ari open directory
+files/project/.ari/config.json open "{}"
+files/project/.claude open directory
+files/project/.claude/settings.json open "{}"
+files/project/.git open directory
+files/project/.git/hooks open directory
+files/project/.git/hooks/pre-commit open "#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n"
+files/project/.git/hooks/pre-push open "#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n"
+files/state open directory
+files/state/hooks.json private "{\".claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"PreToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-edit\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-shell\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"PostToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude after-tool\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"Stop\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude stop\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"PreCompact\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude pre-compact\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"manual|auto\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  },\\n  \\\"autoMemoryEnabled\\\": false\\n}\\n\",\"original\":null}}\n"
+files/state/settings-keys.json private "{\".claude/settings.json\":{\"autoMemoryEnabled\":false}}\n"
+=== settings of git
+put ["files/project/.git/hooks/pre-commit","# ari:managed"]
+ok nothing
+makeDirectory ["files/project/.ari"]
+ok nothing
+put ["files/project/.git/config","[core]\n\thooksPath = x\n"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[CORE]\nHooksPath=x"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","# hookspath"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","  [ include ]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","\n\n\t[\n include"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[includeIf \"x\"]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[INCLUDE]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","x [include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config","[core] [include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config","[core]\n\n[include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[core]\r[include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[core] [include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[core]  [include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[core]\u000b[include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config","[[include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config","\n[\n[include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[ inclu"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config","include"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config"," [include]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","a\n　[﻿include"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[],"line":null,"notice":null,"unreadable":[]}
+put ["files/project/.git/config","[ınclude]"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config","hookſpath"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config","[core]\n\thooKsPath = x"]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+put ["files/project/.git/config",""]
+ok nothing
+probes [["project"],{"agent":null,"workspace":true}]
+ok {"findings":[{"command":"ari install --git-hooks","id":"git-hooks","problem":"only pre-commit of ari's git hooks is installed","scope":"project"}],"line":"Setup: only pre-commit of ari's git hooks is installed; ask the person to run 'ari install --git-hooks'.","notice":{"key":"<dir>/files/project\nari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'.","text":"ari: only pre-commit of ari's git hooks is installed. Run 'ari install --git-hooks'."},"unreadable":[]}
+files/home open directory
+files/project open directory
+files/project/.ari open directory
+files/project/.git open directory
+files/project/.git/config open ""
+files/project/.git/hooks open directory
+files/project/.git/hooks/pre-commit open "# ari:managed"
+files/state open directory

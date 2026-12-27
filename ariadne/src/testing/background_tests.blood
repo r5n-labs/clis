@@ -22,6 +22,15 @@ priv fn appears(path: str, looks: u64) -> bool needs { std.sys.Fs, std.sys.Clock
     exists_at(path)
 }
 
+/// Whether the file `path` is gone within `looks` hundredths of a second.
+priv fn disappears(path: str, looks: u64) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    for _ in 0..looks {
+        if !exists_at(path) { return true }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    !exists_at(path)
+}
+
 /// The number of the background process `name`.
 priv fn background_pid(control: str, name: str) -> i64 needs { std.sys.Fs } fails { clikit.Fault } {
     leading_integer(read_file(std.path.join(control, "$name.pid"))?) ?? 0

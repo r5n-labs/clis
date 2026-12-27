@@ -2,7 +2,6 @@ namespace ariadne
 
 pub const TASK_NOT_STARTED: str = "TaskNotStarted"
 priv const REVIEW_CHECK_PREFIX: str = "review:"
-priv const UPDATE_CHECK_OFF: str = "0"
 priv const REVIEW_DIFF_OPTIONS: [str; 4] = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"]
 
 /// `ReviewTarget`: the change that a reviewer judges.

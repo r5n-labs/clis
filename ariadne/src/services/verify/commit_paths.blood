@@ -1,0 +1,152 @@
+namespace ariadne
+
+/// The oldest git that can show what a merge resolved by hand.
+priv const REMERGE_MAJOR: u64 = 2
+priv const REMERGE_MINOR: u64 = 36
+/// How many parents a merge has that git can make again.
+priv const MERGE_PARENTS: u64 = 2
+priv const GIT_VERSION_PREFIX: str = "git version "
+
+/// What a log says about the paths of a commit, and how it splits them.
+priv const RAW_LOG_ARGS: [str; 5] = ["--no-renames", "--no-show-signature", "-z", "--format=%H %P", "--raw"]
+
+/// `CommitPath`, with the parents of the commit.
+@derive(std.Eq, std.Show)
+priv struct CommitPath {
+    commit: str
+    path: str
+    parents: Vec<str>
+}
+
+/// `MergeShape`: whether a log passes over merges, or shows the paths that differ from every parent.
+@derive(Copy)
+priv enum MergeShape {
+    Skip,
+    Combined,
+}
+
+/// `Merge`.
+priv struct MergeCommit {
+    commit: str
+    parents: Vec<str>
+}
+
+/// `RemergeSupport`.
+priv struct RemergeSupport {
+    supported: bool
+    version: str
+}
+
+/// `rangeRevisions`: how git names the commits of a window that grows from `fork`.
+priv fn range_revisions(window: VerifyWindow, fork: str) -> Vec<str> {
+    if window.mode is .Local { [window.head.clone(), "--not", "--remotes"] } else { ["$fork..${window.head}"] }
+}
+
+/// `mergesOf`.
+priv fn merges_of(root: str, revisions: [str]) -> Vec<MergeCommit> needs { Programs } fails { clikit.Fault } {
+    let args: Vec<str> = ["rev-list", "--merges", "--parents"]
+    args.append_move(revisions.to_vec())
+    args.push("--")
+    let out: Vec<MergeCommit> = []
+    for line in listed_commits(root, args)? {
+        let ids = line.split(" ")
+        out.push(MergeCommit { commit: ids[0].clone(), parents: ids[1..].to_vec() })
+    }
+    out
+}
+
+/// `remergeSupport`: whether this git can show what a merge resolved by hand.
+priv fn remerge_support(root: str) -> RemergeSupport needs { Programs } fails { clikit.Fault } {
+    let shown = js_trimmed(run_git(root, ["version"], GitOptions {})?.stdout)
+    let version = if shown.starts_with(GIT_VERSION_PREFIX) { shown[GIT_VERSION_PREFIX.len()..].clone() } else { shown }
+    let supported = first_version_in(version) is .Some((major, minor)) && (major > REMERGE_MAJOR || (major == REMERGE_MAJOR && minor >= REMERGE_MINOR))
+    RemergeSupport { supported, version }
+}
+
+/// The two numbers of the first `<number>.<number>` in `text`. One that no integer holds is a large one.
+priv fn first_version_in(text: str) -> Option<(u64, u64)> {
+    let at: u64 = 0
+    while at < text.len() {
+        let digits = digit_run(text[at..])
+        if digits == 0 {
+            at += 1
+            continue
+        }
+        let rest = text[at + digits..]
+        let minor: u64 = if rest.starts_with(".") { digit_run(rest[1..]) } else { 0 }
+        if minor > 0 { return .Some((large_number(text[at..at + digits]), large_number(rest[1..1 + minor]))) }
+        at += digits
+    }
+    .None
+}
+
+/// How many digits `text` starts with.
+priv fn digit_run(text: str) -> u64 {
+    let out: u64 = 0
+    while out < text.len() && is_digit(text.byte(out)) { out += 1 }
+    out
+}
+
+priv fn large_number(digits: str) -> u64 {
+    try { std.num.parse_u64(digits)? } catch { std.Malformed { .. } => std.u64.MAX, std.Overflow { .. } => std.u64.MAX }
+}
+
+/// `remergePaths`: the paths that a person changed in the merge `merge`.
+priv fn remerge_paths(root: str, merge: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    split_nul(run_git(root, ["show", "--remerge-diff", "--no-renames", MOVED_SUBMODULES, "--no-show-signature", "--format=", "--name-only", "-z", merge.clone(), "--"], GitOptions {})?.stdout)
+}
+
+/// `commitPaths`: the paths that each commit of `revisions` changes.
+priv fn commit_paths(root: str, revisions: [str], merges: MergeShape) -> Vec<CommitPath> needs { Programs } fails { clikit.Fault } {
+    let shape = match merges {
+        .Skip => "--no-merges",
+        .Combined => "-c",
+    }
+    let args: Vec<str> = ["log", shape, "--root", MOVED_SUBMODULES]
+    args.append_move(RAW_LOG_ARGS.to_vec())
+    args.append_move(revisions.to_vec())
+    let command = "git ${std.text.join(args, " ")}"
+    args.push("--")
+    parsed_log(run_git(root, args, GitOptions {})?.stdout.split("\0"), command)?
+}
+
+/// `deletedPaths`: the paths among `pathspec` that a commit of `range` deletes against one of its parents.
+priv fn deleted_paths(root: str, range: str, pathspec: str) -> Vec<CommitPath> needs { Programs } fails { clikit.Fault } {
+    let args: Vec<str> = ["log", "-m", "--full-history", "--reverse", "--diff-filter=D"]
+    args.append_move(RAW_LOG_ARGS.to_vec())
+    args.append_move([range.clone(), "--", pathspec.clone()])
+    parsed_log(run_git(root, args, GitOptions {})?.stdout.split("\0"), "git ${std.text.join(args, " ")}")?
+}
+
+/// `parsedLog`: the parts of a log with `RAW_LOG_ARGS`: a commit with its parents, then for each path what
+/// changed and the path itself. Anything else is a failure, so that no path goes missing.
+priv fn parsed_log(tokens: [str], command: str) -> Vec<CommitPath> fails { clikit.Fault } {
+    let out: Vec<CommitPath> = []
+    let header: Option<Vec<str>> = .None
+    let at: u64 = 0
+    while at < tokens.len {
+        let token = if tokens[at].starts_with("\n") { tokens[at][1..].clone() } else { tokens[at].clone() }
+        at += 1
+        if token.is_empty() { continue }
+        if !token.starts_with(":") {
+            header = .Some(log_header(token, command)?)
+            continue
+        }
+        let .Some(ids) = header else { fail unreadable_log(command, token) }
+        if at >= tokens.len { fail unreadable_log(command, token) }
+        out.push(CommitPath { commit: ids[0].clone(), parents: ids[1..].to_vec(), path: tokens[at].clone() })
+        at += 1
+    }
+    out
+}
+
+/// The commit in `token` and its parents.
+priv fn log_header(token: str, command: str) -> Vec<str> fails { clikit.Fault } {
+    let ids = token.split(" ").filter({ part => !part.is_empty() })
+    if ids.is_empty() || !ids.all({ id => is_commit_hash(id) }) { fail unreadable_log(command, token) }
+    ids
+}
+
+priv fn unreadable_log(command: str, token: str) -> clikit.Fault {
+    plain_fault("$command printed ${js_string(token)} where a commit or a raw diff entry belongs")
+}

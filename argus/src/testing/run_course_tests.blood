@@ -1,0 +1,381 @@
+namespace argus
+
+priv const FIXED_MODEL_URL: str = "http://127.0.0.1:4010/v1/review"
+priv const TIME_SHAPE: str = "dddd-dd-ddTdd?dd?dd.dddZ"
+priv const SERVER_PAUSE: std.time.Duration = std.time.Duration { ns: 2000000 }
+priv const SERVER_WAITS: u64 = 60000
+
+/// What the stand-in for a model does with a request whose body holds `has`, at most `times` times
+/// unless that is 0: it answers with `status` and picks `choice`, or the first choice without one, or it
+/// sends `signal` to argus and gives no answer.
+priv struct ModelRule {
+    has: str
+    choice: str = ""
+    status: u64 = 200
+    headers: Vec<(str, str)> = []
+    signal: str = ""
+    times: u64 = 0
+}
+
+/// Which program runs `argus` in a step.
+@derive(Copy)
+priv enum Runner {
+    Blood
+    TypeScript
+}
+
+/// One step of a course with a model, as `run-course` of `scripts/reference-run.ts` takes it.
+priv struct RunStep {
+    action: str
+    subject: str = ""
+    text: str = ""
+    words: Vec<str> = []
+    vars: Vec<(str, str)> = []
+    rules: Vec<ModelRule> = []
+}
+
+/// Runs `argus <line>` beside a model that follows `rules`.
+priv fn asks(line: str, rules: [ModelRule]) -> RunStep {
+    RunStep { action: "ask", words: line.split(" "), rules: rules.to_vec() }
+}
+
+priv fn asks_with(line: str, vars: [(str, str)], rules: [ModelRule]) -> RunStep {
+    RunStep { action: "ask", words: line.split(" "), vars: vars.to_vec(), rules: rules.to_vec() }
+}
+
+priv fn puts_file(path: str, text: str) -> RunStep {
+    RunStep { action: "put", subject: path.clone(), text: text.clone() }
+}
+
+priv fn drops(path: str) -> RunStep {
+    RunStep { action: "remove", subject: path.clone() }
+}
+
+priv fn commits() -> RunStep {
+    RunStep { action: "commit" }
+}
+
+/// Writes the verdict template of the last review to `path` with `verdict` on everything in it.
+priv fn judges(path: str, verdict: str) -> RunStep {
+    RunStep { action: "judge", subject: path.clone(), text: verdict.clone() }
+}
+
+/// Shows every file below `path` in one line each.
+priv fn states(path: str) -> RunStep {
+    RunStep { action: "state", subject: path.clone() }
+}
+
+priv fn run_course_json(steps: [RunStep]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for s in steps {
+        let vars: Vec<std.json.Value> = []
+        for v in s.vars { vars.push(texts_json([v.0.clone(), v.1.clone()])) }
+        let rules: Vec<std.json.Value> = []
+        for r in s.rules {
+            rules.push(moved_object([
+                ("has", clikit.str_json(r.has)), ("choice", clikit.str_json(r.choice)), ("status", count_json(r.status)),
+                ("headers", pairs_json(r.headers)), ("signal", clikit.str_json(r.signal)), ("times", count_json(r.times)),
+            ]))
+        }
+        out.push(moved_object([
+            ("action", clikit.str_json(s.action)), ("subject", clikit.str_json(s.subject)), ("text", clikit.str_json(s.text)),
+            ("words", texts_json(s.words)), ("vars", moved_list(vars)), ("rules", moved_list(rules)),
+        ]))
+    }
+    moved_list(out)
+}
+
+/// Does `steps` with TypeScript and with Blood and asserts that both say, ask, exit and leave the same.
+/// The path of the project is part of every hash, so while recording both work in the same directory, one
+/// after the other, and everything but times is compared. The recording keeps the ids masked. Gives what
+/// Blood did.
+priv fn assert_run_course(mut r: Recording, title: str, steps: [RunStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    compared_course(mut r, title, steps, false)?
+}
+
+/// `assert_run_course` for steps that save reviews: their ids follow from the moment of an answer, so
+/// only what the recording keeps is compared.
+priv fn assert_review_course(mut r: Recording, title: str, steps: [RunStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    compared_course(mut r, title, steps, true)?
+}
+
+priv fn compared_course(mut r: Recording, title: str, steps: [RunStep], masked: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("argus-run")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let home = std.sys.Fs.resolve(t.path())?
+    let root = std.path.join(home, "project")
+    std.sys.Fs.make_dir_all(root)?
+    let theirs = timeless(answer(mut r, title, root, "run-course", [input_file(home, run_course_json(steps))?])?)
+    if is_live(r) {
+        std.sys.Fs.remove_tree(root)?
+        std.sys.Fs.make_dir_all(root)?
+    }
+    let mine = timeless(blood_run_course(root, steps, [.Blood])?)
+    if is_live(r) {
+        let (known, own) = if masked { (without_ids(theirs), without_ids(mine)) } else { (theirs.clone(), mine.clone()) }
+        keep_differing(title, known, own)?
+        assert_same(title, known, own)
+        r.entries[r.at - 1].1 = without_ids(theirs)
+    }
+    assert_same(title, without_ids(theirs), without_ids(mine))
+    mine
+}
+
+/// Leaves both texts in `.build/differing` when they differ, to be compared whole.
+priv fn keep_differing(title: str, theirs: str, mine: str) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    if theirs == mine { return }
+    let path = std.path.join(package_root()?, ".build/differing/${title.replace(" ", "-")}")
+    put("$path.typescript.txt", theirs)?
+    put("$path.blood.txt", mine)?
+}
+
+/// What happens when `steps` are done in `root`, where the runs of argus take turns among `runners`, in
+/// the words of the reference.
+priv fn blood_run_course(root: str, steps: [RunStep], runners: [Runner]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let lines: Vec<str> = []
+    let turn: u64 = 0
+    for s in steps {
+        let path = std.path.join(root, s.subject)
+        match s.action {
+            "put" => {
+                let is_new = !exists_following(path)
+                put(path, located(s.text, root))?
+                if is_new { change_mode(path, 0o644)? }
+            },
+            "remove" => if is_directory(path)? { std.sys.Fs.remove_tree(path)? } else { std.sys.Fs.remove(path)? },
+            "commit" => provide { Child.Fixed(git_test_vars(root)) } { commit_all(root)? },
+            "judge" => {
+                let template = std.sys.Fs.read_text(std.path.join(root, with_snapshot(".argus/reviews/<snapshot>.verdicts.json", root)))?
+                put(path, template.replace("\"verdict\": \"\"", "\"verdict\": \"${s.text}\"").replace("\"rationale\": \"\"", "\"rationale\": \"Read it\""))?
+            },
+            "state" => {
+                lines.push("# ${s.subject}")
+                add_state(root, s.subject, mut lines)?
+            },
+            _ => {
+                lines.push("$$ argus ${query_texts(s.words)}")
+                lines.append_move(blood_ask(root, s, runners[turn % runners.len])?)
+                turn += 1
+            },
+        }
+    }
+    joined(lines, "\n")
+}
+
+priv fn add_state(root: str, directory: str, mut lines: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    for entry in names_in(std.path.join(root, directory))? {
+        let name = std.path.join(directory, entry)
+        let path = std.path.join(root, name)
+        let mode = octal(clikit.mode_bits(path)?)
+        if is_directory(path)? {
+            lines.push("- $name/ $mode")
+            add_state(root, name, mut lines)?
+            continue
+        }
+        lines.push("- $name $mode ${js_string(std.sys.Fs.read_text(path)?).replace(root, "<dir>")}")
+    }
+}
+
+/// Runs argus for `s` with `runner` and answers its requests by the rules of the step.
+priv fn blood_ask(root: str, s: RunStep, runner: Runner) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Net, Child } fails { clikit.Fault, std.sys.IoError } {
+    let server = open_loopback()?
+    defer close_loopback(move server)
+    let vars = shell_vars(root)
+    let proxy = "http://127.0.0.1:${server.port}"
+    for name in ["ALL_PROXY", "HTTPS_PROXY", "HTTP_PROXY"] { vars.push("$name=$proxy") }
+    let given = with_more([("TYPESAFE_API_KEY", "fixture-key"), ("TYPESAFE_API_URL", FIXED_MODEL_URL.clone())], s.vars)
+    for v in given {
+        vars.retain(|known| !known.starts_with("${v.0}="))
+        vars.push("${v.0}=${v.1}")
+    }
+    let program: Vec<str> = match runner {
+        .Blood => with_more([built_argus()?], s.words),
+        .TypeScript => [std.sys.Env.var("ARGUS_REFERENCE") ?? "", "run-cli", query_texts(s.words)],
+    }
+    let cmd = child_command(program[0], program[1..], root, .Some(vars))
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: true, reset_sigpipe: true })?
+    let said = std.bytes.Bytes.new()
+    let served = try serve_until_end(server, mut child, s.rules, mut said)
+    let ended = std.sys.IoChild.close(move child)?
+    let asked = served?
+    asked.sort()
+    let how = match ended.status {
+        .Signal { number } => "signal ${if number == std.os.SIGINT.to_u8() { "SIGINT" } else if number == std.os.SIGTERM.to_u8() { "SIGTERM" } else { "$number" }}",
+        .Code { code } => "exit $code",
+        .Unknown => "unknown",
+    }
+    let out: Vec<str> = [how]
+    for stream in [("out:", std.text.from_utf8_lossy(said.view_of())), ("err:", ended.stderr.clone())] {
+        let shown = text_shown(if runner is .TypeScript && stream.0 == "err:" { unframed(stream.1) } else { stream.1.clone() }, root, false, stream.0 == "out:")
+        if !shown.is_empty() { out.append_cloned([stream.0.clone(), shown]) }
+    }
+    out.append_move(asked)
+    out
+}
+
+/// `text` without the frame that TypeScript draws around its failures.
+priv fn unframed(text: str) -> str {
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        let row = js_trimmed(line)
+        for mark in ["│", "◇", "●", "▲", "■", "◆", "└"] {
+            if row.starts_with(mark) { row = js_trimmed(row[mark.len()..]) }
+        }
+        if !row.is_empty() { out.push(row) }
+    }
+    joined(out, "\n")
+}
+
+/// Answers requests until `child` closes its output, which goes to `said`. Gives a line for each request.
+/// A connection whose request brought a signal stays open until argus has ended.
+priv fn serve_until_end(server: Loopback, mut child: std.sys.IoChild, rules: [ModelRule], mut said: std.bytes.Bytes) -> Vec<str> needs { std.sys.Process, std.sys.Clock, std.sys.Net } fails { std.sys.IoError } {
+    let asked: Vec<str> = []
+    let used: Vec<u64> = []
+    for _ in rules { used.push(0) }
+    let open = Vec.new_linear<std.os.Fd>()
+    defer open.drain_with { move fd => std.sys.Net.close_quiet(move fd) }
+    for _ in 0..SERVER_WAITS {
+        let got = try child.read_stdout_within(mut said, 0)
+        if got is .Ok(0) { return asked }
+        if got is .Err(e) && !(e.kind is .TimedOut) { fail e.clone() }
+        let called = try std.sys.Net.accept_nonblocking(server.listener)
+        match move called {
+            .Ok(fd) => {
+                open.push_linear(fd)
+                let last = open.len_linear() - 1
+                let (line, body) = request_line(heard_request(open[last])?)
+                asked.push(line)
+                let at = matching_rule(rules, used, body)
+                let rule = if at is .Some(i) { rules[i].clone() } else { ModelRule { has: "" } }
+                if at is .Some(i) { used[i] += 1 }
+                if !rule.signal.is_empty() {
+                    send_signal(child, if rule.signal == "SIGINT" { std.os.SIGINT } else { std.os.SIGTERM })
+                    continue
+                }
+                std.sys.Net.set_nonblocking(open[last], false)?
+                std.sys.Net.send(open[last], std.bytes.of_str(ruled_answer(rule, body) catch { _ => fail std.sys.io(.TimedOut, "the request is no JSON") }))?
+                let answered = try open.pop_linear()
+                if move answered is .Ok(done) { std.sys.Net.close_quiet(move done) }
+            },
+            .Err(e) => if e.kind is .WouldBlock { std.sys.Clock.sleep(SERVER_PAUSE) } else { fail e },
+        }
+    }
+    fail std.sys.io(.TimedOut, "argus did not end")
+}
+
+/// The rule that a request with `body` meets.
+priv fn matching_rule(rules: [ModelRule], used: [u64], body: str) -> Option<u64> {
+    for i in 0..rules.len {
+        if body.contains(rules[i].has) && (rules[i].times == 0 || used[i] < rules[i].times) { return .Some(i) }
+    }
+    .None
+}
+
+priv fn ruled_answer(rule: ModelRule, body: str) -> str fails { std.json.Bad } {
+    let headers: Vec<str> = []
+    for h in rule.headers { headers.push("${h.0}: ${h.1}") }
+    http_text("${rule.status} Fixture", headers, if rule.status == 200 { chosen_answers(body, rule.choice)? } else { "" })
+}
+
+/// What the reference shows of `request`, and its body.
+priv fn request_line(request: str) -> (str, str) {
+    let bytes = std.bytes.of_str(request)
+    let body_at: u64 = head_end(bytes, 0) ?? request.len()
+    let head = request[..body_at].clone().split("\n")
+    let body = request[body_at..].clone()
+    let first = js_trimmed(head[0]).split(" ")
+    let key: str = header_value(head, "authorization") ?? ""
+    let kind: str = header_value(head, "content-type") ?? ""
+    ("asked ${first[0]} ${first[1]} $key $kind ${checksum(std.bytes.of_str(body))[..16]}", body)
+}
+
+/// `text` without what differs from run to run: moments, how long a request took, and the ids of reviews,
+/// which depend on the moment of the answer.
+priv fn timeless(text: str) -> str {
+    with_masked_values(with_masked_times(text), "reviewId", "<review>")
+}
+
+/// `text` with `<time>` for each moment and `<ms>` for each duration.
+priv fn with_masked_times(text: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        if !is_time_at(text, at) {
+            at += 1
+            continue
+        }
+        out.push(text[from..at])
+        out.push("<time>")
+        at += TIME_SHAPE.len()
+        from = at
+    }
+    out.push(text[from..])
+    with_masked_values(out, "durationMs", "<ms>")
+}
+
+/// `text` with `shown` for the number or the hash that follows each `name`. A text that was masked
+/// before stays as it is.
+priv fn with_masked_values(text: str, name: str, shown: str) -> str {
+    let pieces = text.split(name)
+    let out = pieces[0].clone()
+    for piece in pieces[1..] {
+        let from: u64 = 0
+        while from < piece.len() && !is_hex_digit(piece.byte(from)) && piece.byte(from) != '<' { from += 1 }
+        let to = from
+        while to < piece.len() && is_hex_digit(piece.byte(to)) { to += 1 }
+        out.push("$name${piece[..from]}${if to > from { shown } else { "" }}${piece[to..]}")
+    }
+    out
+}
+
+priv fn is_hex_digit(c: u8) -> bool {
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+}
+
+/// Whether a moment such as `2026-01-02T03:04:05.678Z` begins at `at`, also with `-` for `:`.
+priv fn is_time_at(text: str, at: u64) -> bool {
+    if at + TIME_SHAPE.len() > text.len() { return false }
+    for i in 0..TIME_SHAPE.len() {
+        let want = TIME_SHAPE.byte(i)
+        let got = text.byte(at + i)
+        let fits = if want == 'd' { got >= '0' && got <= '9' } else if want == '?' { got == ':' || got == '-' } else { got == want }
+        if !fits { return false }
+    }
+    true
+}
+
+/// `text` with `<id>` for each hash and the lines of a state in an order that does not depend on them.
+priv fn without_ids(text: str) -> str {
+    let out: Vec<str> = []
+    let state: Vec<str> = []
+    for line in with_masked_hashes(text).split("\n") {
+        if line.starts_with("- ") {
+            state.push(line.clone())
+            continue
+        }
+        state.sort()
+        out.append_move(std.mem.take(mut state))
+        out.push(line.clone())
+    }
+    state.sort()
+    out.append_move(state)
+    joined(out, "\n")
+}
+
+priv fn with_masked_hashes(text: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    let run: u64 = 0
+    for at in 0..text.len() {
+        run = if is_hex_digit(text.byte(at)) { run + 1 } else { 0 }
+        if run == HASH_LENGTH {
+            out.push(text[from..at + 1 - HASH_LENGTH])
+            out.push("<id>")
+            from = at + 1
+            run = 0
+        }
+    }
+    out.push(text[from..])
+    out
+}

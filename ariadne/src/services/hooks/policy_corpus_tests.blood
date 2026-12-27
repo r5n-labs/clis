@@ -1,0 +1,110 @@
+namespace ariadne
+
+/// Paths of the made command lines. `<dir>` holds the repositories and the homes of the fixture.
+priv const POLICY_PATHS: [str; 92] = [
+    "src/app.ts", "src/app.ts", "src/new.ts", "src/locked.ts", "src/locked.ts", "locked.ts", "docs/guide.md", "docs/new.md", "guide.md", "src/guide-link.md", "lib/deep/x", "lib/x.ts", "packages/a/src/b.ts", "packages/a/b.ts", "dist/out.js", "dist", "src", "docs", "src/deep", ".", "..", "/", "x", "x.sh",
+    ".ari", ".ari", "./.ari", ".ari/", ".ari/tasks", ".ari/tasks/add-the-feature.json", ".ari/tasks/add-the-feature.md", ".ari/tasks/x.json", ".ari/tasks/x.md", ".ari/config.json", ".ari/designs", ".ari/designs/add-the-feature.md", ".ari/designs/x.txt", ".ari/packs/p.yaml", ".ari/knowledge/x.md", ".ari/snapshots/s.json", "../.ari/config.json", "../work/.ari/tasks/x.json", "tasks/x.json", "../tasks/x.json", "config.json",
+    ".git", ".git/ari", ".git/ari/active.json", ".git/config", ".git/index.lock", ".git/hooks/pre-commit", ".gitignore",
+    "<dir>/work/.ari/config.json", "<dir>/work/docs/guide.md", "<dir>/other/.ari/tasks/x.json", "<dir>/other/lib/x.ts", "<dir>/other/README.md", "<dir>/idle/.ari/config.json", "<dir>/idle/x", "<dir>/plain/fx", "<dir>/plain/fx/.ari/tasks/x.json", "<dir>/outer/inner/docs/a.md", "<dir>/outer/inner/src/a.ts", "<dir>/outer/src/a.ts", "<dir>/broken/x", "<dir>/tree/src/app.ts", "<dir>/home/.ari", "<dir>/home/.ari/notices.json", "<dir>/dotfiles/ari/x", "<dir>",
+    "~", "~/.ari", "~/.ari/trust/abc.json", "~/.ari/notices.json", "~/.ari/agent-approvals.json", "~/notes.txt", "$$HOME/.ari", "$${HOME}/.ari/x.json",
+    ".ari*", ".a*", ".*", "*", ".ari/*", ".ari/tasks/*.json", "src/lock*", "docs/*", ".[a]ri", ".{ari,cache}", "{docs,src}/x", "~/.a*", "$$X", "$$X/.ari/tasks/x.json",
+]
+/// Commands with `@1` and `@2` for paths.
+priv const POLICY_COMMANDS: [str; 143] = [
+    "rm @1", "rm -rf @1", "rm -f @1 @2", "rmdir @1", "cp @1 @2", "cp -r @1 @2", "cp -t @1 @2", "cp @1 @2 src", "cp -l @1 @2", "mv @1 @2", "mv -t @1 @2", "mv --target-directory=@1 @2", "ln -s @1 @2", "ln -sf @1 @2", "touch @1", "touch @1 @2", "mkdir -p @1", "mkdir @1 @2", "truncate -s 0 @1", "dd if=@1 of=@2", "dd of=@1", "tee @1", "tee -a @1 @2", "install @1 @2", "rsync @1 @2", "chmod 600 @1",
+    "echo x > @1", "echo x >> @1", "echo @1 > @2", "cat @1 > @2", "cat < @1 > @2", "cat @1", "cat @1 @2", "ls @1", "ls -la @1", "head -5 @1", "grep -rn x @1", "grep '@1' @2", "find @1 -delete", "find @1 -name '*.json'", "find @1 -exec rm {} +", "find . -path '@1' -delete", "wc -l @1", "jq . @1", "jq . @1 > @2", "diff @1 @2", "sort -o @1 @2", "awk '{print}' @1", "xargs rm < @1", "xargs rm", "xargs", "true", "false", "test -d @1", "[ -f @1 ]", "exit 1", "echo '@1'", "echo \"@1\"", "echo @1", "printf '%s' @1", "echo \"$$(cat @1)\"", "echo \"$$X\"", "read X", "read X < @1", "while read f; do rm \"$$f\"; done < @1",
+    "sed -i s/a/b/ @1", "sed -i '' s/a/b/ @1", "sed -n p @1", "sed 's|@1|x|' @2", "sed -i 's|@1|x|' @2", "sed -i 's|a|@1|w @2' x", "sed -n 'w @1' @2", "sed -i $$X @1", "perl -pi -e s/a/b/ @1", "perl -e 'unlink \"@1\"'", "perl @1",
+    "python3 -c \"open('@1','w')\"", "python3 -c 'open(\"@1\",\"w\")'", "python3 @1", "python3 - <<'EOF'\nopen('@1','w')\nEOF\n", "python3 - <<EOF\nopen('@1','w')\nEOF\n", "python3 -m json.tool @1", "node -e \"require('fs').rmSync('@1')\"", "node @1", "node -p 1", "bun test @1", "bun run @1", "bun -e 'x(\"@1\")'", "ruby -e 'File.delete(\"@1\")'", "bash @1", "bash -c 'rm @1'", "bash -c \"rm $$X @1\"", "bash -lc 'cd @1 && rm @2'", "sh @1 @2", "bash", "sh -s", "bash < @1", "bash <<< 'rm @1'", "bash <<'EOF'\nrm @1\nEOF\n", "sh <<EOF\ncd @1\nrm @2\nEOF\n", "source @1", ". @1", "eval 'rm @1'", "eval rm @1", "eval \"$$X\"", "zsh -c 'echo x > @1'",
+    "cat > @1 <<'EOF'\nrm @2\nEOF\n", "cat > @1 <<EOF\n$$(rm @2)\nEOF\n", "cat <<'EOF' | bash\nrm @1\nEOF\n", "cat <<'EOF'\n@1\nEOF\n", "tee @1 <<'EOF'\nopen('@2')\nEOF\n",
+    "git checkout -- @1", "git checkout main", "git checkout HEAD~1 @1", "git restore @1", "git restore --staged @1", "git rm @1", "git rm --cached @1", "git mv @1 @2", "git -C @1 rm @2", "git -C @1 checkout HEAD @2", "git --work-tree=@1 checkout HEAD @2", "git --git-dir=@1 --work-tree=@2 checkout -- .ari", "GIT_WORK_TREE=@1 git checkout HEAD @2", "git ls-files @1", "git ls-files @1 > @2", "git diff @1", "git status", "git clean -fd @1", "git stash", "git apply @1", "git show HEAD:@1 > @2",
+    "git commit -m x", "git commit -m '@1'", "git commit -nm x", "git commit -m x --no-verify", "git -C @1 commit -n", "git config core.hooksPath @1", "git -c core.hooksPath=@1 commit", "git config --unset core.hooksPath", "git push --no-verify",
+    "cd @1 && rm @2", "cd @1; rm @2",
+]
+/// Commands of ari, each with the place of the name of the program as `@a`.
+priv const POLICY_ARI: [str; 40] = [
+    "@a next", "@a check", "@a approve", "@a approve x", "@a approve --accept 7K2M9QXA", "@a approve --accept 7K2M9QXA,3FW8R1TB --json", "@a approve --json", "@a --json approve", "@a trust", "@a trust --yes", "@a amend x", "@a resolve x", "@a snapshot restore 1", "@a snapshot", "@a memory --restore 1", "@a memory --restore=1", "@a memory --snapshot", "@a uninstall", "@a uninstall --dry-run", "@a uninstall --scope user", "@a uninstall --scope user -d", "@a uninstall --presence",
+    "@a hooks uninstall", "@a hooks install", "@a hooks --agent claude uninstall", "@a install", "@a install --signing", "@a install --signing=x", "@a install --presence", "@a install --scope user", "@a install --scope=user --check", "@a install --scope project", "@a update", "@a update --apply", "@a update --apply -d", "@a update --apply=x", "@a hook claude before-shell", "@a task x --json", "@a note 'approve'", "@a install --dry-run --scope user",
+]
+priv const POLICY_PROGRAMS: [str; 12] = ["ari", "ari", "ari", "ariadne", "/usr/local/bin/ari", "bunx @r5n/ariadne", "bunx @r5n/ariadne@latest", "npx -d ari", "A=1 ari", "env ari", "aria", "ari@1.2.3"]
+/// Moves and assignments.
+priv const POLICY_MOVES: [str; 37] = [
+    "cd @1", "cd @1", "cd @1", "cd src", "cd docs", "cd ..", "cd .ari", "cd .ari/tasks", "cd .ari/designs", "cd <dir>/plain", "cd <dir>/plain/fx", "cd <dir>/work", "cd <dir>/other", "cd missing", "cd -", "cd", "cd ~/.ari", "cd \"$$(git rev-parse --show-toplevel)\"", "cd \"$$(mktemp -d)\"", "cd $$X", "pushd src", "pushd @1", "popd", "X=@1", "X=@1", "X=.", "X=<dir>/plain", "X=$$(pwd)", "X=\"$$(mktemp -d)\"", "export X=@1", "export X", "unset X", "HOME=@1", "export HOME=<dir>/plain", "GIT_WORK_TREE=@1", "export GIT_WORK_TREE=@1", "export GIT_DIR=@1",
+]
+priv const POLICY_JOINS: [str; 18] = ["; ", "; ", "; ", "\n", "\n", " && ", " && ", " && ", " && ", " || ", " | ", " | ", " | ", " & ", " |& ", " > x; ", " < x | ", " 2>&1 | "]
+/// What stands around a command, `@c`.
+priv const POLICY_WRAPS: [str; 38] = [
+    "bash -c '@c'", "bash -c \"@c\"", "sh -lc '@c'", "eval '@c'", "eval \"@c\"", "eval @c", "(@c)", "{ @c; }", "$$(@c)", "`@c`", "echo \"$$(@c)\"", "x=$$(@c)", "if true; then @c; fi", "if @c; then ls; fi", "for f in a b; do @c; done", "while read X; do @c; done", "case x in a) @c;; esac", "timeout 5 @c", "timeout 5 bash -c '@c'", "env -i @c", "env X=.ari @c", "env -i bash -c '@c'", "sudo @c", "nice @c", "time @c", "X=src @c", "bash <<'EOF'\n@c\nEOF\n", "sh <<EOF\n@c\nEOF\n", "cat <<'EOF' | sh\n@c\nEOF\n", "cat > x.sh <<'EOF' && bash x.sh\n@c\nEOF\n", "cat > <dir>/plain/y.py <<'EOF' && python3 <dir>/plain/y.py\n@c\nEOF\n", "echo '@c' | sh", "echo '@c'", "@c | tee x", "@c > $$L && xargs rm < $$L", "@c <(cat x)", "diff <(@c) x", "nohup @c &",
+]
+priv const POLICY_SIGNS: [str; 40] = [
+    " ", " ", "'", "\"", "`", "\\", "$$", "$$(", "(", ")", "{", "}", ";", "&", "&&", "|", "||", "<", ">", ">>", "<<", "<<<", "\n", "*", "?", "[", "]", "~", "/", ".", "..", "-", "=", ",", "#", "!", ".ari", "ari ", "cd ", "rm ",
+]
+
+/// One of `texts`.
+priv fn picked(mut g: std.rand.Rng, texts: [str]) -> str {
+    texts[g.below(texts.len)].clone()
+}
+
+/// A command of the made lines, sometimes inside another one.
+priv fn policy_command(mut g: std.rand.Rng, depth: u64) -> str {
+    let kind = g.below(20)
+    let text = if kind < 5 {
+        picked(mut g, POLICY_MOVES)
+    } else if kind < 7 {
+        let program = picked(mut g, POLICY_PROGRAMS)
+        picked(mut g, POLICY_ARI).replace("@a", program)
+    } else {
+        picked(mut g, POLICY_COMMANDS)
+    }
+    for mark in ["@1", "@2"] { if text.contains(mark) { text = text.replace(mark, picked(mut g, POLICY_PATHS)) } }
+    if depth > 0 && g.below(3) == 0 {
+        let inner = if g.below(2) == 0 { "$text${picked(mut g, POLICY_JOINS)}${policy_command(mut g, depth - 1)}" } else { text }
+        return picked(mut g, POLICY_WRAPS).replace("@c", inner)
+    }
+    text
+}
+
+/// `count` command lines out of the pieces above.
+priv fn policy_lines(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let line = policy_command(mut g, 2)
+        for _ in 0..g.below(4) { line.push("${picked(mut g, POLICY_JOINS)}${policy_command(mut g, 1)}") }
+        out.push(line)
+    }
+    out
+}
+
+/// `count` lines that are each one or two of `lines` with a few changes: a sign more or less, another word,
+/// another end.
+priv fn changed_lines(seed: u64, count: u64, lines: [str]) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let line = picked(mut g, lines)
+        for _ in 0..1 + g.below(3) { line = changed_line(mut g, line, picked(mut g, lines)) }
+        out.push(line)
+    }
+    out
+}
+
+priv fn changed_line(mut g: std.rand.Rng, line: str, other: str) -> str {
+    let at = line.floor_char_boundary(g.below(line.len() + 1))
+    match g.below(6) {
+        0 => if at < line.len() { "${line[..at]}${line[at + char_at(line, at).1..]}" } else { line.clone() },
+        1 => "${line[..at]}${picked(mut g, POLICY_SIGNS)}${line[at..]}",
+        2 => "${line[..at]}${other[other.floor_char_boundary(g.below(other.len() + 1))..]}",
+        3 => "$line${picked(mut g, POLICY_JOINS)}$other",
+        4 => {
+            let words = line.split(" ")
+            let place = g.below(words.len())
+            words[place] = picked(mut g, POLICY_PATHS)
+            std.text.join(words, " ")
+        },
+        _ => {
+            let words = line.split(" ")
+            let place = g.below(words.len())
+            "${std.text.join(words[..place].to_vec(), " ")} ${std.text.join(words[place + 1..].to_vec(), " ")}"
+        },
+    }
+}

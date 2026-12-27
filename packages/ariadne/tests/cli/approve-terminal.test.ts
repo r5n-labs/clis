@@ -177,7 +177,7 @@ describe("ari approve without a terminal", () => {
   );
 
   test.each([
-    [["approve"]],
+    [["approve", "--answer", "A"]],
     [["approve", "x", "--contract"]],
     [["approve", "--revoke"]],
     [["approve", "--config", "--yes", "--revoke"]],

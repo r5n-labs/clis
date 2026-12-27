@@ -1,0 +1,86 @@
+namespace ariadne
+
+/// `UserSkill`: a place for the skill of ari in the home of a user. Several agents read the second one.
+@derive(Copy, std.Eq, std.Show)
+priv enum UserSkill { Claude, Agents }
+
+priv const USER_SKILLS: [(str, UserSkill); 2] = [("claude", .Claude), ("agents", .Agents)]
+priv const USER_SKILLS_STORE: str = "user-skills.json"
+priv const USER_SKILL_MARKER: str = "<!-- ari:user-skill -->"
+/// `USER_SKILL_TEXT`, the same as in TypeScript to the byte: ari takes any other text for an old one.
+priv const USER_SKILL_TEXT: str = r#"---
+name: ari
+description: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.
+---
+<!-- ari:user-skill -->
+
+# Working with ari
+
+ari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:
+
+1. Run `ari next` and follow the one action it prints.
+2. Change only the files inside the active task's scope.
+3. Run `ari check` to evaluate the gates of the current stage.
+4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.
+
+- Reload the context of the active task with `ari context`.
+- Record what you learn with `ari note "<text>"`. Never record tokens or credentials.
+- When only a person can decide, run `ari task <id> --block "<question>"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.
+- `ari --help --json` describes every command.
+
+Only people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.
+"#
+
+/// `userSkillFile`: the skill of ari for a user.
+priv struct UserSkillFile {
+    /// The absolute path, which also names the receipt.
+    file: str
+    receipts: str
+}
+
+impl RemovableFile for UserSkillFile {
+    fn place(target: Self) -> ManagedPlace {
+        ManagedPlace { base: SEPARATOR.clone(), file: target.file.clone(), receipts: target.receipts.clone(), store: USER_SKILLS_STORE.clone() }
+    }
+    fn is_managed(_target: Self, text: Option<str>) -> bool fails { clikit.Fault } { is_user_skill(text) }
+    fn without_ari(_target: Self, _text: str) -> Option<str> fails { clikit.Fault } { .None }
+}
+
+impl ManagedFile for UserSkillFile {
+    fn with_ari(_target: Self, _text: Option<str>) -> str fails { clikit.Fault } { USER_SKILL_TEXT.clone() }
+}
+
+/// `USER_SKILL_READERS`: the agents that look for skills there.
+priv fn user_skill_readers(skill: UserSkill) -> Vec<HookAgent> {
+    match skill {
+        .Claude => [.Claude],
+        .Agents => [.Codex, .Gemini, .Copilot],
+    }
+}
+
+/// `USER_SKILL_LABELS`.
+priv fn user_skill_label(skill: UserSkill) -> str {
+    match skill {
+        .Claude => "Claude Code",
+        .Agents => "Codex, Gemini CLI and Copilot CLI",
+    }
+}
+
+/// `userSkillPath`: the file with the skill, beyond the links on the way to its directory.
+priv fn user_skill_path(skill: UserSkill) -> str needs { UserPlaces } fails { clikit.Fault } {
+    let directory = match skill {
+        .Claude => join_path(claude_home()?, "skills/ari"),
+        .Agents => join_path(user_home()?, ".agents/skills/ari"),
+    }
+    join_path(canonical_path(directory), SKILL_FILE)
+}
+
+/// `isUserSkill`.
+priv fn is_user_skill(text: Option<str>) -> bool {
+    (text ?? "").contains(USER_SKILL_MARKER)
+}
+
+/// `userSkillFile`.
+priv fn user_skill_file(skill: UserSkill) -> UserSkillFile needs { UserPlaces } fails { clikit.Fault } {
+    UserSkillFile { file: user_skill_path(skill)?, receipts: user_receipts()? }
+}

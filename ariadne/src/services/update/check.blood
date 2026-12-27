@@ -1,0 +1,40 @@
+namespace ariadne
+
+/// `CheckResult`: what one question to the registry gave.
+@derive(std.Eq, std.Show)
+priv struct CheckResult {
+    tags: ReleaseTags = ReleaseTags {}
+    /// The newest release for the ari that asked.
+    latest: Option<str> = .None
+    checked_at: Option<str> = .None
+    /// Why the releases are not known.
+    reason: Option<str> = .None
+    /// Why the answer could not be kept.
+    warning: Option<str> = .None
+}
+
+/// `checkNow`: asks the registry for the newest release for ari `current` and keeps the answer. It does
+/// not ask when `ARI_UPDATE_CHECK` is 0 or the configured registry has no address that ari understands.
+priv fn check_now(current: str) -> CheckResult needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    if network_off() is .Some(reason) { return CheckResult { reason: .Some(reason) } }
+    let registry = match own_registry() {
+        .Ok(url) => url,
+        .Err(reason) => return CheckResult { reason: .Some(reason) },
+    }
+    let answer = fetch_dist_tags(registry)?
+    let previous = read_update_cache()?
+    let now = std.sys.Clock.wall()
+    match answer {
+        .Unknown { reason } => CheckResult { reason: .Some(reason.clone()), warning: keep_update_cache(failed_cache(previous, registry, now, reason))? },
+        .Named { tags } => {
+            let cache = answered_cache(registry, now, tags)
+            CheckResult { tags: tags.clone(), latest: newest_release(current, tags)?, checked_at: cache.checked_at.clone(), warning: keep_update_cache(cache)? }
+        },
+    }
+}
+
+/// `stored`: writes `cache`, or says why it cannot.
+priv fn keep_update_cache(cache: UpdateCache) -> Option<str> needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    let written = try write_update_cache(cache)
+    if written is .Err(f) { .Some("ari could not write ${update_cache_path()?} (${f.message})") } else { .None }
+}

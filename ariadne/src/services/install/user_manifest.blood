@@ -1,0 +1,81 @@
+namespace ariadne
+
+/// `UserManifest`: what an installation for a user wrote, in the file `user-install.json`.
+priv struct UserManifest {
+    agents: Vec<HookAgent>
+    skills: Vec<UserSkill>
+    /// The ari that wrote it.
+    ari_version: str
+    schema: f64 = USER_MANIFEST_SCHEMA
+    installed_at: str = ""
+}
+
+/// The file in ari's own directory of the user that says what the user-scope install wrote.
+pub const USER_MANIFEST_FILE: str = "user-install.json"
+priv const USER_MANIFEST_SCHEMA: f64 = 1.0
+
+/// `userManifestPath`.
+priv fn user_manifest_path() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_state()?, USER_MANIFEST_FILE)
+}
+
+/// `userManifestOf`: other members than the known ones do not matter.
+priv fn user_manifest_of(value: std.json.Value) -> UserManifest fails { ValidationError } {
+    UserManifest {
+        agents: read_list(field(value, "agents"), "agents") { item, path => read_enum(HOOK_AGENTS, item, path)? }?,
+        ari_version: read_string(field(value, "ariVersion"), "ariVersion")?,
+        installed_at: read_string(field(value, "installedAt"), "installedAt")?,
+        schema: if field(value, "schema") is .Some(given) && given is .Number(n) { js_number_value(n.text) } else { fail invalid("schema must be a number") },
+        skills: read_list(field(value, "skills"), "skills") { item, path => read_enum(USER_SKILLS, item, path)? }?,
+    }
+}
+
+/// `readUserManifest`: `.None` when there is none that ari understands.
+priv fn read_user_manifest() -> Option<UserManifest> needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(value) = read_state(user_manifest_path()?) else { return .None }
+    let read = try user_manifest_of(value)
+    if move read is .Ok(manifest) { .Some(manifest) } else { .None }
+}
+
+/// `manifestAction`: what writing `current` would do. The time of the installation does not count.
+priv fn manifest_action(current: UserManifest) -> InstallAction needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(previous) = read_user_manifest()? else { return .Created }
+    let same = previous.schema == current.schema && previous.ari_version == current.ari_version && previous.agents == current.agents && previous.skills == current.skills
+    if same { .Unchanged } else { .Updated }
+}
+
+/// `writeUserManifest`: writes `current` as installed at `now`, unless the file says the same.
+priv fn write_user_manifest(current: UserManifest, now: std.time.Timestamp) -> InstallAction needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    let action = manifest_action(current)?
+    if action == .Unchanged { return action }
+    let written = current.clone()
+    written.installed_at = iso_time(now)
+    put_user_manifest(written, false)?
+    action
+}
+
+/// `rewriteUserManifest`: what is left of a manifest that ari read. Its members stand in the order in which
+/// TypeScript reads them, which is that of their names.
+priv fn rewrite_user_manifest(manifest: UserManifest) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    put_user_manifest(manifest, true)?
+}
+
+/// `removeUserManifest`.
+priv fn remove_user_manifest() needs { UserPlaces } fails { clikit.Fault } {
+    remove_file(user_manifest_path()?)?
+}
+
+priv fn put_user_manifest(manifest: UserManifest, sorted: bool) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    let text = json_text(user_manifest_json(manifest), JsonLayout { indented: true, sorted })
+    write_through_links(user_manifest_path()?, std.bytes.of_str("$text\n"), .Some(PRIVATE_FILE_MODE))?
+}
+
+priv fn user_manifest_json(manifest: UserManifest) -> std.json.Value {
+    js_object([
+        ("agents", texts_json(manifest.agents.map({ agent => name_of(HOOK_AGENTS, agent) }))),
+        ("skills", texts_json(manifest.skills.map({ skill => name_of(USER_SKILLS, skill) }))),
+        ("ariVersion", clikit.str_json(manifest.ari_version)),
+        ("schema", number_json(manifest.schema)),
+        ("installedAt", clikit.str_json(manifest.installed_at)),
+    ])
+}

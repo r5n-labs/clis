@@ -7,11 +7,47 @@ pub struct TaskCommits {
     finished: str
 }
 
+/// The levels that the reader of JSON takes. The files of ari have fewer than ten.
+priv const JSON_LEVELS: u64 = 128
+
+/// `JSON.parse` of the file `name` of an earlier commit, `.None` for a text that is no JSON. One that only
+/// nests too deep for Blood is a failure: a caller that took it for absent would leave out what TypeScript
+/// reads there.
+priv fn stored_json(text: str, name: str) -> Option<std.json.Value> fails { clikit.Fault } {
+    match parse_js_loosely(text) {
+        .Some(value) => .Some(value),
+        .None => if json_levels(text) > JSON_LEVELS { fail plain_fault("$name nests deeper than $JSON_LEVELS levels, which ari cannot read") } else { .None },
+    }
+}
+
+/// How deep the lists and objects of `text` nest.
+priv fn json_levels(text: str) -> u64 {
+    let (depth, deepest): (u64, u64) = (0, 0)
+    let (quoted, escaped) = (false, false)
+    for byte in std.bytes.of_str(text) {
+        if quoted {
+            if escaped { escaped = false } else if byte == '\\' { escaped = true } else if byte == '"' { quoted = false }
+            continue
+        }
+        match byte {
+            '"' => quoted = true,
+            '[' | '{' => {
+                depth += 1
+                deepest = std.num.max(deepest, depth)
+            },
+            ']' | '}' => if depth > 0 { depth -= 1 },
+            _ => (),
+        }
+    }
+    deepest
+}
+
 /// `statusAt`: what the record of the task `id` in `commit` says about its status; `.None` without a
 /// record that can be read, and for `null`.
 priv fn status_at(root: str, commit: str, id: str) -> Option<std.json.Value> needs { Programs } fails { clikit.Fault } {
-    let .Some(text) = file_at(root, commit, record_file(id)?)? else { return .None }
-    let .Some(record) = parse_js_loosely(text) else { return .None }
+    let file = record_file(id)?
+    let .Some(text) = file_at(root, commit, file)? else { return .None }
+    let .Some(record) = stored_json(text, "$file at $commit")? else { return .None }
     let .Some(status) = field(record, "status") else { return .None }
     if status is .Null { .None } else { .Some(copied(status)) }
 }

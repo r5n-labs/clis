@@ -55,6 +55,7 @@ priv fn node_code(kind: std.sys.IoKind) -> (str, str) {
     match kind {
         .NotFound => ("ENOENT", "no such file or directory"),
         .Denied => ("EACCES", "permission denied"),
+        .NotPermitted => ("EPERM", "operation not permitted"),
         .Exists => ("EEXIST", "file already exists"),
         .NotDir => ("ENOTDIR", "not a directory"),
         .IsDir => ("EISDIR", "illegal operation on a directory"),

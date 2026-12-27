@@ -1,7 +1,7 @@
 namespace argus
 
 test "state: evaluations are saved under their fingerprints and found again" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-cache")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }
@@ -22,7 +22,7 @@ test "state: evaluations are saved under their fingerprints and found again" {
 }
 
 test "state: a batch is journalled first, recovered from its journal and restored when the lock is taken" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-cache")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }
@@ -47,7 +47,7 @@ test "state: a batch is journalled first, recovered from its journal and restore
 }
 
 test "state: a damaged journal is refused and one that disappears while it is read is skipped" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-cache")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: t.path() }

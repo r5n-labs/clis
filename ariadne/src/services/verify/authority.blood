@@ -1,0 +1,240 @@
+namespace ariadne
+
+priv const CONTRACT_CHANGED: str = "the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"
+priv const NO_FROZEN_CONTRACT: str = "the record has no frozen contract hash"
+/// `MUTABLE_FIELDS`: what may change in the record of a done task.
+priv const MUTABLE_FIELDS: [str; 3] = ["notes", "journalStats", "knowledgeUsed"]
+
+@derive(Copy, std.Eq)
+priv enum FrozenField {
+    Base,
+    ContractHash,
+    GatesHash,
+    LockHashes,
+}
+
+priv const FROZEN_FIELDS: [(str, FrozenField); 4] = [("base", .Base), ("contractHash", .ContractHash), ("gatesHash", .GatesHash), ("lockHashes", .LockHashes)]
+
+/// `Frozen`: what the start of a task and the changes that a person accepted since then fixed.
+@derive(std.Eq, std.Show)
+priv struct FrozenValues {
+    base: Option<str>
+    contract_hash: Option<str>
+    gates_hash: Option<str>
+    lock_hashes: Map<str, str>
+    locks_digest: str
+    amended: bool
+    accepted_contracts: Vec<str>
+}
+
+/// `TaskHistory`: what the commits say about a task.
+priv struct TaskHistory {
+    versions: Vec<RecordVersion>
+    fork_record: Option<TaskRecord>
+    /// The record that the present one is measured by: the one at the fork of the range when the task
+    /// had started there, and otherwise the first one of the range that had.
+    authority: Option<RecordVersion>
+    started: Option<RecordVersion>
+    finish: Option<RecordVersion>
+    /// The done record that the present one may not leave.
+    settled: Option<RecordVersion>
+    finished: Vec<FinishedChange>
+    commits: Option<TaskCommits>
+    frozen: FrozenValues
+    pre_finish: FrozenValues
+    settled_frozen: FrozenValues
+    base: ProvenBase
+}
+
+/// `taskHistory`: the history of the task of `record`, which the working tree holds.
+priv fn task_history(root: str, window: VerifyWindow, record: TaskRecord) -> TaskHistory needs { Programs } fails { clikit.Fault } {
+    let versions = record_versions(root, record.id, window.head)?
+    let own = versions.filter({ version => same_incarnation(version.record, record) })
+    let fork_record: Option<TaskRecord> = if window.fork is .Some(fork) { record_at(root, fork, record.id)? } else { .None }
+    let authority = authority_of(window, fork_record, own)
+    let finish = first_version(own) { version => version.record.status is .Done }
+    let started = first_version(own) { version => version.record.base.is_some() }
+    if started.is_none() { started = finish.clone() }
+    let done = record.status is .Done
+    let commits: Option<TaskCommits> = .None
+    if done && finish is .Some(end) && started is .Some(start) { commits = .Some(TaskCommits { started: start.commit.clone(), finished: end.commit.clone() }) }
+    let settled: Option<RecordVersion> = if done { settled_record(window, fork_record, record, finish) } else { .None }
+    let source = record.clone()
+    let after = FinishedChanges {}
+    if settled is .Some(end) {
+        source = until_finish(end.record)
+        if authority.is_some() { after = changes_after_finish(end.record, record) }
+    }
+    let before = amendments_of(authority, source)
+    let pre_finish = frozen_values(record, authority, before)
+    let frozen = with_finished(pre_finish, after.changes)
+    let settled_frozen = with_finished(pre_finish, after.changes[..after.held])
+    let moved = before.any({ values => values.base.is_some() }) || after.changes.any({ change => change.values.base.is_some() })
+    let written = authority is .Some(held) && (window.fork != .Some(held.commit.clone()) || moved)
+    let base = proven_base(BaseInput {
+        root: root.clone(), head: window.head.clone(), recorded: frozen.base.clone(), amended: frozen.amended, started: started.clone(), written, range: base_range(window),
+    })?
+    TaskHistory { versions, fork_record, authority, started, finish, settled, finished: after.changes, commits, frozen, pre_finish, settled_frozen, base }
+}
+
+priv fn first_version(versions: [RecordVersion], fits: RecordVersion -> bool) -> Option<RecordVersion> {
+    for version in versions { if fits(version) { return .Some(version.clone()) } }
+    .None
+}
+
+/// `untilFinish`: `record` without the events behind its finish.
+priv fn until_finish(record: TaskRecord) -> TaskRecord {
+    let out = record.clone()
+    if finish_index(record) is .Some(at) { out.history.truncate(at + 1) }
+    out
+}
+
+/// `withFinished`: `frozen` once a person accepted `changes` after the finish.
+priv fn with_finished(frozen: FrozenValues, changes: [FinishedChange]) -> FrozenValues {
+    let out = frozen.clone()
+    for change in changes {
+        out.accepted_contracts.push(change.values.contract_hash.clone())
+        out.contract_hash = .Some(change.values.contract_hash.clone())
+    }
+    out
+}
+
+priv fn base_range(window: VerifyWindow) -> Option<BaseRange> {
+    let .Some(fork) = window.fork.clone() else { return .None }
+    if !window.ranged { return .None }
+    let target = window.target.clone() ?? fork
+    .Some(BaseRange { fork, target, commits: window.commits.clone() })
+}
+
+/// `continuityProblems`: where `record` and `contract`, whose text is `text`, left what the history froze.
+priv fn continuity_problems(context: VerifyContext, history: TaskHistory, record: TaskRecord, contract: Contract, text: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = if history.authority is .Some(authority) { authority_problems(context, history, authority, record)? } else { [] }
+    let finished: Vec<str> = if history.frozen.contract_hash == .Some(hash_contract(text)) { finished_contract_problems(context, history, contract)? } else { [] }
+    if contract_problem(history, record, text) is .Some(problem) { out.push(problem.clone()) }
+    out.append_move(settled_problems(history, record))
+    out.append_move(move finished)
+    out
+}
+
+/// `isNotesOnly`: whether the range left a done task as it was, but for its notes.
+priv fn is_notes_only(window: VerifyWindow, history: TaskHistory, record: TaskRecord, contract_text: str) -> bool {
+    let (.Some(authority), .Some(before)) = (history.authority.clone(), history.fork_record.clone()) else { return false }
+    if window.mode is .All || window.fork != .Some(authority.commit) { return false }
+    if before.status != .Done || record.status != .Done || history.frozen.contract_hash != .Some(hash_contract(contract_text)) { return false }
+    changed_fields(record, before).is_empty()
+}
+
+/// `authorityOf`: the version of the record that the present one is measured by. `own` are the versions of
+/// this task, and not those of another one under the same id.
+priv fn authority_of(window: VerifyWindow, fork_record: Option<TaskRecord>, own: [RecordVersion]) -> Option<RecordVersion> {
+    if window.fork is .Some(fork) && fork_record is .Some(record) && has_started(record.status) { return .Some(RecordVersion { commit: fork.clone(), record: record.clone() }) }
+    first_version(own) { version => version.record.base.is_some() && in_range(window, version.commit) }
+}
+
+/// `settledRecord`.
+priv fn settled_record(window: VerifyWindow, fork_record: Option<TaskRecord>, record: TaskRecord, finish: Option<RecordVersion>) -> Option<RecordVersion> {
+    let (.Some(fork), .Some(before)) = (window.fork.clone(), fork_record.clone()) else { return finish.clone() }
+    if before.status != .Done || !same_incarnation(before, record) { return finish.clone() }
+    let commit = if finish is .Some(end) { end.commit.clone() } else { fork.clone() }
+    .Some(RecordVersion { commit, record: before })
+}
+
+/// `amendmentsOf`: the changes that `source` accepted since `authority`.
+priv fn amendments_of(authority: Option<RecordVersion>, source: TaskRecord) -> Vec<AmendedValues> {
+    let out: Vec<AmendedValues> = []
+    let .Some(held) = authority else { return out }
+    for i in held.record.history.len()..source.history.len() {
+        if amended_values(source.history[i]) is .Some(values) { out.push(values.clone()) }
+    }
+    out
+}
+
+/// `frozenValues`: what `authority` fixed, or `record` without one, with the changes `amendments`.
+priv fn frozen_values(record: TaskRecord, authority: Option<RecordVersion>, amendments: [AmendedValues]) -> FrozenValues {
+    let reference: TaskRecord = if authority is .Some(held) { held.record.clone() } else { record.clone() }
+    let out = FrozenValues {
+        base: reference.base.clone(), contract_hash: reference.contract_hash.clone(), gates_hash: reference.gates_hash.clone(), lock_hashes: reference.lock_hashes.clone(),
+        locks_digest: frozen_digest(reference.lock_hashes), amended: amendments.len > 0, accepted_contracts: [],
+    }
+    for values in amendments {
+        if values.base is .Some(moved) { out.base = .Some(moved.to.clone()) }
+        if values.gates_hash is .Some(own) { out.gates_hash = own.clone() }
+        out.contract_hash = .Some(values.contract_hash.clone())
+        out.locks_digest = values.locks_digest.clone()
+        out.lock_hashes = record.lock_hashes.clone()
+        out.accepted_contracts.push(values.contract_hash.clone())
+    }
+    out
+}
+
+/// `authorityProblems`.
+priv fn authority_problems(context: VerifyContext, history: TaskHistory, authority: RecordVersion, record: TaskRecord) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let at = short_commit(authority.commit)
+    let out: Vec<str> = []
+    if !starts_with_history(record.history, authority.record.history) { out.push("the record rewrote history that $at already held") }
+    for (name, field) in FROZEN_FIELDS {
+        if !frozen_field_changed(field, record, history.frozen) { continue }
+        out.push(if history.frozen.amended { "the record's $name differs from its newest accepted change" } else { "the record changed $name after $at without an accepted change" })
+    }
+    let .Some(started_with) = authority.record.contract_hash else { return out }
+    if file_at(context.root, authority.commit, contract_file(authority.record.id)?)? is .Some(text) {
+        let hash = hash_contract(text)
+        if hash == started_with || history.frozen.accepted_contracts.contains(hash) { return out }
+    }
+    out.push("the contract at $at does not match the hash that its record froze")
+    out
+}
+
+/// `frozenFieldChanged`.
+priv fn frozen_field_changed(field: FrozenField, record: TaskRecord, frozen: FrozenValues) -> bool {
+    match field {
+        .Base => record.base != frozen.base,
+        .ContractHash => record.contract_hash != frozen.contract_hash,
+        .GatesHash => record.gates_hash != frozen.gates_hash,
+        .LockHashes => frozen_digest(record.lock_hashes) != frozen.locks_digest,
+    }
+}
+
+/// `contractProblems`.
+priv fn contract_problem(history: TaskHistory, record: TaskRecord, contract_text: str) -> Option<str> {
+    let done = record.status is .Done
+    if !done && history.authority.is_none() { return .None }
+    let .Some(frozen) = history.frozen.contract_hash else { return if done { .Some(NO_FROZEN_CONTRACT) } else { .None } }
+    if hash_contract(contract_text) == frozen { return .None }
+    if done { return .Some(CONTRACT_CHANGED) }
+    .Some("the contract changed after the start and no accepted change froze it; a person accepts it with '${accept_command(record.id)}'")
+}
+
+/// `settledProblems`: what a done record changed since it finished.
+priv fn settled_problems(history: TaskHistory, record: TaskRecord) -> Vec<str> {
+    let .Some(settled) = history.settled else { return [] }
+    if record.status != .Done { return [] }
+    let accepted = record.history.len() > settled.record.history.len() && !history.finished.is_empty() && keeps_signatures(settled.record, record)
+    let last = history.finished.len()
+    let newest: Option<str> = if last > 0 { .Some(history.finished[last - 1].values.contract_hash.clone()) } else { .None }
+    let changed: Vec<str> = []
+    for name in changed_fields(record, settled.record) {
+        let exempt = accepted && ACCEPTED_AFTER_FINISH.any({ own => own == name }) && (name != "contractHash" || record.contract_hash == newest)
+        if !exempt { changed.push(name.clone()) }
+    }
+    let at = short_commit(settled.commit)
+    let out: Vec<str> = []
+    if !changed.is_empty() { out.push("the record changed after the task finished in $at: ${std.text.join(changed, ", ")}; a done record changes only in notes, journalStats and knowledgeUsed") }
+    if accepted {
+        for (name, field) in FROZEN_FIELDS {
+            if frozen_field_changed(field, settled.record, history.settled_frozen) { out.push("the record that finished in $at holds a $name that its start and accepted changes did not freeze") }
+        }
+    }
+    out.append_move(finished_change_problems(history.pre_finish, history.finished))
+    out
+}
+
+/// `changedFields`: the members that differ between two records, but for the ones that may.
+priv fn changed_fields(record: TaskRecord, reference: TaskRecord) -> Vec<str> {
+    let (now, before) = (record_json(record), record_json(reference))
+    let names = object_keys(now)
+    for name in object_keys(before) { if !names.contains(name) { names.push(name.clone()) } }
+    let out = names.filter({ name => !MUTABLE_FIELDS.any({ own => own == name }) && field_line(now, name) != field_line(before, name) })
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}

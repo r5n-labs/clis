@@ -1,0 +1,218 @@
+namespace argus
+
+/// A project of the samples in the two versions that git gives it. `config` holds the members that its
+/// configuration adds to the usual ones.
+priv struct ContextSample {
+    title: str
+    config: str
+    base: Vec<(str, str)>
+    current: Vec<(str, str)>
+}
+
+/// The projects of `fixtures/context-projects.txt`: a line `=== <title>`, a line with members of the
+/// configuration, then a line `--- <path>` for each file with its text and one line end. `<<<` marks a
+/// file as only the base commit holds it, `>>>` one as only the working tree does. `⟨z×500⟩` stands
+/// for 500 times a z.
+priv fn context_samples() -> Vec<ContextSample> needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let out: Vec<ContextSample> = []
+    for (title, body) in recorded_entries(std.sys.Fs.read_text("${package_root()?}/fixtures/context-projects.txt")?) {
+        let lines = body.split("\n")
+        let sample = ContextSample { title: title.clone(), config: lines[0].clone(), base: [], current: [] }
+        let mark = ""
+        let path = ""
+        let text: Vec<str> = []
+        for line in lines[1..] {
+            let starts = line.starts_with("--- ") || line.starts_with("<<< ") || line.starts_with(">>> ")
+            if !starts {
+                text.push(line.clone())
+                continue
+            }
+            put_sample_file(mut sample, mark, path, text)
+            mark = line[..3].clone()
+            path = line[4..].clone()
+            text = []
+        }
+        put_sample_file(mut sample, mark, path, text)
+        out.push(sample)
+    }
+    out
+}
+
+priv fn put_sample_file(mut sample: ContextSample, mark: str, path: str, lines: [str]) {
+    if mark.is_empty() { return }
+    let text = filled_text(std.text.join(lines.to_vec(), "\n"))
+    if mark != ">>>" { sample.base.push((path.clone(), text.clone())) }
+    if mark != "<<<" { sample.current.push((path.clone(), text)) }
+}
+
+/// `text` with each `⟨z×500⟩` written out.
+priv fn filled_text(text: str) -> str {
+    let pieces = text.split("⟨")
+    let out: str = pieces[0].clone()
+    for piece in pieces[1..] {
+        let filler = piece.split("⟩")
+        let parts = filler[0].split("×")
+        out.push(repeated(parts[0], std.num.parse_u64(parts[1]) ?? 0))
+        out.push(filler[1])
+    }
+    out
+}
+
+/// A project that both versions of Argus read: `base` is the revision of a review of changes, `bytes`
+/// the limit of a request, and only each `every`-th target is asked about.
+priv struct ContextCase {
+    title: str
+    config: str
+    base: Option<str>
+    bytes: u64
+    detail: CaseDetail = .Contexts
+    every: u64 = 1
+}
+
+/// How much of a project is compared as text: each context, a digest for each target, or one for all.
+@derive(Copy, Eq)
+priv enum CaseDetail {
+    Contexts
+    Targets
+    Whole
+}
+
+priv const SAMPLE_REQUEST_BYTES: u64 = 100000
+priv const LONGEST_SHOWN_CONTEXT: u64 = 1500
+
+/// A question for each context mode in every group, as members of a configuration.
+/// The one about references names the files that match `pattern`.
+priv fn sample_questions(pattern: str = "") -> str {
+    let questions: Vec<str> = []
+    for mode in CONTEXT_MODES {
+        let more: str = match mode {
+            "class" => ",\"flag\":[\"no\"],\"reviewQueues\":{\"no\":\"documentation\"}",
+            "references" => if pattern.is_empty() { "" } else { ",\"contextFiles\":[\"$pattern\"]" },
+            _ => "",
+        }
+        questions.push("{\"id\":\"$mode\",\"type\":\"choice\",\"instructions\":\"Check it\",\"criteria\":{\"no\":\"Bad\",\"insufficient_context\":\"Missing\"},\"context\":\"$mode\"$more}")
+    }
+    let groups: Vec<str> = []
+    for group in GROUPS { groups.push("\"$group\":[${std.text.join(questions, ",")}]") }
+    "\"questions\":{${std.text.join(groups, ",")}}"
+}
+
+/// Writes a project with the members `more` in its configuration into `root`, commits `base` and leaves
+/// `current` in the working tree. Gives the path of its configuration.
+priv fn put_versions(root: str, more: str, base: [(str, str)], current: [(str, str)]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError, clikit.Fault } {
+    let members = if more.contains("\"questions\"") { more.clone() } else { "$more,${sample_questions()}" }
+    let config = std.path.join(root, ".argus/config.json")
+    put(config, "{\"version\":1,\"root\":\"..\",$members}")?
+    for (path, text) in base { put(std.path.join(root, path), text)? }
+    commit_all(root)?
+    for (path, _) in base { std.sys.Fs.remove(std.path.join(root, path))? }
+    for (path, text) in current { put(std.path.join(root, path), text)? }
+    config
+}
+
+/// The members of `c` in the input of scripts/reference-contexts.ts.
+priv fn case_members(c: ContextCase) -> Vec<(str, std.json.Value)> {
+    [
+        ("title", clikit.str_json(c.title)),
+        ("config", clikit.str_json(c.config)),
+        ("base", if c.base is .Some(revision) { clikit.str_json(revision) } else { .Null }),
+        ("bytes", count_json(c.bytes)),
+        ("detail", clikit.str_json(match c.detail { .Contexts => "contexts", .Targets => "targets", .Whole => "project" })),
+        ("every", count_json(c.every)),
+    ]
+}
+
+/// The input of the queries of scripts/reference-contexts.ts.
+priv fn cases_json(cases: [ContextCase]) -> std.json.Value {
+    let items: Vec<std.json.Value> = []
+    for c in cases { items.push(moved_object(case_members(c))) }
+    moved_list(items)
+}
+
+/// The lines of `run` for each case below its title, or the failure, `sections` in
+/// scripts/reference-contexts.ts.
+priv fn case_sections(cases: [ContextCase], dir: str, run: view ContextCase -> Result<Vec<str>, clikit.Fault>) -> str {
+    let out: Vec<str> = []
+    for c in cases {
+        out.push("## ${c.title}")
+        match run(c) {
+            .Ok(lines) => for line in lines { out.push(line.replace(dir, "<dir>")) },
+            .Err(f) => out.push(failure_line(f, dir)),
+        }
+    }
+    std.text.join(out, "\n")
+}
+
+/// What `scans` in scripts/reference-contexts.ts prints for the project of `c`.
+priv fn scan_lines(c: ContextCase) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
+    let v = scan_project(load_config(.Some(c.config.clone()))?, c.base)?
+    let out = project_lines(v.current)
+    let ids: Vec<str> = []
+    for at in review_targets(v) {
+        if at is .Source(_) { ids.push(review_target(v, at).id.clone()) }
+    }
+    out.push(query_texts(ids))
+    let skipped: Vec<str> = []
+    for file in v.current.skipped { skipped.push("{\"path\":${js_string(file.path)},\"reason\":${js_string(file.reason)}}") }
+    out.push("[[${std.text.join(skipped, ",")}],${query_texts(v.current.notes)}]")
+    if v.baseline is .Some(baseline) {
+        if !v.changes.is_empty() {
+            out.push("base")
+            for line in project_lines(baseline) { out.push(line.clone()) }
+            out.push(query_texts(baseline.notes))
+        }
+    }
+    for target in v.changes { out.push(compact_json(target_json(target))) }
+    out
+}
+
+priv fn project_lines(p: Project) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..p.files.files.len() {
+        let file = p.files.files[i]
+        out.push(query_texts([file.path.clone(), file.adapter_id.clone(), file.language.clone()]))
+    }
+    out
+}
+
+/// What `contexts` in scripts/reference-contexts.ts prints for the project of `c`.
+priv fn context_lines(c: ContextCase) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
+    let loaded = load_config(.Some(c.config.clone()))?
+    let v = scan_project(loaded, c.base)?
+    let asked: Vec<Vec<ContextQuestion>> = []
+    for group in loaded.config.questions {
+        let questions: Vec<ContextQuestion> = []
+        for q in group { questions.push(context_question(q, v.current)) }
+        asked.push(questions)
+    }
+    let b = ContextBuilder { request_bytes: c.bytes }
+    let places: Map<str, u64> = Map.new()
+    let out: Vec<str> = []
+    let targets = review_targets(v)
+    for i in 0..targets.len() {
+        if i % c.every != 0 { continue }
+        let id = review_target(v, targets[i]).id.clone()
+        let group = group_index(review_target(v, targets[i]).group) ?? 0
+        let lines: Vec<str> = []
+        for q in asked[group] {
+            for expanded in [false, true] {
+                let shown = match try build_context(mut b, mut v, targets[i], q, expanded) {
+                    .Ok(context) => shown_context(mut places, compact_json(payload_state_json(context)), c.detail),
+                    .Err(f) => failure_line(f, "<no directory>"),
+                }
+                lines.push("$id ${q.id}${if expanded { " +" } else { "" }}: $shown")
+            }
+        }
+        if c.detail == .Contexts { out.append_move(lines) } else { out.push("$id ${lines_digest(lines)}") }
+    }
+    if c.detail == .Whole { [lines_digest(out)] } else { out }
+}
+
+/// `text`, its place among the texts that came before, or its digest when it is long.
+priv fn shown_context(mut places: Map<str, u64>, text: str, detail: CaseDetail) -> str {
+    if detail != .Contexts { return text.clone() }
+    if text.len() > LONGEST_SHOWN_CONTEXT { return lines_digest([text.clone()]) }
+    if places.lookup(text) is .Some(place) { return "context $place" }
+    places.insert(text.clone(), places.len())
+    text.clone()
+}

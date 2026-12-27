@@ -1,0 +1,61 @@
+namespace argus
+
+priv const OVERVIEW_SOURCE_BYTES: u64 = 65000
+priv const OVERVIEW_NOTE: str = "Partial architecture overview: declarations, dependency inventory and complete selected methods replace the oversized class body. Omitted code remains covered by the full-source fingerprint. This is candidate discovery, not a complete architecture audit."
+
+/// The parts of an overview with the bytes that they take as JSON.
+priv struct ArchitectureOverview {
+    parts: Vec<str>
+    bytes: u64
+}
+
+/// What stands for the class `target` of `file` when its source takes more than two fifths of a
+/// request, `architectureTarget` in reviews/architecture/overview.ts. None when it fits.
+priv fn architecture_overview(target: SourceTarget, file: SourceFile, request_bytes: u64) -> Option<str> {
+    let allowance = std.num.min(OVERVIEW_SOURCE_BYTES, request_bytes * 2 / 5)
+    if json_bytes(target.source) <= allowance { return .None }
+    let parts: Vec<str> = [
+        "PARTIAL ARCHITECTURE OVERVIEW — not the complete class implementation.",
+        "Class: ${target.owner}.${target.name}; lines ${target.line}–${target.end_line}; complete-source SHA-256: ${checksum(std.bytes.of_str(target.source))}",
+        "Judge ownership only where declarations, dependency inventory and included bodies provide evidence. Omitted bodies are unknown, not evidence of good or bad ownership. Use insufficient_context if they are necessary.",
+    ]
+    let o = ArchitectureOverview { bytes: list_bytes(parts) { part => json_bytes(part) }, parts }
+    if target.documentation is .Some(text) { if !text.is_empty() { add_overview_part(mut o, text, allowance) } }
+    let omitted_declarations: u64 = 0
+    for declaration in target.declarations {
+        if !add_overview_part(mut o, declaration, allowance / 2) { omitted_declarations += 1 }
+    }
+    let methods = overview_methods(target, file)
+    let omitted_inventory: u64 = 0
+    for i in methods {
+        let m = file.targets[i].clone()
+        let entry = "${m.owner}.${m.name} [${m.line}–${m.end_line}]; calls: ${joined(m.calls, ", ")}; references: ${joined(m.references, ", ")}"
+        if !add_overview_part(mut o, entry, allowance / 2) { omitted_inventory += 1 }
+    }
+    let shortest = methods.clone()
+    shortest.sort_by { a, b => utf16_len(file.targets[a].source).cmp(utf16_len(file.targets[b].source)).then(file.targets[a].line.cmp(file.targets[b].line)) }
+    let included: u64 = 0
+    for i in shortest {
+        if add_overview_part(mut o, "Complete method at ${file.targets[i].path}:${file.targets[i].line}\n${file.targets[i].source}", allowance) { included += 1 }
+    }
+    o.parts.push("Coverage: $included/${methods.len()} complete method bodies included. ${methods.len() - included} bodies, $omitted_inventory inventory entries and $omitted_declarations declarations omitted by the byte allowance. The full-source fingerprint includes omitted code.")
+    .Some(std.text.join(o.parts, "\n\n"))
+}
+
+/// The places of the methods of `file` between the lines of `target`.
+priv fn overview_methods(target: SourceTarget, file: SourceFile) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..file.targets.len() {
+        if file.targets[i].group == "methods" && file.targets[i].line >= target.line && file.targets[i].end_line <= target.end_line { out.push(i) }
+    }
+    out
+}
+
+/// Adds `text` while the overview stays within `limit` bytes.
+priv fn add_overview_part(mut o: ArchitectureOverview, text: str, limit: u64) -> bool {
+    let size = json_bytes(text)
+    if o.bytes + size > limit { return false }
+    o.parts.push(text.clone())
+    o.bytes += size
+    true
+}

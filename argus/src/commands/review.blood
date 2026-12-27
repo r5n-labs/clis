@@ -1,28 +1,6 @@
 namespace argus
 
 priv const CHANGES_GROUP: str = "changes"
-priv const MAX_REQUESTS_AT_ONCE: f64 = 32.0
-priv const NATURAL: str = "a non-negative integer"
-priv const NO_LIMIT: f64 = MAX_SAFE_INTEGER
-
-/// The limits of `argus run`.
-@derive(Copy)
-priv struct RunLimits {
-    requests: u64
-    follow_ups: u64
-    concurrency: u64
-    retries: u64
-}
-
-priv fn run_limits(call: Call) -> RunLimits fails { clikit.Fault } {
-    let retries = MAX_RETRIES.to_f64()
-    RunLimits {
-        requests: whole_option(call, "limit", 0.0, NO_LIMIT, NATURAL)?,
-        follow_ups: whole_option(call, "followUpLimit", 0.0, NO_LIMIT, NATURAL)?,
-        concurrency: whole_option(call, "concurrency", 1.0, MAX_REQUESTS_AT_ONCE, "an integer between 1 and 32")?,
-        retries: whole_option(call, "retries", 0.0, retries, "an integer between 0 and $MAX_RETRIES")?,
-    }
-}
 
 /// The configuration of a command that plans a review.
 priv fn open_review(call: Call) -> LoadedConfig needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
@@ -45,14 +23,7 @@ priv fn has_change_questions(config: Config) -> bool {
     group_index(CHANGES_GROUP) is .Some(at) && !config.questions[at].is_empty()
 }
 
-/// The revision that change questions compare with, as `asked_base` finds it. Fails when the
-/// configuration has change questions and there is none.
-priv fn review_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
-    let base = asked_base(call, loaded, asks)?
-    refuse_missing_base(loaded.config, base)?
-    base
-}
-
+/// Fails when `config` has change questions and there is no revision to compare with.
 priv fn refuse_missing_base(config: Config, base: Option<str>) fails { clikit.Fault } {
     if base.is_none() && has_change_questions(config) { fail clikit.usage_error("Change questions require --base <git-revision>", "Supply a base revision or remove questions.changes from the config") }
 }
@@ -70,11 +41,36 @@ priv fn asked_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> 
     .Some(js_trimmed(answer))
 }
 
-/// `argus run`.
-priv fn run_review(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit.Sys, clikit.Console } fails { clikit.Fault } {
-    let _limits = run_limits(call)?
-    let loaded = open_review(call)?
-    let _only = only_globs(call)
-    let _base = review_base(call, loaded, call.interactive)?
-    fail unfinished(call)
+/// The evaluation cache of the project.
+priv fn evaluation_store(loaded: LoadedConfig) -> EvaluationStore {
+    EvaluationStore { directory: std.path.join(loaded.state_dir, CACHE_DIRECTORY) }
+}
+
+/// A fresh plan and the planner that can go on with it when answers arrive.
+priv struct PreparedReview {
+    planner: ReviewPlanner
+    plan: ReviewPlan
+}
+
+/// Scans the project of `loaded` and plans its review, with the changes since `base` only when there
+/// are questions about them, `prepareReview` in commands/shared.ts.
+priv fn prepare_review(loaded: LoadedConfig, move store: EvaluationStore, base: Option<str>, only: Option<Vec<str>>) -> PreparedReview needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
+    refuse_missing_base(loaded.config, base)?
+    let project = scan_project(loaded, if has_change_questions(loaded.config) { base.clone() } else { .None })?
+    let endpoint = model_endpoint_identity(loaded.config.model)?
+    let planner = review_planner(store, project, loaded.config, endpoint)?
+    let plan = plan_review(mut planner, endpoint, only)?
+    PreparedReview { planner, plan }
+}
+
+/// `done` once `lock` is released. A lock that cannot be released fails the command, after the result
+/// that it had, and is one more cause of a failure.
+priv fn given_back(lock: CacheLock, move done: Result<clikit.Outcome, clikit.Fault>, json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, EndSignals } fails { clikit.Fault } {
+    if done is .Err(failure) { fail released_after(lock, failure) }
+    let outcome = done?
+    unlock_cache(lock) catch { e => {
+        let _ = write_result(outcome, json)
+        fail clikit.Fault { reported: true, ..e }
+    } }
+    outcome
 }
