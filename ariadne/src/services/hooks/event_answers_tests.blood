@@ -12,6 +12,13 @@ priv const HOME_STEPS: str = r#"
 /// The permission bits of a file that Node writes; one that Blood writes is private.
 priv const OWN_FILE_MODE: u32 = 0o644
 
+/// A working directory of ari in the fixture. An event without a place of its own happens there, as in the query,
+/// and never in the repository of this file.
+priv layer StandingPlace(dir: str): clikit.Sys needs { clikit.Sys } {
+    fn cwd() -> str fails { std.sys.IoError } { dir.clone() }
+    ..
+}
+
 /// The home of the user in a story, once it is clear that it is the one beside `root`.
 priv fn hook_home(root: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     require_own_home(dir_name(root))?
@@ -29,7 +36,8 @@ priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             let _ = hook_home(root)?
             let given: str = if given_text(args, 2) is .Some(text) { text } else { compact_json(args[2]) }
             let here: str = if given_text(args, 3) is .Some(place) { place.replace("<root>", root) } else { root.clone() }
-            let response = respond_to_hook(HookQuestion { agent: a.clone(), event: b.clone(), payload: given.replace("<root>", root), cwd: here })?
+            let asked = HookQuestion { agent: a.clone(), event: b.clone(), payload: given.replace("<root>", root), cwd: here }
+            let response = provide { StandingPlace(dir_name(root)) } { respond_to_hook(asked)? }
             .Some(js_list([clikit.str_json(unversioned(response.stdout)), clikit.opt_json(response.warning)]))
         },
         "own" => {
