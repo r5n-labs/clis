@@ -104,7 +104,7 @@ priv const TWO_TRUSTS_STORY: str = r#"
 "#
 
 /// Runs `stories`, each of the steps of its parts, at a terminal that nobody sees.
-priv fn compare_stories(name: str, prefix: str, stories: [(str, Vec<str>)]) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn compare_stories(name: str, prefix: str, stories: [(str, Vec<str>)]) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix(prefix)?
     defer std.r#test.TempDir.close_quiet(move t)

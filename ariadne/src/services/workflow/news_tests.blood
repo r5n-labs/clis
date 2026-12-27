@@ -119,7 +119,7 @@ priv const DESIGNED_STORY: str = r#"
 
 @timeout(ms: 600000)
 test "task: news during the gates, answers that break two rules and accepted changes go as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("task-news")?
         let t = std.r#test.TempDir.with_prefix("ariadne-news")?
         defer std.r#test.TempDir.close_quiet(move t)

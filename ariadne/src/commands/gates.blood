@@ -1,0 +1,107 @@
+namespace ariadne
+
+priv fn next_command() -> clikit.CommandDoc {
+    clikit.CommandDoc { name: "next", description: "Print the one next action", examples: ["ari next", "ari next --json"] }
+}
+
+/// `ari next`.
+priv fn run_next() -> clikit.Outcome needs { Programs, UserPlaces } fails { clikit.Fault } {
+    let action = next_action_for(project_root()?)?
+    let lines: Vec<str> = [action.instruction.clone()]
+    for command in action.commands { lines.push("  $command") }
+    clikit.Outcome { doc: next_action_json(action), text: std.text.join(lines, "\n") }
+}
+
+priv fn check_command() -> clikit.CommandDoc {
+    clikit.CommandDoc { name: "check", description: "Evaluate the active task's current stage without recording an attempt", examples: ["ari check"] }
+}
+
+/// `ari check`: 1 when a gate of the present stage does not pass.
+priv fn run_check() -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let checked = check_document(project_root()?)?
+    clikit.Outcome { doc: stage_check_json(checked), text: render_stage_check(checked), code: if checked.ok { 0 } else { 1 } }
+}
+
+priv fn done_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "done",
+        description: "Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt",
+        examples: ["ari done", "ari done --json"],
+    }
+}
+
+/// `ari done`: 1 unless the task went on.
+priv fn run_done() -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let root = project_root()?
+    let finished = done_document(root)?
+    let completion = finished.completion
+    write_warnings(completion.warnings)
+    clikit.Outcome {
+        doc: completed_stage_json(completion, finished.snapshot),
+        text: render_finished_stage(finished, root),
+        code: if is_completed(completion.outcome) { 0 } else { 1 },
+    }
+}
+
+priv fn scope_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "scope",
+        description: "Check that changed files lie inside the active task's scope",
+        tier: INTERNAL_TIER,
+        options: [clikit.OptionDoc { flag: "--staged", description: "Check only staged files (the pre-commit hook)" }],
+        examples: ["ari scope", "ari scope --staged"],
+    }
+}
+
+/// `ari scope`: 1 when a changed file lies outside the scope.
+priv fn run_scope(staged: bool) -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let report = check_scope(project_root()?, staged)?
+    clikit.Outcome { doc: scope_report_json(report), text: render_scope_report(report), code: if report.ok { 0 } else { 1 } }
+}
+
+/// The gates of the present stage, whether it passes, and what changed since it was frozen.
+priv fn render_stage_check(checked: StageCheck) -> str {
+    let id = checked.task.contract.id
+    let lines: Vec<str> = [render_gates(checked.gates), "Stage ${checked.stage} ${if checked.ok { "passes" } else { "fails" }} for \"$id\""]
+    let changed: Vec<str> = []
+    if checked.contract_changed { changed.push("contract") }
+    if checked.gates_changed { changed.push("gates (its pack, test globs, regression setup or review command)") }
+    for what in changed { lines.push("The $what changed since it was frozen; ask a person to accept the change ('${accept_command(id)}') before 'ari done'") }
+    std.text.join(lines, "\n")
+}
+
+/// `renderDone`: how the stage ended, and the snapshot that ari saved.
+priv fn render_finished_stage(finished: FinishedStage, root: str) -> str {
+    let said = render_completion(finished.completion, root)
+    if finished.snapshot is .Some(id) { "$said\nSnapshot $id saved" } else { said }
+}
+
+/// `renderOutcome` of `ari done`: the gates that did not pass, then how the stage ended and what to do.
+priv fn render_completion(c: StageCompletion, root: str) -> str {
+    let id = c.task.contract.id
+    let failing = render_gates(c.gates.clone().filter({ gate => !gate.ok }))
+    match c.outcome {
+        .Done => "Task \"$id\" is done",
+        .Advanced => {
+            let (stage, instruction): (str, str) = if c.next is .Some(next) { (next.stage.clone(), next.instruction.clone()) } else { ("", "") }
+            "Stage ${c.stage} passed. Next stage $stage: $instruction"
+        },
+        .Failed => "$failing\nStage ${c.stage} failed: attempt ${c.attempts} of ${c.budget}",
+        .Blocked => "$failing\nTask \"$id\" is blocked: ${c.task.record.question ?? "no question was recorded"}; a person answers with '${answer_command(id, "<text>")}'",
+        .Waiting => "$failing\nStage ${c.stage} of $id waits for a person: ask a person to run 'ari approve $id' in $root. No attempt was spent; stop here.",
+        .Unavailable => "$failing\nNo agent gave a verdict: ${std.text.join(unavailable_problems(c.gates), "; ")}. Nothing was recorded and no attempt was spent. Run 'ari done' again later.",
+    }
+}
+
+/// `renderScope`.
+priv fn render_scope_report(report: ScopeReport) -> str {
+    let reason = report.reason.clone() ?? ""
+    let .Some(task) = report.task else { return if report.ok { "No active task; scope passes" } else { "Scope fails: $reason" } }
+    if report.ok {
+        let amount = report.checked.len()
+        return "$amount ${plural(amount, "changed file lies", "changed files lie")} inside the scope of \"$task\""
+    }
+    let lines: Vec<str> = ["$reason:"]
+    for file in report.outside { lines.push("  $file") }
+    std.text.join(lines, "\n")
+}

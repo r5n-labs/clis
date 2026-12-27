@@ -86,7 +86,7 @@ priv fn run_options_of(v: std.json.Value) -> RunOptions {
 }
 
 /// Runs an agent as the step `runAgent` asks, and tells the report and all that the run left behind.
-priv fn run_act(root: str, asked: std.json.Value) -> std.json.Value needs { Workflow } fails { clikit.Fault } {
+priv fn run_act(root: str, asked: std.json.Value) -> std.json.Value needs { Storied } fails { clikit.Fault } {
     let hook_log = std.path.join(dir_name(root), HOOK_LOG)
     let before = turn_lines(root)?
     let (said, told) = ("", "")
@@ -117,7 +117,7 @@ priv fn timed_as_nothing(report: RunReport) -> RunReport {
 }
 
 /// What Blood gives for the steps of `loopActs` in `scripts/reference-loop.ts`, or for one of `document_act`.
-priv fn loop_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+priv fn loop_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     .Some(match name {
         "doneDocument" => {
             let done = done_document(root)?
@@ -199,7 +199,7 @@ priv fn stand_in_program(reference: str) -> str needs { std.sys.Env } fails { cl
 
 /// Runs a story with agents in a new repository for each version, and compares everything that `task_lines`
 /// gives.
-priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str, kind: StoryKind) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str, kind: StoryKind) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let program = std.path.join(dir, "$title/bin/ari")
     put(program, stand_in_program(r.reference)?)?
     change_mode(program, 0o755)?
@@ -208,7 +208,7 @@ priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str, kin
 
 /// Compares `stories`, each a title and its steps, with the recording `name`. Tests run side by side, so stories
 /// that take long or wait have a test and a recording of their own.
-priv fn compare_runs(name: str, stories: [(str, str)]) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn compare_runs(name: str, stories: [(str, str)]) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
     defer std.r#test.TempDir.close_quiet(move t)

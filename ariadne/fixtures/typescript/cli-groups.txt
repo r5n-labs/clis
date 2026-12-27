@@ -1,0 +1,2286 @@
+=== thrown
+["agents"] exit 0 text of ari agents
+["agents","-h","-h"] exit 2 error: --help can only be provided once
+
+["help","agents","--model=","help","--all",""] exit 2 error: Unknown option: --model
+hint: Run "ari help [command]" for usage.
+
+["help","agents"] exit 0 text of ari agents
+["agents","add claude","-j","ad"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: add claude",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: add claude
+hint: Run "ari agents --help" for usage.
+
+["agents","-h=true"] exit 0 text of ari agents
+["agents","add claude"] exit 2 error: Unknown command: add claude
+hint: Run "ari agents --help" for usage.
+
+["-h","agents","remov","--helpx","claude"] exit 2 error: Unknown command: remov
+hint: Did you mean "remove"? Run "ari agents --help" for usage.
+
+["--help","agents","--all"] exit 0 text of ari agents
+["-j","agents","--role","remove"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --role",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","--model=opus","-j","add claude","--name","remove"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["--help","agents","--json=false","--helpx","list","","-jh"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","--role=both","list","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --role",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","--role=both","--jsn","agents","--no-model"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["-v","agents","-jh","-x","-","list","remov"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"ari --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["-h","agents","remov","add","--model=","--json=false"] exit 2 error: Unknown command: remov
+hint: Did you mean "remove"? Run "ari agents --help" for usage.
+
+["agents",""] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","-j","--no-help","-"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari agents does not support --json",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari agents does not support --json
+hint: Run "ari agents --help" for usage.
+
+["agents","--model","--json=false"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents list","--help","--name","-jx","remove","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["-v","agents","agents list","--help","--role=both","remov","--"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","-h","--no-help"] exit 2 error: --help can only be provided once
+
+["help","agents"] exit 0 text of ari agents
+["agents","--role=both","--jsn","add"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","lis","--model=opus","--json=true","claude"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: lis",
+    "hint": "Did you mean \"list\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["help","agents","--no-all","add","--role","--model=","list"] exit 2 error: Unknown option: --role
+hint: Run "ari help [command]" for usage.
+
+["-v","agents","-h","list","remove"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","lis","--model=opus","lis","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: lis",
+    "hint": "Did you mean \"list\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["agents","add claude",""] exit 2 error: Unknown command: add claude
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents list","ad","--no-all","list","--json","--model="] nothing of this build
+["agents","--model=","--role=both","--role=both","--version"] exit 2 error: --role can only be provided once
+
+["-j","agents","--jsn","--name=x","--model=opus","","-h"] exit 0 document of ari agents
+["agents","add","agents list","--all"] exit 2 error: Unknown option: --all
+hint: Run "ari agents add --help" for usage.
+
+["agents","agents list","-jh","--json=true","-x","--no-model"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","--role=both"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","--json=true","ad","--version"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ad",
+    "hint": "Did you mean \"add\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: ad
+hint: Did you mean "add"? Run "ari agents --help" for usage.
+
+["-hj","agents","--model"] exit 0 document of ari agents
+["agents"] exit 0 text of ari agents
+["agents","--no-model"] exit 2 error: Unknown option: --no-model
+hint: Run "ari agents --help" for usage.
+
+["agents","--version","-x","-","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "-x can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: -x can only be provided once
+
+["agents","--no-help"] exit 0 text of ari agents
+["agents","--name=x","list","--model"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","help","remove","--version","-jh","remove"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["help","agents","agents","-h","help","add"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","remove","list","--json=false"] runs {"args":{},"command":"agents remove","json":false,"operands":["list"]}
+["agents","--model","-x","--helpx","--version"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["-j","agents","remov","--json=maybe","add","--x=1","--no-all"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","--name","add"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","-h=true","","--jsn"] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["--help","agents","--role","help"] exit 0 text of ari agents
+["agents","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["-v","agents","--json=false","help","--model","--model="] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","-jh","claude"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: claude",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: claude
+hint: Run "ari agents --help" for usage.
+
+["agents","--role"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["help","agents","-j","add","--model=opus","more"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari help [command]" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents","add","--json=true","--role=both"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Missing required argument: <preset>",
+    "hint": "Run \"ari agents add --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Missing required argument: <preset>
+hint: Run "ari agents add --help" for usage.
+
+["agents","--no-help","--help=false","--no-help"] exit 2 error: --help can only be provided once
+
+["--no-json","agents","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["help","agents"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["--json","agents","lis","--json","--name=x","--no-model","agents list"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents",""] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents list","claude"] nothing of this build
+["agents","lis","--no-model"] exit 2 error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["agents","ad"] exit 2 error: Unknown command: ad
+hint: Did you mean "add"? Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents list","-"] nothing of this build
+["agents","remove","--model","remov","--name=x","--help"] exit 0 text of ari agents remove
+["--help","agents","-x","--json","list"] exit 0 document of ari agents
+["help","agents"] exit 0 text of ari agents
+["agents","","--"] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","--name","--json=maybe","--no-json"] exit 2 error: --json can only be provided once
+
+["--help=false","agents","--help","--x=1","--no-all","list","-hj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents"] exit 0 text of ari agents
+["agents","--json=true","--role=both"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --role",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","lis"] exit 2 error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["--help","agents list","--no-model","-j","-hj","claude","agents"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--no-help","-hj","-h"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--no-all","add"] exit 2 error: Unknown option: --no-all
+hint: Run "ari agents --help" for usage.
+
+["help","agents","-h=true","--help=false"] exit 2 error: --help can only be provided once
+
+["--json","agents","claude"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: claude",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: claude
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","--json=true","--role=both","list","-h=true","-h"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","--name=x","--help=false"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["help","agents","--version","--all","--json=true","-jx","--help=false"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","-hj","--role","--version"] exit 0 document of ari agents
+["--help=false","agents"] exit 0 text of ari agents
+["help","agents","","agents","--help=false","add","-h"] exit 2 error: --help can only be provided once
+
+["--json","agents","--model","--help=false","help","--version"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents","--helpx","-h=true","ad","claude","--jsn"] exit 0 text of ari agents
+["--help","agents","-j","--help=false","--jsn","add","--no-json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","-h=true"] exit 0 text of ari agents
+["agents","-h=true","remove","--model=opus","--no-model","-j"] exit 0 document of ari agents remove
+["agents","claude","--role=both","--json=false","--x=1"] exit 2 error: Unknown command: claude
+hint: Run "ari agents --help" for usage.
+
+["help","agents","ad","--json=true","--help=false","--version","--x=1"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --version",
+    "hint": "Run \"ari help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --version
+hint: Run "ari help [command]" for usage.
+
+["agents","--no-json"] exit 0 text of ari agents
+["agents","remove","add","remove","claude","remove"] exit 2 error: Unexpected argument: remove
+hint: Run "ari agents remove --help" for usage.
+
+["agents","help"] exit 2 error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["--help=false","agents","--model"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents","agents","--name","--name=x","remov"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","--name"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["--help=false","agents","-jh","more"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["-v","agents"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","--jsn","--help=false","--x=1","--x=1"] exit 2 error: -x can only be provided once
+
+["agents","--name","remove"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["agents","-j","more"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: more",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: more
+hint: Run "ari agents --help" for usage.
+
+["agents","--name","lis","-"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["agents","--all","--","agents list","--model"] exit 2 error: Unknown option: --all
+hint: Run "ari agents --help" for usage.
+
+["agents","--no-model","--all","add","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --no-model",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --no-model
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","-hj","-x","--model","-x","--model="] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","--no-all"] exit 2 error: Unknown option: --no-all
+hint: Run "ari agents --help" for usage.
+
+["-h","agents","--jsn"] exit 0 text of ari agents
+["agents","-","--json=true","--model="] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents","--help=false","--json","lis"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: lis",
+    "hint": "Did you mean \"list\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["agents","--no-help","-j","-i","--x=1","--no-json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","agents"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","add","-x","--model","--no-all"] exit 2 error: --model needs a value
+hint: Use --model=<value>
+
+["agents"] exit 0 text of ari agents
+["agents","agents","-i","add claude","--model=opus"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","help","claude",""] exit 2 error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["--json","agents","--help=false","remov","-","remove"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: remov",
+    "hint": "Did you mean \"remove\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: remov
+hint: Did you mean "remove"? Run "ari agents --help" for usage.
+
+["-v","agents","help","--role","--model","remov"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["help","agents","claude","--version","--no-model"] exit 2 error: Unknown option: --version
+hint: Run "ari help [command]" for usage.
+
+["agents","--no-help","--role=both"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["--help=false","agents","--json=false","-h","add","--model=opus","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--model=opus","--json=maybe"] exit 2 error: Invalid value for --json: "maybe"
+hint: Use --json=true or --json=false
+
+["-h","agents","agents","--jsn","--json=maybe"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["--json","agents","--help","-h","-j","--role=both"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","-i"] exit 2 error: Unknown option: -i
+hint: Run "ari agents --help" for usage.
+
+["--json","agents","--jsn","--no-json","--json=true","agents list"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","list","--no-all","--help=false"] exit 2 error: Unknown option: --no-all
+hint: Run "ari agents list --help" for usage.
+
+["-j","agents","remov","--role=both","list","--model=opus"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: remov",
+    "hint": "Did you mean \"remove\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: remov
+hint: Did you mean "remove"? Run "ari agents --help" for usage.
+
+["agents","-","add","-j","add claude"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari agents does not support --json",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari agents does not support --json
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["--help","agents","--name=x","--model=","-x","list"] exit 0 text of ari agents
+["agents","agents list","--json=true"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: agents list",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: agents list
+hint: Run "ari agents --help" for usage.
+
+["agents","--no-json","--role"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","agents"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","help","--jsn","--name"] exit 2 error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["help","agents"] exit 0 text of ari agents
+["agents","--role=both","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --role",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","--version","--all","--no-help"] exit 2 error: Unknown option: --version
+hint: Run "ari agents --help" for usage.
+
+["-v","agents"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","--model"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["-j","agents","","-","-i"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","--json",""] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["-h","agents","--model","--name"] exit 0 text of ari agents
+["agents","add"] exit 2 error: Missing required argument: <preset>
+hint: Run "ari agents add --help" for usage.
+
+["agents","-x","-j","add claude","--role"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["help","agents","agents list","-hj","-h=true","--help=false","--model=opus"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","add","--json=false","add","agents","--json=maybe"] exit 2 error: --json can only be provided once
+
+["agents","-h=true","--role"] exit 0 text of ari agents
+["--json","agents"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari agents does not support --json",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari agents does not support --json
+hint: Run "ari agents --help" for usage.
+
+["agents","remove","list"] runs {"args":{},"command":"agents remove","json":false,"operands":["list"]}
+["agents"] exit 0 text of ari agents
+["help","agents","list","--name","--no-help","list"] exit 2 error: Unknown option: --name
+hint: Run "ari help [command]" for usage.
+
+["agents","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["-h","agents","--role=both","--all","add"] exit 0 text of ari agents
+["agents","--helpx","list","--json=maybe"] exit 2 error: Invalid value for --json: "maybe"
+hint: Use --json=true or --json=false
+
+["agents","--","-","agents list","-x"] exit 2 error: Unexpected argument: -
+hint: Run "ari agents --help" for usage.
+
+["agents","--model="] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents","--no-json","help","add"] exit 2 error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["agents","add claude","-x"] exit 2 error: Unknown command: add claude
+hint: Run "ari agents --help" for usage.
+
+["agents","claude"] exit 2 error: Unknown command: claude
+hint: Run "ari agents --help" for usage.
+
+["agents","-h=true","more","--model","--model","--x=1"] exit 2 error: Unknown command: more
+hint: Run "ari agents --help" for usage.
+
+["help","agents","claude"] exit 2 error: Unknown command: claude
+hint: Run "ari agents --help" for usage.
+
+["--json","agents","list","--model=opus","-x"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari agents list --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari agents list --help" for usage.
+
+["agents","-x","--model=opus","agents","--no-all","--no-model"] exit 2 error: --model can only be provided once
+
+["-hj","agents","-","--no-all","-jh"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","-x","--no-all","list"] exit 2 error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","-j","--no-model"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --no-model",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --no-model
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","-h"] exit 0 text of ari agents
+["agents","--json=maybe","--model=","--no-help","-x","-hj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--","--json=false","agents","--role=both"] exit 2 error: Unexpected argument: --json=false
+hint: Run "ari agents --help" for usage.
+
+["agents","add","--no-json","help","add","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["help","agents","--name=x","--no-help"] exit 2 error: Unknown option: --name
+hint: Run "ari help [command]" for usage.
+
+["--help=false","agents list"] nothing of this build
+["agents",""] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","--json=maybe","add claude","--json=false","more","--name=x"] exit 2 error: --json can only be provided once
+
+["help","agents list","-h"] nothing of this build
+["--json","agents","--role","-x","-hj","add claude"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","add","list","--json=true","ad"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: ad",
+    "hint": "Run \"ari agents add --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unexpected argument: ad
+hint: Run "ari agents add --help" for usage.
+
+["--help=false","agents","-","-x","--no-model"] exit 2 error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","--model=opus","-","-h=true","list"] exit 0 text of ari agents
+["help","agents","","more","ad"] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["--help","agents","-jx","agents list","--","--role","--name"] exit 0 document of ari agents
+["-h","agents"] exit 0 text of ari agents
+["help","agents","add claude","-h=true"] exit 2 error: Unknown command: add claude
+hint: Run "ari agents --help" for usage.
+
+["help","agents","--json=true","-jh"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["agents","--model"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["-v","agents","--json","--no-help","lis","-x","add"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"ari --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["-v","agents","-"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents"] exit 0 text of ari agents
+["agents","--model="] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents","--json","agents","agents"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: agents",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["-v","agents","--no-help","-jh","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","add"] exit 2 error: Missing required argument: <preset>
+hint: Run "ari agents add --help" for usage.
+
+["help","agents","add","-h=true","agents list","list"] exit 0 text of ari agents add
+["help","agents","-","-i","--json=false","--model=opus","--no-json"] exit 2 error: --json can only be provided once
+
+["agents","--jsn","-hj"] exit 0 document of ari agents
+["agents"] exit 0 text of ari agents
+["agents","--no-help","remove","--name=x"] exit 2 error: Unknown option: --name
+hint: Run "ari agents remove --help" for usage.
+
+["-hj","agents","-i","remov","--name"] exit 0 document of ari agents
+["agents","--jsn","-jh"] exit 0 document of ari agents
+["-hj","agents","--no-all","remove","--no-model","more"] exit 0 document of ari agents
+["--json","agents","help","help","--helpx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: help",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["agents","","--role"] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","-x","add","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["help","agents","-h","-hj","--no-all","add","--version"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["help","agents","-x","--model=opus","-","add claude"] exit 2 error: Unknown option: -x
+hint: Run "ari help [command]" for usage.
+
+["agents","-x","--no-json","remov"] exit 2 error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","--model=opus","add","--name=x"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents","agents","--no-json","-jh","--json","--model=opus"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["--help=false","agents","--","add claude","--"] exit 2 error: Unexpected argument: add claude
+hint: Run "ari agents --help" for usage.
+
+["agents list","remove","--no-model"] nothing of this build
+["agents"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["agents","--role","--model","remove","--model=opus","--x=1"] exit 2 error: --model can only be provided once
+
+["agents","--no-help","--role=both","add claude","--json=true","--model="] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --role",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["help","agents","--json=false","--role","--role","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["help","agents"] exit 0 text of ari agents
+["agents","--no-help","add","remove"] runs {"args":{},"command":"agents add","json":false,"operands":["remove"]}
+["agents"] exit 0 text of ari agents
+["-v","agents","agents list","--role","-i"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["-j","agents","--json","list","--help=false","add","--name"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["--json","agents","help","-x"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: help",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["agents","--no-help"] exit 0 text of ari agents
+["agents","--model=","--help=false","--version","-jh"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["-hj","agents","-hj","-","--model=opus","--no-model"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","-h=true","--jsn"] exit 0 text of ari agents
+["agents list","-x","more","agents list",""] nothing of this build
+["help","agents"] exit 0 text of ari agents
+["agents","list"] runs {"args":{},"command":"agents list","json":false,"operands":[]}
+["agents","--role=both","help","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --role",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","list","--no-model","--name=x",""] exit 2 error: Unknown option: --no-model
+hint: Run "ari agents list --help" for usage.
+
+["agents","--help=false","--all"] exit 2 error: Unknown option: --all
+hint: Run "ari agents --help" for usage.
+
+["-v","agents"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","list","-h=true","--no-help","-hj","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--model=","-jh","--role"] exit 0 document of ari agents
+["--help=false","agents","more","--version","--json=true",""] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: more",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: more
+hint: Run "ari agents --help" for usage.
+
+["-v","agents","-j","-jh","--help=false","--name=x","remove"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","agents","-h=true","--name=x","list","--role=both"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["-v","agents","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"ari --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","more","--no-help","--model","claude"] exit 2 error: Unknown command: more
+hint: Run "ari agents --help" for usage.
+
+["agents","add"] exit 2 error: Missing required argument: <preset>
+hint: Run "ari agents add --help" for usage.
+
+["--json","agents"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari agents does not support --json",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari agents does not support --json
+hint: Run "ari agents --help" for usage.
+
+["agents","add"] exit 2 error: Missing required argument: <preset>
+hint: Run "ari agents add --help" for usage.
+
+["--no-json","agents list","--json=maybe"] exit 2 error: --json can only be provided once
+
+["agents","--json","--json","--x=1","--jsn","ad"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","-jh","list","add"] exit 0 document of ari agents list
+["agents"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["agents","agents","--model","--"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["-v","agents list","agents list","-jh"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"ari --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","remov","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: remov",
+    "hint": "Did you mean \"remove\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: remov
+hint: Did you mean "remove"? Run "ari agents --help" for usage.
+
+["agents","--no-json","-i"] exit 2 error: Unknown option: -i
+hint: Run "ari agents --help" for usage.
+
+["agents","-h","--model=","agents list","--json=true","agents"] exit 0 document of ari agents
+["-v","agents","--version","add claude","--name","-"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","--no-model","-","--all","remove"] exit 2 error: Unknown option: --no-model
+hint: Run "ari agents --help" for usage.
+
+["agents","remove","--x=1","--version","--no-json","list"] exit 2 error: Unknown option: --x
+hint: Run "ari agents remove --help" for usage.
+
+["agents","remove"] exit 2 error: Missing required argument: <name>
+hint: Run "ari agents remove --help" for usage.
+
+["agents","","-j","--all"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","--help=false"] exit 0 text of ari agents
+["agents","add","agents"] runs {"args":{},"command":"agents add","json":false,"operands":["agents"]}
+["help","agents","--json=false","--json=false"] exit 2 error: --json can only be provided once
+
+["agents","--model=opus","--jsn","--no-model"] exit 2 error: --model can only be provided once
+
+["help","agents",""] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","--name","--helpx","-","add"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["--json","agents","ad","--x=1","--model="] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ad",
+    "hint": "Did you mean \"add\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: ad
+hint: Did you mean "add"? Run "ari agents --help" for usage.
+
+["-v","agents"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["-v","agents","--version","--role=both","-jx","--model=opus","add"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"ari --version\" on its own.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","--json=true","remove","add"] runs {"args":{},"command":"agents remove","json":true,"operands":["add"]}
+["agents","-jx","agents list","add","--role"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","--helpx","--help=false","--model=","--help"] exit 2 error: --help can only be provided once
+
+["agents"] exit 0 text of ari agents
+["--no-json","agents"] exit 0 text of ari agents
+["help","agents"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["--help=false","agents"] exit 0 text of ari agents
+["help","agents"] exit 0 text of ari agents
+["agents","--","--no-help","-i"] exit 2 error: Unexpected argument: --no-help
+hint: Run "ari agents --help" for usage.
+
+["agents","--jsn","-jx","-h=true","--all","add"] exit 0 document of ari agents
+["--help=false","agents"] exit 0 text of ari agents
+["agents","--name=x","-hj","more","--model=opus","more"] exit 0 document of ari agents
+["help","agents","--no-help"] exit 0 text of ari agents
+["agents","--name"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["agents list","--no-json"] nothing of this build
+["agents","--json=maybe","help","-x","remove","--name"] exit 2 error: Invalid value for --json: "maybe"
+hint: Use --json=true or --json=false
+
+["agents list","--model=opus","--all","--role=both"] nothing of this build
+["agents","--no-all","-h"] exit 0 text of ari agents
+["agents","--json","remove"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Missing required argument: <name>",
+    "hint": "Run \"ari agents remove --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Missing required argument: <name>
+hint: Run "ari agents remove --help" for usage.
+
+["-h","agents","--name=x","remove","--no-all","--json=false"] exit 0 text of ari agents
+["agents","--"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["agents","lis","--jsn","list"] exit 2 error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["-h","agents","-j"] exit 0 document of ari agents
+["agents","-i","-jh"] exit 0 document of ari agents
+["agents","agents","remov","--name=x","agents"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","--help=false","-i","--jsn","--version","-x"] exit 2 error: Unknown option: -i
+hint: Run "ari agents --help" for usage.
+
+["agents","--no-help","-jx","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["agents",""] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","--version","ad","","ad"] exit 2 error: Unknown option: --version
+hint: Run "ari agents --help" for usage.
+
+["agents","-j","-i","--role","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["help","agents","--no-all","--model","--name=x"] exit 2 error: Unknown option: --model
+hint: Run "ari help [command]" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents","--jsn","--all","--name=x","-j","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["-hj","agents","-x","add","add"] exit 0 document of ari agents
+["agents","--x=1"] exit 2 error: Unknown option: --x
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents list","--no-model","add","-"] nothing of this build
+["help","agents","list","-h=true","--json=false","--helpx","--helpx"] exit 2 error: --helpx can only be provided once
+
+["agents","--all","--x=1"] exit 2 error: Unknown option: --all
+hint: Run "ari agents --help" for usage.
+
+["agents","--json=true","agents","--json","-x","--no-json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["help","agents","--model=","","-i","--no-help","remove"] exit 2 error: Unknown option: --model
+hint: Run "ari help [command]" for usage.
+
+["help","agents","add","-j","claude","add","add claude"] exit 0 document of ari agents add
+["agents","--model=opus","remove","-h=true","--version","agents"] exit 0 text of ari agents
+["agents","-x"] exit 2 error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","--x=1","--help","ad","--role"] exit 0 text of ari agents
+["agents","ad"] exit 2 error: Unknown command: ad
+hint: Did you mean "add"? Run "ari agents --help" for usage.
+
+["--json","agents","--role"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --role",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["agents","add","-","--model"] exit 2 error: --model needs a value
+hint: Use --model=<value>
+
+["-h","agents","remove","--help"] exit 2 error: --help can only be provided once
+
+["agents","--help","--"] exit 0 text of ari agents
+["agents","--model=opus","more","--name","add claude"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["-j","agents","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","agents list"] exit 2 error: Unknown command: agents list
+hint: Run "ari agents --help" for usage.
+
+["--help=false","agents","--json=false","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["--json","agents","-h","--no-model"] exit 0 document of ari agents
+["agents","agents list","","--no-help","-hj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","ad","-jh","--model=opus","--no-model"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ad",
+    "hint": "Did you mean \"add\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: ad
+hint: Did you mean "add"? Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["-v","agents","--no-json","--all","-i"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","list","--role=both","add","--model=opus"] exit 2 error: Unknown option: --role
+hint: Run "ari agents list --help" for usage.
+
+["-hj","agents","-jx","remove","list","--name=x"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","--json=false","--json","ad"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","ad","-hj","--all"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ad",
+    "hint": "Did you mean \"add\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: ad
+hint: Did you mean "add"? Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents","add claude","claude","--model","remov","-i"] exit 2 error: Unknown command: add claude
+hint: Run "ari agents --help" for usage.
+
+["agents","-","--json=false","-x","-"] exit 2 error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","-h","--no-all","-"] exit 0 text of ari agents
+["agents","agents","add claude","--x=1","--x=1"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["--help=false","agents","-jx","--no-json","--x=1","list"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","remov","--all","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: remov",
+    "hint": "Did you mean \"remove\"? Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: remov
+hint: Did you mean "remove"? Run "ari agents --help" for usage.
+
+["agents","-h=true"] exit 0 text of ari agents
+["agents","agents list","lis","--model","--no-model"] exit 2 error: Unknown command: agents list
+hint: Run "ari agents --help" for usage.
+
+["help","agents","--json=true","--model","add"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari help [command]" for usage.
+
+["agents","--","remove","-jx"] exit 2 error: Unexpected argument: remove
+hint: Run "ari agents --help" for usage.
+
+["agents","-h=true","--","add","--"] exit 0 text of ari agents
+["agents","","--no-model"] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["agents","-jx","agents list"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["help","agents","ad","--model=","claude"] exit 2 error: Unknown option: --model
+hint: Run "ari help [command]" for usage.
+
+["agents","agents"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["help","agents","--help","add claude","--no-help"] exit 2 error: --help can only be provided once
+
+["agents","remove"] exit 2 error: Missing required argument: <name>
+hint: Run "ari agents remove --help" for usage.
+
+["--help=false","agents"] exit 0 text of ari agents
+["agents","--all","-jh","--model=","-"] exit 0 document of ari agents
+["agents","help","--name","--name"] exit 2 error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["agents","add","list","-hj"] exit 0 document of ari agents add
+["agents","","--role=both","--no-help"] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["help","agents","list","-h=true","ad"] exit 0 text of ari agents list
+["-h","agents","--model=opus","--model","-j","list","-x"] exit 0 document of ari agents
+["--no-json","agents","--help","agents","--x=1"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents","remove","remove","--model=opus","-i","more"] exit 2 error: Unknown option: --model
+hint: Run "ari agents remove --help" for usage.
+
+["agents","--help"] exit 0 text of ari agents
+["agents","--x=1","more","ad"] exit 2 error: Unknown option: --x
+hint: Run "ari agents --help" for usage.
+
+["agents","--no-help","-jx","add","--role=both"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents","-x","--model"] exit 2 error: Unknown option: -x
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents","--name","--role","--model="] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["-v","agents","ad","help","--","-j"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["-j","agents","--name","add","--version","--no-all"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --name",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["agents","--json","remove","--no-model","more"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --no-model",
+    "hint": "Run \"ari agents remove --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --no-model
+hint: Run "ari agents remove --help" for usage.
+
+["agents","help","-hj","--version","--model="] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: help",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: help
+hint: Run "ari agents --help" for usage.
+
+["agents","--json=maybe","--no-model","--all","ad","--x=1"] exit 2 error: Invalid value for --json: "maybe"
+hint: Use --json=true or --json=false
+
+["agents","--model=","-hj"] exit 0 document of ari agents
+["agents"] exit 0 text of ari agents
+["--json","agents","ad","-j","-jx","--model","--json=maybe"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","add claude","-jh","--no-help","--version"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--","--model","--name","--version","--jsn"] exit 2 error: Unexpected argument: --model
+hint: Run "ari agents --help" for usage.
+
+["agents","--"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["agents","--name","--all","-","-x"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["-hj","agents","remov","-j","claude","--x=1"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["--json","agents","--json=false","claude"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents list","remove","--no-model","--role","--no-model"] nothing of this build
+["--help","agents","--help=false","claude"] exit 2 error: --help can only be provided once
+
+["agents"] exit 0 text of ari agents
+["-j","agents","-j","ad","remove","--json=false"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["--json","agents","--role","add","--jsn","--json=false"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["agents","more"] exit 2 error: Unknown command: more
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","list"] runs {"args":{},"command":"agents list","json":false,"operands":[]}
+["--json","agents","add"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Missing required argument: <preset>",
+    "hint": "Run \"ari agents add --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Missing required argument: <preset>
+hint: Run "ari agents add --help" for usage.
+
+["-hj","agents","-x","--all","-x","ad","--all"] exit 0 document of ari agents
+["agents","--json=maybe","--json=maybe","--helpx","--model","-i"] exit 2 error: --json can only be provided once
+
+["agents","add","--json","","-i","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","add","--role=both","agents list"] runs {"args":{"role":"both"},"command":"agents add","json":false,"operands":["agents list"]}
+["agents"] exit 0 text of ari agents
+["--help=false","agents","--json","--no-model","--help=false"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["--help","agents"] exit 0 text of ari agents
+["agents","remove"] exit 2 error: Missing required argument: <name>
+hint: Run "ari agents remove --help" for usage.
+
+["--no-json","agents","claude","--x=1"] exit 2 error: Unknown command: claude
+hint: Run "ari agents --help" for usage.
+
+["agents","--","--all"] exit 2 error: Unexpected argument: --all
+hint: Run "ari agents --help" for usage.
+
+["-j","agents","claude","--role","--json=true","-jx","--no-all"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["help","agents","-x","-h","add","--name","-x"] exit 2 error: -x can only be provided once
+
+["--help=false","agents","agents list","--","--json=false"] exit 2 error: Unknown command: agents list
+hint: Run "ari agents --help" for usage.
+
+["help","agents list","list","add","add","-h=true","--"] nothing of this build
+["agents","remove","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Missing required argument: <name>",
+    "hint": "Run \"ari agents remove --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Missing required argument: <name>
+hint: Run "ari agents remove --help" for usage.
+
+["agents","--","--help","--model=opus"] exit 2 error: Unexpected argument: --help
+hint: Run "ari agents --help" for usage.
+
+["agents","--version","-hj","--helpx"] exit 0 document of ari agents
+["agents","-x","add claude","--help","--name=x","--helpx"] exit 0 text of ari agents
+["-v","agents","-i","add","list","--no-all","--no-help"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","--no-all","--jsn","--no-model","lis","--helpx"] exit 2 error: Unknown option: --no-all
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents","--","-j"] exit 2 error: Unexpected argument: -j
+hint: Run "ari agents --help" for usage.
+
+["help","agents","-j","add claude"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: add claude",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: add claude
+hint: Run "ari agents --help" for usage.
+
+["agents","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari agents does not support --json",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari agents does not support --json
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["-h","agents","--version","--role=both","more"] exit 0 text of ari agents
+["--json","agents","-jh","--x=1","--name=x","add claude","--no-json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["--json","agents","-x","--json=maybe","--no-model"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","agents"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","--version","-i","--x=1","--help=false"] exit 2 error: Unknown option: --version
+hint: Run "ari agents --help" for usage.
+
+["agents","-h=true","add"] exit 0 text of ari agents add
+["help","agents"] exit 0 text of ari agents
+["agents","--model","remov","-h","lis"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["-hj","agents","remov","-j","--helpx","help","remov"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["--no-json","agents","--jsn","--name=x","more","-jh"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","remove","--json=false"] exit 2 error: Missing required argument: <name>
+hint: Run "ari agents remove --help" for usage.
+
+["help","agents","--json","more","remove","agents","--helpx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --helpx",
+    "hint": "Did you mean \"--help\"? Run \"ari help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --helpx
+hint: Did you mean "--help"? Run "ari help [command]" for usage.
+
+["help","agents","-h","agents","agents"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","--role","--helpx"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["-j","agents","-h","remov","-hj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","lis","list","remove","agents list","add claude"] exit 2 error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["agents","--name=x","--helpx"] exit 2 error: Unknown option: --name
+hint: Run "ari agents --help" for usage.
+
+["agents","--model","--help","-hj","--x=1"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--no-model"] exit 2 error: Unknown option: --no-model
+hint: Run "ari agents --help" for usage.
+
+["agents","add","--help","--no-model"] exit 0 text of ari agents add
+["-j","agents","-jh","--name=x"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["agents","claude","-jh","--role","claude","--no-json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","--","add"] exit 2 error: Unexpected argument: add
+hint: Run "ari agents --help" for usage.
+
+["help","agents","agents"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+
+["agents","list","-j","--model=opus","remove"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari agents list --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari agents list --help" for usage.
+
+["agents","--no-help","--role"] exit 2 error: Unknown option: --role
+hint: Run "ari agents --help" for usage.
+
+["help","agents list","-jh","--help","--no-all","--json=true"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+["agents","--","--version","add claude","--no-help"] exit 2 error: Unexpected argument: --version
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents","--no-all","--json=false"] exit 2 error: --json can only be provided once
+
+["agents","-h=true","--","--json=maybe","--json","-jh"] exit 0 text of ari agents
+["agents","--help=false"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["agents"] exit 0 text of ari agents
+["help","agents","--json=true","--helpx","add"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --helpx",
+    "hint": "Did you mean \"--help\"? Run \"ari help [command]\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --helpx
+hint: Did you mean "--help"? Run "ari help [command]" for usage.
+
+["--json","agents","--model=opus","more","--jsn","-h","remove"] exit 0 document of ari agents
+["agents","","remove","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["--no-json","agents"] exit 0 text of ari agents
+["help","agents","-jh"] exit 0 document of ari agents
+["-h","agents"] exit 0 text of ari agents
+["--no-json","agents","--role=both","","--role=both","--role"] exit 2 error: --role can only be provided once
+
+["agents","--model="] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["agents"] exit 0 text of ari agents
+["agents","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari agents does not support --json",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari agents does not support --json
+hint: Run "ari agents --help" for usage.
+
+["agents","lis"] exit 2 error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["-v","agents","-","-h=true","--model","--no-model"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["agents","--x=1","--json=false","--json=false","--json","--json=maybe"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents"] exit 0 text of ari agents
+["agents","--json=false","--name","--json=true","--json"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","-hj","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","","","--x=1","list","--model=opus"] exit 2 error: Unknown command: 
+hint: Run "ari agents --help" for usage.
+
+["-h","agents","lis","--role","-"] exit 2 error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["agents","--model=opus","-j","list","--"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --model",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["help","agents","remove","claude","list"] exit 0 text of ari agents remove
+["--help","agents","remove"] exit 0 text of ari agents remove
+["--no-json","agents","claude","add"] exit 2 error: Unknown command: claude
+hint: Run "ari agents --help" for usage.
+
+["agents","add","--no-all"] exit 2 error: Unknown option: --no-all
+hint: Run "ari agents add --help" for usage.
+
+["agents","-hj"] exit 0 document of ari agents
+["help","agents"] exit 0 text of ari agents
+["help","agents","--no-model","agents list"] exit 2 error: Unknown option: --no-model
+hint: Run "ari help [command]" for usage.
+
+["agents","lis","--name=x"] exit 2 error: Unknown command: lis
+hint: Did you mean "list"? Run "ari agents --help" for usage.
+
+["-v","agents","-h=true","--name=x","--no-help","--all"] exit 2 error: --help can only be provided once
+
+["agents","-","--model=opus"] exit 2 error: Unknown option: --model
+hint: Run "ari agents --help" for usage.
+
+["-hj","agents"] exit 0 document of ari agents
+["agents"] exit 0 text of ari agents
+["agents","--json=true","-i","add","remov"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -i",
+    "hint": "Run \"ari agents --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -i
+hint: Run "ari agents --help" for usage.
+
+["--help","agents","--json=maybe","--json=true","remov"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["agents","--version"] exit 2 error: Unknown option: --version
+hint: Run "ari agents --help" for usage.
+
+["-h","agents","agents","--model","--role=both","--version"] exit 2 error: Unknown command: agents
+hint: Run "ari agents --help" for usage.
+

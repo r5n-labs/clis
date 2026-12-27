@@ -305,7 +305,7 @@ priv fn batch_steps(made: [(str, str)], parts: [str]) -> Vec<std.json.Value> fai
 
 @timeout(ms: 1200000)
 test "decide: decisions that are accepted together go as in TypeScript, from both working trees and in one order" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("decide-batches")?
         let t = std.r#test.TempDir.with_prefix("ariadne-batches")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -321,7 +321,7 @@ test "decide: decisions that are accepted together go as in TypeScript, from bot
 
 @timeout(ms: 1200000)
 test "decide: a security key confirms and signs as in TypeScript, and what fails halfway is told" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("decide-keys")?
         let t = std.r#test.TempDir.with_prefix("ariadne-keys")?
         defer std.r#test.TempDir.close_quiet(move t)

@@ -11,6 +11,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | Below `caused by:` stands the hint of that cause | it is left out | a failure of `clikit` keeps the messages of its causes, as the JSON document of both versions does; the hint of the failure itself is shown |
 | A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
 | Every command | `ari` answers `--version`, `--help` and the commands that its help lists, and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
+| `--help` or `--json` twice behind a command that stands behind `--`, as in `ari -- agents --help --no-json --json` | the help, or the refusal of an unknown command, comes first, where TypeScript says that the option can only be provided once; a command that would run is refused by both | cli-core only meets it while it reads the words a second time, and nothing runs in either case |
+| A word that is no option, such as `---x`, given twice: `-----x can only be provided once` | `Unknown option: ---x`, as when it is given once | the message of TypeScript shows a word that nobody typed; both exit with 2 |
 
 ## Signals and programs
 

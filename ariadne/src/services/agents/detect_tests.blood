@@ -15,7 +15,7 @@ priv const AGENT_STAND_INS: [(str, str); 16] = [
     ("killed", "#!/bin/sh\necho 6.0.0; kill -9 $$$$\n"),
     ("complaining", "#!/bin/sh\necho 7.0.0 >&2\n"),
     ("reading", "#!/bin/sh\nread -r word || echo \"no input\"\n"),
-    ("surroundings", "#!/bin/sh\necho \"$${GIT_DIR-none} $${ARI_RUN-none} $${STAND_IN_SECRET-none} $${GIT_CONFIG_NOSYSTEM-none} $${HOME-none} $${TMPDIR-none}\"\n"),
+    ("surroundings", "#!/bin/sh\necho \"$${GIT_DIR-none} $${ARI_RUN-none} $${STAND_IN_SECRET-none} $${GIT_CONFIG_NOSYSTEM-none} $${HOME-none} $${TMPDIR+set}\"\n"),
     ("no-reader", "#!/no/such/reader\n"),
     ("unmarked", "echo 8.0.0\n"),
 ]

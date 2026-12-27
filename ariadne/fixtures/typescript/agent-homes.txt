@@ -1,0 +1,7 @@
+=== homes
+["ari",{"env":{"HOME":"/nowhere"}},"agents","add","claude"]
+refused Error "The home of this step lies outside the fixture" | ""
+["ari",{"env":{"CODEX_HOME":"/nowhere/codex"}},"agents","add","claude"]
+refused Error "The home of this step lies outside the fixture" | ""
+["ari",{"env":{"XDG_CONFIG_HOME":"/nowhere"}},"agents","add","claude"]
+refused Error "The home of this step lies outside the fixture" | ""

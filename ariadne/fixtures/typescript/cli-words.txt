@@ -672,24 +672,362 @@ hint: Use --base=<value>
 ["verify","--all=1"] exit 2 error: Invalid value for --all: "1"
 hint: Use --all=true or --all=false
 
+["memory","--=a","--=b"] exit 2 error: -- can only be provided once
+
+["memory","-=x","-x"] exit 2 error: -x can only be provided once
+
+["memory","-=x","-=x"] exit 2 error: -= can only be provided once
+
+["memory","-x=a","-x"] exit 2 error: -x can only be provided once
+
+["memory","-=x","--no-x"] exit 2 error: Unknown option: -=
+hint: Run "ari memory --help" for usage.
+
+["memory","--no-x","-=x"] exit 2 error: -x can only be provided once
+
+["memory","-=x","-=y"] exit 2 error: -= can only be provided once
+
+["memory","-=5x","-x5"] exit 2 error: -5 can only be provided once
+
+["memory","---x","---x"] exit 2 error: -----x can only be provided once
+
+["memory","---x","---y"] exit 2 error: Unknown option: ---x
+hint: Run "ari memory --help" for usage.
+
+["memory","-no-x","-no-x"] exit 2 error: ---no-x can only be provided once
+
+["memory","-_","-_"] exit 2 error: ---_ can only be provided once
+
+["memory","-=j","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["memory","-=j","--if-due=1.5","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["memory","-=h","--no-help"] exit 0 ari memory
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+
+Usage:
+  ari memory [operands...] [options]
+
+Arguments:
+  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
+
+Options:
+      --all                    With the list or --search: include archived entries
+      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      --archive                Archive the knowledge entry <id>
+      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      --reason <value>         With --snapshot: why the snapshot is taken
+      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
+      --search                 Rank the knowledge entries against the words with BM25
+      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      --snapshot               Save the plan and context pack of a task
+      --snapshots              List saved snapshots and restores, or show snapshot <id>
+      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      --tier <value>           With the list or --search: only committed or only local entries
+      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  -j, --json                   Write one JSON document to stdout
+
+Examples:
+  ari memory
+  ari memory --browse
+  ari memory --kind constraint,decision --path src/profile.ts
+  ari memory --search profile resolution
+  ari memory --notes
+  ari memory --notes add-profile-inheritance
+  ari memory build-uses-bun
+  ari memory --snapshot --reason "Before the design review"
+  ari memory --snapshots
+  ari memory --snapshots 20261202T101530123Z --json
+  ari memory --sleep --dry-run
+  ari memory --sleep --undo
+  ari memory --import
+  ari memory --import --apply /tmp/import-proposal.json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["memory","-=h","-h"] exit 2 error: --help can only be provided once
+
+["memory","-=h"] exit 0 ari memory
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+
+Usage:
+  ari memory [operands...] [options]
+
+Arguments:
+  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
+
+Options:
+      --all                    With the list or --search: include archived entries
+      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      --archive                Archive the knowledge entry <id>
+      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      --reason <value>         With --snapshot: why the snapshot is taken
+      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
+      --search                 Rank the knowledge entries against the words with BM25
+      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      --snapshot               Save the plan and context pack of a task
+      --snapshots              List saved snapshots and restores, or show snapshot <id>
+      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      --tier <value>           With the list or --search: only committed or only local entries
+      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  -j, --json                   Write one JSON document to stdout
+
+Examples:
+  ari memory
+  ari memory --browse
+  ari memory --kind constraint,decision --path src/profile.ts
+  ari memory --search profile resolution
+  ari memory --notes
+  ari memory --notes add-profile-inheritance
+  ari memory build-uses-bun
+  ari memory --snapshot --reason "Before the design review"
+  ari memory --snapshots
+  ari memory --snapshots 20261202T101530123Z --json
+  ari memory --sleep --dry-run
+  ari memory --sleep --undo
+  ari memory --import
+  ari memory --import --apply /tmp/import-proposal.json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["-j","memory","-=j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -=",
+    "hint": "Run \"ari memory --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -=
+hint: Run "ari memory --help" for usage.
+
+["memory","--no-help","-=h"] exit 2 error: Unknown option: -=
+hint: Run "ari memory --help" for usage.
+
+["--no-help","memory","-=h"] exit 0 ari memory
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+
+Usage:
+  ari memory [operands...] [options]
+
+Arguments:
+  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
+
+Options:
+      --all                    With the list or --search: include archived entries
+      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      --archive                Archive the knowledge entry <id>
+      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      --reason <value>         With --snapshot: why the snapshot is taken
+      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
+      --search                 Rank the knowledge entries against the words with BM25
+      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      --snapshot               Save the plan and context pack of a task
+      --snapshots              List saved snapshots and restores, or show snapshot <id>
+      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      --tier <value>           With the list or --search: only committed or only local entries
+      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  -j, --json                   Write one JSON document to stdout
+
+Examples:
+  ari memory
+  ari memory --browse
+  ari memory --kind constraint,decision --path src/profile.ts
+  ari memory --search profile resolution
+  ari memory --notes
+  ari memory --notes add-profile-inheritance
+  ari memory build-uses-bun
+  ari memory --snapshot --reason "Before the design review"
+  ari memory --snapshots
+  ari memory --snapshots 20261202T101530123Z --json
+  ari memory --sleep --dry-run
+  ari memory --sleep --undo
+  ari memory --import
+  ari memory --import --apply /tmp/import-proposal.json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["memory","-=h","--help"] exit 0 ari memory
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+
+Usage:
+  ari memory [operands...] [options]
+
+Arguments:
+  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
+
+Options:
+      --all                    With the list or --search: include archived entries
+      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      --archive                Archive the knowledge entry <id>
+      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      --reason <value>         With --snapshot: why the snapshot is taken
+      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
+      --search                 Rank the knowledge entries against the words with BM25
+      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      --snapshot               Save the plan and context pack of a task
+      --snapshots              List saved snapshots and restores, or show snapshot <id>
+      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      --tier <value>           With the list or --search: only committed or only local entries
+      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  -j, --json                   Write one JSON document to stdout
+
+Examples:
+  ari memory
+  ari memory --browse
+  ari memory --kind constraint,decision --path src/profile.ts
+  ari memory --search profile resolution
+  ari memory --notes
+  ari memory --notes add-profile-inheritance
+  ari memory build-uses-bun
+  ari memory --snapshot --reason "Before the design review"
+  ari memory --snapshots
+  ari memory --snapshots 20261202T101530123Z --json
+  ari memory --sleep --dry-run
+  ari memory --sleep --undo
+  ari memory --import
+  ari memory --import --apply /tmp/import-proposal.json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["memory","-=h","--no-h"] exit 2 error: Unknown option: -=
+hint: Run "ari memory --help" for usage.
+
+["memory","-=h","-=h"] exit 2 error: --help can only be provided once
+
+["memory","-=j","--no-json","--if-due=1.5"] exit 2 error: Invalid value for --if-due: "1.5"
+hint: Use --if-due=true or --if-due=false
+
+["context","-=x","-=x","--budget"] exit 2 error: --budget needs a value
+hint: Use --budget=<number>
+
+["context","--=x","--=y"] exit 2 error: -- can only be provided once
+
+["context","--=","--budget","1","--="] exit 2 error: -- can only be provided once
+
+["context","-=x","-=x"] exit 2 error: -= can only be provided once
+
+["note","a","-=x","-x"] exit 2 error: -x can only be provided once
+
+["note","-=j","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["-=j","-j","note"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -=",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -=
+hint: Place command options after the command name
+
+["context","---x","---x"] exit 2 error: -----x can only be provided once
+
+["context","-no-x","-no-x"] exit 2 error: ---no-x can only be provided once
+
+["context","-a_b","-a_b=1","-1","-=1"] exit 2 error: -1 can only be provided once
+
+["verify","-=ab","-=ba","--all=2"] exit 2 error: Invalid value for --all: "2"
+hint: Use --all=true or --all=false
+
+["hook","-no-x","-no-x"] exit 2 error: ---no-x can only be provided once
+
 === thrown
-["note","--global","0b2"] exit 0 {"args":{"force":false,"global":true,"local":false,"stdin":false},"operands":["0b2"]}
+["task","--status","0b2"] exit 0 {"args":{"ready":false,"start":false,"status":"0b2"},"operands":[]}
 
-["memory","two words","--no-apply"] exit 2 error: --apply needs a value
-hint: Use --apply=<value>
+["next","two words","0"] exit 2 error: Unexpected argument: two words
+hint: Run "ari next --help" for usage.
 
-["note","-_","--stdin=1.5","--json=maybe"] exit 2 error: Invalid value for --stdin: "1.5"
-hint: Use --stdin=true or --stdin=false
+["task","false","--pack=1e3","--ready","--label"] exit 2 error: --label needs a value
+hint: Use --label=<value>
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["propose","--answer"] exit 2 error: --answer needs a value
+hint: Use --answer=<value>
 
-["memory","--restore"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":true,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["context","","-hj"] exit 0 {
-  "name": "context",
-  "path": "ari context",
-  "description": "Print the context pack of a task within a token budget",
-  "tier": "advanced",
+["approve","","-hj"] exit 0 {
+  "name": "approve",
+  "path": "ari approve",
+  "description": "Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands",
+  "tier": "primary",
   "json": true,
   "prompts": false,
   "passthrough": false,
@@ -698,31 +1036,84 @@ hint: Use --stdin=true or --stdin=false
       "name": "id",
       "required": false,
       "variadic": false,
-      "description": "Task id (default: the active task of this worktree)"
+      "description": "Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal"
     }
   ],
   "options": [
     {
-      "name": "budget",
-      "flag": "--budget",
-      "type": "number",
-      "description": "Token budget (default: context.budget from .ari/config.json)"
+      "name": "accept",
+      "flag": "--accept",
+      "type": "string",
+      "description": "Record the listed decisions with these codes, comma-separated, after one confirmation"
+    },
+    {
+      "name": "answer",
+      "flag": "--answer",
+      "type": "string",
+      "description": "Answer a blocked task's question, record it as a decision and resume it"
+    },
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "boolean",
+      "default": false,
+      "description": "Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke"
+    },
+    {
+      "name": "contract",
+      "flag": "--contract",
+      "type": "boolean",
+      "default": false,
+      "description": "Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)"
+    },
+    {
+      "name": "onto",
+      "flag": "--onto",
+      "type": "string",
+      "description": "With --contract: move the base to the merge base of HEAD and this ref"
+    },
+    {
+      "name": "reason",
+      "flag": "--reason",
+      "type": "string",
+      "description": "With --contract: why the contract or locked files changed"
+    },
+    {
+      "name": "revoke",
+      "flag": "--revoke",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: forget the trust record of this repository"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: trust the commands without asking"
     }
   ],
   "examples": [
-    "ari context",
-    "ari context add-profile-inheritance --budget 2000",
-    "ari context --json"
+    "ari approve",
+    "ari approve --accept 7K2M9QXA",
+    "ari approve --accept 7K2M9QXA,3FW8R1TB",
+    "ari approve add-profile-inheritance",
+    "ari approve add-profile-inheritance --answer \"No; secrets stay per profile\"",
+    "ari approve add-profile-inheritance --contract --reason \"Widen scope to the loader\"",
+    "ari approve --config",
+    "ari approve --config --yes",
+    "ari approve --config --revoke --json"
   ],
   "commands": []
 }
 
-["--","context","--budget=0"] exit 0 {"args":{"budget":"0"},"operands":[]}
+["--","hook","a=b"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
 
-["--","verify","0","1e999","--JSON"] exit 2 error: Unknown option: --JSON
-hint: Run "ari verify --help" for usage.
+["memory","0x10","0","1e999"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["0x10","0","1e999"]}
 
-["memory","-jd","-"] exit 2 {
+["memory","0x10","-jd"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -d",
@@ -734,35 +1125,30 @@ hint: Run "ari verify --help" for usage.
 error: Unknown option: -d
 hint: Run "ari memory --help" for usage.
 
-["context","--no-budget","--budget=1","--budget=é"] exit 2 error: --budget can only be provided once
+["verify","--no-replay","--since"] exit 2 error: --since needs a value
+hint: Use --since=<value>
 
-["context","-j","0x10","1e999"] exit 2 {
+["-v","check","0b2","--bas","x"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["task","--no-label","--start","--priority"] exit 2 error: --priority needs a value
+hint: Use --priority=<value>
+
+["--json","check","---x","0","--=x"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unexpected argument: 1e999",
-    "hint": "Run \"ari context --help\" for usage.",
+    "message": "Unknown option: ---x",
+    "hint": "Run \"ari check --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unexpected argument: 1e999
-hint: Run "ari context --help" for usage.
+error: Unknown option: ---x
+hint: Run "ari check --help" for usage.
 
-["context","--budget","--budget","-jd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--budget can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --budget can only be provided once
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["context"] exit 0 {"args":{},"operands":[]}
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
 ["-j","memory","","--all"] exit 0 {
   "args": {
@@ -787,53 +1173,28 @@ error: --budget can only be provided once
   ]
 }
 
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["done"] exit 0 {"args":{},"operands":[]}
 
-["context","--budget=true","1.5","1.5"] exit 2 error: Invalid number for --budget: "true"
-hint: Use --budget=<number> with a finite numeric value
+["done","1","é",""] exit 2 error: Unexpected argument: 1
+hint: Run "ari done --help" for usage.
 
-["note","--no-local"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["--jsn","hook","é"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
 
-["note","-5","-h","--supersedes=a=b"] exit 0 ari note
-Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+["verify","-x","--no-since"] exit 2 error: --since needs a value
+hint: Use --since=<value>
 
-Usage:
-  ari note [text...] [options]
+["next"] exit 0 {"args":{},"operands":[]}
 
-Arguments:
-  text...  The note text, unless --file or --stdin gives it (optional)
+["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
 
-Options:
-      --file <value>        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
-      --force               With --supersedes: allow superseding a constraint or decision
-      --global              Write a project knowledge entry instead of a task note
-      --kind <value>        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
-      --local               Write a local knowledge entry that stays in this clone and is never committed
-      --scope <value>       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
-      --stdin               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
-      --supersedes <value>  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
-  -j, --json                Write one JSON document to stdout
+["scope","--staged","--constructor"] exit 2 error: Unknown option: --constructor
+hint: Run "ari scope --help" for usage.
 
-Examples:
-  ari note "The fixture needs a real git repository"
-  ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"
-  ari note --global --supersedes builds-use-npm "Builds use Bun, not npm"
-  ari note --local "The staging database answers on a private host"
-  ari note --global --kind gotcha --file notes/finding.md
+["propose","--no-withdraw"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
 
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["verify","--base","--constructor"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["verify","--no-replay"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["note","--force","two words","--force"] exit 2 error: --force can only be provided once
+["update","--apply","two words","--notify"] exit 2 error: --notify needs a value
+hint: Use --notify=<value>
 
 ["context","--budget=é","-jd"] exit 2 {
   "error": {
@@ -847,421 +1208,377 @@ hint: Use --base=<value>
 error: Invalid number for --budget: "é"
 hint: Use --budget=<number> with a finite numeric value
 
-["verify","false"] exit 2 error: Unexpected argument: false
-hint: Run "ari verify --help" for usage.
+["note","false"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["false"]}
 
-["memory","-j","--","--no-"] exit 0 {
-  "args": {
-    "all": false,
-    "archive": false,
-    "browse": false,
-    "dryRun": false,
-    "force": false,
-    "ifDue": false,
-    "import": false,
-    "notes": false,
-    "restore": false,
-    "search": false,
-    "sleep": false,
-    "snapshot": false,
-    "snapshots": false,
-    "unarchive": false,
-    "undo": false
-  },
+["context","-j","--","--no-"] exit 0 {
+  "args": {},
   "operands": [
     "--no-"
   ]
 }
 
-["context"] exit 0 {"args":{},"operands":[]}
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
 
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
 ["memory","--archive","--no-archive"] exit 2 error: --archive can only be provided once
 
-["verify","--replay=0x10"] exit 2 error: Invalid value for --replay: "0x10"
-hint: Use --replay=true or --replay=false
+["task","--start=0x10"] exit 2 error: Invalid value for --start: "0x10"
+hint: Use --start=true or --start=false
 
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["next"] exit 0 {"args":{},"operands":[]}
 
-["memory","--import","0b2","--kind","--search"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
+["check","0b2","--json=false","--_","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari check --help" for usage.
 
-["note","--json=false","--kind"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["memory","--json=false","--restore"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":true,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
 
-["memory","---x","--task"] exit 2 error: --task needs a value
-hint: Use --task=<value>
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
 
-["note","0b2","--local","-","--json=true"] exit 0 {
+["next","---x","-"] exit 2 error: Unknown option: ---x
+hint: Run "ari next --help" for usage.
+
+["--help=false","task","0b2","--label","-","--json=true"] exit 0 {
   "args": {
-    "force": false,
-    "global": false,
-    "local": true,
-    "stdin": false
+    "label": "-",
+    "ready": false,
+    "start": false
   },
   "operands": [
-    "0b2",
-    "-"
+    "0b2"
   ]
 }
 
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
 
-["memory","--JSON","--snapshot=1e3","--unarchive","--no-tier"] exit 2 error: Invalid value for --snapshot: "1e3"
-hint: Use --snapshot=true or --snapshot=false
+["task","--JSON","--new=1e3","--scope","--no-start"] exit 2 error: --scope needs a value
+hint: Use --scope=<value>
 
-["memory","--browse","--snapshot","-jd","--jsn"] exit 2 {
+["propose","--contract","--withdraw","-jd","--jsn"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -d",
-    "hint": "Run \"ari memory --help\" for usage.",
+    "hint": "Run \"ari propose --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: -d
-hint: Run "ari memory --help" for usage.
+hint: Run "ari propose --help" for usage.
 
-["note","--force","--file=true"] exit 0 {"args":{"file":"true","force":true,"global":false,"local":false,"stdin":false},"operands":[]}
+["verify","--base","--all=true"] exit 2 error: --base needs a value
+hint: Use --base=<value>
 
-["note","--stdin"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":true},"operands":[]}
+["hook","a=b"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
 
-["--no-help","note","1e999","--JSON","--scope","--no-global"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
-
-["memory","-j","","--archive=a=b"] exit 2 {
+["note","-jx","1e999","--JSON"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Invalid value for --archive: \"a=b\"",
-    "hint": "Use --archive=true or --archive=false",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari note --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Invalid value for --archive: "a=b"
-hint: Use --archive=true or --archive=false
-
-["note","--stdin","--no-local","--constructor"] exit 2 error: Unknown option: --constructor
+error: Unknown option: -x
 hint: Run "ari note --help" for usage.
 
-["memory","--restore","--no-force","--no-restore"] exit 2 error: --restore can only be provided once
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
 
-["note","0","0x10"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["0","0x10"]}
+["check","1.5","0x10","1e999","-=x"] exit 2 error: Unknown option: -=
+hint: Run "ari check --help" for usage.
 
-["note","--no-supersedes"] exit 2 error: --supersedes needs a value
-hint: Use --supersedes=<value>
+["approve","--onto=-","1e999","--revoke=true","--no-yes"] exit 0 {"args":{"config":false,"contract":false,"onto":"-","revoke":true,"yes":false},"operands":["1e999"]}
 
-["memory","--snapshot","-jx","--path"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--path needs a value",
-    "hint": "Use --path=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --path needs a value
-hint: Use --path=<value>
+["scope","1e999","--constructor"] exit 2 error: Unknown option: --constructor
+hint: Run "ari scope --help" for usage.
 
-["verify","--since"] exit 2 error: --since needs a value
+["update","--no-apply","-xd"] exit 2 error: Unknown option: -x
+hint: Run "ari update --help" for usage.
+
+["--jsn","memory"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
+
+["verify","--base"] exit 2 error: --base needs a value
+hint: Use --base=<value>
+
+["context","--budget","--no-budget"] exit 2 error: --budget can only be provided once
+
+["verify","--no-since","1.5"] exit 2 error: --since needs a value
 hint: Use --since=<value>
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["update"] exit 0 {"args":{},"operands":[]}
 
-["verify","--json=false","--base","0b2","--replay=a=b"] exit 2 error: Invalid value for --replay: "a=b"
-hint: Use --replay=true or --replay=false
-
-["context","--budget","--budget","--no-json","1e3"] exit 2 error: --budget can only be provided once
-
-["verify","-h","1.5","--all"] exit 0 ari verify
-Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+["memory","-h"] exit 0 ari memory
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
 
 Usage:
-  ari verify [options]
+  ari memory [operands...] [options]
+
+Arguments:
+  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
 
 Options:
-      --all            Verify every done task over the whole history of HEAD
-      --base <value>   CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference
-      --replay         Re-run the checks of done tasks whose scope changed since --since
-      --since <value>  With --replay: the reference to compare with (default: HEAD~1)
-  -j, --json           Write one JSON document to stdout
+      --all                    With the list or --search: include archived entries
+      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      --archive                Archive the knowledge entry <id>
+      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      --reason <value>         With --snapshot: why the snapshot is taken
+      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
+      --search                 Rank the knowledge entries against the words with BM25
+      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      --snapshot               Save the plan and context pack of a task
+      --snapshots              List saved snapshots and restores, or show snapshot <id>
+      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      --tier <value>           With the list or --search: only committed or only local entries
+      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  -j, --json                   Write one JSON document to stdout
 
 Examples:
-  ari verify
-  ari verify --base origin/develop
-  ari verify --all --json
-  ari verify --replay --since origin/develop --json
+  ari memory
+  ari memory --browse
+  ari memory --kind constraint,decision --path src/profile.ts
+  ari memory --search profile resolution
+  ari memory --notes
+  ari memory --notes add-profile-inheritance
+  ari memory build-uses-bun
+  ari memory --snapshot --reason "Before the design review"
+  ari memory --snapshots
+  ari memory --snapshots 20261202T101530123Z --json
+  ari memory --sleep --dry-run
+  ari memory --sleep --undo
+  ari memory --import
+  ari memory --import --apply /tmp/import-proposal.json
 
 Exit codes:
   0  success
   1  failure
   2  usage error
 
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["context","a=b","0b2","--budget=é","x"] exit 2 error: Invalid number for --budget: "é"
+hint: Use --budget=<number> with a finite numeric value
 
-["memory","-hj","--no-sleep","-x"] exit 0 {
-  "name": "memory",
-  "path": "ari memory",
-  "description": "Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "operands",
-      "required": false,
-      "variadic": true,
-      "description": "Entry id, search words, task id, snapshot id or sleep ledger id, by mode"
-    }
-  ],
-  "options": [
-    {
-      "name": "all",
-      "flag": "--all",
-      "type": "boolean",
-      "default": false,
-      "description": "With the list or --search: include archived entries"
-    },
-    {
-      "name": "apply",
-      "flag": "--apply",
-      "type": "string",
-      "description": "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal"
-    },
-    {
-      "name": "archive",
-      "flag": "--archive",
-      "type": "boolean",
-      "default": false,
-      "description": "Archive the knowledge entry <id>"
-    },
-    {
-      "name": "browse",
-      "flag": "--browse",
-      "type": "boolean",
-      "default": false,
-      "description": "Browse knowledge, task notes and snapshots interactively; needs a terminal"
-    },
-    {
-      "name": "dryRun",
-      "flag": "--dry-run",
-      "type": "boolean",
-      "default": false,
-      "description": "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing"
-    },
-    {
-      "name": "force",
-      "flag": "--force",
-      "type": "boolean",
-      "default": false,
-      "description": "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them"
-    },
-    {
-      "name": "from",
-      "flag": "--from",
-      "type": "string",
-      "description": "With --import: read Claude Code's auto memory from this directory instead of looking it up"
-    },
-    {
-      "name": "ifDue",
-      "flag": "--if-due",
-      "type": "boolean",
-      "default": false,
-      "description": "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due"
-    },
-    {
-      "name": "import",
-      "flag": "--import",
-      "type": "boolean",
-      "default": false,
-      "description": "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing"
-    },
-    {
-      "name": "kind",
-      "flag": "--kind",
-      "type": "string",
-      "description": "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)"
-    },
-    {
-      "name": "notes",
-      "flag": "--notes",
-      "type": "boolean",
-      "default": false,
-      "description": "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full"
-    },
-    {
-      "name": "path",
-      "flag": "--path",
-      "type": "string",
-      "description": "With the list or --search: only entries whose scope covers these paths or globs, separated by commas"
-    },
-    {
-      "name": "reason",
-      "flag": "--reason",
-      "type": "string",
-      "description": "With --snapshot: why the snapshot is taken"
-    },
-    {
-      "name": "restore",
-      "flag": "--restore",
-      "type": "boolean",
-      "default": false,
-      "description": "Write snapshot <id>'s design files back and print its context pack (people only)"
-    },
-    {
-      "name": "search",
-      "flag": "--search",
-      "type": "boolean",
-      "default": false,
-      "description": "Rank the knowledge entries against the words with BM25"
-    },
-    {
-      "name": "sleep",
-      "flag": "--sleep",
-      "type": "boolean",
-      "default": false,
-      "description": "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget"
-    },
-    {
-      "name": "snapshot",
-      "flag": "--snapshot",
-      "type": "boolean",
-      "default": false,
-      "description": "Save the plan and context pack of a task"
-    },
-    {
-      "name": "snapshots",
-      "flag": "--snapshots",
-      "type": "boolean",
-      "default": false,
-      "description": "List saved snapshots and restores, or show snapshot <id>"
-    },
-    {
-      "name": "supersededBy",
-      "flag": "--superseded-by",
-      "type": "string",
-      "description": "With --archive: the active committed entry that replaces it, recorded as its supersededBy"
-    },
-    {
-      "name": "task",
-      "flag": "--task",
-      "type": "string",
-      "description": "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)"
-    },
-    {
-      "name": "tier",
-      "flag": "--tier",
-      "type": "string",
-      "description": "With the list or --search: only committed or only local entries"
-    },
-    {
-      "name": "unarchive",
-      "flag": "--unarchive",
-      "type": "boolean",
-      "default": false,
-      "description": "Give an archived entry back, byte for byte when the sleep ledger holds its original"
-    },
-    {
-      "name": "undo",
-      "flag": "--undo",
-      "type": "boolean",
-      "default": false,
-      "description": "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import"
-    }
-  ],
-  "examples": [
-    "ari memory",
-    "ari memory --browse",
-    "ari memory --kind constraint,decision --path src/profile.ts",
-    "ari memory --search profile resolution",
-    "ari memory --notes",
-    "ari memory --notes add-profile-inheritance",
-    "ari memory build-uses-bun",
-    "ari memory --snapshot --reason \"Before the design review\"",
-    "ari memory --snapshots",
-    "ari memory --snapshots 20261202T101530123Z --json",
-    "ari memory --sleep --dry-run",
-    "ari memory --sleep --undo",
-    "ari memory --import",
-    "ari memory --import --apply /tmp/import-proposal.json"
-  ],
-  "commands": []
-}
+["next"] exit 0 {"args":{},"operands":[]}
 
-["verify","--base=-5","--all"] exit 0 {"args":{"all":true,"base":"-5","replay":false},"operands":[]}
+["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
 
-["-v","verify","1e999","--all=1e999","--no-all","a=b"] exit 2 error: --version cannot be combined with a command
-hint: Run "ari --version" on its own.
+["check","1e999","1e3","1.5"] exit 2 error: Unexpected argument: 1e999
+hint: Run "ari check --help" for usage.
 
-["memory","0x10","--task=1.5","-j"] exit 0 {
-  "args": {
-    "all": false,
-    "archive": false,
-    "browse": false,
-    "dryRun": false,
-    "force": false,
-    "ifDue": false,
-    "import": false,
-    "notes": false,
-    "restore": false,
-    "search": false,
-    "sleep": false,
-    "snapshot": false,
-    "snapshots": false,
-    "task": "1.5",
-    "unarchive": false,
-    "undo": false
-  },
-  "operands": [
-    "0x10"
-  ]
-}
+["approve","a=b","--revoke"] exit 0 {"args":{"config":false,"contract":false,"revoke":true,"yes":false},"operands":["a=b"]}
 
-["note","--scope","a=b","--global","--é=ü"] exit 2 error: Unknown option: --é
-hint: Run "ari note --help" for usage.
+["context","--no-budget"] exit 2 error: Invalid number for --budget: "false"
+hint: Use --budget=<number> with a finite numeric value
 
-["context","-jd","false","--budget=x","--budget"] exit 2 {
+["approve","false"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":["false"]}
+
+["update","--apply","true","-d","--notify=1e999"] exit 2 error: Unexpected argument: true
+hint: Run "ari update --help" for usage.
+
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["context","a=b","-jd"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "--budget can only be provided once",
+    "message": "Unknown option: -d",
+    "hint": "Run \"ari context --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: --budget can only be provided once
+error: Unknown option: -d
+hint: Run "ari context --help" for usage.
 
-["note","-j","--file=-","--kind"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--kind needs a value",
-    "hint": "Use --kind=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --kind needs a value
-hint: Use --kind=<value>
+["done"] exit 0 {"args":{},"operands":[]}
 
-["note","a=b","--é=ü"] exit 2 error: Unknown option: --é
-hint: Run "ari note --help" for usage.
+["next","1","-no-x"] exit 2 error: Unknown option: -no-x
+hint: Run "ari next --help" for usage.
 
-["memory","-fj","--constructor","--archive","--bas"] exit 2 {
+["context","--budget"] exit 2 error: --budget needs a value
+hint: Use --budget=<number>
+
+["check","--é=ü"] exit 2 error: Unknown option: --é
+hint: Run "ari check --help" for usage.
+
+["next","a=b","-","false","1e3"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari next --help" for usage.
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["--no-json","done","é","1","1"] exit 2 error: Unexpected argument: é
+hint: Run "ari done --help" for usage.
+
+["verify","--no-help"," 7 ","a=b","--é=ü"] exit 2 error: Unknown option: --é
+hint: Run "ari verify --help" for usage.
+
+["approve","-fj","--constructor","--yes","--bas"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -f",
-    "hint": "Run \"ari memory --help\" for usage.",
+    "hint": "Run \"ari approve --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: -f
+hint: Run "ari approve --help" for usage.
+
+["done","0x10","--no-nothing"] exit 2 error: Unknown option: --no-nothing
+hint: Run "ari done --help" for usage.
+
+["--bogus","task","-jd"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["note","--local=false","-_","--supersedes=-5"] exit 2 error: Unknown option: -_
+hint: Run "ari note --help" for usage.
+
+["--no-help","update"] exit 0 {"args":{},"operands":[]}
+
+["context","--budget","--budget","--no-budget","--budget=x"] exit 2 error: --budget can only be provided once
+
+["--help=false","update"] exit 0 {"args":{},"operands":[]}
+
+["memory","--path","--no-path","--tier=1e3"] exit 2 error: --path can only be provided once
+
+["update","-h"] exit 0 ari update
+Check for a newer ari, or update it with --apply
+
+Usage:
+  ari update [options]
+
+Options:
+      --apply           Update ari through the package manager that installed it; a person runs it in a terminal
+  -d, --dry-run         Show the command that --apply would run, and run nothing
+      --notify <value>  Turn the update notices and the daily check on or off: on or off
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  ari update
+  ari update --json
+  ari update --dry-run
+  ari update --apply
+  ari update --notify off
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["propose","--answer","1.5"] exit 0 {"args":{"answer":"1.5","contract":false,"withdraw":false},"operands":[]}
+
+["task","-fj","--pack","--no-start"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--pack needs a value",
+    "hint": "Use --pack=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --pack needs a value
+hint: Use --pack=<value>
+
+["memory","-x"] exit 2 error: Unknown option: -x
 hint: Run "ari memory --help" for usage.
 
-["memory","--sleep",""] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":true,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[""]}
+["update"] exit 0 {"args":{},"operands":[]}
+
+["context","1e999"] exit 0 {"args":{},"operands":["1e999"]}
+
+["update","--dry-run= 7 "] exit 2 error: Invalid value for --dry-run: " 7 "
+hint: Use --dry-run=true or --dry-run=false
+
+["-j","context","--budget=a=b","-jd","false",""] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+
+["memory","--snapshot","--search"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":true,"sleep":false,"snapshot":true,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+
+["done","1","two words","1e999"] exit 2 error: Unexpected argument: 1
+hint: Run "ari done --help" for usage.
+
+["memory","-=x","--if-due=1.5","-x"] exit 2 error: Invalid value for --if-due: "1.5"
+hint: Use --if-due=true or --if-due=false
+
+["memory","-fj","--_","--task"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--task needs a value",
+    "hint": "Use --task=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --task needs a value
+hint: Use --task=<value>
+
+["approve","--no-reason","1","a=b","1e999"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
+
+["note","--scope=1e3","-h","0b2"] exit 0 ari note
+Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+
+Usage:
+  ari note [text...] [options]
+
+Arguments:
+  text...  The note text, unless --file or --stdin gives it (optional)
+
+Options:
+      --file <value>        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
+      --force               With --supersedes: allow superseding a constraint or decision
+      --global              Write a project knowledge entry instead of a task note
+      --kind <value>        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
+      --local               Write a local knowledge entry that stays in this clone and is never committed
+      --scope <value>       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
+      --stdin               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
+      --supersedes <value>  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
+  -j, --json                Write one JSON document to stdout
+
+Examples:
+  ari note "The fixture needs a real git repository"
+  ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"
+  ari note --global --supersedes builds-use-npm "Builds use Bun, not npm"
+  ari note --local "The staging database answers on a private host"
+  ari note --global --kind gotcha --file notes/finding.md
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["next"] exit 0 {"args":{},"operands":[]}
 
 ["note","-jd"] exit 2 {
   "error": {
@@ -1275,18 +1592,10 @@ hint: Run "ari memory --help" for usage.
 error: Unknown option: -d
 hint: Run "ari note --help" for usage.
 
-["memory","--restore=false","-_","--restore=-5"] exit 2 error: --restore can only be provided once
+["task","--priority"] exit 2 error: --priority needs a value
+hint: Use --priority=<value>
 
-["--no-help","context"] exit 0 {"args":{},"operands":[]}
-
-["context","--budget","--budget","--no-budget","--budget=x"] exit 2 error: --budget can only be provided once
-
-["--help=false","verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["verify","--base","--no-all","--since=1e3"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["note","-h"] exit 0 ari note
+["note","--supersedes","--no-nothing","-h","-x"] exit 0 ari note
 Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
 
 Usage:
@@ -1318,142 +1627,21 @@ Exit codes:
   1  failure
   2  usage error
 
-["note","--scope","1.5"] exit 0 {"args":{"force":false,"global":false,"local":false,"scope":"1.5","stdin":false},"operands":[]}
+["next","--bas","-5","--no-nothing"] exit 2 error: Unknown option: -5
+hint: Run "ari next --help" for usage.
 
-["memory","-fj","--from","--no-snapshot"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--from needs a value",
-    "hint": "Use --from=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --from needs a value
-hint: Use --from=<value>
+["task","--pack"] exit 2 error: --pack needs a value
+hint: Use --pack=<value>
 
-["context","-x"] exit 2 error: Unknown option: -x
-hint: Run "ari context --help" for usage.
+["context","false"] exit 0 {"args":{},"operands":["false"]}
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["memory","1e999"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["1e999"]}
-
-["verify","--replay= 7 "] exit 2 error: Invalid value for --replay: " 7 "
-hint: Use --replay=true or --replay=false
-
-["-j","note","--kind=a=b","-jd","false",""] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["note","--local","--kind"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
-
-["context","--no-budget","--no-budget","--no-help"] exit 2 error: --budget can only be provided once
-
-["note","--file=1.5"] exit 0 {"args":{"file":"1.5","force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["note","-x","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari note --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -x
-hint: Run "ari note --help" for usage.
-
-["verify","--all","--all","-no-x","1"] exit 2 error: --all can only be provided once
-
-["verify","--since","-5"] exit 2 error: --since needs a value
-hint: Use --since=<value>
-
-["context","-no-x","-no-x","-hj"] exit 0 {
-  "name": "context",
-  "path": "ari context",
-  "description": "Print the context pack of a task within a token budget",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "id",
-      "required": false,
-      "variadic": false,
-      "description": "Task id (default: the active task of this worktree)"
-    }
-  ],
-  "options": [
-    {
-      "name": "budget",
-      "flag": "--budget",
-      "type": "number",
-      "description": "Token budget (default: context.budget from .ari/config.json)"
-    }
-  ],
-  "examples": [
-    "ari context",
-    "ari context add-profile-inheritance --budget 2000",
-    "ari context --json"
-  ],
-  "commands": []
-}
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["context","--budget=0","--budget= 7 ","--budget"] exit 2 error: --budget can only be provided once
-
-["verify","--since","--no-nothing","-h","-x"] exit 0 ari verify
-Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
-
-Usage:
-  ari verify [options]
-
-Options:
-      --all            Verify every done task over the whole history of HEAD
-      --base <value>   CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference
-      --replay         Re-run the checks of done tasks whose scope changed since --since
-      --since <value>  With --replay: the reference to compare with (default: HEAD~1)
-  -j, --json           Write one JSON document to stdout
-
-Examples:
-  ari verify
-  ari verify --base origin/develop
-  ari verify --all --json
-  ari verify --replay --since origin/develop --json
-
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["context","--bas","-5","--no-nothing"] exit 2 error: Unknown option: -5
-hint: Run "ari context --help" for usage.
-
-["context","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["verify","false"] exit 2 error: Unexpected argument: false
-hint: Run "ari verify --help" for usage.
-
-["--bogus","note","--global=0b2"] exit 2 error: Unknown option: --bogus
+["--bogus","hook","-5"] exit 2 error: Unknown option: -5
 hint: Place command options after the command name
 
-["context","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
+["done","0b2","true"] exit 2 error: Unexpected argument: 0b2
+hint: Run "ari done --help" for usage.
 
-["verify","--no-help","-jh","--replay","--since"] exit 2 {
+["propose","--no-help","-jh","--answer","--withdraw"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "--help can only be provided once",
@@ -1463,1391 +1651,288 @@ hint: Use --budget=<number>
 }
 error: --help can only be provided once
 
-["verify","--all","--replay","-fj"] exit 2 {
+["hook","0x10","---x","-_"] exit 2 error: Unknown option: ---x
+hint: Run "ari hook --help" for usage.
+
+["--help=false","update","--no-notify","--no-notify","-fj","--dry-run=1e999"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--notify can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --notify can only be provided once
+
+["approve","--onto","1e3"] exit 0 {"args":{"config":false,"contract":false,"onto":"1e3","revoke":false,"yes":false},"operands":[]}
+
+["memory","-_","false","--no-"] exit 2 error: Unknown option: -_
+hint: Run "ari memory --help" for usage.
+
+["next","1e999"] exit 2 error: Unexpected argument: 1e999
+hint: Run "ari next --help" for usage.
+
+["approve","-jd","--contract","--contract"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--contract can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --contract can only be provided once
+
+["next","","é"] exit 2 error: Unexpected argument: 
+hint: Run "ari next --help" for usage.
+
+["propose","--no-onto","--onto"," 7 "] exit 2 error: --onto can only be provided once
+
+["context","0b2","--budget","--budget","--budget"] exit 2 error: --budget can only be provided once
+
+["done"] exit 0 {"args":{},"operands":[]}
+
+["propose","--answer=a=b"] exit 0 {"args":{"answer":"a=b","contract":false,"withdraw":false},"operands":[]}
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["memory","--force","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari memory --help" for usage.
+
+["propose","-fj"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -f",
-    "hint": "Run \"ari verify --help\" for usage.",
+    "hint": "Run \"ari propose --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: -f
-hint: Run "ari verify --help" for usage.
-
-["note","--no-stdin"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["memory","--snapshots","--snapshot","","--no-dry-run"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":true,"snapshots":true,"unarchive":false,"undo":false},"operands":[""]}
-
-["memory","false"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["false"]}
-
-["memory","--no-","0","--no-restore","--no-unarchive"] exit 2 error: Unknown option: --no-
-hint: Run "ari memory --help" for usage.
-
-["note",""] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[""]}
-
-["verify","--constructor","--no-base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["verify","--no-since"] exit 2 error: --since needs a value
-hint: Use --since=<value>
-
-["memory","--unarchive=1.5","é"] exit 2 error: Invalid value for --unarchive: "1.5"
-hint: Use --unarchive=true or --unarchive=false
-
-["note","--kind=0b2","--global"] exit 0 {"args":{"force":false,"global":true,"kind":"0b2","local":false,"stdin":false},"operands":[]}
-
-["context","--budget","-j","--budget=a=b"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--budget can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --budget can only be provided once
-
-["memory","--no-kind"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
-
-["verify","x","-5","--no-all","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -5",
-    "hint": "Run \"ari verify --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -5
-hint: Run "ari verify --help" for usage.
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["memory","1","--no-help"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["1"]}
-
-["--no-help","verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["note","--force","--supersedes","--stdin","two words"] exit 2 error: --supersedes needs a value
-hint: Use --supersedes=<value>
-
-["memory","--import"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":true,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["memory","--é=ü"] exit 2 error: Unknown option: --é
-hint: Run "ari memory --help" for usage.
-
-["verify"," 7 "] exit 2 error: Unexpected argument:  7 
-hint: Run "ari verify --help" for usage.
-
-["verify","-é","-j","-jd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["verify","--all","--since=-","--no-base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["--help=false","context","--budget","--budget","--no-budget","--json=false"] exit 2 error: --budget can only be provided once
-
-["-j","context","x","--budget","x","a=b"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid number for --budget: \"x\"",
-    "hint": "Use --budget=<number> with a finite numeric value",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid number for --budget: "x"
-hint: Use --budget=<number> with a finite numeric value
-
-["context","--=x","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["memory","0x10","--snapshots"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":true,"unarchive":false,"undo":false},"operands":["0x10"]}
-
-["--","note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["memory","-hj","--task","--no-task"] exit 0 {
-  "name": "memory",
-  "path": "ari memory",
-  "description": "Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "operands",
-      "required": false,
-      "variadic": true,
-      "description": "Entry id, search words, task id, snapshot id or sleep ledger id, by mode"
-    }
-  ],
-  "options": [
-    {
-      "name": "all",
-      "flag": "--all",
-      "type": "boolean",
-      "default": false,
-      "description": "With the list or --search: include archived entries"
-    },
-    {
-      "name": "apply",
-      "flag": "--apply",
-      "type": "string",
-      "description": "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal"
-    },
-    {
-      "name": "archive",
-      "flag": "--archive",
-      "type": "boolean",
-      "default": false,
-      "description": "Archive the knowledge entry <id>"
-    },
-    {
-      "name": "browse",
-      "flag": "--browse",
-      "type": "boolean",
-      "default": false,
-      "description": "Browse knowledge, task notes and snapshots interactively; needs a terminal"
-    },
-    {
-      "name": "dryRun",
-      "flag": "--dry-run",
-      "type": "boolean",
-      "default": false,
-      "description": "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing"
-    },
-    {
-      "name": "force",
-      "flag": "--force",
-      "type": "boolean",
-      "default": false,
-      "description": "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them"
-    },
-    {
-      "name": "from",
-      "flag": "--from",
-      "type": "string",
-      "description": "With --import: read Claude Code's auto memory from this directory instead of looking it up"
-    },
-    {
-      "name": "ifDue",
-      "flag": "--if-due",
-      "type": "boolean",
-      "default": false,
-      "description": "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due"
-    },
-    {
-      "name": "import",
-      "flag": "--import",
-      "type": "boolean",
-      "default": false,
-      "description": "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing"
-    },
-    {
-      "name": "kind",
-      "flag": "--kind",
-      "type": "string",
-      "description": "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)"
-    },
-    {
-      "name": "notes",
-      "flag": "--notes",
-      "type": "boolean",
-      "default": false,
-      "description": "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full"
-    },
-    {
-      "name": "path",
-      "flag": "--path",
-      "type": "string",
-      "description": "With the list or --search: only entries whose scope covers these paths or globs, separated by commas"
-    },
-    {
-      "name": "reason",
-      "flag": "--reason",
-      "type": "string",
-      "description": "With --snapshot: why the snapshot is taken"
-    },
-    {
-      "name": "restore",
-      "flag": "--restore",
-      "type": "boolean",
-      "default": false,
-      "description": "Write snapshot <id>'s design files back and print its context pack (people only)"
-    },
-    {
-      "name": "search",
-      "flag": "--search",
-      "type": "boolean",
-      "default": false,
-      "description": "Rank the knowledge entries against the words with BM25"
-    },
-    {
-      "name": "sleep",
-      "flag": "--sleep",
-      "type": "boolean",
-      "default": false,
-      "description": "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget"
-    },
-    {
-      "name": "snapshot",
-      "flag": "--snapshot",
-      "type": "boolean",
-      "default": false,
-      "description": "Save the plan and context pack of a task"
-    },
-    {
-      "name": "snapshots",
-      "flag": "--snapshots",
-      "type": "boolean",
-      "default": false,
-      "description": "List saved snapshots and restores, or show snapshot <id>"
-    },
-    {
-      "name": "supersededBy",
-      "flag": "--superseded-by",
-      "type": "string",
-      "description": "With --archive: the active committed entry that replaces it, recorded as its supersededBy"
-    },
-    {
-      "name": "task",
-      "flag": "--task",
-      "type": "string",
-      "description": "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)"
-    },
-    {
-      "name": "tier",
-      "flag": "--tier",
-      "type": "string",
-      "description": "With the list or --search: only committed or only local entries"
-    },
-    {
-      "name": "unarchive",
-      "flag": "--unarchive",
-      "type": "boolean",
-      "default": false,
-      "description": "Give an archived entry back, byte for byte when the sleep ledger holds its original"
-    },
-    {
-      "name": "undo",
-      "flag": "--undo",
-      "type": "boolean",
-      "default": false,
-      "description": "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import"
-    }
-  ],
-  "examples": [
-    "ari memory",
-    "ari memory --browse",
-    "ari memory --kind constraint,decision --path src/profile.ts",
-    "ari memory --search profile resolution",
-    "ari memory --notes",
-    "ari memory --notes add-profile-inheritance",
-    "ari memory build-uses-bun",
-    "ari memory --snapshot --reason \"Before the design review\"",
-    "ari memory --snapshots",
-    "ari memory --snapshots 20261202T101530123Z --json",
-    "ari memory --sleep --dry-run",
-    "ari memory --sleep --undo",
-    "ari memory --import",
-    "ari memory --import --apply /tmp/import-proposal.json"
-  ],
-  "commands": []
-}
-
-["note","-a_b","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -a_b",
-    "hint": "Run \"ari note --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -a_b
-hint: Run "ari note --help" for usage.
-
-["verify","-jx","0x10"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari verify --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -x
-hint: Run "ari verify --help" for usage.
-
-["context","--JSON","--budget","--budget"] exit 2 error: --budget can only be provided once
-
-["verify","--scop=x","--no-all"] exit 2 error: Unknown option: --scop
-hint: Run "ari verify --help" for usage.
-
-["verify","1e999","--base=0b2","--json=false","---x"] exit 2 error: Unknown option: ---x
-hint: Run "ari verify --help" for usage.
-
-["context","-5","-","--é=ü"] exit 2 error: Unknown option: -5
-hint: Run "ari context --help" for usage.
-
-["memory","-jd","--force"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -d",
-    "hint": "Run \"ari memory --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -d
-hint: Run "ari memory --help" for usage.
-
-["note","-x","-x"] exit 2 error: -x can only be provided once
-
-["verify","--since"] exit 2 error: --since needs a value
-hint: Use --since=<value>
-
-["-j","note","-fj","1.5"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["note","--stdin","---x","--constructor"] exit 2 error: Unknown option: ---x
-hint: Run "ari note --help" for usage.
-
-["verify","--since=1"] exit 0 {"args":{"all":false,"replay":false,"since":"1"},"operands":[]}
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["note","false"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["false"]}
-
-["--json","verify","-fj","--replay"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["verify","-=x","--since","--base=0x10"] exit 2 error: --since needs a value
-hint: Use --since=<value>
-
-["verify","--base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["note","--file","1","-","--no-force"] exit 0 {"args":{"file":"1","force":false,"global":false,"local":false,"stdin":false},"operands":["-"]}
-
-["verify","-x","--no-base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
+hint: Run "ari propose --help" for usage.
 
 ["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
 
-["verify","two words","--no-since","--since","a=b"] exit 2 error: --since can only be provided once
+["done","1","--no-help"] exit 2 error: Unexpected argument: 1
+hint: Run "ari done --help" for usage.
 
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["--no-help","task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
 
-["verify","true"] exit 2 error: Unexpected argument: true
-hint: Run "ari verify --help" for usage.
+["check","x","x","false","1e3"] exit 2 error: Unexpected argument: x
+hint: Run "ari check --help" for usage.
 
-["context","--json=maybe"] exit 2 error: Invalid value for --json: "maybe"
-hint: Use --json=true or --json=false
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["context","--budget=é"] exit 2 error: Invalid number for --budget: "é"
-hint: Use --budget=<number> with a finite numeric value
-
-["--jsn","verify","x","--all","--base","--replay"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
-
-["note","-=x"] exit 2 error: Unknown option: -=
-hint: Run "ari note --help" for usage.
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["note","--local=0b2"] exit 2 error: Invalid value for --local: "0b2"
-hint: Use --local=true or --local=false
-
-["--bogus","memory","1.5","","1e3"] exit 2 error: Unknown option: --bogus
-hint: Place command options after the command name
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["note","--supersedes=false","--stdin","--scop=x"] exit 2 error: Unknown option: --scop
-hint: Did you mean "--scope"? Run "ari note --help" for usage.
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["--help=false","note","--global","1e999","-x","--no-supersedes"] exit 2 error: --supersedes needs a value
-hint: Use --supersedes=<value>
-
-["-j","note"] exit 0 {
-  "args": {
-    "force": false,
-    "global": false,
-    "local": false,
-    "stdin": false
-  },
-  "operands": []
-}
-
-["note","line\nbreak","-h","--help=false","--stdin"] exit 2 error: --help can only be provided once
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["verify",""] exit 2 error: Unexpected argument: 
-hint: Run "ari verify --help" for usage.
-
-["--help=false","note","--scope","--force","--_","true"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
-
-["context","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["memory","--force"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":true,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["verify","-no-x","1e3","--since= 7 ",""] exit 2 error: Unknown option: -no-x
-hint: Run "ari verify --help" for usage.
-
-["context","1e3"] exit 0 {"args":{},"operands":["1e3"]}
-
-["verify","--since","--since=0","--since"] exit 2 error: --since can only be provided once
-
-["note","é","-j","false","--stdin"] exit 0 {
-  "args": {
-    "force": false,
-    "global": false,
-    "local": false,
-    "stdin": true
-  },
-  "operands": [
-    "é",
-    "false"
-  ]
-}
-
-["verify","--since","0","--replay"] exit 0 {"args":{"all":false,"replay":true,"since":"0"},"operands":[]}
-
-["context","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["note","é","0","0x10",""] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["é","0","0x10",""]}
-
-["-j","note","--global","--scope","--no-kind"] exit 2 {
+["-v","verify","--no-all","-fj"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "--scope needs a value",
-    "hint": "Use --scope=<value>",
+    "message": "--version cannot be combined with a command",
+    "hint": "Run \"ari --version\" on its own.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: --scope needs a value
-hint: Use --scope=<value>
-
-["verify","--base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["note","--scop=x","0x10","--no-supersedes"] exit 2 error: --supersedes needs a value
-hint: Use --supersedes=<value>
-
-["--json","memory","--apply=1e999"] exit 0 {
-  "args": {
-    "all": false,
-    "apply": "1e999",
-    "archive": false,
-    "browse": false,
-    "dryRun": false,
-    "force": false,
-    "ifDue": false,
-    "import": false,
-    "notes": false,
-    "restore": false,
-    "search": false,
-    "sleep": false,
-    "snapshot": false,
-    "snapshots": false,
-    "unarchive": false,
-    "undo": false
-  },
-  "operands": []
-}
-
-["context","--no-budget","-","--budget"] exit 2 error: --budget can only be provided once
-
-["note","--local=1.5","-"] exit 2 error: Invalid value for --local: "1.5"
-hint: Use --local=true or --local=false
-
-["memory","-=x","-=x","--import"] exit 2 error: -= can only be provided once
-
-["memory","--superseded-by"] exit 2 error: --superseded-by needs a value
-hint: Use --superseded-by=<value>
-
-["memory","0x10","-","1"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["0x10","-","1"]}
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["memory","-","--notes=true"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":true,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["-"]}
-
-["verify","0x10"] exit 2 error: Unexpected argument: 0x10
-hint: Run "ari verify --help" for usage.
-
-["memory","x","--apply=x","--_"] exit 2 error: Unknown option: --_
-hint: Run "ari memory --help" for usage.
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["memory","--archive"] exit 0 {"args":{"all":false,"archive":true,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["verify","-h","--json=false"] exit 0 ari verify
-Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
-
-Usage:
-  ari verify [options]
-
-Options:
-      --all            Verify every done task over the whole history of HEAD
-      --base <value>   CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference
-      --replay         Re-run the checks of done tasks whose scope changed since --since
-      --since <value>  With --replay: the reference to compare with (default: HEAD~1)
-  -j, --json           Write one JSON document to stdout
-
-Examples:
-  ari verify
-  ari verify --base origin/develop
-  ari verify --all --json
-  ari verify --replay --since origin/develop --json
-
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["memory","--no-archive","-j","--help=false"] exit 0 {
-  "args": {
-    "all": false,
-    "archive": false,
-    "browse": false,
-    "dryRun": false,
-    "force": false,
-    "ifDue": false,
-    "import": false,
-    "notes": false,
-    "restore": false,
-    "search": false,
-    "sleep": false,
-    "snapshot": false,
-    "snapshots": false,
-    "unarchive": false,
-    "undo": false
-  },
-  "operands": []
-}
-
-["verify","a=b","--base","--replay"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["note","1","","--local= 7 ","-jd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid value for --local: \" 7 \"",
-    "hint": "Use --local=true or --local=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --local: " 7 "
-hint: Use --local=true or --local=false
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["note","--kind"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
-
-["context","--budget","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--budget needs a value",
-    "hint": "Use --budget=<number>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --budget needs a value
-hint: Use --budget=<number>
-
-["context","--no-budget","--budget=a=b","--budget"] exit 2 error: --budget can only be provided once
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["note","--no-force","-=x","-jh"] exit 0 {
-  "name": "note",
-  "path": "ari note",
-  "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "text",
-      "required": false,
-      "variadic": true,
-      "description": "The note text, unless --file or --stdin gives it"
-    }
-  ],
-  "options": [
-    {
-      "name": "file",
-      "flag": "--file",
-      "type": "string",
-      "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
-    },
-    {
-      "name": "force",
-      "flag": "--force",
-      "type": "boolean",
-      "default": false,
-      "description": "With --supersedes: allow superseding a constraint or decision"
-    },
-    {
-      "name": "global",
-      "flag": "--global",
-      "type": "boolean",
-      "default": false,
-      "description": "Write a project knowledge entry instead of a task note"
-    },
-    {
-      "name": "kind",
-      "flag": "--kind",
-      "type": "string",
-      "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
-    },
-    {
-      "name": "local",
-      "flag": "--local",
-      "type": "boolean",
-      "default": false,
-      "description": "Write a local knowledge entry that stays in this clone and is never committed"
-    },
-    {
-      "name": "scope",
-      "flag": "--scope",
-      "type": "string",
-      "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
-    },
-    {
-      "name": "stdin",
-      "flag": "--stdin",
-      "type": "boolean",
-      "default": false,
-      "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
-    },
-    {
-      "name": "supersedes",
-      "flag": "--supersedes",
-      "type": "string",
-      "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
-    }
-  ],
-  "examples": [
-    "ari note \"The fixture needs a real git repository\"",
-    "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
-    "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
-    "ari note --local \"The staging database answers on a private host\"",
-    "ari note --global --kind gotcha --file notes/finding.md"
-  ],
-  "commands": []
-}
-
-["context","--budget","--budget","a=b"] exit 2 error: --budget can only be provided once
-
-["context","-fj","a=b"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -f",
-    "hint": "Run \"ari context --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -f
-hint: Run "ari context --help" for usage.
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["verify","--since=1"] exit 0 {"args":{"all":false,"replay":false,"since":"1"},"operands":[]}
-
-["note","--stdin","a=b"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":true},"operands":["a=b"]}
-
-["verify","","line\nbreak","0b2","--replay"] exit 2 error: Unexpected argument: 
-hint: Run "ari verify --help" for usage.
-
-["memory","--no-import","-x"] exit 2 error: Unknown option: -x
-hint: Run "ari memory --help" for usage.
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["-j","memory","é","--jsn","é","a=b"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: --jsn",
-    "hint": "Did you mean \"--json\"? Run \"ari memory --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: --jsn
-hint: Did you mean "--json"? Run "ari memory --help" for usage.
-
-["verify","--since=0b2"] exit 0 {"args":{"all":false,"replay":false,"since":"0b2"},"operands":[]}
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["--no-help","memory","é"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["é"]}
-
-["verify","--all","0","--base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["memory","-h","--no-notes"] exit 0 ari memory
-Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
-
-Usage:
-  ari memory [operands...] [options]
-
-Arguments:
-  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
-
-Options:
-      --all                    With the list or --search: include archived entries
-      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
-      --archive                Archive the knowledge entry <id>
-      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
-      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
-      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
-      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
-      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
-      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
-      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
-      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
-      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
-      --reason <value>         With --snapshot: why the snapshot is taken
-      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
-      --search                 Rank the knowledge entries against the words with BM25
-      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
-      --snapshot               Save the plan and context pack of a task
-      --snapshots              List saved snapshots and restores, or show snapshot <id>
-      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
-      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
-      --tier <value>           With the list or --search: only committed or only local entries
-      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
-      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
-  -j, --json                   Write one JSON document to stdout
-
-Examples:
-  ari memory
-  ari memory --browse
-  ari memory --kind constraint,decision --path src/profile.ts
-  ari memory --search profile resolution
-  ari memory --notes
-  ari memory --notes add-profile-inheritance
-  ari memory build-uses-bun
-  ari memory --snapshot --reason "Before the design review"
-  ari memory --snapshots
-  ari memory --snapshots 20261202T101530123Z --json
-  ari memory --sleep --dry-run
-  ari memory --sleep --undo
-  ari memory --import
-  ari memory --import --apply /tmp/import-proposal.json
-
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["note","-5"] exit 2 error: Unknown option: -5
-hint: Run "ari note --help" for usage.
-
-["note","--local=1"] exit 2 error: Invalid value for --local: "1"
-hint: Use --local=true or --local=false
-
-["memory","--import","--snapshot"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":true,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":true,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["--no-help","context","-no-x","0x10"] exit 2 error: Unknown option: -no-x
-hint: Run "ari context --help" for usage.
-
-["verify","0x10",""] exit 2 error: Unexpected argument: 0x10
-hint: Run "ari verify --help" for usage.
-
-["context","","false","--budget","--budget"] exit 2 error: --budget can only be provided once
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["--no-json","memory","--kind","--task","--sleep","--unarchive"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
-
-["memory","1e3","--task=a=b","","--import=1.5"] exit 2 error: Invalid value for --import: "1.5"
-hint: Use --import=true or --import=false
-
-["context","1e999","é","--no-json"] exit 2 error: Unexpected argument: é
-hint: Run "ari context --help" for usage.
-
-["--jsn","memory"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
-
-["--bogus","note","--scope","true","--scope","--force"] exit 2 error: Unknown option: --bogus
-hint: Place command options after the command name
-
-["memory","false","--=x"] exit 2 error: Unknown option: --=x
-hint: Run "ari memory --help" for usage.
-
-["verify","line\nbreak"] exit 2 error: Unexpected argument: line
-break
-hint: Run "ari verify --help" for usage.
-
-["memory","--browse","-jd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -d",
-    "hint": "Run \"ari memory --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -d
-hint: Run "ari memory --help" for usage.
-
-["verify","-5","two words","--é=ü"] exit 2 error: Unknown option: -5
-hint: Run "ari verify --help" for usage.
-
-["note","-jd","--=x"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -d",
-    "hint": "Run \"ari note --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -d
-hint: Run "ari note --help" for usage.
-
-["memory","--unarchive","--if-due=true"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":true,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":true,"undo":false},"operands":[]}
-
-["verify","--base","--all= 7 ","-no-x","é"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["context","--budget","false","--json=maybe","0b2"] exit 2 error: Invalid value for --json: "maybe"
-hint: Use --json=true or --json=false
-
-["context","--budget"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["context","--budget","--budget=0","x","---x"] exit 2 error: --budget can only be provided once
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["note","1.5","-5","--supersedes=false","-"] exit 2 error: Unknown option: -5
-hint: Run "ari note --help" for usage.
-
-["memory","-_","--force=","1.5","--help=false"] exit 2 error: Invalid value for --force: ""
-hint: Use --force=true or --force=false
-
-["note","--no-help","--no-force"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["note","-jd",""] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -d",
-    "hint": "Run \"ari note --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -d
-hint: Run "ari note --help" for usage.
-
-["memory","--all","--unarchive=false"] exit 0 {"args":{"all":true,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["verify","--replay=1e3","-fj","--_","false"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid value for --replay: \"1e3\"",
-    "hint": "Use --replay=true or --replay=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --replay: "1e3"
-hint: Use --replay=true or --replay=false
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["note","0x10"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["0x10"]}
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["memory","--no-help","a=b","a=b"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["a=b","a=b"]}
-
-["verify","--all","--no-help"] exit 0 {"args":{"all":true,"replay":false},"operands":[]}
-
-["memory","--reason","--browse=0x10"] exit 2 error: --reason needs a value
-hint: Use --reason=<value>
-
-["--no-help","verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["-v","context","-no-x","-no-x","a=b","-a_b"] exit 2 error: --version cannot be combined with a command
+error: --version cannot be combined with a command
 hint: Run "ari --version" on its own.
 
-["note","--kind","--json=maybe","1","1e999"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
+["memory","--all"," 7 "] exit 0 {"args":{"all":true,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[" 7 "]}
 
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["check","-é","0x10","0x10"] exit 2 error: Unknown option: -é
+hint: Run "ari check --help" for usage.
 
-["note","0x10"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["0x10"]}
+["propose","--reason"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["next","0","","","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari next --help" for usage.
 
-["verify","--base=-5","--no-","x"] exit 2 error: Unknown option: --no-
-hint: Run "ari verify --help" for usage.
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
 
-["memory","-no-x","--restore","--snapshots=0"] exit 2 error: Invalid value for --snapshots: "0"
-hint: Use --snapshots=true or --snapshots=false
+["task","--ready","--label","--no-priority","--json=false"] exit 2 error: --label needs a value
+hint: Use --label=<value>
 
-["context","--budget","0b2","-j"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid number for --budget: \"0b2\"",
-    "hint": "Use --budget=<number> with a finite numeric value",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid number for --budget: "0b2"
-hint: Use --budget=<number> with a finite numeric value
-
-["memory","--task=1","--all","--path","-h"] exit 0 ari memory
-Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
-
-Usage:
-  ari memory [operands...] [options]
-
-Arguments:
-  operands...  Entry id, search words, task id, snapshot id or sleep ledger id, by mode (optional)
-
-Options:
-      --all                    With the list or --search: include archived entries
-      --apply <value>          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
-      --archive                Archive the knowledge entry <id>
-      --browse                 Browse knowledge, task notes and snapshots interactively; needs a terminal
-      --dry-run                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
-      --force                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
-      --from <value>           With --import: read Claude Code's auto memory from this directory instead of looking it up
-      --if-due                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
-      --import                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
-      --kind <value>           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
-      --notes                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
-      --path <value>           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
-      --reason <value>         With --snapshot: why the snapshot is taken
-      --restore                Write snapshot <id>'s design files back and print its context pack (people only)
-      --search                 Rank the knowledge entries against the words with BM25
-      --sleep                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
-      --snapshot               Save the plan and context pack of a task
-      --snapshots              List saved snapshots and restores, or show snapshot <id>
-      --superseded-by <value>  With --archive: the active committed entry that replaces it, recorded as its supersededBy
-      --task <value>           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
-      --tier <value>           With the list or --search: only committed or only local entries
-      --unarchive              Give an archived entry back, byte for byte when the sleep ledger holds its original
-      --undo                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
-  -j, --json                   Write one JSON document to stdout
-
-Examples:
-  ari memory
-  ari memory --browse
-  ari memory --kind constraint,decision --path src/profile.ts
-  ari memory --search profile resolution
-  ari memory --notes
-  ari memory --notes add-profile-inheritance
-  ari memory build-uses-bun
-  ari memory --snapshot --reason "Before the design review"
-  ari memory --snapshots
-  ari memory --snapshots 20261202T101530123Z --json
-  ari memory --sleep --dry-run
-  ari memory --sleep --undo
-  ari memory --import
-  ari memory --import --apply /tmp/import-proposal.json
-
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["memory","a=b","--browse","--from","--import"] exit 2 error: --from needs a value
-hint: Use --from=<value>
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["memory","-","--no-search"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["-"]}
-
-["memory","-fj","--undo"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -f",
-    "hint": "Run \"ari memory --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -f
-hint: Run "ari memory --help" for usage.
-
-["context","-5","--budget","--budget","--budget"] exit 2 error: --budget can only be provided once
-
-["verify","--base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["verify","--scop=x","1","--=x","-j"] exit 2 {
+["-j","next","x","","0","--scop=x"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: --scop",
-    "hint": "Run \"ari verify --help\" for usage.",
+    "hint": "Run \"ari next --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: --scop
-hint: Run "ari verify --help" for usage.
+hint: Run "ari next --help" for usage.
 
-["context","--bas","--budget","--no-budget"] exit 2 error: --budget can only be provided once
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["--no-help","memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["note","--no-force"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["memory","--kind"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
-
-["verify","-"] exit 2 error: Unexpected argument: -
-hint: Run "ari verify --help" for usage.
-
-["memory","--task","--import=1","--all","--notes"] exit 2 error: --task needs a value
-hint: Use --task=<value>
-
-["note","--supersedes"] exit 2 error: --supersedes needs a value
-hint: Use --supersedes=<value>
-
-["memory","--no-help"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["--bogus","verify","-jx","--replay","--all","0x10"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: --bogus",
-    "hint": "Place command options after the command name",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: --bogus
-hint: Place command options after the command name
-
-["memory","-","--restore","--force"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":true,"ifDue":false,"import":false,"notes":false,"restore":true,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["-"]}
-
-["note","-x","--no-file","--kind"] exit 2 error: --kind needs a value
-hint: Use --kind=<value>
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["context","-jd","--budget","--no-"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--budget needs a value",
-    "hint": "Use --budget=<number>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --budget needs a value
-hint: Use --budget=<number>
-
-["verify","--replay=1e999","","--json=false","--base"] exit 2 error: Invalid value for --replay: "1e999"
-hint: Use --replay=true or --replay=false
-
-["note","--no-force","--force","--no-supersedes"] exit 2 error: --force can only be provided once
-
-["note","-j","--force","-no-x"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -no-x",
-    "hint": "Run \"ari note --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -no-x
-hint: Run "ari note --help" for usage.
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["verify","--all=1.5","--help=false","-fj","--=x"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid value for --all: \"1.5\"",
-    "hint": "Use --all=true or --all=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --all: "1.5"
-hint: Use --all=true or --all=false
-
-["context","--budget","0b2","--budget"] exit 2 error: --budget can only be provided once
-
-["memory","--from=a=b","--apply=0","--json=false"] exit 0 {"args":{"all":false,"apply":"0","archive":false,"browse":false,"dryRun":false,"force":false,"from":"a=b","ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["note","--file","--JSON","--kind"] exit 2 error: --file needs a value
-hint: Use --file=<value>
-
-["context","--no-budget","--budget=1e3","-jd"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--budget can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --budget can only be provided once
-
-["context","--no-budget","--budget=x","-fj","-h"] exit 0 {
-  "name": "context",
-  "path": "ari context",
-  "description": "Print the context pack of a task within a token budget",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "id",
-      "required": false,
-      "variadic": false,
-      "description": "Task id (default: the active task of this worktree)"
-    }
-  ],
-  "options": [
-    {
-      "name": "budget",
-      "flag": "--budget",
-      "type": "number",
-      "description": "Token budget (default: context.budget from .ari/config.json)"
-    }
-  ],
-  "examples": [
-    "ari context",
-    "ari context add-profile-inheritance --budget 2000",
-    "ari context --json"
-  ],
-  "commands": []
-}
-
-["note","--stdin=0","-h","--local","--file"] exit 0 ari note
-Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-
-Usage:
-  ari note [text...] [options]
-
-Arguments:
-  text...  The note text, unless --file or --stdin gives it (optional)
-
-Options:
-      --file <value>        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
-      --force               With --supersedes: allow superseding a constraint or decision
-      --global              Write a project knowledge entry instead of a task note
-      --kind <value>        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
-      --local               Write a local knowledge entry that stays in this clone and is never committed
-      --scope <value>       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
-      --stdin               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
-      --supersedes <value>  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
-  -j, --json                Write one JSON document to stdout
-
-Examples:
-  ari note "The fixture needs a real git repository"
-  ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"
-  ari note --global --supersedes builds-use-npm "Builds use Bun, not npm"
-  ari note --local "The staging database answers on a private host"
-  ari note --global --kind gotcha --file notes/finding.md
-
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["context","--budget=0b2"] exit 2 error: Invalid number for --budget: "0b2"
-hint: Use --budget=<number> with a finite numeric value
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["note","a=b","a=b","true","--no-file"] exit 2 error: --file needs a value
-hint: Use --file=<value>
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["--json","verify"] exit 0 {
-  "args": {
-    "all": false,
-    "replay": false
-  },
-  "operands": []
-}
-
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["context","--budget","-=x"] exit 2 error: --budget needs a value
-hint: Use --budget=<number>
-
-["context","--no-budget","--budget","--no-budget"] exit 2 error: --budget can only be provided once
-
-["note","-h"] exit 0 ari note
-Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-
-Usage:
-  ari note [text...] [options]
-
-Arguments:
-  text...  The note text, unless --file or --stdin gives it (optional)
-
-Options:
-      --file <value>        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
-      --force               With --supersedes: allow superseding a constraint or decision
-      --global              Write a project knowledge entry instead of a task note
-      --kind <value>        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
-      --local               Write a local knowledge entry that stays in this clone and is never committed
-      --scope <value>       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
-      --stdin               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
-      --supersedes <value>  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
-  -j, --json                Write one JSON document to stdout
-
-Examples:
-  ari note "The fixture needs a real git repository"
-  ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"
-  ari note --global --supersedes builds-use-npm "Builds use Bun, not npm"
-  ari note --local "The staging database answers on a private host"
-  ari note --global --kind gotcha --file notes/finding.md
-
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
-
-["memory","--jsn","--all=true"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Run "ari memory --help" for usage.
-
-["memory","-_"] exit 2 error: Unknown option: -_
-hint: Run "ari memory --help" for usage.
+["propose","0b2","--answer=1e999","--reason"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
 
 ["context","--budget"] exit 2 error: --budget needs a value
 hint: Use --budget=<number>
 
+["--","approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
+
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["done","-hj","1e3","é"] exit 0 {
+  "name": "done",
+  "path": "ari done",
+  "description": "Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [
+    "ari done",
+    "ari done --json"
+  ],
+  "commands": []
+}
+
+["propose","--no-onto","--no-reason","line\nbreak","--onto"] exit 2 error: --onto can only be provided once
+
+["done","0b2","x"] exit 2 error: Unexpected argument: 0b2
+hint: Run "ari done --help" for usage.
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
 ["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
 
-["verify","--JSON","--since","--replay"] exit 2 error: --since needs a value
+["next","","--scop=x"] exit 2 error: Unknown option: --scop
+hint: Run "ari next --help" for usage.
+
+["scope","--no-nothing"] exit 2 error: Unknown option: --no-nothing
+hint: Run "ari scope --help" for usage.
+
+["task","--priority=0b2","--json=false"] exit 0 {"args":{"priority":"0b2","ready":false,"start":false},"operands":[]}
+
+["note","--stdin","-j","--global"] exit 0 {
+  "args": {
+    "force": false,
+    "global": true,
+    "local": false,
+    "stdin": true
+  },
+  "operands": []
+}
+
+["done","a=b","1","é","false"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari done --help" for usage.
+
+["task","1","--new","0b2","--no-priority"] exit 2 error: --priority needs a value
+hint: Use --priority=<value>
+
+["--bogus","done"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["--no-help","update","--apply=true","--notify","---x"] exit 2 error: --notify needs a value
+hint: Use --notify=<value>
+
+["propose","1.5"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":["1.5"]}
+
+["note","--kind","0b2","--no-scope","--file"] exit 2 error: --file needs a value
+hint: Use --file=<value>
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["note","--no-file","-_"] exit 2 error: --file needs a value
+hint: Use --file=<value>
+
+["verify","--all","0x10","--since","--base"] exit 2 error: --since needs a value
 hint: Use --since=<value>
 
-["verify","line\nbreak","--_"] exit 2 error: Unknown option: --_
-hint: Run "ari verify --help" for usage.
+["propose","--onto","1","-","--no-reason"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
 
-["memory","--snapshot=0x10","--é=ü","--jsn","-j"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Invalid value for --snapshot: \"0x10\"",
-    "hint": "Use --snapshot=true or --snapshot=false",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Invalid value for --snapshot: "0x10"
-hint: Use --snapshot=true or --snapshot=false
+["next","1","0x10"] exit 2 error: Unexpected argument: 1
+hint: Run "ari next --help" for usage.
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["note","--stdin","--no-file",""] exit 2 error: --file needs a value
-hint: Use --file=<value>
-
-["note","--scope","--","--file","--=x"] exit 2 error: --scope needs a value
-hint: Use --scope=<value>
-
-["note","--kind=é","-5","--help=false"] exit 2 error: Unknown option: -5
-hint: Run "ari note --help" for usage.
-
-["context","--no-budget","--no-budget","a=b"] exit 2 error: --budget can only be provided once
-
-["note","--supersedes","-j","--jsn","--global="] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "--supersedes needs a value",
-    "hint": "Use --supersedes=<value>",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --supersedes needs a value
+["note","a=b","--supersedes"] exit 2 error: --supersedes needs a value
 hint: Use --supersedes=<value>
 
-["context","--no-budget"] exit 2 error: Invalid number for --budget: "false"
-hint: Use --budget=<number> with a finite numeric value
+["scope","--no-staged","--staged","a=b"] exit 2 error: --staged can only be provided once
 
-["note","--local","-é","--kind=1e999","--file"] exit 2 error: --file needs a value
-hint: Use --file=<value>
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
 
-["memory","--no-apply"] exit 2 error: --apply needs a value
-hint: Use --apply=<value>
+["scope","true"] exit 2 error: Unexpected argument: true
+hint: Run "ari scope --help" for usage.
 
-["context","--_","--budget=1"] exit 2 error: Unknown option: --_
-hint: Run "ari context --help" for usage.
+["context","--json=maybe"] exit 2 error: Invalid value for --json: "maybe"
+hint: Use --json=true or --json=false
 
-["verify","--no-replay","--base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
+["check"] exit 0 {"args":{},"operands":[]}
 
-["context","-j","--budget","--budget"," 7 "] exit 2 {
+["done","é"] exit 2 error: Unexpected argument: é
+hint: Run "ari done --help" for usage.
+
+["task","--status","x","-jd"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "--budget can only be provided once",
+    "message": "Unknown option: -d",
+    "hint": "Run \"ari task --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: --budget can only be provided once
+error: Unknown option: -d
+hint: Run "ari task --help" for usage.
 
-["memory","--sleep=0x10","0b2"] exit 2 error: Invalid value for --sleep: "0x10"
-hint: Use --sleep=true or --sleep=false
+["approve","-h","-=x"] exit 0 ari approve
+Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
 
-["--help=false","memory","--help=false","--force","--jsn","-jd"] exit 2 {
+Usage:
+  ari approve [id] [options]
+
+Arguments:
+  id  Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal (optional)
+
+Options:
+      --accept <value>  Record the listed decisions with these codes, comma-separated, after one confirmation
+      --answer <value>  Answer a blocked task's question, record it as a decision and resume it
+      --config          Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke
+      --contract        Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)
+      --onto <value>    With --contract: move the base to the merge base of HEAD and this ref
+      --reason <value>  With --contract: why the contract or locked files changed
+      --revoke          With --config: forget the trust record of this repository
+  -y, --yes             With --config: trust the commands without asking
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  ari approve
+  ari approve --accept 7K2M9QXA
+  ari approve --accept 7K2M9QXA,3FW8R1TB
+  ari approve add-profile-inheritance
+  ari approve add-profile-inheritance --answer "No; secrets stay per profile"
+  ari approve add-profile-inheritance --contract --reason "Widen scope to the loader"
+  ari approve --config
+  ari approve --config --yes
+  ari approve --config --revoke --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+
+["context","--budget=0b2"] exit 2 error: Invalid number for --budget: "0b2"
+hint: Use --budget=<number> with a finite numeric value
+
+["--bogus","done","1.5","","1e3"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
+
+["done"] exit 0 {"args":{},"operands":[]}
+
+["note","--supersedes=false","--stdin","--scop=x"] exit 2 error: Unknown option: --scop
+hint: Did you mean "--scope"? Run "ari note --help" for usage.
+
+["update"] exit 0 {"args":{},"operands":[]}
+
+["--help=false","next","true"," 7 ","-jh","-"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "--help can only be provided once",
@@ -2857,225 +1942,65 @@ hint: Use --sleep=true or --sleep=false
 }
 error: --help can only be provided once
 
-["memory","--superseded-by"," 7 ","--snapshot"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":true,"snapshots":false,"supersededBy":" 7 ","unarchive":false,"undo":false},"operands":[]}
+["verify","--json=false","-","--all"] exit 2 error: Unexpected argument: -
+hint: Run "ari verify --help" for usage.
 
-["context","-é","--JSON"] exit 2 error: Unknown option: -é
-hint: Run "ari context --help" for usage.
-
-["memory","","--no-archive"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[""]}
-
-["note","-é","1e3","-x",""] exit 2 error: Unknown option: -é
-hint: Run "ari note --help" for usage.
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["context","-jx","a=b"] exit 2 {
+["--json","task","--ready=1e3","--help=false","--block"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari context --help\" for usage.",
+    "message": "Invalid value for --ready: \"1e3\"",
+    "hint": "Use --ready=true or --ready=false",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unknown option: -x
-hint: Run "ari context --help" for usage.
-
-["note","-h"] exit 0 ari note
-Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-
-Usage:
-  ari note [text...] [options]
-
-Arguments:
-  text...  The note text, unless --file or --stdin gives it (optional)
-
-Options:
-      --file <value>        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
-      --force               With --supersedes: allow superseding a constraint or decision
-      --global              Write a project knowledge entry instead of a task note
-      --kind <value>        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
-      --local               Write a local knowledge entry that stays in this clone and is never committed
-      --scope <value>       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
-      --stdin               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
-      --supersedes <value>  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
-  -j, --json                Write one JSON document to stdout
-
-Examples:
-  ari note "The fixture needs a real git repository"
-  ari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"
-  ari note --global --supersedes builds-use-npm "Builds use Bun, not npm"
-  ari note --local "The staging database answers on a private host"
-  ari note --global --kind gotcha --file notes/finding.md
-
-Exit codes:
-  0  success
-  1  failure
-  2  usage error
+error: Invalid value for --ready: "1e3"
+hint: Use --ready=true or --ready=false
 
 ["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["hook",""] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
 
-["note","--scope","1e3","--JSON","-hj"] exit 0 {
-  "name": "note",
-  "path": "ari note",
-  "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
-  "tier": "advanced",
+["--help=false","hook","0b2","1.5","1.5","--_"] exit 2 error: Unknown option: --_
+hint: Run "ari hook --help" for usage.
+
+["next"] exit 0 {"args":{},"operands":[]}
+
+["context","--budget","--budget"] exit 2 error: --budget can only be provided once
+
+["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
+
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["scope","--staged= 7 ","","-hj"] exit 0 {
+  "name": "scope",
+  "path": "ari scope",
+  "description": "Check that changed files lie inside the active task's scope",
+  "tier": "internal",
   "json": true,
   "prompts": false,
   "passthrough": false,
-  "positionals": [
-    {
-      "name": "text",
-      "required": false,
-      "variadic": true,
-      "description": "The note text, unless --file or --stdin gives it"
-    }
-  ],
+  "positionals": [],
   "options": [
     {
-      "name": "file",
-      "flag": "--file",
-      "type": "string",
-      "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
-    },
-    {
-      "name": "force",
-      "flag": "--force",
+      "name": "staged",
+      "flag": "--staged",
       "type": "boolean",
       "default": false,
-      "description": "With --supersedes: allow superseding a constraint or decision"
-    },
-    {
-      "name": "global",
-      "flag": "--global",
-      "type": "boolean",
-      "default": false,
-      "description": "Write a project knowledge entry instead of a task note"
-    },
-    {
-      "name": "kind",
-      "flag": "--kind",
-      "type": "string",
-      "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
-    },
-    {
-      "name": "local",
-      "flag": "--local",
-      "type": "boolean",
-      "default": false,
-      "description": "Write a local knowledge entry that stays in this clone and is never committed"
-    },
-    {
-      "name": "scope",
-      "flag": "--scope",
-      "type": "string",
-      "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
-    },
-    {
-      "name": "stdin",
-      "flag": "--stdin",
-      "type": "boolean",
-      "default": false,
-      "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
-    },
-    {
-      "name": "supersedes",
-      "flag": "--supersedes",
-      "type": "string",
-      "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
+      "description": "Check only staged files (the pre-commit hook)"
     }
   ],
   "examples": [
-    "ari note \"The fixture needs a real git repository\"",
-    "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
-    "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
-    "ari note --local \"The staging database answers on a private host\"",
-    "ari note --global --kind gotcha --file notes/finding.md"
+    "ari scope",
+    "ari scope --staged"
   ],
   "commands": []
 }
 
-["note","--no-stdin"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+["propose","--reason","--reason"] exit 2 error: --reason can only be provided once
 
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
-
-["note","--global","--local","x"] exit 0 {"args":{"force":false,"global":true,"local":true,"stdin":false},"operands":["x"]}
-
-["verify","-x","--=x","--no-all","--replay"] exit 2 error: Unknown option: -x
-hint: Run "ari verify --help" for usage.
-
-["-j","memory","-é"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -é",
-    "hint": "Run \"ari memory --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -é
-hint: Run "ari memory --help" for usage.
-
-["--jsn","memory"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
-
-["--jsn","memory","--force","-h","--notes=1e3"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Place command options after the command name
-
-["context","--_","-j","---x","-h"] exit 0 {
-  "name": "context",
-  "path": "ari context",
-  "description": "Print the context pack of a task within a token budget",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "id",
-      "required": false,
-      "variadic": false,
-      "description": "Task id (default: the active task of this worktree)"
-    }
-  ],
-  "options": [
-    {
-      "name": "budget",
-      "flag": "--budget",
-      "type": "number",
-      "description": "Token budget (default: context.budget from .ari/config.json)"
-    }
-  ],
-  "examples": [
-    "ari context",
-    "ari context add-profile-inheritance --budget 2000",
-    "ari context --json"
-  ],
-  "commands": []
-}
-
-["memory","--=x"] exit 2 error: Unknown option: --=x
-hint: Run "ari memory --help" for usage.
-
-["verify","-jx","--no-"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -x",
-    "hint": "Run \"ari verify --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -x
-hint: Run "ari verify --help" for usage.
-
-["memory","--no-help"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["verify","-jh","--json=maybe","--base"] exit 2 {
+["propose","--withdraw","-jd","-j"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "--json can only be provided once",
@@ -3085,97 +2010,360 @@ hint: Run "ari verify --help" for usage.
 }
 error: --json can only be provided once
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["approve","--revoke","--config","--contract","0"] exit 0 {"args":{"config":true,"contract":true,"revoke":true,"yes":false},"operands":["0"]}
 
-["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+["hook","1e999","x","true"] exit 2 error: Unexpected argument: true
+hint: Run "ari hook --help" for usage.
 
-["context","--budget=false","--JSON","é","--budget"] exit 2 error: --budget can only be provided once
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
 
-["memory","--path"," 7 "] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"path":" 7 ","restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["check","é","0","0x10",""] exit 2 error: Unexpected argument: é
+hint: Run "ari check --help" for usage.
 
-["verify","-é","--replay=a=b","1e999"] exit 2 error: Invalid value for --replay: "a=b"
-hint: Use --replay=true or --replay=false
+["-j","hook","-5","0","0b2"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -5",
+    "hint": "Run \"ari hook --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -5
+hint: Run "ari hook --help" for usage.
 
-["--json","note","--local","false"] exit 0 {
+["task","1.5","--json=true"] exit 0 {
   "args": {
-    "force": false,
-    "global": false,
-    "local": true,
-    "stdin": false
+    "ready": false,
+    "start": false
   },
   "operands": [
-    "false"
+    "1.5"
   ]
 }
 
-["note","--supersedes=0x10","-fj","é"] exit 2 {
+["note","--stdin","--file=0x10","--no-supersedes"] exit 2 error: --supersedes needs a value
+hint: Use --supersedes=<value>
+
+["--json","hook","0b2"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari hook does not support --json",
+    "hint": "Run \"ari hook --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari hook does not support --json
+hint: Run "ari hook --help" for usage.
+
+["note","-x","-"] exit 2 error: Unknown option: -x
+hint: Run "ari note --help" for usage.
+
+["hook","a=b"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
+
+["--help=false","context","-","line\nbreak","é"] exit 2 error: Unexpected argument: line
+break
+hint: Run "ari context --help" for usage.
+
+["propose","--answer"] exit 2 error: --answer needs a value
+hint: Use --answer=<value>
+
+["context","--budget"] exit 2 error: --budget needs a value
+hint: Use --budget=<number>
+
+["memory","0x10","-","1"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["0x10","-","1"]}
+
+["next"] exit 0 {"args":{},"operands":[]}
+
+["scope","-","--staged=true"] exit 2 error: Unexpected argument: -
+hint: Run "ari scope --help" for usage.
+
+["check","0x10"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari check --help" for usage.
+
+["hook","x","1e3","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari hook --help" for usage.
+
+["check","-5","é","a=b","1e999"] exit 2 error: Unknown option: -5
+hint: Run "ari check --help" for usage.
+
+["verify","--base","--json=false","--json=true"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["--json","task","-j","--help=false","--start"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+["memory","--tier","--no-superseded-by","--restore","-"] exit 2 error: --tier needs a value
+hint: Use --tier=<value>
+
+["verify","--no-replay","-"] exit 2 error: Unexpected argument: -
+hint: Run "ari verify --help" for usage.
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
+["done","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari done --help" for usage.
+
+["context","0b2"] exit 0 {"args":{},"operands":["0b2"]}
+
+["--bogus","update","--json=maybe"] exit 2 error: Invalid value for --json: "maybe"
+hint: Use --json=true or --json=false
+
+["scope","--no-staged","--staged=a=b","--staged"] exit 2 error: --staged can only be provided once
+
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["approve","--no-answer","-=x","-jh"] exit 0 {
+  "name": "approve",
+  "path": "ari approve",
+  "description": "Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "id",
+      "required": false,
+      "variadic": false,
+      "description": "Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal"
+    }
+  ],
+  "options": [
+    {
+      "name": "accept",
+      "flag": "--accept",
+      "type": "string",
+      "description": "Record the listed decisions with these codes, comma-separated, after one confirmation"
+    },
+    {
+      "name": "answer",
+      "flag": "--answer",
+      "type": "string",
+      "description": "Answer a blocked task's question, record it as a decision and resume it"
+    },
+    {
+      "name": "config",
+      "flag": "--config",
+      "type": "boolean",
+      "default": false,
+      "description": "Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke"
+    },
+    {
+      "name": "contract",
+      "flag": "--contract",
+      "type": "boolean",
+      "default": false,
+      "description": "Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)"
+    },
+    {
+      "name": "onto",
+      "flag": "--onto",
+      "type": "string",
+      "description": "With --contract: move the base to the merge base of HEAD and this ref"
+    },
+    {
+      "name": "reason",
+      "flag": "--reason",
+      "type": "string",
+      "description": "With --contract: why the contract or locked files changed"
+    },
+    {
+      "name": "revoke",
+      "flag": "--revoke",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: forget the trust record of this repository"
+    },
+    {
+      "name": "yes",
+      "flag": "--yes",
+      "alias": "-y",
+      "type": "boolean",
+      "default": false,
+      "description": "With --config: trust the commands without asking"
+    }
+  ],
+  "examples": [
+    "ari approve",
+    "ari approve --accept 7K2M9QXA",
+    "ari approve --accept 7K2M9QXA,3FW8R1TB",
+    "ari approve add-profile-inheritance",
+    "ari approve add-profile-inheritance --answer \"No; secrets stay per profile\"",
+    "ari approve add-profile-inheritance --contract --reason \"Widen scope to the loader\"",
+    "ari approve --config",
+    "ari approve --config --yes",
+    "ari approve --config --revoke --json"
+  ],
+  "commands": []
+}
+
+["update","--dry-run","--notify","a=b"] exit 0 {"args":{"dryRun":true,"notify":"a=b"},"operands":[]}
+
+["verify","-fj","a=b"] exit 2 {
   "error": {
     "_tag": "UsageError",
     "message": "Unknown option: -f",
-    "hint": "Run \"ari note --help\" for usage.",
+    "hint": "Run \"ari verify --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
 error: Unknown option: -f
-hint: Run "ari note --help" for usage.
+hint: Run "ari verify --help" for usage.
 
-["note","--local","--stdin"] exit 0 {"args":{"force":false,"global":false,"local":true,"stdin":true},"operands":[]}
+["next"] exit 0 {"args":{},"operands":[]}
 
-["--bogus","context","-_","","--budget=é"] exit 2 error: Unknown option: --bogus
+["check","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari check --help" for usage.
+
+["--json","check","a=b","0"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unexpected argument: a=b",
+    "hint": "Run \"ari check --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unexpected argument: a=b
+hint: Run "ari check --help" for usage.
+
+["task","--pack=","line\nbreak","0b2"] exit 2 error: --pack needs a value
+hint: Use --pack=<value>
+
+["next","-jh"] exit 0 {
+  "name": "next",
+  "path": "ari next",
+  "description": "Print the one next action",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [
+    "ari next",
+    "ari next --json"
+  ],
+  "commands": []
+}
+
+["next","é","1e999","a=b","-é"] exit 2 error: Unknown option: -é
+hint: Run "ari next --help" for usage.
+
+["-j","propose","é","--jsn","é","a=b"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --jsn",
+    "hint": "Did you mean \"--json\"? Run \"ari propose --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --jsn
+hint: Did you mean "--json"? Run "ari propose --help" for usage.
+
+["scope","--staged=0b2"] exit 2 error: Invalid value for --staged: "0b2"
+hint: Use --staged=true or --staged=false
+
+["context"] exit 0 {"args":{},"operands":[]}
+
+["--no-help","update","é"] exit 2 error: Unexpected argument: é
+hint: Run "ari update --help" for usage.
+
+["update","-d","0","-d"] exit 2 error: --dry-run can only be provided once
+
+["task","-h","--no-start"] exit 0 ari task
+List, show, create, ready, start and block tasks
+
+Usage:
+  ari task [id] [options]
+
+Arguments:
+  id  Task id (default: list the tasks) (optional)
+
+Options:
+      --block <value>     Block the task with this question for a person
+      --label <value>     With --new: labels, comma-separated; without an id or a mode: list only tasks with one of these labels
+      --new <value>       Create a task contract from this title
+      --pack <value>      With --new: the methodology pack (default: config.pack)
+      --priority <value>  With --new: the priority (critical, high, normal, low; default normal)
+      --ready             Validate the draft contract and mark the task ready
+      --scope <value>     With --new: scope globs, comma-separated
+      --start             Start the task in this worktree (a draft is made ready first), or adopt one no worktree holds
+      --status <value>    Without an id: list only these statuses, comma-separated (draft,ready,active,blocked,done)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  ari task
+  ari task --status ready,active --json
+  ari task --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance
+  ari task --new "Add profile inheritance" --pack tdd --scope "src/profiles/**"
+  ari task --new "Fix the login redirect" --priority high --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance --start
+  ari task add-profile-inheritance --block "Should child profiles inherit secrets?"
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["hook","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari hook --help" for usage.
+
+["context","--budget=1"] exit 0 {"args":{"budget":"1"},"operands":[]}
+
+["update","--notify","--notify"] exit 2 error: --notify can only be provided once
+
+["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
+
+["--no-help","check","-no-x","0x10"] exit 2 error: Unknown option: -no-x
+hint: Run "ari check --help" for usage.
+
+["note","0x10",""] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["0x10",""]}
+
+["task","","false","--priority","--pack"] exit 2 error: --priority needs a value
+hint: Use --priority=<value>
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["--no-json","context","--budget","--budget","--budget","--budget"] exit 2 error: --budget can only be provided once
+
+["memory","1e3","--task=a=b","","--import=1.5"] exit 2 error: Invalid value for --import: "1.5"
+hint: Use --import=true or --import=false
+
+["update","1e999","é","--no-json"] exit 2 error: Unexpected argument: 1e999
+hint: Run "ari update --help" for usage.
+
+["--jsn","approve"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
+
+["--bogus","scope","--staged","true","--staged","--staged"] exit 2 error: Unknown option: --bogus
 hint: Place command options after the command name
 
-["context"] exit 0 {"args":{},"operands":[]}
+["check","false","--=x"] exit 2 error: Unknown option: --=x
+hint: Run "ari check --help" for usage.
 
-["memory","--superseded-by"] exit 2 error: --superseded-by needs a value
-hint: Use --superseded-by=<value>
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["--","note","1e3"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["1e3"]}
-
-["note","1.5","0x10","-é","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -é",
-    "hint": "Run \"ari note --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -é
-hint: Run "ari note --help" for usage.
-
-["memory","1e999"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["1e999"]}
-
-["verify","--no-all","--base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["note","x"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["x"]}
-
-["--help=false","context","--jsn"] exit 2 error: Unknown option: --jsn
-hint: Did you mean "--json"? Run "ari context --help" for usage.
-
-["context"] exit 0 {"args":{},"operands":[]}
-
-["context","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -f",
-    "hint": "Run \"ari context --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -f
-hint: Run "ari context --help" for usage.
-
-["note","1.5","--scope=a=b"] exit 0 {"args":{"force":false,"global":false,"local":false,"scope":"a=b","stdin":false},"operands":["1.5"]}
-
-["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
-
-["context","--é=ü","--no-help","-a_b"] exit 2 error: Unknown option: --é
-hint: Run "ari context --help" for usage.
+["context","line\nbreak"] exit 0 {"args":{},"operands":["line\nbreak"]}
 
 ["context","--budget","-jd"] exit 2 {
   "error": {
@@ -3189,322 +2377,773 @@ hint: Run "ari context --help" for usage.
 error: --budget needs a value
 hint: Use --budget=<number>
 
-["--","memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
-
-["memory","--from"] exit 2 error: --from needs a value
-hint: Use --from=<value>
-
-["memory","--dry-run","--if-due=1e999","--json=maybe"] exit 2 error: Invalid value for --if-due: "1e999"
-hint: Use --if-due=true or --if-due=false
-
-["verify","--bas","--base"] exit 2 error: --base needs a value
-hint: Use --base=<value>
-
-["memory","true","--=x"] exit 2 error: Unknown option: --=x
+["memory","-5","two words","--é=ü"] exit 2 error: Unknown option: -5
 hint: Run "ari memory --help" for usage.
 
-["memory","a=b","--no-","--no-import","-jh"] exit 0 {
-  "name": "memory",
-  "path": "ari memory",
-  "description": "Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory",
-  "tier": "advanced",
-  "json": true,
-  "prompts": false,
-  "passthrough": false,
-  "positionals": [
-    {
-      "name": "operands",
-      "required": false,
-      "variadic": true,
-      "description": "Entry id, search words, task id, snapshot id or sleep ledger id, by mode"
-    }
-  ],
-  "options": [
-    {
-      "name": "all",
-      "flag": "--all",
-      "type": "boolean",
-      "default": false,
-      "description": "With the list or --search: include archived entries"
-    },
-    {
-      "name": "apply",
-      "flag": "--apply",
-      "type": "string",
-      "description": "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal"
-    },
-    {
-      "name": "archive",
-      "flag": "--archive",
-      "type": "boolean",
-      "default": false,
-      "description": "Archive the knowledge entry <id>"
-    },
-    {
-      "name": "browse",
-      "flag": "--browse",
-      "type": "boolean",
-      "default": false,
-      "description": "Browse knowledge, task notes and snapshots interactively; needs a terminal"
-    },
-    {
-      "name": "dryRun",
-      "flag": "--dry-run",
-      "type": "boolean",
-      "default": false,
-      "description": "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing"
-    },
-    {
-      "name": "force",
-      "flag": "--force",
-      "type": "boolean",
-      "default": false,
-      "description": "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them"
-    },
-    {
-      "name": "from",
-      "flag": "--from",
-      "type": "string",
-      "description": "With --import: read Claude Code's auto memory from this directory instead of looking it up"
-    },
-    {
-      "name": "ifDue",
-      "flag": "--if-due",
-      "type": "boolean",
-      "default": false,
-      "description": "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due"
-    },
-    {
-      "name": "import",
-      "flag": "--import",
-      "type": "boolean",
-      "default": false,
-      "description": "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing"
-    },
-    {
-      "name": "kind",
-      "flag": "--kind",
-      "type": "string",
-      "description": "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)"
-    },
-    {
-      "name": "notes",
-      "flag": "--notes",
-      "type": "boolean",
-      "default": false,
-      "description": "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full"
-    },
-    {
-      "name": "path",
-      "flag": "--path",
-      "type": "string",
-      "description": "With the list or --search: only entries whose scope covers these paths or globs, separated by commas"
-    },
-    {
-      "name": "reason",
-      "flag": "--reason",
-      "type": "string",
-      "description": "With --snapshot: why the snapshot is taken"
-    },
-    {
-      "name": "restore",
-      "flag": "--restore",
-      "type": "boolean",
-      "default": false,
-      "description": "Write snapshot <id>'s design files back and print its context pack (people only)"
-    },
-    {
-      "name": "search",
-      "flag": "--search",
-      "type": "boolean",
-      "default": false,
-      "description": "Rank the knowledge entries against the words with BM25"
-    },
-    {
-      "name": "sleep",
-      "flag": "--sleep",
-      "type": "boolean",
-      "default": false,
-      "description": "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget"
-    },
-    {
-      "name": "snapshot",
-      "flag": "--snapshot",
-      "type": "boolean",
-      "default": false,
-      "description": "Save the plan and context pack of a task"
-    },
-    {
-      "name": "snapshots",
-      "flag": "--snapshots",
-      "type": "boolean",
-      "default": false,
-      "description": "List saved snapshots and restores, or show snapshot <id>"
-    },
-    {
-      "name": "supersededBy",
-      "flag": "--superseded-by",
-      "type": "string",
-      "description": "With --archive: the active committed entry that replaces it, recorded as its supersededBy"
-    },
-    {
-      "name": "task",
-      "flag": "--task",
-      "type": "string",
-      "description": "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)"
-    },
-    {
-      "name": "tier",
-      "flag": "--tier",
-      "type": "string",
-      "description": "With the list or --search: only committed or only local entries"
-    },
-    {
-      "name": "unarchive",
-      "flag": "--unarchive",
-      "type": "boolean",
-      "default": false,
-      "description": "Give an archived entry back, byte for byte when the sleep ledger holds its original"
-    },
-    {
-      "name": "undo",
-      "flag": "--undo",
-      "type": "boolean",
-      "default": false,
-      "description": "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import"
-    }
-  ],
-  "examples": [
-    "ari memory",
-    "ari memory --browse",
-    "ari memory --kind constraint,decision --path src/profile.ts",
-    "ari memory --search profile resolution",
-    "ari memory --notes",
-    "ari memory --notes add-profile-inheritance",
-    "ari memory build-uses-bun",
-    "ari memory --snapshot --reason \"Before the design review\"",
-    "ari memory --snapshots",
-    "ari memory --snapshots 20261202T101530123Z --json",
-    "ari memory --sleep --dry-run",
-    "ari memory --sleep --undo",
-    "ari memory --import",
-    "ari memory --import --apply /tmp/import-proposal.json"
-  ],
-  "commands": []
-}
-
-["--no-json","memory","","-jd","--force","--import= 7 "] exit 2 {
+["context","-jd","--=x"] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "--json can only be provided once",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: --json can only be provided once
-
-["context","--budget=0x10","a=b","--scop=x","-jx"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: --scop",
+    "message": "Unknown option: -d",
     "hint": "Run \"ari context --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unknown option: --scop
+error: Unknown option: -d
 hint: Run "ari context --help" for usage.
 
-["memory","--kind","1e999","--if-due"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":true,"import":false,"kind":"1e999","notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["hook","0b2"," 7 "] exit 0 {"args":{},"operands":["0b2"," 7 "]}
 
-["note","--help=false","--file"] exit 2 error: --file needs a value
-hint: Use --file=<value>
+["note","--force","false","--local= 7 ","-no-x"] exit 2 error: Invalid value for --local: " 7 "
+hint: Use --local=true or --local=false
 
-["verify","--no-help","0x10","-fj"] exit 2 {
-  "error": {
-    "_tag": "UsageError",
-    "message": "Unknown option: -f",
-    "hint": "Run \"ari verify --help\" for usage.",
-    "exitCode": 2,
-    "causes": []
-  }
-}
-error: Unknown option: -f
-hint: Run "ari verify --help" for usage.
+["check"] exit 0 {"args":{},"operands":[]}
 
-["memory","--JSON","--browse"] exit 2 error: Unknown option: --JSON
+["update","--notify","--bas"] exit 2 error: --notify needs a value
+hint: Use --notify=<value>
+
+["update"] exit 0 {"args":{},"operands":[]}
+
+["done","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari done --help" for usage.
+
+["verify","--since=1"] exit 0 {"args":{"all":false,"replay":false,"since":"1"},"operands":[]}
+
+["note","--global","---x","-_"] exit 2 error: Unknown option: ---x
+hint: Run "ari note --help" for usage.
+
+["--no-help","memory","1.5","-5","--snapshot=false","-"] exit 2 error: Unknown option: -5
 hint: Run "ari memory --help" for usage.
 
-["verify","--no-replay","--no-json","--no-nothing"] exit 2 error: Unknown option: --no-nothing
-hint: Run "ari verify --help" for usage.
+["approve","-_","--reason=","1.5","--help=false"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
 
-["memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["update","--no-help","--no-dry-run"] exit 0 {"args":{"dryRun":false},"operands":[]}
 
-["note","--supersedes","--kind","--global","-"] exit 2 error: --supersedes needs a value
-hint: Use --supersedes=<value>
-
-["context","--no-budget"] exit 2 error: Invalid number for --budget: "false"
-hint: Use --budget=<number> with a finite numeric value
-
-["verify","-_","-fj","--replay"] exit 2 {
+["memory","-jd",""] exit 2 {
   "error": {
     "_tag": "UsageError",
-    "message": "Unknown option: -_",
-    "hint": "Run \"ari verify --help\" for usage.",
+    "message": "Unknown option: -d",
+    "hint": "Run \"ari memory --help\" for usage.",
     "exitCode": 2,
     "causes": []
   }
 }
-error: Unknown option: -_
-hint: Run "ari verify --help" for usage.
+error: Unknown option: -d
+hint: Run "ari memory --help" for usage.
 
-["memory","--tier","--task","--no-sleep"] exit 2 error: --tier needs a value
-hint: Use --tier=<value>
+["propose","--withdraw","--withdraw=false"] exit 2 error: --withdraw can only be provided once
+
+["verify","--replay=1e3","-fj","--_","false"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Invalid value for --replay: \"1e3\"",
+    "hint": "Use --replay=true or --replay=false",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Invalid value for --replay: "1e3"
+hint: Use --replay=true or --replay=false
+
+["next"] exit 0 {"args":{},"operands":[]}
+
+["next","0x10"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari next --help" for usage.
 
 ["context"] exit 0 {"args":{},"operands":[]}
 
-["verify","-x","--no-since","1","--all"] exit 2 error: --since needs a value
-hint: Use --since=<value>
+["next","--no-help","a=b","a=b"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari next --help" for usage.
 
-["memory","1e999"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":["1e999"]}
+["context","--budget","--no-help"] exit 2 error: --budget needs a value
+hint: Use --budget=<number>
 
-["memory","--import"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":true,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+["verify","--all","--base=0x10"] exit 0 {"args":{"all":true,"base":"0x10","replay":false},"operands":[]}
 
-["verify","a=b","-h"] exit 0 ari verify
-Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+["--no-help","check"] exit 0 {"args":{},"operands":[]}
+
+["-v","scope","-no-x","-no-x","a=b","-a_b"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["next","1.5","1e999","--constructor","0x10"] exit 2 error: Unknown option: --constructor
+hint: Run "ari next --help" for usage.
+
+["memory","--force","--no-sleep"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":true,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+
+["context"] exit 0 {"args":{},"operands":[]}
+
+["scope","--staged=-5","--no-","x"] exit 2 error: Invalid value for --staged: "-5"
+hint: Use --staged=true or --staged=false
+
+["note","-no-x","--stdin","--supersedes=0"] exit 2 error: Unknown option: -no-x
+hint: Run "ari note --help" for usage.
+
+["check","1.5","a=b","1e3"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari check --help" for usage.
+
+["--no-json","memory","--no-search"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+
+["-v","verify"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["propose","--no-reason"] exit 2 error: --reason needs a value
+hint: Use --reason=<value>
+
+["task","1e3","a=b","--scope"] exit 2 error: --scope needs a value
+hint: Use --scope=<value>
+
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+
+["update","false"] exit 2 error: Unexpected argument: false
+hint: Run "ari update --help" for usage.
+
+["task","0","--block","--help=false"] exit 2 error: --block needs a value
+hint: Use --block=<value>
+
+["propose","--bas","--answer","-no-x"] exit 2 error: --answer needs a value
+hint: Use --answer=<value>
+
+["check","false","0"] exit 2 error: Unexpected argument: false
+hint: Run "ari check --help" for usage.
+
+["verify","--base","false","--no-base","--since"] exit 2 error: --base can only be provided once
+
+["next","1","--=x"] exit 2 error: Unknown option: --=x
+hint: Run "ari next --help" for usage.
+
+["scope","--staged"] exit 0 {"args":{"staged":true},"operands":[]}
+
+["--help=false","update"] exit 0 {"args":{},"operands":[]}
+
+["hook","--no-"] exit 2 error: Unknown option: --no-
+hint: Run "ari hook --help" for usage.
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["--no-help","memory"] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[]}
+
+["scope","--no-staged"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["verify","--all"] exit 0 {"args":{"all":true,"replay":false},"operands":[]}
+
+["update","-"] exit 2 error: Unexpected argument: -
+hint: Run "ari update --help" for usage.
+
+["task","--start","--ready=1","--priority","--block"] exit 2 error: Invalid value for --ready: "1"
+hint: Use --ready=true or --ready=false
+
+["check",""] exit 2 error: Unexpected argument: 
+hint: Run "ari check --help" for usage.
+
+["context"] exit 0 {"args":{},"operands":[]}
+
+["memory",""] exit 0 {"args":{"all":false,"archive":false,"browse":false,"dryRun":false,"force":false,"ifDue":false,"import":false,"notes":false,"restore":false,"search":false,"sleep":false,"snapshot":false,"snapshots":false,"unarchive":false,"undo":false},"operands":[""]}
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
+["context"] exit 0 {"args":{},"operands":[]}
+
+["verify","--no-replay"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["note","-","--scope","--stdin"] exit 2 error: --scope needs a value
+hint: Use --scope=<value>
+
+["check","1e3","1e3","1"] exit 2 error: Unexpected argument: 1e3
+hint: Run "ari check --help" for usage.
+
+["context","--budget"] exit 2 error: --budget needs a value
+hint: Use --budget=<number>
+
+["approve","-h","--contract","--yes=true","--onto"] exit 0 ari approve
+Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
 
 Usage:
-  ari verify [options]
+  ari approve [id] [options]
+
+Arguments:
+  id  Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal (optional)
 
 Options:
-      --all            Verify every done task over the whole history of HEAD
-      --base <value>   CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference
-      --replay         Re-run the checks of done tasks whose scope changed since --since
-      --since <value>  With --replay: the reference to compare with (default: HEAD~1)
-  -j, --json           Write one JSON document to stdout
+      --accept <value>  Record the listed decisions with these codes, comma-separated, after one confirmation
+      --answer <value>  Answer a blocked task's question, record it as a decision and resume it
+      --config          Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke
+      --contract        Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)
+      --onto <value>    With --contract: move the base to the merge base of HEAD and this ref
+      --reason <value>  With --contract: why the contract or locked files changed
+      --revoke          With --config: forget the trust record of this repository
+  -y, --yes             With --config: trust the commands without asking
+  -j, --json            Write one JSON document to stdout
 
 Examples:
-  ari verify
-  ari verify --base origin/develop
-  ari verify --all --json
-  ari verify --replay --since origin/develop --json
+  ari approve
+  ari approve --accept 7K2M9QXA
+  ari approve --accept 7K2M9QXA,3FW8R1TB
+  ari approve add-profile-inheritance
+  ari approve add-profile-inheritance --answer "No; secrets stay per profile"
+  ari approve add-profile-inheritance --contract --reason "Widen scope to the loader"
+  ari approve --config
+  ari approve --config --yes
+  ari approve --config --revoke --json
 
 Exit codes:
   0  success
   1  failure
   2  usage error
 
-["memory","--no-undo","--from"] exit 2 error: --from needs a value
-hint: Use --from=<value>
+["hook","","--json=false","x","-é"] exit 2 error: Unknown option: -é
+hint: Run "ari hook --help" for usage.
 
-["context","--JSON"] exit 2 error: Unknown option: --JSON
-hint: Run "ari context --help" for usage.
+["check","0b2"] exit 2 error: Unexpected argument: 0b2
+hint: Run "ari check --help" for usage.
 
-["context"] exit 0 {"args":{},"operands":[]}
+["verify","--no-since","--since=x","-j","--base"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--since can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --since can only be provided once
 
-["note","--","-j","-jd"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["-j","-jd"]}
+["scope","1e999","--no-","--staged=0x10","--staged"] exit 2 error: --staged can only be provided once
 
-["context"] exit 0 {"args":{},"operands":[]}
+["note","--file=0x10","a=b"] exit 0 {"args":{"file":"0x10","force":false,"global":false,"local":false,"stdin":false},"operands":["a=b"]}
 
-["note","1","1e3","","--file=é"] exit 0 {"args":{"file":"é","force":false,"global":false,"local":false,"stdin":false},"operands":["1","1e3",""]}
+["verify","---x"] exit 2 error: Unknown option: ---x
+hint: Run "ari verify --help" for usage.
+
+["verify","1e3","--all"] exit 2 error: Unexpected argument: 1e3
+hint: Run "ari verify --help" for usage.
+
+["done","0","--json=false","-_",""] exit 2 error: Unknown option: -_
+hint: Run "ari done --help" for usage.
+
+["verify","1.5"] exit 2 error: Unexpected argument: 1.5
+hint: Run "ari verify --help" for usage.
+
+["approve","two words","--no-accept","--contract=1e3"] exit 2 error: Invalid value for --contract: "1e3"
+hint: Use --contract=true or --contract=false
+
+["done","0b2","1e3","0x10"] exit 2 error: Unexpected argument: 0b2
+hint: Run "ari done --help" for usage.
+
+["done"] exit 0 {"args":{},"operands":[]}
+
+["--json","hook","1e3"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "ari hook does not support --json",
+    "hint": "Run \"ari hook --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: ari hook does not support --json
+hint: Run "ari hook --help" for usage.
+
+["context","é"] exit 0 {"args":{},"operands":["é"]}
+
+["task","--status"] exit 2 error: --status needs a value
+hint: Use --status=<value>
+
+["memory","--sleep=x","-"] exit 2 error: Invalid value for --sleep: "x"
+hint: Use --sleep=true or --sleep=false
+
+["propose","--answer=0b2"] exit 0 {"args":{"answer":"0b2","contract":false,"withdraw":false},"operands":[]}
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["next","a=b","a=b","true","1"] exit 2 error: Unexpected argument: a=b
+hint: Run "ari next --help" for usage.
+
+["next","--_","a=b","-jx",""] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --_",
+    "hint": "Run \"ari next --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --_
+hint: Run "ari next --help" for usage.
+
+["propose","--onto","-=x"] exit 2 error: --onto needs a value
+hint: Use --onto=<value>
+
+["check","1e3","x","-_"] exit 2 error: Unknown option: -_
+hint: Run "ari check --help" for usage.
+
+["-v","propose"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["propose","--reason","-j","--withdraw=0"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--reason needs a value",
+    "hint": "Use --reason=<value>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --reason needs a value
+hint: Use --reason=<value>
+
+["verify","-=x","--no-base"] exit 2 error: --base needs a value
+hint: Use --base=<value>
+
+["update","--notify","--notify","-"] exit 2 error: --notify can only be provided once
+
+["done",""] exit 2 error: Unexpected argument: 
+hint: Run "ari done --help" for usage.
+
+["task","--ready","line\nbreak","-jx"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -x",
+    "hint": "Run \"ari task --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -x
+hint: Run "ari task --help" for usage.
+
+["propose","-h","--jsn","-j","true"] exit 0 {
+  "name": "propose",
+  "path": "ari propose",
+  "description": "Propose an answer or a contract change that a person may accept; a proposal records nothing",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [
+    {
+      "name": "id",
+      "required": false,
+      "variadic": false,
+      "description": "Task id"
+    }
+  ],
+  "options": [
+    {
+      "name": "answer",
+      "flag": "--answer",
+      "type": "string",
+      "description": "Propose this answer to a blocked task's question"
+    },
+    {
+      "name": "contract",
+      "flag": "--contract",
+      "type": "boolean",
+      "default": false,
+      "description": "Propose accepting the task's changed contract, or moving its base with --onto"
+    },
+    {
+      "name": "onto",
+      "flag": "--onto",
+      "type": "string",
+      "description": "With --contract: propose moving the base to the merge base of HEAD and this ref"
+    },
+    {
+      "name": "reason",
+      "flag": "--reason",
+      "type": "string",
+      "description": "With --contract: why the contract or its base should change"
+    },
+    {
+      "name": "withdraw",
+      "flag": "--withdraw",
+      "type": "boolean",
+      "default": false,
+      "description": "Remove every proposal of the task"
+    }
+  ],
+  "examples": [
+    "ari propose add-profile-inheritance --answer \"No; secrets stay per profile\"",
+    "ari propose add-profile-inheritance --contract --reason \"The loader needs a second file\"",
+    "ari propose add-profile-inheritance --contract --reason \"Rebased onto main\" --onto main",
+    "ari propose add-profile-inheritance --withdraw"
+  ],
+  "commands": []
+}
+
+["next","false","-"," 7 "] exit 2 error: Unexpected argument: false
+hint: Run "ari next --help" for usage.
+
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["propose","--contract","--","--reason","--=x"] exit 2 error: Unexpected argument: --=x
+hint: Run "ari propose --help" for usage.
+
+["propose","--withdraw=é","-5","--help=false"] exit 2 error: Invalid value for --withdraw: "é"
+hint: Use --withdraw=true or --withdraw=false
+
+["context","--no-budget","--no-budget","a=b"] exit 2 error: --budget can only be provided once
+
+["check","","1","1.5","--no-nothing"] exit 2 error: Unknown option: --no-nothing
+hint: Run "ari check --help" for usage.
+
+["approve","--answer","--no-onto"] exit 2 error: --answer needs a value
+hint: Use --answer=<value>
+
+["--jsn","propose","--withdraw","-é","--answer=1e999","--reason"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Place command options after the command name
+
+["hook","1e999"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
+
+["done","1.5","--scop=x","--json=false","1e3"] exit 2 error: Unknown option: --scop
+hint: Run "ari done --help" for usage.
+
+["next","0","x","-5"] exit 2 error: Unknown option: -5
+hint: Run "ari next --help" for usage.
+
+["propose","-é","--withdraw"] exit 2 error: Unknown option: -é
+hint: Run "ari propose --help" for usage.
+
+["update"," 7 ","--jsn"," 7 ","--dryRun"] exit 2 error: Unknown option: --jsn
+hint: Did you mean "--json"? Run "ari update --help" for usage.
+
+["context","--budget","--no-budget"] exit 2 error: --budget can only be provided once
+
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["next","-5","1.5","1e3"] exit 2 error: Unknown option: -5
+hint: Run "ari next --help" for usage.
+
+["update"] exit 0 {"args":{},"operands":[]}
+
+["memory","--é=ü","--dry-run"] exit 2 error: Unknown option: --é
+hint: Run "ari memory --help" for usage.
+
+["task"] exit 0 {"args":{"ready":false,"start":false},"operands":[]}
+
+["done","-5","--scop=x","1.5"] exit 2 error: Unknown option: -5
+hint: Run "ari done --help" for usage.
+
+["approve"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":[]}
+
+["check"," 7 ","1","--JSON"] exit 2 error: Unknown option: --JSON
+hint: Run "ari check --help" for usage.
+
+["scope","--staged=0x10"] exit 2 error: Invalid value for --staged: "0x10"
+hint: Use --staged=true or --staged=false
+
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+
+["task","-h"] exit 0 ari task
+List, show, create, ready, start and block tasks
+
+Usage:
+  ari task [id] [options]
+
+Arguments:
+  id  Task id (default: list the tasks) (optional)
+
+Options:
+      --block <value>     Block the task with this question for a person
+      --label <value>     With --new: labels, comma-separated; without an id or a mode: list only tasks with one of these labels
+      --new <value>       Create a task contract from this title
+      --pack <value>      With --new: the methodology pack (default: config.pack)
+      --priority <value>  With --new: the priority (critical, high, normal, low; default normal)
+      --ready             Validate the draft contract and mark the task ready
+      --scope <value>     With --new: scope globs, comma-separated
+      --start             Start the task in this worktree (a draft is made ready first), or adopt one no worktree holds
+      --status <value>    Without an id: list only these statuses, comma-separated (draft,ready,active,blocked,done)
+  -j, --json              Write one JSON document to stdout
+
+Examples:
+  ari task
+  ari task --status ready,active --json
+  ari task --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance
+  ari task --new "Add profile inheritance" --pack tdd --scope "src/profiles/**"
+  ari task --new "Fix the login redirect" --priority high --label ticket:tracker:ABC-123
+  ari task add-profile-inheritance --start
+  ari task add-profile-inheritance --block "Should child profiles inherit secrets?"
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+
+["verify"] exit 0 {"args":{"all":false,"replay":false},"operands":[]}
+
+["next","-","-hj","0b2","1"] exit 0 {
+  "name": "next",
+  "path": "ari next",
+  "description": "Print the one next action",
+  "tier": "primary",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [],
+  "examples": [
+    "ari next",
+    "ari next --json"
+  ],
+  "commands": []
+}
+
+["context","two words","--budget=a=b"] exit 2 error: Invalid number for --budget: "a=b"
+hint: Use --budget=<number> with a finite numeric value
+
+["propose","--answer","-h","0b2","--no-answer"] exit 0 ari propose
+Propose an answer or a contract change that a person may accept; a proposal records nothing
+
+Usage:
+  ari propose [id] [options]
+
+Arguments:
+  id  Task id (optional)
+
+Options:
+      --answer <value>  Propose this answer to a blocked task's question
+      --contract        Propose accepting the task's changed contract, or moving its base with --onto
+      --onto <value>    With --contract: propose moving the base to the merge base of HEAD and this ref
+      --reason <value>  With --contract: why the contract or its base should change
+      --withdraw        Remove every proposal of the task
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  ari propose add-profile-inheritance --answer "No; secrets stay per profile"
+  ari propose add-profile-inheritance --contract --reason "The loader needs a second file"
+  ari propose add-profile-inheritance --contract --reason "Rebased onto main" --onto main
+  ari propose add-profile-inheritance --withdraw
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["check","1e3","--no-json"] exit 2 error: Unexpected argument: 1e3
+hint: Run "ari check --help" for usage.
+
+["scope"] exit 0 {"args":{"staged":false},"operands":[]}
+
+["done"] exit 0 {"args":{},"operands":[]}
+
+["approve","-h"] exit 0 ari approve
+Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+
+Usage:
+  ari approve [id] [options]
+
+Arguments:
+  id  Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal (optional)
+
+Options:
+      --accept <value>  Record the listed decisions with these codes, comma-separated, after one confirmation
+      --answer <value>  Answer a blocked task's question, record it as a decision and resume it
+      --config          Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke
+      --contract        Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)
+      --onto <value>    With --contract: move the base to the merge base of HEAD and this ref
+      --reason <value>  With --contract: why the contract or locked files changed
+      --revoke          With --config: forget the trust record of this repository
+  -y, --yes             With --config: trust the commands without asking
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  ari approve
+  ari approve --accept 7K2M9QXA
+  ari approve --accept 7K2M9QXA,3FW8R1TB
+  ari approve add-profile-inheritance
+  ari approve add-profile-inheritance --answer "No; secrets stay per profile"
+  ari approve add-profile-inheritance --contract --reason "Widen scope to the loader"
+  ari approve --config
+  ari approve --config --yes
+  ari approve --config --revoke --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["-v","task"] exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+["update","-j"] exit 0 {
+  "args": {},
+  "operands": []
+}
+
+["done","1e3","--scop=x","1e3"] exit 2 error: Unknown option: --scop
+hint: Run "ari done --help" for usage.
+
+["hook","--_","true","1.5","---x"] exit 2 error: Unknown option: --_
+hint: Run "ari hook --help" for usage.
+
+["task","-_"] exit 2 error: Unknown option: -_
+hint: Run "ari task --help" for usage.
+
+["--no-help","approve","--é=ü","false"] exit 2 error: Unknown option: --é
+hint: Run "ari approve --help" for usage.
+
+["verify","--JSON","--no-since","--since","-jh"] exit 0 {
+  "name": "verify",
+  "path": "ari verify",
+  "description": "Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay",
+  "tier": "advanced",
+  "json": true,
+  "prompts": false,
+  "passthrough": false,
+  "positionals": [],
+  "options": [
+    {
+      "name": "all",
+      "flag": "--all",
+      "type": "boolean",
+      "default": false,
+      "description": "Verify every done task over the whole history of HEAD"
+    },
+    {
+      "name": "base",
+      "flag": "--base",
+      "type": "string",
+      "description": "CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference"
+    },
+    {
+      "name": "replay",
+      "flag": "--replay",
+      "type": "boolean",
+      "default": false,
+      "description": "Re-run the checks of done tasks whose scope changed since --since"
+    },
+    {
+      "name": "since",
+      "flag": "--since",
+      "type": "string",
+      "description": "With --replay: the reference to compare with (default: HEAD~1)"
+    }
+  ],
+  "examples": [
+    "ari verify",
+    "ari verify --base origin/develop",
+    "ari verify --all --json",
+    "ari verify --replay --since origin/develop --json"
+  ],
+  "commands": []
+}
+
+["update"] exit 0 {"args":{},"operands":[]}
+
+["hook"] exit 2 error: Missing required argument: <agent>
+hint: Run "ari hook --help" for usage.
+
+["hook","","0x10","true"] exit 2 error: Unexpected argument: true
+hint: Run "ari hook --help" for usage.
+
+["verify","two words"] exit 2 error: Unexpected argument: two words
+hint: Run "ari verify --help" for usage.
+
+["update","--dryRun","1e999","--notify=","--no-apply"] exit 2 error: --notify needs a value
+hint: Use --notify=<value>
+
+["hook","true","x","0x10","0b2"] exit 2 error: Unexpected argument: 0x10
+hint: Run "ari hook --help" for usage.
+
+["approve","-h"] exit 0 ari approve
+Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+
+Usage:
+  ari approve [id] [options]
+
+Arguments:
+  id  Task id (not with --config or --accept); without one and without a mode, list what waits for a person, and pick from it at a terminal (optional)
+
+Options:
+      --accept <value>  Record the listed decisions with these codes, comma-separated, after one confirmation
+      --answer <value>  Answer a blocked task's question, record it as a decision and resume it
+      --config          Show the commands that .ari makes ari run, and trust them with --yes or revoke with --revoke
+      --contract        Accept a changed contract: re-freeze its hashes and withdraw the stage's approvals (a done task: its checks, invariants and criteria only)
+      --onto <value>    With --contract: move the base to the merge base of HEAD and this ref
+      --reason <value>  With --contract: why the contract or locked files changed
+      --revoke          With --config: forget the trust record of this repository
+  -y, --yes             With --config: trust the commands without asking
+  -j, --json            Write one JSON document to stdout
+
+Examples:
+  ari approve
+  ari approve --accept 7K2M9QXA
+  ari approve --accept 7K2M9QXA,3FW8R1TB
+  ari approve add-profile-inheritance
+  ari approve add-profile-inheritance --answer "No; secrets stay per profile"
+  ari approve add-profile-inheritance --contract --reason "Widen scope to the loader"
+  ari approve --config
+  ari approve --config --yes
+  ari approve --config --revoke --json
+
+Exit codes:
+  0  success
+  1  failure
+  2  usage error
+
+["next","0x10","false","-xj=1","é"] exit 2 error: Invalid value for --json: "1"
+hint: Use --json=true or --json=false
+
+["note","--local","--stdin"] exit 0 {"args":{"force":false,"global":false,"local":true,"stdin":true},"operands":[]}
+
+["--bogus","memory","-_","","--archive=é"] exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+
+["context","--budget"] exit 2 error: --budget needs a value
+hint: Use --budget=<number>
+
+["propose"] exit 0 {"args":{"contract":false,"withdraw":false},"operands":[]}
+
+["--","approve","1e3"] exit 0 {"args":{"config":false,"contract":false,"revoke":false,"yes":false},"operands":["1e3"]}
+
+["propose","1.5","0x10","-é","-fj"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: -é",
+    "hint": "Run \"ari propose --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: -é
+hint: Run "ari propose --help" for usage.
+
+["note","1e999"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":["1e999"]}
+
+["verify","--no-all","--base"] exit 2 error: --base needs a value
+hint: Use --base=<value>
+
+["verify","x"] exit 2 error: Unexpected argument: x
+hint: Run "ari verify --help" for usage.
+
+["--help=false","hook","--jsn"] exit 2 error: Unknown option: --jsn
+hint: Run "ari hook --help" for usage.
+
+["check"] exit 0 {"args":{},"operands":[]}
+
+["hook","0"] exit 2 error: Missing required argument: <event>
+hint: Run "ari hook --help" for usage.
+
+["note"] exit 0 {"args":{"force":false,"global":false,"local":false,"stdin":false},"operands":[]}
+
+["context","--budget","-j"] exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--budget needs a value",
+    "hint": "Use --budget=<number>",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --budget needs a value
+hint: Use --budget=<number>
+
+["memory","--é=ü","--no-help","-a_b"] exit 2 error: Unknown option: --é
+hint: Run "ari memory --help" for usage.
 

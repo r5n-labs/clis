@@ -3,7 +3,7 @@ namespace ariadne
 /// The executable: Ariadne on the machine's own terminal. It hears signals from here on, so nothing that
 /// a command takes can be left behind by one.
 pub fn main() -> u8 {
-    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live } {
+    provide { std.sys.Host, std.os.Libc, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live } {
         try {
             provide { Interrupts.Live, LocalWarnings.Once, Presence.Live, Progress.Quiet } { exec(std.os.args()) }
         } catch {

@@ -103,7 +103,7 @@ priv fn decided_steps(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
 
 @timeout(ms: 1200000)
 test "decide: every mode of the command gives what TypeScript gives, whether the person confirms or not" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("decide-commands")?
         let t = std.r#test.TempDir.with_prefix("ariadne-decide")?
         defer std.r#test.TempDir.close_quiet(move t)

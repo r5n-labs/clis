@@ -84,7 +84,7 @@ priv fn argus_report_text(rows: [std.json.Value], more: std.json.Value) -> str {
 }
 
 /// What Blood gives for the steps of `reference-review-runs.ts` in the project `root`.
-priv fn review_act(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Workflow } fails { clikit.Fault } {
+priv fn review_act(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Storied } fails { clikit.Fault } {
     let heard = join_path(root, ".git/heard")
     match name {
         "read" => clikit.str_json(read_file(join_path(root, text_at(args, 0)))?),
@@ -310,7 +310,7 @@ priv const OWN_REVIEWER_STORY: str = r#"
 "#
 
 /// Compares the review stories `stories` with the recording `name`.
-priv fn assert_same_reviews(name: str, stories: [(str, str)]) needs { Workflow, std.sys.Clock } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
+priv fn assert_same_reviews(name: str, stories: [(str, str)]) needs { Storied, std.sys.Clock } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
     let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
     defer std.r#test.TempDir.close_quiet(move t)
@@ -321,14 +321,14 @@ priv fn assert_same_reviews(name: str, stories: [(str, str)]) needs { Workflow, 
 
 @timeout(ms: 900000)
 test "review: a reviewer judges the change as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         assert_same_reviews("review-runs", [("judged", REVIEWER_STORY), ("own-reviewer", OWN_REVIEWER_STORY)])?
     }
 }
 
 @timeout(ms: 900000)
 test "review: a verdict stands or is asked for again, and the ledger hears of each reviewer" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         assert_same_reviews("review-standing", [("standing", STANDING_STORY), ("ledger", LEDGER_STORY)])?
     }
 }

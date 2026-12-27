@@ -28,6 +28,7 @@ import { policyQueries } from "./reference-policy";
 import { presenceQueries } from "./reference-presence";
 import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
+import { programQueries } from "./reference-program";
 import { queueQueries } from "./reference-queue";
 import { recordQueries } from "./reference-records";
 import { refreshQueries } from "./reference-refresh";
@@ -81,6 +82,7 @@ const queries: Record<string, Query> = {
   ...presenceQueries,
   ...privacyQueries,
   ...processQueries,
+  ...programQueries,
   ...queueQueries,
   ...recordQueries,
   ...reviewQueries,
