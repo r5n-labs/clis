@@ -254,7 +254,9 @@ said() { meets says "$@"; }
 one() { perl -e 'my ($s, $p) = @ARGV; open(my $f, q(<), $p) or exit 2; my $n = <$f> // q(); $n =~ /^(\d+)$/ && $1 > 1 or exit 2; exit !kill($s, $1)' "$1" "$HOME/$2"; }
 group() { perl -e 'my ($s, $p) = @ARGV; open(my $f, q(<), $p) or exit 2; my $n = <$f> // q(); $n =~ /^(\d+)$/ && $1 > 1 or exit 2; exit !kill($s, -$1)' "$1" "$HOME/$2"; }
 one_is_gone() { ! one 0 "$1"; }
-group_is_gone() { ! group 0 "$1"; }
+# A group is gone when the system knows none of that number, as for ari: macOS refuses the signal, instead of not finding
+# the group, as long as one of its processes has ended and nobody has collected it.
+group_is_gone() { perl -e 'open(my $f, q(<), shift) or exit 0; my $n = <$f> // q(); $n =~ /^(\d+)$/ && $1 > 1 or exit 0; exit(kill(0, -$1) || !$!{ESRCH})' "$HOME/$1"; }
 one_gone() { meets one_is_gone "$1"; }
 group_gone() { meets group_is_gone "$1"; }
 lives() { if group 0 "$1.leader"; then echo "the agent of $1 lives"; else echo "the agent of $1 is gone"; fi; }
@@ -277,6 +279,10 @@ names_group() {
 known_group() { meets names_group "$1" "$2"; cp "$HOME/$1.leader" "$HOME/$1.known"; }
 recorded() { known_group "$1" ".git/ari/run/tasks/$1.json"; }
 recorded_owner() { known_group "$1" .git/ari/run-owner.json; }
+
+# over <id>: waits until the agent that the lease of the task names is gone, with everything that it started. An agent that
+# ended its ari takes a moment to end itself, and ari does another thing with one that is still there.
+over() { sed -n 's/.*"pgid": *\([0-9]*\).*/\1/p' ".git/ari/run/tasks/$1.json" >"$HOME/$1.over" 2>/dev/null || return 0; group_gone "$1.over"; }
 
 # newest_says <text>: whether the report of the newest run holds the text.
 newest_says() { grep -q "$1" "$(ls .git/ari/run/reports/*.json | tail -1)"; }

@@ -107,10 +107,12 @@ priv fn object_keys(v: std.json.Value) -> Vec<str> {
 priv fn read_map<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str, str) -> T fails E) -> Vec<(str, T)> fails { ValidationError, E } {
     let value = require_object(v, path)?
     let out: Vec<(str, T)> = []
-    for key in object_keys(value) {
+    let .Object { keys, values } = value else { return out }
+    for i in 0..keys.len() {
+        let key = keys[i].clone()
         let place = child_path(path, key)
         if RESERVED_NAMES.any({ name => name == key }) { fail invalid("$place uses a reserved name") }
-        out.push((key.clone(), read(field(value, key), place, key)?))
+        out.push((key.clone(), read(.Some(values[i]), place, key)?))
     }
     out
 }

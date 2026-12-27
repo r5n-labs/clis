@@ -125,6 +125,7 @@ one INT first.pid
 end first
 told lease leases
 ari run --all --json
+over a
 told lease leases
 ari run --all --json
 state
@@ -140,6 +141,7 @@ one TERM first.pid
 end first
 told lease leases
 ari run --all --json
+over a
 told lease leases
 ari run --all --json
 state
@@ -161,6 +163,7 @@ one INT second.pid
 end second
 told lease leases
 ari run --all --json
+over a
 ari run --all --json
 state
 turns
@@ -181,6 +184,7 @@ one INT person.pid
 end person
 told lease leases
 ari run --all --json
+over a
 ari run --all --json
 state
 turns
@@ -196,6 +200,7 @@ one INT person.pid
 end person
 told lease leases
 ari run --all --json
+over a
 ari run --all --json
 state
 turns
@@ -244,7 +249,7 @@ test "queue: crashes and stops in turn, as in TypeScript" {
 agent 'if [ $((n % 2)) = 0 ]; then '"$WORK"'; end_run TERM; hold never; else end_run KILL; fi'
 ready a
 commit tasks
-for run in 1 2 3 4 5 6 7 ; do ari run --all --json; told lease leases; done
+for run in 1 2 3 4 5 6 7 ; do ari run --all --json; over a; told lease leases; done
 state
 turns
 "#),
@@ -252,7 +257,7 @@ turns
 agent 'if [ $((n % 2)) = 1 ]; then '"$WORK"'; end_run TERM; hold never; else end_run KILL; fi'
 ready a
 commit tasks
-for run in 1 2 3 4 5 6 ; do ari run --all --json; told lease leases; done
+for run in 1 2 3 4 5 6 ; do ari run --all --json; over a; told lease leases; done
 state
 turns
 "#)])?
@@ -267,8 +272,11 @@ agent 'if [ -e "$HOME/answered" ]; then '"$WORK"'; else end_run KILL; fi'
 ready a
 commit tasks
 ari run --all --json
+over a
 ari run --all --json
+over a
 ari run --all --json
+over a
 : >"$HOME/answered"
 (cd .ari-worktrees/a && person answer a 'Go on')
 ari run --all --json
@@ -280,7 +288,9 @@ agent 'cp "$HOME/project/.git/ari/run/tasks/a.json" "$HOME/lease.$n"; case $n in
 ready a 'budget: { attempts: 5 }'
 commit tasks
 ari run --all --json
+over a
 ari run --all --json
+over a
 ari run --all --json
 told counts grep -H skippedRuns "$HOME/lease.1" "$HOME/lease.2" "$HOME/lease.3" "$HOME/lease.4" "$HOME/lease.5"
 state
@@ -292,7 +302,7 @@ ready a
 commit tasks
 for run in 1 2 3 4 5; do
   ari run --all --json
-  if [ "$((run % 2))" = 0 ]; then group KILL a.leader; one_gone member; fi
+  if [ "$((run % 2))" = 0 ]; then group KILL a.leader; one_gone member; group_gone a.leader; fi
 done
 state
 turns
@@ -302,9 +312,12 @@ agent "end_run KILL"
 ready a
 commit tasks
 ari run --all --json
+over a
 ari run --all --json
+over a
 told lease leases
 ari run --all --json
+over a
 ari run --all --json
 state
 turns
@@ -339,9 +352,12 @@ agent "$WORK; end_run KILL"
 ready a
 commit tasks
 ari run --all --json
+over a
 ari run --all --json
+over a
 told lease leases
 ari run --all --json
+over a
 ari run --all --json
 state
 turns

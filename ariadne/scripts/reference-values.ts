@@ -21,6 +21,7 @@ async function readers(): Promise<Record<string, Reader>> {
     globs: v.readGlobList,
     list: (value, path) => v.readList(value, path, (item: unknown, place: string) => [place, item]),
     map: (value, path) => v.readMap(value, path, (item: unknown, place: string, key: string) => [key, place, item]),
+    "map of strings": (value, path) => v.readMap(value, path, v.readString),
     name: v.readName,
     "nullable string": v.readNullableString,
     number: v.readPositiveNumber,
