@@ -1,0 +1,272 @@
+=== chosen
+ok {"all":false,"filter":{"kinds":["constraint","decision"],"paths":[],"task":null,"tier":null},"kind":"list"}
+ok {"all":false,"filter":{"kinds":["fact","gotcha"],"paths":[],"task":null,"tier":null},"kind":"list"}
+exit 2 UsageError "Unknown kind \"\" in --kind" | "Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas."
+exit 2 UsageError "Unknown kind \"\" in --kind" | "Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas."
+exit 2 UsageError "Unknown kind \"Fact\" in --kind" | "Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas."
+exit 2 UsageError "Unknown kind \"facts\" in --kind" | "Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas."
+exit 2 UsageError "Unknown kind \"constructor\" in --kind" | "Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas."
+ok {"all":false,"filter":{"kinds":[],"paths":["src/**","docs/*.md"],"task":null,"tier":null},"kind":"list"}
+exit 2 UsageError "--path holds an invalid glob: it names no path" | "Pass paths or globs separated by commas, for example 'src/**,docs/*.md'."
+exit 2 UsageError "--path holds an invalid glob: it names no path" | "Pass paths or globs separated by commas, for example 'src/**,docs/*.md'."
+ok {"all":false,"filter":{"kinds":[],"paths":["src/{a,b}.ts","x"],"task":null,"tier":null},"kind":"list"}
+exit 2 UsageError "--path holds an invalid glob: \"../up\" must not contain a .. segment" | "Pass paths or globs separated by commas, for example 'src/**,docs/*.md'."
+exit 2 UsageError "--path holds an invalid glob: \"a[\" has an unclosed [" | "Pass paths or globs separated by commas, for example 'src/**,docs/*.md'."
+exit 2 UsageError "--path holds an invalid glob: \"{a\" has an unclosed {" | "Pass paths or globs separated by commas, for example 'src/**,docs/*.md'."
+exit 2 UsageError "--task needs a task id, not \"Some Task\"" | "Task ids are lower-case words joined by hyphens; run 'ari task'."
+exit 2 UsageError "--task needs a task id, not \"\"" | "Task ids are lower-case words joined by hyphens; run 'ari task'."
+exit 2 UsageError "--task needs a task id, not \"a--b\"" | "Task ids are lower-case words joined by hyphens; run 'ari task'."
+exit 2 UsageError "--task needs a task id, not \"-a\"" | "Task ids are lower-case words joined by hyphens; run 'ari task'."
+exit 2 UsageError "Unknown tier \"Local\" in --tier" | "Use committed or local; leave --tier out for both."
+exit 2 UsageError "Unknown tier \"\" in --tier" | "Use committed or local; leave --tier out for both."
+ok {"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":"committed"},"kind":"list"}
+exit 2 UsageError "Unknown kind \"x\" in --kind" | "Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas."
+exit 2 UsageError "--path holds an invalid glob: it names no path" | "Pass paths or globs separated by commas, for example 'src/**,docs/*.md'."
+exit 2 UsageError "--task needs a task id, not \"X\"" | "Task ids are lower-case words joined by hyphens; run 'ari task'."
+exit 2 UsageError "Unknown kind \"x\" in --kind" | "Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas."
+exit 2 UsageError "--superseded-by applies only with --archive" | "Run 'ari memory <id> --archive [--force] [--superseded-by <id>]'"
+ok {"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":null},"kind":"search","query":"profile resolution of é"}
+ok {"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":null},"kind":"search","query":"  "}
+exit 2 UsageError "ari memory shows one entry, but got 3 words" | "Run 'ari memory --search <words...> [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]' to search, or 'ari memory <id>' to show one entry"
+ok {"id":"","kind":"show"}
+exit 2 UsageError "--superseded-by must not be empty" | "Leave --superseded-by out, or give it a value"
+exit 2 UsageError "--superseded-by must not be empty" | "Leave --superseded-by out, or give it a value"
+exit 2 UsageError "--superseded-by names the entry that it archives" | "Run 'ari memory <id> --archive [--force] [--superseded-by <id>]'"
+exit 2 UsageError "--superseded-by links committed entries only, but \"local:0123456789ab\" is a local entry" | "Run 'ari memory <id> --archive [--force] [--superseded-by <id>]'"
+exit 2 UsageError "--superseded-by links committed entries only, but \"local:0123456789ab\" is a local entry" | "Run 'ari memory <id> --archive [--force] [--superseded-by <id>]'"
+exit 2 UsageError "--superseded-by links committed entries only, but \"local:ba9876543210\" is a local entry" | "Run 'ari memory <id> --archive [--force] [--superseded-by <id>]'"
+exit 2 UsageError "--superseded-by names the entry that it archives" | "Run 'ari memory <id> --archive [--force] [--superseded-by <id>]'"
+ok {"force":true,"id":"a","kind":"archive","supersededBy":" b "}
+ok {"force":false,"id":"a","kind":"archive","supersededBy":"a "}
+exit 2 UsageError "--reason must not be empty" | "Run 'ari memory --snapshot [--reason \"<why>\"] [--task <id>]'"
+exit 2 UsageError "--reason must not be empty" | "Run 'ari memory --snapshot [--reason \"<why>\"] [--task <id>]'"
+ok {"kind":"snapshot","reason":" x ","task":"Any Task"}
+exit 2 UsageError "--snapshot saves a new snapshot and takes no id" | "Run 'ari memory --snapshots 20261202T101530123Z' to show snapshot 20261202T101530123Z"
+exit 2 UsageError "--snapshot saves a new snapshot and takes no id" | "Run 'ari memory --snapshots it's' to show snapshot it's"
+exit 2 UsageError "--apply needs a proposal file" | "Run 'ari memory --sleep [--dry-run] [--if-due | --apply <file> [--force] | --undo [<ledger-id>]]'"
+exit 2 UsageError "--apply needs a proposal file" | "Run 'ari memory --sleep [--dry-run] [--if-due | --apply <file> [--force] | --undo [<ledger-id>]]'"
+exit 2 UsageError "--if-due cannot be combined with --apply" | "Run 'ari memory --sleep --if-due' or --apply alone"
+exit 2 UsageError "--undo cannot be combined with --apply or --force or --if-due" | "Run 'ari memory --sleep --undo [<ledger-id>]'"
+ok {"kind":"sleep","ledger":"it's","options":{"dryRun":false,"force":false,"ifDue":false,"undo":true}}
+exit 2 UsageError "A ledger id needs --undo" | "Run 'ari memory --sleep --undo it's'"
+exit 2 UsageError "--apply needs a proposal file" | "Run 'ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]'"
+exit 2 UsageError "--apply needs a proposal file" | "Run 'ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]'"
+exit 2 UsageError "--force and --all and --if-due never apply with --import" | "Run 'ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]'"
+exit 2 UsageError "--reason applies only with --snapshot" | "Run 'ari memory --snapshot [--reason \"<why>\"] [--task <id>]'"
+exit 2 UsageError "--import takes a ledger id only with --undo" | "Run 'ari memory --import --undo it's', or 'ari memory --import' without operands"
+exit 2 UsageError "--apply and --undo exclude each other" | "Run 'ari memory --import --apply <file>' or 'ari memory --import --undo [<ledger-id>]'"
+ok {"id":"Not A Task","kind":"notes"}
+ok {"dryRun":false,"id":" ","kind":"restore"}
+ok {"kind":"browse"}
+exit 2 UsageError "ari memory --browse cannot be combined with --json" | "Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'."
+exit 2 UsageError "ari memory --browse cannot be combined with --json" | "Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'."
+=== two modes
+ea16974d010f56652fcd39a719c6c37865923a683ac4ae0c003b9fa48a920ac5
+4740bdef52c89578497a48002a6b8f0daf85f304afe85b4ca84aece9248e7d63
+249b4a9744431b73715c4d655425833c2f2439d6752592f346792ca3ec4df9ad
+0ef7a52fb683c8264a19a46a96215d676eb4bc7eb9506ed65abe2a2c3696c060
+6fa981653d7ec62acf8417fa548b0426355e75f8ebc1099c28c0f1117b6bddb9
+=== few options
+e44bf8338a223774ada646e61cad5891052a8f171bc7bd27d4297ba25c9ea903
+f88ddf40a0eef3e083928fcea1be1f919a3eeb4df4ef776921bc5e3becf47fc9
+7709ffb9ff837e57c293853fbd45808d7f713268bc78b8dcd76c1b287d1ea879
+22844803ed8c3d8ff17ff6da9cd501aca7ec593d8ea3756eb31f34cb449affd7
+8ac6798bd17e9f10af42483709e5ae2e63925ec8d74ca2487f08b5c5530c161c
+025fcbc6d04a0d106da64b11c10686183df8bea82ab2f5b0df139cbf58b51a0c
+a665b9bd080017538ff5b0b3d5db00a9ba37f7f3a962d329fed4b6c80df9d4e1
+684c3bb2ffac750bd700e91461cd891f69fbdac790d354863204ba774be91ec7
+dd8ab67e9ef8cd0d8da0b14a7dc830c5a7c73f0424e88cfd3142b2142bc40f7e
+950d53eb22e15403c87247553b84d26fd168f3a6b0f3b9115355f0a58b6f0e07
+2325bba309a6ce8a4c50fb304f478b577b82ccfe6271291d05ea1ae59299e032
+3de0fca628d5fc8c3a8078aa442b08b699b0f742100e1d9c2569b21b1ce391d6
+c6a31d9d0c3d89153b7c269d4afe5bb6933d85cc333fd23942fbee197f2a0a6e
+39d38ca15088be3631bbcf5eae348726f25a15896d22fb908ca7f4baec0f7fe0
+d1027746b4e103fd9acc93812b571013ab2193f25f7c93c3987043c924c95c1f
+9692fc78e965c555d1bad27f450d07e7b58ebff26a5d6e26d25f2ee1acf0385c
+447f5590f6b16e1208ce57726033ce321995dcaff0420b0f83433a1e1d6bd1ee
+ae84ef3742edf38458ae2e8c96bad1d2256499cd06277310a14371508e47f0c7
+fc81498e0b89638e065ab92043d72eace92002c8607886d7e7ece64bf3869473
+7e94f50e3827d97083eb1209399635775039e2ba2170e5930372af93968111ac
+517fde9ed657dd91787e72a46e7a2e99c84ecb628ad728bbca84289bcc417be1
+5b023f7b3ccfa54d4cc525aed7ffb2ad8c4a4bd85ffa653722bb6cd795d5558a
+49134b0f496eb3257c5a7f84a4f34895a719cdbe5f944c62734388b99bba31ca
+4f5b6f61bdf32988da164878f9c618a6b7774a0e50d87f0d5f13a62fd463d399
+e9d2904c43d21763566b40f97d1945db89da43593471b0e7de1c5110b05e2b2b
+5f4aeb4ff7d26e762c6fcc4843a7b2ad830bd3a1553c968c555cc734b1546285
+371feff2d32dc39fb1f9492129b656cd263ed96201f76f479aec993aaadae370
+66684e88adca9bc7434c00d5c46141bcd07b58effbfd89ddd1d6190b807a4bf7
+bcdb3c9ed78dec7ca3f42fd340fd3c11af9ce321c9f57bfeb3ca02fb53eb64da
+07d631e4591a95f92c807673e458ebf26a56d7d30dcb162ee2a3f9db89525d45
+dbe5c61f35b32e588ae1df0bf877a6277e89b428b3a968a4c5a256971da6091f
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+343969ebb05f54aebe52ef3d01185df20609fbd44d45e0fa9c5251bd1e43bfa9
+beebf32298c2e29461c89fd3bda312aa3e71fff187c5d95331d4a8fdb1ac880d
+2ec47daadbdfec1bb8df88b0e12e2ac2c40d0c15d128c8203850166b44325c0e
+c728cd5476531d2bec33db6e44bdce6bc887f3d78ba33dc328978899a937860d
+321d3bfa4b9fe8405e9821d412ec4fa291f648b7a9843f1aaa55edf0021f7880
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+0e9907880d0203bc3859b34f78ad5e7cc0e462d88405e8d1792010525a8d60af
+f10f2436c286b221fd6d2b778359ed8bb1a888f624f06e4ee2473ccbc0d053a9
+4986ec494b26b6558250ef529c358d051c3ae8c91b7a0d28223316b23f5d1bbb
+ba68ef331b795e5d29c65175abd0d2011189df6754c8c763c907ee8ce1945a28
+d469bbfeb98c80f95fad78672815f66f7e08e6e4ab3c2676777538e288043104
+daa8522f7c89982d3503517ea7e41715b54129ed553b39dc5b48ad16f2dea96a
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+39a6380df98d157215cec3318666f995cb5d4cbf02deb00fed365b0417b3d94b
+664440b7eeb163b70423e9dc7bd794bc98bafbaf166a8dc1b114b96321a7c70d
+bb9c40a352d3e9ccd01309199fadee4848aaac308273b2fb318c429697369504
+7aff3ee7ad6011aa16a168d6038834effecee1d2bc73b62c883561409eab002d
+1480de132066eafd8c1f833ca094091a413f534d57623e0a4188700d756fe384
+6aedb5912bf227ea40aa5f42ac5c40e29131b9620142170fd34969d058e62b17
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+085baebf56f35b9b944cdacceca498468651db500030da51c107b8184a609716
+a9e265c97eacc0940d2d15fb00b96b8b28b9e9455399ba568f142811c69613a4
+a2f1ebb8cfb7221627b019ac238d05f50cfcfc5da4247075589877b1bf654264
+0d886fb5b67a5478c15fac6584fd8e627b04163568dea2881215bdf8deec1645
+afc661c86b0a6976cc8eb82b2e4a42ea981843f37b425b2fec6308b07a479f3b
+f6a1dfe7898d5734c55165d3d32d70e895d3904e1de1767e9157127cca69651c
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+6c33803c2552c00ff5a8c118b92689721ac56b0cd176e129dc63c1b6e6fa4a7a
+9a5b466d965a7dd618d48e10b4a365eaca37193988f53b5d8dd7e1c2dd946c31
+221f2fe82d25c27f550df7bac83b004dc7c273913c5e1785b4423782d9d5a263
+516e184374b995e46b4f791c321a74d0c1611843b623a85720dd1cdc019da7f2
+4881b0b25e7e787f5833d3733e531cdb87ca7d7e204ba2e0f07da997d9e26b3f
+f98d4fe8b9e963f399df1e17375a002b41e01d52c7862146a332a36958ce5d26
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+fc2d7e69f1a77eb64943a12d31f9450d423e2756b5bf2424b28743bb2b32c66f
+1bedcfb1105de739013ce4ec546d2f28ae332d7dc833dde861cf017a5ddbcc01
+76edd7a52ecdf72d8d42564462e0648b10a81a55b5baef6a53705eab859e356a
+c58eb9122017ea840ea4b0407939c9bc36b2a42032bd53e568e6f668f1f54854
+ca387b72bae21d5c394a0158f5b5f0132c45090c7bafc0be03ce02bdfc8b265c
+3fbd015a79b78c794502a1971ae49bbf7fd80cac2e20aa72dd5169c3bdfada06
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+ca9ae684ba4a0323affba09052a673f467d79ad6e7450e052a0729f063043756
+c7199c86ecfa0d59f20660d1e7fb7c581350510cf155bf55f0c5b5cc19d809e1
+4d1ef0cc357a986dcc400d90aeb5d53f6b4983f61e229389b9d57f7d9df0be39
+0205a0bda844831369b986a80a70c3445b3cbd16d58212610f8327be05850c23
+304255076ee4b6bf9942755b655dd6c12fe3f4a1145820f64dfa711d4e449904
+d7515203768fe2db280bf349357569426e10933ebf73347cf3dd6190e9f12594
+a1312096b85574101dcd83bfedf3cc24274ae926537feab843fc608019b1b4eb
+100dfb0e07992da03c0d850c2cf2b44348323541c6cadaa36c7a66c6ae83fafe
+3656728dd5e50f24ed76d182ba29f7e517e92d4569500737a999f8abc6af4364
+5f63cec75e010669dadf238b0c4a7afd299eef4de9b415bbfdd49d6e5e1bb533
+f137607630642fb44f718ae1a8e5a0ef67f6f1919ab46e2b6204e6cf2c04eed7
+2d12bca56dd6d2d98cd4b22a79b8f20b2ea4f499b91916e2d01ad452ab6202ff
+0827dbbfb2ddb148411ba046dfd36a26fa7ee93b3d8c3243c21af4041c958fd2
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+b770a9ef471b48ee2087535c157874193fb7153d1a5be87f0a154d0afa402983
+a348392c5e279f63e6b7011a906d3ad332b7c87e8f470cb7913fedd2439649e9
+2f5bfb996bd738ac2c3cf22642147c7f841a0c52469125436dbc8f971884f2d8
+ed85c262066cd9679deb400b8dc30b5ada39b02d1212a5394171f256596115ad
+4c942edfe708fb7d240f96255abde7cfe08274cb5438b853bf61e2e14347104e
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+ba2c034b4185808405a1ec3afb57ed0bbac4b3e7c60a5bcbe6a9a4d54ebd92e9
+53718cf9fc42d2ca2dc54d675448aa86da6a68030e68e5b620ef44d67dc09d68
+da532c44e5da503bd65d86eda20e5c2ea008867107c678cb6fafeb1d559b19ec
+b2de65a5cb8a93a626fd81f839744a8a725a19db3bedf2e646b6a65758c129ea
+fd306d808c7a350bc726c9b1c0bfd552389945ece7f2658c8112db006cd10a35
+9a7e9c1fb73632f088e93af8b58eb258431e705582dfa174caaa26bb2f386d49
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+1e0cb1b58f3b13cde0cd578f4d8f92f2d901b5b1163fc5ac41cb44de26fff505
+bb9b86cb10c94e1ac17810e9c6116cef10e6cb9245d4cb3d20a2a20de4d06b8f
+d64d2e1a2f512715ccb56b972d9030e274941208278d492c952fc0ca28f5d8d1
+64831fddd889444ed2fb53ee458594a521be4d38c86d9e0c4192d516cb7fd5ff
+e8bf75b7eab3257c955a7cb137ebc89316f3a7d71e6e3cf4d081bdffdac51fec
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+64d04103c32e5cea1204bc8b168f1cb2e67d3d4a6cc4f723faefff9242ad7d0c
+f4822296cc5b78000208da507f005ec386e9fdaee97403d4de1b192885c743d7
+bda66f8ba5294b6dfdcdb276e377d18cb505c686c5efd307611e3ea01fa6d38a
+85ea0ec2574331c96962be767d4e23ad7148ad23c2950a0ef86354fcdd6a8b46
+51986f1a9bf391e07bc691bd2056667e049d44d1bcc00e0e59a7ae1006e6e8bd
+c2bfaa0f6f35eb42964bb06feb6d4353d5ba15de86ccd8e1d1c133c3d8942be1
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+39a6380df98d157215cec3318666f995cb5d4cbf02deb00fed365b0417b3d94b
+108819ed7f736da18972db1dfe57984671b18f7a5e2b68178a7ffc60555852e7
+bb9c40a352d3e9ccd01309199fadee4848aaac308273b2fb318c429697369504
+f7060dd728c8845209066daafb5cfe02ffe6b6d20c58a523f35c34405a81afba
+195ea3d98498369bc1e845ae0b1e445d1e53e12a2616abf92b4acedd1fd129e7
+6aedb5912bf227ea40aa5f42ac5c40e29131b9620142170fd34969d058e62b17
+69301aa424c2cc4aab9efd804762b44df02e2318708d6266919ebd4019d6538a
+6d330fef71769d1b7cda659c6bd10f01cfd35da6cb85b92244e6be28accaf3f7
+d947c703f8892f62acafd2c2aacdd145de829228210a181922998aa0f9a73721
+6292c45a47d8b45ebda9c3ddda1b6c49583d07dda133590cdde725bd0200c8ba
+7a02882806c012b9bd97e95ccbddfe52a6ca2dab19da1bc9f130b3a794657994
+f9046db3335b23680cc379f5c86ff17e649d94c67df9f69a3434f5336996d7e9
+f30a95eaf549f29e9f0acb807520c96f63136ac6c3bd4f549a2033341fb012d5
+5f1d6d1feb3a7b1b9e9f141e5c79c5fbd4105c4c7a86bcaad2f98f12a8b5043c
+408bfdf51c37a499a3868eae959e4fa861244fd344e555820999428f71014663
+ced4ad059d76a725243a72d5dcf9dc69826f866b067cd5fb93ed662d78aeaf96
+9a0505ee78c1486362440f8b720cd65682d7c53f8aaa55fbd1f0ee34a916dc24
+3274fdc9a84068225b881087958104c76d328771cab3843265f79f955183cb32
+26e39e68571ba238aba90ea2917be6e5b14483c155d87d7f34ade0d2e781ce09
+ba1560815161ea71e81ea89ced707e13565328f6ff1841eb1967d5d2196ec39e
+6c91f3adfa1c12e585065928fbefd359b102a3a7e7d5d1461689655ed3b43d64
+5b895a128459d705fcc15c07fd50a02060dffccacb26ed6e0d08c92f5b69fb9e
+f62cbdc8aa214c423638f230cd8b05fb6d03045fdfced28c06bef84ac15b649f
+8ecf757012d1dffdd4aff9f8bca9ba6d73e30c4b890cfe74544f138f8fd35088
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+af5319bd826dcc2932c00fbf1f98e7dbae64c015a16859189d119faf923693c9
+8e43c72c29f1a7c88c8bd1be27ef5ec1dc74405fb0ec874d99d27a5e9b437b6d
+=== thrown
+2e5edc7d0d1fe7aff285490477f05b4238ef87fc999033d45c33d5959be54d76
+6f6400f2a26db5575b056a01ac32f6b19c54e8e627fe3012bd116e9956dd3284
+25c0c45f53f9f91db7a6781d56170eb8170726eff4f909f8943d6282b2d7070d
+401afba27028719b5329d4d502b14be664e53d3e53367fe8ef0f67f505fbd0f6
+51cc16eb85186100ba15c87b1c655118e52ae19cbf3a9aa83c8d559bbbfbfddc
+299a3fe6dcc2f5e59608ed0fabb65a67f056733067dc58cf0db38c62213c4e49
+6c1805547928dba1b859f0ab0b09a39d51ef06400b34843a59c71a68104a9952
+54a2af2fee4f66bf38edae184b5530746463393c389e9056e9e54ed2f12f7179
+94c05b8ca4270759a129c654758b9a1330f296f7f809c4aa6d00f911e64ad109
+aafc27e54cf24cc74c2f8c5580389f1fa2795f7111bc9f1731a750c25d8b18c4
+70343a4340a701c0af04a39b7f5cc7d869efdbeff62e4c45519ef7a11db12b7c
+968e1ac15215e584308709992cc276965a16e90345a3baf432ccad89cc7f7a84
+e7f65c43d1f4ee208b36da0e62eb42d961c715e526047d73d31f913c54ebce78
+521abaa0c35c2d91b451b43a3777af51b2653b014d204bb38318e8eb748daab1
+4c7809dc4b74d5848920d4d69030a0a48628e41ff18accb9db5f40b102757d67
+56c91a5a1f88bfcbfd6bea858096610067f10053ba886e2c3820498602f88341
+aa8592a6fa6fed434fd2da753a6756fd708edec345db6dbb3d29df91078738a6
+c6509849ae4985989d1fb4f1f7493738f818dc6eb33fc7a480532eb23697acc8
+7609e9310b74d6380607742a2f0ffab180bcae305e9b694549045093bce0e313
+81b65afb4dd4b71749bf686106dbb746321084f778c25c156701027db4399cc3
+1baada665702a245a1f901ebd1237b0049297723a70c8088e8626789c8023d77
+e9dabad893353198b8142af567f57c77c4f2d9ea1040677e32514c498252e65c
+cb2a8f94a5cb07020291b08ae6a488ea842c9d22ea9503233cc73fba41a45066
+443b3c5026089d00f288e0eebea27ca0697b1c5edbf191b9bf02969587aa547d
+79ee997e1afb62cc757722b9a563f81abb6176357da88b1f91be60958d9d4c22
+6785083b21f04d767c9cd5d99742ab7869a52c452b34a9ad9d1a562be6eed435
+174f234598de00746559a616a9a1a11b7225f9bb7d386d726ba3b4e59903be49
+a6df97fb0462e7b0bbad3e903f2780fb6ab9a6e0e15f38bc393c425c3a1ebf8d
+96cc66d54d48c72afb61cdb658ed2a5ca35f7dc62219481a0e4f3b8f733a4f55
+8225387265b187a137934677bd1187ac51178dbdedbcdaf39a3b845c54cfbe13
+66ab589942639c79e651f2f81d8c34b1dc4effc340a9cce5e2a13135c90026ea
+8946936c6118aeffaaebf8e2eb47f46f5d587e528b84950e811b9c64c9beb722
+50c627d4278dbcc7dcc608663c84debcabc9eab37bfb5682b122f0f5efab7d3b
+141bed148a48caf9f7e94dc70fc646bc9870f58742f6d877b2b463d9a373c8c1
+21e91dc2914cec1bddbc3221e89cecba0dfa89e473e778c9e6dc9fe8897b1f9c
+5c032f2cb4202f359c173c0a2d2de43d418ce891751f78f2d084624539052fe4
+5d271c5c9b50c90a1861d07b31ae5091b632514e6c5daf333eb279af810379d4
+619881fc0034af32d318942f00dff04f8638339af224aabb3c89cfd43ab4bdf7
+b488025013651e3b0cf28be78f7f994cda9e52e78d2ad9da73d2ec2d50b43053
+bcc35d159c3fa61936e434f10b851ac643aae7bb5f3c5f229d328c9f49f0526d
+c606cbc0eaad0470a699fe580896c004cfc50e703cae8b78674bed40dde7d664
+af19156f38519e5f99e671e76128b91120436562471acd9cc268fb0cbce900cc
+e6f4d05f999d72691c2d6b8fbb8edf42834c8494d8d0d144f632904b4c9994b4
+b203ee1c474581a3b6ca1730641bc65f4e29fa17fc613aa74e46dc3084a8049e
+fae104fd3e838557e6489217e60cf1fea73097f9fde9f5ed9ba9bd9964cd1726
+335e2c2a101b0bb8993730113c47dd6cfbcadb3bc5ae07880e2142815e5bdc6d
+352be46f185560d6bee6eedfe871b50e074c71d83280fee2d5fc56995b626a6f
+91e0b0f38d9087ba8f83e3e05c0c110a61edcb983b1858030e81624066574c32
+0a6cf49b80aac9c46a241d58e812d1e7bcb0bbd095e909c90e55d9e59cbfbefc
+8e481871fa8d120dbff5b21b3429464e811b860fd4f2ae85f0e6ff2bc5d0c85e

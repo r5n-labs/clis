@@ -14,6 +14,7 @@ import { lockQueries } from "./reference-locks";
 import { managedQueries } from "./reference-managed";
 import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
+import { memoryCommandQueries } from "./reference-memory-commands";
 import { noteQueries } from "./reference-note";
 import { patternQueries } from "./reference-patterns";
 import { presenceQueries } from "./reference-presence";
@@ -54,6 +55,7 @@ const queries: Record<string, Query> = {
   ...managedQueries,
   ...markdownQueries,
   ...memoryQueries,
+  ...memoryCommandQueries,
   ...noteQueries,
   ...patternQueries,
   ...presenceQueries,
