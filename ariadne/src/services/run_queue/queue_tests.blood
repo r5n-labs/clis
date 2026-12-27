@@ -7,6 +7,8 @@ for word in "$@"; do case "$word" in
 *stumble*) echo "fatal: made-up words" >&2; echo said; exit 3;;
 *mumble*) echo "only said"; exit 4;;
 *silence*) exit 5;;
+refs/heads/ari/late^{commit}) exit 1;;
+refs/heads/ari/late) echo "$# words" >&2; exit 6;;
 esac; done
 PATH=${PATH#*:}; export PATH; exec git "$@"
 END
@@ -200,7 +202,7 @@ test "queue: the branch of a run starts, moves and stays where TypeScript has it
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let refs = "[\"work\",\"sh\",\"git for-each-ref --format='%(refname) %(objectname)' refs/heads/ari refs/ari\"]"
         assert_same_queue_story("queue-branch", QueueStory {
-            script: QUEUE_BRANCHES,
+            script: "$QUEUE_FAILING_GIT$QUEUE_BRANCHES",
             acts: r#"["work","readBranchFile"]
 ["work","requireUsableBranch","ari/integration"]
 ["work","moveBranch","ari/integration","@at-one","@at-two"]
@@ -251,6 +253,7 @@ REFS
 ["work","requireUsableBranch","ari/integration"]
 ["work","applyStartRule","ari/integration","@at-aside","run-11"]
 ["work","readBranchFile"]
+["work","applyStartRule","ari/late","@at-one","run-late"]
 ["work","put",".git/ari/run/branch.json","{"]
 ["work","requireUsableBranch","ari/none"]
 ["work","applyStartRule","ari/integration","@at-one","run-12"]
