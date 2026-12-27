@@ -1,13 +1,14 @@
 namespace ariadne
 
 /// The stories of `tell_coverage`: which task covers what the commits of a range change.
-priv const COVERAGE_STORIES: [str; 37] = [
+priv const COVERAGE_STORIES: [str; 40] = [
     "stray commit", "stray commit under other rules", "names like those of a log", "state and configuration alone", "work under way", "work that the base knows", "work outside the window",
     "squash merged", "squash merged back", "squash merged and pulled", "note on an old task", "rebased onto main", "clean merge", "merge with more", "merge of three", "merge on an old git",
     "stray and pushed", "pushed by others", "rules in the unpushed commits", "contract changed at the head", "contract that nobody can read", "two tasks for one path", "design of the pack", "finished on two sides",
     "finished again", "base that nobody has", "deleted task", "draft that covers nothing", "stray after a finish elsewhere", "record without a contract",
     "submodule that git ignores", "task erased with a strange name", "path that an older task covers too", "ready task that claims a base", "started on a side branch too",
     "made again and finished in one commit", "design in a directory of the task",
+    "started on a side branch that took the other", "contract widened before the finish", "unrelated branch merged",
 ]
 
 priv const REQUIRE_TASK: str = "{\"requireTask\":true}\n"
@@ -91,7 +92,7 @@ priv fn tell_coverage(mut w: World, name: str) -> Vec<VerifyMode> needs { Store 
             save_world(mut w, "forge a start", [])?
             let _stray = stray_commit(mut w, "src/evil.txt")?
         },
-        "started on a side branch too" => {
+        "started on a side branch too" | "started on a side branch that took the other" => {
             plan_in(mut w, "one", WorldContract {})?
             let planned = commit_world(mut w, "plan one", [])?
             let tip = world_tip(w, "feature")?
@@ -108,8 +109,43 @@ priv fn tell_coverage(mut w: World, name: str) -> Vec<VerifyMode> needs { Store 
             save_world(mut w, "start one there", [])?
             write_in(mut w, done.0, done.1)
             finish_in(mut w, "one")?
+            let finish = commit_world(mut w, "finish one", [])?
+            if name == "started on a side branch too" {
+                save_world(mut w, "merge side", [side])?
+            } else {
+                let files = w.files.clone()
+                switch_world(mut w, "side", .None)?
+                w.files = files
+                save_world(mut w, "merge feature", [finish])?
+            }
+        },
+        "contract widened before the finish" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, contract_file("one")?, world_contract_text(WorldContract { scope: ["**"] }))
+            write_in(mut w, "other/stray.txt", "stray\n")
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
             save_world(mut w, "finish one", [])?
-            save_world(mut w, "merge side", [side])?
+        },
+        "unrelated branch merged" => {
+            w.on = "unrelated"
+            let root = commit_world(mut w, "another beginning", [])?
+            let _early = stray_commit(mut w, "src/early.txt")?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(root)
+            keep_record(mut w, record)?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            let finish = commit_world(mut w, "finish one", [])?
+            let files = w.files.clone()
+            switch_world(mut w, "feature", .None)?
+            w.files = files
+            save_world(mut w, "merge the unrelated branch", [finish])?
         },
         "made again and finished in one commit" => {
             switch_world(mut w, "main", .None)?

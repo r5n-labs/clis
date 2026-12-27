@@ -9,6 +9,7 @@ priv enum StoryGroup {
     People,
     Scope,
     Signed,
+    Started,
 }
 
 priv fn tell_story(group: StoryGroup, mut w: World, story: str) -> Vec<VerifyMode> needs { TrustStore } fails { clikit.Fault, std.sys.IoError } {
@@ -19,6 +20,7 @@ priv fn tell_story(group: StoryGroup, mut w: World, story: str) -> Vec<VerifyMod
         .People => tell_people(mut w, story)?,
         .Scope => tell_scope(mut w, story)?,
         .Signed => tell_signed(mut w, story)?,
+        .Started => tell_started(mut w, story)?,
     }
 }
 
@@ -237,7 +239,13 @@ test "verify: the paths of a range with odd tasks are covered as in TypeScript" 
 
 test "verify: the paths of older and repeated tasks are covered as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
-        assert_same_reports(.Coverage, "verify-run-repeated", COVERAGE_STORIES[32..])?
+        assert_same_reports(.Coverage, "verify-run-repeated", COVERAGE_STORIES[32..37])?
+    }
+}
+
+test "verify: the paths of unrelated branches and of widened contracts are covered as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        assert_same_reports(.Coverage, "verify-run-widened", COVERAGE_STORIES[37..])?
     }
 }
 
