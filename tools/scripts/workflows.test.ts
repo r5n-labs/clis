@@ -431,6 +431,19 @@ describe("repository CI workflow", () => {
     expect((await runShell(step.run)).exitCode).toBe(exitCode);
   });
 
+  test("installs in Integration Tests the very packages that Build packs", () => {
+    const packages = { name: "npm-packages", path: `${expression("runner.temp")}/npm-packages` };
+    const [build, integration] = ["build", "integration"].map((job) => ciWorkflow.jobs[job]);
+    const [buildSteps, integrationSteps] = [build?.steps ?? [], integration?.steps ?? []];
+    expect(findStep(buildSteps, "Upload the packed packages")?.with).toMatchObject(packages);
+    expect(findStep(integrationSteps, "Download the packed packages")?.with).toEqual(packages);
+    expect(integration).toMatchObject({ needs: "build" });
+    expect(buildSteps.map(({ run }) => run)).toContain('sh tools/blood/pack-stand-ins.sh "$RUNNER_TEMP/npm-packages"');
+    expect(integrationSteps.map(({ run }) => run)).toContain(
+      'bun tools/blood/install-test.ts "$RUNNER_TEMP/npm-packages"',
+    );
+  });
+
   test("starts on pushes, on pull requests and on dispatch, which is how the release PR gets its checks", () => {
     expect(ciWorkflow.on).toEqual(CI_TRIGGERS);
   });

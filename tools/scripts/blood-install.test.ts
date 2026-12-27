@@ -81,9 +81,6 @@ const BLOOD_COMMANDS = [
   "sh ariadne/scripts/upgrade-test.sh",
   "sh atlas/scripts/pack.sh --binaries",
   "sh sisyphus/scripts/pack.sh --binaries",
-  "sh hydra/scripts/pack.sh --binaries",
-  "sh argus/scripts/pack.sh --binaries",
-  "sh ariadne/scripts/pack.sh --binaries",
 ];
 const bloodJob = ciJobs.blood;
 const bloodSteps = bloodJob?.steps ?? [];
