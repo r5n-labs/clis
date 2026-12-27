@@ -254,6 +254,41 @@ priv const IMPORT_STEPS: str = r#"
 ["hook","claude","session-start",{"cwd":"<root>"}]
 "#
 
+/// `setup-check-update.test.ts`: the line and the notice about a new version, whose cache is an hour old. Nothing asks the
+/// registry: the answer is fresh, and at the end ari has no directory for a new one. An old answer cannot stand here,
+/// because TypeScript waits for the lock until its clock goes on, and the clock of a story stands.
+priv const UPDATE_STEPS: str = r#"
+["vars",{"ARI_UPDATE_CHECK":"1","ARI_UPDATE_REGISTRY":"http://127.0.0.1:9/","CI":"","NO_UPDATE_NOTIFIER":"","npm_config_registry":""}]
+["own",".ari/update.lock","another\n"]
+["own",".ari/update.json","{\"attemptedAt\":\"2026-01-05T09:00:00.000Z\",\"checkedAt\":\"2026-01-05T09:00:00.000Z\",\"failure\":null,\"latest\":\"99.0.0\",\"next\":null,\"registry\":\"http://127.0.0.1:9/\",\"schema\":1}\n"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["own",".ari/notices.json","{}\n"]
+["hook","codex","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["own",".ari/notices.json","{}\n"]
+["hook","gemini","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["hook","cursor","session-start",{"cwd":"<root>"}]
+["run","run-1"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["run",null]
+["vars",{"NO_UPDATE_NOTIFIER":"1"}]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["vars",{"NO_UPDATE_NOTIFIER":"","CI":"true"}]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["vars",{"CI":"","ARI_HOOK_SCOPE":"user"}]
+["own",".ari/notices.json","{}\n"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["vars",{"ARI_HOOK_SCOPE":""}]
+["register","claude"]
+["sh","printf '%s\\n' \"$(sed 's/before-edit/old-edit/' .claude/settings.json)\" >.claude/settings.json"]
+["own",".ari/notices.json","{}\n"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["owned"]
+["sh","rm -r \"$HOME/.ari\"; echo 'no directory' >\"$HOME/.ari\""]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["hook","cursor","session-start",{"cwd":"<root>"}]
+"#
+
 test "session: the setup and the memory of an agent give the lines and notices of TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("session-setup")?
@@ -262,6 +297,7 @@ test "session: the setup and the memory of an agent give the lines and notices o
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "setup", dir, task_steps_of("$HOME_STEPS$SETUP_STEPS")?, .Kept)?
         assert_same_tasks(mut r, "import", dir, task_steps_of("$HOME_STEPS$IMPORT_STEPS")?, .Kept)?
+        assert_same_tasks(mut r, "update", dir, task_steps_of("$HOME_STEPS$UPDATE_STEPS")?, .Kept)?
         close_recording(r)?
     }
 }

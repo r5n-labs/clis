@@ -16,7 +16,9 @@ const USER_STATE = ".ari";
 export async function hookActs(root: string): Promise<Record<string, Act>> {
   const { agentHooksText } = await loadSource("services/hooks/install.ts");
   const { hookAdapter, respondToHook } = await loadSource("services/hooks/registry.ts");
+  const { version } = await loadSource("../package.json");
   const placed = (text: string) => text.replaceAll(ROOT_MARK, root);
+  const unversioned = (text: string) => text.replaceAll(`this is ${version}`, "this is <version>");
   const home = (): string => {
     const own = process.env.HOME ?? "";
     requireOwnHome(process.cwd());
@@ -28,7 +30,7 @@ export async function hookActs(root: string): Promise<Record<string, Act>> {
       home();
       const given = placed(typeof payload === "string" ? payload : JSON.stringify(payload));
       const { stdout, warning } = await respondToHook(agent, event, given, placed(cwd));
-      return [stdout, warning];
+      return [unversioned(stdout), warning];
     },
     own: (path: string, text: string | null) => {
       const place = join(home(), path);
@@ -37,7 +39,7 @@ export async function hookActs(root: string): Promise<Record<string, Act>> {
       fs.mkdirSync(dirname(place), { recursive: true });
       fs.writeFileSync(place, placed(text));
     },
-    owned: () => (fs.existsSync(join(home(), USER_STATE)) ? filesUnder(home(), USER_STATE) : []),
+    owned: () => (fs.existsSync(join(home(), USER_STATE)) ? filesUnder(home(), USER_STATE).map(unversioned) : []),
     register: (agent: string) => {
       const adapter = hookAdapter(agent);
       const path = join(root, adapter.file);

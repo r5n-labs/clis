@@ -9,6 +9,9 @@ priv const HOME_STEPS: str = r#"
 ["sh","mkdir -p \"$HOME\""]
 "#
 
+/// The permission bits of a file that Node writes; one that Blood writes is private.
+priv const OWN_FILE_MODE: u32 = 0o644
+
 /// The home of the user in a story, once it is clear that it is the one beside `root`.
 priv fn hook_home(root: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     require_own_home(dir_name(root))?
@@ -27,13 +30,14 @@ priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             let given: str = if given_text(args, 2) is .Some(text) { text } else { compact_json(args[2]) }
             let here: str = if given_text(args, 3) is .Some(place) { place.replace("<root>", root) } else { root.clone() }
             let response = respond_to_hook(HookQuestion { agent: a.clone(), event: b.clone(), payload: given.replace("<root>", root), cwd: here })?
-            .Some(js_list([clikit.str_json(response.stdout), clikit.opt_json(response.warning)]))
+            .Some(js_list([clikit.str_json(unversioned(response.stdout)), clikit.opt_json(response.warning)]))
         },
         "own" => {
             let path = join_path(hook_home(root)?, a)
             require_inside("$root$HOME_SUFFIX", path)?
             if given_text(args, 1) is .Some(text) {
                 put(path, text.replace("<root>", root)) catch { e => fail io_fault(e) }
+                change_mode(path, OWN_FILE_MODE) catch { e => fail io_fault(e) }
             } else {
                 std.sys.Fs.remove(path) ?? ()
             }
@@ -41,7 +45,8 @@ priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
         },
         "owned" => {
             let home = hook_home(root)?
-            .Some(texts_json(files_under(home, ".ari") catch { _ => fail plain_fault("The step failed: there is no .ari in $home") }))
+            let files = files_under(home, ".ari") catch { _ => fail plain_fault("The step failed: there is no .ari in $home") }
+            .Some(texts_json(files.map({ line => unversioned(line) })))
         },
         _ => {
             let adapter = hook_adapter(a)?
@@ -50,6 +55,11 @@ priv fn hook_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             .None
         },
     }
+}
+
+/// `text` without the version of this ari, which is not that of the TypeScript one.
+priv fn unversioned(text: str) -> str {
+    text.replace("this is $VERSION", "this is <version>")
 }
 
 /// The fault of a step that could not prepare its files.
