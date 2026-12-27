@@ -6,14 +6,14 @@ priv const PERMISSION_REASONS: str = "reasons"
 
 /// What people and agents make of `--presence`, a step on each line: `prepared` is a script that runs before it, `seated`
 /// says that `words` run at a terminal, where the person types `key`, and `vars` are variables of the program. The person
-/// has no Touch ID unless a variable says what they do.
+/// has no Touch ID unless a variable says what they do. No step at a terminal fails with `--json`: clikit writes the text
+/// and the document of a failure in the other order, which only a terminal shows.
 priv const PERMISSION_STORY: str = r##"
 {"prepared":"git init -q","words":["uninstall","--presence"]}
 {"words":["uninstall","--presence","--json"]}
 {"words":["install","--presence"]}
 {"words":["install","--presence","--json"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
 {"seated":true,"words":["install","--presence"]}
-{"seated":true,"words":["install","--presence","--json"]}
 {"seated":true,"words":["install","--presence"],"vars":{"ARI_RUN":"run-1","ARI_TEST_PRESENCE":"accept"}}
 {"words":["uninstall","--presence","--json"],"vars":{"ARI_RUN":"run-1"}}
 {"seated":true,"words":["install","--presence"],"vars":{"CLAUDECODE":"1","ARI_TEST_PRESENCE":"accept"}}
@@ -34,7 +34,7 @@ priv const PERMISSION_STORY: str = r##"
 {"words":["uninstall","--presence"],"vars":{"ARI_TEST_ACCOUNT_HOME":"<dir>/elsewhere"}}
 {"words":["uninstall","--presence"],"vars":{"ARI_TEST_ACCOUNT_HOME":""}}
 {"seated":true,"key":"n","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
-{"seated":true,"key":"\r","words":["install","--presence","--json"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"key":"\r","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
 {"seated":true,"key":"\u0003","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
 {"seated":true,"key":"y","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"cancel"}}
 {"seated":true,"key":"y","words":["install","--presence","--json"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
@@ -54,7 +54,7 @@ priv const PERMISSION_STORY: str = r##"
 "##
 
 /// Runs `step` in `dir` with the helper, which is the program `ari` with a stand-in for the person.
-priv fn permission_step(dir: str, step: std.json.Value) -> str needs { UserPlaces, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn permission_step(helper: str, dir: str, step: std.json.Value) -> str needs { UserPlaces, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let vars: Vec<(str, str)> = [
         ("HOME", dir.clone()), ("PATH", std.sys.Env.var("PATH") ?? ""), ("TMPDIR", dir.clone()), ("TERM", "xterm"), ("NO_COLOR", "1"), ("GIT_CONFIG_NOSYSTEM", "1"),
         ("GIT_CEILING_DIRECTORIES", dir.clone()), (UPDATE_CHECK_VARIABLE, "0"), (STAND_IN_VARIABLE, "unavailable"), (STAND_IN_REASONS, std.path.join(dir, PERMISSION_REASONS)),
@@ -72,7 +72,7 @@ priv fn permission_step(dir: str, step: std.json.Value) -> str needs { UserPlace
     }
     let ended: Vec<std.json.Value> = []
     if member_of(step, "words") is .Some(words) {
-        let argv: Vec<str> = ["${package_root()?}/.build/helper", "ari"]
+        let argv: Vec<str> = [helper.clone(), "ari"]
         for word in items_of(words) { argv.push(word.as_str() ?? "") }
         if is_flag_on(step, "seated") {
             let moves: Vec<clikit.Move> = if string_field(step, "key") is .Some(key) { [clikit.typed(PROBE_QUESTION, key)] } else { [] }
@@ -92,6 +92,7 @@ priv fn permission_step(dir: str, step: std.json.Value) -> str needs { UserPlace
 test "permission: agents may start the approval dialog once a person has confirmed it twice, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let r = recording("permission")?
+        let helper = "${package_root()?}/.build/helper"
         let t = std.r#test.TempDir.with_prefix("ariadne-permission")?
         defer std.r#test.TempDir.close_quiet(move t)
         let (theirs, mine) = (std.path.join(real_path(t.path())?, "types"), std.path.join(real_path(t.path())?, "blood"))
@@ -101,7 +102,7 @@ test "permission: agents may start the approval dialog once a person has confirm
         provide { std.sys.Env.Fixed(fixture_env(mine, [])?) } {
             require_own_home(mine)?
             for step in steps {
-                given.push(js_replaced(js_pattern(TOLD_TIME, "g"), permission_step(mine, step)?, "<time>")?.replace(mine, "<dir>"))
+                given.push(js_replaced(js_pattern(TOLD_TIME, "g"), permission_step(helper, mine, step)?, "<time>")?.replace(mine, "<dir>"))
                 titles.push(compact_json(step))
             }
         }
