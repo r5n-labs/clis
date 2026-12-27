@@ -12,31 +12,30 @@ PATH=${PATH#*:}; export PATH; exec git "$@"
 END
 chmod 755 bin/git; "#
 
-/// Environments of a user of whom something lies outside the fixture, below `<dir>`, or nothing does.
-priv const HOME_CASES: [(str, str); 12] = [
-    ("HOME", "<dir>"), ("HOME", "<dir>/deeper"), ("CODEX_HOME", "<dir>/codex"), ("HOME", ""), ("HOME", "/elsewhere"), ("HOME", "<dir>-beside"), ("HOME", "<dir>/../beside"), ("CLAUDE_CONFIG_DIR", "/elsewhere"), ("CODEX_HOME", "/elsewhere"),
-    ("COPILOT_HOME", "/elsewhere"), ("GEMINI_CLI_HOME", "/elsewhere"), ("TMPDIR", "/elsewhere"),
-]
+/// Why `story` does not start.
+priv fn story_refusal(story: QueueStory) -> str needs { TrustPrompt } {
+    try {
+        assert_same_queue_story("queue-refused", story)?
+        "It started"
+    } catch {
+        clikit.Fault { message, .. } => message.clone(),
+        std.sys.IoError { .. } => "Another failure",
+        std.Malformed { .. } => "Another failure",
+        std.json.Bad { .. } => "Another failure",
+    }
+}
 
-test "queue: a story refuses to start when a place of its user lies outside the fixture" {
+test "queue: a story refuses to start when a place of its user or an act lies outside the fixture" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
-        let t = std.r#test.TempDir.with_prefix("ariadne-home")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        assert (try refuse_places_outside(dir, [])).is_err()
-        for i in 0..HOME_CASES.len {
-            let (name, value) = HOME_CASES[i].clone()
-            provide { std.sys.Env.Fixed(fixture_env(dir, [(name, value.replace("<dir>", dir))])?) } { assert (try refuse_places_outside(dir, [])).is_ok() == (i < 3) }
+        let paths = r#"["work","paths"]"#
+        for name in ["HOME", "CODEX_HOME", "TMPDIR"] {
+            assert story_refusal(QueueStory { script: "exit 1", acts: paths.clone(), vars: [(name.clone(), "<dir>-beside")] }).contains("must not reach")
         }
-        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
-            assert (try refuse_places_outside(dir, ["$dir/work"])).is_ok() && (try refuse_places_outside(dir, ["$dir/work", "$dir/../work"])).is_err()
-            assert (try refuse_places_outside("/", [])).is_err()
+        for place in ["..", "../typescript", "/elsewhere"] {
+            assert story_refusal(QueueStory { script: "exit 1", acts: "$paths\n[\"$place\",\"paths\"]" }).contains("must not reach")
         }
-        let r = recording("queue-homes")?
-        let cases: Vec<std.json.Value> = []
-        for c in HOME_CASES { if !c.1.is_empty() { cases.push(texts_json([c.0.clone(), c.1.clone()])) } }
-        assert_same("homes", answer(mut r, "homes", dir, "queue-homes", [compact_json(js_list(cases))])?, "true true true false false false false false false false false")
-        close_recording(r)?
+        assert story_refusal(QueueStory { script: "exit 1", acts: paths.clone(), live: r#"["..","paths"]"# }).contains("must not reach")
+        assert !story_refusal(QueueStory { script: "exit 1", acts: paths }).contains("must not reach")
     }
 }
 

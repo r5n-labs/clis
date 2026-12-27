@@ -33,7 +33,6 @@ priv layer OnHost(host: str): std.sys.Env needs { std.sys.Env } {
 /// Lets `story` happen under TypeScript and under Blood, each in a home of its own, and compares what
 /// comes of every act.
 priv fn assert_same_queue_story(name: str, story: QueueStory) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    let r = recording(name)?
     let vars: Vec<std.json.Value> = []
     for v in story.vars { vars.push(texts_json([v.0.clone(), v.1.clone()])) }
     let inputs: Vec<str> = ["input.json", compact_json(js_list(move vars))]
@@ -42,7 +41,11 @@ priv fn assert_same_queue_story(name: str, story: QueueStory) needs { TrustPromp
     let dir = real_path(t.path())?
     let theirs = std.path.join(dir, "typescript")
     let own = std.path.join(dir, "blood")
-    provide { std.sys.Env.Fixed(story_env(own, story.vars)?) } { refuse_places_outside(own, story_roots(own, "${story.acts}\n${story.live}")?)? }
+    provide { std.sys.Env.Fixed(story_env(own, story.vars)?) } {
+        require_own_home(own)?
+        for root in story_roots(own, "${story.acts}\n${story.live}")? { require_inside(own, root)? }
+    }
+    let r = recording(name)?
     put(std.path.join(theirs, "input.json"), "[${acts_json(story.acts)}]")?
     if is_live(r) { make_scene(theirs, story.script)? }
     make_scene(own, story.script)?
@@ -68,26 +71,6 @@ priv fn story_roots(home: str, acts: str) -> Vec<str> fails { std.json.Bad } {
     let out: Vec<str> = []
     for act in items_of(parse_js("[${acts_json(acts)}]")?) { out.push(resolve_path(home, items_of(act)[0].as_str() ?? "/")) }
     out
-}
-
-/// Refuses to go on unless `roots` and every place that ari takes from its user lie in `home`, the home of
-/// a fixture. It asks for paths only, so it comes before the first thing that writes. It names no path,
-/// since one outside belongs to the person who runs the tests.
-priv fn refuse_places_outside(home: str, roots: [str]) needs { UserPlaces } fails { clikit.Fault } {
-    let places: Vec<(str, str)> = [
-        ("home", user_home()?), ("state of ari", user_state()?), ("home of Claude", claude_home()?), ("home of Codex", codex_home()?), ("home of Copilot", copilot_home()?),
-        ("home of Cursor", cursor_home()?), ("home of Gemini", gemini_home()?), ("directory for temporary files", temporary_root()),
-    ]
-    for root in roots { places.push(("directory of an act", root.clone())) }
-    for place in places {
-        if !in_fixture(home, place.1) { fail plain_fault("The ${place.0} lies outside the fixture") }
-    }
-    if account_home()? is .Some(real) && in_fixture(home, real) { fail plain_fault("The fixture holds the home of the account") }
-}
-
-priv fn in_fixture(home: str, path: str) -> bool {
-    let whole = resolve_path(SEPARATOR, path)
-    whole == home || whole.starts_with("$home/")
 }
 
 priv fn acts_json(acts: str) -> str {
