@@ -24,6 +24,14 @@ priv const SNAPSHOT_TOURS: [str; 7] = [
     "Snapshots;Back;Exit", "Snapshots;<;Exit", "Snapshots;20260105T100000000Z-2;20260105T100000000Z;<;<", "Snapshots;20260105T100000000Z-3;Back;Knowledge;Back;Exit", "Snapshots;20260105T100000000Z-4;Back;Exit", "Snapshots;[.git/ari/snapshots/20260105T100000000Z-2.json]20260105T100000000Z-2;Back;Exit", "Snapshots;Back;<",
 ]
 
+/// Tours over tasks and what they left behind. The last ones find a task gone.
+priv const TASK_TOURS: [str; 14] = [
+    "Tasks;Back;Exit", "Tasks;<;Exit", "Tasks;guarded;Entries from;Back;Back;guarded;<;Back;Knowledge;Filter;Back;Back;Exit", "Tasks;asked;Back;drafted;Back;Back;Exit", "Tasks;$PLANNED;Snapshots of;Back;Snapshots of;20260105T100000000Z-2;20260105T100000000Z;<;Back;Back;Exit",
+    "Knowledge;Filter;Task;guarded;Task;<;Status;Active and;Back;fact task-fact;Open task guarded;Entries from;Back;Back;Back;Filter;Task;Any;Task;drafted;Task;<;Back;Back;Exit", "Knowledge;Filter;Kinds;constraint;Back;Back;Tasks;guarded;<;<;Exit", "Knowledge;Filter;Tier;Local only;Back;Back;Tasks;guarded;Back;Back;Exit",
+    "Knowledge;Filter;Status;Active and;Back;Back;Tasks;guarded;Entries from;fact old-fact;Open task guarded;<;<;<;<;<;Exit", "Search;learned;fact task-fact;Open task guarded;Entries from;<;<;<;<;Exit", "Search;the;constraint;Back;Knowledge;fact task-fact;Open task guarded;Entries from;<;<;<;<;Search;the;Back;Exit",
+    "Tasks;[.ari/tasks/drafted.md]drafted;Back;Exit", "Knowledge;fact task-fact;[.ari/tasks/guarded.md]Open task guarded;Back;Back;Exit", "Tasks;[.ari/tasks/asked.json]asked;asked;Back;Exit",
+]
+
 /// The step that gives the answers of `tour` to the browser in the working tree `place`.
 priv fn tour_step(tour: str, place: str) -> std.json.Value {
     let answers: Vec<std.json.Value> = []
@@ -54,6 +62,15 @@ priv fn entry_tours_story() -> Vec<std.json.Value> {
     story
 }
 
+/// What the tests of TypeScript check of the browser over tasks.
+priv fn task_tours_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [tour_step("Tasks;Back;Exit", "")]
+    story.append_move(noted_steps())
+    for tour in TASK_TOURS { story.push(tour_step(tour, "")) }
+    story.append_move([told(["put", ".ari/knowledge/broken.md", "x"]), tour_step("Tasks;Exit", ""), tour_step("Snapshots;Back;Exit", "")])
+    story
+}
+
 /// What the tests of TypeScript check of the browser over snapshots.
 priv fn snapshot_tours_story() -> Vec<std.json.Value> {
     let story = planned_task("sdlc")
@@ -74,7 +91,7 @@ priv fn thrown_tours(seed: u64, count: u64) -> Vec<std.json.Value> {
     let g = std.rand.seeded(seed)
     let out: Vec<std.json.Value> = kinds_steps()
     for i in 0..count {
-        out.append_move(as_commands(thrown_steps(g.below(3), g.below(1_000_000), 1 + g.below(6))))
+        out.append_move(as_commands(thrown_steps([0u64, 1, 2, 4][g.below(4)], g.below(1_000_000), 2 + g.below(6))))
         if i % 16 == 15 { out.append_move([told(["sh", "rm -rf .ari/knowledge"]), told(["put", ".ari/config.json", "{}"])]); out.append_move(kinds_steps()) }
         let answers: Vec<std.json.Value> = []
         for _ in 0..3 + g.below(TOUR_LENGTH - 2) { answers.push(if g.below(12) == 0 { .Null } else { count_json(g.below(TOUR_ANSWERS)) }) }
@@ -90,6 +107,7 @@ priv fn compare_tours() needs { Seated } fails { clikit.Fault, std.sys.IoError, 
     let dir = real_path(t.path())?
     assert_same_commands(mut r, "entries", dir, entry_tours_story(), true)?
     assert_same_commands(mut r, "snapshots", dir, snapshot_tours_story(), true)?
+    assert_same_commands(mut r, "tasks", dir, task_tours_story(), true)?
     close_recording(r)?
 }
 
@@ -144,39 +162,6 @@ test "command: a label of the browser is cut where TypeScript cuts it, and at ha
         }
         close_recording(r)?
     }
-}
-
-/// What the scripted person sees of the browser in `root` after the answers of `tour`.
-priv fn toured(root: str, tour: str) -> str needs { Seated } fails { clikit.Fault } {
-    let args = items_of(tour_step(tour, ""))
-    compact_json(command_act(root, "browse", args[1..].to_vec())? ?? .Null)
-}
-
-priv fn check_unfinished() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
-    defer std.r#test.TempDir.close_quiet(move t)
-    let home = real_path(t.path())?
-    provide { std.sys.Env.Fixed(logged_git(home)?) } {
-        let root = new_projects(home)?
-        prepared(root, kinds_steps())?
-        let before = files_in(root, COMMAND_PLACES)?
-        let hint = "\"say\":\"hint: Use the released Ariadne; the port to Blood is not finished.\""
-        for (tour, command) in [("Knowledge;Filter;=Task;Back;Back;Exit", "ari memory --notes"), ("Knowledge;fact task-fact;=Open task guarded;Back;Back;Exit", "ari memory --notes guarded")] {
-            let seen = toured(root, tour)?
-            assert seen.contains("warning: This build of ari cannot answer \\\"$command\\\": it cannot read the notes of tasks yet\"}") && seen.contains(hint)
-            assert seen.starts_with("{\"code\":0,") && seen.contains("\"say\":\"Closed ari memory\"") && seen.contains("\"answer\":\"Exit\"")
-        }
-        assert toured(root, "=Tasks;Exit")?.contains("\"disabled\":true,\"hint\":\"$UNFINISHED_HINT\",\"label\":\"Tasks\"")
-        for line in ["memory --notes", "memory --notes guarded"] {
-            let told = compact_json(command_act(root, "ari", items_of(line_steps([line.clone()], [])[1])[1..].to_vec())? ?? .Null)
-            assert told.contains("\"code\":1") && told.contains("cannot answer \\\"ari $line\\\"") && told.contains("the port to Blood is not finished")
-        }
-        assert files_in(root, COMMAND_PLACES)? == before
-    }
-}
-
-test "command: what needs the notes of the tasks is refused with a clear message, and the browser goes on" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { check_unfinished()? } } }
 }
 
 /// What people type at the terminal of the browser, each time once a text appears, and whether a list of entries opens.

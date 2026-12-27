@@ -731,3 +731,55 @@ gone .git/ari/sleep/20260105T100000000Z-2.json
 gone .git/ari/sleep/20260105T100000000Z-3.json
 gone .git/ari/sleep/20260105T100000000Z-4.json
 gone .git/ari/sleep/20260105T100000000Z.json
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/builds-use-bun-too.md
+gone .ari/knowledge/builds-use-bun.md
+gone .ari/knowledge/cache.md
+gone .ari/knowledge/old-fact.md
+gone .ari/knowledge/profile-rule.md
+gone .ari/knowledge/retry-b.md
+gone .ari/knowledge/retry.md
+gone .ari/knowledge/rule-imported.md
+gone .ari/knowledge/search.md
+gone .ari/knowledge/store.md
+gone .ari/knowledge/task-fact.md
+gone .ari/knowledge/the-store-is-a-file.md
+gone .ari/knowledge/the-store-is-gone.md
+gone .ari/tasks/guarded.json
+gone .ari/tasks/guarded.md
+gone .git/ari/local/locks
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":100,\"maxEntryBytes\":100}}"]
+ok nothing
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog file and its own version.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog file and its own version.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out from the develop branch only, never by hand.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out from the develop branch only, never by hand.\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Keep \\u001b[2K this\\nand this\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Keep \\u001b[2K this\\nand this\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["ari",{},"memory","--sleep","--dry-run"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nPruned journals: none\nArchived entries: none\nActive knowledge: 123 of 100 bytes\nConstraints and decisions alone hold 123 bytes, over knowledge.maxBytes (100), so the pass archived nothing for the budget; a person archives a constraint or decision, or raises knowledge.maxBytes\nCandidates: 0 merge clusters, 1 unpromoted notes, 0 overlapping decision pairs\n  promote? take-notes note 0: Keep \\u001b[2K this\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 123,\n  \"archived\": [],\n  \"candidates\": {\n    \"clusters\": [],\n    \"decisions\": [],\n    \"notes\": [\n      {\n        \"at\": \"2026-01-05T10:00:00.000Z\",\n        \"note\": 0,\n        \"task\": \"take-notes\",\n        \"text\": \"Keep \\u001b[2K this\\nand this\"\n      }\n    ]\n  },\n  \"maxBytes\": 100,\n  \"pruned\": [],\n  \"protectedBytes\": 123,\n  \"changes\": [],\n  \"dryRun\": true\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep"]
+ok {"code":0,"err":"","out":"Pruned journals: none\nArchived entries: none\nActive knowledge: 123 of 100 bytes\nConstraints and decisions alone hold 123 bytes, over knowledge.maxBytes (100), so the pass archived nothing for the budget; a person archives a constraint or decision, or raises knowledge.maxBytes\nCandidates: 0 merge clusters, 1 unpromoted notes, 0 overlapping decision pairs\n  promote? take-notes note 0: Keep \\u001b[2K this\nLedger entry: none, nothing changed\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 123,\n  \"archived\": [],\n  \"candidates\": {\n    \"clusters\": [],\n    \"decisions\": [],\n    \"notes\": [\n      {\n        \"at\": \"2026-01-05T10:00:00.000Z\",\n        \"note\": 0,\n        \"task\": \"take-notes\",\n        \"text\": \"Keep \\u001b[2K this\\nand this\"\n      }\n    ]\n  },\n  \"maxBytes\": 100,\n  \"pruned\": [],\n  \"protectedBytes\": 123,\n  \"ledger\": null\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |

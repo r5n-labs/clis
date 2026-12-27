@@ -3,7 +3,7 @@ namespace ariadne
 priv const RECORDED_COMMAND_STEPS: u64 = 70
 priv const LIVE_COMMAND_STEPS: u64 = 200
 /// The generators of `thrown_steps`.
-priv const THROWN_KINDS: u64 = 5
+priv const THROWN_KINDS: u64 = 6
 priv const RUN_NAME: (str, str) = ("ARI_RUN", "run-1")
 /// Command lines about notes; `~` stands for a blank inside a word.
 priv const NOTE_LINES: [str; 27] = [
@@ -20,6 +20,11 @@ priv const ENTRY_LINES: [str; 52] = [
     "memory --search ,", "memory builds-use-bun", "memory rule-imported", "memory old-fact", "memory search", "memory missing", "memory Not_An_Id", "memory local:0123456789ab", "memory profile-rule --archive", "memory profile-rule --archive --force", "memory profile-rule --unarchive", "memory old-fact --unarchive", "memory old-fact --archive",
     "memory old-fact --unarchive", "memory old-fact --archive --superseded-by builds-use-bun", "memory old-fact", "memory old-fact --unarchive", "memory missing --archive", "memory missing --unarchive", "memory --kind fact,nope", "memory --task Not_An_Id", "memory --search x --path /etc/**", "memory --tier shared", "memory old-fact --archive --kind fact",
     "memory old-fact --task guarded", "memory --from /tmp", "memory --browse", "memory --browse --all", "memory --browse old-fact", "memory --browse --notes", "memory --sleep --search x", "memory --archive", "memory --undo", "memory --force",
+]
+/// Command lines about what tasks left behind.
+priv const TASK_LINES: [str; 14] = [
+    "memory --notes", "memory --notes guarded", "memory --notes asked", "memory --notes drafted", "memory --notes $PLANNED", "memory --notes broken-task", "memory --notes no-such-task", "memory --notes Not_An_Id", "memory --notes ../tasks/guarded", "memory --notes ", "memory --notes guarded asked",
+    "memory --notes --all", "memory --notes guarded --kind fact", "memory --notes --task guarded",
 ]
 /// Command lines of the sleep pass.
 priv const SLEEP_LINES: [str; 14] = [
@@ -112,6 +117,42 @@ priv fn entry_lines_story() -> Vec<std.json.Value> {
     story
 }
 
+/// Tasks of each kind that left something behind, one that nobody can read, and the snapshots of a plan.
+priv fn noted_steps() -> Vec<std.json.Value> {
+    let out = kinds_steps()
+    out.append_move(task_steps("asked", "active", "[]"))
+    out.push(told(["put", ".ari/tasks/asked.json", record_with("asked") { record =>
+        let own = record.clone()
+        own.status = .Blocked
+        own.question = .Some("Second?")
+        own.history = [
+            HistoryEvent { at: "2026-01-04T10:00:00.000Z", type_: .Resolved, detail: .Some("Nobody asked") },
+            HistoryEvent { at: "2026-01-04T10:01:00.000Z", type_: .Blocked, detail: .Some("First \u{1b}[2K?\nwith a further line") },
+            HistoryEvent { at: "2026-01-04T10:02:00.000Z", type_: .Resolved, detail: .Some("Yes,\nand more") },
+            HistoryEvent { at: "2026-01-04T10:03:00.000Z", type_: .Blocked, detail: .Some("Second?") },
+        ]
+        own.notes = [Note { at: "2026-01-04T10:01:30.000Z", text: "Wiped \rover \u{202e}reversed", promoted: false }, Note { at: "2026-01-04T10:02:00.000Z", text: "Yes,\nand more", promoted: true }]
+        own
+    }]))
+    out.append_move(task_steps("drafted", "draft", "[]"))
+    out.push(told(["put", ".ari/tasks/broken-task.md", "not a contract\n"]))
+    out.append_move(planned_task("sdlc"))
+    out.append_move([design_step(PLAN_PATH, "v1"), save_step(), design_step(PLAN_PATH, "v2"), save_step()])
+    out
+}
+
+/// What the tests of TypeScript check of the notes of tasks.
+priv fn task_lines_story() -> Vec<std.json.Value> {
+    let story = line_steps(["memory --notes", "memory --notes guarded"], [])
+    story.append_move(noted_steps())
+    story.append_move(line_steps(TASK_LINES, []))
+    story.append_move([told(["put", ".git/ari/snapshots/20260105T100000000Z.json", "{"])])
+    story.append_move(line_steps(["memory --notes $PLANNED"], []))
+    story.append_move([told(["put", ".ari/knowledge/broken.md", "x"])])
+    story.append_move(line_steps(["memory --notes", "memory --notes guarded"], []))
+    story
+}
+
 /// Lets the ledger hold more entries than a pass keeps, one of which cannot be deleted.
 priv fn full_ledger() -> std.json.Value {
     told(["sh", "mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $$(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$$i.json; done"])
@@ -128,6 +169,9 @@ priv fn sleep_lines_story() -> Vec<std.json.Value> {
     }
     story.append_move([told(["remove", ".git/ari/sleep"]), full_ledger(), copied(twice), ran(["memory", "--sleep"]), full_ledger(), copied(twice), ran(["memory", "--sleep", JSON_FLAG]), full_ledger(), ran(["memory", "--sleep", "--undo"])])
     story.append_move([full_ledger(), ran(["note", "--global", "--supersedes", "store", "--force", "The store is a file."]), full_ledger(), ran(["note", "--global", "--supersedes", "the-store-is-a-file", "--force", "The store is gone.", JSON_FLAG]), told(["remove", ".git/ari/sleep"])])
+    story.append_move([told(["sh", DROP_MEMORY]), budget_step(100, 100), plain_entry("rule", .Constraint, "Every package keeps its own changelog file and its own version."), plain_entry("choice", .Decision, "Releases go out from the develop branch only, never by hand.")])
+    story.append_move(past_steps(PastTask { id: "take-notes", notes: [Note { at: FIRST_TIME, text: "Keep \u{1b}[2K this\nand this", promoted: false }] }))
+    story.append_move(line_steps(["memory --sleep --dry-run", "memory --sleep"], []))
     story
 }
 
@@ -156,12 +200,26 @@ priv fn import_lines_story() -> Vec<std.json.Value> {
     story
 }
 
-/// The other stories of the services, which run through the commands without a recording.
-priv fn told_stories() -> Vec<(str, Vec<std.json.Value>)> {
+/// The stories of the services about knowledge and passes that a recording holds.
+priv fn knowledge_stories() -> Vec<(str, Vec<std.json.Value>)> {
+    [("superseded", supersede_story()), ("decayed", decay_story()), ("applied", apply_story()), ("undone", undo_story()), ("budget", budget_pass_story()), ("candidates", candidate_story())]
+}
+
+/// Those about snapshots and imports.
+priv fn plan_stories() -> Vec<(str, Vec<std.json.Value>)> {
+    [("saved", save_story()), ("imported", applied_import_story()), ("located", location_story()), ("read", candidates_story())]
+}
+
+/// The others about knowledge, which only a live run compares.
+priv fn more_knowledge_stories() -> Vec<(str, Vec<std.json.Value>)> {
     [
-        ("notes", notes_story()), ("successors", successor_story()), ("journals", journal_story()), ("duplicates", duplicate_story()), ("budget", budget_pass_story()), ("candidates", candidate_story()), ("refused", refused_story()), ("guarded", guarded_proposal_story()),
-        ("rehearsed", rehearsal_story()), ("chosen", choice_story()), ("restored", restore_story()), ("kept", kept_story()), ("plans", restored_plan_story()), ("tampered", tampered_story()), ("located", location_story()), ("read", candidates_story()), ("refused-imports", refused_import_story()), ("undone-imports", import_undo_story()),
+        ("notes", notes_story()), ("successors", successor_story()), ("journals", journal_story()), ("duplicates", duplicate_story()), ("refused", refused_story()), ("guarded", guarded_proposal_story()), ("rehearsed", rehearsal_story()), ("chosen", choice_story()),
     ]
+}
+
+/// The others about snapshots and imports.
+priv fn more_plan_stories() -> Vec<(str, Vec<std.json.Value>)> {
+    [("restored", restore_story()), ("kept", kept_story()), ("plans", restored_plan_story()), ("tampered", tampered_story()), ("refused-imports", refused_import_story()), ("undone-imports", import_undo_story())]
 }
 
 /// `count` made-up steps of the services, of one kind.
@@ -172,6 +230,7 @@ priv fn thrown_steps(kind: u64, seed: u64, count: u64) -> Vec<std.json.Value> {
         1 => thrown_sleep_steps(mut g, count),
         2 => thrown_snapshot_steps(mut g, count),
         3 => thrown_import_steps(mut g, count),
+        4 => thrown_note_steps(mut g, count / 2),
         _ => thrown_context_steps(mut g, count),
     }
 }
@@ -223,19 +282,21 @@ priv fn compare_line_story(name: str, steps: Vec<std.json.Value>) needs { Seated
     close_recording(r)?
 }
 
-priv fn compare_told_stories() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    let r = recording("memory-commands-told")?
+/// Compares `stories` of the services, run as command lines for a person, with the recording `name`. A live run also
+/// gives some of the lines for a program, and compares `more`.
+priv fn compare_told_stories(name: str, stories: Vec<(str, Vec<std.json.Value>)>, more: Vec<(str, Vec<std.json.Value>)>) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
-    assert_same_commands(mut r, "superseded", dir, as_commands(supersede_story()), true)?
-    assert_same_commands(mut r, "decayed", dir, as_commands(decay_story()), true)?
-    assert_same_commands(mut r, "applied", dir, as_commands(apply_story()), true)?
-    assert_same_commands(mut r, "undone", dir, as_commands(undo_story()), true)?
-    assert_same_commands(mut r, "saved", dir, as_commands(save_story()), true)?
-    assert_same_commands(mut r, "imported", dir, as_commands(applied_import_story()), true)?
+    for (title, steps) in stories {
+        let texts: Vec<std.json.Value> = []
+        for one in steps { texts.push(as_command(one, false)) }
+        assert_same_commands(mut r, title, dir, texts, true)?
+        if is_live(r) { assert_same_commands(mut r, "$title-mixed", dir, as_commands(steps), false)? }
+    }
     if is_live(r) {
-        for (title, steps) in told_stories() { assert_same_commands(mut r, title, dir, as_commands(steps), false)? }
+        for (title, steps) in more { assert_same_commands(mut r, title, dir, as_commands(steps), false)? }
     }
     close_recording(r)?
 }
@@ -265,6 +326,10 @@ test "command: lists, searches and archives answer as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands", entry_lines_story())? } } }
 }
 
+test "command: the notes of tasks answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-tasks", task_lines_story())? } } }
+}
+
 test "command: passes and proposals answer as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-passes", sleep_lines_story())? } } }
 }
@@ -277,8 +342,12 @@ test "command: imports answer as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-imports", import_lines_story())? } } }
 }
 
-test "command: the stories of the services give the same through the commands as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories()? } } }
+test "command: the stories of knowledge and passes give the same through the commands as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories("memory-commands-told", knowledge_stories(), more_knowledge_stories())? } } }
+}
+
+test "command: the stories of snapshots and imports give the same through the commands as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories("memory-commands-plans", plan_stories(), more_plan_stories())? } } }
 }
 
 test "command: made-up knowledge, plans and memories end through the commands as in TypeScript" {

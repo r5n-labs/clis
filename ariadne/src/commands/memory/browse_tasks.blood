@@ -1,15 +1,45 @@
 namespace ariadne
 
-/// `taskList` and the choice of a task to filter by, which need the notes of every task.
-priv fn browse_tasks() needs { clikit.Console } fails { clikit.Fault } {
-    let missing: Result<(), clikit.Fault> = .Err(task_notes_missing("ari memory --notes"))
-    let _ = guarded(move missing)?
+/// `taskList`: every task, the one that something happened to last in front, until the person goes back.
+priv fn browse_tasks(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    while true {
+        let .Some(listing) = guarded(try task_notes_listing(s.root))? else { return }
+        let choices: Vec<clikit.Choice> = []
+        for row in listing.tasks { choices.push(task_choice(row)) }
+        for one in listing.invalid { choices.push(browse_choice(one.id, "unreadable: ${one.problem}", true)) }
+        choices.push(browse_choice("Back", "", false))
+        let .Some(at) = picked_at("Tasks", choices, 0)? else { return }
+        if at >= listing.tasks.len() { return }
+        browse_task(mut s, listing.tasks[at].task.contract.id)?
+    }
 }
 
-/// `taskView`, which needs the notes of `task`.
-priv fn browse_task(task: str) needs { clikit.Console } fails { clikit.Fault } {
-    let missing: Result<(), clikit.Fault> = .Err(task_notes_missing("ari memory --notes $task"))
-    let _ = guarded(move missing)?
+/// `taskView`: what the task `id` left behind, with its entries and snapshots.
+priv fn browse_task(mut s: BrowseSession, id: str) needs { Browsing } fails { clikit.Fault } {
+    while true {
+        let .Some((own, entries)) = guarded(try viewed_task(s, id))? else { return }
+        let task = own.task.contract.id.clone()
+        say_note(task, render_task_notes(own))
+        let choices: Vec<clikit.Choice> = [browse_choice("Back", "", false), browse_choice("Entries from this task", "", entries == 0), browse_choice("Snapshots of this task", "", own.snapshots.is_empty())]
+        let .Some(at) = picked_at("Task $task", choices, 0)? else { return }
+        match at {
+            0 => return,
+            1 => {
+                s.filter.task = .Some(task)
+                browse_entries(mut s)?
+            },
+            _ => browse_snapshots(s, .Some(task))?,
+        }
+    }
+}
+
+/// The notes of the task `id`, and how many entries of it the filter lets through.
+priv fn viewed_task(s: BrowseSession, id: str) -> (TaskNotes, u64) needs { Programs } fails { clikit.Fault } {
+    let own = task_notes(s.root, id)?
+    let filter = s.filter.clone()
+    filter.task = .Some(own.task.contract.id.clone())
+    let entries = list_entries(s.root, s.local, list_options(s.root, s.all, filter)?)?
+    (own, entries.len())
 }
 
 /// `snapshotList`: the snapshots of `task`, or of every task, the newest first.
