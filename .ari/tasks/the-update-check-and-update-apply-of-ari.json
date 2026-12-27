@@ -1,9 +1,114 @@
 {
   "approvals": [],
-  "attempts": 0,
-  "base": "b467ba5a4671fcbaa70a6f41dd547cf976025ef0",
+  "attempts": 1,
+  "base": "d520bf2316083578ff5c958ef03af59231ba9d7f",
   "contractHash": "9ca242e89559a0b4caa0585db373786a5ca86d1d710d736311e99baabad6bb19",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T09:15:33.073Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 170,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k update:",
+              "durationMs": 19421,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "update",
+              "ok": true,
+              "outputSha256": "c6ea4051aea907a2e0fac5132cd89bab256062c6c130b508aeaeceb8317f1c90",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=30 executed=29 passed=30 failed=0 skipped=0 refused=0 cached=1",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Updates' ariadne/AGENTS.md",
+              "durationMs": 10,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 275,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "f9330ce957573f89fa6c196425f2b43f315e1fe14121c574b7862b76ae91b9ef",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1199 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 838,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "fe92692b3c262032732dab26bb72998bfea1d65de379d038d5cdfcd29f759046",
+              "outputTail": "Checked 1325 files in 722ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "85 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/own-home.test.ts": "580c019f8ab89b0534e2fb63d7398a949d1f295b147bf173eeff04bdc41321d1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "e9e3c0090726f3a566735bc68b142f97cddaf835"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +131,37 @@
       "detail": "b467ba5a4671fcbaa70a6f41dd547cf976025ef0",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T06:19:53.077Z",
+      "by": null,
+      "detail": "attempt 1 of 4: scope, locked",
+      "stage": "implement",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-27T09:05:02.979Z",
+      "by": null,
+      "detail": "The integrator had the lane take over the shared branch while this task was open. That brought clikit/src/testing/terminal_harness_tests.blood, which the task did not change. The new base is the commit that was taken over. (contract 9ca242e89559a0b4caa0585db373786a5ca86d1d710d736311e99baabad6bb19, gates bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918, locks d559a4d91a230d9f254e53bacc6efc907985e9841c27963fa034ddf25cba0477, tests f6ebe1ed69924f9bf664adb439ce41d0543b6a2547b82ea6c3951fcfeec23695, base b467ba5a4671fcbaa70a6f41dd547cf976025ef0 -> d520bf2316083578ff5c958ef03af59231ba9d7f)",
+      "stage": null,
+      "type": "amended"
+    },
+    {
+      "at": "2026-12-27T09:15:33.073Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "the-update-check-and-update-apply-of-ari",
-  "journalStats": null,
+  "journalStats": {
+    "check": 2,
+    "done": 2,
+    "failedAttempts": 1,
+    "foldedDigest": 17171630172287,
+    "shell": 1
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -544,7 +676,7 @@
     "clikit/src/terminal_text_tests.blood": "7c0024d337096f239a98fcf38560bc4daa005c265274badcaf84cc14e590098c",
     "clikit/src/testing/harness_tests.blood": "a9f233a80e2b6b55bb7f6bdf1ccc29ace6d587514a649d58c2df2406ea2b4138",
     "clikit/src/testing/spec_check_tests.blood": "323228c90eddb9fd9cf90b2a04de34cfc3e9941a1860da59ab260a194c270d98",
-    "clikit/src/testing/terminal_harness_tests.blood": "035b491688f76d1cae0635d1c7a23c71de8ad02aeb65e876e3c89615009fa3b2",
+    "clikit/src/testing/terminal_harness_tests.blood": "517eb2b40820d87368969a0d9f82c0d122cd05e5e8343fda2c76f01b7ae1447c",
     "hydra/.gitignore": "2f30bc9d3105c469be675196d86385657962674faf245477dfd4d554837c4fcc",
     "hydra/AGENTS.md": "9df7f1bedcd015efc812546673dbd402bdbd7ab5487e2b31ef6186582336f32d",
     "hydra/CHANGELOG.md": "cdf9bd8d6f6489db64b0fbb3f4d807e3a8e9cd2ae97e0e55dca9cf901814cab5",
@@ -2219,5 +2351,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
