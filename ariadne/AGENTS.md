@@ -86,7 +86,6 @@ What the TypeScript Ariadne does and this build does not. Whoever finishes an en
 - `ari verify` has its answer and its JSON document, and no text for a person, no `--replay` and no command.
 - `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
 - `ari install` and `ari uninstall` have the parts that write and remove files, and no plan, no questions and no command.
-- Where Codex has a `config.toml`, the hook of the user cannot tell whether Codex trusts the project.
 
 ## Text
 
