@@ -1,0 +1,73 @@
+namespace ariadne
+
+/// The member of a verdict in which a reviewer answers the candidates of argus.
+priv const ANSWERS_KEY: str = "candidates"
+priv const ARGUS_WARNING_PREFIX: str = "argus verdicts: "
+
+/// What a reviewer says about a candidate of argus.
+@derive(Copy, std.Eq, std.Show)
+priv enum ArgusVerdict {
+    Confirmed,
+    FalsePositive,
+    Deferred,
+    Uncertain,
+}
+
+priv const ARGUS_VERDICTS: [(str, ArgusVerdict); 4] = [("confirmed", .Confirmed), ("false_positive", .FalsePositive), ("deferred", .Deferred), ("uncertain", .Uncertain)]
+
+@derive(std.Eq, std.Show)
+priv struct CandidateAnswer {
+    review_id: str
+    verdict: ArgusVerdict
+    rationale: str
+}
+
+/// The answers that argus may get, and why others are left out.
+priv struct ReadAnswers {
+    answers: Vec<CandidateAnswer> = []
+    warnings: Vec<str> = []
+}
+
+/// An answer with the short id that it was given under.
+priv struct AnswerEntry {
+    id: str
+    answer: CandidateAnswer
+}
+
+/// `readAnswers`: the answers in `v` to the candidates `offered`, which maps short ids to those of argus.
+/// One that is wrong is left out with a warning, and so is every answer to a candidate that has several.
+priv fn read_answers(v: Option<view std.json.Value>, offered: Map<str, str>) -> ReadAnswers {
+    let out = ReadAnswers {}
+    let .Some(value) = v else { return out }
+    let .List { items } = value else {
+        out.warnings.push("$ARGUS_WARNING_PREFIX$ANSWERS_KEY must be a list, so no answer was sent")
+        return out
+    }
+    let entries: Vec<AnswerEntry> = []
+    let counts: Map<str, u64> = Map.new()
+    for i in 0..items.len() {
+        match try read_answer_entry(value.at_view(i), item_path(ANSWERS_KEY, i), offered) {
+            .Ok(entry) => {
+                counts.insert(entry.id.clone(), (counts.lookup(entry.id) ?? 0) + 1)
+                entries.push(entry)
+            },
+            .Err(e) => out.warnings.push("$ARGUS_WARNING_PREFIX${e.message}; dropped"),
+        }
+    }
+    for id in counts.keys_view() {
+        if (counts.lookup(id) ?? 0) > 1 { out.warnings.push("${ARGUS_WARNING_PREFIX}candidate $id was answered more than once; none of its answers was sent") }
+    }
+    for entry in entries {
+        if counts.lookup(entry.id) == .Some(1) { out.answers.push(entry.answer.clone()) }
+    }
+    out
+}
+
+priv fn read_answer_entry(v: Option<view std.json.Value>, path: str, offered: Map<str, str>) -> AnswerEntry fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "verdict", "rationale"])?
+    let id = read_non_empty_string(field(raw, "id"), child_path(path, "id"))?
+    let .Some(review_id) = offered.lookup(id) else { fail invalid("$path.id ${js_string(id)} is not a candidate of this review") }
+    let rationale = read_non_empty_string(field(raw, "rationale"), child_path(path, "rationale"))?
+    let verdict = read_enum(ARGUS_VERDICTS, field(raw, "verdict"), child_path(path, "verdict"))?
+    AnswerEntry { id, answer: CandidateAnswer { review_id, verdict, rationale } }
+}

@@ -1,0 +1,106 @@
+namespace ariadne
+
+priv const RECORDED_NAMES: u64 = 250
+priv const LIVE_NAMES: u64 = 40_000
+priv const IMPORT_PIECES: [str; 34] = [
+    "@docs/a.md", "@a", "@", "a@b.c", "é@x", "`", "`", "``", "```", "```\n", "```js\n", "~~~\n", "\n", "\n", " ", " ", "\\", "\\ ", "#frag", ".", ",;:", ")]}>", "**", "_'\"", "\u{2028}", "\u{A0}", "é", "@/abs", "@~/x", "\0", "\r\n", "x/", "🦊", "\u{FEFF}",
+]
+priv const PINNED_IMPORTS: [str; 12] = [
+    "@docs/a.md, **@b.md** and (@c.md#part).", "a `@code` and ``@more ` code`` but @prose", "\\`@one` two`", "```\n@in\n```\n@out", "```\n@open fence", "~~~\n@in\n```\n@in\n~~~~\n@out", "@a\\ b.md @a\\b.md", "@#x @. @~ @/ @..", "x@y @\u{A0}z @é.md", "    ```\n@a\n    ```", "`a``b` @c", "@a@b @@c",
+]
+priv const LAUNCHER_PIECES: [str; 30] = [
+    ".config", "mise", ".mise", "config", "conf.d", ".toml", ".toml", "/", "/", "/", ".", "a", ".yarn", "releases", "plugins", ".rtx", "package.json", "mise.toml", ".miserc", "miserc", "\n", "\u{2028}", ".npmrc", ".nvmrc", "rust-toolchain", "packages/app/", ".yarnrc.yml", ".node-version", "é", "ci",
+]
+priv const MANIFEST_VALUES: [str; 29] = [
+    "\"a\"", "\"\\u0061\"", "1", "1.0", "100", "1e2", "-0", "0", "-0.0", "1e999", "-1e999", "null", "true", "false", "{}", "[]", "[1,2]", "[2,1]", "[1]", "{\"a\":1,\"b\":2}", "{\"b\":2,\"a\":1}", "{\"a\":1,\"a\":2}", "{\"a\":2}", "{\"__proto__\":1}", "{\"__proto__\":null}", "{\"a\":{\"b\":[1]}}", "{\"2\":1,\"1\":1}", "{\"1\":1,\"2\":1}", "{\"a\":1,\"b\":2,\"c\":3}",
+]
+priv const BROKEN_MANIFESTS: [str; 8] = ["", "[]", "null", "{", "1", "\"x\"", "\u{FEFF}{}", "{\"volta\":1,}"]
+priv const SIDE_MODES: [str; 7] = ["100644", "100644", "100644", "100755", "120000", "000000", "160000"]
+
+test "review: instructions import the same paths as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-imports")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("imported-paths")?
+        let live: u64 = if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 }
+        for (title, texts) in [("pinned", PINNED_IMPORTS.to_vec()), ("thrown", thrown_texts(201, RECORDED_NAMES, IMPORT_PIECES, 9)), (LIVE_TITLE, thrown_texts(202, live, IMPORT_PIECES, 14))] {
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for text in texts {
+                asked.push(clikit.str_json(text))
+                own.push(compact_json(texts_json(imported_paths(text))))
+            }
+            compare_lines(mut r, t.path(), title, "imported-paths", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "review: the files that choose a program are the same as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-launchers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("launchers")?
+        let live: u64 = if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 }
+        let manifests: Vec<str> = ["package.json", "packages/app/package.json"]
+        let known: Set<str> = Set.new()
+        for path in manifests { let _ = known.insert(path.clone()) }
+        let rules = launcher_rules(known)
+        for (title, seed, count) in [("thrown", 203u64, RECORDED_NAMES), (LIVE_TITLE, 204, live)] {
+            let g = std.rand.seeded(seed)
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for path in thrown_texts(seed, count, LAUNCHER_PIECES, 6) {
+                let link = g.below(2) == 0
+                asked.push(members_json([("link", .Bool(link)), ("manifests", texts_json(manifests)), ("path", clikit.str_json(path))]))
+                own.push("${is_launcher(rules, path, link)}")
+            }
+            compare_lines(mut r, t.path(), title, "launchers", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn thrown_manifest(mut g: std.rand.Rng) -> str {
+    if g.below(12) == 0 { return BROKEN_MANIFESTS[g.below(BROKEN_MANIFESTS.len)].clone() }
+    let members: Vec<str> = []
+    for _ in 0..g.below(4) { members.push("\"${["packageManager", "devEngines", "volta", "scripts"][g.below(4)]}\":${MANIFEST_VALUES[g.below(MANIFEST_VALUES.len)]}") }
+    "{${std.text.join(members, ",")}}"
+}
+
+test "review: a manifest counts as changed when another program may start, as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-manifests")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("review-manifests")?
+        let pairs: Vec<(str, str)> = []
+        for left in MANIFEST_VALUES {
+            for right in MANIFEST_VALUES { pairs.push(("{\"volta\":$left}", "{\"volta\":$right}")) }
+        }
+        let g = std.rand.seeded(205)
+        for _ in 0..if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 } { pairs.push((thrown_manifest(mut g), thrown_manifest(mut g))) }
+        let kept = MANIFEST_VALUES.len * MANIFEST_VALUES.len
+        for (title, first, last) in [("values", 0u64, kept), (LIVE_TITLE, kept, pairs.len())] {
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for i in first..last {
+                let modes = if title == LIVE_TITLE { [SIDE_MODES[g.below(SIDE_MODES.len)], SIDE_MODES[g.below(SIDE_MODES.len)]] } else { ["100644", "100755"] }
+                asked.push(list_json([side_json(modes[0], pairs[i].0), side_json(modes[1], pairs[i].1)]))
+                own.push(if manifest_launches(manifest_of(modes[0], pairs[i].0), manifest_of(modes[1], pairs[i].1)) { "1" } else { "0" })
+            }
+            compare_lines(mut r, t.path(), title, "review-manifests", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn side_json(mode: str, text: str) -> std.json.Value {
+    members_json([("mode", clikit.str_json(mode)), ("text", clikit.str_json(text))])
+}
+
+/// What `manifest_at` gives for a side with this mode whose blob is `text`.
+priv fn manifest_of(mode: str, text: str) -> Option<std.json.Value> {
+    let side = ChangeSide { mode: mode.clone(), oid: "" }
+    if !is_present(side) { return .Some(std.json.object().finish()) }
+    if is_regular_file(side) { manifest_in(text) } else { .None }
+}

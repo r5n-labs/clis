@@ -1,0 +1,77 @@
+namespace ariadne
+
+priv const RECORDED_VERDICTS: u64 = 250
+priv const LIVE_VERDICTS: u64 = 40_000
+priv const PINNED_ANSWERS: [str; 18] = [
+    "", " \n\u{A0}", "pass", "{\"verdict\":\"pass\",\"findings\":[]}", "```json\n{\"verdict\":\"pass\",\"findings\":[]}\n```", "```\r\n{\"verdict\":\"pass\",\"findings\":[]}\r\n```", "``` json\n{\"verdict\":\"pass\",\"findings\":[]}\n```", "```json \t\n{\"verdict\":\"pass\",\"findings\":[]}\n\n```\n",
+    "```json\n```", "```\n\n```", "```json\n{\"verdict\":\"pass\",\"findings\":[]}```", "````\n{\"verdict\":\"pass\",\"findings\":[]}\n````", "Here:\n```json\n{\"verdict\":\"pass\",\"findings\":[]}\n```", "{\"verdict\":\"escalate\",\"findings\":[],\"question\":\"  Which?\\n\"}", "{\"verdict\":\"pass\",\"findings\":[],\"question\":null}",
+    "{\"verdict\":\"escalate\",\"findings\":[]}", "{\"verdict\":\"fail\",\"verdict\":\"pass\",\"findings\":[]}", "[{\"verdict\":\"pass\"}]",
+]
+
+priv fn thrown_finding(mut g: std.rand.Rng) -> str {
+    let members: Vec<(str, str)> = [
+        ("severity", js_string(["critical", "major", "minor", "info", "bad"][std.num.min(g.below(9), 4)])), ("file", ["null", "\"src/a.ts\"", "\"\"", "\"é\""][g.below(4)].clone()), ("line", ["null", "12", "1", "0", "1.5", "7.0"][g.below(6)].clone()), ("summary", js_string(["Wrong.", "é\nx", "a"][g.below(3)])),
+    ]
+    if g.below(30) == 0 { members.push(("note", "1")) }
+    thrown_object(mut g, 40, members)
+}
+
+priv fn thrown_verdict(mut g: std.rand.Rng) -> str {
+    let findings: Vec<str> = []
+    for _ in 0..g.below(4) { findings.push(thrown_finding(mut g)) }
+    let verdict = ["pass", "fail", "escalate", "maybe"][std.num.min(g.below(10), 3)]
+    let members: Vec<(str, str)> = [("verdict", js_string(verdict)), ("findings", "[${std.text.join(findings, ",")}]")]
+    if (verdict == "escalate") != (g.below(12) == 0) { members.push(("question", js_string([" Which one? ", "", "\n", "Ω?"][g.below(4)]))) }
+    if g.below(3) == 0 { members.push(("candidates", mostly(mut g, 4, "[{\"id\":\"a\"}]"))) }
+    let text = thrown_object(mut g, 40, members)
+    match g.below(6) {
+        0 => "```json\n$text\n```",
+        1 => "\n ```\r\n$text\r\n``` ",
+        2 => "$text\n",
+        _ => text,
+    }
+}
+
+priv fn finding_json(finding: ReviewFinding) -> std.json.Value {
+    members_json([
+        ("file", clikit.opt_json(finding.file)), ("line", if finding.line is .Some(line) { count_json(line) } else { .Null }), ("severity", clikit.str_json(name_of(REVIEW_SEVERITIES, finding.severity))), ("summary", clikit.str_json(finding.summary)),
+    ])
+}
+
+priv fn verdict_forms(output: str, keys: [str]) -> str {
+    match parse_verdict(output, keys) {
+        .Unread(problem) => compact_json(list_json([clikit.str_json(problem), .Null, js_object([])])),
+        .Read { verdict, extras } => {
+            let findings: Vec<std.json.Value> = []
+            let told: Vec<str> = []
+            for finding in verdict.findings {
+                findings.push(finding_json(finding))
+                told.push(describe_finding(finding))
+            }
+            let own = members_json([("findings", js_list(findings)), ("question", clikit.opt_json(verdict.question)), ("verdict", clikit.str_json(name_of(VERDICT_NAMES, verdict.verdict)))])
+            compact_json(list_json([.Null, own, js_object(extras.clone()), texts_json(told), count_json(blocking_findings(verdict).len())]))
+        },
+    }
+}
+
+test "review: the verdict of a reviewer is read as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-verdict")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("review-verdicts")?
+        let g = std.rand.seeded(221)
+        let thrown_ones: Vec<str> = []
+        for _ in 0..RECORDED_VERDICTS + if is_live(r) { live_rounds(LIVE_VERDICTS) } else { 0 } { thrown_ones.push(thrown_verdict(mut g)) }
+        for (title, outputs) in [("pinned", PINNED_ANSWERS.to_vec()), ("thrown", thrown_ones.slice(0, RECORDED_VERDICTS)), (LIVE_TITLE, thrown_ones.slice(RECORDED_VERDICTS, thrown_ones.len()))] {
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for output in outputs {
+                let keys: Vec<str> = if g.below(2) == 0 { ["candidates"] } else { [] }
+                asked.push(members_json([("keys", texts_json(keys)), ("output", clikit.str_json(output))]))
+                own.push(verdict_forms(output, keys))
+            }
+            compare_lines(mut r, t.path(), title, "review-verdicts", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
