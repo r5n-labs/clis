@@ -1,5 +1,26 @@
 # @r5n/atlas
 
+## 🐛 0.10.2 (2026-12-27)
+
+### 🪨 Build
+
+- [`8510068`](https://github.com/r5n-labs/clis/commit/8510068) build(blood): build with Blood 0.0.25 (#262)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  The ownership check is stricter since 0.0.24: a text that is taken out of a
+  borrowed value has to be cloned. That affects one function of hydra, one of
+  argus and five tests of argus.
+  
+  Blood also tells EPERM from EACCES since 0.0.24. The tables of hydra and
+  sisyphus that turn an error into the words of Node have a default arm, so the
+  compiler did not point at them: sisyphus would have called a refused
+  operation EIO. Both say EPERM now; before, they said EACCES.
+  </details>
+
 ## 🐛 0.10.1 (2026-12-26)
 
 ### 🪨 Bug fixes
