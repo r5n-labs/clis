@@ -1,0 +1,82 @@
+namespace ariadne
+
+/// Compares `stories`, each a title and a script behind `scripts/queue-story.sh`, with the recording `name`. Each
+/// version runs a story in an empty home of its own.
+priv fn compare_queues(name: str, stories: [(str, str)]) needs { UserPlaces, FileMode, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    try {
+        for (title, story) in stories {
+            let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
+            for home in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(home)? }
+            let expected = answer(mut r, title, theirs, "queue-story", [story.clone()])?
+            assert_same(title, expected, told_queue_story(mine, story)?)
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
+}
+
+/// What `story` prints when the ari of its home `home` is this one.
+priv fn told_queue_story(home: str, story: str) -> str needs { UserPlaces, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let root = package_root()?
+    for (name, words) in [("ari", "ari"), ("person", "ari person")] {
+        let program = std.path.join(home, "bin/$name")
+        put(program, "#!/bin/sh\nexec '$root/.build/helper' $words \"$$@\"\n")?
+        change_mode(program, 0o755)?
+    }
+    provide { std.sys.Env.Fixed(fixture_env(home, [])?) } {
+        require_own_home(home)?
+        let script = "${read_file(std.path.join(root, "scripts/queue-story.sh"))?}\n$story"
+        let ran = run_program(Program { argv: ["sh", "-c", script, "story"], cwd: home.clone() })?
+        if !ran.stderr.is_empty() { fail plain_fault("The story says ${decoded(ran.stderr.view_of())}") }
+        let names: Vec<str> = ["perl", std.path.join(root, "scripts/queue-story.pl"), home.clone(), current_place()?.host]
+        let told = run_program(Program { argv: names, input: .Some(decoded(ran.stdout.view_of())) })?
+        "${decoded(told.stdout.view_of())}exit ${exit_number(ran.exit)}"
+    }
+}
+
+/// What `story` prints, in an empty home below `dir`, where only this version runs it.
+priv fn own_story(dir: str, name: str, story: str) -> str needs { UserPlaces, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let home = std.path.join(dir, name)
+    std.sys.Fs.make_dir_all(home)?
+    told_queue_story(home, story)?
+}
+
+test "queue: a task whose record only Blood cannot read is no pass, and the others go on" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-only-record")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let told = own_story(real_path(t.path())?, "record", r#"
+project
+agent "$WORK"' && ari done >/dev/null 2>&1; [ "$id" != a ] || { sed "s/\"attempts\": [0-9]*/\"attempts\": 1e300/" .ari/tasks/a.json >"$HOME/record"; cat "$HOME/record" >.ari/tasks/a.json; }'
+ready a
+ready b
+commit tasks
+ari run --all --json
+told commits git log --format=%s main..ari/integration
+"#)?
+        for words in ["\"outcome\": \"skipped\"", "attempts is too large: ari counts up to 18446744073709551615", "\n= 1\n-- commits\nb\nexit 0"] {
+            if !told.contains(words) { assert_same("record", words, told) }
+        }
+    }
+}
+
+test "queue: what this version leaves out is refused before anything runs" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-left-out")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for (name, members, words) in [
+            ("workers", "", "--workers 2"),
+            ("configured", ",\"run\":{\"workers\":2}", ""),
+            ("notify", ",\"run\":{\"notify\":{\"command\":[\"true\"]}}", ""),
+            ("watch", "", "--watch"),
+        ] {
+            let told = own_story(dir, name, "project '$members'\nagent \"$$WORK\"\nready a\ncommit tasks\nari run --all $words --json\nturns\ntold branches git branch --format='%(refname)'\ntold files run_files\n")?
+            let end = "\n= 1\n-- branches\nrefs/heads/main\n-- files\nexit 0"
+            if !(told.contains("\"_tag\": \"NotInThisVersion\"") && told.ends_with(end)) { assert_same(name, end, told) }
+        }
+    }
+}

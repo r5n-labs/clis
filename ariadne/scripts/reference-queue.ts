@@ -284,6 +284,7 @@ export const queueQueries: Record<string, Query> = {
     const { pathsUnder } = await queue("paths");
     const { stableStringify } = await loadSource("domain/json.ts");
     const { readLease, storeLease } = await queue("lease");
+    const { newestReport } = await queue("report");
     const { readWorkerResult } = await workerActs();
     const paths = pathsUnder(home(), home());
     const kinds: Record<string, (text: string) => unknown> = {
@@ -299,6 +300,10 @@ export const queueQueries: Record<string, Query> = {
       lock: (text) => {
         put(paths.run, "lock.json", text);
         return readRunLock(paths);
+      },
+      report: (text) => {
+        put(paths.reports, "20260101-000000-000.json", text);
+        return newestReport(paths);
       },
       worker: (text) => {
         put(home(), "worker.json", text);
@@ -360,12 +365,59 @@ export const queueQueries: Record<string, Query> = {
     }
     return "";
   },
+  "queue-story": () => {
+    requireOwnHome(home());
+    const runner = `#!/bin/sh\nexec '${process.execPath}' --no-env-file --config=/dev/null`;
+    put(home(), "bin/ari", `${runner} '${join(checkout, "packages/ariadne/src/cli.ts")}' "$@"\n`, true);
+    put(home(), "bin/person", `${runner} '${Bun.main}' '${checkout}' story-person "$@"\n`, true);
+    const story = [join(import.meta.dir, "queue-story.sh"), "utf8"] as const;
+    const script = `${readFileSync(...story)}\n${inputs[0]}`;
+    const ran = Bun.spawnSync(["sh", "-c", script, "story"], { cwd: home(), env: process.env, stderr: "inherit" });
+    const names = ["perl", join(import.meta.dir, "queue-story.pl"), home(), hostname()];
+    const told = Bun.spawnSync(names, { stderr: "inherit", stdin: ran.stdout });
+    return `${told.stdout.toString()}exit ${ran.exitCode}`;
+  },
+  "story-person": async () => {
+    requireOwnHome(process.env.HOME ?? "");
+    requireInside(process.env.HOME ?? "", home());
+    const { trustConfig } = await agentActs();
+    const { amendTask, approveStage, resolveTask } = await loadSource("services/workflow.ts");
+    const [act = "", id = "", text = ""] = inputs;
+    const acts: Record<string, () => unknown> = {
+      accept: () => amendTask(home(), id, text, { signer: null }),
+      answer: () => resolveTask(home(), id, text, { signer: null }),
+      approve: () => approveStage(home(), id, "A person", { signer: null }),
+      trust: () => trustConfig?.(home()),
+    };
+    if (!acts[act]) throw new Error(`A person has no act ${act}`);
+    await acts[act]();
+    return "";
+  },
   "worker-environment": async () => {
     const { workerEnvironment } = await loadSource("services/run-worker-process.ts");
     const { stableLine } = await loadSource("domain/json.ts");
     for (const name of Object.keys(process.env)) delete process.env[name];
     Object.assign(process.env, input(0));
     return stableLine(workerEnvironment()).trimEnd();
+  },
+  "make-dirs": () => {
+    const root = join(home(), "ts");
+    requireInside(home(), root);
+    return inputLines((path: string) => {
+      try {
+        mkdirSync(`${root}/${path}`, { recursive: true });
+        return "made";
+      } catch (error) {
+        return (error as Error).message.replaceAll(root, "<dir>");
+      }
+    });
+  },
+  "run-overlap": async () => {
+    const { globsMeet, staticPrefix, tasksConflict } = await loadSource("domain/run-overlap.ts");
+    return inputLines(([scope, lock, other, otherLock]: string[]) => {
+      const conflict = tasksConflict({ lock: [lock], scope: [scope] }, { lock: [otherLock], scope: [other] });
+      return `${JSON.stringify(staticPrefix(scope ?? ""))} ${globsMeet(scope, other)} ${conflict}`;
+    });
   },
   "queue-words": async () => {
     const { lastLines, reasonOf } = await queue("git");

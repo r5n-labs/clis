@@ -168,21 +168,24 @@ priv fn lock_place(host: str, space: str) -> LockPlace {
     LockPlace { host: host.clone(), process_space: if space.is_empty() { .None } else { .Some(space.clone()) } }
 }
 
-priv const QUEUE_FILE_BASES: [(str, str); 7] = [
+priv const FULL_QUEUE_REPORT: str = r#"{"branch":"b","diverged":true,"drafts":[{"id":"x","worktree":null},{"id":"y","worktree":"/w/a"}],"endedAt":"e","kept":[{"worktree":"/w/k","reason":"held"}],"notOnBranch":["n"],"reason":"r","recovered":[{"detail":"d","id":null,"kind":"lock"},{"detail":"d","id":"a","kind":"cleaned-up"}],"root":"/w","run":"r","startedAt":"s","state":"failed","tasks":[{"action":{"command":"c","cwd":"/w"},"branch":"t/a","changed":true,"commit":"h","costUsd":0.25,"design":"/w/d.md","durationMs":7,"id":"a","interruptedLog":"/l","log":"/l","outcome":"integrated","reason":"r","stage":"implement","tail":"x","tokens":{"cacheRead":3,"cacheWrite":2,"input":100,"output":5,"reasoning":null},"turnCount":2,"usageTurns":1,"worker":{"exitCode":null,"log":"/l","result":"/r"},"worktree":"/w/a"}],"tip":"h","version":1,"waitingOn":[{"dependsOn":["a"],"id":"b"}],"warnings":["w"],"workers":2}"#
+priv const BARE_QUEUE_REPORT: str = r#"{"branch":"b","diverged":false,"drafts":[],"endedAt":null,"kept":[],"notOnBranch":[],"reason":null,"recovered":[],"root":"/w","run":"r","startedAt":"s","state":"running","tasks":[],"tip":null,"version":1,"waitingOn":[],"warnings":[],"workers":1}"#
+priv const QUEUE_FILE_BASES: [(str, str); 9] = [
     ("lease", FULL_LEASE), ("lease", BARE_LEASE),
     ("lock", r#"{"version":1,"run":"r","pid":4242,"host":"h","start":null,"root":"/w","branch":"b","startedAt":"t"}"#),
     ("lock", r#"{"version":1,"run":"r","pid":4242,"host":"h","processSpace":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","start":"s","root":"/w","branch":"b","startedAt":"t"}"#),
     ("branch", r#"{"version":1,"branch":"b","tip":"t","next":null}"#),
     ("worker", r#"{"agent":"queue","outcome":"waiting","reason":"Stage design waits for a person","settles":[],"task":"t-one","turns":[],"waitsFor":"approval"}"#),
     ("worker", r#"{"error":{"_tag":"ConfigNotTrusted","causes":[],"exitCode":1,"hint":"Run it","message":"No"},"future":1}"#),
+    ("report", FULL_QUEUE_REPORT), ("report", BARE_QUEUE_REPORT),
 ]
 priv const QUEUE_FILE_VALUES: [str; 28] = [
     "null", "true", "false", "0", "1", "2", "-1", "1.5", "1e3", "9007199254740991", "9007199254740992", "\"\"", "\"x\"", "\"1\"", "[]", "{}", "[null]", "\"done\"", "\"blocked\"", "\"unavailable\"", "\"contract\"",
     "\"integration\"", "\"skipped\"", "\"swap\"", "\"conflict\"", "\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbB\"", "\"gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg\"", "{\"cwd\":\"\",\"command\":\"\"}",
 ]
 priv const QUEUE_FILE_NAMES: [str; 12] = ["version", "x", "__proto__", "processSpace", "skippedRuns", "interrupted", "interruptedRuns", "history", "lastFailureAt", "error", "waitsFor", "hint"]
-priv const RECORDED_QUEUE_FILES: u64 = 420
-priv const LIVE_QUEUE_FILES: u64 = 6_000
+priv const RECORDED_QUEUE_FILES: u64 = 540
+priv const LIVE_QUEUE_FILES: u64 = 9_000
 
 test "lease: the files of a run are read, or refused, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live } {
@@ -259,6 +262,11 @@ priv fn file_value(paths: RunPaths, kind: str, text: str) -> std.json.Value need
             let named = lease.clone()
             named.task = "a"
             clikit.str_json(stable_stringify(lease_json(named)))
+        },
+        "report" => {
+            let path = run_report_path(paths, "20260101-000000-000")
+            put(path, text) catch { e => fail file_fault("open", path, e) }
+            queue_report_json(newest_report(paths)?, .ReadBack)
         },
         "lock" => {
             put(paths.lock, text) catch { e => fail file_fault("open", paths.lock, e) }
