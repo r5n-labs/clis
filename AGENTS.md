@@ -1,14 +1,13 @@
 # R5N CLI Monorepo - Agent Guidelines
 
-Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas, sisyphus, hydra and the unreleased port of argus.
+Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas, sisyphus, hydra and argus.
 
 This file holds what every change needs. **Before changing a directory listed here, read its own guide:**
 
 | Directory | Guide covers |
 |-----------|--------------|
-| [`packages/argus`](packages/argus/AGENTS.md) | review state, performance tests, grammars |
 | [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
-| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md), [`argus`](argus/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers, for hydra the runner lifecycle and supervisor, for argus, the port of `packages/argus`, its shared state files and recordings |
+| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md), [`argus`](argus/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers, for hydra the runner lifecycle and supervisor, for argus the review state, syntax engine, model calls and recordings |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -20,18 +19,18 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Task | Command |
 |------|---------|
 | Build all CLIs (startup timed after every package has built) | `bun run build` |
-| Build one package | `bun --filter @r5n/argus build` |
+| Build one package | `bun --filter @r5n/ariadne build` |
 | Lint and format (writes), or read-only | `bun lint`, `bun biome check` |
 | Check file sizes | `bun run lint:size` |
 | Preview a diff's argus checks (no model call) | `bun argus run --dry-run --base <rev>` |
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
-| Run some tests, or tests by name | `bun test packages/argus/tests --timeout 30000`, `bun test -t "pattern"` |
+| Run some tests, or tests by name | `bun test packages/ariadne/tests --timeout 30000`, `bun test -t "pattern"` |
 | Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area); `sh sisyphus/scripts/test.sh`; `sh hydra/scripts/test.sh`; `sh argus/scripts/test.sh`. Run `blood pkg fetch` once per checkout, and one `blood` command at a time |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
-| Run or debug a CLI from source | `bun argus <command>`, `bun argus:dbg <command>` (also `ari`) |
-| Run the sisyphus that releases this repository | `bun sis <command>`: the published version that the catalog pins, not the sources in `sisyphus/` |
+| Run or debug ariadne from source | `bun ari <command>`, `bun ari:dbg <command>` |
+| Run the sisyphus that releases this repository, or the argus that reviews it | `bun sis <command>`, `bun argus <command>`: the published versions that the catalog pins, not the sources in `sisyphus/` and `argus/` |
 | Describe a CLI for tools | `bun ari --help --json` (`<command> --help --json` for one command) |
 
 ## Core Mandates
@@ -50,12 +49,11 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 ```
 packages/
   core/      @r5n/cli-core  private framework v1: defineCli, defineCommand, strict args, JSON output contract, prompts, ConfigManager, Exit
-  argus/     @r5n/argus     published: incremental syntax-aware reviews with decision models
   ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
 atlas/       @r5n/atlas     published: profile-based env composition, one native Blood binary per platform (see atlas/AGENTS.md)
 sisyphus/    @r5n/sisyphus  published: monorepo versioning and releases via "stones", one native Blood binary per platform (bins: sis, sisyphus)
 hydra/       @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager, one native Blood binary per platform
-argus/       the Blood port of @r5n/argus, unpublished until it replaces packages/argus
+argus/       @r5n/argus     published: incremental syntax-aware reviews with decision models, one native Blood binary per platform; argus/viewer is its HTML viewer in TypeScript
 clikit/      Blood library: the CLI shell every Blood CLI shares; workspace.blood lists the members (docs/blood-layout.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packaging of the Blood CLIs, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```
@@ -72,8 +70,8 @@ tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packagi
 | `.github/workflows/*.yml` `BUN_VERSION` | `1.4.5` (exact: every job installs the same release through `tools/github/setup`, which wraps the pinned `oven-sh/setup-bun`) |
 | Release workflow `NPM_VERSION` | `11.21.3` (latest npm 11), bootstrapped into `$RUNNER_TEMP` |
 | `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` 1.2.20, 1.3.2 (the last release before `--no-env-file`) and `BUN_VERSION`; move the last with `BUN_VERSION` |
-| `workspace.blood` `toolchain` | Blood `0.0.23` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together, then run `sh tools/blood/notices.sh`, and `blood pkg update` in `sisyphus/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
-| Everything else | the root `workspaces.catalog`, also of `@r5n/sisyphus`, the version that releases this repository; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
+| `workspace.blood` `toolchain` | Blood `0.0.25` for every Blood member (`blood check` and `blood lint` at the root cover them all); `tools/github/blood/install.sh` pins each platform archive's SHA-256, so move both together, then run `sh tools/blood/notices.sh`, and `blood pkg update` in `sisyphus/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
+| Everything else | the root `workspaces.catalog`, also of `@r5n/sisyphus` and `@r5n/argus`, the versions that release and review this repository; `bun.lock` records it, and publishing resolves `catalog:` and drops `devDependencies` |
 
 ## Code Style
 

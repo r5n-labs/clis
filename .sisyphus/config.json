@@ -72,6 +72,24 @@
   "stones": [],
   "tag": "latest",
   "units": {
+    "argus": {
+      "root": "argus",
+      "members": [
+        "argus/npm/argus-darwin-arm64/package.json",
+        "argus/npm/argus-linux-x64/package.json",
+        "argus/npm/argus-linux-arm64/package.json",
+        "argus/npm/argus/package.json"
+      ],
+      "versionFiles": [
+        { "path": "argus/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "argus/src/cli/version.blood", "pattern": "^priv const VERSION: str = \"([^\"]+)\"$" }
+      ],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh argus/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "argus/.build/npm/tarballs",
+        "outputs": ["argus/.build/**"]
+      }
+    },
     "atlas": {
       "root": "atlas",
       "members": [

@@ -157,10 +157,7 @@ jobs:
         run: bun run build
 
       - name: Verify CLI executables
-        run: |
-          ./packages/argus/dist/cli.js --version
-
-          ./packages/ariadne/dist/cli.js --version
+        run: ./packages/ariadne/dist/cli.js --version
 
       - name: Upload the built packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -202,13 +199,10 @@ jobs:
           ./packages/ariadne/dist/cli.js --help
           ./packages/ariadne/dist/cli.js --version
 
-      - name: Test Argus bundled CLI
-        run: bun packages/argus/scripts/smoke.ts
-
       - name: Check CLI self-descriptions
         run: |
           set -euo pipefail
-          for cli in argus ariadne; do
+          for cli in ariadne; do
             echo "Checking $cli --help --json"
             "./packages/$cli/dist/cli.js" --help --json | jq -e .commands > /dev/null
           done
@@ -242,7 +236,7 @@ jobs:
             oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
         run: |
           set -euo pipefail
-          clis="argus ariadne"
+          clis="ariadne"
           probe="$(mktemp -d)"
           mkdir "$probe/project"
           printf 'R5N_PROBE=env-file\n' > "$probe/project/.env"
@@ -419,9 +413,16 @@ jobs:
           binary="$RUNNER_TEMP/argus-release/argus-$PLATFORM"
           report="$(sh argus/scripts/build-release.sh "$binary" | tee /dev/stderr | tail -n 1)"
           echo "\`argus-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Review a small project with the release binary of argus
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: |
+          set -- "$RUNNER_TEMP/argus-release/argus-$PLATFORM"
           if [ "$PLATFORM" = linux-x64 ]; then
-            qemu-x86_64 -cpu qemu64 "$binary" --version
+            set -- qemu-x86_64 -cpu qemu64 "$@"
           fi
+          sh argus/scripts/smoke-test.sh "$@"
 
       - name: Update a service of Hydra 2 to the packed packages
         env:

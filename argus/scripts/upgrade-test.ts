@@ -20,6 +20,7 @@ const SYSTEM_PATH = "/usr/bin:/bin";
 const PATH = process.env.PATH ?? SYSTEM_PATH;
 const PATH_WITH_BUN = `${dirname(process.execPath)}:${SYSTEM_PATH}`;
 const MAX_QUESTIONS = 16;
+const SOURCE = "export function total(values: number[]): number {\n  return values.length;\n}\n";
 
 const releases: Record<string, Release> = {};
 const tarballs: Record<string, string> = {};
@@ -157,6 +158,10 @@ async function survivesUpdate({ install, name, root }: Installer, former: Manife
   assert.equal(project.config(), written);
   await argus(["config", "set", "maxQuestions", String(MAX_QUESTIONS)]);
   assert.deepEqual(JSON.parse(project.config()), { ...JSON.parse(written), maxQuestions: MAX_QUESTIONS });
+
+  fs.writeFileSync(join(project.directory, "total.ts"), SOURCE);
+  const plan = JSON.parse(await argus(["run", "--dry-run", "--json"]));
+  assert.deepEqual([plan.summary.files, plan.summary.pending, plan.skipped], [1, 1, []]);
 
   const fresh = newProject(`fresh project of ${name}`);
   await argus(["init"], fresh.directory);

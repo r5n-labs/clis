@@ -1,0 +1,70 @@
+# Upgrading
+
+[Argus](../README.md) / Upgrading
+
+## From 0.7 to 0.8
+
+Argus 0.8 is a native program instead of a script that Bun runs. Commands, options, `_tag`s, JSON documents, exit codes and the files in `.argus/` are the same, and [changes from the TypeScript Argus](changes-from-ts.md) lists every exception.
+
+### Platforms
+
+| Platform | Argus |
+| --- | --- |
+| macOS on Apple silicon; Linux on x64 and arm64 with glibc 2.36 or later | 0.8 |
+| Windows, Intel Macs, musl-based Linux such as Alpine, Linux with an older glibc | stay on 0.7 |
+
+On a platform of the second row, name the version when you install: `bun add -g @r5n/argus@0.7` or `npm install -g @r5n/argus@0.7`. It needs Bun, as before, and gets no further releases. Without the version you get 0.8, which does not run there: npm refuses to install it on Windows, on Intel Macs and Alpine `argus` exits 1 and names the platforms that it runs on, and with an older glibc the system reports the missing version.
+
+### Steps
+
+1. Update the package: `bun add -g @r5n/argus@latest` or `npm install -g @r5n/argus@latest`.
+2. Make sure that `curl` is on `PATH`. `argus run` sends its requests with it. macOS has it; a slim container image may not.
+3. If a script starts `dist/cli.js` of the package, let it start `argus` instead. That file is gone.
+4. If you gave Argus a certificate through `NODE_EXTRA_CA_CERTS`, name a file in `SSL_CERT_FILE` or `CURL_CA_BUNDLE`. These take the place of the certificates that curl trusts by default, so the file has to hold every one that you need.
+5. Run `argus run --dry-run` in a project that you reviewed before. Saved answers count as checked, so it should plan no more than 0.7 did.
+
+Nothing in `.argus/` has to be converted. Both versions read what the other wrote and respect each other's lock, so you can go back with `bun add -g @r5n/argus@0.7`.
+
+### What else is different
+
+- Bun is not needed any more, neither to install Argus nor to run it.
+- Text output is plain: no colours or frames. A failure begins with `error:`, its advice with `hint:`. Scripts that read text should use `--json`.
+- Questions and the menu are drawn on stderr, so `argus -i` and prompts need a terminal there too.
+- `NODE_TLS_REJECT_UNAUTHORIZED=0` no longer turns the check of certificates off, and a SOCKS proxy in `ALL_PROXY` is used instead of being passed over.
+- A signal during `argus run` first lets Argus save the answers that have arrived.
+- A configuration that is not UTF-8 is refused. 0.7 replaced each invalid byte and went on.
+
+## From 0.6 to 0.7
+
+Each removed command exits with code 2, the `_tag` `RetiredCommand` and a hint that names its replacement; `argus --help --json` lists them under `retired`.
+
+Upgrade Argus and [Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md) together. An older Ariadne starts `argus check`, which Argus rejects since 0.7 with exit 2 and `RetiredCommand`, and the Ariadne release published with Argus 0.7 fails against Argus 0.6 on the unknown `run --dry-run` option.
+
+| 0.6 command | Now |
+| --- | --- |
+| `argus check` | `argus run --dry-run` (same JSON document, plus `skipped`) |
+| `argus verify --import <file>` | `argus report verify <file>` |
+| `argus report evidence <id>` | `argus report show <id>` (takes review and evidence IDs) |
+| `argus report batch <n>` | `argus report export <n>` |
+| `argus report html [path]` | `argus report export --html [path]` |
+| `argus report create --llm` | `argus report create`, then `argus report export` |
+| `argus report create --llm --summary` | `argus report create` |
+| `argus report create --html <path>` | `argus report create`, then `argus report export --html <path>` |
+| `argus config show` | `argus config --json` (or `argus config` without a terminal) |
+| `argus config preset add <names...>` | `argus config preset <names...>` |
+| `argus config preset upgrade` | remove `methods/comment-accuracy` and `tests/test-quality` with `argus config question <group> <id> --remove`, then add `comment-contradictions contract-explanations test-meaningfulness test-promises` |
+| `argus config question add <group> --file <json>` | `argus config question <group> --file <json>` |
+| `argus config question edit <group> <id> --file <json>` | `argus config question <group> <id> --file <json>` |
+| `argus config question remove <group> <id>` | `argus config question <group> <id> --remove` |
+| `argus config set` or `argus config set <key>` (prompted for the rest) | `argus config set <key> <value>` (both are required; a missing one exits 2), or "Edit settings" in the `argus config` menu |
+
+The `comments` and `tests` presets are gone; questions that they added stay in existing configs and keep their review queues. Scripts translate as follows:
+
+```sh
+argus check --base main --json             # before
+argus run --dry-run --base main --json     # now
+argus verify --import verdicts.json        # before
+argus report verify verdicts.json          # now
+argus report batch 2 --snapshot "$id"      # before
+argus report export 2 --snapshot "$id"     # now
+```

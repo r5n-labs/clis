@@ -1,16 +1,19 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { ReferenceOptions, SourceCapabilities } from "../../packages/argus/src/analysis/contracts";
-import type { Project, SourceFile, SourceTarget } from "../../packages/argus/src/domain/source-target";
+import { eachCase, failure, input, inputs, loadSource, type Query } from "./reference-kit";
 import type {
   Binding,
   Expression,
   ModuleSymbols,
+  Project,
+  ReferenceOptions,
   Scope,
+  SourceCapabilities,
+  SourceFile,
+  SourceTarget,
   Unit,
   Use,
-} from "../../packages/argus/src/languages/typescript/symbols";
-import { eachCase, failure, input, inputs, loadSource, type Query } from "./reference-kit";
+} from "./reference-types";
 
 type LiteralTarget = readonly [names: readonly [id: string, group: string, source: string], strings: string[] | null];
 type LiteralFile = readonly [adapter: string, targets: readonly LiteralTarget[]];
