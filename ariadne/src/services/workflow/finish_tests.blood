@@ -1,0 +1,126 @@
+namespace ariadne
+
+/// Every end of a stage that needs no reviewer: refused, advanced with a snapshot, waiting, failed with and
+/// without an attempt, out of attempts, a contract and a pack that changed, and the last stage. One snapshot is
+/// kept, so the second one removes the first.
+priv const FINISH_STORY: str = r#"
+["doneDocument"]
+["finishStage","finish-it",false]
+["put",".ari/packs/three.yaml","name: three\nstages:\n  - name: first\n    instruction: Do the first part of {id}.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: Have it approved.\n    gates: [{ kind: scope }, { kind: approval }]\n  - name: third\n    instruction: Do the rest.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]\n"]
+["put",".ari/config.json","{\"snapshots\":{\"keep\":1}}"]
+["readied","Not yet","not-yet",{}]
+["begun","Finish it","finish-it",{"pack":"three","budget":{"attempts":2},"checks":{"works":{"run":"test -f .git/fine || { echo not fine; exit 1; }"}}}]
+["finishStage","not-yet",false]
+["doneDocument"]
+["doneDocument"]
+["finishStage",null,true]
+["at","2026-01-05T10:01:00.000Z"]
+["approveStage","finish-it","Ada",false]
+["doneDocument"]
+["finishStage","finish-it",true]
+["doneDocument"]
+["contract","finish-it",{"pack":"three","budget":{"attempts":2},"checks":{"works":{"run":"test -f .git/fine || { echo not fine; exit 1; }"}},"scope":["src/**","docs/**"]}]
+["doneDocument"]
+["finishStage","finish-it",true]
+["amendTask","finish-it","The scope was too small",null,false]
+["at","2026-01-05T10:02:00.000Z"]
+["doneDocument"]
+["doneDocument"]
+["resolveTask","finish-it","It is fine now",false]
+["sh","touch .git/fine; sed 's/select: all/select: criteria/' .ari/packs/three.yaml >.git/pack; cp .ari/packs/three.yaml .git/kept; cp .git/pack .ari/packs/three.yaml"]
+["doneDocument"]
+["sh","cp .git/kept .ari/packs/three.yaml"]
+["at","2026-01-05T10:03:00.000Z"]
+["doneDocument"]
+["doneDocument"]
+"#
+
+/// The snapshot of a stage that advanced cannot be made, is not wanted, or leaves a file out: the stage has
+/// advanced all the same, and ari says what is missing.
+priv const SNAPSHOT_FAILS_STORY: str = r#"
+["put",".ari/packs/seven.yaml","name: seven\nstages:\n  - { name: a, instruction: A., gates: [{ kind: scope }] }\n  - { name: b, instruction: B., gates: [{ kind: scope }] }\n  - { name: c, instruction: C., gates: [{ kind: scope }] }\n  - { name: d, instruction: D., gates: [{ kind: scope }] }\n  - { name: e, instruction: E., gates: [{ kind: scope }] }\n  - { name: f, instruction: F., gates: [{ kind: scope }] }\n  - { name: g, instruction: G., gates: [{ kind: artifact, path: 'src/{id}.md' }, { kind: artifact, path: 'src/{id}-more.md' }] }\n"]
+["begun","Save it","save-it",{"pack":"seven"}]
+["sh","echo in the way >.git/ari/snapshots"]
+["doneDocument"]
+["sh","rm .git/ari/snapshots; mkdir .git/ari/snapshots; chmod 555 .git/ari/snapshots"]
+["at","2026-01-05T10:01:00.000Z"]
+["doneDocument"]
+["sh","chmod 755 .git/ari/snapshots"]
+["put",".git/ari/snapshots/20260105T090000000Z.json","{\"v\":1}"]
+["at","2026-01-05T10:02:00.000Z"]
+["doneDocument"]
+["remove",".git/ari/snapshots/20260105T090000000Z.json"]
+["put",".ari/config.json","{\"snapshots\":{\"auto\":false}}"]
+["doneDocument"]
+["put",".ari/config.json","{}"]
+["sh","yes 'a line of the plan' 2>/dev/null | head -c 1048577 >src/save-it.md; cp src/save-it.md src/save-it-more.md"]
+["at","2026-01-05T10:03:00.000Z"]
+["finishStage","save-it",false]
+["sh","echo small >src/save-it.md; echo small >src/save-it-more.md"]
+["at","2026-01-05T10:04:00.000Z"]
+["doneDocument"]
+["at","2026-01-05T10:05:00.000Z"]
+["doneDocument"]
+"#
+
+/// Where a write is refused, everything before it is there and nothing after it: first the line of the
+/// journal, then the record, then the snapshot; for the last stage the record, then the journal goes, then the
+/// pointer.
+priv const WRITES_FAIL_STORY: str = r#"
+["put",".ari/packs/two.yaml","name: two\nstages:\n  - { name: first, instruction: Begin., gates: [{ kind: scope }] }\n  - { name: last, instruction: End., gates: [{ kind: checks, select: all, expect: pass }] }\n"]
+["begun","Write it","write-it",{"pack":"two","checks":{"works":{"run":"test -f .git/fine || { echo not fine; exit 1; }"}}}]
+["checkActive"]
+["sh","chmod 444 .git/ari/journal/write-it.jsonl"]
+["doneDocument"]
+["sh","chmod 644 .git/ari/journal/write-it.jsonl; chmod 555 .ari/tasks"]
+["at","2026-01-05T10:01:00.000Z"]
+["doneDocument"]
+["sh","chmod 755 .ari/tasks"]
+["at","2026-01-05T10:02:00.000Z"]
+["doneDocument"]
+["sh","chmod 555 .ari/tasks"]
+["doneDocument"]
+["sh","chmod 755 .ari/tasks; touch .git/fine; chmod 555 .git/ari/journal"]
+["at","2026-01-05T10:03:00.000Z"]
+["doneDocument"]
+["sh","chmod 755 .git/ari/journal"]
+["doneDocument"]
+["remove",".git/ari/active.json"]
+["begun","Write it again","write-it-again",{"pack":"two","checks":{"works":{"run":"true"}}}]
+["done"]
+["sh","chmod 555 .git/ari"]
+["at","2026-01-05T10:04:00.000Z"]
+["doneDocument"]
+["sh","chmod 755 .git/ari"]
+"#
+
+/// What git sees of the files of the task at each of its commands, without repeats: a stop between two writes
+/// leaves one of these states. The journal comes before the record, the record before the snapshot, and at the
+/// last stage the journal is gone before the pointer.
+priv const WRITES_ORDER_STORY: str = r#"
+["put",".ari/packs/two.yaml","name: two\nstages:\n  - { name: first, instruction: Begin., gates: [{ kind: scope }] }\n  - { name: last, instruction: End., gates: [{ kind: checks, select: all, expect: pass }] }\n"]
+["put",".ari/config.json","{\"snapshots\":{\"keep\":1}}"]
+["begun","Order it","order-it",{"pack":"two","checks":{"works":{"run":"test -f .git/fine || { echo not fine; exit 1; }"}}}]
+["sh","mkdir -m 700 .git/ari/journal; printf ' ' >.git/meddle.when"]
+["put",".git/meddle","lines=$(grep -c . .git/ari/journal/order-it.jsonl 2>/dev/null || true)\nrecord=$(grep -E '^  \"(stage|status|attempts)\"' .ari/tasks/order-it.json | tr -d ' \\n')\nsaved=$(command ls .git/ari/snapshots 2>/dev/null | tr '\\n' ' ')\nheld=no\nif [ -f .git/ari/active.json ]; then held=yes; fi\nseen=\"journal=${lines:-gone} $record snapshots=$saved held=$held\"\nif [ \"$(tail -n 1 .git/ari/journal/seen 2>/dev/null)\" != \"$seen\" ]; then echo \"$seen\" >>.git/ari/journal/seen; fi\nmv .git/meddled .git/meddle\n"]
+["at","2026-01-05T10:01:00.000Z"]
+["doneDocument"]
+["sh","echo failed >>.git/ari/journal/seen"]
+["at","2026-01-05T10:02:00.000Z"]
+["doneDocument"]
+["sh","echo last >>.git/ari/journal/seen; touch .git/fine"]
+["at","2026-01-05T10:03:00.000Z"]
+["doneDocument"]
+"#
+
+test "run: the end of a stage, with its snapshot and what stands when a write fails, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("run-finish")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-finish")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let stories: [(str, str); 4] = [("finish", FINISH_STORY), ("snapshot-fails", SNAPSHOT_FAILS_STORY), ("writes-fail", WRITES_FAIL_STORY), ("writes-order", WRITES_ORDER_STORY)]
+        for (title, story) in stories { assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, .Kept)? }
+        close_recording(r)?
+    }
+}

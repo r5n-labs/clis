@@ -23,7 +23,7 @@ const GIT_COMMAND = "git ";
 const RUN_VARIABLE = "ARI_RUN";
 const LEDGER = /^\.git\/ari\/run\/(logs|turns)(\/|\b)/;
 const TEMPORARY = /\b(ari-(?:base|verdicts)-)[A-Za-z0-9]{6}/g;
-const UNFINISHED_FILE = /\/\.\d+\.[0-9a-f-]{36}\.tmp/g;
+const UNFINISHED_FILE = /\/\.(?:\d+\.|ari-)[0-9a-f-]{36}\.tmp/g;
 
 const timeless = (text: string): string =>
   text
