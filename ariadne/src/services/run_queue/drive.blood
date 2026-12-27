@@ -1,0 +1,282 @@
+namespace ariadne
+
+/// What the turns of a task took when the last of them was settled. The hooks of a run keep it, and the run takes it
+/// after the agents.
+priv service SettledTotals {
+    fn keep(totals: LedgerTotals);
+    fn kept() -> Option<LedgerTotals>;
+}
+
+priv struct KeptTotals {
+    newest: Option<LedgerTotals> = .None
+}
+
+priv layer SettledTotals.Newest: SettledTotals {
+    let own: std.sync.Shared<std.sync.Mutex<KeptTotals>> = std.sync.Shared.new_mutex<KeptTotals>(KeptTotals {})
+    fn keep(totals: LedgerTotals) { std.sync.Shared.with_mutex<KeptTotals, ()>(own, |mut k: KeptTotals| { k.newest = .Some(totals.clone()) }) }
+    fn kept() -> Option<LedgerTotals> { std.sync.Shared.with_mutex<KeptTotals, Option<LedgerTotals>>(own, |mut k: KeptTotals| -> Option<LedgerTotals> { k.newest.clone() }) }
+}
+
+/// The hooks of a run over all tasks: those of the lease of the task `id`, and after each turn `report` is saved with
+/// what the turns of the task took.
+priv layer QueueHooks(paths: RunPaths, report: QueueReport, id: str): RunHooks needs { RunHooks, SettledTotals, Store } {
+    fn on_settled(settled: bool) fails { clikit.Fault } {
+        RunHooks.on_settled(settled)?
+        let entry: Option<ReportTask> = report.tasks.find({ task => task.id == id })
+        let .Some(before) = entry else { return }
+        let totals = task_totals(paths, report.run, id, before.outcome == .Unavailable)?
+        totals.interrupted_log = before.totals.interrupted_log.clone()
+        SettledTotals.keep(totals)
+        let now = report.clone()
+        show_totals(mut now, id, totals)
+        write_queue_report(paths, now)?
+    }
+    ..
+}
+
+/// Puts `totals` into what `report` says about the task `id`.
+priv fn show_totals(mut report: QueueReport, id: str, totals: LedgerTotals) {
+    for i in 0..report.tasks.len() { if report.tasks[i].id == id { report.tasks[i].totals = totals.clone() } }
+}
+
+/// `startNew`: makes a worktree for `task` and lets agents work in it.
+priv fn start_new_task(mut q: Queue, task: Task) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let id = task.contract.id.clone()
+    let context = worktree_context(q)
+    q.picked.insert(id.clone())
+    if existing_task_branch(context, id, q.tip)? is .Some(problem) { return enter_task(mut q, bare_task(id, .Skipped, problem))? }
+    let worktree = worktree_path(context, id)
+    if exists_at(worktree) { return enter_task(mut q, bare_task(id, .Skipped, "$worktree already exists and no run lease names it"))? }
+    let lease = fresh_lease(q, id, worktree)
+    write_lease(q.paths, lease)?
+    enter_task(mut q, report_entry(q, lease)?)?
+    let added = try add_worktree(context, id, q.tip)
+    if added is .Err(f) {
+        if !is_exit(f) { fail f }
+        remove_lease(q.paths, id)?
+        return enter_task(mut q, bare_task(id, .Skipped, reason_of(f)))?
+    }
+    let carried = try {
+        let problem = carry_files(context, worktree)?
+        let trust: CarriedTrust = if problem.is_none() { carried_trust(worktree)? } else { .NotNeeded }
+        (problem, trust)
+    }
+    match carried {
+        .Ok(found) => {
+            if found.0 is .Some(problem) { return discard_worktree(mut q, lease, problem, .None)? }
+            if found.1 == .Waiting { return wait_for_trust(mut q, lease)? }
+        },
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            return discard_worktree(mut q, lease, reason_of(f), .None)?
+        },
+    }
+    prepare_and_run(mut q, lease)?
+}
+
+/// `driveLease`: goes on with the task of `lease`, as `mark` says when an earlier run left it in the middle.
+priv fn drive_lease(mut q: Queue, lease: Lease, mark: Option<LeftMark>) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    q.picked.insert(lease.task.clone())
+    let resume: Option<RunResume> = if mark is .Some(.Resume(how)) { .Some(how) } else { .None }
+    let run: Option<str> = if resume.is_some() && q.workers > 1 { .None } else { .Some(q.run.clone()) }
+    let .Some(claimed) = claim_lease(q.paths, lease.task, q.me, run)? else {
+        if read_lease(q.paths, lease.task)? is .Some(current) {
+            keep_worktree(mut q.report.kept, current.worktree, "task \"${lease.task}\" is driven by pid ${current.pid}")
+        }
+        return save_report(q)?
+    }
+    if mark == .Some(.Commit) || lease.state is .Integration { return integrate_lease(mut q, claimed)? }
+    if resume is .Some(how) {
+        if is_bound_reached(mut q, claimed, how)? { return }
+        return run_task_loop(mut q, claimed, .Some(how))?
+    }
+    match task_view(lease.worktree, lease.task)?.task.record.status {
+        .Ready => if is_trust_ready(lease.worktree)? { prepare_and_run(mut q, claimed)? } else { wait_for_trust(mut q, claimed)? },
+        .Done => integrate_lease(mut q, claimed)?,
+        _ => run_task_loop(mut q, claimed, .None)?,
+    }
+}
+
+/// `prepareAndRun`: runs the commands of `run.setup`, starts the task and lets agents work on it.
+priv fn prepare_and_run(mut q: Queue, lease: Lease) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let before = setup_snapshot(lease.worktree)?
+    let started = try {
+        let problem = run_setup(worktree_context(q), lease.worktree)?
+        if problem.is_none() {
+            let _ = in_task_worktree(lease.worktree, lease.task, "starting task \"${lease.task}\"", try start_task(lease.worktree, lease.task))?
+        }
+        problem
+    }
+    match move started {
+        .Ok(problem) => if problem is .Some(why) { return discard_worktree(mut q, lease, why, before)? },
+        .Err(f) => if is_exit(f) { return discard_worktree(mut q, lease, reason_of(f), before)? } else { fail f },
+    }
+    run_task_loop(mut q, lease, .None)?
+}
+
+/// `startRunning`: notes that agents work on the task of `lease`. `false` when its contract is no longer the one that
+/// was frozen, and a person has to look at it.
+priv fn start_running(mut q: Queue, lease: Lease) -> bool needs { Store } fails { clikit.Fault } {
+    let id = lease.task.clone()
+    let _ = q.drivers.remove(id)
+    let running = patch_lease(q, id, |mut own: Lease| {
+        own.action = .None
+        own.agent = .None
+        own.interrupted = false
+        own.reason = .None
+        own.state = .Running
+        own.step = .None
+    })?
+    enter_task_with_stage(mut q, report_entry(q, running)?)?
+    if !task_inputs_changed(lease.worktree, id)? { return true }
+    settle_state(mut q, id, .Waiting, .Some(contract_reason(id)), .Contract)?
+    false
+}
+
+/// `runLoop`: lets agents work on the task of `lease` in this process.
+priv fn run_task_loop(mut q: Queue, lease: Lease, resume: Option<RunResume>) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let id = lease.task.clone()
+    q.current = .Some(id.clone())
+    let _ = q.worker.remove(id)
+    if !start_running(mut q, lease)? {
+        q.current = .None
+        return
+    }
+    let options = RunOptions { agent: q.options.agent.clone(), model: q.options.model.clone(), task: .Some(id.clone()), output: q.options.output, run: .Some(q.run.clone()), resume, unattended: true }
+    let ran: Result<RunReport, clikit.Fault> = .Err(plain_fault(""))
+    provide { SettledTotals.Newest } {
+        ran = provide { LeaseHooks(q.paths, id) } { provide { QueueHooks(q.paths, q.report, id), Interrupts.Marking(q.paths, id) } { try run_agent(lease.worktree, options) } }
+        if SettledTotals.kept() is .Some(totals) { show_totals(mut q.report, id, totals) }
+    }
+    let told = try in_task_worktree(lease.worktree, id, "the agent loop of task \"$id\"", move ran)
+    if told is .Err(f) && is_interruption(f) { fail f.clone() }
+    let _ = patch_lease(q, id, |mut own: Lease| { own.agent = .None })?
+    q.current = .None
+    match told {
+        .Ok(report) => settle_run(mut q, lease, report.ending)?,
+        .Err(f) => if is_exit(f) { fail_loop(mut q, id, f)? } else { fail f },
+    }
+}
+
+/// `freshLease`.
+priv fn fresh_lease(q: Queue, id: str, worktree: str) -> Lease needs { std.sys.Clock } {
+    Lease {
+        task: id.clone(),
+        run: q.run.clone(),
+        worktree: worktree.clone(),
+        branch: task_branch(id),
+        fork: q.tip.clone(),
+        state: .Creating,
+        pid: q.me.pid.to_u64(),
+        start: q.me.start.clone(),
+        updated: iso_now(),
+    }
+}
+
+/// `discard`: removes the worktree of a task that did not start, for `reason`. `before` is what git called changed
+/// before `run.setup`; without it nothing has run there.
+priv fn discard_worktree(mut q: Queue, lease: Lease, reason: str, before: Option<Vec<str>>) needs { Workflow } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let problem: Option<str> = if before is .Some(known) { restore_setup_output(lease.worktree, known)? } else { .None }
+    let cause = if problem is .Some(why) { "$reason; $why" } else { reason.clone() }
+    if remove_worktree(q.root, lease.worktree)? is .Some(refusal) {
+        let kept = patch_lease(q, lease.task, |mut own: Lease| {
+            own.action = .None
+            own.reason = .Some(cause.clone())
+            own.state = .Skipped
+        })?
+        let _ = keep_refused(mut q.report.kept, q.root, lease.worktree, refusal, .None)?
+        return enter_task_with_stage(mut q, report_entry(q, kept)?)?
+    }
+    let ref = task_branch_ref(lease.task)
+    if queue_revision(q.root, ref)? == .Some(lease.fork.clone()) { let _ = delete_ref(q.root, ref, lease.fork)? }
+    remove_lease(q.paths, lease.task)?
+    enter_task(mut q, bare_task(lease.task, .Skipped, cause))?
+}
+
+/// `integrateLease`: commits the done task of `lease`, puts it on the branch of the run and cleans up.
+priv fn integrate_lease(mut q: Queue, lease: Lease) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let id = lease.task.clone()
+    let contract = task_view(lease.worktree, id)?.task.contract.clone()
+    let task = DoneTask { id: id.clone(), worktree: lease.worktree.clone(), fork: lease.fork.clone(), title: contract.title.clone(), pack: contract.pack.clone(), reverify: lease.step == .Some(.Verify) }
+    let _ = patch_lease(q, id, |mut own: Lease| {
+        own.action = .None
+        own.reason = .None
+        own.state = .Integration
+        own.step = .Some(.Commit)
+    })?
+    let committed = match git_failure_as_step(q, id, try commit_task(q, task))? {
+        .Ok(commit) => commit,
+        .Err(f) => return fail_integration(mut q, id, f)?,
+    }
+    let _ = patch_lease(q, id, |mut own: Lease| {
+        own.commit = .Some(committed.clone())
+        own.tip = .Some(q.tip.clone())
+    })?
+    let integrated = match git_failure_as_step(q, id, try integrate_task(mut q, task))? {
+        .Ok(own) => own,
+        .Err(f) => return fail_integration(mut q, id, f)?,
+    }
+    let done = patch_lease(q, id, |mut own: Lease| {
+        own.commit = .Some(integrated.commit.clone())
+        own.fork = integrated.fork.clone()
+        own.step = .None
+        own.tip = .Some(integrated.commit.clone())
+    })?
+    let refusal = clean_up_task(q, id, lease.worktree)?
+    let entry = report_entry(q, done)?
+    entry.changed = integrated.changed
+    entry.action = .None
+    entry.outcome = .Integrated
+    entry.reason = .None
+    if refusal is .Some(why) { keep_integrated(mut q, lease, why)? } else {
+        remove_lease(q.paths, id)?
+        entry.worktree = .None
+    }
+    enter_task_with_stage(mut q, entry)?
+}
+
+/// `cleanUpIntegrated`: removes what is left of a task whose work is on the branch of the run.
+priv fn clean_up_integrated(mut q: Queue, lease: Lease) needs { TrustStore } fails { clikit.Fault } {
+    if clean_up_task(q, lease.task, lease.worktree)? is .Some(refusal) { return keep_integrated(mut q, lease, refusal)? }
+    remove_lease(q.paths, lease.task)?
+}
+
+priv fn keep_integrated(mut q: Queue, lease: Lease, refusal: str) needs { Store } fails { clikit.Fault } {
+    let _ = patch_lease(q, lease.task, |mut own: Lease| {
+        own.action = .None
+        own.agent = .None
+        own.reason = .Some("integrated, but $refusal")
+        own.state = .Integration
+        own.step = .None
+    })?
+    let _ = keep_refused(mut q.report.kept, q.root, lease.worktree, refusal, .None)?
+}
+
+/// `gitFailureAsStep`: what a step of the integration gave; a failure of git stops the task and not the run.
+priv fn git_failure_as_step<T>(q: Queue, id: str, move ended: Result<Result<T, StepFailure>, clikit.Fault>) -> Result<T, StepFailure> needs { std.sys.Fs } fails { clikit.Fault } {
+    let f = match move ended {
+        .Ok(done) => return done,
+        .Err(f) => f,
+    }
+    if f.tag != RUN_GIT_FAILED { fail f }
+    let step = held_lease(q, id)?.step ?? .Commit
+    .Err(StepFailure { step, reason: reason_of(f), retry: true })
+}
+
+/// `integrationFailure`.
+priv fn fail_integration(mut q: Queue, id: str, failure: StepFailure) needs { Store } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let lease = read_lease(q.paths, id)?
+    let head = queue_revision(if lease is .Some(own) { own.worktree.clone() } else { q.root.clone() }, HEAD_REVISION)?
+    let updated = patch_lease(q, id, |mut own: Lease| {
+        own.action = .None
+        own.commit = head.clone()
+        own.reason = .Some(failure.reason.clone())
+        own.state = .Integration
+        own.step = .Some(failure.step)
+        own.tip = if failure.retry { .None } else { .Some(q.tip.clone()) }
+    })?
+    enter_task_with_stage(mut q, report_entry(q, updated)?)?
+    if failure.ends is .Some(f) { q.ended = .Some(f.clone()) }
+}

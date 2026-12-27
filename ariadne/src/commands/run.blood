@@ -1,0 +1,135 @@
+namespace ariadne
+
+priv const WORKERS_RANGE: str = "--workers takes a whole number from 1 to $MAX_RUN_WORKERS"
+priv const WORKERS_HINT: str = "Pass --workers <1-$MAX_RUN_WORKERS>, or leave it out to use run.workers (default 1)"
+priv const INTERVAL_RANGE: str = "--interval takes a whole number of seconds from $MIN_WATCH_INTERVAL_SECONDS to $MAX_WATCH_INTERVAL_SECONDS"
+priv const INTERVAL_HINT: str = "Pass --interval <$MIN_WATCH_INTERVAL_SECONDS-$MAX_WATCH_INTERVAL_SECONDS>, or leave it out to use run.watchIntervalSeconds (default 60)"
+
+/// What a person asked `ari run` for.
+priv struct RunFlags {
+    /// `--all`: "Run every ready task, each in its own worktree and branch, and integrate it on run.branch".
+    all: bool = false
+    /// `--report`: "Print the newest report of 'ari run --all' in this clone, live while a run is going".
+    report: bool = false
+    /// `--watch`: "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one
+    /// when new work may be there".
+    watch: bool = false
+    /// `--task`: "Task id (defaults to the active task, then the next startable one)".
+    task: Option<str> = .None
+    /// `--agent`: "Agent name from config.agents (default: the routing for each stage)".
+    agent: Option<str> = .None
+    /// `--model`: "Model for the agent, overriding its model and the routing's".
+    model: Option<str> = .None
+    /// `--workers`: "With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own
+    /// worker process (default: run.workers, else 1)".
+    workers: Option<f64> = .None
+    /// `--interval`: "With --watch, seconds between checks for new work, 5 to 3600 (default:
+    /// run.watchIntervalSeconds, else 60)".
+    interval: Option<f64> = .None
+    json: bool = false
+}
+
+/// `RunMode`.
+@derive(Copy, std.Eq, std.Show)
+priv enum RunMode {
+    All,
+    Watch,
+    Report,
+    One,
+}
+
+/// What `ari run` answers: how one task went, or the report of a run over all of them. `ahead` tells whether the
+/// branch of the run holds work that the checkout does not have.
+priv enum RunAnswer {
+    One(RunReport),
+    Queue { report: QueueReport, order: ReportOrder, ahead: bool },
+}
+
+/// `ari run`: "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable;
+/// --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the
+/// last such run".
+priv fn perform_run(flags: RunFlags) -> RunAnswer needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let mode = run_mode(flags)?
+    if mode == .Report {
+        let root = project_root()?
+        let report = newest_report(run_paths(root)?)?
+        let ahead = is_ahead_of_head(root, report)?
+        return .Queue { report, order: .ReadBack, ahead }
+    }
+    require_outside_run("ari run", .None)?
+    let agent = optional_text(flags.agent, "--agent")?
+    let model = model_option(flags.model, "--model")?
+    let root = project_root()?
+    let output: AgentOutput = if flags.json { .Stderr } else { .Inherit }
+    if mode == .Watch { fail not_yet_in_blood("ari run --all --watch") }
+    if mode == .All {
+        let workers: Option<u64> = if flags.workers is .Some(n) { .Some(n.to_u64()) } else { .None }
+        let report = run_queue(root, QueueOptions { agent, model, output, workers })?
+        let ahead = is_ahead_of_head(root, report)?
+        return .Queue { report, order: .Made, ahead }
+    }
+    let task = optional_text(flags.task, "--task")?
+    let held = hold_run(root, task)?
+    .One(run_held_agents(root, held, RunOptions { agent, model, task, output })?)
+}
+
+/// A part of `ari run` that this version does not have.
+priv fn not_yet_in_blood(command: str) -> clikit.Fault {
+    clikit.fault("NotInThisVersion", "'$command' is not in this version of ari yet", "Run 'ari run --all' with one worker")
+}
+
+/// `runMode`: what `flags` ask for, or why they do not go together.
+priv fn run_mode(flags: RunFlags) -> RunMode fails { clikit.Fault } {
+    if flags.report {
+        let more = flags.task.is_some() || flags.agent.is_some() || flags.model.is_some() || flags.workers.is_some() || flags.interval.is_some()
+        if flags.all || flags.watch || more { fail clikit.usage_error("--report only reads the last run's report", "Run 'ari run --report'") }
+        return .Report
+    }
+    if flags.watch && !flags.all { fail clikit.usage_error("--watch needs --all", "Run 'ari run --all --watch'") }
+    if flags.interval is .Some(seconds) {
+        if !flags.watch { fail clikit.usage_error("--interval needs --watch", "Run 'ari run --all --watch --interval <seconds>'") }
+        if !is_whole_from(seconds, MIN_WATCH_INTERVAL_SECONDS, MAX_WATCH_INTERVAL_SECONDS) { fail clikit.usage_error(INTERVAL_RANGE, INTERVAL_HINT) }
+    }
+    if flags.workers is .Some(workers) {
+        if !flags.all { fail clikit.usage_error("--workers needs --all", "Run 'ari run --all --workers <n>'") }
+        if !is_whole_from(workers, 1, MAX_RUN_WORKERS) { fail clikit.usage_error(WORKERS_RANGE, WORKERS_HINT) }
+    }
+    if flags.all && flags.task.is_some() { fail clikit.usage_error("--all runs every ready task and --task runs one", "Run 'ari run --all' or 'ari run --task <id>'") }
+    let _ = optional_text(flags.task, "--task")?
+    if !flags.all { return .One }
+    if flags.watch { .Watch } else { .All }
+}
+
+/// Whether `x` is a whole number from `least` to `most`.
+priv fn is_whole_from(x: f64, least: u64, most: u64) -> bool {
+    x == x.trunc() && x >= least.to_f64() && x <= most.to_f64()
+}
+
+/// What `answer` prints: a document with `--json`, a text without it.
+priv fn run_answer_text(answer: RunAnswer, json: bool) -> str {
+    match answer {
+        .One(report) => if json { clikit.pretty(run_report_json(report)) } else { "${render_run(report)}\n" },
+        .Queue { report, order, ahead } => if json { clikit.pretty(queue_report_json(report, order)) } else { "${render_queue(report, ahead)}\n" },
+    }
+}
+
+/// Whether ari ends with 0 after `answer`: the task is done, or all of them are, or it only showed a report.
+priv fn is_run_success(answer: RunAnswer) -> bool {
+    match answer {
+        .One(report) => report.ending.outcome == .Done,
+        .Queue { report, order, .. } => order == .ReadBack || is_queue_success(report),
+    }
+}
+
+/// `queueSucceeded`.
+priv fn is_queue_success(report: QueueReport) -> bool {
+    report.state == .Finished && report.waiting_on.is_empty() && report.tasks.all({ task => task.outcome == .Integrated })
+}
+
+/// `aheadOfHead`: whether the branch of the run in `report` holds commits that the checkout `root` does not have.
+priv fn is_ahead_of_head(root: str, report: QueueReport) -> bool needs { Programs } fails { clikit.Fault } {
+    let head = queue_revision(root, HEAD_REVISION)?
+    let (.Some(from), .Some(tip)) = (head, report.tip.clone()) else { return false }
+    let counted = js_trimmed(queue_git(root, ["rev-list", "--count", "$from..$tip"], GitOptions { allowed: [SUCCESS, FATAL] })?.stdout)
+    !counted.is_empty() && counted != "0"
+}

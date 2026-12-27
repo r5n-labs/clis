@@ -1,0 +1,71 @@
+namespace ariadne
+
+/// What verify said about the tree that holds the work of a task and that of the branch of the run.
+priv enum CombinedTree {
+    /// Whether the policy of the range asks for a task on every commit.
+    Judged { report: VerifyReport, require_task: bool },
+    /// Verify cannot tell what covers the range, for a reason that `tag` names.
+    Refused { tag: str, message: str },
+}
+
+/// `verifyAgain`: judges the checks of `task` on the combined tree: the commits from `old`, the end of the branch
+/// `branch` of the run, to `head`. None when they hold.
+priv fn verify_again(branch: str, task: DoneTask, old: str, head: str) -> Option<StepFailure> needs { Workflow } fails { clikit.Fault } {
+    let worktree = task.worktree.clone()
+    match combined_tree(task, old)? {
+        .Refused { tag, message } => .Some(StepFailure {
+            step: .Verify,
+            reason: "verify cannot judge the combined tree of $branch: $message; ${refusal_remedy(tag, branch, task)}; reproduce it with 'ari verify --base $old' in $worktree, $RUN_AGAIN",
+        }),
+        .Judged { report, require_task } => {
+            if report.failed.is_empty() && report.uncovered.is_empty() { return .None }
+            let fix = if require_task {
+                "fix it there and fold the fix into the task's own commit, because requireTask counts a later commit as uncovered: stage it, then run 'git reset --soft $old' and 'git commit -C $head' there"
+            } else { "fix it there and commit" }
+            .Some(StepFailure {
+                step: .Verify,
+                reason: "the checks failed again on the combined tree of $branch: ${std.text.join(verify_failures(report), "; ")}; reproduce it with 'ari verify --base $old' in $worktree, $fix, $RUN_AGAIN; if they pass when you reproduce them, retry with 'git commit --amend --no-edit' in $worktree",
+            })
+        },
+    }
+}
+
+/// `combinedReport`. What only this version of ari cannot judge stops the task as well, and not the whole run.
+priv fn combined_tree(task: DoneTask, old: str) -> CombinedTree needs { Workflow } fails { clikit.Fault } {
+    let judged = try {
+        let report = verify(task.worktree, .Base(old.clone()))?
+        let policy = range_policy(task.worktree, [old.clone()], PolicySource { command: "ari verify --base $old" })?
+        CombinedTree.Judged { report, require_task: policy.require_task }
+    }
+    match (try in_task_worktree(task.worktree, task.id, "verifying task \"${task.id}\"", move judged)) {
+        .Ok(found) => found,
+        .Err(f) => {
+            let here_alone = is_refused_here_alone(f.message) || f.message.ends_with("which ari cannot read")
+            if !here_alone && !(is_exit(f) && is_coverage_refusal(f.tag)) { fail f }
+            .Refused { tag: f.tag.clone(), message: f.message.clone() }
+        },
+    }
+}
+
+/// `REFUSAL_REMEDIES`: what a person does about a range that verify refuses with `tag`.
+priv fn refusal_remedy(tag: str, branch: str, task: DoneTask) -> str {
+    if tag == GIT_TOO_OLD { return "Install git $REMERGE_MAJOR.$REMERGE_MINOR or later" }
+    if tag == OCTOPUS_MERGE { return "Merge the branches one at a time on ${task_branch(task.id)} in ${task.worktree} instead" }
+    if tag != REF_CONFIG_INVALID { return "Change what it names on ${task_branch(task.id)} in ${task.worktree}" }
+    "Fix $CONFIG_PATH on $branch itself, because no commit on ${task_branch(task.id)} changes the configuration at the tip of $branch"
+}
+
+/// `verifyFailures`: what `report` holds against its tasks, and the changes that no task covers.
+priv fn verify_failures(report: VerifyReport) -> Vec<str> {
+    let out: Vec<str> = []
+    for entry in report.tasks {
+        if entry.ok { continue }
+        for problem in entry.problems { out.push(problem.clone()) }
+        for gate in entry.gates {
+            if gate.ok { continue }
+            for detail in gate.details { out.push("${name_of(GATE_KINDS, gate.gate)}: $detail") }
+        }
+    }
+    for one in report.uncovered { out.push("uncovered: ${short_commit(one.commit)} ${one.path}") }
+    out
+}

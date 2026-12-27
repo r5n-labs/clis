@@ -1,0 +1,172 @@
+namespace ariadne
+
+/// `QueueOptions`: what the person who starts the run asked for.
+@derive(std.Eq, std.Show)
+priv struct QueueOptions {
+    agent: Option<str> = .None
+    model: Option<str> = .None
+    output: AgentOutput = .Inherit
+    workers: Option<u64> = .None
+}
+
+/// `Mark`: what an earlier run left of a task, and so how this one goes on with it.
+@derive(Copy, std.Eq, std.Show)
+priv enum LeftMark {
+    /// The task is done; only its commit is missing.
+    Commit,
+    Resume(RunResume),
+}
+
+/// `Adopted`: the ari that still works on a task, and its run.
+@derive(std.Eq)
+priv struct AdoptedTask {
+    owner: ProcessIdentity
+    run: str
+}
+
+/// `Queue`: a run over all tasks that are ready.
+priv struct Queue {
+    root: str
+    paths: RunPaths
+    config: AriConfig
+    location: RunLocation
+    branch: str
+    run: str
+    me: ProcessIdentity
+    options: QueueOptions
+    report: QueueReport
+    /// The commit that the branch of the run has to name.
+    tip: str
+    /// The tasks that this run has worked on.
+    picked: Set<str> = Set.new()
+    /// The tasks that it works on now, and the one whose agent runs in this process.
+    driving: Set<str> = Set.new()
+    current: Option<str> = .None
+    marks: Vec<(str, LeftMark)> = []
+    /// Why no agent gave a result, for each task that ended so.
+    unavailable: Vec<(str, str)> = []
+    /// The log of the turn that an earlier run left open.
+    interrupted: Map<str, str> = Map.new()
+    /// Whether the run starts no further task.
+    stopped: bool = false
+    ended: Option<clikit.Fault> = .None
+    workers: u64
+    worker: Map<str, WorkerEntry> = Map.new()
+    /// The tasks on which the process of an earlier run still works.
+    adopted: Vec<(str, AdoptedTask)> = []
+    /// The run whose turns a report shows for a task, when it is not this one.
+    drivers: Map<str, str> = Map.new()
+}
+
+/// Gives `key` the value `value`, in the place where it stands already or at the end.
+priv fn pair_up<T: std.Clone>(mut pairs: Vec<(str, T)>, key: str, value: T) {
+    for i in 0..pairs.len() {
+        if pairs[i].0 == key {
+            pairs[i] = (key.clone(), value.clone())
+            return
+        }
+    }
+    pairs.push((key.clone(), value.clone()))
+}
+
+priv fn unpair<T: std.Clone>(mut pairs: Vec<(str, T)>, key: str) {
+    pairs = pairs.filter({ pair => pair.0 != key })
+}
+
+/// `worktreeContext`.
+priv fn worktree_context(q: Queue) -> WorktreeContext {
+    WorktreeContext { root: q.root.clone(), config: q.config.clone(), branch: q.branch.clone(), location: q.location.clone() }
+}
+
+/// `saveReport`.
+priv fn save_report(q: Queue) needs { Store } fails { clikit.Fault } {
+    write_queue_report(q.paths, q.report)?
+}
+
+/// `record`: puts `task` into the report and saves it.
+priv fn enter_task(mut q: Queue, task: ReportTask) needs { Store } fails { clikit.Fault } {
+    upsert_task(mut q.report, task)
+    save_report(q)?
+}
+
+/// `recordWithStage`: the same with the stage in which the task is.
+priv fn enter_task_with_stage(mut q: Queue, task: ReportTask) needs { Store } fails { clikit.Fault } {
+    let entry = task.clone()
+    entry.stage = if task.worktree is .Some(worktree) { stage_there(worktree, task.id)? } else { .None }
+    enter_task(mut q, entry)?
+}
+
+/// `stageOf`: the stage of the task `id` in `worktree`, none when nobody can tell.
+priv fn stage_there(worktree: str, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if !exists_at(worktree) { return .None }
+    match (try task_view(worktree, id)) {
+        .Ok(view) => if view.next is .Some(own) { .Some(own.stage.clone()) } else { .None },
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+/// `patch`: changes the lease of the task `id`, which this run has, and gives what it is then.
+priv fn patch_lease(q: Queue, id: str, change: (mut Lease) -> () from { change }) -> Lease needs { Store } fails { clikit.Fault } {
+    let .Some(lease) = change_lease(q.paths, id, change)? else { fail lost_lease(id) }
+    lease
+}
+
+/// The lease of the task `id`, which this run has.
+priv fn held_lease(q: Queue, id: str) -> Lease needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(lease) = read_lease(q.paths, id)? else { fail lost_lease(id) }
+    lease
+}
+
+priv fn lost_lease(id: str) -> clikit.Fault {
+    exit_fault("The run lease of task \"$id\" disappeared", "Run 'ari run --all' again")
+}
+
+/// `entryOf`: what the report says about the task of `lease`.
+priv fn report_entry(q: Queue, lease: Lease) -> ReportTask needs { std.sys.Fs } fails { clikit.Fault } {
+    let outcome = queue_outcome(lease.state)
+    ReportTask {
+        id: lease.task.clone(),
+        outcome,
+        reason: lease.reason.clone(),
+        worktree: .Some(lease.worktree.clone()),
+        branch: .Some(lease.branch.clone()),
+        commit: lease.commit.clone(),
+        design: awaited_design(lease),
+        action: lease.action.clone(),
+        worker: q.worker.get_cloned(lease.task),
+        totals: totals_of(q, lease.task, outcome == .Unavailable)?,
+    }
+}
+
+/// `OUTCOMES`.
+priv fn queue_outcome(state: LeaseState) -> QueueOutcome {
+    match state {
+        .Blocked => .Blocked,
+        .Creating | .Running => .Running,
+        .Integration => .Integration,
+        .Leftover => .Leftover,
+        .Skipped => .Skipped,
+        .Unavailable => .Unavailable,
+        .Waiting => .Waiting,
+    }
+}
+
+/// `totalsOf`: what the turns of the task `id` took in the run that works on it.
+priv fn totals_of(q: Queue, id: str, unavailable: bool) -> LedgerTotals needs { std.sys.Fs } fails { clikit.Fault } {
+    let totals = task_totals(q.paths, q.drivers.get_cloned(id) ?? q.run.clone(), id, unavailable)?
+    totals.interrupted_log = q.interrupted.get_cloned(id)
+    totals
+}
+
+/// `designOf`: the design that a person has to read before the approval that `lease` waits for.
+priv fn awaited_design(lease: Lease) -> Option<str> needs { std.sys.Fs } {
+    let .Some(action) = lease.action else { return .None }
+    if action.command != stage_approval_command(lease.task) { return .None }
+    let design = "$DESIGNS_PREFIX${lease.task}.md"
+    if exists_at(join_path(lease.worktree, design)) { .Some(design) } else { .None }
+}
+
+/// `bare`: a task without a worktree.
+priv fn bare_task(id: str, outcome: QueueOutcome, reason: str) -> ReportTask {
+    ReportTask { id: id.clone(), outcome, reason: .Some(reason.clone()) }
+}
