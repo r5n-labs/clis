@@ -3,6 +3,7 @@ import { commandQueries } from "./reference-commands";
 import { echoQueries } from "./reference-echo";
 import { formatQueries } from "./reference-formats";
 import { gitQueries } from "./reference-git";
+import { guardQueries } from "./reference-guard";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
@@ -23,6 +24,7 @@ const queries: Record<string, Query> = {
   ...echoQueries,
   ...formatQueries,
   ...gitQueries,
+  ...guardQueries,
   ...journalQueries,
   ...lockQueries,
   ...markdownQueries,
