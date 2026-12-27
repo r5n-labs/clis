@@ -1,0 +1,91 @@
+namespace ariadne
+
+/// The day of the checks. The installations of the stories are older.
+priv const CHECK_TIME: str = "2026-01-20T10:00:00.000Z"
+priv const SKILL_MARK: str = "<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"
+
+priv fn receipts_step() -> std.json.Value { words_step("checkReceipts project user") }
+
+/// `steps`, with a look at the receipts and at the setup of the user behind each.
+priv fn with_setup_checks(steps: [std.json.Value]) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for one in steps { out.append_move([copied(one), receipts_step(), plain_step("checkUserSetup", CHECK_TIME)]) }
+    out
+}
+
+/// A store with receipts for `files`, each with the text that ari wrote there.
+priv fn receipts_text(files: [(str, str)]) -> str {
+    let out: Vec<(str, std.json.Value)> = []
+    for (file, installed) in files { out.push((file.clone(), js_object([("installed", clikit.str_json(installed)), ("original", .Null)]))) }
+    compact_json(js_object(out))
+}
+
+/// What the tests of TypeScript check of the receipts, for hooks and for what ari 0.7 installed.
+priv fn receipts_story() -> Vec<std.json.Value> {
+    let look = receipts_step()
+    let story: Vec<std.json.Value> = [look.clone(), words_step("checkReceipts user"), js_list([clikit.str_json("checkReceipts")])]
+    for agent in ["claude", "codex", "cursor"] { story.append_move([plain_step("install", agent), look.clone()]) }
+    story.append_move([
+        edit_step(settings_place(.Claude, false), "{", "{ \"mine\": 1,"), look.clone(), text_step("put", settings_place(.Codex, false), "{}\n"), look.clone(), plain_step("remove", settings_place(.Cursor, false)), look.clone(),
+        text_step("put", settings_place(.Codex, false), "{"), look.clone(), plain_step("remove", settings_place(.Codex, false)), plain_step("makeDirectory", settings_place(.Codex, false)), look.clone(),
+    ])
+    let servers = LEGACY_MCP_TEXTS[3].clone()
+    let toml = LEGACY_MCP_TEXTS[18].clone()
+    for (scope, home, store) in [("project", TEST_PROJECT, TEST_STATE), ("user", TEST_HOME, "$TEST_HOME/.ari/receipts")] {
+        let skill = ".gemini/skills/ariadne/SKILL.md"
+        story.append_move([
+            text_step("put", "$store/mcp.json", receipts_text([(".mcp.json", servers.clone()), (".codex/config.toml", toml.clone()), (".cursor/mcp.json", servers.clone()), ("other.json", "x")])), look.clone(), text_step("put", "$home/.mcp.json", servers), look.clone(),
+            text_step("put", "$home/.codex/config.toml", toml), text_step("put", "$home/.cursor/mcp.json", LEGACY_MCP_TEXTS[2]), look.clone(), text_step("put", "$home/.cursor/mcp.json", LEGACY_MCP_TEXTS[16]), look.clone(),
+            text_step("put", "$store/skills.json", receipts_text([(skill.clone(), SKILL_MARK), (".claude/skills/ariadne-setup/SKILL.md", SKILL_MARK), (".claude/skills/none/SKILL.md", SKILL_MARK)])), look.clone(), text_step("put", "$home/$skill", SKILL_MARK),
+            look.clone(), text_step("put", "$home/$skill", "# mine\n"), look.clone(), words_step("checkReceipts $scope"), text_step("put", "$store/skills.json", "{"), look.clone(), text_step("put", "$store/mcp.json", "[]"), look.clone(),
+        ])
+    }
+    story.append_move([text_step("put", "$TEST_STATE/hooks.json", "{"), look.clone(), plain_step("remove", TEST_STATE), plain_step("remove", "$TEST_HOME/.ari"), look.clone()])
+    story
+}
+
+/// What they check of the installation of a user, and of when each agent last ran its hook.
+priv fn user_checks_story() -> Vec<std.json.Value> {
+    let look = plain_step("checkUserSetup", CHECK_TIME)
+    let place = "$TEST_HOME/.ari/user-install.json"
+    let story: Vec<std.json.Value> = [
+        look.clone(), js_list([clikit.str_json("writeManifest"), texts_json(["claude", "codex"]), texts_json(["claude", "agents"]), clikit.str_json("0.17.1"), count_json(1767607200000)]), look.clone(),
+        plain_step("installUser", "claude"), look.clone(), plain_step("installUser", "codex"), plain_step("installSkill", "claude"), plain_step("installSkill", "agents"), look.clone(),
+    ]
+    for (claude, codex) in [
+        ("2026-01-20T09:59:59.999Z", "2026-01-20T10:00:00.000Z"), ("2026-01-19T10:00:00.001Z", "2026-01-19T10:00:00.000Z"), ("2026-01-18T10:00:00.001Z", "2026-01-18T10:00:00.000Z"), ("2026-01-06T10:00:00.000Z", "2026-01-06T09:59:59.999Z"),
+        ("2026-01-06T10:00:00.000Z", "2026-01-06T10:00:00.000Z"), ("2027-01-01T00:00:00.000Z", "2026-01-20T10:00:00.000Z"), ("2025-01-20T10:00:00.000Z", "never"), ("", "2026-01-20T11:00:00+02:00"),
+    ] { story.append_move([text_step("put", "$TEST_HOME/.ari/seen.json", compact_json(texts_object([("claude", claude.clone()), ("codex", codex.clone())]))), look.clone()]) }
+    for text in ["{", "[]", "{\"claude\":7,\"codex\":\"2026-01-20T10:00:00.000Z\"}"] { story.append_move([text_step("put", "$TEST_HOME/.ari/seen.json", text), look.clone()]) }
+    story.append_move([
+        edit_step(settings_place(.Claude, true), "\"timeout\"", "\"timeOut\""), look.clone(), plain_step("remove", "$TEST_HOME/.agents"), look.clone(), text_step("put", settings_place(.Codex, true), "{"), look.clone(), text_step("put", place, "{"), look.clone(),
+        plain_step("remove", place), look.clone(), js_list([clikit.str_json("writeManifest"), js_list([]), texts_json(["claude"]), clikit.str_json("0.17.1"), count_json(1767607200000)]), look.clone(),
+    ])
+    story
+}
+
+priv fn compare_setup_checks() needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("doctor-setup-state")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    assert_same_managed(mut r, "receipts", dir, receipts_story())?
+    assert_same_managed(mut r, "user", dir, user_checks_story())?
+    let g = std.rand.seeded(1227)
+    assert_same_managed(mut r, "made", dir, with_setup_checks(thrown_managed_story(mut g, MANAGED_STORY_STEPS)?))?
+    if is_live(r) {
+        let stories: Vec<Vec<std.json.Value>> = [steps_in(USER_SETUP_STORY)?, steps_in(USER_INSTALL_STORY)?, steps_in(USER_FILES_STORY)?, manifest_story(), steps_in(LEGACY_SKILL_STORY)?, managed_story()]
+        for _ in 0..live_rounds(20) { stories.append_move([thrown_managed_story(mut g, MANAGED_STORY_STEPS)?, thrown_legacy_story(mut g, 20)?, thrown_install_story(mut g, 40)]) }
+        for i in 0..stories.len() {
+            let steps = with_setup_checks(stories[i])
+            let (theirs, mine) = managed_trees(dir, "more-$i")?
+            let expected = reference_text(r, theirs, "managed", [given_json(theirs, js_list(steps.clone()))?])?
+            assert_same("more-$i", expected, managed_lines_at_home(mine, steps)?)
+        }
+    }
+    close_recording(r)?
+}
+
+test "doctor: the receipts and the setup of a user are told as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { compare_setup_checks()? }
+}

@@ -1,0 +1,53 @@
+namespace ariadne
+
+priv const PLAIN_KEY: str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"
+priv const OTHER_KEY: str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+priv const TOUCHED_KEY: str = "sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg=="
+priv const SIGNERS_FILE: str = ".ari/allowed_signers"
+/// Every stand-in for `ssh-keygen` leaves a file when it runs. No check may start it.
+priv const SIGNING_PROJECT: str = r#"mkdir ../bin ../keys ../git-only ../relative-bin
+printf '#!/bin/sh\necho ran >"$0.ran"\n' >../bin/ssh-keygen; chmod 755 ../bin/ssh-keygen; cp ../bin/ssh-keygen ../relative-bin/ssh-keygen
+ln -s "$(command -v git)" ../git-only/git
+git config --global user.email ari@example.test"#
+
+/// Lines of `.ari/allowed_signers`; `<key>` stands for the key that the user signs with.
+priv const SIGNER_LINES: [str; 29] = [
+    "# nobody yet", "ari@example.test ssh-ed25519 not-a-key", "", "ari@example.test <key>", "ari@example.test namespaces=\"git\" <key>", "someone@example.test <key>", "*@example.test,!ari@example.test <key>",
+    "*@example.test <key>", "ari@example.test namespaces=ari-decision <key>", "ari@example.test no-such-option,namespaces=\"ari-decision\" <key>", "ari@example.test namespaces=\"ari-decision\",namespaces=\"git\" <key>",
+    "ari@example.test valid-before=\"2020\" <key>", "ari@example.test valid-after=\"20200102\",valid-before=\"20200101\" <key>", "ari@example.test namespaces=\"ari-decision\",valid-after=\"00710101\" <key>",
+    "ari@example.test namespaces=\"ari-decision\",valid-before=\"00991231\" <key>", "\u{feff}ari@example.test namespaces=\"ari-decision\" <key>", "ari@example.test\u{a0}namespaces=\"ari-decision\" <key>",
+    "ari@example.test\u{3000}namespaces=\"ari-decision\" <key>", "ari@example.test namespaces=\"ari-decision\"\u{a0}<key>", "ari@example.test\u{a0}<key>", "ari@example.test namespaces=\"ari-decision,a\\\"b\" <key>",
+    "ari@example.test valid-before=\"20990101Z\" <key>", "ari@example.test cert-authority,namespaces=\"ari-decision\" <key>", "ari@example.test valid-before=\"20200101\" <key>",
+    "ari@example.test namespaces=\"ari-decision\",VALID-AFTER=\"209901011200\" <key>", "ari@example.test valid-after=\"20190101\",valid-before=\"20200101\" <key>",
+    "ari@example.test Namespaces=\"ari-decision\",valid-after=\"20190101\",valid-before=\"20990101\" <key>", "ari@example.test <other>", "ari@example.test <other>\n# more\n*@example.test namespaces=\"git,ari-decision\" <key>",
+]
+
+/// What the tests of TypeScript check of the signing of decisions.
+priv fn signing_check_acts() -> Vec<str> {
+    let look = doctor_line("work", "{}", "signing")
+    let acts: Vec<str> = [look.clone()]
+    for policy in ["off", "required"] { acts.append_move([put_line(".ari/config.json", "{\"decisions\":{\"signing\":\"$policy\"}}"), look.clone()]) }
+    acts.append_move([put_line(SIGNERS_FILE, "ari@example.test $PLAIN_KEY\n"), look.clone(), doctor_line("linked", "{}", "signing"), doctor_line("work", "{\"PATH\":\"<dir>/git-only:../relative-bin\"}", "signing")])
+    for script in [
+        "git config --global gpg.format ssh", "git config --global user.signingkey ../keys/person", "echo '$PLAIN_KEY person' >../keys/person.pub", "git config --global user.signingkey '~/keys/person.pub'",
+        "git config --global user.signingkey 'key::$PLAIN_KEY'", "git config user.email ''", "git config --unset user.email; git config gpg.ssh.program /usr/bin/ssh-keygen", "git config --unset gpg.ssh.program; git config --global gpg.ssh.program nowhere",
+        "git config --global --unset gpg.ssh.program",
+    ] { acts.append_move([shell_act(script), look.clone()]) }
+    for key in [PLAIN_KEY, TOUCHED_KEY] {
+        acts.append_move([shell_act("echo '$key' >../keys/person.pub; git config --global user.signingkey '~/keys/person.pub'")])
+        for line in SIGNER_LINES { acts.append_move([put_line(SIGNERS_FILE, "${line.replace("<key>", key).replace("<other>", OTHER_KEY)}\n"), look.clone()]) }
+    }
+    acts.append_move([
+        shell_act("git config --global gpg.ssh.program '~/bin/ssh-keygen'"), look.clone(), shell_act("rm $SIGNERS_FILE; mkdir $SIGNERS_FILE"), look.clone(), put_line(".ari/config.json", "{\"decisions\":7}"), look.clone(),
+        "[\"\",\"sh\",\"ls bin relative-bin; ls work/.git/ari 2>&1 | wc -l | tr -d ' '\"]",
+    ])
+    acts
+}
+
+test "doctor: who can sign decisions is told as in TypeScript, and nothing signs" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("doctor-signing", QueueStory { script: "$DOCTOR_PROJECT\n$SIGNING_PROJECT", acts: std.text.join(signing_check_acts(), "\n") })?
+        let told = read_file(recording("doctor-signing")?.path)?
+        assert told.contains("ssh-keygen") && !told.contains("ssh-keygen.ran")
+    }
+}

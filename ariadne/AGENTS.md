@@ -41,7 +41,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/knowledge/` | what is common to all entries: the ranking of a search (`ranking.blood`, `natural_log.blood`), the words of a task (`content_terms.blood`), how alike two texts are (`similarity.blood`, `entry_differences.blood`), which entries a filter keeps (`entry_filter.blood`), whether two scopes meet (`scope_overlap.blood`, `scope_tokens.blood`), what done tasks used (`usage.blood`), when a sleep is due (`sleep_due.blood`) and what it leaves to others (`sleep_candidates.blood`) |
 | `domain/run/` | what `ari run` keeps: the lines of a turns file (`turns.blood`), what an agent used (`usage.blood`), the totals of a task (`totals.blood`), a lease (`lease.blood`) and what a worker reports (`worker_result.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
-| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`), whole directories (`trees.blood`) and the terminal of a command with `--json` (`console.blood`) |
+| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`, `access.blood`), whole directories (`trees.blood`) and the terminal of a command with `--json` (`console.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`) and the one of cli-core for a file (`file_lock.blood`), who a process is (`identity.blood`, `space.blood`), the programs that the repository names (`trusted_process.blood`), agents (`agent_process.blood`) and their variables (`environment.blood`) |
 | `services/run/` | the files of the runs: their paths (`paths.blood`), the ledger (`ledger.blood`, `turns_file.blood`), the logs (`log.blood`), the totals (`totals.blood`), and how long they stay (`retention.blood`) |
 | `services/run_queue/` | the runs that share a repository: leases (`lease.blood`), the lock (`lock.blood`), git in a worktree of the run (`queue_git.blood`), the place of the worktrees (`location.blood`), the branch and what stands on it (`branch.blood`, `tip.blood`), who holds a task (`claims.blood`), and the ari that works on one (`worker.blood`) |
@@ -59,7 +59,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
-| `services/doctor/` | what `ari doctor` finds (`result.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
+| `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
 | `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), and the types of all of them (`types.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
@@ -862,6 +862,22 @@ What a person and an installation write below `agents`, `routing` and `review` o
 - The text of the skill, the manifest and the list of directories have the same bytes in both versions. Change `USER_SKILL_TEXT` here and in TypeScript together, as long as both are published: ari takes any other text for an old skill.
 - A skill of ari 0.7 may stand behind a link. `skill_place` tells whether it belongs to this agent alone. A caller skips a `Foreign` one that has a receipt and names it in its report, and removes the directory only when the skill is `InPlace`.
 - The tests are stories for `assert_same_managed`, whose steps `setupActs` in `scripts/reference-setup.ts` and `setup_step` know. The step `with` runs another one with one more variable, and `show` reads a file: a story lists its files only at its end, so what a later step writes over needs a `show` first. Stories that need `homedir()` run once more in a process whose `HOME` is the home of the story, because Bun reads it only at its start.
+
+## What ari doctor finds
+
+| TypeScript | Here |
+|------------|------|
+| `checkMemory(root)`, `checkTasks(root, config)` | `check_memory(root)`, `check_tasks(root, config)`, each a list of checks |
+| `checkSnapshots(root)`, `checkReceipts(scopes)`, `checkSigning(root, config)` | `check_snapshots(root)`, `check_receipts(scopes)`, `check_signing(root, config)`, each one check |
+| `checkUpdate(current, env)`, `checkUserSetup(env, now)` | `check_update(current)`, `check_user_setup()`, lists that are empty when there is nothing to say |
+| `runStateChecks(root, config)`, `DEPENDENCY_DIRECTORIES` | `run_state_checks(root, config)`, empty in a clone where no `ari run` ever worked; the same constant |
+| the hint of an `Exit`, then "run 'ari doctor' again" | `then_doctor_again(hint)` |
+| `accessSync(path, constants.W_OK)` | `may_write(path)` in `platform/access.blood`, which asks the shell |
+
+- **A check only looks.** It writes nothing, starts no program that signs and asks no registry. A failure for a person becomes a check with the state `fail`; only one that nobody expected leaves the function, and the report turns it into a check too.
+- `check_signing` never proves that a key signs. It compares the settings of git with `.ari/allowed_signers`, and says of a key without a touch that any process can use it.
+- The groups of `run_state_checks` come from the leases. A group counts as left behind when the run of its lease has ended and something of the group still runs. `ari run` stops it only while its first process is there, because the number may belong to someone else later; without it the hint names the commands for a person.
+- The tests are the step `doctor` of `scripts/reference-doctor.ts`, in the stories of the queue and of the memory commands, and the steps `checkReceipts` and `checkUserSetup` of the managed stories. Each step asks for the home first. In a live run, `with_checks` and `with_setup_checks` put a check behind every step of the stories of other areas.
 
 ## Updates
 

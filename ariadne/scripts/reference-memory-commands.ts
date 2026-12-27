@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { atTerminal, browsed, browserQueries, type Scripted, takeQuestions } from "./reference-browser";
+import { doctorActs } from "./reference-doctor";
 import type { Act } from "./reference-guard";
 import { importActs, importNames, ownEnvironment } from "./reference-import";
 import { checkout, inputFile, loadSource, type Query } from "./reference-kit";
@@ -80,8 +81,10 @@ export async function memoryCommandActs(root: string): Promise<Record<string, Ac
       process.env = environment;
     }
   };
+  const { doctor } = await doctorActs();
   return {
     ...(await importActs(root)),
+    doctor: (...args) => doctor?.(root, ...args),
     ari: (asked: Surroundings, ...argv: string[]) =>
       surrounded(asked, async () => {
         const run = () => told(() => cli.run(argv));

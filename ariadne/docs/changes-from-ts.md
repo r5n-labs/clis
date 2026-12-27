@@ -96,6 +96,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | A manifest of the user install that cannot be understood is told with the words of Bun or of its schema: `cannot be read: JSON Parse error: Expected '}'` | with words of ari: `cannot be read: The file is not valid JSON`, `cannot be read: schema must be a number` | the words belong to the engine and to a library |
+| `ari doctor` names worktrees without a lease in the order in which the system lists the directory | in the order of their names | the first one stands in the command of the hint, so the same state gives the same hint |
 | Colours have as many shades as the variables of the terminal promise | they are those of its own palette, with the codes that TypeScript uses when it cannot tell | a person has set that palette, and it is there in every terminal |
 | A name with a lone flag letter, a soft hyphen, half of a Korean syllable or a selector that has nothing to select takes the cells that Bun counts | it takes those that Blood counts, so its column may be moved by one or two cells | both follow the tables of Unicode, which leave these cases open |
 
@@ -137,7 +138,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The payload of an event may be in UTF-16 behind its byte order mark | it is no JSON, so an edit and a command are denied and any other event goes on with a warning | ari reads UTF-8; no agent writes anything else |
 | The journal keeps the first 500 UTF-16 units of a command, and the brief of a session the first 59 of the reason for a snapshot, also when the last one is half a character | such a character is left out as a whole | texts are UTF-8 in Blood |
 | Lists and tables in the `config.toml` of Codex may lie in each other as deep as memory allows | with more than 64 levels ari says that it cannot tell whether Codex trusts the project | the limit of Blood's reader; ari never takes a project as trusted in settings that it cannot read |
-| A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew | only a file that somebody edited is concerned |
+| A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew, and `ari doctor` says until then that this agent never ran its hook | only a file that somebody edited is concerned |
 | A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
 
 ## Knowledge and context
