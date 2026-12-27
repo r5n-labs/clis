@@ -35,6 +35,7 @@ const TERMINAL = ["stdin", "stdout"].map((name) => `Object.defineProperty(proces
 const PARSER_WORDS = /JSON Parse error: .*/g;
 const OWN_WORDS = "The file is not valid JSON";
 const VERSION_MARK = "<version>";
+const PATIENT = "patient";
 const REFERENCE = join(import.meta.dir, "reference.ts");
 const REGISTRY_MARK = "<registry>";
 const TIME = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
@@ -77,7 +78,7 @@ function inEnvironment(argv: string[], env: Env, cwd?: string): { exitCode: numb
   return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
 }
 
-function checkLine(story: CheckStory, control: string, url: string): string {
+function checkLine(story: CheckStory, control: string, url: string, patience: string): string {
   const { blocked, cache, current, registry, unheard, vars } = story;
   const home = join(process.cwd(), "home");
   const state = emptyState(home);
@@ -90,7 +91,10 @@ function checkLine(story: CheckStory, control: string, url: string): string {
   const named = Object.entries({ ARI_UPDATE_REGISTRY: registry, ...vars });
   const env = { ...Object.fromEntries(named.map(([name, value]) => [name, own(value ?? "")])), HOME: home };
   requireOwnHome(process.cwd(), { ...process.env, ...env });
-  const ran = inEnvironment([REFERENCE, checkout, "update-check", current], { PATH: process.env.PATH, ...env });
+  const ran = inEnvironment([REFERENCE, checkout, "update-check", current, patience], {
+    PATH: process.env.PATH,
+    ...env,
+  });
   if (ran.exitCode !== 0) throw new Error(`The check of ${registry} ended with ${ran.exitCode}: ${ran.stderr}`);
   const heard = asked(control);
   const kept = blocked ? null : readOr(join(state, "update.json"), "");
@@ -136,13 +140,14 @@ export const updateQueries: Record<string, Query> = {
   "update-check": async () => {
     const { checkNow } = await service("check");
     allowLoopback();
+    if (inputs[1] === PATIENT) AbortSignal.timeout = () => new AbortController().signal;
     const { checkedAt, latest, reason, tags, warning } = await checkNow(inputs[0] ?? "", process.env);
     return JSON.stringify([latest, checkedAt, reason, tags.latest, tags.next, warning]);
   },
   "update-checks": () => {
-    const [stories = "", control = "", url = ""] = inputs;
+    const [stories = "", control = "", url = "", patience = ""] = inputs;
     const lines = (JSON.parse(fs.readFileSync(stories, "utf8")) as CheckStory[]).map((story) =>
-      checkLine(story, control, url),
+      checkLine(story, control, url, patience),
     );
     return lines.join("\n");
   },
@@ -150,6 +155,16 @@ export const updateQueries: Record<string, Query> = {
     const { updateJson } = await import(join(checkout, "packages/core/src/util/json-format.ts"));
     return inputLines(([text, key, value]: [string, string, string]) =>
       outcome(() => updateJson(text, { ...JSON.parse(text), [key]: value })),
+    );
+  },
+  "dropped-members": async () => {
+    const { updateJson } = await import(join(checkout, "packages/core/src/util/json-format.ts"));
+    return inputLines(([text, key]: [string, string]) =>
+      outcome(() => {
+        const stored = JSON.parse(text);
+        delete stored[key];
+        return updateJson(text, stored);
+      }),
     );
   },
   "cli-state": async () => {

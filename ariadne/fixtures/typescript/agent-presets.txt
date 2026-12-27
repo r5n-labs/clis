@@ -1,0 +1,85 @@
+=== presets
+["task","review","both"]
+{"binary":"claude","command":["claude","-p","{prompt}","--permission-mode","acceptEdits"],"label":"Claude Code","modelFlag":"--model","name":"claude","reviewCommand":["claude","-p","{prompt}","--tools","Read,Grep,Glob","--permission-mode","dontAsk","--strict-mcp-config"]}
+[["task","review","both"],false]
+ok {"command":["claude","-p","{prompt}","--permission-mode","acceptEdits"],"modelFlag":"--model","roles":["task"]}
+ok {"command":["claude","-p","{prompt}","--permission-mode","acceptEdits"],"model":"opus","modelFlag":"--model","roles":["task"]}
+ok {"command":["claude","-p","{prompt}","--tools","Read,Grep,Glob","--permission-mode","dontAsk","--strict-mcp-config"],"modelFlag":"--model","roles":["review"]}
+ok {"command":["claude","-p","{prompt}","--tools","Read,Grep,Glob","--permission-mode","dontAsk","--strict-mcp-config"],"model":"opus","modelFlag":"--model","roles":["review"]}
+ok {"command":["claude","-p","{prompt}","--permission-mode","acceptEdits"],"reviewCommand":["claude","-p","{prompt}","--tools","Read,Grep,Glob","--permission-mode","dontAsk","--strict-mcp-config"],"modelFlag":"--model","roles":["task","review"]}
+ok {"command":["claude","-p","{prompt}","--permission-mode","acceptEdits"],"reviewCommand":["claude","-p","{prompt}","--tools","Read,Grep,Glob","--permission-mode","dontAsk","--strict-mcp-config"],"model":"opus","modelFlag":"--model","roles":["task","review"]}
+{"binary":"codex","command":["codex","exec","--sandbox","workspace-write","{prompt}"],"label":"Codex CLI","modelFlag":"--model","name":"codex","reviewCommand":["codex","exec","--sandbox","read-only","{prompt}"]}
+[["task","review","both"],false]
+ok {"command":["codex","exec","--sandbox","workspace-write","{prompt}"],"modelFlag":"--model","roles":["task"]}
+ok {"command":["codex","exec","--sandbox","workspace-write","{prompt}"],"model":"opus","modelFlag":"--model","roles":["task"]}
+ok {"command":["codex","exec","--sandbox","read-only","{prompt}"],"modelFlag":"--model","roles":["review"]}
+ok {"command":["codex","exec","--sandbox","read-only","{prompt}"],"model":"opus","modelFlag":"--model","roles":["review"]}
+ok {"command":["codex","exec","--sandbox","workspace-write","{prompt}"],"reviewCommand":["codex","exec","--sandbox","read-only","{prompt}"],"modelFlag":"--model","roles":["task","review"]}
+ok {"command":["codex","exec","--sandbox","workspace-write","{prompt}"],"reviewCommand":["codex","exec","--sandbox","read-only","{prompt}"],"model":"opus","modelFlag":"--model","roles":["task","review"]}
+{"binary":"gemini","command":["gemini","--approval-mode","auto_edit","-p","{prompt}"],"label":"Gemini CLI","modelFlag":"--model","name":"gemini","reviewCommand":["gemini","--approval-mode","plan","-p","{prompt}"]}
+[["task","review","both"],false]
+ok {"command":["gemini","--approval-mode","auto_edit","-p","{prompt}"],"modelFlag":"--model","roles":["task"]}
+ok {"command":["gemini","--approval-mode","auto_edit","-p","{prompt}"],"model":"opus","modelFlag":"--model","roles":["task"]}
+ok {"command":["gemini","--approval-mode","plan","-p","{prompt}"],"modelFlag":"--model","roles":["review"]}
+ok {"command":["gemini","--approval-mode","plan","-p","{prompt}"],"model":"opus","modelFlag":"--model","roles":["review"]}
+ok {"command":["gemini","--approval-mode","auto_edit","-p","{prompt}"],"reviewCommand":["gemini","--approval-mode","plan","-p","{prompt}"],"modelFlag":"--model","roles":["task","review"]}
+ok {"command":["gemini","--approval-mode","auto_edit","-p","{prompt}"],"reviewCommand":["gemini","--approval-mode","plan","-p","{prompt}"],"model":"opus","modelFlag":"--model","roles":["task","review"]}
+{"binary":"opencode","command":["opencode","run","--standalone","--agent","build","{prompt}"],"label":"OpenCode","modelFlag":"--model","name":"opencode","reviewCommand":null}
+[["task"],true]
+ok {"command":["opencode","run","--standalone","--agent","build","{prompt}"],"modelFlag":"--model","roles":["task"]}
+ok {"command":["opencode","run","--standalone","--agent","build","{prompt}"],"model":"opus","modelFlag":"--model","roles":["task"]}
+refused UsageError "--role review: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer" | "Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself"
+refused UsageError "--role review: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer" | "Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself"
+refused UsageError "--role both: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer" | "Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself"
+refused UsageError "--role both: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer" | "Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+ok "task"
+false
+refused UsageError "--reviewer: the  preset offers the task role only, because  has no read-only mode, so ari does not offer it as a reviewer" | "Use  for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for  in .ari/config.json yourself"
+ok "claude"
+refused UsageError "Unknown role \"claude\"" | "Choose one of: task, review, both"
+false
+refused UsageError "--reviewer: the claude preset offers the task role only, because Claude Code has no read-only mode, so ari does not offer it as a reviewer" | "Use claude for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for claude in .ari/config.json yourself"
+ok "codex"
+refused UsageError "Unknown role \"codex\"" | "Choose one of: task, review, both"
+false
+refused UsageError "--reviewer: the codex preset offers the task role only, because Codex CLI has no read-only mode, so ari does not offer it as a reviewer" | "Use codex for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for codex in .ari/config.json yourself"
+ok "gemini"
+refused UsageError "Unknown role \"gemini\"" | "Choose one of: task, review, both"
+false
+refused UsageError "--reviewer: the gemini preset offers the task role only, because Gemini CLI has no read-only mode, so ari does not offer it as a reviewer" | "Use gemini for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for gemini in .ari/config.json yourself"
+ok "opencode"
+refused UsageError "Unknown role \"opencode\"" | "Choose one of: task, review, both"
+true
+refused UsageError "--reviewer: the opencode preset offers the task role only, because OpenCode has no read-only mode, so ari does not offer it as a reviewer" | "Use opencode for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for opencode in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"aider\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+refused UsageError "Unknown role \"aider\"" | "Choose one of: task, review, both"
+false
+refused UsageError "--reviewer: the aider preset offers the task role only, because aider has no read-only mode, so ari does not offer it as a reviewer" | "Use aider for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for aider in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"Claude\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+refused UsageError "Unknown role \"Claude\"" | "Choose one of: task, review, both"
+false
+refused UsageError "--reviewer: the Claude preset offers the task role only, because Claude has no read-only mode, so ari does not offer it as a reviewer" | "Use Claude for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for Claude in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+refused UsageError "Unknown role \"\"" | "Choose one of: task, review, both"
+false
+refused UsageError "--reviewer: the  preset offers the task role only, because  has no read-only mode, so ari does not offer it as a reviewer" | "Use  for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for  in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"task\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+ok "task"
+false
+refused UsageError "--reviewer: the task preset offers the task role only, because task has no read-only mode, so ari does not offer it as a reviewer" | "Use task for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for task in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"review\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+ok "review"
+false
+refused UsageError "--reviewer: the review preset offers the task role only, because review has no read-only mode, so ari does not offer it as a reviewer" | "Use review for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for review in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"both\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+ok "both"
+false
+refused UsageError "--reviewer: the both preset offers the task role only, because both has no read-only mode, so ari does not offer it as a reviewer" | "Use both for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for both in .ari/config.json yourself"
+refused UsageError "ari has no agent preset \"constructor\"" | "Choose one of: claude, codex, gemini, opencode, or add the agent to .ari/config.json yourself"
+refused UsageError "Unknown role \"constructor\"" | "Choose one of: task, review, both"
+false
+refused UsageError "--reviewer: the constructor preset offers the task role only, because constructor has no read-only mode, so ari does not offer it as a reviewer" | "Use constructor for tasks and review with one of: claude, codex, gemini, or write a reviewer entry for constructor in .ari/config.json yourself"
+["claude","claude (CLI default model)"]
+["codex (gpt-5.5)","codex (gpt-5.5)"]
+none

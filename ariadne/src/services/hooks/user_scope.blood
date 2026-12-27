@@ -1,0 +1,167 @@
+namespace ariadne
+
+/// `UserAnswer`: whether the hook of the user answers at the start of a session, stands back for the hooks of
+/// the project, or cannot tell which of the two the agent runs.
+@derive(Copy, std.Eq, std.Show)
+priv enum UserAnswer { Answer, Aside, Unsure }
+
+/// Whether an agent runs the hooks of a project.
+@derive(Copy, std.Eq, std.Show)
+priv enum HooksLoad { Yes, No, Unknown }
+
+/// A folder that Gemini CLI trusts or not.
+priv struct FolderRule {
+    path: str
+    trusted: bool
+}
+
+/// The variable that the hook of the user sets.
+priv const SCOPE_VARIABLE: str = "ARI_HOOK_SCOPE"
+/// How long the time stands that ari notes for an agent.
+priv const SEEN_INTERVAL_NS: i64 = 3_600_000_000_000
+priv const CODEX_CONFIG: str = "config.toml"
+priv const CODEX_TRUSTED: str = "trusted"
+priv const GEMINI_SETTINGS: str = "settings.json"
+priv const GEMINI_FOLDERS: str = "trustedFolders.json"
+priv const GEMINI_FOLDERS_VARIABLE: str = "GEMINI_CLI_TRUSTED_FOLDERS_PATH"
+priv const GEMINI_TRUST_VARIABLE: str = "GEMINI_CLI_TRUST_WORKSPACE"
+priv const GEMINI_RESTRICTED_VARIABLE: str = "GEMINI_RESTRICTED_MODE"
+
+/// `userScope`: whether this is the hook of the user and not that of a project.
+priv fn is_user_scope() -> bool needs { std.sys.Env } {
+    std.sys.Env.var(SCOPE_VARIABLE) == .Some("user")
+}
+
+/// `userHost`: the agent that gave `payload` to the hook for `agent`. Cursor runs the hooks of Claude Code too.
+priv fn user_host(agent: HookAgent, payload: std.json.Value) -> HookAgent {
+    if has_member(payload, CURSOR_FIELDS) { .Cursor } else { agent }
+}
+
+/// `userAnswer`: what the hook of the user does in the directory `cwd` of a session of `host`.
+priv fn user_answer(host: HookAgent, cwd: str) -> UserAnswer needs { UserPlaces } fails { clikit.Fault } {
+    let directory = canonical_path(cwd)
+    let .Some(root) = repository_root_of(directory) else { return .Answer }
+    let readers: Vec<HookAgent> = if host is .Cursor || host is .Copilot { [host, .Claude] } else { [host] }
+    if !readers.any({ reader => agent_hooks_installed(root, adapter_of(reader)) ?? false }) { return .Answer }
+    let load: HooksLoad = match host {
+        .Claude | .Cursor | .Copilot => .Yes,
+        .Codex => codex_loads([directory, cwd.clone(), root])?,
+        .Gemini => gemini_loads(directory)?,
+    }
+    match load {
+        .No => .Answer,
+        .Yes => .Aside,
+        .Unknown => .Unsure,
+    }
+}
+
+/// `markSeen`: notes that `host` ran the hook of the user below a project of ari, once an hour. That this fails
+/// is no problem.
+priv fn mark_seen(host: HookAgent, cwd: str) needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let marked = try note_seen(host, cwd)
+    if marked is .Err(f) && is_interruption(f) { fail f.clone() }
+}
+
+priv fn note_seen(host: HookAgent, cwd: str) needs { Store, clikit.Sys } fails { clikit.Fault } {
+    if !is_below_project(canonical_path(cwd))? { return }
+    let path = join_path(user_state()?, SEEN_FILE)
+    let name = name_of(HOOK_AGENTS, host)
+    let now = std.sys.Clock.wall()
+    let times = noted_times(path)
+    let known = false
+    for i in 0..times.len() {
+        if times[i].0 != name { continue }
+        if is_within(times[i].1, now, SEEN_INTERVAL_NS) { return }
+        times[i].1 = iso_time(now)
+        known = true
+    }
+    if !known { times.push((name, iso_time(now))) }
+    write_through_links(path, noted_times_text(times), .None)?
+}
+
+/// `codexLoads`: whether Codex trusts the project, whose hooks it then runs. The first of `directories` that its
+/// settings name decides: the real path of the session, the path as given, and the repository. ari cannot tell when it
+/// cannot read the settings.
+priv fn codex_loads(directories: [str]) -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
+    let path = join_path(codex_home()?, CODEX_CONFIG)
+    if !exists_at(path) { return .No }
+    let read = try read_file(path)
+    let .Ok(text) = read else { return .Unknown }
+    let parsed = try toml.parse(text.strip_prefix(BYTE_ORDER_MARK) ?? text)
+    let .Ok(config) = parsed else { return .Unknown }
+    if holds_large_integer(config) { return .Unknown }
+    let .Some(projects) = config.get("projects") else { return .No }
+    for directory in directories {
+        let .Some(entry) = projects.get(directory) else { continue }
+        return if entry.get_str("trust_level") == .Some(CODEX_TRUSTED) { .Yes } else { .No }
+    }
+    .No
+}
+
+/// Whether `v` holds an integer beyond those that JavaScript holds exactly. TypeScript cannot read such settings.
+priv fn holds_large_integer(v: toml.Value) -> bool {
+    match v {
+        .Int { v: number } => number.unsigned_abs() > MAX_SAFE_INTEGER,
+        .Array { items } => items.any({ item => holds_large_integer(item) }),
+        .Table { entries } => entries.any({ entry => holds_large_integer(entry.value) }),
+        _ => false,
+    }
+}
+
+/// `geminiLoads`: whether Gemini CLI trusts `directory`, whose hooks it then runs. The rule for the longest path
+/// decides.
+priv fn gemini_loads(directory: str) -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
+    let trust: str = std.sys.Env.var(GEMINI_TRUST_VARIABLE) ?? ""
+    if trust == "false" || std.sys.Env.var(GEMINI_RESTRICTED_VARIABLE) == .Some("true") { return .No }
+    if trust == "true" { return .Yes }
+    let home = gemini_home()?
+    let settings = join_path(home, GEMINI_SETTINGS)
+    if exists_at(settings) {
+        let .Some(own) = object_in(settings) else { return .Unknown }
+        if turns_trust_off(own) { return .Yes }
+    }
+    let custom: str = std.sys.Env.var(GEMINI_FOLDERS_VARIABLE) ?? ""
+    let folders = if custom.is_empty() { join_path(home, GEMINI_FOLDERS) } else { from_here(custom)? }
+    if !exists_at(folders) { return .Unknown }
+    let .Some(rules) = object_in(folders) else { return .Unknown }
+    let longest: Option<FolderRule> = .None
+    for rule in folder_rules(rules)? {
+        if inside(rule.path, directory).is_none() { continue }
+        if longest is .Some(known) && utf16_len(known.path) >= utf16_len(rule.path) { continue }
+        longest = .Some(rule.clone())
+    }
+    let .Some(rule) = longest else { return .Unknown }
+    if rule.trusted { .Yes } else { .No }
+}
+
+/// Whether `settings` say that Gemini CLI trusts every folder.
+priv fn turns_trust_off(settings: std.json.Value) -> bool {
+    let .Some(security) = member_of(settings, "security") else { return false }
+    let .Some(trust) = member_of(security, "folderTrust") else { return false }
+    member_of(trust, "enabled") is .Some(.Bool(false))
+}
+
+/// `folderRules`: the folders in `rules`. A folder that lies elsewhere than its path says stands where it lies.
+priv fn folder_rules(rules: std.json.Value) -> Vec<FolderRule> needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
+    let out: Vec<FolderRule> = []
+    let .Object { keys, values } = rules else { return out }
+    for i in 0..keys.len() {
+        let .Str(level) = values[i] else { continue }
+        let (path, trusted): (str, bool) = match level {
+            "TRUST_FOLDER" => (keys[i].clone(), true),
+            "TRUST_PARENT" => (dir_name(keys[i]), true),
+            "DO_NOT_TRUST" => (keys[i].clone(), false),
+            _ => continue,
+        }
+        out.push(FolderRule { path: canonical_path(from_here(path)?), trusted })
+    }
+    out
+}
+
+/// The object in the file `path`, which may hold comments, or `.None` when there is none in it.
+priv fn object_in(path: str) -> Option<std.json.Value> needs { std.sys.Fs } {
+    let read = try read_file(path)
+    let .Ok(text) = read else { return .None }
+    let parsed = try parse_json_object(path, text)
+    if move parsed is .Ok(value) { .Some(value) } else { .None }
+}

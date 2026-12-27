@@ -1,0 +1,90 @@
+namespace ariadne
+
+/// How long ari keeps quiet about a notice that it has shown.
+priv const NOTICE_INTERVAL_NS: i64 = 86_400_000_000_000
+/// The agents that show a person a message of a hook.
+priv const NOTICE_AGENTS: [HookAgent; 3] = [.Claude, .Codex, .Gemini]
+/// What stands only in a payload of Cursor or of Copilot, which also run the hooks of Claude Code.
+priv const CURSOR_FIELDS: [str; 2] = ["workspace_roots", "cursor_version"]
+priv const COPILOT_FIELDS: [str; 3] = ["sessionId", "initialPrompt", "timestamp"]
+priv const TRANSCRIPT_FIELD: str = "transcript_path"
+
+/// `renderOutcome`: what ari prints for `told`, with the notice when the agent shows one and it is due.
+priv fn render_outcome(agent: HookAgent, event: HookEvent, told: SessionOutcome, payload: std.json.Value) -> str needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let answer = render_decision(agent, event, told.outcome.decision)
+    let .Context { text } = told.outcome.decision else { return answer }
+    let .Some(notice) = told.notice else { return answer }
+    let .Some(name) = notice_event(agent, event, payload) else { return answer }
+    if !is_notice_due(notice)? { return answer }
+    let shown = js_object([("additionalContext", clikit.str_json(text)), ("hookEventName", clikit.str_json(name))])
+    compact_json(js_object([("hookSpecificOutput", shown), ("systemMessage", clikit.str_json(notice.text))]))
+}
+
+/// `renderAsideNotice`: what ari prints when the hook of the user stands back for those of the project at `cwd`, but
+/// cannot tell whether the agent runs these.
+priv fn render_aside_notice(agent: HookAgent, cwd: str, payload: std.json.Value) -> str needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let allow = render_decision(agent, .SessionStart, .Allow)
+    if notice_event(agent, .SessionStart, payload).is_none() { return allow }
+    let root = repository_root_of(canonical_path(cwd)) ?? cwd
+    let text = "ari: this repository registers ari's project hooks, but ari cannot tell whether ${adapter_of(agent).label} runs them here; if this session shows no ari context, run '$DOCTOR_COMMAND'."
+    if !is_notice_due(SetupNotice { key: "$root\n$text", text: text.clone() })? { return allow }
+    compact_json(js_object([("systemMessage", clikit.str_json(text))]))
+}
+
+/// `noticeEvent`: the name that `agent` gives `event`, when `payload` is its own and it shows notices.
+priv fn notice_event(agent: HookAgent, event: HookEvent, payload: std.json.Value) -> Option<str> {
+    if !NOTICE_AGENTS.any({ known => known == agent }) { return .None }
+    if has_member(payload, CURSOR_FIELDS) || has_member(payload, COPILOT_FIELDS) && !has_member(payload, [TRANSCRIPT_FIELD]) { return .None }
+    for r in adapter_of(agent).registrations {
+        if r.event != event { continue }
+        return if string_field(payload, "hook_event_name") == .Some(r.agent_event.clone()) { .Some(r.agent_event.clone()) } else { .None }
+    }
+    .None
+}
+
+/// Whether `payload` has a member with one of `names`.
+priv fn has_member(payload: std.json.Value, names: [str]) -> bool {
+    names.any({ name => member_of(payload, name).is_some() })
+}
+
+/// `due`: whether the person has not seen `notice` for a day. Then ari notes that they see it now, and forgets
+/// the notices that are older.
+priv fn is_notice_due(notice: SetupNotice) -> bool needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let now = std.sys.Clock.wall()
+    let path = join_path(user_state()?, NOTICES_FILE)
+    let kept: Vec<(str, str)> = []
+    for (key, at) in noted_times(path) {
+        if !is_within(at, now, NOTICE_INTERVAL_NS) { continue }
+        if key == notice.key { return false }
+        kept.push((key.clone(), at.clone()))
+    }
+    kept.push((notice.key.clone(), iso_time(now)))
+    let written = try write_through_links(path, noted_times_text(kept), .Some(PRIVATE_MODE))
+    if written is .Err(f) && is_interruption(f) { fail f.clone() }
+    true
+}
+
+/// What a state file holds for `times`.
+priv fn noted_times_text(times: [(str, str)]) -> Vec<u8> {
+    let members: Vec<(str, std.json.Value)> = []
+    for (key, at) in times { members.push((key.clone(), clikit.str_json(at))) }
+    std.bytes.of_str("${compact_json(js_object(members))}\n")
+}
+
+/// The times in the state file `path`, each with what happened then. A file that ari cannot read has none.
+priv fn noted_times(path: str) -> Vec<(str, str)> needs { std.sys.Fs } {
+    let .Some(value) = read_state(path) else { return [] }
+    let .Object { keys, values } = value else { return [] }
+    let out: Vec<(str, str)> = []
+    for i in 0..keys.len() {
+        let .Str(at) = values[i] else { return [] }
+        out.push((keys[i].clone(), at.clone()))
+    }
+    out
+}
+
+/// Whether the time `at` lies less than `interval_ns` before `now`, or after it. What is no time does not.
+priv fn is_within(at: str, now: std.time.Timestamp, interval_ns: i64) -> bool {
+    let read = try std.time.parse_rfc3339(at)
+    if read is .Ok(time) { now.ns - time.ns < interval_ns } else { false }
+}

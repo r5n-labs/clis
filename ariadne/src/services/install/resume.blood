@@ -1,0 +1,67 @@
+namespace ariadne
+
+/// How many tasks without a working tree ari names.
+priv const MAX_ADOPTED: u64 = 3
+
+/// `resumeCommands`: the commands that bring a person back to the work in the project `root`.
+priv fn resume_commands(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let .Some(config) = unless_refused(try read_ari_config(root))? else { return [] }
+    let state = state_directory(root)?
+    let listing = unless_refused(try list_tasks(root, config))? ?? TaskListing {}
+    let active: Option<Option<ActivePointer>> = unless_refused(try read_active(state))?
+    let pointed: Option<str> = if active is .Some(.Some(pointer)) { .Some(pointer.task.clone()) } else { .None }
+    let out: Vec<str> = ["ari next"]
+    if !listing.tasks.is_empty() || !listing.invalid.is_empty() { out.push("ari task") }
+    let adopted: u64 = 0
+    for id in unclaimed_tasks(root, listing.tasks, pointed)? {
+        if adopted == MAX_ADOPTED { break }
+        adopted += 1
+        out.push(start_command(id))
+    }
+    for task in listing.tasks {
+        if pointed is .Some(id) && id == task.contract.id && is_occupying(task) {
+            out.push("ari context")
+            break
+        }
+    }
+    if unless_refused(try sleep_is_due(root))? ?? false { out.push("ari memory --sleep") }
+    if unless_refused(try has_undoable_sleep(state))? ?? false { out.push("ari memory --sleep --undo") }
+    out
+}
+
+/// `quietly`: the value, or `.None` when ari refused. Any other failure is handed on.
+priv fn unless_refused<T>(move outcome: Result<T, clikit.Fault>) -> Option<T> fails { clikit.Fault } {
+    match move outcome {
+        .Ok(value) => .Some(value),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+/// `unclaimed`: the tasks in work that no working tree has, without the one of this tree.
+priv fn unclaimed_tasks(root: str, tasks: [Task], pointed: Option<str>) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let ids: Vec<str> = []
+    for task in tasks { if is_occupying(task) && !(pointed is .Some(own) && own == task.contract.id) { ids.push(task.contract.id.clone()) } }
+    if ids.is_empty() { return [] }
+    let claimed: Map<str, str> = match (try claims_elsewhere(root)) {
+        .Ok(found) => found.clone(),
+        .Err(f) => if is_interruption(f) { fail f.clone() } else { Map.new() },
+    }
+    let out: Vec<str> = []
+    for id in ids { if claimed.get_view(id) is .None { out.push(id.clone()) } }
+    out
+}
+
+priv fn sleep_is_due(root: str) -> bool needs { Programs } fails { clikit.Fault } {
+    !sleep_due(read_sleep_facts(root, false)?).is_empty()
+}
+
+/// `hasUndoableSleep`: whether a pass changed the knowledge and nobody took it back.
+priv fn has_undoable_sleep(state: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let records = read_ledger(state)?
+    let undone = undone_by(records)
+    for record in records {
+        let .Work(entry) = record else { continue }
+        if undone.get_view(entry.id) is .None && changes_knowledge(entry.work) && !is_note_supersede(entry.work) { return true }
+    }
+    false
+}

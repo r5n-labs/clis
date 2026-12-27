@@ -6,12 +6,22 @@ priv const CREDENTIALS_MARK: str = "<credentials>"
 priv const TAGS_LEFT: str = "-/package/@r5n%2fariadne/dist-tags"
 priv const GOOD_TAGS: str = "{\"latest\":\"99.0.0\",\"next\":\"100.0.0-beta.1\"}"
 priv const MANY_WAITS: u64 = 1500
+/// The word that lets TypeScript wait for an answer as long as it takes.
+priv const PATIENT: str = "patient"
 
 /// `curl` on the search path of a fixture. It lets the real one go to 127.0.0.1 only, itself and through a
 /// proxy, or to a name that does not exist through a proxy there. Every other address goes to `refused`.
+/// With the file `patient` beside it curl has all the time that a busy machine may need.
 priv const CURL_GUARD: str = r#"#!/bin/sh
 for word in "$@"; do last=$word; done
 here=${0%/*}/..
+if [ -f "$here/patient" ]; then
+  for word in "$@"; do
+    shift
+    if [ "${before-}" = --max-time ]; then set -- "$@" 600; else set -- "$@" "$word"; fi
+    before=$word
+  done
+fi
 printf '%s\n' "$last" >>"$here/asked"
 stays() { case "$1" in '' | http://127.0.0.1:* | http://user:word@127.0.0.1:*) return 0 ;; esac; return 1; }
 if stays "${http_proxy-}" && stays "${https_proxy-}" && stays "${all_proxy-}"; then
@@ -236,19 +246,23 @@ priv fn check_line(s: RegistryStand, home: str, story: CheckStory) -> str needs 
     }
 }
 
-/// Compares every story with TypeScript. Those of `LIVE_TITLE` need a machine that is not busy and are not
-/// kept.
+/// Compares every story with TypeScript. Those of `LIVE_TITLE` are not kept, and neither side has a limit of
+/// time for them: they count hops, however busy the machine is.
 priv fn compare_checks(mut r: Recording, title: str, s: RegistryStand, stories: [CheckStory]) needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let own: Vec<str> = []
     let asked: Vec<std.json.Value> = []
     let shown: Vec<str> = []
+    let patient = title == LIVE_TITLE
+    if patient { put(std.path.join(s.dir, "patient"), "")? }
     for story in stories {
-        own.push(check_line(s, std.path.join(s.dir, "home-$title-${own.len()}"), story)?)
+        let home = std.path.join(s.dir, "home-$title-${own.len()}")
+        own.push(if patient { provide { StillClock(std.sys.Clock.now()) } { check_line(s, home, story)? } } else { check_line(s, home, story)? })
         asked.push(check_story_json(story, s.url))
         shown.push(compact_json(check_story_json(story, REGISTRY_MARK)))
     }
-    let given: [str; 3] = [given_json(s.dir, js_list(asked))?, s.control.clone(), s.url.clone()]
-    let expected = if title == LIVE_TITLE { reference_text(r, s.dir, "update-checks", given)? } else { answer(mut r, title, s.dir, "update-checks", given)? }
+    let given: Vec<str> = [given_json(s.dir, js_list(asked))?, s.control.clone(), s.url.clone()]
+    if patient { given.push(PATIENT.clone()) }
+    let expected = if patient { reference_text(r, s.dir, "update-checks", given)? } else { answer(mut r, title, s.dir, "update-checks", given)? }
     assert_same_lines(title, shown, expected, own)
 }
 
@@ -409,7 +423,7 @@ test "update: a curl that is missing, breaks or hangs leaves a reason, and no pr
 }
 
 /// Hears a signal as soon as the file `path` is there.
-priv layer Interrupts.OnceThere(path: str): Interrupts needs { std.sys.Clock, std.sys.Fs } {
+pub layer Interrupts.OnceThere(path: str): Interrupts needs { std.sys.Clock, std.sys.Fs } {
     fn wait(limit_ns: u64) -> Option<Interruption> {
         if exists_at(path) { return .Some(.Late) }
         std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(limit_ns, NS_PER_MS).to_i64() })

@@ -12,6 +12,8 @@ priv struct Project {
     fault: Option<str> = .None
     /// The git directory of the working tree and the one that its worktrees share, each once.
     git_directories: Vec<str>
+    /// Where git was found for it.
+    git: Option<str> = .None
 }
 
 /// A repository as git describes it, or with the `fault` that git cannot read it.
@@ -20,6 +22,8 @@ priv struct Repository {
     git_directories: Vec<str>
     fault: Option<str> = .None
     place: Option<GitPlace> = .None
+    /// Where git was found for it.
+    git: Option<str> = .None
 }
 
 /// `projectFinder`: finds the projects that govern a path and asks git once for each repository.
@@ -31,6 +35,8 @@ priv struct ProjectFinder {
     opened: Map<str, u64> = Map.new()
     governed: Map<str, Vec<u64>> = Map.new()
     repositories: Map<str, Option<Repository>> = Map.new()
+    /// The answer of `find_git`, once it was needed.
+    git: Option<str> = .None
 }
 
 /// `at`: the place in `finder.projects` of the innermost project that governs the absolute `path`.
@@ -115,13 +121,14 @@ priv fn existing_directory(path: str) -> str needs { std.sys.Fs } {
 /// The repository whose working tree starts at `directory`, or `.None` when git finds another one there.
 priv fn repository_at(mut finder: ProjectFinder, directory: str) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
     if finder.repositories.lookup(directory) is .Some(known) { return known }
-    let out = describe_repository(mut finder.known, directory)?
+    if finder.git.is_none() { finder.git = find_git() }
+    let out = describe_repository(mut finder.known, directory, finder.git)?
     finder.repositories.insert(directory.clone(), out.clone())
     out
 }
 
-priv fn describe_repository(mut known: KnownPlaces, directory: str) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
-    let answer = run_git(directory, DESCRIBE_REPOSITORY, GitOptions { allowed: [SUCCESS, FATAL] })?
+priv fn describe_repository(mut known: KnownPlaces, directory: str, git: Option<str>) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
+    let answer = run_git(directory, DESCRIBE_REPOSITORY, GitOptions { allowed: [SUCCESS, FATAL], found: git.clone() })?
     if answer.exit_code != SUCCESS {
         return .Some(Repository { root: directory.clone(), git_directories: [join_path(directory, GIT_ENTRY)], fault: .Some("git cannot read the repository at $directory") })
     }
@@ -131,7 +138,7 @@ priv fn describe_repository(mut known: KnownPlaces, directory: str) -> Option<Re
     let git_directories: Vec<str> = [known_place(mut known, lines.get_cloned(1) ?? "")]
     let shared = known_place(mut known, common)
     if !git_directories.contains(shared) { git_directories.push(shared) }
-    .Some(Repository { root: directory.clone(), git_directories, place: .Some(GitPlace { state: resolve_path(directory, lines.get_cloned(3) ?? ""), common }) })
+    .Some(Repository { root: directory.clone(), git_directories, place: .Some(GitPlace { state: resolve_path(directory, lines.get_cloned(3) ?? ""), common }), git: git.clone() })
 }
 
 /// Whether `inner` is a repository of its own and no part of `outer`: another worktree of the same one, or
@@ -139,7 +146,7 @@ priv fn describe_repository(mut known: KnownPlaces, directory: str) -> Option<Re
 priv fn is_separate(inner: Repository, outer: Repository) -> bool needs { Programs } fails { clikit.Fault } {
     if inner.fault.is_none() && inner.git_directories.get_cloned(inner.git_directories.len() - 1) == outer.git_directories.get_cloned(outer.git_directories.len() - 1) { return true }
     if outer.fault.is_some() { return false }
-    let ignored = run_git(outer.root, ["check-ignore", "-q", "--", inner.root.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
+    let ignored = run_git(outer.root, ["check-ignore", "-q", "--", inner.root.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL], found: outer.git.clone() })?
     ignored.exit_code == SUCCESS
 }
 
@@ -154,7 +161,7 @@ priv fn opened_project(mut finder: ProjectFinder, repository: Repository) -> u64
 }
 
 priv fn open_project(repository: Repository) -> Project needs { Programs } fails { clikit.Fault } {
-    let out = Project { root: repository.root.clone(), git_directories: repository.git_directories.clone(), fault: repository.fault.clone() }
+    let out = Project { root: repository.root.clone(), git_directories: repository.git_directories.clone(), fault: repository.fault.clone(), git: repository.git.clone() }
     let .Some(place) = repository.place else { return out }
     let opened = try open_active_workspace_at(repository.root, place)
     match move opened {

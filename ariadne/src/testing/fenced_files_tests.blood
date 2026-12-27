@@ -1,0 +1,111 @@
+namespace ariadne
+
+/// How the fence is asked to change something: the name of the change, and whether it follows a link at its end. A
+/// change of two paths is asked once with each of them as the one that leads out, and a name begins with what the
+/// fence notes.
+priv const FENCED_CHANGES: [(str, bool); 22] = [
+    ("write", true), ("write_os", true), ("open", true), ("open_mode_os", true), ("copy", true), ("make", true), ("make_os", true), ("make_all", true), ("touch", true),
+    ("touch_link", false), ("remove", false), ("remove_os", false), ("remove_tree", false), ("rename", false), ("rename_to", false), ("rename_os", false), ("rename_os_from", false),
+    ("rename_both", false), ("rename_both_to", false), ("link", false), ("link_to", false), ("symlink", false),
+]
+/// The changes that need a file at their path, and those that move the file of the fixture there.
+priv const CHANGES_OF_A_FILE: [str; 10] = ["touch", "touch_link", "remove", "remove_os", "remove_tree", "rename", "rename_os_from", "rename_both", "rename_both_to", "link"]
+priv const CHANGES_THAT_MOVE: [str; 2] = ["rename_to", "rename_os"]
+
+/// Asks for the change `name` of `path`; `own` is a file in the fixture.
+priv fn ask_change(name: str, own: str, path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let there = std.path.OsPath.from_str(path)
+    let time: std.sys.FileTime = .At { value: std.time.Timestamp { ns: OLDEST_INDEX_NS } }
+    match name {
+        "make_os" => std.sys.Fs.create_dir_mode_os(there, DIRECTORY_MODE)?,
+        "touch" => std.sys.Fs.set_times(path, time, time)?,
+        "touch_link" => std.sys.Fs.set_times_nofollow(path, time, time)?,
+        "rename_to" => std.sys.Fs.rename(own, path)?,
+        "rename_os_from" => std.sys.Fs.rename_os(there, std.path.OsPath.from_str("$own-moved"))?,
+        "rename_both" => std.sys.Fs.exchange(path, own)?,
+        "rename_both_to" => std.sys.Fs.exchange(own, path)?,
+        "link_to" => std.sys.Fs.link_os(std.path.OsPath.from_str(own), there)?,
+        "write" => std.sys.Fs.write(path, std.bytes.of_str("changed"))?,
+        "write_os" => std.sys.Fs.write_os(there, std.bytes.of_str("changed"))?,
+        "open" => std.sys.Fs.close_quiet(std.sys.Fs.open(path, .Truncate)?),
+        "open_mode_os" => std.sys.Fs.close_quiet(std.sys.Fs.open_mode_os(there, .Append, NEW_FILE_MODE)?),
+        "copy" => { let _ = std.sys.Fs.copy_file(own, path)? },
+        "make" => std.sys.Fs.create_dir_mode(path, DIRECTORY_MODE)?,
+        "make_all" => std.sys.Fs.make_dir_all(path)?,
+        "remove" => std.sys.Fs.remove(path)?,
+        "remove_os" => std.sys.Fs.remove_os(there)?,
+        "remove_tree" => std.sys.Fs.remove_tree(path)?,
+        "rename" => std.sys.Fs.rename(path, "$own-moved")?,
+        "rename_os" => std.sys.Fs.rename_os(std.path.OsPath.from_str(own), there)?,
+        "link" => std.sys.Fs.link_os(there, std.path.OsPath.from_str("$own-linked"))?,
+        _ => std.sys.Fs.symlink(own, path)?,
+    }
+}
+
+test "install-guard: a fence lets nothing change outside of the fixture, whichever way ari is led there" {
+    provide { std.sys.Host, FileMode.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-fence")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (own, outside) = ("$dir/own", "$dir/own-too")
+        put("$own/file", "mine")?
+        put("$outside/kept", "theirs")?
+        std.sys.Fs.make_dir_all("$outside/empty")?
+        std.sys.Fs.symlink(outside, "$own/up")?
+        std.sys.Fs.symlink("$outside/kept", "$own/linked")?
+        std.sys.Fs.symlink("$outside/new", "$own/dangling")?
+        let before = files_under(dir, "own-too")?
+        let notes = join_path(own, FENCE_NOTES)
+        for (name, follows) in FENCED_CHANGES {
+            let paths: Vec<str> = ["$outside/kept", "$outside/new", "$outside/empty", outside.clone(), dir.clone(), "$own/../own-too/kept", "$own/up/kept", "$own/up/new", "$own/up/..", "$own/up/../kept", "own/file", ""]
+            if follows { paths.append_move(["$own/linked", "$own/dangling"]) } else { paths.push("$own/.") }
+            for path in paths {
+                provide { FencedFiles(own) } {
+                    let told: str = match (try ask_change(name, "$own/file", path)) {
+                        .Ok(_) => "was changed",
+                        .Err(e) => if e.kind is .NotPermitted { "is refused" } else { system_words(e.kind) },
+                    }
+                    assert_same("$name $path", "is refused", told)
+                }
+                assert_same("$name $path", "${name.split("_")[0]} $path\n", read_file_if_there(notes)? ?? "nothing")
+                assert refused(try require_unfenced(own)).message.starts_with("A test must not change anything outside $own")
+                std.sys.Fs.remove(notes)?
+            }
+        }
+        assert files_under(dir, "own-too")? == before
+        assert names_in(own)? .len() == 4 && read_file("$own/file")? == "mine"
+        provide { FencedFiles(own) } {
+            remove_empty_created(["$outside/empty"])
+            assert refused(try write_through_links("$own/linked", std.bytes.of_str("x"), .None)).message.contains("own-too")
+            assert refused(try remove_file("$own/up/kept")).message.contains("own/up/kept")
+        }
+        assert read_file(notes)?.contains("remove $outside/empty")
+        assert files_under(dir, "own-too")? == before
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "install-guard: a fence lets everything change inside of the fixture" {
+    provide { std.sys.Host, FileMode.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-fence-inside")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let own = real_path(t.path())?
+        put("$own/file", "mine")?
+        std.sys.Fs.symlink("/", "$own/out")?
+        for (name, _) in FENCED_CHANGES {
+            let path = "$own/$name"
+            if CHANGES_OF_A_FILE.any({ change => change == name }) { put(path, name)? }
+            let moves = CHANGES_THAT_MOVE.any({ change => change == name })
+            provide { FencedFiles(own) } {
+                ask_change(name, "$own/file", path)?
+                assert std.sys.Fs.exists("$own/file")? != moves
+                if moves { std.sys.Fs.rename(path, "$own/file")? }
+            }
+        }
+        provide { FencedFiles(own) } {
+            std.sys.Fs.remove("$own/out")?
+            write_through_links("$own/deep/er/file", std.bytes.of_str("x"), .Some(PRIVATE_FILE_MODE))?
+            assert read_file("$own/deep/er/file")? == "x" && !read_file("/etc/hosts")?.is_empty()
+        }
+        require_unfenced(own)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

@@ -339,7 +339,7 @@ priv fn thrown_shown_story(seed: u64, count: u64) -> Vec<std.json.Value> fails {
 
 @timeout(ms: 1200000)
 test "approvals-decisions: what a person can decide, and what the decision is frozen to, is that of TypeScript in every status" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-decisions")?
         let t = std.r#test.TempDir.with_prefix("ariadne-decidable")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -352,7 +352,7 @@ test "approvals-decisions: what a person can decide, and what the decision is fr
 
 @timeout(ms: 1200000)
 test "approvals-decisions: only the decision that was shown is signed, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-guard")?
         let t = std.r#test.TempDir.with_prefix("ariadne-guarded")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -368,7 +368,7 @@ test "approvals-decisions: only the decision that was shown is signed, as in Typ
 
 @timeout(ms: 1200000)
 test "approvals-decisions: thrown decisions about three tasks go as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         require_own_pack()?
         let r = recording("approvals-thrown")?
         let t = std.r#test.TempDir.with_prefix("ariadne-shown")?

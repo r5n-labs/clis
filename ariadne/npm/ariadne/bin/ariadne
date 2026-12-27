@@ -1,0 +1,79 @@
+#!/bin/sh
+# Starts the program of the platform package. Every hook of ari passes through here, so where npm and
+# bun put ari this starts no other program, and behind any other link only readlink. What needs more
+# is in locate: a package further up, and the words for a failure. An empty program counts as missing,
+# because some shells run it as a script that succeeds, and then a hook would let everything pass.
+
+locate() (
+  self=$1
+
+  unsupported() {
+    echo "ari: unsupported platform $1; Ariadne runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc), and the last version for other systems is installed with 'npm install -g @r5n/ariadne@0.18'" >&2
+    exit 1
+  }
+
+  os=$(uname -s)
+  machine=$(uname -m)
+  case "$os $machine" in
+    "Darwin arm64") platform=darwin-arm64 loader= ;;
+    "Darwin x86_64")
+      if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 ]; then unsupported "$os $machine"; fi
+      platform=darwin-arm64 loader=
+      ;;
+    "Linux x86_64") platform=linux-x64 loader=/lib64/ld-linux-x86-64.so.2 ;;
+    "Linux aarch64" | "Linux arm64") platform=linux-arm64 loader=/lib/ld-linux-aarch64.so.1 ;;
+    *) unsupported "$os $machine" ;;
+  esac
+  if [ -n "$loader" ] && [ ! -e "$loader" ]; then
+    unsupported "$os $machine without the glibc loader $loader"
+  fi
+
+  directory=$(CDPATH= cd -P -- "$(dirname -- "$self")/.." && pwd)
+  while :; do
+    binary=$directory/node_modules/@r5n/ariadne-$platform/bin/ariadne
+    if [ -f "$binary" ] && [ -s "$binary" ] && [ -x "$binary" ]; then
+      printf '%s' "$binary"
+      exit 0
+    fi
+    if [ -z "$directory" ]; then break; fi
+    directory=${directory%/*}
+  done
+
+  echo "ari: the package @r5n/ariadne-$platform for $os $machine is not installed, so no command and no hook of ari works; reinstall @r5n/ariadne without --no-optional or --omit=optional" >&2
+  exit 1
+)
+
+_ari_self=$0
+case $_ari_self in
+  */*) ;;
+  *) if [ -e "$_ari_self" ]; then _ari_self=./$_ari_self; else _ari_self=$(command -v -- "$_ari_self"); fi ;;
+esac
+
+while [ -L "$_ari_self" ]; do
+  for _ari_scope in install/global/node_modules/@r5n lib/node_modules/@r5n; do
+    _ari_target=${_ari_self%/*}/../$_ari_scope/ariadne/bin/ariadne
+    if [ "$_ari_self" -ef "$_ari_target" ]; then
+      _ari_self=$_ari_target
+      continue 2
+    fi
+  done
+  _ari_target=$(readlink -- "$_ari_self")
+  case $_ari_target in
+    /*) _ari_self=$_ari_target ;;
+    *) _ari_self=${_ari_self%/*}/$_ari_target ;;
+  esac
+done
+
+# A machine with the loaders of two processors gets a name that no package has, and locate asks uname.
+_ari_platform=
+if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _ari_platform=${_ari_platform}linux-x64; fi
+if [ -e /lib/ld-linux-aarch64.so.1 ]; then _ari_platform=${_ari_platform}linux-arm64; fi
+if [ -d /System/Library/CoreServices ]; then _ari_platform=${_ari_platform}darwin-arm64; fi
+
+for _ari_scope in "${_ari_self%/*}/../.." "${_ari_self%/*}/../node_modules/@r5n"; do
+  _ari_binary=$_ari_scope/ariadne-$_ari_platform/bin/ariadne
+  if [ -f "$_ari_binary" ] && [ -s "$_ari_binary" ] && [ -x "$_ari_binary" ]; then exec "$_ari_binary" "$@"; fi
+done
+
+_ari_binary=$(locate "$_ari_self") || exit 1
+exec "$_ari_binary" "$@"

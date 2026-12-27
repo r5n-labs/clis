@@ -390,21 +390,21 @@ git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integrat
 git <worktree> <list> <--porcelain> <-z> |
 git <worktree> <list> <--porcelain> <-z> |
 ["resolveTask","start-it","This one",false]
-ok {"knowledgeId":"this-one","task":["start-it","active","529c21b6584a"]}
+ok {"knowledgeId":"which-one-answer-this-one","task":["start-it","active","529c21b6584a"]}
 git <ls-tree> <-r> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <show> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f:.ari/config.json> |
 .ari/knowledge open directory
-.ari/knowledge/this-one.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"start-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThis one\n"
+.ari/knowledge/which-one-answer-this-one.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"start-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich one?\n\nAnswer: This one\n"
 .ari/tasks/start-it.json open 529c21b6584a {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:05:00.000Z","by":null,"detail":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","stage":null,"type":"started"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"This one","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:06:00.000Z","promoted":true,"text":"This one"}],"question":null,"status":"active"}
 .git/ari/local private directory
 .git/ari/local/locks private directory
 ["put","src/done.txt","done\n"]
 ok nothing
 ["completeStage",null,false]
-ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"1 locked file unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["start-it","done","56ff7301a290"],"warnings":[]}
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"1 locked file unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["start-it","done","41caecad24a3"],"warnings":[]}
 git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
 git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
 git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
@@ -427,7 +427,7 @@ git <ls-files> <--others> <--exclude-standard> <-z> |
 git <ls-files> <--others> <--exclude-standard> <-z> |
 git <ls-files> <-v> <-z> |
 git <ls-files> <-v> <-z> |
-git <ls-tree> <-r> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/this-one.md> <.ari/tasks/start-it.md> |
+git <ls-tree> <-r> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/which-one-answer-this-one.md> <.ari/tasks/start-it.md> |
 git <ls-tree> <-r> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-common-dir> |
@@ -435,7 +435,7 @@ git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <show> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f:.ari/config.json> |
 gone .git/ari/active.json
-.ari/tasks/start-it.json open 56ff7301a290 {"evidence":[{"at":"2026-01-05T10:06:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"1 locked file unchanged"}],"stage":"implement","testHashes":{},"treeHash":"9007ebe5b26ea56a7025c540cea580634000ff8f"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:05:00.000Z","by":null,"detail":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","stage":null,"type":"started"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"This one","stage":null,"type":"resolved"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":114033091078598},"status":"done"}
+.ari/tasks/start-it.json open 41caecad24a3 {"evidence":[{"at":"2026-01-05T10:06:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"1 locked file unchanged"}],"stage":"implement","testHashes":{},"treeHash":"dd793e8c484e9a483177c8e18ace518334791568"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:05:00.000Z","by":null,"detail":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","stage":null,"type":"started"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"This one","stage":null,"type":"resolved"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":112047453499963},"status":"done"}
 .git/ari/journal private directory
 ["next"]
 ok "{\"action\":\"new\",\"commands\":[\"ari task --new \\\"<title>\\\"\"],\"instruction\":\"Create a task and write its contract: scope, criteria and checks.\",\"stage\":null,\"task\":null}"

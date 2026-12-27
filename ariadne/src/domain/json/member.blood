@@ -13,13 +13,29 @@ priv fn with_text_member(text: str, key: str, value: str) -> str fails { std.jso
     if known is .Some(node) && kept.len() == root.entries.len() {
         return "${text[..node.start]}${js_string(value)}${text[node.end..]}"
     }
+    let parts: Vec<str> = []
+    for e in kept { parts.push("${text[e.start..e.node.start]}${if e.key == key { js_string(value) } else { text[e.node.start..e.node.end].clone() }}") }
+    if known.is_none() { parts.push("${js_string(key)}${member_colon(text, root.entries[0])}${js_string(value)}") }
+    with_member_texts(text, root, parts)
+}
+
+/// `updateJson` of cli-core for the JSON object `text` without the member `key`. Every other member keeps its bytes.
+priv fn without_text_member(text: str, key: str) -> str fails { std.json.Bad } {
+    let at: u64 = 0
+    let root = scan_node(text, mut at)?
+    if !root.entries.any({ e => e.key == key }) { return text.clone() }
+    let parts: Vec<str> = []
+    for e in last_entries(root) { if e.key != key { parts.push(text[e.start..e.node.end].clone()) } }
+    if parts.is_empty() { "${text[..root.start]}{}${text[root.end..]}" } else { with_member_texts(text, root, parts) }
+}
+
+/// `text` with the members `parts` in the object at `root`, which has some, and between them what stands between its
+/// first two.
+priv fn with_member_texts(text: str, root: JsonNode, parts: Vec<str>) -> str {
     let first = root.entries[0]
     let last = root.entries[root.entries.len() - 1]
     let leading = text[root.start + 1..first.start]
     let separator: str = if root.entries.len() > 1 { text[first.node.end..root.entries[1].start].clone() } else { ",${if leading.contains("\n") { leading } else { inline_space(text, root) }}" }
-    let parts: Vec<str> = []
-    for e in kept { parts.push("${text[e.start..e.node.start]}${if e.key == key { js_string(value) } else { text[e.node.start..e.node.end].clone() }}") }
-    if known.is_none() { parts.push("${js_string(key)}${member_colon(text, first)}${js_string(value)}") }
     "${text[..root.start + 1]}$leading${std.text.join(parts, separator)}${text[last.node.end..]}"
 }
 

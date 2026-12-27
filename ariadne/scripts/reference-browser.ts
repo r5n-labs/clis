@@ -1,5 +1,5 @@
 import { mock } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { checkout, inputFile, loadSource, type Query } from "./reference-kit";
 
@@ -15,6 +15,7 @@ type Sized = { columns: number; label: string };
 
 /** The end of the line about keys that cli-core writes above a question. */
 const LAST_KEY_HINT = "Esc cancel";
+const FRAMED_PROMPTS = "packages/core/src/framed-prompts.ts";
 const TYPED_WORDS = [
   "builds",
   "bun npm",
@@ -44,9 +45,10 @@ class Seat {
     this.lines.push({ say: line });
   }
 
+  /** A warning of one line leaves its advice to the line after it. */
   warn(line: string): void {
     this.say(`warning: ${line}`);
-    this.#warned = true;
+    this.#warned = !line.includes("\n");
   }
 
   inform(line: string): void {
@@ -96,14 +98,30 @@ function pickedAt(choices: readonly Choice[], answer: Answer): number | null {
 const wanted = (label: string, index: number, answer: number | string): boolean =>
   typeof answer === "number" ? ((answer >> index) & 1) === 1 : answer.split(",").includes(label);
 
+type Typed = {
+  initialValue?: string;
+  message: string;
+  placeholder?: string;
+  validate?: (value: string) => string | undefined;
+};
 type Said = (...words: string[]) => unknown;
-type Prompts = Record<string, unknown> & { intro: Said; log: Record<string, Said>; note: Said; outro: Said };
+type Prompts = Record<string, unknown> & {
+  cancel: Said;
+  intro: Said;
+  log: Record<string, Said>;
+  note: Said;
+  outro: Said;
+};
+
+/** Whether cli-core says something about a command that has failed, for which it names the stream. */
+const isFailure = ([, options]: readonly unknown[]): boolean =>
+  typeof options === "object" && options !== null && "output" in options;
 
 /** `said` while a person sits at the terminal, and otherwise what the function of clack `usual` does. */
 const spoken =
   (usual: Said | undefined, said: (person: Seat, ...words: string[]) => void): Said =>
   (...words) =>
-    seat === null ? usual?.(...words) : said(seat, ...words);
+    seat === null || isFailure(words) ? usual?.(...words) : said(seat, ...words);
 
 function seated(): Seat {
   if (seat === null) throw new Error("Nobody sits at the terminal of this step");
@@ -123,9 +141,11 @@ function scripted(original: Prompts): Record<string, unknown> {
       const at = pickedAt(asked.choices, seated().ask(asked));
       return at === null ? cancelled : at === 0;
     },
+    cancel: spoken(original.cancel, (person, line) => person.say(line ?? "")),
     intro: spoken(original.intro, (person, title) => person.say(title ?? "")),
     log: {
       ...original.log,
+      error: spoken(original.log.error, (person, line) => person.say(`error: ${line}`)),
       info: spoken(original.log.info, (person, line) => person.inform(line ?? "")),
       success: spoken(original.log.success, (person, line) => person.say(line ?? "")),
       warn: spoken(original.log.warn, (person, line) => person.warn(line ?? "")),
@@ -143,12 +163,14 @@ function scripted(original: Prompts): Record<string, unknown> {
       const at = pickedAt(asked.choices, seated().ask(asked));
       return at === null ? cancelled : given.options[at]?.value;
     },
-    text: async (given: { initialValue?: string; message: string; placeholder?: string }) => {
-      const initial = given.initialValue ?? "";
-      const placeholder = initial === "" ? (given.placeholder ?? "") : "";
-      const answer = seated().ask({ at: 0, choices: [], initial, kind: "text", message: given.message, placeholder });
-      if (answer === null) return cancelled;
-      return typeof answer === "number" ? TYPED_WORDS[answer % TYPED_WORDS.length] : answer;
+    text: async ({ initialValue: initial = "", message, placeholder: shown = "", validate }: Typed) => {
+      const placeholder = initial === "" ? shown : "";
+      for (;;) {
+        const answer = seated().ask({ at: 0, choices: [], initial, kind: "text", message, placeholder });
+        if (answer === null) return cancelled;
+        const typed = typeof answer === "number" ? (TYPED_WORDS[answer % TYPED_WORDS.length] ?? "") : answer;
+        if (validate?.(typed) === undefined) return typed;
+      }
     },
   };
 }
@@ -157,7 +179,23 @@ function scripted(original: Prompts): Record<string, unknown> {
 export async function takeQuestions(): Promise<void> {
   const prompts = Bun.resolveSync("@clack/prompts", join(checkout, "packages/core"));
   const original = { ...(await import(prompts)) };
-  mock.module(prompts, () => scripted(original));
+  const own = scripted(original);
+  mock.module(prompts, () => own);
+  const framed = join(checkout, FRAMED_PROMPTS);
+  if (existsSync(framed)) mock.module(framed, () => ({ confirm: own.confirm, text: own.text }));
+}
+
+/** Shows a person only how each step of the spinner of cli-core ended, because a recording has no moving signs. */
+export function takeSpinner(): void {
+  mock.module(join(checkout, "packages/core/src/spinner.ts"), () => ({
+    createSpinner: () => ({
+      clear: () => undefined,
+      error: (line: string) => seated().say(line),
+      start: () => undefined,
+      stop: (line: string) => seated().say(line),
+    }),
+    failRunningSpinners: () => undefined,
+  }));
 }
 
 /** Runs `run` for a person at a terminal who gives the answers `script`, and returns what they saw. */

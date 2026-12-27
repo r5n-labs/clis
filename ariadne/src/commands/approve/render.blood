@@ -1,0 +1,179 @@
+namespace ariadne
+
+priv const NOTHING_WAITS: str = "Nothing waits for a person"
+priv const WITHOUT_CODE: str = "--------"
+priv const ITEM_LINE_INDENT: str = "      "
+/// What stands before every further line of a text that has several.
+priv const FURTHER_ITEM_LINE: str = "\n          "
+priv const STAYS_DONE: str = "The task stays done, and 'ari verify --base <ref>' re-runs its accepted checks and invariants"
+priv const RUN_ANSWER: str = "Not a decision: the answer to the run's own question is a task note"
+
+/// `renderInbox`: the decisions `items`, and the command that records all of them that are complete.
+priv fn render_inbox(items: [InboxItem], command: Option<str>) -> str {
+    if items.is_empty() { return "$NOTHING_WAITS." }
+    let lines: Vec<str> = ["${inbox_heading(items)}:"]
+    lines.append_move(all_item_lines(items))
+    let complete: u64 = 0
+    for item in items { if item.command.is_some() { complete += 1 } }
+    if command is .Some(every) && complete > 1 { lines.push("Record all $complete with: $every") }
+    std.text.join(lines, "\n")
+}
+
+/// `renderRefused`: the decisions `items`, none of which can be recorded.
+priv fn render_refused_items(items: [InboxItem]) -> str {
+    let lines: Vec<str> = ["${refused_count(items.len)}:"]
+    lines.append_move(all_item_lines(items))
+    std.text.join(lines, "\n")
+}
+
+/// The document of `ari approve` that lists what waits.
+priv fn inbox_json(items: [InboxItem], command: Option<str>) -> std.json.Value {
+    let shown: Vec<std.json.Value> = []
+    for item in items { shown.push(inbox_item_json(item)) }
+    js_object([("command", clikit.opt_json(command)), ("items", js_list(shown))])
+}
+
+priv fn inbox_item_json(item: InboxItem) -> std.json.Value {
+    let proposal: std.json.Value = if item.proposal is .Some(own) {
+        js_object([("author", clikit.str_json(name_of(PROPOSAL_AUTHORS, own.author))), ("proposedAt", clikit.str_json(own.proposed_at))])
+    } else {
+        .Null
+    }
+    let needs: std.json.Value = if item.needs is .Some(need) { clikit.str_json(name_of(ITEM_NEEDS, need)) } else { .Null }
+    js_object([
+        ("acceptable", .Bool(item.acceptable)), ("code", clikit.opt_json(item.code)), ("command", clikit.opt_json(item.command)),
+        ("kind", clikit.str_json(name_of(ITEM_KINDS, item.kind))), ("lines", texts_json(item.lines)), ("needs", needs), ("proposal", proposal),
+        ("reason", clikit.opt_json(item.reason)), ("source", clikit.str_json(if item.proposal.is_some() { "proposal" } else { "state" })),
+        ("stage", clikit.opt_json(item.stage)), ("task", clikit.opt_json(item.task)), ("worktree", clikit.str_json(item.worktree)),
+    ])
+}
+
+/// `decisionReport`: the document about decisions that were recorded together.
+priv fn decision_report_json(decided: [Decided]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for own in decided { out.push(reported_decision_json(own)) }
+    js_object([("decisions", js_list(out))])
+}
+
+priv fn reported_decision_json(own: Decided) -> std.json.Value {
+    let (by, knowledge_id, snapshot, status): (Option<str>, Option<str>, Option<str>, Option<TaskStatus>) = match own.outcome {
+        .Recorded(.Task(recorded)) => match recorded.outcome {
+            .Stage { by, snapshot, .. } => (.Some(by.clone()), .None, snapshot.clone(), .Some(recorded.record.status)),
+            .Answer { knowledge_id } => (.None, knowledge_id.clone(), .None, .Some(recorded.record.status)),
+            .Contract { .. } => (.None, .None, .None, .Some(recorded.record.status)),
+        },
+        _ => (.None, .None, .None, .None),
+    }
+    let (code, stage, task): (Option<str>, Option<str>, Option<str>) = match own.choice {
+        .Task(choice) => (choice.code.clone(), choice.stage.clone(), .Some(choice.decision.id.clone())),
+        .Trust(choice) => (choice.code.clone(), .None, .None),
+    }
+    let (outcome, error): (str, std.json.Value) = match own.outcome {
+        .Recorded(_) => ("recorded", .Null),
+        .Failed(f) => ("failed", js_object([("_tag", clikit.str_json(f.tag)), ("hint", clikit.opt_json(hint_of(f))), ("message", clikit.str_json(f.message))])),
+        .NotReached => ("not-reached", .Null),
+    }
+    js_object([
+        ("by", clikit.opt_json(by)), ("knowledgeId", clikit.opt_json(knowledge_id)), ("snapshot", clikit.opt_json(snapshot)),
+        ("status", if status is .Some(now) { clikit.str_json(name_of(TASK_STATUSES, now)) } else { .Null }), ("code", clikit.opt_json(code)), ("error", error),
+        ("kind", clikit.str_json(name_of(ITEM_KINDS, choice_kind(own.choice)))), ("outcome", clikit.str_json(outcome)), ("stage", clikit.opt_json(stage)),
+        ("task", clikit.opt_json(task)), ("worktree", clikit.str_json(choice_root(own.choice))),
+    ])
+}
+
+/// `renderDecided`.
+priv fn render_decided(decided: [Decided], colours: bool) -> str {
+    let out: Vec<str> = []
+    for own in decided { out.push(decided_text(own, colours)) }
+    std.text.join(out, "\n")
+}
+
+/// `doneText`: what was recorded, with `subject` and what became of it below.
+priv fn done_text(recorded: Recorded, subject: [str], colours: bool) -> str {
+    let details = subject.to_vec()
+    match recorded {
+        .Trust(_) => recorded_text("Commands trusted", details, colours),
+        .Task(own) => match own.outcome {
+            .Stage { by, stage, snapshot, .. } => {
+                if snapshot is .Some(id) { details.push("Snapshot $id saved") }
+                recorded_text("Stage ${stage.clone() ?? "unknown"} approved as $by", details, colours)
+            },
+            .Answer { knowledge_id } => {
+                details.push(if knowledge_id is .Some(id) { "Saved as the decision $id" } else { RUN_ANSWER.clone() })
+                recorded_text("Answer recorded; the task is active again", details, colours)
+            },
+            .Contract { .. } => {
+                if own.record.status is .Done { details.push(STAYS_DONE.clone()) }
+                recorded_text("Contract accepted", details, colours)
+            },
+        },
+    }
+}
+
+priv fn decided_text(own: Decided, colours: bool) -> str {
+    let subject = subject_words(own.choice)
+    match own.outcome {
+        .Recorded(recorded) => {
+            let about: str = match own.choice {
+                .Trust(choice) => choice.status.root.clone(),
+                .Task(choice) => choice.decision.id.clone(),
+            }
+            done_text(recorded, [about], colours)
+        },
+        .Failed(f) => {
+            let lines: Vec<str> = ["${in_colour(colours, .Red, "✗")} Not recorded: $subject", "$SCREEN_INDENT${visible_item_text(f.message)}"]
+            if hint_of(f) is .Some(hint) { lines.push("$SCREEN_INDENT${visible_item_text(hint)}") }
+            std.text.join(lines, "\n")
+        },
+        .NotReached => "- Not recorded, because the one before it failed: $subject",
+    }
+}
+
+priv fn hint_of(f: clikit.Fault) -> Option<str> {
+    if f.hint.is_empty() { .None } else { .Some(f.hint.clone()) }
+}
+
+priv fn inbox_heading(items: [InboxItem]) -> str {
+    let open: u64 = 0
+    for item in items { if item.acceptable { open += 1 } }
+    let refused = items.len - open
+    let waiting = if open == 0 { NOTHING_WAITS.clone() } else { counted_as(open, "decision waits for a person", "decisions wait for a person") }
+    if refused == 0 { return waiting }
+    "$waiting${if open == 0 { ";" } else { "," }} ${refused_count(refused)}"
+}
+
+priv fn refused_count(count: u64) -> str {
+    counted_as(count, "cannot be decided as it is", "cannot be decided as they are")
+}
+
+priv fn all_item_lines(items: [InboxItem]) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items { out.append_move(waiting_item_lines(item)) }
+    out
+}
+
+priv fn waiting_item_lines(item: InboxItem) -> Vec<str> {
+    let stage: str = if item.stage is .Some(name) { " at stage $name" } else { "" }
+    let head = "$SCREEN_INDENT${item.code.clone() ?? WITHOUT_CODE} ${name_of(ITEM_KINDS, item.kind)} ${item.task.clone() ?? "commands"}$stage in ${item.worktree}"
+    let out: Vec<str> = [visible_item_text(head)]
+    for line in item.lines { out.push("$ITEM_LINE_INDENT${visible_item_text(line)}") }
+    if item_action(item) is .Some(action) { out.push("$ITEM_LINE_INDENT$action") }
+    out
+}
+
+/// `actionLines`: what a person does with `item`.
+priv fn item_action(item: InboxItem) -> Option<str> {
+    if item.reason is .Some(reason) { return .Some("refused: ${visible_item_text(reason)}") }
+    if item.command is .Some(command) { return .Some("record it with: $command") }
+    let .Some(need) = item.needs else { return .None }
+    if is_complete_item(item) { return .None }
+    let task = item.task.clone() ?? ""
+    .Some(match need {
+        .Answer => "needs an answer: 'ari approve' asks for it at a terminal, or an agent files one with 'ari propose $task --answer <text>'",
+        .Reason => "needs a reason: 'ari approve' asks for it at a terminal, or an agent files one with 'ari propose $task --contract --reason <text>'",
+    })
+}
+
+priv fn visible_item_text(text: str) -> str {
+    escape_hidden(text).replace("\n", FURTHER_ITEM_LINE)
+}

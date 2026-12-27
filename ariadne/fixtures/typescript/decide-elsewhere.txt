@@ -1,0 +1,150 @@
+=== holder
+["vars",{"ARI_TEST_PRESENCE":"accept","ARI_TEST_PRESENCE_REASONS":"<root>/../reasons.log"}]
+ok nothing
+["sh","rm -f ../.ari/agent-approvals.json ../.ari/confirm.json ../mode ../touch-* ../meddle*; git config --global --unset-all user.signingkey || true"]
+ok nothing
+["createTask","Plan it","plan-it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"plan-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Plan it"},"contractPath":".ari/tasks/plan-it.md","designs":[],"id":"plan-it","task":["plan-it","draft","edd45234c32a"]}
+.ari/tasks open directory
+.ari/tasks/plan-it.json open edd45234c32a {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"plan-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/plan-it.md open "---\ntitle: \"Plan it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/plan-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","plan-it"]
+ok ["plan-it","ready","64d50c08dbb5"]
+.ari/tasks/plan-it.json open 64d50c08dbb5 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["sh","git add .ari; git commit -qm ready; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari; git config user.name 'Main Example'; git config extensions.worktreeConfig true; git -C \"$PWD.d/other\" config --worktree user.name 'Side Example'"]
+ok nothing
+other/.ari/config.json open "{}\n"
+other/.ari/tasks open directory
+other/.ari/tasks/plan-it.json open 64d50c08dbb5 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"id":"plan-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"ready"}
+other/.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+["in","other"]
+ok nothing
+["startTask","plan-it"]
+ok {"instruction":"Specify the criteria and their checks in the contract, then ask a person to run ari approve plan-it --contract and to approve it.","stage":"specify","task":["plan-it","active","0321bf54ed6f"]}
+.git/worktrees/other/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"plan-it\"\n}\n"
+.git/worktrees/other/ari/locks open directory
+other/.ari/tasks/plan-it.json open 0321bf54ed6f {"base":"efb00a65c25c58890d959c53921a45733e96cf46","contractHash":"2397afc072b4e450376d4097f72b4d3f12a6d1d77dba4f07282a289ca722195c","gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"}],"status":"active"}
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/plan-it.md"]
+ok nothing
+other/.ari/designs open directory
+other/.ari/designs/plan-it.md open "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+["in",null]
+ok nothing
+["ari",{},"approve"]
+ok {"code":0,"err":"","out":"Nothing waits for a person.\n"}
+["ari",{},"approve","plan-it","--json"]
+ok {"code":0,"err":"ApprovethespecifystageThetaskplan-itplan-itApproverSideExampleWorktree<root>.d/otherConfirmwithTouchID.","out":"{\n  \"by\": \"Side Example\",\n  \"id\": \"plan-it\",\n  \"stage\": \"specify\",\n  \"snapshot\": \"20260105T100000000Z\"\n}\n","reasons":["approve the specify stage of ari task \"plan-it\""]}
+.git/worktrees/other/ari/snapshots private directory
+.git/worktrees/other/ari/snapshots/20260105T100000000Z.json private "{\n  \"artifacts\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 115,\n    \"knowledge\": [],\n    \"sha256\": \"c39edd2584f42a90a8f0ddafb362ea5d0d7597b0e22601027f85fd1e30515fbf\",\n    \"text\": \"# plan-it: The task plan-it\\n\\n- Status: active\\n- Pack: spec-driven\\n- Stage: specify (1 of 2)\\n- Instruction: Specify the criteria and their checks in the contract, then ask a person to run ari approve plan-it --contract and to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `test -f src/done.txt`\\nInvariants: none\\n\\nA task used by the Ariadne service tests.\"\n  },\n  \"contract\": {\n    \"sha256\": \"2397afc072b4e450376d4097f72b4d3f12a6d1d77dba4f07282a289ca722195c\",\n    \"text\": \"---\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"test -f src/done.txt\\\"}}\\ncriteria: [{\\\"checks\\\":[\\\"works\\\"],\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\"}]\\nscope: [\\\"src/**\\\"]\\ntitle: \\\"The task plan-it\\\"\\npack: \\\"spec-driven\\\"\\n---\\nA task used by the Ariadne service tests.\\n\"\n  },\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"spec-driven\",\n    \"stage\": 0,\n    \"stageName\": \"specify\",\n    \"status\": \"active\"\n  },\n  \"task\": \"plan-it\",\n  \"trigger\": \"approve\",\n  \"version\": 1\n}\n"
+other/.ari/tasks/plan-it.json open 7969e7a98355 {"approvals":[{"artifactHashes":{},"at":"2026-01-05T10:00:00.000Z","by":"Side Example","stage":"specify","treeHash":"0bdbfdbf0bbda8768ecf86ca41fd417cb5584e56"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Side Example","detail":null,"stage":"specify","type":"approved"}]}
+["in","other"]
+ok nothing
+["blockTask","plan-it","Which side?",false]
+ok [["plan-it","blocked","9844b63bd8b4"],[]]
+other/.ari/tasks/plan-it.json open 9844b63bd8b4 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Side Example","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"}],"question":"Which side?","status":"blocked"}
+["ari",{},"approve","plan-it","--answer","That side"]
+ok {"code":0,"err":"\nAnswer a blocked task\n  The task plan-it\n  plan-it\n\n  Question  Which side?\n  Answer    That side\n\n  Confirm with Touch ID.\n","out":"✓ Answer recorded; the task is active again\n  Saved as the decision which-side-answer-that-side\n","reasons":["answer the question of ari task \"plan-it\""]}
+.git/ari/local private directory
+.git/ari/local/locks private directory
+other/.ari/knowledge open directory
+other/.ari/knowledge/which-side-answer-that-side.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"plan-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich side?\n\nAnswer: That side\n"
+other/.ari/tasks/plan-it.json open e4898862db02 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Side Example","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"That side","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:00:00.000Z","promoted":true,"text":"That side"}],"question":null,"status":"active"}
+["blockTask","plan-it","Which side?",false]
+ok [["plan-it","blocked","7f6dbb4110b9"],[]]
+other/.ari/tasks/plan-it.json open 7f6dbb4110b9 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Side Example","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"That side","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"}],"question":"Which side?","status":"blocked"}
+["in",null]
+ok nothing
+["ari",{},"approve","plan-it","--answer","This side"]
+ok {"code":0,"err":"AnswerablockedtaskThetaskplan-itplan-itQuestionWhichside?AnswerThissideWorktree<root>.d/otherConfirmwithTouchID.","out":"✓ Answer recorded; the task is active again\n  Saved as the decision which-side-answer-this-side\n","reasons":["answer the question of ari task \"plan-it\""]}
+other/.ari/knowledge/which-side-answer-this-side.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"plan-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich side?\n\nAnswer: This side\n"
+other/.ari/tasks/plan-it.json open 9602e30807a8 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Side Example","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"That side","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"This side","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:00:00.000Z","promoted":true,"text":"That side"},{"at":"2026-01-05T10:00:00.000Z","promoted":true,"text":"This side"}],"question":null,"status":"active"}
+["put",".ari/tasks/plan-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"src/**\",\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"src/**\",\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"
+["ari",{},"approve","plan-it","--contract","--reason","Here","--json"]
+ok {"code":0,"err":"AcceptachangedcontractThetaskplan-itplan-itReasonHereWorktree<root>.d/otherConfirmwithTouchID.","out":"{\n  \"base\": \"efb00a65c25c58890d959c53921a45733e96cf46\",\n  \"id\": \"plan-it\",\n  \"reason\": \"Here\",\n  \"status\": \"active\"\n}\n","reasons":["accept the changed contract of ari task \"plan-it\""]}
+other/.ari/tasks/plan-it.json open 378a58caf078 {"approvals":[],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Side Example","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"That side","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"This side","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Here (contract 2397afc072b4e450376d4097f72b4d3f12a6d1d77dba4f07282a289ca722195c, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+["in","other"]
+ok nothing
+["put",".ari/tasks/plan-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"src/**\",\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+other/.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"src/**\",\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"
+["in",null]
+ok nothing
+["ari",{},"approve","plan-it","--contract","--reason","There","--json"]
+ok {"code":0,"err":"AcceptachangedcontractThetaskplan-itplan-itReasonThereWorktree<root>.d/otherConfirmwithTouchID.","out":"{\n  \"base\": \"efb00a65c25c58890d959c53921a45733e96cf46\",\n  \"id\": \"plan-it\",\n  \"reason\": \"There\",\n  \"status\": \"active\"\n}\n","reasons":["accept the changed contract of ari task \"plan-it\""]}
+other/.ari/tasks/plan-it.json open f929717590b0 {"contractHash":"bc40cbb08eef2ebeb23259531c43eaca3ffcd80709c2e7d1857c3fa0523f1a4b","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"efb00a65c25c58890d959c53921a45733e96cf46","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Side Example","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"That side","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"This side","stage":null,"type":"resolved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Here (contract 2397afc072b4e450376d4097f72b4d3f12a6d1d77dba4f07282a289ca722195c, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"There (contract bc40cbb08eef2ebeb23259531c43eaca3ffcd80709c2e7d1857c3fa0523f1a4b, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+=== trees
+["vars",{"ARI_TEST_PRESENCE":"accept","ARI_TEST_PRESENCE_REASONS":"<root>/../reasons.log"}]
+ok nothing
+["sh","rm -f ../.ari/agent-approvals.json ../.ari/confirm.json ../mode ../touch-* ../meddle*; git config --global --unset-all user.signingkey || true"]
+ok nothing
+["createTask","First part",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"first-part","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"First part"},"contractPath":".ari/tasks/first-part.md","designs":[],"id":"first-part","task":["first-part","draft","84b0c4e7b837"]}
+.ari/tasks open directory
+.ari/tasks/first-part.json open 84b0c4e7b837 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"first-part","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/first-part.md open "---\ntitle: \"First part\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/first-part.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"First part\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/first-part.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"First part\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","first-part"]
+ok ["first-part","ready","f5cfbfde5674"]
+.ari/tasks/first-part.json open f5cfbfde5674 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","first-part"]
+ok nothing
+.ari/tasks/first-part.json open 8ebab4189ffb {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"6440b8a52bc7a6627b68ac05134598aece37ab3ebc3f25dc6c917cf2055cba23","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"first-part\"\n}\n"
+["sh","git add .ari; git commit -qm first; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+ok nothing
+other/.ari/config.json open "{}\n"
+other/.ari/tasks open directory
+other/.ari/tasks/first-part.json open 8ebab4189ffb {"approvals":[],"attempts":0,"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"6440b8a52bc7a6627b68ac05134598aece37ab3ebc3f25dc6c917cf2055cba23","evidence":[],"gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"id":"first-part","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"active"}
+other/.ari/tasks/first-part.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"First part\"\n---\nA task used by the Ariadne service tests.\n"
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"
+["in","other"]
+ok nothing
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+ok nothing
+other/.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"
+["ari",{},"approve"]
+ok {"code":0,"err":"","out":"1 decision waits for a person:\n  <config <root>> config commands in <root>\n      no commands are trusted for this repository\n      agents.builder.command: true {prompt}\n        environment: the base set of variables only\n      used in <root>, <root>.d/other\n      record it with: ari approve --accept <config <root>>\n"}
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"]
+ok nothing
+other/.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"
+["in",null]
+ok nothing
+["ari",{},"approve"]
+ok {"code":0,"err":"","out":"2 decisions wait for a person:\n  <config <root>> config commands in <root>\n      no commands are trusted for this repository\n      agents.builder.command: true {prompt}\n        environment: the base set of variables only\n      used in <root>\n      record it with: ari approve --accept <config <root>>\n  <config <root>.d/other> config commands in <root>.d/other\n      no commands are trusted for this repository\n      agents.builder.command: false {prompt}\n        environment: the base set of variables only\n      used in <root>.d/other\n      record it with: ari approve --accept <config <root>.d/other>\nRecord all 2 with: ari approve --accept <config <root>>,<config <root>.d/other>\n"}
+["ari",{"tty":true,"answers":[3]},"approve"]
+ok {"code":0,"err":"1of2:TrusttheconfiguredcommandsStatenocommandsaretrustedforthisrepositoryCommandsagents.builder.command:true{prompt}environment:thebasesetofvariablesonlyUsedin<root>2of2:TrusttheconfiguredcommandsStatenocommandsaretrustedforthisrepositoryCommandsagents.builder.command:false{prompt}environment:thebasesetofvariablesonlyUsedin<root>.d/otherConfirmthese2decisionswithTouchID.","out":"✓ Commands trusted\n  <root>\n✓ Commands trusted\n  <root>.d/other\n","reasons":["record 2 ari decisions: trust commands, trust commands"],"seen":[{"answer":3,"at":0,"choices":[{"disabled":false,"hint":"no commands are trusted for this repository; agents.builder.command: true {prompt}; environment: th…","label":"Trust the commands of <root>","ticked":false},{"disabled":false,"hint":"no commands are trusted for this repository; agents.builder.command: false {prompt}; environment: t…","label":"Trust the commands of <root>.d/other","ticked":false}],"initial":"","kind":"many","message":"Which decisions do you want to record?","placeholder":""}]}
+["ari",{},"approve"]
+ok {"code":0,"err":"","out":"Nothing waits for a person.\n"}
+["in","other"]
+ok nothing
+["ari",{},"approve","--config","--revoke"]
+ok {"code":0,"err":"ForgetatrustrecordRepository<root>.d/otherConfirmwithTouchID.","out":"Revoked the trust record of <root>.d/other\nRepository: <root>/.git\n","reasons":["forget ari's trust record of <root>.d/other"]}
+["in",null]
+ok nothing
+["ari",{},"approve","--config","--revoke"]
+ok {"code":0,"err":"ForgetatrustrecordRepository<root>ConfirmwithTouchID.","out":"Revoked the trust record of <root>\nRepository: <root>/.git\n","reasons":["forget ari's trust record of <root>"]}
+["put","../waiter","printf %s $$ >\"$1\"; n=0; until grep -qs \"\\\"$PWD\\\"\" ../.ari/trust/*.json || [ $n -gt 600 ]; do sleep 0.05; n=$((n + 1)); done; sed -i.bak s/false/echo/ \"$PWD.d/other/.ari/config.json\"; rm \"$PWD.d/other/.ari/config.json.bak\"; rm \"$1\""]
+ok nothing
+["sh","name=$(printf %s \"$PWD/.git\" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-64); lock=$(cd ..; pwd)/.ari/trust/repositories/$name.json.lock; sh ../waiter \"$lock\" </dev/null >/dev/null 2>&1 & until ls ../.ari/trust/repositories/*.lock >/dev/null 2>&1; do sleep 0.05; done"]
+ok nothing
+["ari",{"tty":true,"answers":[3]},"approve"]
+ok {"code":1,"err":"1of2:TrusttheconfiguredcommandsStatenocommandsaretrustedforthisrepositoryCommandsagents.builder.command:true{prompt}environment:thebasesetofvariablesonlyUsedin<root>2of2:TrusttheconfiguredcommandsStatenocommandsaretrustedforthisrepositoryCommandsagents.builder.command:false{prompt}environment:thebasesetofvariablesonlyUsedin<root>.d/otherConfirmthese2decisionswithTouchID.","out":"✓ Commands trusted\n  <root>\n✗ Not recorded: the configured commands\n  The commands that ari would run in <root>.d/other changed while the confirmation waited, so this decision was not recorded\n  Look at the list again; its codes changed with the commands\n","reasons":["record 2 ari decisions: trust commands, trust commands"],"seen":[{"answer":3,"at":0,"choices":[{"disabled":false,"hint":"no commands are trusted for this repository; agents.builder.command: true {prompt}; environment: th…","label":"Trust the commands of <root>","ticked":false},{"disabled":false,"hint":"no commands are trusted for this repository; agents.builder.command: false {prompt}; environment: t…","label":"Trust the commands of <root>.d/other","ticked":false}],"initial":"","kind":"many","message":"Which decisions do you want to record?","placeholder":""}]}
+other/.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"echo\",\"{prompt}\"]}}}"
+["ari",{},"approve"]
+ok {"code":0,"err":"","out":"1 decision waits for a person:\n  <config <root>.d/other> config commands in <root>.d/other\n      these commands differ from the ones trusted for this repository\n      agents.builder.command: echo {prompt}\n        environment: the base set of variables only\n      used in <root>.d/other\n      record it with: ari approve --accept <config <root>.d/other>\n"}
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"
+["ari",{},"approve"]
+ok {"code":0,"err":"","out":"2 decisions wait for a person:\n  <config <root>> config commands in <root>\n      these commands differ from the ones trusted for this repository\n      agents.builder.command: false {prompt}\n        environment: the base set of variables only\n      used in <root>\n      record it with: ari approve --accept <config <root>>\n  <config <root>.d/other> config commands in <root>.d/other\n      these commands differ from the ones trusted for this repository\n      agents.builder.command: echo {prompt}\n        environment: the base set of variables only\n      used in <root>.d/other\n      record it with: ari approve --accept <config <root>.d/other>\nRecord all 2 with: ari approve --accept <config <root>>,<config <root>.d/other>\n"}

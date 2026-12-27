@@ -1,0 +1,469 @@
+=== memory
+["doctor",{},"memory"]
+ok [{"detail":"0 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"nothing to consolidate","hint":null,"name":"sleep","status":"ok"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":30,\"maxEntryBytes\":30}}"]
+ok nothing
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["put",".ari/knowledge/fact-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"]
+ok nothing
+.ari/knowledge/fact-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are quick.\n"
+["doctor",{},"memory"]
+ok [{"detail":"45 of 30 bytes of active knowledge: over the budget","hint":"ari memory --sleep","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 30 bytes; 1 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog file.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog file.\n"
+["doctor",{},"memory"]
+ok [{"detail":"88 of 30 bytes of active knowledge: over the budget, and constraints and decisions alone hold 43 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 30 bytes; 1 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/fact-a.md
+gone .ari/knowledge/fact-b.md
+gone .ari/knowledge/rule.md
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNobody deploys on a Friday, whatever happens.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNobody deploys on a Friday, whatever happens.\n"
+["doctor",{},"memory"]
+ok [{"detail":"67 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 67 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/fact-a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"]
+ok nothing
+.ari/knowledge/fact-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun installs are fast.\n"
+["doctor",{},"memory"]
+ok [{"detail":"89 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 67 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/claude.md
+gone .ari/knowledge/fact-a.md
+gone .ari/knowledge/rule.md
+["put",".ari/config.json","{}"]
+ok nothing
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nthe  build uses bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nthe  build uses bun 1.4.\n"
+["doctor",{},"memory"]
+ok [{"detail":"47 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 entry waits to be archived as exact duplicates or by decay; 1 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe build uses Bun 1.4 !\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe build uses Bun 1.4 !\n"
+["doctor",{},"memory"]
+ok [{"detail":"71 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 entry waits to be archived as exact duplicates or by decay; 1 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out on Tuesdays only.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out on Tuesdays only.\n"
+["put",".ari/knowledge/other-choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out on Fridays only.\n"]
+ok nothing
+.ari/knowledge/other-choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out on Fridays only.\n"
+["doctor",{},"memory"]
+ok [{"detail":"136 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 entry waits to be archived as exact duplicates or by decay; 2 cluster(s), 0 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/ship-it.md","---\ntitle: \"Task ship-it\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/ship-it.md open "---\ntitle: \"Task ship-it\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/ship-it.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"ship-it\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"The fixture needs a real repository\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/ship-it.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"ship-it\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"The fixture needs a real repository\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/journal/ship-it.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\"]},\"task\":\"ship-it\",\"type\":\"context\"}\n"]
+ok nothing
+.git/ari/journal/ship-it.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\"]},\"task\":\"ship-it\",\"type\":\"context\"}\n"
+["doctor",{},"memory"]
+ok [{"detail":"136 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: journals of done tasks remain (ship-it); 1 entry waits to be archived as exact duplicates or by decay; 2 cluster(s), 1 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/a-task.md","---\ntitle: \"Task a-task\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/a-task.md open "---\ntitle: \"Task a-task\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/a-task.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"a-task\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"The fixture needs a real repository\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/a-task.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"a-task\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"The fixture needs a real repository\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/journal/a-task.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\"]},\"task\":\"a-task\",\"type\":\"context\"}\n"]
+ok nothing
+.git/ari/journal/a-task.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\"]},\"task\":\"a-task\",\"type\":\"context\"}\n"
+["doctor",{},"memory"]
+ok [{"detail":"136 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: journals of done tasks remain (a-task, ship-it); 1 entry waits to be archived as exact duplicates or by decay; 2 cluster(s), 2 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/open.md","---\ntitle: \"Task open\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/open.md open "---\ntitle: \"Task open\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/open.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"open\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"The fixture needs a real repository\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/open.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"open\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"The fixture needs a real repository\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["put",".git/ari/journal/open.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\"]},\"task\":\"open\",\"type\":\"context\"}\n"]
+ok nothing
+.git/ari/journal/open.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\"]},\"task\":\"open\",\"type\":\"context\"}\n"
+["doctor",{},"memory"]
+ok [{"detail":"136 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: journals of done tasks remain (a-task, ship-it); 1 entry waits to be archived as exact duplicates or by decay; 2 cluster(s), 2 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/broken.md","no front matter\n"]
+ok nothing
+.ari/knowledge/broken.md open "no front matter\n"
+["doctor",{},"memory"]
+ok [{"detail":"Invalid knowledge entry \"broken\": the file must start with a \"---\" line that opens the front matter","hint":"Restore .ari/knowledge/broken.md from git, then run 'ari doctor' again","name":"knowledge","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{"]
+ok nothing
+["doctor",{},"memory"]
+ok [{"detail":".ari/config.json is not valid JSON (<reason>)","hint":"Fix the JSON syntax of .ari/config.json, then run 'ari doctor' again","name":"knowledge","status":"fail"}]
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":-1}}"]
+ok nothing
+["doctor",{},"memory"]
+ok [{"detail":"Invalid config: knowledge.maxBytes must be a positive integer","hint":"Fix the reported value in .ari/config.json, then run 'ari doctor' again","name":"knowledge","status":"fail"}]
+["remove",".ari/config.json"]
+ok nothing
+["doctor",{},"memory"]
+ok [{"detail":"Invalid knowledge entry \"broken\": the file must start with a \"---\" line that opens the front matter","hint":"Restore .ari/knowledge/broken.md from git, then run 'ari doctor' again","name":"knowledge","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["remove",".ari"]
+ok nothing
+gone .ari/knowledge/broken.md
+gone .ari/knowledge/bun-a.md
+gone .ari/knowledge/bun-b.md
+gone .ari/knowledge/bun-c.md
+gone .ari/knowledge/choice.md
+gone .ari/knowledge/other-choice.md
+gone .ari/tasks/a-task.json
+gone .ari/tasks/a-task.md
+gone .ari/tasks/open.json
+gone .ari/tasks/open.md
+gone .ari/tasks/ship-it.json
+gone .ari/tasks/ship-it.md
+["doctor",{},"memory"]
+ok [{"detail":"Ariadne is not initialised in this repository","hint":"Run 'ari install', then run 'ari doctor' again","name":"knowledge","status":"fail"}]
+=== tasks
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"ghost\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"ghost\", but no such task exists","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"warn"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/greeting.md open "---\ntitle: \"Greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"draft\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"draft\"}"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"greeting\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which is draft","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"warn"},{"detail":"1 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"ready\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"ready\"}"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"greeting\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which is ready","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"warn"},{"detail":"1 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"greeting\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"greeting (active, stage 0)","hint":null,"name":"active task","status":"ok"},{"detail":"1 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"blocked\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"blocked\"}"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"greeting\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"greeting (blocked, stage 0)","hint":null,"name":"active task","status":"ok"},{"detail":"1 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"greeting\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which is done","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"warn"},{"detail":"1 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"lost\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"lost\"}"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"greeting\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which cannot be read: Invalid task record \"greeting\": status must be one of draft, ready, active, blocked, done","hint":"Restore .ari/tasks/greeting.json from git; only ari writes it, then run 'ari doctor' again","name":"active task","status":"fail"},{"detail":"Invalid task record \"greeting\": status must be one of draft, ready, active, blocked, done","hint":"Restore .ari/tasks/greeting.json from git; only ari writes it, then run 'ari doctor' again","name":"task greeting","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Task greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/greeting.md open "---\ntitle: \"Task greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["put",".ari/tasks/second.md","---\ntitle: \"Task second\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/second.md open "---\ntitle: \"Task second\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/second.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"second\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/second.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"second\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/active.json","{"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree cannot be read: <root>/.git/ari/active.json is not valid JSON (<reason>)","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"fail"},{"detail":"2 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":7}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree cannot be read: Invalid active task pointer: task must be a string","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"fail"},{"detail":"2 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"../x\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"../x\", but no such task exists","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"warn"},{"detail":"2 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","7"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree cannot be read: Invalid active task pointer: pointer must be an object","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"fail"},{"detail":"2 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json",""]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree cannot be read: <root>/.git/ari/active.json is not valid JSON (<reason>)","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"fail"},{"detail":"2 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"greeting\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"greeting (active, stage 0)","hint":null,"name":"active task","status":"ok"},{"detail":"2 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","no front matter at all\n"]
+ok nothing
+.ari/tasks/greeting.md open "no front matter at all\n"
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which cannot be read: Invalid contract \"greeting\": the file must start with a \"---\" line that opens the front matter","hint":"Fix the front matter of .ari/tasks/greeting.md, then run 'ari doctor' again","name":"active task","status":"fail"},{"detail":"Invalid contract \"greeting\": the file must start with a \"---\" line that opens the front matter","hint":"Fix the front matter of .ari/tasks/greeting.md, then run 'ari doctor' again","name":"task greeting","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.json","{"]
+ok nothing
+.ari/tasks/greeting.json open "{"
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which cannot be read: Invalid contract \"greeting\": the file must start with a \"---\" line that opens the front matter","hint":"Fix the front matter of .ari/tasks/greeting.md, then run 'ari doctor' again","name":"active task","status":"fail"},{"detail":"Invalid contract \"greeting\": the file must start with a \"---\" line that opens the front matter","hint":"Fix the front matter of .ari/tasks/greeting.md, then run 'ari doctor' again","name":"task greeting","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/second.json","{}"]
+ok nothing
+.ari/tasks/second.json open "{}"
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which cannot be read: Invalid contract \"greeting\": the file must start with a \"---\" line that opens the front matter","hint":"Fix the front matter of .ari/tasks/greeting.md, then run 'ari doctor' again","name":"active task","status":"fail"},{"detail":"Invalid contract \"greeting\": the file must start with a \"---\" line that opens the front matter","hint":"Fix the front matter of .ari/tasks/greeting.md, then run 'ari doctor' again","name":"task greeting","status":"fail"},{"detail":"Invalid task record \"second\": approvals must be a list","hint":"Restore .ari/tasks/second.json from git; only ari writes it, then run 'ari doctor' again","name":"task second","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.md","---\ntitle: \"Task greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/greeting.md open "---\ntitle: \"Task greeting\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["remove",".ari/tasks/greeting.json"]
+ok nothing
+gone .ari/tasks/greeting.json
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", which cannot be read: Task \"greeting\" has a contract but no record at .ari/tasks/greeting.json","hint":"Restore .ari/tasks/greeting.json from git; only ari writes it, then run 'ari doctor' again","name":"active task","status":"fail"},{"detail":"Task \"greeting\" has a contract but no record at .ari/tasks/greeting.json","hint":"Restore .ari/tasks/greeting.json from git; only ari writes it, then run 'ari doctor' again","name":"task greeting","status":"fail"},{"detail":"Invalid task record \"second\": approvals must be a list","hint":"Restore .ari/tasks/second.json from git; only ari writes it, then run 'ari doctor' again","name":"task second","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["remove",".ari/tasks/greeting.md"]
+ok nothing
+gone .ari/tasks/greeting.md
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", but no such task exists","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"warn"},{"detail":"Invalid task record \"second\": approvals must be a list","hint":"Restore .ari/tasks/second.json from git; only ari writes it, then run 'ari doctor' again","name":"task second","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/greeting.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["doctor",{},"tasks"]
+ok [{"detail":"the pointer of this worktree names \"greeting\", but its contract is missing","hint":"rm '<root>/.git/ari/active.json'","name":"active task","status":"warn"},{"detail":"Invalid task record \"second\": approvals must be a list","hint":"Restore .ari/tasks/second.json from git; only ari writes it, then run 'ari doctor' again","name":"task second","status":"fail"}]
+git <rev-parse> <--git-path> <ari> |
+["remove",".git/ari/active.json"]
+ok nothing
+["sh","mkdir -p .git/ari/active.json"]
+ok nothing
+["doctor",{},"tasks"]
+refused Error "EISDIR: illegal operation on a directory, read" | ""
+git <rev-parse> <--git-path> <ari> |
+["sh","for i in 0 1 2 3 4 5 6 7 8; do echo broken >.ari/tasks/bad-$i.md; done"]
+ok nothing
+.ari/tasks/bad-0.md open "broken\n"
+.ari/tasks/bad-1.md open "broken\n"
+.ari/tasks/bad-2.md open "broken\n"
+.ari/tasks/bad-3.md open "broken\n"
+.ari/tasks/bad-4.md open "broken\n"
+.ari/tasks/bad-5.md open "broken\n"
+.ari/tasks/bad-6.md open "broken\n"
+.ari/tasks/bad-7.md open "broken\n"
+.ari/tasks/bad-8.md open "broken\n"
+["doctor",{},"tasks"]
+refused Error "EISDIR: illegal operation on a directory, read" | ""
+git <rev-parse> <--git-path> <ari> |
+["sh","for i in 0 1; do echo broken >.ari/tasks/worse-$i.md; done"]
+ok nothing
+.ari/tasks/worse-0.md open "broken\n"
+.ari/tasks/worse-1.md open "broken\n"
+["doctor",{},"tasks"]
+refused Error "EISDIR: illegal operation on a directory, read" | ""
+git <rev-parse> <--git-path> <ari> |
+["remove",".ari/tasks"]
+ok nothing
+gone .ari/tasks/bad-0.md
+gone .ari/tasks/bad-1.md
+gone .ari/tasks/bad-2.md
+gone .ari/tasks/bad-3.md
+gone .ari/tasks/bad-4.md
+gone .ari/tasks/bad-5.md
+gone .ari/tasks/bad-6.md
+gone .ari/tasks/bad-7.md
+gone .ari/tasks/bad-8.md
+gone .ari/tasks/greeting.json
+gone .ari/tasks/second.json
+gone .ari/tasks/second.md
+gone .ari/tasks/worse-0.md
+gone .ari/tasks/worse-1.md
+["doctor",{},"tasks"]
+refused Error "EISDIR: illegal operation on a directory, read" | ""
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{"]
+ok nothing
+["doctor",{},"tasks"]
+refused Exit ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json"
+=== snapshots
+["doctor",{},"snapshots"]
+ok {"detail":"no snapshots yet; the directory can be written","hint":null,"name":"snapshots","status":"ok"}
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/design-it.md","---\ntitle: \"Design it\"\npack: \"sdlc\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The change is done\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/design-it.md open "---\ntitle: \"Design it\"\npack: \"sdlc\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The change is done\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/design-it.json","{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"]
+ok nothing
+.ari/tasks/design-it.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"design-it\"}"]
+ok nothing
+["doctor",{},"snapshots"]
+ok {"detail":"no snapshots yet; the directory can be written","hint":null,"name":"snapshots","status":"ok"}
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/designs/design-it.md","# Design\n\nv1\n\nThe design says what the change does and why.\n"]
+ok nothing
+.ari/designs/design-it.md open "# Design\n\nv1\n\nThe design says what the change does and why.\n"
+["saveSnapshot",{}]
+ok {"artifacts":[".ari/designs/design-it.md"],"context":{"estimatedTokens":92,"knowledge":[],"sha256":"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf"},"id":"20260105T100000000Z","pack":"sdlc","pruned":[],"saved":true,"stage":"design","status":"active","task":"design-it","warnings":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/snapshots/20260105T100000000Z.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv1\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c5145aed161ef17f12acd49e7a0507a048bae53f4c2e2c8cc4c8ce27b07b5b8\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"1 entry for 1 task, all intact; the directory can be written","hint":null,"name":"snapshots","status":"ok"}
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/designs/design-it.md","# Design\n\nv2\n\nThe design says what the change does and why.\n"]
+ok nothing
+.ari/designs/design-it.md open "# Design\n\nv2\n\nThe design says what the change does and why.\n"
+["saveSnapshot",{}]
+ok {"artifacts":[".ari/designs/design-it.md"],"context":{"estimatedTokens":92,"knowledge":[],"sha256":"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf"},"id":"20260105T100000000Z-2","pack":"sdlc","pruned":[],"saved":true,"stage":"design","status":"active","task":"design-it","warnings":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/snapshots/20260105T100000000Z-2.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv2\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"2f5d353126a2680cdbe6c5345cd8bc816040e051f8ee29d89ed043e02d84d0cf\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"2 entries for 1 task, all intact; the directory can be written","hint":null,"name":"snapshots","status":"ok"}
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/snapshots/20200101T000000000Z.json","{ not json"]
+ok nothing
+.git/ari/snapshots/20200101T000000000Z.json open "{ not json"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","cp .git/ari/snapshots/20260105T100000000Z.json kept"]
+ok nothing
+["sh","f=.git/ari/snapshots/20260105T100000000Z.json; sed 's|v1|v9|' \"$f\" >edited; cat edited >\"$f\"; rm edited"]
+ok nothing
+.git/ari/snapshots/20260105T100000000Z.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv9\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c5145aed161ef17f12acd49e7a0507a048bae53f4c2e2c8cc4c8ce27b07b5b8\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read; 20260105T100000000Z is not intact (.ari/designs/design-it.md does not match its SHA-256)","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json' && rm '<root>/.git/ari/snapshots/20260105T100000000Z.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","mv kept .git/ari/snapshots/20260105T100000000Z.json"]
+ok nothing
+.git/ari/snapshots/20260105T100000000Z.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv1\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c5145aed161ef17f12acd49e7a0507a048bae53f4c2e2c8cc4c8ce27b07b5b8\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","cp .git/ari/snapshots/20260105T100000000Z.json kept"]
+ok nothing
+["sh","f=.git/ari/snapshots/20260105T100000000Z.json; sed 's|\"kind\": \"save\"|\"kind\": \"restore\"|' \"$f\" >edited; cat edited >\"$f\"; rm edited"]
+ok nothing
+.git/ari/snapshots/20260105T100000000Z.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv1\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c5145aed161ef17f12acd49e7a0507a048bae53f4c2e2c8cc4c8ce27b07b5b8\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"restore\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read; 20260105T100000000Z cannot be read; expected version, id, at, kind, task, pruned, restores, written)","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json' && rm '<root>/.git/ari/snapshots/20260105T100000000Z.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","mv kept .git/ari/snapshots/20260105T100000000Z.json"]
+ok nothing
+.git/ari/snapshots/20260105T100000000Z.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv1\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c5145aed161ef17f12acd49e7a0507a048bae53f4c2e2c8cc4c8ce27b07b5b8\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","cp .git/ari/snapshots/20260105T100000000Z-2.json kept"]
+ok nothing
+["sh","f=.git/ari/snapshots/20260105T100000000Z-2.json; sed 's|v2|v9|' \"$f\" >edited; cat edited >\"$f\"; rm edited"]
+ok nothing
+.git/ari/snapshots/20260105T100000000Z-2.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv9\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"2f5d353126a2680cdbe6c5345cd8bc816040e051f8ee29d89ed043e02d84d0cf\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read; 20260105T100000000Z-2 is not intact (.ari/designs/design-it.md does not match its SHA-256)","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json' && rm '<root>/.git/ari/snapshots/20260105T100000000Z-2.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","mv kept .git/ari/snapshots/20260105T100000000Z-2.json"]
+ok nothing
+.git/ari/snapshots/20260105T100000000Z-2.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv2\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"2f5d353126a2680cdbe6c5345cd8bc816040e051f8ee29d89ed043e02d84d0cf\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/snapshots/20200101T000000000Z.json","{\"version\":1}"]
+ok nothing
+.git/ari/snapshots/20200101T000000000Z.json open "{\"version\":1}"
+["doctor",{},"snapshots"]
+ok {"detail":"20200101T000000000Z cannot be read","hint":"rm '<root>/.git/ari/snapshots/20200101T000000000Z.json'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["remove",".git/ari/snapshots/20200101T000000000Z.json"]
+ok nothing
+gone .git/ari/snapshots/20200101T000000000Z.json
+["doctor",{},"snapshots"]
+ok {"detail":"2 entries for 1 task, all intact; the directory can be written","hint":null,"name":"snapshots","status":"ok"}
+git <rev-parse> <--git-path> <ari> |
+["sh","rm -r .git/ari/snapshots; echo x >.git/ari/snapshots"]
+ok nothing
+gone .git/ari/snapshots/20260105T100000000Z-2.json
+gone .git/ari/snapshots/20260105T100000000Z.json
+["doctor",{},"snapshots"]
+refused Error "ENOTDIR: not a directory, scandir '<root>/.git/ari/snapshots'" | ""
+git <rev-parse> <--git-path> <ari> |

@@ -11,6 +11,11 @@ priv fn context_command() -> clikit.CommandDoc {
     }
 }
 
+/// The number that `--budget` gives.
+priv fn asked_budget(options: std.json.Value) -> Option<f64> {
+    if flag_text(options, "budget") is .Some(typed) { .Some(js_number_value(typed)) } else { .None }
+}
+
 /// `ari context`: the context pack of the task `id`, or of the active one, in at most `budget` tokens.
 priv fn run_context(id: Option<str>, budget: Option<f64>) -> clikit.Outcome needs { UserPlaces, FileMode } fails { clikit.Fault } {
     let pack = context_document(project_root()?, id, budget)?

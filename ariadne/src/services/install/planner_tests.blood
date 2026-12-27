@@ -1,0 +1,247 @@
+namespace ariadne
+
+priv const THROWN_PLANS: u64 = 400
+priv const LIVE_PLANS: u64 = 4000
+priv const PLANNED_AGENTS: [HookAgent; 5] = [.Claude, .Codex, .Gemini, .Cursor, .Copilot]
+priv const THROWN_NAMES: [str; 8] = ["builder", "claude", "codex", "cursor", "gemini", "judge", "opencode", "vim"]
+priv const PLAN_STATUSES: [TargetStatus; 3] = [.Missing, .Current, .Outdated]
+
+/// A plan that is asked for: what ari knows, and what a person wants.
+priv struct PlanCase {
+    state: InstallState
+    answers: InstallAnswers
+}
+
+/// A project that is set up, on a machine with the agents `on_path`.
+priv fn planned_state(on_path: [HookAgent]) -> InstallState {
+    let agents: Vec<AgentInfo> = []
+    let targets: Vec<TargetState> = [TargetState { id: AGENTS_MD_TARGET, kind: .Config, file: AGENTS_FILE, status: .Missing }]
+    for (name, agent) in HOOK_AGENTS {
+        let adapter = adapter_of(agent)
+        let info = AgentInfo { agent, label: adapter.label, support: adapter.support, binaries: agent_binaries(agent), preset: agent_presets().any({ p => p.name == name }) }
+        if on_path.any({ found => found == agent }) {
+            info.binary = .Some(name.clone())
+            info.path = .Some("/usr/local/bin/$name")
+            info.version = .Some("1.0.0")
+        }
+        agents.push(info)
+        targets.push(TargetState { id: hooks_target(agent), agent: .Some(agent), kind: .Hooks, file: adapter_of(agent).file, status: .Missing })
+    }
+    targets.push(TargetState { id: GIT_TARGET, kind: .Git, file: ".git/hooks", status: .Missing })
+    InstallState {
+        root: "/repo",
+        initialised: true,
+        packs: [PackChoice { name: "basic", description: "Implement the contract" }, PackChoice { name: "tdd", description: "Test first" }],
+        agents,
+        targets,
+        git_hooks_directory: ".git/hooks",
+        legacy: LegacyState { project: LegacyFindings { scope: .Project }, user: LegacyFindings { scope: .User } },
+    }
+}
+
+/// `state` for a repository whose hooks `runs_ari` says the manager runs already or not.
+priv fn managed_state_of(state: InstallState, runs_ari: bool) -> InstallState {
+    let out = state.clone()
+    out.targets.retain({ t => t.id != GIT_TARGET })
+    let lines: Vec<str> = ["pre-commit:", "  commands:", "    ari:", "      run: ari hook git pre-commit"]
+    out.hook_manager = .Some(GitHookManager { name: "lefthook", hint: std.text.join(lines, "\n"), lines, runs_ari })
+    out
+}
+
+priv fn fresh_state(state: InstallState) -> InstallState {
+    let out = state.clone()
+    out.initialised = false
+    out.targets.retain({ t => t.id != AGENTS_MD_TARGET })
+    out
+}
+
+/// `state` with the target `id` as `change` makes it.
+priv fn with_target(state: InstallState, id: str, status: TargetStatus, problem: Option<TargetProblem>, pending: bool, untracked: bool) -> InstallState {
+    let out = state.clone()
+    for i in 0..out.targets.len() {
+        if out.targets[i].id != id { continue }
+        out.targets[i].status = status
+        out.targets[i].problem = problem.clone()
+        out.targets[i].settings_pending = pending
+        out.targets[i].untracked = untracked
+    }
+    out
+}
+
+/// What ari proposes for `agents`, all of it.
+priv fn recommended_answers(state: InstallState, agents: [HookAgent], init: bool) -> InstallAnswers {
+    InstallAnswers { init, agents: agents.to_vec(), targets: candidate_targets(state, agents, init), recommended: true }
+}
+
+priv fn chosen_answers(agents: [HookAgent], targets: [str]) -> InstallAnswers {
+    InstallAnswers { agents: agents.to_vec(), targets: targets.to_vec() }
+}
+
+priv fn routed(answers: InstallAnswers, task: str, review: str) -> InstallAnswers {
+    let out = answers.clone()
+    out.routing = .Some(RoutingChoice { task: AgentRef { agent: task.clone() }, review: AgentRef { agent: review.clone(), model: .Some("gpt-5.5") } })
+    out
+}
+
+/// The cases that the tests of the TypeScript planner name, each with its title.
+priv fn named_plans() -> Vec<(str, PlanCase)> {
+    let out: Vec<(str, PlanCase)> = []
+    let usual = planned_state([.Claude, .Codex])
+    let all = planned_state(PLANNED_AGENTS)
+    let readers = planned_state([.Claude, .Cursor, .Copilot])
+    let copilot = planned_state([.Claude, .Copilot])
+    out.push(("a reader of the hooks of Claude Code", PlanCase { state: copilot.clone(), answers: recommended_answers(copilot, [.Claude, .Copilot], false) }))
+    out.push(("every agent", PlanCase { state: all.clone(), answers: recommended_answers(all, PLANNED_AGENTS, false) }))
+    let fresh = fresh_state(usual)
+    let first = routed(recommended_answers(fresh, [.Claude, .Codex], true), "claude", "codex")
+    first.pack = .Some("tdd")
+    out.push(("the first installation with a routing", PlanCase { state: fresh.clone(), answers: first }))
+    let half = with_target(with_target(usual, "hooks:claude", .Current, .None, false, false), "hooks:codex", .Outdated, .None, false, false)
+    out.push(("hooks that are current and outdated", PlanCase { state: half.clone(), answers: recommended_answers(half, [.Claude, .Codex], false) }))
+    let pending = with_target(usual, "hooks:claude", .Current, .None, true, false)
+    out.push(("a setting that is missing", PlanCase { state: pending.clone(), answers: recommended_answers(pending, [.Claude], false) }))
+    let unknown = recommended_answers(fresh, [.Claude, .Codex], true)
+    unknown.pack = .Some("nope")
+    out.push(("an unknown pack", PlanCase { state: fresh.clone(), answers: unknown }))
+    let lone = planned_state([.Claude])
+    out.push(("an agent that is not there", PlanCase { state: lone.clone(), answers: recommended_answers(lone, [.Claude, .Codex], false) }))
+    let old = usual.clone()
+    old.legacy = LegacyState {
+        project: LegacyFindings { scope: .Project, mcp: [".mcp.json"] },
+        user: LegacyFindings { scope: .User, skills: ["~/.claude/skills/ariadne/SKILL.md"] },
+        claude: [
+            ClaudeStateServer { file: "~/.claude.json", project: .None, fix: "claude mcp remove --scope user ari" },
+            ClaudeStateServer { file: "~/.claude.json", project: .Some("/repo"), fix: "run 'claude mcp remove --scope local ari' in /repo" },
+        ],
+    }
+    out.push(("what ari 0.7 left", PlanCase { state: old.clone(), answers: recommended_answers(old, [.Claude, .Codex], false) }))
+    let hiding = with_target(usual, AGENTS_MD_TARGET, .Current, .None, false, false)
+    hiding.instructions = [HiddenInstructions { file: "CLAUDE.md", line: "@AGENTS.md" }]
+    out.push(("a CLAUDE.md that hides the block", PlanCase { state: hiding.clone(), answers: recommended_answers(hiding, [.Claude, .Codex], false) }))
+    out.push(("a hidden block without Claude Code", PlanCase { state: hiding.clone(), answers: recommended_answers(hiding, [.Codex], false) }))
+    let unset = fresh_state(hiding)
+    for init in [false, true] { out.push(("a CLAUDE.md before the first installation, $init", PlanCase { state: unset.clone(), answers: recommended_answers(unset, [.Claude, .Codex], init) })) }
+    for runs_ari in [false, true] { out.push(("a hook manager, $runs_ari", PlanCase { state: managed_state_of(usual, runs_ari), answers: chosen_answers([.Claude, .Codex], [GIT_TARGET]) })) }
+    out.push(("hooks that run twice", PlanCase { state: readers.clone(), answers: chosen_answers([.Claude, .Cursor, .Copilot], ["hooks:claude", "hooks:cursor", "hooks:copilot"]) }))
+    let cursor = with_target(readers, "hooks:cursor", .Current, .None, false, false)
+    out.push(("hooks of Cursor that are there", PlanCase { state: cursor.clone(), answers: chosen_answers([.Claude, .Cursor], ["hooks:claude"]) }))
+    let problem = TargetProblem { message: ".codex/hooks.json is not valid JSON", hint: "Fix .codex/hooks.json by hand" }
+    let blocked = with_target(usual, "hooks:codex", .Missing, .Some(problem), false, true)
+    out.push(("a file that ari cannot edit, asked for", PlanCase { state: blocked.clone(), answers: chosen_answers([.Claude, .Codex], ["hooks:codex"]) }))
+    out.push(("a file that ari cannot edit, proposed", PlanCase { state: blocked.clone(), answers: recommended_answers(blocked, [.Claude, .Codex], false) }))
+    out.push(("a routing without settings", PlanCase { state: fresh.clone(), answers: routed(recommended_answers(fresh, [.Claude, .Codex], false), "claude", "codex") }))
+    let judged = usual.clone()
+    judged.configured = [ConfiguredAgent { name: "judge", roles: [.Review], model: .Some("opus") }]
+    out.push(("a routing to an agent of the settings", PlanCase { state: judged.clone(), answers: routed(recommended_answers(judged, [.Claude, .Cursor, .Codex], false), "claude", "judge") }))
+    out.push(("a routing to nobody", PlanCase { state: judged.clone(), answers: routed(recommended_answers(judged, [.Claude, .Codex], false), "cursor", "judge") }))
+    let command = usual.clone()
+    command.routing.review_command = .Some("make review")
+    out.push(("a routing beside a review command", PlanCase { state: command.clone(), answers: routed(recommended_answers(command, [.Claude, .Codex], false), "claude", "codex") }))
+    let loose = with_target(with_target(with_target(usual, "hooks:claude", .Missing, .None, false, true), "hooks:codex", .Current, .None, false, true), "hooks:copilot", .Missing, .None, false, true)
+    out.push(("files that git does not know", PlanCase { state: loose.clone(), answers: recommended_answers(loose, [.Claude, .Codex], false) }))
+    out.push(("files that git does not know, for one agent", PlanCase { state: loose.clone(), answers: recommended_answers(loose, [.Claude], false) }))
+    out.push(("files that git does not know and nobody plans", PlanCase { state: loose.clone(), answers: chosen_answers([.Claude, .Codex], [GIT_TARGET]) }))
+    out.push(("an unknown file in a nested directory", PlanCase { state: loose.clone(), answers: chosen_answers([.Copilot], ["hooks:copilot"]) }))
+    let setup = chosen_answers([.Claude, .Codex], [])
+    setup.run_setup = .Some(["bun", "install"])
+    out.push(("a command for new worktrees", PlanCase { state: usual.clone(), answers: setup.clone() }))
+    let kept = usual.clone()
+    kept.run_setup = [["bun", "install"]]
+    out.push(("the same command for new worktrees", PlanCase { state: kept, answers: setup }))
+    out
+}
+
+priv fn some_of_words(mut g: std.rand.Rng, words: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in words { if g.below(3) == 0 { out.push(word.clone()) } }
+    out
+}
+
+/// A state that the installation can meet, each part of it by chance.
+priv fn thrown_state(mut g: std.rand.Rng) -> InstallState {
+    let there: Vec<HookAgent> = []
+    for agent in PLANNED_AGENTS { if g.below(2) == 0 { there.push(agent) } }
+    let state = planned_state(there)
+    for i in 0..state.targets.len() {
+        state.targets[i].status = PLAN_STATUSES[g.below(PLAN_STATUSES.len)]
+        if g.below(5) == 0 { state.targets[i].problem = .Some(TargetProblem { message: "${state.targets[i].file} is broken", hint: ["", "Fix it"][g.below(2)].clone() }) }
+        if state.targets[i].kind != .Hooks { continue }
+        state.targets[i].settings_pending = g.below(4) == 0
+        state.targets[i].untracked = g.below(3) == 0
+    }
+    if g.below(3) == 0 { state = managed_state_of(state, g.below(2) == 0) }
+    if g.below(3) == 0 { state = fresh_state(state) }
+    state.config_invalid = state.initialised && g.below(6) == 0
+    for name in THROWN_NAMES {
+        if g.below(4) != 0 { continue }
+        let roles: Vec<AgentRole> = []
+        for (_, role) in AGENT_ROLES { if g.below(2) == 0 { roles.push(role) } }
+        state.configured.push(ConfiguredAgent { name: name.clone(), roles, model: if g.below(2) == 0 { .Some("opus") } else { .None } })
+    }
+    if g.below(4) == 0 { state.routing.review_command = .Some("make review") }
+    if g.below(3) == 0 { state.instructions = [HiddenInstructions { file: "CLAUDE.md", line: "@AGENTS.md" }, HiddenInstructions { file: ".claude/CLAUDE.md", line: "@../AGENTS.md" }] }
+    state.legacy.project = LegacyFindings { scope: .Project, mcp: some_of_words(mut g, [".mcp.json", ".gemini/settings.json"]), skills: some_of_words(mut g, [".claude/skills/ari/SKILL.md"]) }
+    state.legacy.user = LegacyFindings { scope: .User, mcp: some_of_words(mut g, ["~/.codex/config.toml"]), skills: some_of_words(mut g, ["~/.agents/skills/ari/SKILL.md"]) }
+    if g.below(4) == 0 { state.legacy.claude = [ClaudeStateServer { file: "~/.claude.json", project: .None, fix: "claude mcp remove --scope user ari" }] }
+    for _ in 0..g.below(3) { state.run_setup.push(["bun", ["install", "ci"][g.below(2)].clone()]) }
+    state
+}
+
+/// What a person may want from `state`, with targets of agents that they did not choose and names that ari
+/// does not know.
+priv fn thrown_install_answers(mut g: std.rand.Rng, state: InstallState) -> InstallAnswers {
+    let agents: Vec<HookAgent> = []
+    for _ in 0..g.below(6) {
+        let agent = PLANNED_AGENTS[g.below(PLANNED_AGENTS.len)]
+        if !agents.contains(agent) { agents.push(agent) }
+    }
+    let answers = recommended_answers(state, agents, g.below(3) == 0)
+    answers.recommended = g.below(2) == 0
+    if g.below(2) == 0 {
+        answers.targets = []
+        for _ in 0..g.below(6) { answers.targets.push(["agents-md", "git", "hooks:claude", "hooks:codex", "hooks:cursor", "hooks:copilot", "hooks:gemini", "config", "other"][g.below(9)].clone()) }
+    }
+    if g.below(3) == 0 { answers.pack = .Some(["basic", "tdd", "", "nope"][g.below(4)].clone()) }
+    if g.below(3) == 0 { answers = routed(answers, THROWN_NAMES[g.below(THROWN_NAMES.len)], THROWN_NAMES[g.below(THROWN_NAMES.len)]) }
+    if g.below(5) == 0 { answers.signing = .Some(.Unready("gpg.format is not ssh")) }
+    if g.below(4) == 0 { answers.run_setup = .Some(["bun", ["install", "it's \"é\""][g.below(2)].clone()]) }
+    answers
+}
+
+priv fn plan_case_json(c: PlanCase) -> std.json.Value {
+    js_list([install_state_json(c.state), install_answers_json(c.answers)])
+}
+
+test "installation: the plans that the TypeScript tests name are planned as there" {
+    provide { std.sys.Host } {
+        let r = recording("installation-plans")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-plans")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path().clone()
+        for (title, asked) in named_plans() {
+            let expected = answer(mut r, title, dir, "installation-plans", [given_json(dir, js_list([plan_case_json(asked)]))?])?
+            assert_same(title, expected, std.text.join(planned_lines(asked.state, asked.answers), "\n"))
+        }
+        let g = std.rand.seeded(83)
+        let count: u64 = THROWN_PLANS + (if is_live(r) { live_rounds(LIVE_PLANS) } else { 0 })
+        let (asked, inputs, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
+        for i in 0..count {
+            let state = thrown_state(mut g)
+            let one = PlanCase { state: state.clone(), answers: thrown_install_answers(mut g, state) }
+            let shown = plan_case_json(one)
+            for line in planned_lines(one.state, one.answers) {
+                inputs.push(compact_json(shown))
+                given.push(line.clone())
+            }
+            asked.push(shown)
+            if i + 1 == THROWN_PLANS {
+                assert_same_digests(mut r, "thrown", "installation-plans", dir, js_list(asked), inputs, given)?
+                asked = []
+                inputs = []
+                given = []
+            }
+        }
+        if is_live(r) { assert_same_lines("more", inputs, reference_text(r, dir, "installation-plans", [given_json(dir, js_list(asked))?])?, given) }
+        close_recording(r)?
+    }
+}

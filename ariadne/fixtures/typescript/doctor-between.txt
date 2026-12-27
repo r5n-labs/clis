@@ -1,0 +1,611 @@
+=== made
+["put","src/a.ts","x"]
+ok nothing
+["doctor",{},"memory"]
+ok [{"detail":"0 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"nothing to consolidate","hint":null,"name":"sleep","status":"ok"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put","docs/a.ts","x"]
+ok nothing
+docs/a.ts open "x"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-a.md","---\nkind: \"gotcha\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: [\"merged\", \"merged\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"gotcha\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: [\"merged\", \"merged\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"
+["doctor",{},"memory"]
+ok [{"detail":"23 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"nothing to consolidate","hint":null,"name":"sleep","status":"ok"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-b.md","---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"three\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"three\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"pattern\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests\", \"rule\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"pattern\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests\", \"rule\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"
+["doctor",{},"memory"]
+ok [{"detail":"46 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nMerged\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: [\"tests-2\", \"rule\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: [\"tests-2\", \"rule\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+["doctor",{},"memory"]
+ok [{"detail":"76 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nMerged\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"
+["doctor",{},"memory"]
+ok [{"detail":"113 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nReach db7.corp.internal\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tests\"\ncreated: \"2026-01-05\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tests\"\ncreated: \"2026-01-05\"\n---\nx\n"
+["doctor",{},"memory"]
+ok [{"detail":"136 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"0 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.md","---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/one.md open "---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["doctor",{},"memory"]
+ok [{"detail":"159 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 0 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"promoted\":true,\"text\":\"Merged\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"Reach db7.corp.internal\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/one.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"promoted\":true,\"text\":\"Merged\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"Reach db7.corp.internal\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"1 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/two.md","---\ntitle: \"Task two\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/two.md open "---\ntitle: \"Task two\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["doctor",{},"memory"]
+ok [{"detail":"159 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/two.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"two\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"promoted\":true,\"text\":\"The build does not use Bun 1.4.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/two.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"two\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"promoted\":true,\"text\":\"The build does not use Bun 1.4.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"2 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/three.md","---\ntitle: \"Task three\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/three.md open "---\ntitle: \"Task three\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["doctor",{},"memory"]
+ok [{"detail":"159 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/three.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/three.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"3 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/four.md","---\ntitle: \"Task four\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/four.md open "---\ntitle: \"Task four\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["doctor",{},"memory"]
+ok [{"detail":"159 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/four.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":null,\"knowledgeUsed\":[\"choice\",\"bun-a\",\"bun-a\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/four.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":null,\"knowledgeUsed\":[\"choice\",\"bun-a\",\"bun-a\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.md","---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["doctor",{},"memory"]
+ok [{"detail":"159 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":{\"context\":0,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"merged-2\",\"bun-c\",\"bun-c\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-11-30T10:00:00.000Z\",\"promoted\":false,\"text\":\"Reach db7.corp.internal\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/one.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":{\"context\":0,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"merged-2\",\"bun-c\",\"bun-c\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-11-30T10:00:00.000Z\",\"promoted\":false,\"text\":\"Reach db7.corp.internal\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["previewProposal","proposal.json",false]
+refused Exit "The proposal file <root>/proposal.json does not exist" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <rev-parse> <--git-common-dir> |
+["doctor",{},"memory"]
+ok [{"detail":"159 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-a.md","---\nkind: \"gotcha\"\nscope: [\"**/a.ts\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"gotcha\"\nscope: [\"**/a.ts\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.4.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"
+["doctor",{},"memory"]
+ok [{"detail":"136 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 2 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nMerged.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\ntests need a real git  binary on path.\n"
+["doctor",{},"memory"]
+ok [{"detail":"145 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"claude\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"claude\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nthe  build uses BUN 1.4.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+["doctor",{},"memory"]
+ok [{"detail":"184 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"tests need a real git  binary on path.\",\"scope\":[\"src/{a,b}.ts\",\"docs/**\"]},\"replace\":[\"choice\",\"missing\"]}],\"promotions\":[]}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 1 problem(s):\n  - merges[0].replace[1] names the unknown entry \"missing\"" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/local/locks private directory
+["doctor",{},"memory"]
+ok [{"detail":"184 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["restoreKnowledge","missing"]
+refused Exit "Knowledge entry \"missing\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["remove",".ari/knowledge"]
+ok nothing
+gone .ari/knowledge/bun-a.md
+gone .ari/knowledge/bun-b.md
+gone .ari/knowledge/bun-c.md
+gone .ari/knowledge/choice.md
+gone .ari/knowledge/claude.md
+gone .ari/knowledge/merged-2.md
+gone .ari/knowledge/merged.md
+gone .ari/knowledge/rule.md
+gone .ari/knowledge/tests-2.md
+gone .ari/knowledge/tests.md
+["doctor",{},"memory"]
+ok [{"detail":"0 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-b.md","---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nMerged\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["previewProposal","proposal.json",true]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].replace[0] names the unknown entry \"choice\"\n  - merges[0].replace[1] names the unknown entry \"missing\"" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"6 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/missing.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tests\"\ncreated: \"2025-12-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tests\"\ncreated: \"2025-12-01\"\n---\nthe  build uses BUN 1.4.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["previewSleep"]
+ok {"activeBytes":6,"archived":[],"candidates":{"clusters":[],"decisions":[],"notes":[{"at":"2025-11-30T10:00:00.000Z","note":0,"task":"one","text":"Reach db7.corp.internal"}]},"changes":[],"dryRun":true,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"6 of 60000 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["previewSleep"]
+ok {"activeBytes":6,"archived":[],"candidates":{"clusters":[],"decisions":[],"notes":[{"at":"2025-11-30T10:00:00.000Z","note":0,"task":"one","text":"Reach db7.corp.internal"}]},"changes":[],"dryRun":true,"maxBytes":60,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"6 of 60 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: [\"rule\", \"tests-2\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: [\"rule\", \"tests-2\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nReach db7.corp.internal\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nReach db7.corp.internal\n"
+["doctor",{},"memory"]
+ok [{"detail":"52 of 60 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 1 cluster(s), 1 note(s) and 0 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-b.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nMerged\n"
+["doctor",{},"memory"]
+ok [{"detail":"30 of 60 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 1 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.md","---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2026-01-05T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2026-01-05T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[\"choice\",\"bun-b\",\"tests-2\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need no git binary on PATH.\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/one.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2026-01-05T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2026-01-05T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[\"choice\",\"bun-b\",\"tests-2\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need no git binary on PATH.\"},{\"at\":\"2025-12-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"memory"]
+ok [{"detail":"30 of 60 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 2 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["at","2026-01-06T10:00:00.000Z"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].replace[0] retires the decision \"choice\"; pass --force to retire decision entries\n  - merges[0].replace[1] names the archived entry \"missing\"" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"30 of 60 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 2 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/journal/two.jsonl",""]
+ok nothing
+.git/ari/journal/two.jsonl open ""
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["undoSleep","20260106T100000000Z"]
+refused Exit "The sleep ledger has no entry \"20260106T100000000Z\"" | "Known entries: none yet"
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"30 of 60 bytes of active knowledge","hint":null,"name":"knowledge size","status":"ok"},{"detail":"sleep is due: 0 cluster(s), 2 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["previewSleep"]
+ok {"activeBytes":30,"archived":[],"candidates":{"clusters":[],"decisions":[{"ids":["bun-b","choice"]}],"notes":[{"at":"2025-12-01T10:00:00.000Z","note":0,"task":"one","text":"Tests need no git binary on PATH."},{"at":"2025-12-01T12:00:00.000Z","note":1,"task":"one","text":"Tests need a real git binary on PATH."}]},"changes":[],"dryRun":true,"maxBytes":60,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: [\"src/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"src/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"
+["doctor",{},"memory"]
+ok [{"detail":"61 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 61 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 0 cluster(s), 2 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["sleep"]
+ok {"activeBytes":61,"archived":[],"candidates":{"clusters":[],"decisions":[{"ids":["bun-b","choice"]}],"notes":[{"at":"2025-12-01T10:00:00.000Z","note":0,"task":"one","text":"Tests need no git binary on PATH."},{"at":"2025-12-01T12:00:00.000Z","note":1,"task":"one","text":"Tests need a real git binary on PATH."}]},"ledger":null,"maxBytes":60,"protectedBytes":61,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["sleepWhenPending"]
+ok {"activeBytes":61,"archived":[],"candidates":{"clusters":[],"decisions":[{"ids":["bun-b","choice"]}],"notes":[{"at":"2025-12-01T10:00:00.000Z","note":0,"task":"one","text":"Tests need no git binary on PATH."},{"at":"2025-12-01T12:00:00.000Z","note":1,"task":"one","text":"Tests need a real git binary on PATH."}]},"ledger":null,"maxBytes":60,"protectedBytes":61,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"61 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 61 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 0 cluster(s), 2 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/tests.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"
+["doctor",{},"memory"]
+ok [{"detail":"107 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 84 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build does not use Bun 1.4.\n"
+["doctor",{},"memory"]
+ok [{"detail":"124 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 78 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 2 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/claude.md","---\nkind: \"gotcha\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"
+["doctor",{},"memory"]
+ok [{"detail":"154 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 77 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"gotcha\",\"text\":\"😀 Zażółć gęślą jaźń\"},\"replace\":[\"bun-a\",\"bun-b\"]}],\"archive\":[\"tests\"],\"promotions\":[{\"entry\":{\"kind\":\"gotcha\",\"scope\":[\"**/a.ts\"],\"text\":\"😀 Zażółć gęślą jaźń\"},\"notes\":[0],\"task\":\"two\"}]}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].replace[0] names the unknown entry \"bun-a\"\n  - promotions[0].notes names note 0, which is already promoted" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"154 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 77 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/four.md","---\ntitle: \"Task four\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/four.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":{\"context\":0,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/four.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":{\"context\":0,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["doctor",{},"memory"]
+ok [{"detail":"154 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 77 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/four.md","---\ntitle: \"Task four\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/four.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T10:00:00.000Z\",\"promoted\":true,\"text\":\"The build uses Bun 1.4.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/four.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T10:00:00.000Z\",\"promoted\":true,\"text\":\"The build uses Bun 1.4.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"memory"]
+ok [{"detail":"154 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 77 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/journal/three.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Tests need no git binary on PATH.\"},\"task\":\"three\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"the  build uses BUN 1.4.\"},\"task\":\"three\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"three\",\"type\":\"context\"}\n"]
+ok nothing
+.git/ari/journal/three.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Tests need no git binary on PATH.\"},\"task\":\"three\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"the  build uses BUN 1.4.\"},\"task\":\"three\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"three\",\"type\":\"context\"}\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["undoSleep","20260106T100000000Z"]
+refused Exit "The sleep ledger has no entry \"20260106T100000000Z\"" | "Known entries: none yet"
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"154 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 77 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["previewProposal","proposal.json",true]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].replace[0] names the unknown entry \"bun-a\"\n  - promotions[0].notes names note 0, which is already promoted" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["previewProposal","proposal.json",true]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].replace[0] names the unknown entry \"bun-a\"\n  - promotions[0].notes names note 0, which is already promoted" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"154 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 77 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: [\"docs/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"choice\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"docs/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"choice\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nx\n"
+["doctor",{},"memory"]
+ok [{"detail":"124 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 78 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 2 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"
+["doctor",{},"memory"]
+ok [{"detail":"115 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 69 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 2 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"constraint\",\"text\":\"Reach db7.corp.internal\",\"scope\":[]},\"replace\":[\"tests\"]},{\"entry\":{\"kind\":\"constraint\",\"text\":\"Tests need a real git binary on PATH.\",\"scope\":[]},\"replace\":[\"claude\",\"merged-2\"]}],\"promotions\":[],\"archive\":[]}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 3 problem(s):\n  - merges[1].replace[0] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is\n  - merges[0].entry holds an internal host name (line 1); it would be committed\n  - the proposal would take the active constraints and decisions to 84 bytes, over knowledge.maxBytes (60)" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"memory"]
+ok [{"detail":"115 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 69 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 2 cluster(s), 2 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nReach db7.corp.internal\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests-2\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests-2\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"
+["doctor",{},"memory"]
+ok [{"detail":"145 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 100 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 6 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["readSleepFacts",false]
+ok {"activeBytes":145,"candidates":{"clusters":0,"decisions":0,"notes":0},"due":true,"journaled":["three"],"maxBytes":60,"reasons":["journals","budget"],"stale":0}
+git <rev-parse> <--git-path> <ari> |
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.md","---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["doctor",{},"memory"]
+ok [{"detail":"145 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 100 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 1 cluster(s), 2 note(s) and 6 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/one.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[\"bun-c\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-02T12:00:00.000Z\",\"promoted\":true,\"text\":\"Merged.\"},{\"at\":\"2025-11-30T12:00:00.000Z\",\"promoted\":true,\"text\":\"Merged.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/one.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[\"bun-c\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-02T12:00:00.000Z\",\"promoted\":true,\"text\":\"Merged.\"},{\"at\":\"2025-11-30T12:00:00.000Z\",\"promoted\":true,\"text\":\"Merged.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"claude\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"claude\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged\n"
+["doctor",{},"memory"]
+ok [{"detail":"120 of 60 bytes of active knowledge: over the budget, and constraints and decisions alone hold 69 bytes, so the sleep pass archives nothing for it","hint":"A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 1 cluster(s), 0 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/tests-2.md","---\nkind: \"pattern\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"missing\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"pattern\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"missing\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.4.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nx\n"
+["doctor",{},"memory"]
+ok [{"detail":"121 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 69 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 2 cluster(s), 0 note(s) and 3 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tests\"\ncreated: \"2025-12-02\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tests\"\ncreated: \"2025-12-02\"\n---\nNever publish by hand.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+["doctor",{},"memory"]
+ok [{"detail":"115 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 63 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 2 cluster(s), 0 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put","proposal.json","{\"archive\":[\"rule\"],\"reason\":\" Never publish by hand.\\n\"}"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"rule","supersededBy":null}],"created":[],"ledger":"20260106T100000000Z","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nx\n"
+.git/ari/sleep/20260106T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"rule\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"constraint\\\"\\nscope: [\\\"src/{a,b}.ts\\\"]\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-02\\\"\\n---\\nx\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"57afa590ad3bf75958646e8808150b9721e9181cdd5968b79ef632104f27bd9f\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"c7171977202e1439feb422c8bc4a6d0f05367bcad2b85c8815f3f140d73ab996\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": true,\n  \"id\": \"20260106T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"4904dc6e23bd00f594a2b8797afffb9215ced7cdb69b90217b38bf80d81abd42\"\n  },\n  \"pruned\": [],\n  \"reason\": \"Never publish by hand.\",\n  \"version\": 1\n}\n"
+["doctor",{},"memory"]
+ok [{"detail":"114 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 62 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 1 cluster(s), 0 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["at","2026-01-07T10:00:00.000Z"]
+ok nothing
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nx\n"
+["doctor",{},"memory"]
+ok [{"detail":"92 of 60 bytes of active knowledge: over the budget, and constraints, decisions and entries named agents, claude or gemini hold 62 bytes, so the sleep pass archives nothing for it","hint":"A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json","name":"knowledge size","status":"warn"},{"detail":"sleep is due: journals of done tasks remain (three); active knowledge exceeds 60 bytes; 1 cluster(s), 0 note(s) and 1 decision(s) are waiting for a proposal","hint":"ari memory --sleep","name":"sleep","status":"warn"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"
+["doctor",{},"tasks"]
+ok [{"detail":"no task is active in this worktree","hint":null,"name":"active task","status":"ok"},{"detail":"4 task(s), every contract and record is readable","hint":null,"name":"tasks","status":"ok"}]
+git <rev-parse> <--git-path> <ari> |

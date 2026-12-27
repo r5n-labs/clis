@@ -1,10 +1,13 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
+import { fenceFiles } from "./fence";
 import { requireInside, requireOwnHome } from "./own-home";
 import { type Ask, answersTo } from "./reference-git";
+import { installationActs } from "./reference-installation";
 import { inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 import { answeredAtHome, setupActs } from "./reference-setup";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
+import { uninstallActs } from "./reference-uninstall";
 
 type Step = [name: string, ...args: never[]];
 type Act = (...args: never[]) => unknown;
@@ -27,7 +30,7 @@ const attempt = (run: () => void): void => {
   }
 };
 
-async function acts(root: string): Promise<Record<string, Act>> {
+export async function managedActs(root: string): Promise<Record<string, Act>> {
   const install = await loadSource("services/hooks/install.ts");
   const user = await loadSource("services/hooks/user-hooks.ts");
   const receipts = await loadSource("services/hooks/install-receipt.ts");
@@ -53,7 +56,9 @@ async function acts(root: string): Promise<Record<string, Act>> {
   };
   const text = (adapter: Adapter): string | null => settingsText(project, adapter.file);
   return {
+    ...(await installationActs(root, home)),
     ...(await setupActs({ home, project, root, state }, viewOf)),
+    ...(await uninstallActs({ home, project, root })),
     agentsBlock: () => agents.upsertAgentsBlock(project).action,
     configure: (pack, setup) => agents.initialiseConfig(project, pack, setup),
     edit: (path, from: string, to: string) =>
@@ -156,12 +161,14 @@ export const managedQueries: Record<string, Query> = {
     const steps = JSON.parse(inputFile(0)) as Step[];
     const told = answeredAtHome(root, join(root, HOME), steps);
     if (told !== null) return told;
-    const known = await acts(root);
+    const requireUnfenced = fenceFiles(root);
+    const known = await managedActs(root);
     const lines: string[] = [];
     for (const [name, ...args] of steps) {
       const act = known[name];
       if (!act) throw new Error(`No step ${name}`);
       lines.push(`${name} ${JSON.stringify(args)}`, withoutReasons(await answered(() => act(...args))));
+      requireUnfenced();
     }
     return plain([...lines, ...filesUnder(root, FILES)].join("\n")).replaceAll(TEMPORARY_NAME, "/<temporary>");
   },
