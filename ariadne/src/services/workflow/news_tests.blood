@@ -94,6 +94,7 @@ priv const LOST_STORY: str = r#"
 
 /// A start leaves the designs alone that the pack asks this task for, and no other file beside them. It names the files
 /// that git hides only when they changed. The task that the worktree held is gone, so it holds nobody back.
+/// A contract that no program could read is a failure of ari and nothing to do next.
 priv const DESIGNED_STORY: str = r#"
 ["put",".ari/packs/plain.yaml","name: plain\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.txt\" }\n"]
 ["sh","git add -A; git commit -qm pack"]
@@ -109,6 +110,11 @@ priv const DESIGNED_STORY: str = r#"
 ["sh","git update-index --no-skip-worktree src/app.txt .ari/config.json; git checkout -q src/app.txt"]
 ["put",".git/ari/active.json","{\"since\":\"2026-01-05T08:00:00.000Z\",\"task\":\"gone\"}\n"]
 ["startTask","plan-it"]
+["next"]
+["sh","mv .ari/tasks/plan-it.md .git/plan-it.md; mkdir .ari/tasks/plan-it.md"]
+["next"]
+["sh","rmdir .ari/tasks/plan-it.md; mv .git/plan-it.md .ari/tasks/plan-it.md"]
+["next"]
 "#
 
 @timeout(ms: 600000)

@@ -316,3 +316,15 @@ ok nothing
 ok {"instruction":"Build it.","stage":"build","task":["plan-it","active","3cc496e04b1a"]}
 .ari/tasks/plan-it.json open 3cc496e04b1a {"base":"8b2b0b41b55fcc1572663202073e7cb8d1cc02c4","contractHash":"363410b16d42d246e24c97e0b7f7b84f424aaaa575de48eda27e81132fbbf8f0","gatesHash":"8ef09d7b09daa24e818a2f29bb4b745437b02f3fd25d298d77d67dc4074803ab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"8b2b0b41b55fcc1572663202073e7cb8d1cc02c4","stage":null,"type":"started"}],"status":"active"}
 .git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"plan-it\"\n}\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Build it.\",\"stage\":\"build\",\"task\":\"plan-it\"}"
+["sh","mv .ari/tasks/plan-it.md .git/plan-it.md; mkdir .ari/tasks/plan-it.md"]
+ok nothing
+.ari/tasks/plan-it.md open directory
+["next"]
+refused Error "EISDIR: illegal operation on a directory, read" | ""
+["sh","rmdir .ari/tasks/plan-it.md; mv .git/plan-it.md .ari/tasks/plan-it.md"]
+ok nothing
+.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task plan-it\"\npack: \"plain\"\n---\nA task used by the Ariadne service tests.\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Build it.\",\"stage\":\"build\",\"task\":\"plan-it\"}"
