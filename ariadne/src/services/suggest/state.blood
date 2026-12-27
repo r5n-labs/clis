@@ -1,0 +1,136 @@
+namespace ariadne
+
+priv const SUGGEST_MAX_TASKS: u64 = 100
+/// The tag of a failure whose message is worth a suggestion; any other one suggests nothing.
+priv const SUGGEST_BROKEN: str = "SuggestBroken"
+
+/// The packs of the project, and the bytes of their files.
+priv struct SuggestPacks {
+    packs: Vec<Pack> = []
+    bytes: u64 = 0
+}
+
+/// The task that this working tree points to: it holds one, it holds none, or its files are too large.
+priv enum SuggestHeld { Held { task: StoredTask }, Free, Large }
+
+/// `textWithin`: the text of the file `path`, or `.None` when nothing stands there. A large one fails.
+priv fn suggest_text(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(path) { return .None }
+    if !is_small_file(path)? { fail over_cap() }
+    .Some(read_file(path)?)
+}
+
+/// `within`: whether `path` is a file of the size that a suggestion may read.
+priv fn is_small_file(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    target_at(path)? is .Some(found) && found.kind is .File && found.len <= SUGGEST_MAX_FILE_BYTES
+}
+
+priv fn over_cap() -> clikit.Fault {
+    plain_fault("The files are larger than a suggestion is worth")
+}
+
+priv fn is_broken(f: clikit.Fault) -> bool {
+    f.tag == SUGGEST_BROKEN
+}
+
+/// `broken`: the failure `f` of reading `file`, for the suggestion that names it.
+priv fn broken_file(file: str, f: clikit.Fault) -> clikit.Fault {
+    if is_exit(f) { clikit.fault(SUGGEST_BROKEN, "$file cannot be read: ${f.message}", "") } else { f.clone() }
+}
+
+/// `readConfigWithin`.
+priv fn suggest_config(root: str) -> AriConfig needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(root, CONFIG_PATH)
+    if exists_at(path) && !is_small_file(path)? { fail over_cap() }
+    read_ari_config(root) catch { f => fail broken_file(CONFIG_PATH, f) }
+}
+
+/// `readPacksWithin`.
+priv fn suggest_packs(root: str) -> SuggestPacks needs { std.sys.Fs } fails { clikit.Fault } {
+    let names = project_pack_names(root)?
+    if names.len() > SUGGEST_MAX_TASKS { fail over_cap() }
+    let .Some(bytes) = size_within(names.map({ name => join_path(root, pack_file(name)) }), 0)? else { fail over_cap() }
+    let out = SuggestPacks { bytes }
+    for name in names { out.packs.push(read_project_pack(root, name) catch { f => fail broken_file(pack_file(name), f) }) }
+    out
+}
+
+/// The bytes of the files `paths` and `before` together, or `.None` when that or one file is too much.
+priv fn size_within(paths: [str], before: u64) -> Option<u64> needs { std.sys.Fs } fails { clikit.Fault } {
+    let total = before
+    let is_large = false
+    for path in paths {
+        let .Some(found) = target_at(path)? else { fail plain_fault("$path is gone") }
+        if found.len > SUGGEST_MAX_FILE_BYTES { is_large = true }
+        total += found.len
+    }
+    if is_large || total > SUGGEST_MAX_BYTES { .None } else { .Some(total) }
+}
+
+/// `stateRow`: the next action, as far as the files of this working tree tell it.
+priv fn state_row(root: str, state: str, config: AriConfig, project: SuggestPacks) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
+    let packs = available_packs(project.packs)
+    match suggest_held(root, state, config)? {
+        .Large => .None,
+        .Held { task } => {
+            let id = task.task.contract.id
+            if contract_drift(task.task, task.contract_text)? is .Some(_) {
+                return .Some(suggested(accept_command(id), "the contract changed since it was frozen: a person accepts it, or restore ${contract_file(id)?}"))
+            }
+            let active = ActivePointer { since: "", task: id.clone() }
+            action_row(next_action(NextInput { active: .Some(active), tasks: [task.task.clone()], packs }), [task.task.clone()], [])?
+        },
+        .Free => {
+            let .Some(ids) = task_ids_within(root, project.bytes)? else { return .None }
+            let listing = list_tasks_of(root, config, ids)?
+            action_row(next_action(NextInput { tasks: listing.tasks.clone(), invalid: listing.invalid.clone(), packs }), listing.tasks, listing.invalid)?
+        },
+    }
+}
+
+/// `pointedTask`.
+priv fn suggest_held(root: str, state: str, config: AriConfig) -> SuggestHeld needs { std.sys.Fs } fails { clikit.Fault } {
+    let pointer = join_path(state, ACTIVE_FILE)
+    if !exists_at(pointer) { return .Free }
+    if !is_small_file(pointer)? { return .Large }
+    let .Some(active) = read_active(state)? else { return .Free }
+    let (contract, record) = (join_path(root, contract_file(active.task)?), join_path(root, record_file(active.task)?))
+    if !exists_at(contract) || !exists_at(record) { return .Free }
+    if !is_small_file(contract)? || !is_small_file(record)? { return .Large }
+    let stored = read_task(root, active.task, config)?
+    if holds_worktree(stored.task.record) { .Held { task: stored } } else { .Free }
+}
+
+/// `taskFilesWithin`: the ids of the contracts, or `.None` when there are too many or their files are too large.
+priv fn task_ids_within(root: str, pack_bytes: u64) -> Option<Vec<str>> needs { std.sys.Fs } fails { clikit.Fault } {
+    let directory = join_path(root, "$ARI_DIRECTORY/$TASKS_DIRECTORY")
+    let names = if exists_at(directory) { names_in(directory)? } else { [] }
+    let contracts = names.clone().filter({ name => name.ends_with(CONTRACT_EXTENSION) })
+    if contracts.len() > SUGGEST_MAX_TASKS { return .None }
+    let files = names.filter({ name => name.ends_with(CONTRACT_EXTENSION) || name.ends_with(RECORD_EXTENSION) }).map({ name => join_path(directory, name) })
+    if size_within(files, pack_bytes)? is .None { return .None }
+    let ids = contracts.map({ name => base_name(name, CONTRACT_EXTENSION) }).filter({ id => is_task_id(id) })
+    ids.sort_by { a, b => utf16_cmp(a, b) }
+    .Some(ids)
+}
+
+/// `actionRow`: `action` as a command with its reason.
+priv fn action_row(action: NextAction, tasks: [Task], invalid: [InvalidTask]) -> Option<HelpSuggestion> fails { clikit.Fault } {
+    let id: str = action.task ?? ""
+    let stage: str = action.stage ?? ""
+    let record: Option<TaskRecord> = .None
+    for task in tasks { if task.contract.id == id { record = .Some(task.record.clone()) } }
+    .Some(match action.action {
+        .Continue => suggested(CHECK_COMMAND, "stage $stage of $id, then ari done"),
+        .Wait => suggested("ari approve $id", "a person approves stage $stage of $id"),
+        .Resolve => suggested(answer_command(id, "<text>"), "a person answers: ${if record is .Some(own) { own.question ?? "" } else { "" }}"),
+        .Start => {
+            if record is .Some(own) && own.status is .Ready { return .Some(suggested(start_command(id), "$id is ready to start")) }
+            let status: str = if record is .Some(own) { name_of(TASK_STATUSES, own.status) } else { "" }
+            suggested(NEXT_COMMAND, "$id is $status but held nowhere here; ari next checks the other worktrees first")
+        },
+        .Fix => suggested(if invalid.any({ one => one.id == id }) { TASK_COMMAND } else { "$TASK_COMMAND $id" }, action.instruction),
+        .Ready => suggested(start_command(id), "complete ${contract_file(id)?} first"),
+        .New => suggested("ari task --new <title>", "no tasks yet: create one and write its contract"),
+    })
+}

@@ -1,0 +1,242 @@
+namespace ariadne
+
+priv const SUGGESTED_TASK: str = "some-task"
+priv const TASK_TIME: str = "2026-01-05T10:00:00.000Z"
+
+/// Parts of a state that a suggestion looks at, each with the steps that make it below the tree of a story.
+priv const SUGGEST_PARTS: [(str, str); 52] = [
+    ("git", r##"["makeDirectory","files/project/.git"]
+["makeDirectory","files/project/docs"]"##),
+    ("worktree", r##"["put","files/project/.git","gitdir: ../main/.git/worktrees/tree\n"]
+["put","files/main/.git/worktrees/tree/commondir","../..\n"]
+["put","files/main/.git/worktrees/tree/gitdir","../../../../project/.git\n"]"##),
+    ("lost worktree", r##"["put","files/project/.git","no pointer\n"]"##),
+    ("ari", r##"["put","files/project/.ari/config.json","{}\n"]"##),
+    ("bare ari", r##"["makeDirectory","files/project/.ari"]"##),
+    ("broken config", r##"["put","files/project/.ari/config.json","{"]"##),
+    ("wrong config", r##"["put","files/project/.ari/config.json","{\"checkTimeoutSeconds\":\"soon\"}"]"##),
+    ("largest config", r##"["put","files/project/.ari/config.json",""]
+["fill","files/project/.ari/config.json","{}",262144]"##),
+    ("large config", r##"["put","files/project/.ari/config.json",""]
+["fill","files/project/.ari/config.json","{}",262145]"##),
+    ("config directory", r##"["makeDirectory","files/project/.ari/config.json"]"##),
+    ("commands", r##"["put","files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]"##),
+    ("trusted", r##"["trust"]"##),
+    ("other commands", r##"["put","files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"]"##),
+    ("pack", r##"["put","files/project/.ari/packs/own.yaml","name: own\nstages:\n  - name: write\n    instruction: Write {id}.\n    gates:\n      - { kind: scope }\n"]"##),
+    ("broken pack", r##"["put","files/project/.ari/packs/broken.yaml","name: [\n"]"##),
+    ("large pack", r##"["put","files/project/.ari/packs/large.yaml",""]
+["fill","files/project/.ari/packs/large.yaml","name: large",262145]"##),
+    ("block", r##"["agentsBlock"]"##),
+    ("old block", r##"["put","files/project/AGENTS.md","<!-- ari:begin -->\nold text\n<!-- ari:end -->\n"]"##),
+    ("half block", r##"["put","files/project/AGENTS.md","# Mine\n\n<!-- ari:begin -->\nold text\n"]"##),
+    ("own notes", r##"["put","files/project/AGENTS.md","# Mine\n"]"##),
+    ("large block", r##"["put","files/project/AGENTS.md",""]
+["fill","files/project/AGENTS.md","<!-- ari:begin -->",262145]"##),
+    ("codex directory", r##"["makeDirectory","files/project/.codex"]"##),
+    ("gemini directory", r##"["makeDirectory","files/project/.gemini"]"##),
+    ("cursor directory", r##"["makeDirectory","files/project/.cursor"]"##),
+    ("copilot directory", r##"["makeDirectory","files/project/.github/hooks"]"##),
+    ("claude directory", r##"["makeDirectory","files/project/.claude"]"##),
+    ("codex hooks", r##"["install","codex"]"##),
+    ("old codex", r##"["install","codex"]
+["edit","files/project/.codex/hooks.json","\"timeout\"","\"timeOut\""]"##),
+    ("gemini hooks", r##"["install","gemini"]"##),
+    ("claude hooks", r##"["install","claude"]"##),
+    ("old claude", r##"["install","claude"]
+["edit","files/project/.claude/settings.json","\"timeout\"","\"timeOut\""]"##),
+    ("broken claude", r##"["put","files/project/.claude/settings.json","{"]"##),
+    ("no memory key", r##"["edit","files/project/.claude/settings.json","\"autoMemoryEnabled\": false","\"other\": false"]"##),
+    ("project memory on", r##"["edit","files/project/.claude/settings.json","\"autoMemoryEnabled\": false","\"autoMemoryEnabled\": true"]"##),
+    ("local memory on", r##"["put","files/project/.claude/settings.local.json","{\"autoMemoryEnabled\":true}\n"]"##),
+    ("local memory off", r##"["put","files/project/.claude/settings.local.json","{\"autoMemoryEnabled\":false}\n"]"##),
+    ("odd local memory", r##"["put","files/project/.claude/settings.local.json","{\"autoMemoryEnabled\":[\"yes\",1.50]}\n"]"##),
+    ("broken local settings", r##"["put","files/project/.claude/settings.local.json","{"]"##),
+    ("user memory on", r##"["put","files/home/.claude/settings.json","{\"autoMemoryEnabled\":true}\n"]"##),
+    ("user memory off", r##"["put","files/home/.claude/settings.json","{\"autoMemoryEnabled\":false}\n"]"##),
+    ("mcp", r##"["put","files/project/.mcp.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]"##),
+    ("skills", r##"["put","files/project/.claude/skills/ariadne/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]"##),
+    ("user mcp", r##"["put","files/home/.gemini/settings.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]"##),
+    ("user skills", r##"["put","files/home/.cursor/skills/ariadne-design/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]"##),
+    ("user install", r##"["writeManifest",["claude"],["claude"],"0.17.1",1767607200000]"##),
+    ("whole user install", r##"["writeManifest",["claude"],["claude"],"0.17.1",1767607200000]
+["installUser","claude"]
+["installSkill","claude"]"##),
+    ("newer ari", r##"["put","files/home/.ari/update.json","<cache>"]"##),
+    ("broken pointer", r##"["put","files/project/.git/ari/active.json","{"]"##),
+    ("large pointer", r##"["put","files/project/.git/ari/active.json",""]
+["fill","files/project/.git/ari/active.json","{}",262145]"##),
+    ("lost pointer", r##"["put","files/project/.git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"gone-task\"}"]"##),
+    ("unreadable task", r##"["put","files/project/.ari/tasks/aaa-unreadable.md","not a contract\n"]"##),
+    ("huge task", r##"["put","files/project/.ari/tasks/zz-huge.md",""]
+["fill","files/project/.ari/tasks/zz-huge.md","x",262145]"##),
+]
+
+/// States with a rule of their own: parts, then variables, then `@` and the directory where ari runs.
+priv const SUGGEST_CASES: [str; 96] = [
+    "", "mcp,skills", "user mcp", "user skills,user install,newer ari", "git", "git;@docs", "git;GIT_DIR=.git", "git;GIT_WORK_TREE=.", "git;GIT_DIR=;GIT_WORK_TREE=;GIT_COMMON_DIR=", "git;GIT_COMMON_DIR=.git", "git,skills;GIT_COMMON_DIR=.git", "git,mcp,skills;GIT_DIR=x", "lost worktree,ari",
+    "git,bare ari", "git,broken config", "git,wrong config", "git,largest config", "git,large config", "git,config directory", "git,ari", "git,ari;@docs", "git,ari,pack", "git,ari,broken pack", "git,ari,large pack", "git,ari,block", "git,ari,old block", "git,ari,half block", "git,ari,own notes", "git,ari,large block",
+    "git,ari,block,draft task", "git,ari,block,ready task", "git,ari,block,active task", "git,ari,block,changed task", "git,ari,block,waiting task", "git,ari,block,blocked task", "git,ari,block,silent task", "git,ari,block,long task", "git,ari,block,blocked task,no pointer", "git,ari,block,active task,no pointer",
+    "git,ari,block,done task", "git,ari,block,dependent task", "git,ari,block,lost pack task", "git,ari,block,unreadable task", "git,ari,block,ready task,unreadable task", "git,ari,block,active task,unreadable task,huge task", "git,ari,block,huge task", "git,ari,100 tasks", "git,ari,101 tasks", "git,ari,heavy tasks",
+    "git,ari,block,broken pointer", "git,ari,block,large pointer", "git,ari,block,lost pointer", "git,ari,block,ready task,broken pointer", "git,ari,pack,block,active task", "git,ari,broken pack,active task", "worktree,ari,block", "worktree,ari,block,active task", "worktree,ari,block,tree task", "worktree,ari,block,tree task,no pointer",
+    "git,ari,block,codex directory", "git,ari,block,codex directory,gemini directory", "git,ari,block,codex hooks,gemini directory", "git,ari,block,old codex", "git,ari,block,old codex,gemini directory,copilot directory", "git,ari,block,claude directory", "git,ari,block,claude hooks", "git,ari,block,claude hooks,cursor directory,copilot directory",
+    "git,ari,block,claude hooks,codex directory,cursor directory", "git,ari,block,cursor directory,copilot directory", "git,ari,block,old claude", "git,ari,block,old claude,no memory key", "git,ari,block,broken claude", "git,ari,block,broken claude,codex directory",
+    "git,ari,block,claude hooks,no memory key", "git,ari,block,claude hooks,no memory key,user memory on", "git,ari,block,claude hooks,no memory key,user memory off", "git,ari,block,claude hooks,no memory key;CLAUDE_CODE_DISABLE_AUTO_MEMORY=0", "git,ari,block,claude hooks,no memory key;CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
+    "git,ari,block,claude hooks,project memory on", "git,ari,block,claude hooks,no memory key,local memory on", "git,ari,block,claude hooks,local memory on", "git,ari,block,claude hooks,odd local memory", "git,ari,block,claude hooks,broken local settings", "git,ari,block,claude hooks,project memory on,local memory off",
+    "git,ari,block,commands", "git,ari,block,commands,trusted", "git,ari,block,commands,trusted,other commands", "git,commands,broken pack", "git,ari,block,notes", "git,ari,block,claude hooks,notes", "git,ari,block,claude hooks,no memory key,notes", "worktree,ari,block,notes",
+    "git,ari,block,user install", "git,ari,block,whole user install,newer ari", "git,ari,block,newer ari;ARI_UPDATE_CHECK=0", "git,mcp,skills,ari,gemini directory",
+]
+
+/// What a thrown state is made of, one of each line. The first lines come first.
+priv const SUGGEST_CHOICES: [str; 11] = [
+    "git|git|git|git|git|git|worktree||lost worktree", "ari|ari|ari|ari|ari||bare ari|broken config|large config|commands|commands,trusted|commands,trusted,other commands", "||||||pack|broken pack|large pack",
+    "|draft task|ready task|active task|changed task|waiting task|blocked task|long task|done task|dependent task|lost pack task|100 tasks|tree task", "||||no pointer|broken pointer|lost pointer", "||||unreadable task|huge task", "block|block|block||old block|own notes",
+    "|claude hooks|claude hooks|old claude|broken claude|claude hooks,no memory key|claude hooks,project memory on|claude directory", "|codex directory|codex hooks|old codex|gemini directory,cursor directory|gemini hooks,copilot directory", "||||local memory on|user memory on|notes|user memory off,notes",
+    "||||||mcp|skills|user mcp|user skills|mcp,user skills|user install|whole user install|newer ari|newer ari,user install",
+]
+priv const THROWN_STATES: u64 = 120
+priv const MORE_STATES: u64 = 1_000
+
+/// Steps that write a task in the state that `name` tells of, or none when it names no task.
+priv fn suggested_task_steps(name: str) -> Vec<std.json.Value> {
+    if name.ends_with(" tasks") {
+        let (count, text) = if name == "heavy tasks" { (10u64, "x".repeat(220 * 1024)) } else { (if name == "100 tasks" { 100u64 } else { 101 }, "not a contract\n") }
+        let out: Vec<std.json.Value> = []
+        for i in 0..count { out.push(text_step("put", "$TEST_PROJECT/$ARI_DIRECTORY/$TASKS_DIRECTORY/t-$i.md", text)) }
+        return out
+    }
+    if !name.ends_with(" task") { return [] }
+    let members: Vec<(str, std.json.Value)> = []
+    for (key, value) in contract_members("Some task", ["src/**"], "The change is done") {
+        let pack = if name == "waiting task" || name == "long task" { "sdlc" } else if name == "lost pack task" { "lost" } else { "basic" }
+        members.push((key.clone(), if key == "pack" { clikit.str_json(pack) } else { copied(value) }))
+    }
+    if name == "dependent task" { members.push(("depends", texts_json(["missing-task"]))) }
+    let contract = contract_of(members, "Goal.\n")
+    let record = record_with(SUGGESTED_TASK) { given =>
+        let own = given.clone()
+        own.contract_hash = .Some(hash_contract(if name == "changed task" { "another contract" } else { contract }))
+        own.status = match name {
+            "draft task" | "lost pack task" => .Draft,
+            "ready task" | "dependent task" => .Ready,
+            "blocked task" | "silent task" | "long task" => .Blocked,
+            "done task" => .Done,
+            _ => .Active,
+        }
+        if name == "blocked task" { own.question = .Some("Which \u{1b}[31mformat\u{1b}[0m,\nand why?") }
+        if name == "long task" { own.question = .Some("${"Which 😀 format? ".repeat(9)}") }
+        if name == "waiting task" { own.last_failure = .Some(FailedAttempt { stage: "design", at: TASK_TIME, tree_hash: "", gates: [GateResult { gate: .Approval, ok: false, summary: "stage design has no approval" }] }) }
+        own
+    }
+    let state = if name == "tree task" { "files/main/.git/worktrees/tree/ari" } else { "$TEST_PROJECT/.git/ari" }
+    let place = "$TEST_PROJECT/$ARI_DIRECTORY/$TASKS_DIRECTORY/$SUGGESTED_TASK"
+    let out: Vec<std.json.Value> = [text_step("put", "$place$CONTRACT_EXTENSION", contract), text_step("put", "$place$RECORD_EXTENSION", record)]
+    let is_free = ["draft task", "ready task", "dependent task", "lost pack task"].any({ free => free == name })
+    if !is_free { out.push(text_step("put", "$state/$ACTIVE_FILE", "{\"since\":\"$TASK_TIME\",\"task\":\"$SUGGESTED_TASK\"}")) }
+    out
+}
+
+/// The steps that make the part `name` of a state in the tree `root`.
+priv fn suggest_part(root: str, name: str) -> Vec<std.json.Value> needs { std.sys.Fs } fails { clikit.Fault, std.json.Bad } {
+    for (known, steps) in SUGGEST_PARTS {
+        if known == name { return steps_in(steps.replace("\"<cache>\"", js_string(cache_text(TASK_TIME, .Some(TASK_TIME.clone()), "https://registry.npmjs.org/", .Some("99.0.0"), .None, .None, 0))))? }
+    }
+    if name == "no pointer" { return [plain_step("remove", "$TEST_PROJECT/.git/ari/$ACTIVE_FILE"), plain_step("remove", "files/main/.git/worktrees/tree/ari/$ACTIVE_FILE")] }
+    if name == "notes" {
+        let git = join_path(root, "$TEST_PROJECT/.git")
+        let checkout = if exists_at(git) && !is_directory(git)? { "files/main" } else { TEST_PROJECT }
+        return [text_step("put", "$TEST_HOME/.claude/projects/${encoded_project_name(join_path(root, checkout))}/memory/feedback_testing.md", FEEDBACK)]
+    }
+    suggested_task_steps(name)
+}
+
+/// The variables that `given` sets, and the directory below the project where it runs.
+priv fn suggest_surroundings(given: str) -> (Vec<(str, str)>, str) {
+    let (vars, place): (Vec<(str, str)>, str) = ([], TEST_PROJECT.clone())
+    for word in given.split(";")[1..] {
+        if word.starts_with("@") { place = "$TEST_PROJECT/${word[1..]}" } else {
+            let at = word.find("=") ?? 0
+            vars.push((word[..at].clone(), word[at + 1..].clone()))
+        }
+    }
+    (vars, place)
+}
+
+/// `text` without what a parser says about a file, which differs between Bun and Blood. A long reason is cut within it.
+priv fn without_engine_words(text: str) -> str {
+    let out = text.clone()
+    for mark in ["is not valid JSON (", "is not valid YAML ("] {
+        let parts = out.split(mark)
+        out = parts[0].clone()
+        for part in parts[1..] { out.push("$mark<words>${part[part.find("\"]") ?? part.len()..]}") }
+    }
+    out
+}
+
+/// Compares what both versions suggest in the states `cases`, each in a tree of its own that Blood makes.
+priv fn compare_suggestions(mut r: Recording, title: str, dir: str, cases: [str]) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let base = std.path.join(dir, title)
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    for i in 0..cases.len {
+        let root = std.path.join(base, "$i")
+        for place in [TEST_PROJECT, TEST_STATE, TEST_HOME] { std.sys.Fs.make_dir_all(std.path.join(root, place))? }
+        let (vars, place) = suggest_surroundings(cases[i])
+        asked.push(js_object([("state", clikit.str_json(cases[i])), ("cwd", clikit.str_json("$i/$place")), ("home", clikit.str_json("$i/$TEST_HOME")), ("vars", texts_object(vars))]))
+        provide { std.sys.Env.Fixed(fixture_env(root, [("HOME", join_path(root, TEST_HOME))])?) } {
+            require_user_files_inside(root)?
+            for part in cases[i].split(";")[0].split(",") {
+                for step in suggest_part(root, part)? {
+                    let words = items_of(step)
+                    let _ = managed_step(root, text_at(words, 0), words[1..].to_vec())?
+                }
+            }
+        }
+        vars.push(("HOME", join_path(root, TEST_HOME)))
+        provide { std.sys.Env.Fixed(fixture_env(root, vars)?) } {
+            let shown: Vec<std.json.Value> = []
+            for one in suggestions_at(join_path(root, place)) { shown.push(texts_json([one.command.clone(), one.reason.clone()])) }
+            own.push(without_engine_words(without_own_version(compact_json(js_list(shown)).replace(base, "<dir>"))))
+        }
+    }
+    if title == LIVE_TITLE && !is_live(r) { return }
+    let given = given_json(base, js_list(asked.clone()))?
+    let expected = if title == LIVE_TITLE { reference_text(r, base, "suggestions", [given])? } else { answer(mut r, title, base, "suggestions", [given])? }
+    assert_same_lines(title, asked.map({ one => compact_json(one) }), without_engine_words(expected), own)
+}
+
+/// Whether the first of `parts` makes a repository, without which nobody can trust its commands.
+priv fn is_repository(parts: [str]) -> bool {
+    parts.len > 0 && (parts[0] == "git" || parts[0] == "worktree")
+}
+
+priv fn thrown_states(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let parts: Vec<str> = []
+        for line in SUGGEST_CHOICES {
+            let choices = line.split("|")
+            let chosen = choices[g.below(choices.len())].clone()
+            if !is_repository(parts) { chosen = chosen.replace(",trusted", "") }
+            if !chosen.is_empty() { parts.push(chosen) }
+        }
+        out.push(std.text.join(parts, ","))
+    }
+    out
+}
+
+test "cli: the help suggests what TypeScript suggests for the same project, home and environment" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("suggestions")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-suggestions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        try {
+            compare_suggestions(mut r, "states", dir, SUGGEST_CASES)?
+            compare_suggestions(mut r, "thrown", dir, thrown_states(1, THROWN_STATES))?
+            if is_live(r) { compare_suggestions(mut r, LIVE_TITLE, dir, thrown_states(2, live_rounds(MORE_STATES)))? }
+        } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
+        close_recording(r)?
+    }
+}
