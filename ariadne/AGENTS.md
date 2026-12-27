@@ -657,6 +657,8 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 - `run_agent` checks the routes of every stage and the trust in the repository before it starts the task. A refusal leaves the task as it was.
 - The settings are those from the start of the run, for the agents, the limits and the retries. The gates read their own each time, as `ari done` does.
 - A turn has a result of its own when the agent ran `ari done` or blocked the task; `recorded_result` finds it by the mark that was taken before the turn. Otherwise ari judges the gates itself, unless the agent failed and changed nothing.
+- **The end of a stage writes in this order:** the line of the journal, the record, then the snapshot; at the last stage the record, the removal of the journal, then the active task. A stop in between leaves what TypeScript leaves. The story `writes-order` in `workflow/finish_tests.blood` pins it: a stand-in for git notes the files at each command.
+- **A story with agents** goes through `assert_same_runs`. `["agents", {name: script}, {settings}]` configures shell scripts as agents, and the step `runAgent` gives the report, the prompts, the calls of the hooks and the new lines of the turns file. An agent that needs ari calls `"$HOME/bin/ari" <time> done`, `block <id> <question>` or `note <text>`, a stand-in of the fixture (`testing/loop_helper.blood`); never let one call `ari` from PATH, which is the ari of the user.
 
 ## Leases, locks and branches
 

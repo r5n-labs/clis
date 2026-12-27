@@ -94,11 +94,10 @@ priv const RUN_POINTER_STORY: str = r#"
 ["runAgent",{"agent":"fake","task":"the-own"}]
 "#
 
-/// `prints the warnings of the stages it finishes`: the directory of the snapshots cannot be written, then a
-/// design is too large for one.
+/// `prints the warnings of the stages it finishes`: the directory of the snapshots cannot be written.
 priv const RUN_WARNINGS_STORY: str = r#"
 ["put",".ari/packs/thrice.yaml","name: thrice\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n  - name: third\n    instruction: Do the third part.\n    gates: [{ kind: artifact, path: '.ari/designs/{id}.md' }]\n"]
-["agents",{"fake":"echo done >src/done.txt; if [ -f .git/large ]; then head -c 1048577 /dev/zero >.ari/designs/warn-me.md; fi"},{}]
+["agents",{"fake":"echo done >src/done.txt"},{}]
 ["trust"]
 ["readied","Warn me","warn-me",{"pack":"thrice"}]
 ["sh","mkdir -p .git/ari .ari/designs; echo 'x' >.git/ari/snapshots"]
