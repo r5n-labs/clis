@@ -1,5 +1,8 @@
 namespace ariadne
 
+/// The variable that holds the directory in which a shell runs.
+priv const WORKING_DIRECTORY_NAME: str = "PWD"
+
 /// Where a command may run, `Place` of shell-places.ts: the directories that are known, as absolute
 /// paths, and whether it could be another one.
 @derive(std.Eq, std.Show)
@@ -10,6 +13,10 @@ priv struct ShellPlace {
 
 /// A command and what is known where it runs, `Placed` of shell-places.ts. `closer` is the place of
 /// the command that ends the group in which this one stands, such as `done`.
+///
+/// `names` are the values of the variables that the command mentions. When it starts git or a program
+/// that runs code, there are also the variables of `exported` with their values, and for `eval` all that
+/// are known. For other commands `exported` is empty.
 priv struct ShellPlaced {
     command: ShellCommand
     place: ShellPlace
@@ -22,6 +29,11 @@ priv struct ShellPlaced {
 /// `expandNames`: `text` with the values of the variables that are known, and with the directory for
 /// `$PWD` when there is only one.
 priv fn shell_expanded_names(text: str, placed: ShellPlaced) -> str {
+    shell_expanded_in(text, placed.names, placed.place)
+}
+
+/// The same with the variables `names`, for a command that runs in `place`.
+priv fn shell_expanded_in(text: str, names: Map<str, str>, place: ShellPlace) -> str {
     let out = std.text.with_capacity(text.len())
     let from: u64 = 0
     let at = shell_find(text, 0, '$')
@@ -31,7 +43,7 @@ priv fn shell_expanded_names(text: str, placed: ShellPlaced) -> str {
         let end = shell_name_end(text, start)
         let after = if braced { end + 1 } else { end }
         if end > start && (!braced || is_shell_byte(text, end, '}')) {
-            if shell_name_value(text[start..end], placed) is .Some(value) {
+            if shell_name_value(text[start..end], names, place) is .Some(value) {
                 out.push(text[from..at])
                 out.push(value)
                 from = after
@@ -46,9 +58,22 @@ priv fn shell_expanded_names(text: str, placed: ShellPlaced) -> str {
     out
 }
 
-priv fn shell_name_value(name: str, placed: ShellPlaced) -> Option<str> {
-    if placed.names.get_cloned(name) is .Some(value) { return .Some(value) }
-    if name == "PWD" && !placed.place.unknown && placed.place.directories.len() == 1 { .Some(placed.place.directories[0].clone()) } else { .None }
+priv fn shell_name_value(name: str, names: Map<str, str>, place: ShellPlace) -> Option<str> {
+    if names.get_cloned(name) is .Some(value) { return .Some(value) }
+    if name == WORKING_DIRECTORY_NAME { shell_single_directory(place) } else { .None }
+}
+
+/// The names of the variables that `text` refers to.
+priv fn shell_mentioned_names(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at = shell_find(text, 0, '$')
+    while at < text.len() {
+        let start = if is_shell_byte(text, at + 1, '{') { at + 2 } else { at + 1 }
+        let end = shell_name_end(text, start)
+        if end > start { out.push(text[start..end].clone()) }
+        at = shell_find(text, at + 1, '$')
+    }
+    out
 }
 
 /// `plainNames`: `text` with `$NAME` for `${NAME}`.
@@ -67,6 +92,48 @@ priv fn shell_plain_names(text: str) -> str {
     }
     out.push(text[from..])
     out
+}
+
+/// `/[$`*?[{]|^~/`: whether the shell can make something else of `text`, which is then no path yet.
+priv fn is_shell_dynamic_word(text: str) -> bool {
+    text.starts_with("~") || holds_shell_pattern(text) || text.contains("$$") || text.contains("`") || text.contains("{")
+}
+
+/// `singleDirectory`: the directory of `place` when there is no other one.
+priv fn shell_single_directory(place: ShellPlace) -> Option<str> {
+    if place.unknown || place.directories.len() != 1 { .None } else { .Some(place.directories[0].clone()) }
+}
+
+/// `UNKNOWN`: any directory.
+priv fn shell_anywhere() -> ShellPlace {
+    ShellPlace { directories: [], unknown: true }
+}
+
+/// `within`: where `path` leads from `place`.
+priv fn shell_within(place: ShellPlace, path: str) -> ShellPlace {
+    if path.starts_with("/") { return ShellPlace { directories: [resolve_path("/", path)], unknown: false } }
+    ShellPlace { directories: unique_texts(shell_readings(path, place)), unknown: place.unknown }
+}
+
+/// `placeWithin`: the same for a word that the shell may change.
+priv fn shell_place_within(place: ShellPlace, path: str) -> ShellPlace {
+    if is_shell_dynamic_word(path) { shell_anywhere() } else { shell_within(place, path) }
+}
+
+/// `union`: a place that is one of `places`.
+priv fn shell_union(places: [ShellPlace]) -> ShellPlace {
+    let directories: Vec<str> = []
+    for place in places { directories.append_cloned(place.directories) }
+    ShellPlace { directories: unique_texts(directories), unknown: places.any({ place => place.unknown }) }
+}
+
+/// `workTreePlace`: where git, which runs in `place`, looks for paths when `work_tree` is its working tree.
+priv fn shell_work_tree_place(place: ShellPlace, work_tree: str) -> ShellPlace needs { std.sys.Fs } {
+    if is_shell_dynamic_word(work_tree) { return ShellPlace { directories: place.directories.clone(), unknown: true } }
+    let directories: Vec<str> = []
+    for directory in place.directories { directories.push(pathspec_base(directory, work_tree)) }
+    if place.unknown && work_tree.starts_with("/") { directories.push(resolve_path("/", work_tree)) }
+    ShellPlace { directories: unique_texts(directories), unknown: place.unknown }
 }
 
 /// `readings`: the paths that `path` can name in `place`.

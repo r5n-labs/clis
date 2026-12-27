@@ -1,0 +1,103 @@
+namespace ariadne
+
+/// The separators that open a subshell.
+priv const SUBSHELL_OPENERS: [str; 3] = ["(", "<(", ">("]
+priv const SUBSHELL_CLOSER: str = ")"
+priv const BACKTICK_SIGN: str = "`"
+/// The first words of the commands that stand around others, and the word that ends them.
+priv const GROUP_CLOSERS: [(str, str); 7] = [("{", "}"), ("case", "esac"), ("for", "done"), ("if", "fi"), ("select", "done"), ("until", "done"), ("while", "done")]
+priv const CASE_END: str = "esac"
+/// The separators in front of the next command that take a command out of the running shell.
+priv const DETACHING_SEPARATORS: [str; 3] = ["|", "|&", "&"]
+
+/// What a separator does to the subshells around a command.
+@derive(Copy, std.Eq, std.Show)
+priv enum SubshellChange {
+    Stay,
+    Enter,
+    Leave,
+}
+
+/// How a command stands among the others of its line, `Shape` of shell-places.ts. `changes` has an entry
+/// for each of its separators. `compound` says that it stands in a group such as `if`, which ends at the
+/// command `closer`, and `detached` that it runs beside the shell: in a pipe or in the background.
+@derive(std.Eq, std.Show)
+priv struct ShellShape {
+    changes: Vec<SubshellChange> = []
+    compound: bool = false
+    closer: Option<u64> = .None
+    detached: bool = false
+}
+
+/// A group of commands that is open: the place of the command that opens it, the word that ends it, and the
+/// subshells around it.
+priv struct ShellGroup {
+    at: u64
+    closer: str
+    depth: u64
+}
+
+/// `commandShapes`: the shape of each of `commands`.
+priv fn shell_shapes(commands: [ShellCommand]) -> Vec<ShellShape> {
+    let out: Vec<ShellShape> = []
+    let subshells: Vec<str> = []
+    let groups: Vec<ShellGroup> = []
+    let around: Vec<Option<u64>> = []
+    let closers: Vec<Option<u64>> = []
+    let depths: Vec<u64> = []
+    for i in 0..commands.len {
+        let shape = ShellShape {}
+        for separator in commands[i].separators {
+            let pattern = separator == SUBSHELL_CLOSER && ends_case_pattern(groups, subshells.len())
+            shape.changes.push(if pattern { .Stay } else { subshell_change(mut subshells, separator) })
+        }
+        let first: str = commands[i].words.get_cloned(0) ?? ""
+        closers.push(.None)
+        if !groups.is_empty() && groups[groups.len() - 1].closer == first {
+            if groups.try_pop() is .Some(own) { closers[own.at] = .Some(i) }
+        }
+        for (opener, closer) in GROUP_CLOSERS { if opener == first { groups.push(ShellGroup { at: i, closer: closer.clone(), depth: subshells.len() }) } }
+        around.push(if groups.is_empty() { .None } else { .Some(groups[groups.len() - 1].at) })
+        depths.push(subshells.len())
+        out.push(shape)
+    }
+    let detached = detached_commands(commands, depths)
+    for i in 0..out.len() {
+        out[i].compound = around[i].is_some()
+        if around[i] is .Some(own) { out[i].closer = closers[own] }
+        out[i].detached = detached[i]
+    }
+    out
+}
+
+/// `closesCasePattern`: whether a closing parenthesis ends the pattern of a `case` and no subshell.
+priv fn ends_case_pattern(groups: [ShellGroup], depth: u64) -> bool {
+    groups.len > 0 && groups[groups.len - 1].closer == CASE_END && groups[groups.len - 1].depth == depth
+}
+
+/// `frameChange`: what `separator` does to `subshells`, the openers of those that are open. A backtick opens
+/// one or closes it.
+priv fn subshell_change(mut subshells: Vec<str>, separator: str) -> SubshellChange {
+    let ticked = !subshells.is_empty() && subshells[subshells.len() - 1] == BACKTICK_SIGN
+    if shell_among(SUBSHELL_OPENERS, separator) || (separator == BACKTICK_SIGN && !ticked) {
+        subshells.push(separator.clone())
+        return .Enter
+    }
+    if separator != SUBSHELL_CLOSER && separator != BACKTICK_SIGN { return .Stay }
+    if subshells.try_pop().is_some() { .Leave } else { .Stay }
+}
+
+/// Which of `commands` run beside the shell: what follows in the same subshell, or behind it, starts with
+/// `|` or `&`.
+priv fn detached_commands(commands: [ShellCommand], depths: [u64]) -> Vec<bool> {
+    let out: Vec<bool> = []
+    let later: Vec<u64> = []
+    for back in 0..commands.len {
+        let i = commands.len - 1 - back
+        while !later.is_empty() && depths[later[later.len() - 1]] > depths[i] { let _ = later.try_pop() }
+        out.push(!later.is_empty() && commands[later[later.len() - 1]].separators.any({ separator => shell_among(DETACHING_SEPARATORS, separator) }))
+        later.push(i)
+    }
+    out.reverse()
+    out
+}

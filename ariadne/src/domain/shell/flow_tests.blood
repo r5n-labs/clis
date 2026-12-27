@@ -78,49 +78,16 @@ priv fn asked_flows(texts: [str]) -> std.json.Value {
     list_json(move out)
 }
 
-/// The member `key` of `v`, or null.
-priv fn shell_member(v: std.json.Value, key: str) -> std.json.Value {
-    v.get(key) ?? .Null
-}
-
-priv fn json_texts(v: std.json.Value) -> Vec<str> {
-    let out: Vec<str> = []
-    if v is .List { items } { for item in items.view_of() { out.push(item.as_str() ?? "") } }
-    out
-}
-
-/// The commands of `text` with the places that TypeScript gave for them.
-priv fn placed_by_typescript(text: str, places: std.json.Value) -> Vec<ShellPlaced> {
-    let out: Vec<ShellPlaced> = []
-    for command in shell_commands(text) {
-        let own = places.at(out.len()) ?? .Null
-        let place = shell_member(own, "place")
-        let names: Map<str, str> = Map.new()
-        if shell_member(own, "names") is .Object { keys, values } { for i in 0..keys.len() { names.insert(keys[i].clone(), values[i].as_str() ?? "") } }
-        out.push(ShellPlaced {
-            command: command.clone(),
-            place: ShellPlace { directories: json_texts(shell_member(place, "directories")), unknown: shell_member(place, "unknown").as_bool() ?? false },
-            nested: shell_member(own, "nested").as_bool() ?? false,
-            names,
-            exported: json_texts(shell_member(own, "exported")),
-            closer: shell_member(own, "closer").as_u64(),
-        })
-    }
-    out
-}
-
 priv fn place_json(place: Option<u64>) -> std.json.Value {
     if place is .Some(at) { count_json(at) } else { .Null }
 }
 
-/// What Blood finds out about each of `texts`, as the query `shell-flows` writes it. The places in
-/// `answered` are the ones of TypeScript, since the code for them is not ported yet.
-priv fn shell_flow_lines(texts: [str], answered: str) -> Vec<str> {
-    let given = answered.split("\n")
+/// What Blood finds out about each of `texts`, as the query `shell-flows` writes it.
+priv fn shell_flow_lines(texts: [str]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, Interrupts } fails { clikit.Fault } {
     let out: Vec<str> = []
-    for i in 0..texts.len {
-        let places = read_shell_json(given.get_cloned(i) ?? "").at(0) ?? .Null
-        let placed = placed_by_typescript(texts[i], places)
+    for text in texts {
+        let placer = ShellPlacer { roots: [SHELL_START] }
+        let placed = place_shell_commands(mut placer, shell_commands(text), shell_start(SHELL_START))?
         let flows = shell_flows(placed)
         let shown: Vec<std.json.Value> = []
         for at in 0..placed.len() {
@@ -130,16 +97,17 @@ priv fn shell_flow_lines(texts: [str], answered: str) -> Vec<str> {
             shown.push(list_json([place_json(flow.onward), list_json(move files), .Bool(shell_feeds_later(flows, at)), .Bool(is_shell_quiet(placed, flows, at, flow))]))
         }
         let runner: std.json.Value = if shell_fed_runner(placed, flows) is .Some(name) { clikit.str_json(name) } else { .Null }
-        out.push(compact_json(list_json([places, list_json(move shown), runner])))
+        out.push(compact_json(list_json([list_json(move shown), runner])))
     }
     out
 }
 
 test "shell: what a command writes reaches the same later commands as in TypeScript" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-flow")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("shell-flows")?
+        let env = fixture_env(t.path(), [("TMPDIR", "/ari-temporary")])?
         let chosen = answered_texts(answer(mut r, "tested", t.path(), "shell-lines", [])?)
         assert chosen.len() > RECORDED_FLOWS
         let read = answer(mut r, "tested commands", t.path(), "shell-commands", [given_json(t.path(), texts_json(chosen))?])?
@@ -148,17 +116,19 @@ test "shell: what a command writes reaches the same later commands as in TypeScr
         chosen.append_move(paired_flows(FLOW_WRITERS))
         chosen.append_move(thrown_flows(101, RECORDED_FLOWS))
         let expected = answer(mut r, "flows", t.path(), "shell-flows", [given_json(t.path(), asked_flows(chosen))?])?
-        assert_same_lines("flows", chosen, expected, shell_flow_lines(chosen, expected))
-        if is_live(r) {
-            let asked = paired_flows(FLOW_COMMANDS)
-            asked.append_move(thrown_flows(102, live_rounds(LIVE_FLOWS)))
-            asked.append_move(thrown_shell_lines(103, live_rounds(LIVE_FLOWS)))
-            for batch in 0..asked.len() / FLOWS_AT_ONCE + 1 {
-                let from = batch * FLOWS_AT_ONCE
-                let more = asked[from..std.num.min(from + FLOWS_AT_ONCE, asked.len())].to_vec()
-                if more.is_empty() { break }
-                let given = reference_text(r, t.path(), "shell-flows", [given_json(t.path(), asked_flows(more))?])?
-                assert_same_lines("more", more, given, shell_flow_lines(more, given))
+        let rounds = live_rounds(LIVE_FLOWS)
+        provide { std.sys.Env.Fixed(env) } {
+            assert_same_lines("flows", chosen, expected, shell_flow_lines(chosen)?)
+            if is_live(r) {
+                let asked = paired_flows(FLOW_COMMANDS)
+                asked.append_move(thrown_flows(102, rounds))
+                asked.append_move(thrown_shell_lines(103, rounds))
+                for batch in 0..asked.len() / FLOWS_AT_ONCE + 1 {
+                    let from = batch * FLOWS_AT_ONCE
+                    let more = asked[from..std.num.min(from + FLOWS_AT_ONCE, asked.len())].to_vec()
+                    if more.is_empty() { break }
+                    assert_same_lines("more", more, reference_text(r, t.path(), "shell-flows", [given_json(t.path(), asked_flows(more))?])?, shell_flow_lines(more)?)
+                }
             }
         }
         close_recording(r)?

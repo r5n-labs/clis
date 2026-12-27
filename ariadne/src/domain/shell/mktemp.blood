@@ -1,0 +1,77 @@
+namespace ariadne
+
+priv const MKTEMP_PROGRAM: str = "mktemp"
+/// The name that mktemp gives without a pattern.
+priv const MKTEMP_TEMPLATE: str = "tmp.XXXXXXXXXX"
+priv const MKTEMP_SWITCHES: [str; 3] = ["--directory", "--quiet", "--dry-run"]
+priv const MKTEMP_SUFFIX: str = "--suffix="
+priv const MKTEMP_TMPDIR: str = "--tmpdir"
+priv const MKTEMP_TMPDIR_VALUE: str = "--tmpdir="
+priv const MKTEMP_PARENT: str = "-p"
+
+/// `substitutedMktemp`: the words of mktemp when `word` is `$(mktemp …)`:
+/// `/^\$\(\s*mktemp((?:\s[^()`]*)?)\)$/`.
+priv fn substituted_mktemp(word: str) -> Option<Vec<str>> {
+    if !word.starts_with("$$(") || !word.ends_with(")") || word.len() < 3 { return .None }
+    let inner = word[2..word.len() - 1]
+    let code = inner[space_end(inner)..]
+    if !code.starts_with(MKTEMP_PROGRAM) { return .None }
+    let rest = code[MKTEMP_PROGRAM.len()..]
+    if rest.len() == 0 { return .Some([]) }
+    if !is_js_space(char_at(rest, 0).0) || rest.contains("(") || rest.contains(")") || rest.contains("`") { return .None }
+    let words = js_collapsed(js_trimmed(rest)).split(" ")
+    words.retain({ own => !own.is_empty() })
+    .Some(words)
+}
+
+/// `flattenedMktemp`: the words of mktemp when `value` is the start of a substitution and the command
+/// behind the one at `at` is the mktemp in it.
+priv fn flattened_mktemp(commands: [ShellCommand], at: u64, value: str) -> Option<Vec<str>> {
+    if value != "$$" && !value.is_empty() { return .None }
+    let opener: str = if value.is_empty() { BACKTICK_SIGN } else { "(" }
+    let closer: str = if value.is_empty() { BACKTICK_SIGN } else { SUBSHELL_CLOSER }
+    if at + 1 >= commands.len { return .None }
+    if commands[at + 1].separators.len() != 1 || commands[at + 1].separators[0] != opener { return .None }
+    let words = shell_simple_words(commands[at + 1])
+    if words.is_empty() || words[0] != MKTEMP_PROGRAM { return .None }
+    if at + 2 < commands.len && (commands[at + 2].separators.is_empty() || commands[at + 2].separators[0] != closer) { return .None }
+    .Some(words[1..].to_vec())
+}
+
+/// `mktempPlace`: the path that mktemp with `words` makes for the shell of `frame`.
+priv fn mktemp_place(frame: ShellFrame, words: [str]) -> ShellPlace needs { std.sys.Env } {
+    let parent: Option<str> = .None
+    let template: Option<str> = .None
+    let system = false
+    let i: u64 = 0
+    while i < words.len {
+        let word = shell_expanded_in(words[i], frame.names, frame.place)
+        i += 1
+        if is_shell_dynamic_word(word) { return shell_anywhere() }
+        if is_mktemp_cluster(word) {
+            system = system || word.contains("t")
+        } else if word == MKTEMP_TMPDIR {
+            system = true
+        } else if word.starts_with(MKTEMP_TMPDIR_VALUE) {
+            parent = .Some(word[MKTEMP_TMPDIR_VALUE.len()..].clone())
+        } else if word == MKTEMP_PARENT {
+            let own: str = if i < words.len { shell_expanded_in(words[i], frame.names, frame.place) } else { "" }
+            i += 1
+            if is_shell_dynamic_word(own) { return shell_anywhere() }
+            parent = .Some(own)
+        } else if !shell_among(MKTEMP_SWITCHES, word) && !word.starts_with(MKTEMP_SUFFIX) {
+            if is_shell_option(word) || template.is_some() { return shell_anywhere() }
+            template = .Some(word)
+        }
+    }
+    if parent is .Some(directory) { return shell_within(shell_within(frame.place, directory), template ?? MKTEMP_TEMPLATE) }
+    if system { return shell_within(frame.place, join_path(temporary_root(), base_name(template ?? MKTEMP_TEMPLATE, ""))) }
+    shell_within(frame.place, template ?? join_path(temporary_root(), MKTEMP_TEMPLATE))
+}
+
+/// `/^-[dqut]+$/`.
+priv fn is_mktemp_cluster(word: str) -> bool {
+    if !word.starts_with("-") || word.len() < 2 { return false }
+    for i in 1..word.len() { if !(word.byte(i) is 'd' | 'q' | 'u' | 't') { return false } }
+    true
+}

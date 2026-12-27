@@ -1,0 +1,437 @@
+namespace ariadne
+
+/// Shells in shells are read down to this level when ari looks for the paths that a command names.
+priv const MENTION_DEPTH: u64 = 3
+priv const CURRENT_PREFIX: str = "./"
+priv const CONTRACTS_PREFIX: str = ".ari/tasks/"
+priv const CONTRACT_SUFFIX: str = ".md"
+priv const GIT_WORK_TREE_NAME: str = "GIT_WORK_TREE"
+priv const GIT_DIR_NAME: str = "GIT_DIR"
+
+/// A guarded path that a command names, `Mention` of shell-mentions.ts: a file that `task` locks, or ari's
+/// own state.
+@derive(std.Eq, std.Show)
+priv struct Mention {
+    path: str
+    task: Option<str>
+}
+
+/// The question about one command line, `MentionContext`: it runs in `cwd`, its first commands lead to
+/// `directory`, and `guarded` are the places of the projects around both that have a task.
+priv struct MentionQuery {
+    cwd: str
+    directory: str
+    guarded: Vec<u64>
+}
+
+/// The files that the task of a guarded project locks, and their names without the directories.
+priv struct LockedFiles {
+    root: str
+    task: str
+    files: Set<str>
+    names: Set<str>
+}
+
+/// What the search for a mention knows.
+priv struct MentionSearch {
+    query: MentionQuery
+    placer: ShellPlacer
+    locks: Vec<LockedFiles>
+    /// The first locked file. It counts only when no command names ari's state.
+    locked: Option<Mention> = .None
+}
+
+/// A text of a command, `Text`. `code` says that a program may read it as code, `verbatim` that the shell
+/// expands no variable in it.
+priv struct MentionText {
+    text: str
+    code: bool
+    verbatim: bool
+}
+
+/// What a command names and where it runs, `Counted`. Only when it is `checked` does it matter that it runs
+/// in ari's directory.
+priv struct Counted {
+    place: ShellPlace
+    shell: ShellPlace
+    tokens: Vec<ShellPart>
+    checked: bool
+}
+
+/// The code that a command gives to shells, `ShellParts`: the words that are code, and whether its
+/// documents are.
+priv struct LaunchedShells {
+    code: Vec<(str, ShellStart)> = []
+    words: Vec<str> = []
+    documents: bool = false
+}
+
+/// `mentionOf`: the first guarded path that `commands` name when they may write what ari cannot resolve,
+/// and the program that may. `writer` is that program when it is known already.
+priv fn mention_of(mut finder: ProjectFinder, commands: [ShellCommand], move query: MentionQuery, writer: Option<str>) -> Option<(Mention, str)> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    let roots: Vec<str> = []
+    let locks: Vec<LockedFiles> = []
+    for at in query.guarded {
+        roots.push(finder.projects[at].root.clone())
+        if project_task(finder.projects[at]) is .Some(task) { locks.push(locked_files(finder.projects[at].root, task)) }
+    }
+    let start = shell_start(query.cwd)
+    let search = MentionSearch { query, placer: ShellPlacer { roots }, locks }
+    let placed = place_shell_commands(mut search.placer, commands, start)?
+    let flows = shell_flows(placed)
+    let found = if writer.is_some() { writer.clone() } else { shell_fed_runner(placed, flows) }
+    let .Some(program) = found else { return .None }
+    if search.state_in(mut finder, placed, flows, 0)? is .Some(mention) { return .Some((mention, program)) }
+    if search.locked is .Some(mention) { .Some((mention.clone(), program)) } else { .None }
+}
+
+/// `mentionReason`.
+priv fn mention_reason(mention: Mention, writer: str) -> str {
+    if mention.task is .Some(task) { return "the command names ${mention.path}, which task \"$task\" locks, and ari does not resolve what its '$writer' writes; run it with literal paths so that ari can check it" }
+    "the command names ${mention.path}, which only ari writes, and ari does not resolve what its '$writer' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"
+}
+
+priv fn locked_files(root: str, task: Task) -> LockedFiles {
+    let out = LockedFiles { root: root.clone(), task: task.contract.id.clone(), files: Set.new(), names: Set.new() }
+    for file in task.record.lock_hashes.keys_view() {
+        let _ = out.files.insert(file.clone())
+        let _ = out.names.insert(shell_base_name(file))
+    }
+    out
+}
+
+/// `countList`: the first file of ari's state that `placed` name, also in the shells that they start. On
+/// the way it keeps the first locked file.
+priv fn MentionSearch.state_in(mut s: MentionSearch, mut finder: ProjectFinder, placed: [ShellPlaced], flows: ShellFlows, depth: u64) -> Option<Mention> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    for at in 0..placed.len {
+        stop_if_interrupted()?
+        let (counted, shells) = counted_command(placed, flows, at, depth)
+        if s.token_state(mut finder, counted)? is .Some(mention) { return .Some(mention) }
+        if s.place_state(mut finder, counted)? is .Some(mention) { return .Some(mention) }
+        if s.locked.is_none() { s.locked = s.locked_mention(counted) }
+        for (text, start) in shells {
+            let inner = place_shell_commands(mut s.placer, shell_commands(text), start)?
+            if s.state_in(mut finder, inner, shell_flows(inner), depth + 1)? is .Some(mention) { return .Some(mention) }
+        }
+    }
+    .None
+}
+
+/// `countAt`: what the command at `at` names, and the code that it gives to shells.
+priv fn counted_command(placed: [ShellPlaced], flows: ShellFlows, at: u64, depth: u64) -> (Counted, Vec<(str, ShellStart)>) needs { std.sys.Fs } {
+    let entry = placed[at]
+    let command = entry.command.clone()
+    let simple = shell_simple_words(command)
+    let name: str = simple.get_cloned(0) ?? ""
+    let args: Vec<str> = if simple.is_empty() { [] } else { simple[1..].to_vec() }
+    let place = if name == "git" { git_place(entry, args) } else { entry.place.clone() }
+    let texts = mention_texts(command, command.outputs, false)
+    texts.append_move(mention_texts(command, command.inputs, false))
+    texts.append_move(mention_texts(command, command.expanded, true))
+    if is_shell_directory_command(command) { return (counted_texts(entry, place, texts, false), []) }
+    let flow = shell_flow(placed, flows, at)
+    let quiet = is_shell_quiet(placed, flows, at, flow)
+    if quiet && is_shell_reader(command) {
+        let checked = !texts.is_empty()
+        return (counted_texts(entry, place, texts, checked), [])
+    }
+    let runner = shell_runner(command)
+    let passes = flow.onward is .Some(next) && shell_runner(placed[next].command).is_some()
+    let code = runner.is_some() || shell_feeds_later(flows, at) || passes
+    if quiet && name == SHELL_TEE {
+        texts.append_move(mention_texts(command, command.words, code))
+        return (counted_texts(entry, place, texts, true), [])
+    }
+    let shells = if depth < MENTION_DEPTH { launched_shells(placed, flows, at, flow.onward, quiet, runner) } else { LaunchedShells {} }
+    let own = without_texts(mention_texts(command, command.words, code), shells.words)
+    texts.append_move(without_data(own, name, args))
+    if shell_among(SHELL_TRANSFERS, name) { texts.append_move(mention_texts(command, shell_transferred_paths(args), false)) }
+    if !shells.documents { texts.append_move(mention_texts(command, command.documents, code)) }
+    (counted_texts(entry, place, texts, true), shells.code)
+}
+
+priv fn mention_texts(command: ShellCommand, texts: [str], code: bool) -> Vec<MentionText> {
+    let out: Vec<MentionText> = []
+    for text in texts { out.push(MentionText { text: text.clone(), code, verbatim: is_verbatim(command, text) }) }
+    out
+}
+
+/// Whether the shell leaves the `$$` in `text` alone. Only such texts stand in `command.verbatim`.
+priv fn is_verbatim(command: ShellCommand, text: str) -> bool {
+    text.contains("$$") && command.verbatim.contains(text)
+}
+
+/// The parts of `texts` with the values of the variables that are known for `entry`.
+priv fn counted_texts(entry: ShellPlaced, move place: ShellPlace, texts: [MentionText], checked: bool) -> Counted {
+    let tokens: Vec<ShellPart> = []
+    for own in texts { tokens.append_move(shell_parts(if own.verbatim { own.text.clone() } else { shell_expanded_names(own.text, entry) }, own.code)) }
+    Counted { place, shell: entry.place.clone(), tokens, checked }
+}
+
+/// `withoutData`: `texts` without what `cp` only reads and without the scripts of sed that name no file.
+/// Of the other scripts only the parts behind the pattern stay.
+priv fn without_data(move texts: Vec<MentionText>, name: str, args: [str]) -> Vec<MentionText> {
+    if name == "cp" { return without_texts(texts, shell_copy_sources(args)) }
+    if name != "sed" { return texts }
+    let scripts = shell_sed_scripts(args)
+    let out: Vec<MentionText> = []
+    for own in without_texts(texts, scripts.filter({ script => is_sed_substitution(script) })) {
+        let parts: Option<(str, str)> = if scripts.contains(own.text) { shell_sed_parts(own.text) } else { .None }
+        if parts is .Some(pair) {
+            for text in [pair.0.clone(), pair.1.clone()] { out.push(MentionText { text: text.clone(), code: own.code, verbatim: own.verbatim }) }
+        } else {
+            out.push(own.clone())
+        }
+    }
+    out
+}
+
+/// `without`: `texts` without the first one for each of `data`.
+priv fn without_texts(texts: [MentionText], data: [str]) -> Vec<MentionText> {
+    let left: Map<str, u64> = Map.new()
+    for text in data { left.insert(text.clone(), (left.get_cloned(text) ?? 0) + 1) }
+    let out: Vec<MentionText> = []
+    for own in texts {
+        let count = left.get_cloned(own.text) ?? 0
+        if count == 0 { out.push(own.clone()) } else { left.insert(own.text.clone(), count - 1) }
+    }
+    out
+}
+
+/// `shellParts`: the code that the command at `at` gives to a shell: its own argument, its documents, or
+/// what it passes on to a shell behind it.
+priv fn launched_shells(placed: [ShellPlaced], flows: ShellFlows, at: u64, onward: Option<u64>, quiet: bool, runner: Option<ShellRunner>) -> LaunchedShells {
+    let entry = placed[at]
+    if runner is .Some(own) {
+        let (words, evaluates) = inline_words(own)
+        if evaluates || !words.is_empty() {
+            let texts: Vec<str> = []
+            for word in words { texts.push(outer_text(word, entry)) }
+            return LaunchedShells { code: [(std.text.join(texts, " "), launched_start(entry, own, !quiet, evaluates))], words }
+        }
+        return if reads_script(own) { LaunchedShells { code: launched_documents(entry, entry, own, !quiet), documents: true } } else { LaunchedShells {} }
+    }
+    let .Some(next) = onward else { return LaunchedShells {} }
+    let .Some(piped) = shell_runner(placed[next].command) else { return LaunchedShells {} }
+    if !reads_script(piped) || !is_shell_reader(entry.command) { return LaunchedShells {} }
+    let nested = !is_shell_quiet(placed, flows, next, shell_flow(placed, flows, next))
+    LaunchedShells { code: launched_documents(entry, placed[next], piped, nested), documents: true }
+}
+
+/// The documents of `source` as the code of the shell that `shell` starts.
+priv fn launched_documents(source: ShellPlaced, shell: ShellPlaced, runner: ShellRunner, nested: bool) -> Vec<(str, ShellStart)> {
+    let out: Vec<(str, ShellStart)> = []
+    for text in source.command.documents { out.push((outer_text(text, source), launched_start(shell, runner, nested, false))) }
+    out
+}
+
+/// `inlineCode`: the words of `runner` that are its code, and whether it is `eval`, which runs them in the
+/// same shell.
+priv fn inline_words(runner: ShellRunner) -> (Vec<str>, bool) {
+    if runner.name == SHELL_EVAL { return (runner.rest.clone(), true) }
+    if !is_shell_name(runner.name) { return ([], false) }
+    let .Some(flag) = runner.rest.find_index({ word => is_shell_code_option(word) }) else { return ([], false) }
+    for word in runner.rest[flag + 1..] { if !is_shell_option(word) { return ([word.clone()], false) } }
+    ([], false)
+}
+
+/// `readsScript`: whether `runner` is a shell that takes its code from its input.
+priv fn reads_script(runner: ShellRunner) -> bool {
+    is_shell_name(runner.name) && !runner.rest.any({ word => is_shell_code_option(word) }) && shell_runner_script(runner).is_none()
+}
+
+/// `outerText`: `text` as the shell of `source` hands it on.
+priv fn outer_text(text: str, source: ShellPlaced) -> str {
+    if is_verbatim(source.command, text) { text.clone() } else { shell_expanded_names(text, source) }
+}
+
+/// `launched`: where the code starts that `runner` runs for `shell`. With `same` it runs in that shell.
+priv fn launched_start(shell: ShellPlaced, runner: ShellRunner, nested: bool, same: bool) -> ShellStart {
+    if same { return ShellStart { place: shell.place.clone(), names: shell.names.clone(), exported: shell.exported.clone(), nested } }
+    let words = shell.command.words.clone()
+    let before = words[..words.len() - runner.rest.len() - 1]
+    let assigned: Vec<str> = []
+    for word in before { if is_shell_assignment(word) { assigned.push(word.clone()) } }
+    let inherits = true
+    if before.find_index({ word => word == "env" }) is .Some(at) { inherits = !before[at + 1..].any({ word => is_shell_option(word) }) }
+    let (names, exported) = shell_child_names(shell, assigned, inherits)
+    ShellStart { place: shell.place.clone(), names, exported, nested }
+}
+
+/// `gitPlace`: where git, which `entry` starts with `args`, looks for paths.
+priv fn git_place(entry: ShellPlaced, args: [str]) -> ShellPlace needs { std.sys.Fs } {
+    let .Some(call) = shell_git_call(args) else { return entry.place.clone() }
+    let place = entry.place.clone()
+    for directory in call.directories { place = shell_place_within(place, shell_expanded_names(directory, entry)) }
+    let tree = shell_git_tree(entry.command, call)
+    let work_tree = tree.work_tree.clone()
+    if work_tree.is_none() && entry.exported.contains(GIT_WORK_TREE_NAME) { work_tree = .Some(entry.names.get_cloned(GIT_WORK_TREE_NAME) ?? "$$$GIT_WORK_TREE_NAME") }
+    if work_tree is .Some(path) { return shell_work_tree_place(place, shell_expanded_names(path, entry)) }
+    if tree.git_directory || entry.exported.contains(GIT_DIR_NAME) { place.unknown = true }
+    place
+}
+
+/// `tokenState`: the first part of a command that names a file of ari's state.
+priv fn MentionSearch.token_state(s: MentionSearch, mut finder: ProjectFinder, entry: Counted) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
+    let bases: Option<Vec<str>> = .None
+    for token in entry.tokens {
+        let .Some(name) = shell_ari_name(token.value, !token.code) else { continue }
+        let relative = token.code && (name.prefix.is_empty() || name.prefix == CURRENT_PREFIX)
+        if relative && bases.is_none() { bases = .Some(code_bases(mut finder, entry.tokens)?) }
+        let path = "${name.prefix}${name.suffix}"
+        let paths = shell_readings(path, entry.place)
+        let unknown = entry.place.unknown && !path.starts_with("/")
+        if name.loose || token.glued || unknown || !is_plain_prefix(name.prefix) || (relative && s.runs_in_guarded(finder, entry.place)) {
+            for at in s.query.guarded { paths.push(join_path(finder.projects[at].root, name.suffix)) }
+        }
+        if relative { for root in bases ?? [] { paths.push(join_path(root, name.suffix)) } }
+        for own in paths { if s.state_at(mut finder, own)? is .Some(mention) { return .Some(mention) } }
+    }
+    .None
+}
+
+/// `codeBases`: the guarded projects that absolute paths in code lead to. A path that starts in the current
+/// directory may be meant for one of them.
+priv fn code_bases(mut finder: ProjectFinder, tokens: [ShellPart]) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let absolute: Vec<str> = []
+    for token in tokens { if token.code && token.value.starts_with("/") && !is_unexpanded(token.value) { absolute.push(token.value.clone()) } }
+    let out: Vec<str> = []
+    for path in unique_texts(absolute) {
+        for at in governing_projects(mut finder, canonical_path(path))? { if is_guarded(finder.projects[at]) && !out.contains(finder.projects[at].root) { out.push(finder.projects[at].root.clone()) } }
+    }
+    out
+}
+
+/// Whether one of the directories of `place` lies in a guarded project.
+priv fn MentionSearch.runs_in_guarded(s: MentionSearch, finder: ProjectFinder, place: ShellPlace) -> bool needs { std.sys.Fs } {
+    for directory in place.directories {
+        let target = canonical_path(directory)
+        if s.query.guarded.any({ at => inside(finder.projects[at].root, target).is_some() }) { return true }
+    }
+    false
+}
+
+/// `stateAt`: the mention of the file at `path` when it is one of ari's state in a guarded project.
+priv fn MentionSearch.state_at(s: MentionSearch, mut finder: ProjectFinder, path: str) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
+    let target = canonical_path(path)
+    for at in governing_projects(mut finder, target)? {
+        if !is_guarded(finder.projects[at]) { continue }
+        if inside(finder.projects[at].root, target) is .Some(file) && names_state(file) { return .Some(s.state_mention(finder, at, file)) }
+    }
+    .None
+}
+
+/// `placeState`: the mention of ari's directory when the command runs in it, or names a file from there.
+priv fn MentionSearch.place_state(s: MentionSearch, mut finder: ProjectFinder, entry: Counted) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
+    if !entry.checked { return .None }
+    for directory in entry.place.directories {
+        let target = canonical_path(directory)
+        for at in governing_projects(mut finder, target)? {
+            let root: str = finder.projects[at].root.clone()
+            if !is_guarded(finder.projects[at]) { continue }
+            let .Some(file) = inside(root, target) else { continue }
+            if holds_state(file) { return .Some(s.state_mention(finder, at, file)) }
+            if !is_ari_path(file) && !is_ari_path(js_lower(file)) { continue }
+            for token in entry.tokens {
+                if token.value.starts_with("/") || is_unexpanded(token.value) { continue }
+                if inside(root, canonical_path(resolve_path(target, token.value))) is .Some(named) && names_state(named) { return .Some(s.state_mention(finder, at, named)) }
+            }
+        }
+    }
+    .None
+}
+
+/// `lockedMention`: the first part of a command that names a file which the task of a guarded project locks.
+priv fn MentionSearch.locked_mention(s: MentionSearch, entry: Counted) -> Option<Mention> needs { std.sys.Fs } {
+    for own in s.locks {
+        let bases: Vec<str> = [own.root.clone()]
+        bases.append_cloned(entry.place.directories)
+        bases.append_cloned(entry.shell.directories)
+        bases.append_move([s.query.cwd.clone(), s.query.directory.clone()])
+        for token in entry.tokens {
+            if !own.names.contains(shell_base_name(token.value)) { continue }
+            for base in bases {
+                if inside(own.root, canonical_path(resolve_path(base, token.value))) is .Some(file) && own.files.contains(file) { return .Some(Mention { path: file, task: .Some(own.task.clone()) }) }
+            }
+        }
+    }
+    .None
+}
+
+/// `guards`: whether ari stops commands for `project`: it has a task, or ari cannot tell.
+priv fn is_guarded(project: Project) -> bool {
+    if project.fault.is_some() { return true }
+    if project.workspace is .Some(workspace) { workspace.task.is_some() } else { false }
+}
+
+/// `stateMention`: the mention of `file` in the project at `at`, with its whole path when that project does
+/// not lie around the command.
+priv fn MentionSearch.state_mention(s: MentionSearch, finder: ProjectFinder, at: u64, file: str) -> Mention {
+    let shown = shown_path(file)
+    Mention { path: if s.query.guarded.contains(at) { shown } else { join_path(finder.projects[at].root, shown) }, task: .None }
+}
+
+/// `shownPath`: `file` up to the first segment with signs that ari does not repeat.
+priv fn shown_path(file: str) -> str {
+    let segments = file.split("/")
+    for i in 1..segments.len() { if !is_shown_segment(segments[i]) { return std.text.join(segments[..i].to_vec(), "/") } }
+    file.clone()
+}
+
+/// `/^[\w.@+%~*?[\]-]+$/`.
+priv fn is_shown_segment(segment: str) -> bool {
+    for i in 0..segment.len() {
+        let b = segment.byte(i)
+        if !is_shell_word_byte(b) && !(b is '.' | '@' | '+' | '%' | '~' | '*' | '?' | '[' | ']' | '-') { return false }
+    }
+    !segment.is_empty()
+}
+
+/// `/^(?:\/?(?:[\w.@-]+\/)+)?$/`: whether `prefix` is empty or a plain path that ends in a `/`.
+priv fn is_plain_prefix(prefix: str) -> bool {
+    if prefix.is_empty() { return true }
+    if prefix == "/" || prefix.contains("//") || !prefix.ends_with("/") { return false }
+    for i in 0..prefix.len() {
+        let b = prefix.byte(i)
+        if !is_shell_word_byte(b) && !(b is '.' | '@' | '-' | '/') { return false }
+    }
+    true
+}
+
+/// ``/[$`]/``: whether the shell still puts something into `text`.
+priv fn is_unexpanded(text: str) -> bool {
+    text.contains("$$") || text.contains("`")
+}
+
+/// `namesState`: whether `file`, which may be a pattern, is one that only ari writes. File systems that do
+/// not tell small from capital letters are why both spellings are asked about.
+priv fn names_state(file: str) -> bool {
+    let lower = js_lower(file)
+    if holds_shell_pattern(file) { return pattern_names_state(file) || pattern_names_state(lower) }
+    protects_file(file) || protects_file(lower)
+}
+
+/// `globNamesState`: whether the pattern `file` can match ari's state. Designs and contracts are free.
+priv fn pattern_names_state(file: str) -> bool {
+    if !is_ari_path(file) { return false }
+    let end: u64 = 0
+    while end < file.len() && !(file.byte(end) is '*' | '?' | '[') { end += 1 }
+    !file[..end].starts_with(DESIGNS_PREFIX) && !is_contract_pattern(file)
+}
+
+/// `/^\.ari\/tasks\/[^/]*\.md$/i`.
+priv fn is_contract_pattern(file: str) -> bool {
+    let lower = std.text.ascii_lower_str(file)
+    let shortest = CONTRACTS_PREFIX.len() + CONTRACT_SUFFIX.len()
+    lower.len() >= shortest && lower.starts_with(CONTRACTS_PREFIX) && lower.ends_with(CONTRACT_SUFFIX) && !lower[CONTRACTS_PREFIX.len()..].contains("/")
+}
+
+/// Whether only ari writes `file`, as a file and as a directory.
+priv fn protects_file(file: str) -> bool {
+    is_protected_state(file) && is_protected_state(join_path(file, ANY_FILE_NAME))
+}
+
+/// `holdsState`: whether only ari writes the files in the directory `file`.
+priv fn holds_state(file: str) -> bool {
+    is_protected_state(join_path(file, ANY_FILE_NAME)) || is_protected_state(join_path(js_lower(file), ANY_FILE_NAME))
+}

@@ -11,7 +11,7 @@ priv const SHELL_END_OF_OPTIONS: str = "--"
 /// Whether sed with `args` only prints: it changes no file in place, reads no script from a file, and
 /// every script is a substitution or prints lines.
 priv fn shell_sed_reads(args: [str]) -> bool {
-    if args.any({ arg => arg.starts_with(SED_IN_PLACE_OPTION) || arg.starts_with(SED_FILE_OPTION) || holds_shell_flag(arg, 'f', false) || holds_shell_flag(arg, 'i', true) }) { return false }
+    if args.any({ arg => is_in_place_option(arg) || arg.starts_with(SED_FILE_OPTION) || holds_shell_flag(arg, 'f', false) }) { return false }
     let scripts = shell_sed_scripts(args)
     !scripts.is_empty() && scripts.all({ script => is_sed_substitution(script) || is_sed_print(script) })
 }
@@ -30,11 +30,26 @@ priv fn shell_sed_scripts(args: [str]) -> Vec<str> {
         }
         i += 1
     }
-    let named = args.any({ arg => arg.starts_with(SED_EXPRESSION_OPTION) || arg.starts_with(SED_FILE_OPTION) || holds_shell_flag(arg, 'e', false) || holds_shell_flag(arg, 'f', false) })
-    if named { return scripts }
-    let operands = shell_operands(args, SED_VALUED)
-    let first: u64 = if operands.len() > 1 && is_sed_backup_suffix(operands[0]) { 1 } else { 0 }
-    if first < operands.len() { [operands[first].clone()] } else { [] }
+    if args.any({ arg => is_sed_script_option(arg) }) { return scripts }
+    let operands = without_backup_suffix(shell_operands(args, SED_VALUED))
+    operands.truncate(1)
+    operands
+}
+
+/// `/^(?:-[a-zA-Z0-9]*[ef]|--expression|--file)/`: whether `arg` gives sed a script.
+priv fn is_sed_script_option(arg: str) -> bool {
+    arg.starts_with(SED_EXPRESSION_OPTION) || arg.starts_with(SED_FILE_OPTION) || holds_shell_flag(arg, 'e', false) || holds_shell_flag(arg, 'f', false)
+}
+
+/// `/^(?:-[a-z0-9E]*i|--in-place)/`: whether `arg` lets sed or perl change its files.
+priv fn is_in_place_option(arg: str) -> bool {
+    arg.starts_with(SED_IN_PLACE_OPTION) || holds_shell_flag(arg, 'i', true)
+}
+
+/// `withoutBackupSuffix`: `files` without a first word such as `.bak`, which sed on macOS takes for the
+/// ending of its copies.
+priv fn without_backup_suffix(files: [str]) -> Vec<str> {
+    if files.len > 1 && is_sed_backup_suffix(files[0]) { files[1..].to_vec() } else { files.to_vec() }
 }
 
 /// `operands`: the words of `args` that are no options and no values of the options `valued`, which
@@ -106,12 +121,26 @@ priv fn is_sed_flag(b: u8) -> bool {
     }
 }
 
-/// Where the part of a substitution ends that starts at `from`: at the next `mark` without a backslash.
+/// `sedParts`: the replacement of the substitution `script` and what stands behind it, or none when it is
+/// no substitution. A character above U+FFFF separates by its first half, and the other half starts the
+/// next part, as U+FFFD: what Node makes of it on the way to the disk.
+priv fn shell_sed_parts(script: str) -> Option<(str, str)> {
+    if !script.starts_with("s") || script.len() < 2 { return .None }
+    let (mark, width) = char_at(script, 1)
+    if mark == '\\' || mark == '\n' { return .None }
+    let .Some(middle) = sed_part_end(script, 1 + width, mark) else { return .None }
+    let .Some(end) = sed_part_end(script, middle + width, mark) else { return .None }
+    let half = if mark >= SUPPLEMENTARY { "\u{FFFD}" } else { "" }
+    .Some(("$half${script[middle + width..end]}", "$half${script[end + width..]}"))
+}
+
+/// Where the part of a substitution ends that starts at `from`: at the next character without a backslash
+/// that starts with the same UTF-16 unit as `mark`.
 priv fn sed_part_end(script: str, from: u64, mark: u32) -> Option<u64> {
     let at = from
     while at < script.len() {
         let (c, width) = char_at(script, at)
-        if c == mark { return .Some(at) }
+        if first_code_unit(c) == first_code_unit(mark) { return .Some(at) }
         if c == '\n' { return .None }
         at += width
         if c != '\\' { continue }
