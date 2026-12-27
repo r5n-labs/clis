@@ -1,0 +1,3085 @@
+=== the program
+$ ari []
+exit 0 [1m[36mAriadne[0m[0m [2mv0[0m
+Task contracts, CLI-evaluated gates and tiered memory for coding agents
+
+[1m[33mSuggested:[0m[0m
+  [36mari doctor[0m                             .ari/config.json cannot be read
+  [36mari approve some-task --answer <text>[0m  a person answers: Which format?
+  [36mari install[0m                            
+
+[1m[33mUsage:[0m[0m
+  [36mari[0m [35m[command][0m [35m[options][0m
+
+[1m[33mMore commands:[0m[0m
+  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m  Print the context pack of a task within a token budget
+  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36mupdate[0m   Check for a newer ari, or update it with --apply
+  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mOptions:[0m[0m
+  [32m-h[0m, [32m--help[0m         Show help
+  [32m-i[0m, [32m--interactive[0m  Open interactive mode
+  [32m-v[0m, [32m--version[0m      Show version
+  [32m-j[0m, [32m--json[0m         Write one JSON document to stdout
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+[2mRun[0m [36mari <command> --help[0m [2mfor command details.[0m
+[2mRun[0m [36mari help --all[0m [2mto also list 1 internal command.[0m
+
+$ ari ["--help"]
+exit 0 [1m[36mAriadne[0m[0m [2mv0[0m
+Task contracts, CLI-evaluated gates and tiered memory for coding agents
+
+[1m[33mSuggested:[0m[0m
+  [36mari doctor[0m                             .ari/config.json cannot be read
+  [36mari approve some-task --answer <text>[0m  a person answers: Which format?
+  [36mari install[0m                            
+
+[1m[33mUsage:[0m[0m
+  [36mari[0m [35m[command][0m [35m[options][0m
+
+[1m[33mMore commands:[0m[0m
+  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m  Print the context pack of a task within a token budget
+  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36mupdate[0m   Check for a newer ari, or update it with --apply
+  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mOptions:[0m[0m
+  [32m-h[0m, [32m--help[0m         Show help
+  [32m-i[0m, [32m--interactive[0m  Open interactive mode
+  [32m-v[0m, [32m--version[0m      Show version
+  [32m-j[0m, [32m--json[0m         Write one JSON document to stdout
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+[2mRun[0m [36mari <command> --help[0m [2mfor command details.[0m
+[2mRun[0m [36mari help --all[0m [2mto also list 1 internal command.[0m
+
+$ ari ["help"]
+exit 0 [1m[36mAriadne[0m[0m [2mv0[0m
+Task contracts, CLI-evaluated gates and tiered memory for coding agents
+
+[1m[33mSuggested:[0m[0m
+  [36mari doctor[0m                             .ari/config.json cannot be read
+  [36mari approve some-task --answer <text>[0m  a person answers: Which format?
+  [36mari install[0m                            
+
+[1m[33mUsage:[0m[0m
+  [36mari[0m [35m[command][0m [35m[options][0m
+
+[1m[33mMore commands:[0m[0m
+  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m  Print the context pack of a task within a token budget
+  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36mupdate[0m   Check for a newer ari, or update it with --apply
+  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mOptions:[0m[0m
+  [32m-h[0m, [32m--help[0m         Show help
+  [32m-i[0m, [32m--interactive[0m  Open interactive mode
+  [32m-v[0m, [32m--version[0m      Show version
+  [32m-j[0m, [32m--json[0m         Write one JSON document to stdout
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+[2mRun[0m [36mari <command> --help[0m [2mfor command details.[0m
+[2mRun[0m [36mari help --all[0m [2mto also list 1 internal command.[0m
+
+$ ari ["help","--all"]
+exit 0 [1m[36mAriadne[0m[0m [2mv0[0m
+Task contracts, CLI-evaluated gates and tiered memory for coding agents
+
+[1m[33mSuggested:[0m[0m
+  [36mari doctor[0m                             .ari/config.json cannot be read
+  [36mari approve some-task --answer <text>[0m  a person answers: Which format?
+  [36mari install[0m                            
+
+[1m[33mUsage:[0m[0m
+  [36mari[0m [35m[command][0m [35m[options][0m
+
+[1m[33mMore commands:[0m[0m
+  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m  Print the context pack of a task within a token budget
+  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36mupdate[0m   Check for a newer ari, or update it with --apply
+  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mInternal commands:[0m[0m
+  [36mhook[0m     Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision
+
+[1m[33mOptions:[0m[0m
+  [32m-h[0m, [32m--help[0m         Show help
+  [32m-i[0m, [32m--interactive[0m  Open interactive mode
+  [32m-v[0m, [32m--version[0m      Show version
+  [32m-j[0m, [32m--json[0m         Write one JSON document to stdout
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+[2mRun[0m [36mari <command> --help[0m [2mfor command details.[0m
+
+$ ari ["--help","--json"]
+exit 0 {
+  "name": "Ariadne",
+  "bin": "ari",
+  "version": "0",
+  "description": "Task contracts, CLI-evaluated gates and tiered memory for coding agents",
+  "suggestions": [
+    {
+      "command": "ari doctor",
+      "reason": ".ari/config.json cannot be read"
+    },
+    {
+      "command": "ari approve some-task --answer <text>",
+      "reason": "a person answers: Which format?"
+    },
+    {
+      "command": "ari install",
+      "reason": ""
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "note",
+      "path": "ari note",
+      "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "text",
+          "required": false,
+          "variadic": true,
+          "description": "The note text, unless --file or --stdin gives it"
+        }
+      ],
+      "options": [
+        {
+          "name": "file",
+          "flag": "--file",
+          "type": "string",
+          "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
+        },
+        {
+          "name": "force",
+          "flag": "--force",
+          "type": "boolean",
+          "default": false,
+          "description": "With --supersedes: allow superseding a constraint or decision"
+        },
+        {
+          "name": "global",
+          "flag": "--global",
+          "type": "boolean",
+          "default": false,
+          "description": "Write a project knowledge entry instead of a task note"
+        },
+        {
+          "name": "kind",
+          "flag": "--kind",
+          "type": "string",
+          "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
+        },
+        {
+          "name": "local",
+          "flag": "--local",
+          "type": "boolean",
+          "default": false,
+          "description": "Write a local knowledge entry that stays in this clone and is never committed"
+        },
+        {
+          "name": "scope",
+          "flag": "--scope",
+          "type": "string",
+          "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
+        },
+        {
+          "name": "stdin",
+          "flag": "--stdin",
+          "type": "boolean",
+          "default": false,
+          "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
+        },
+        {
+          "name": "supersedes",
+          "flag": "--supersedes",
+          "type": "string",
+          "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
+        }
+      ],
+      "examples": [
+        "ari note \"The fixture needs a real git repository\"",
+        "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
+        "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
+        "ari note --local \"The staging database answers on a private host\"",
+        "ari note --global --kind gotcha --file notes/finding.md"
+      ],
+      "commands": []
+    },
+    {
+      "name": "context",
+      "path": "ari context",
+      "description": "Print the context pack of a task within a token budget",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Task id (default: the active task of this worktree)"
+        }
+      ],
+      "options": [
+        {
+          "name": "budget",
+          "flag": "--budget",
+          "type": "number",
+          "description": "Token budget (default: context.budget from .ari/config.json)"
+        }
+      ],
+      "examples": [
+        "ari context",
+        "ari context add-profile-inheritance --budget 2000",
+        "ari context --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "memory",
+      "path": "ari memory",
+      "description": "Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "operands",
+          "required": false,
+          "variadic": true,
+          "description": "Entry id, search words, task id, snapshot id or sleep ledger id, by mode"
+        }
+      ],
+      "options": [
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "With the list or --search: include archived entries"
+        },
+        {
+          "name": "apply",
+          "flag": "--apply",
+          "type": "string",
+          "description": "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal"
+        },
+        {
+          "name": "archive",
+          "flag": "--archive",
+          "type": "boolean",
+          "default": false,
+          "description": "Archive the knowledge entry <id>"
+        },
+        {
+          "name": "browse",
+          "flag": "--browse",
+          "type": "boolean",
+          "default": false,
+          "description": "Browse knowledge, task notes and snapshots interactively; needs a terminal"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "type": "boolean",
+          "default": false,
+          "description": "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing"
+        },
+        {
+          "name": "force",
+          "flag": "--force",
+          "type": "boolean",
+          "default": false,
+          "description": "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them"
+        },
+        {
+          "name": "from",
+          "flag": "--from",
+          "type": "string",
+          "description": "With --import: read Claude Code's auto memory from this directory instead of looking it up"
+        },
+        {
+          "name": "ifDue",
+          "flag": "--if-due",
+          "type": "boolean",
+          "default": false,
+          "description": "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due"
+        },
+        {
+          "name": "import",
+          "flag": "--import",
+          "type": "boolean",
+          "default": false,
+          "description": "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing"
+        },
+        {
+          "name": "kind",
+          "flag": "--kind",
+          "type": "string",
+          "description": "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)"
+        },
+        {
+          "name": "notes",
+          "flag": "--notes",
+          "type": "boolean",
+          "default": false,
+          "description": "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full"
+        },
+        {
+          "name": "path",
+          "flag": "--path",
+          "type": "string",
+          "description": "With the list or --search: only entries whose scope covers these paths or globs, separated by commas"
+        },
+        {
+          "name": "reason",
+          "flag": "--reason",
+          "type": "string",
+          "description": "With --snapshot: why the snapshot is taken"
+        },
+        {
+          "name": "restore",
+          "flag": "--restore",
+          "type": "boolean",
+          "default": false,
+          "description": "Write snapshot <id>'s design files back and print its context pack (people only)"
+        },
+        {
+          "name": "search",
+          "flag": "--search",
+          "type": "boolean",
+          "default": false,
+          "description": "Rank the knowledge entries against the words with BM25"
+        },
+        {
+          "name": "sleep",
+          "flag": "--sleep",
+          "type": "boolean",
+          "default": false,
+          "description": "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "boolean",
+          "default": false,
+          "description": "Save the plan and context pack of a task"
+        },
+        {
+          "name": "snapshots",
+          "flag": "--snapshots",
+          "type": "boolean",
+          "default": false,
+          "description": "List saved snapshots and restores, or show snapshot <id>"
+        },
+        {
+          "name": "supersededBy",
+          "flag": "--superseded-by",
+          "type": "string",
+          "description": "With --archive: the active committed entry that replaces it, recorded as its supersededBy"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)"
+        },
+        {
+          "name": "tier",
+          "flag": "--tier",
+          "type": "string",
+          "description": "With the list or --search: only committed or only local entries"
+        },
+        {
+          "name": "unarchive",
+          "flag": "--unarchive",
+          "type": "boolean",
+          "default": false,
+          "description": "Give an archived entry back, byte for byte when the sleep ledger holds its original"
+        },
+        {
+          "name": "undo",
+          "flag": "--undo",
+          "type": "boolean",
+          "default": false,
+          "description": "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import"
+        }
+      ],
+      "examples": [
+        "ari memory",
+        "ari memory --browse",
+        "ari memory --kind constraint,decision --path src/profile.ts",
+        "ari memory --search profile resolution",
+        "ari memory --notes",
+        "ari memory --notes add-profile-inheritance",
+        "ari memory build-uses-bun",
+        "ari memory --snapshot --reason \"Before the design review\"",
+        "ari memory --snapshots",
+        "ari memory --snapshots 20261202T101530123Z --json",
+        "ari memory --sleep --dry-run",
+        "ari memory --sleep --undo",
+        "ari memory --import",
+        "ari memory --import --apply /tmp/import-proposal.json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "update",
+      "path": "ari update",
+      "description": "Check for a newer ari, or update it with --apply",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "apply",
+          "flag": "--apply",
+          "type": "boolean",
+          "description": "Update ari through the package manager that installed it; a person runs it in a terminal"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "description": "Show the command that --apply would run, and run nothing"
+        },
+        {
+          "name": "notify",
+          "flag": "--notify",
+          "type": "string",
+          "description": "Turn the update notices and the daily check on or off: on or off"
+        }
+      ],
+      "examples": [
+        "ari update",
+        "ari update --json",
+        "ari update --dry-run",
+        "ari update --apply",
+        "ari update --notify off"
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify",
+      "path": "ari verify",
+      "description": "Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "Verify every done task over the whole history of HEAD"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference"
+        },
+        {
+          "name": "replay",
+          "flag": "--replay",
+          "type": "boolean",
+          "default": false,
+          "description": "Re-run the checks of done tasks whose scope changed since --since"
+        },
+        {
+          "name": "since",
+          "flag": "--since",
+          "type": "string",
+          "description": "With --replay: the reference to compare with (default: HEAD~1)"
+        }
+      ],
+      "examples": [
+        "ari verify",
+        "ari verify --base origin/develop",
+        "ari verify --all --json",
+        "ari verify --replay --since origin/develop --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "agents",
+      "path": "ari agents",
+      "description": "Configure the agents that 'ari run' and 'ari review' start",
+      "tier": "advanced",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [],
+      "commands": [
+        {
+          "name": "list",
+          "path": "ari agents list",
+          "description": "List the configured agents, their roles and the routing; environment values are never shown",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [],
+          "examples": [
+            "ari agents list --json"
+          ],
+          "commands": []
+        },
+        {
+          "name": "add",
+          "path": "ari agents add",
+          "description": "Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "preset",
+              "required": true,
+              "variadic": false,
+              "description": "Preset: claude, codex, gemini, opencode"
+            }
+          ],
+          "options": [
+            {
+              "name": "model",
+              "flag": "--model",
+              "type": "string",
+              "description": "Model the agent uses unless the routing or --model says otherwise"
+            },
+            {
+              "name": "name",
+              "flag": "--name",
+              "type": "string",
+              "description": "Name in config.agents (default: the preset's name)"
+            },
+            {
+              "name": "role",
+              "flag": "--role",
+              "type": "string",
+              "description": "What the agent does: task, review, both (default: task)"
+            }
+          ],
+          "examples": [
+            "ari agents add claude",
+            "ari agents add codex --name codex-review --role review --model gpt-5.5",
+            "ari agents add gemini --role both"
+          ],
+          "commands": []
+        },
+        {
+          "name": "remove",
+          "path": "ari agents remove",
+          "description": "Remove an agent from .ari/config.json unless the routing or the review gate still names it",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "name",
+              "required": true,
+              "variadic": false,
+              "description": "Agent name in config.agents"
+            }
+          ],
+          "options": [],
+          "examples": [
+            "ari agents remove codex-review"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "hook",
+      "path": "ari hook",
+      "description": "Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision",
+      "tier": "internal",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "agent",
+          "required": true,
+          "variadic": false,
+          "description": "Agent name"
+        },
+        {
+          "name": "event",
+          "required": true,
+          "variadic": false,
+          "description": "before-edit, before-shell, after-tool, stop, pre-compact or session-start"
+        }
+      ],
+      "options": [],
+      "examples": [
+        "ari hook claude before-edit < payload.json"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "ari mcp",
+      "replacement": "ari uninstall --mcp --skills",
+      "hint": "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\"."
+    },
+    {
+      "path": "ari skills",
+      "replacement": "ari uninstall --mcp --skills",
+      "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory."
+    },
+    {
+      "path": "ari setup",
+      "replacement": "ari install",
+      "hint": "Run \"ari install\" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's \"Tuning ari to a repository\" section describes. \"ari uninstall --skills\" removes the ariadne-setup skill that ari 0.7 installed."
+    },
+    {
+      "path": "ari new",
+      "replacement": "ari task --new <title>"
+    },
+    {
+      "path": "ari list",
+      "replacement": "ari task"
+    },
+    {
+      "path": "ari show",
+      "replacement": "ari task <id>"
+    },
+    {
+      "path": "ari ready",
+      "replacement": "ari task <id> --ready"
+    },
+    {
+      "path": "ari start",
+      "replacement": "ari task <id> --start"
+    },
+    {
+      "path": "ari block",
+      "replacement": "ari task <id> --block <question>"
+    },
+    {
+      "path": "ari resolve",
+      "replacement": "ari approve <id> --answer <text>",
+      "hint": "A person answers a blocked task with \"ari approve <id> --answer <text>\"."
+    },
+    {
+      "path": "ari amend",
+      "replacement": "ari approve <id> --contract --reason <text>",
+      "hint": "A person accepts a changed contract with \"ari approve <id> --contract --reason <text>\"."
+    },
+    {
+      "path": "ari trust",
+      "replacement": "ari approve --config",
+      "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record."
+    },
+    {
+      "path": "ari init",
+      "replacement": "ari install",
+      "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\"."
+    },
+    {
+      "path": "ari hooks install",
+      "replacement": "ari install --agent <name> --hooks",
+      "hint": "Run \"ari install --agent <name> --hooks\" instead, or \"ari install --git-hooks\" for git."
+    },
+    {
+      "path": "ari hooks uninstall",
+      "replacement": "ari uninstall --agent <name> --hooks",
+      "hint": "A person removes hooks with \"ari uninstall --agent <name> --hooks\", or \"--git-hooks\" for git."
+    },
+    {
+      "path": "ari hooks list",
+      "replacement": "ari install --dry-run",
+      "hint": "Run \"ari install --dry-run --json\" in the repository instead; its \"agents\" and \"gitHooks\" fields list every hook integration and whether it is installed."
+    },
+    {
+      "path": "ari hooks",
+      "replacement": "ari install"
+    },
+    {
+      "path": "ari agents detect",
+      "replacement": "ari install --dry-run",
+      "hint": "Run \"ari install --dry-run --json\" in a repository instead; its \"agents\" field lists each agent's binary, version and hooks."
+    },
+    {
+      "path": "ari knowledge list",
+      "replacement": "ari memory"
+    },
+    {
+      "path": "ari knowledge search",
+      "replacement": "ari memory --search <words>"
+    },
+    {
+      "path": "ari knowledge show",
+      "replacement": "ari memory <id>"
+    },
+    {
+      "path": "ari knowledge archive",
+      "replacement": "ari memory <id> --archive"
+    },
+    {
+      "path": "ari knowledge restore",
+      "replacement": "ari memory <id> --unarchive"
+    },
+    {
+      "path": "ari knowledge",
+      "replacement": "ari memory"
+    },
+    {
+      "path": "ari snapshot list",
+      "replacement": "ari memory --snapshots"
+    },
+    {
+      "path": "ari snapshot show",
+      "replacement": "ari memory --snapshots <id>"
+    },
+    {
+      "path": "ari snapshot restore",
+      "replacement": "ari memory --restore <id>",
+      "hint": "A person restores a snapshot with \"ari memory --restore <id>\"."
+    },
+    {
+      "path": "ari snapshot",
+      "replacement": "ari memory --snapshot"
+    },
+    {
+      "path": "ari sleep",
+      "replacement": "ari memory --sleep",
+      "hint": "Run \"ari memory --sleep\" with the same options instead, for example \"ari memory --sleep --undo\"."
+    },
+    {
+      "path": "ari replay",
+      "replacement": "ari verify --replay"
+    }
+  ]
+}
+
+$ ari ["help","--all","--json"]
+exit 0 {
+  "name": "Ariadne",
+  "bin": "ari",
+  "version": "0",
+  "description": "Task contracts, CLI-evaluated gates and tiered memory for coding agents",
+  "suggestions": [
+    {
+      "command": "ari doctor",
+      "reason": ".ari/config.json cannot be read"
+    },
+    {
+      "command": "ari approve some-task --answer <text>",
+      "reason": "a person answers: Which format?"
+    },
+    {
+      "command": "ari install",
+      "reason": ""
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "note",
+      "path": "ari note",
+      "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "text",
+          "required": false,
+          "variadic": true,
+          "description": "The note text, unless --file or --stdin gives it"
+        }
+      ],
+      "options": [
+        {
+          "name": "file",
+          "flag": "--file",
+          "type": "string",
+          "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
+        },
+        {
+          "name": "force",
+          "flag": "--force",
+          "type": "boolean",
+          "default": false,
+          "description": "With --supersedes: allow superseding a constraint or decision"
+        },
+        {
+          "name": "global",
+          "flag": "--global",
+          "type": "boolean",
+          "default": false,
+          "description": "Write a project knowledge entry instead of a task note"
+        },
+        {
+          "name": "kind",
+          "flag": "--kind",
+          "type": "string",
+          "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
+        },
+        {
+          "name": "local",
+          "flag": "--local",
+          "type": "boolean",
+          "default": false,
+          "description": "Write a local knowledge entry that stays in this clone and is never committed"
+        },
+        {
+          "name": "scope",
+          "flag": "--scope",
+          "type": "string",
+          "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
+        },
+        {
+          "name": "stdin",
+          "flag": "--stdin",
+          "type": "boolean",
+          "default": false,
+          "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
+        },
+        {
+          "name": "supersedes",
+          "flag": "--supersedes",
+          "type": "string",
+          "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
+        }
+      ],
+      "examples": [
+        "ari note \"The fixture needs a real git repository\"",
+        "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
+        "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
+        "ari note --local \"The staging database answers on a private host\"",
+        "ari note --global --kind gotcha --file notes/finding.md"
+      ],
+      "commands": []
+    },
+    {
+      "name": "context",
+      "path": "ari context",
+      "description": "Print the context pack of a task within a token budget",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Task id (default: the active task of this worktree)"
+        }
+      ],
+      "options": [
+        {
+          "name": "budget",
+          "flag": "--budget",
+          "type": "number",
+          "description": "Token budget (default: context.budget from .ari/config.json)"
+        }
+      ],
+      "examples": [
+        "ari context",
+        "ari context add-profile-inheritance --budget 2000",
+        "ari context --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "memory",
+      "path": "ari memory",
+      "description": "Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "operands",
+          "required": false,
+          "variadic": true,
+          "description": "Entry id, search words, task id, snapshot id or sleep ledger id, by mode"
+        }
+      ],
+      "options": [
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "With the list or --search: include archived entries"
+        },
+        {
+          "name": "apply",
+          "flag": "--apply",
+          "type": "string",
+          "description": "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal"
+        },
+        {
+          "name": "archive",
+          "flag": "--archive",
+          "type": "boolean",
+          "default": false,
+          "description": "Archive the knowledge entry <id>"
+        },
+        {
+          "name": "browse",
+          "flag": "--browse",
+          "type": "boolean",
+          "default": false,
+          "description": "Browse knowledge, task notes and snapshots interactively; needs a terminal"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "type": "boolean",
+          "default": false,
+          "description": "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing"
+        },
+        {
+          "name": "force",
+          "flag": "--force",
+          "type": "boolean",
+          "default": false,
+          "description": "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them"
+        },
+        {
+          "name": "from",
+          "flag": "--from",
+          "type": "string",
+          "description": "With --import: read Claude Code's auto memory from this directory instead of looking it up"
+        },
+        {
+          "name": "ifDue",
+          "flag": "--if-due",
+          "type": "boolean",
+          "default": false,
+          "description": "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due"
+        },
+        {
+          "name": "import",
+          "flag": "--import",
+          "type": "boolean",
+          "default": false,
+          "description": "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing"
+        },
+        {
+          "name": "kind",
+          "flag": "--kind",
+          "type": "string",
+          "description": "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)"
+        },
+        {
+          "name": "notes",
+          "flag": "--notes",
+          "type": "boolean",
+          "default": false,
+          "description": "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full"
+        },
+        {
+          "name": "path",
+          "flag": "--path",
+          "type": "string",
+          "description": "With the list or --search: only entries whose scope covers these paths or globs, separated by commas"
+        },
+        {
+          "name": "reason",
+          "flag": "--reason",
+          "type": "string",
+          "description": "With --snapshot: why the snapshot is taken"
+        },
+        {
+          "name": "restore",
+          "flag": "--restore",
+          "type": "boolean",
+          "default": false,
+          "description": "Write snapshot <id>'s design files back and print its context pack (people only)"
+        },
+        {
+          "name": "search",
+          "flag": "--search",
+          "type": "boolean",
+          "default": false,
+          "description": "Rank the knowledge entries against the words with BM25"
+        },
+        {
+          "name": "sleep",
+          "flag": "--sleep",
+          "type": "boolean",
+          "default": false,
+          "description": "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "boolean",
+          "default": false,
+          "description": "Save the plan and context pack of a task"
+        },
+        {
+          "name": "snapshots",
+          "flag": "--snapshots",
+          "type": "boolean",
+          "default": false,
+          "description": "List saved snapshots and restores, or show snapshot <id>"
+        },
+        {
+          "name": "supersededBy",
+          "flag": "--superseded-by",
+          "type": "string",
+          "description": "With --archive: the active committed entry that replaces it, recorded as its supersededBy"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)"
+        },
+        {
+          "name": "tier",
+          "flag": "--tier",
+          "type": "string",
+          "description": "With the list or --search: only committed or only local entries"
+        },
+        {
+          "name": "unarchive",
+          "flag": "--unarchive",
+          "type": "boolean",
+          "default": false,
+          "description": "Give an archived entry back, byte for byte when the sleep ledger holds its original"
+        },
+        {
+          "name": "undo",
+          "flag": "--undo",
+          "type": "boolean",
+          "default": false,
+          "description": "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import"
+        }
+      ],
+      "examples": [
+        "ari memory",
+        "ari memory --browse",
+        "ari memory --kind constraint,decision --path src/profile.ts",
+        "ari memory --search profile resolution",
+        "ari memory --notes",
+        "ari memory --notes add-profile-inheritance",
+        "ari memory build-uses-bun",
+        "ari memory --snapshot --reason \"Before the design review\"",
+        "ari memory --snapshots",
+        "ari memory --snapshots 20261202T101530123Z --json",
+        "ari memory --sleep --dry-run",
+        "ari memory --sleep --undo",
+        "ari memory --import",
+        "ari memory --import --apply /tmp/import-proposal.json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "update",
+      "path": "ari update",
+      "description": "Check for a newer ari, or update it with --apply",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "apply",
+          "flag": "--apply",
+          "type": "boolean",
+          "description": "Update ari through the package manager that installed it; a person runs it in a terminal"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "description": "Show the command that --apply would run, and run nothing"
+        },
+        {
+          "name": "notify",
+          "flag": "--notify",
+          "type": "string",
+          "description": "Turn the update notices and the daily check on or off: on or off"
+        }
+      ],
+      "examples": [
+        "ari update",
+        "ari update --json",
+        "ari update --dry-run",
+        "ari update --apply",
+        "ari update --notify off"
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify",
+      "path": "ari verify",
+      "description": "Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "Verify every done task over the whole history of HEAD"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference"
+        },
+        {
+          "name": "replay",
+          "flag": "--replay",
+          "type": "boolean",
+          "default": false,
+          "description": "Re-run the checks of done tasks whose scope changed since --since"
+        },
+        {
+          "name": "since",
+          "flag": "--since",
+          "type": "string",
+          "description": "With --replay: the reference to compare with (default: HEAD~1)"
+        }
+      ],
+      "examples": [
+        "ari verify",
+        "ari verify --base origin/develop",
+        "ari verify --all --json",
+        "ari verify --replay --since origin/develop --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "agents",
+      "path": "ari agents",
+      "description": "Configure the agents that 'ari run' and 'ari review' start",
+      "tier": "advanced",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [],
+      "commands": [
+        {
+          "name": "list",
+          "path": "ari agents list",
+          "description": "List the configured agents, their roles and the routing; environment values are never shown",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [],
+          "examples": [
+            "ari agents list --json"
+          ],
+          "commands": []
+        },
+        {
+          "name": "add",
+          "path": "ari agents add",
+          "description": "Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "preset",
+              "required": true,
+              "variadic": false,
+              "description": "Preset: claude, codex, gemini, opencode"
+            }
+          ],
+          "options": [
+            {
+              "name": "model",
+              "flag": "--model",
+              "type": "string",
+              "description": "Model the agent uses unless the routing or --model says otherwise"
+            },
+            {
+              "name": "name",
+              "flag": "--name",
+              "type": "string",
+              "description": "Name in config.agents (default: the preset's name)"
+            },
+            {
+              "name": "role",
+              "flag": "--role",
+              "type": "string",
+              "description": "What the agent does: task, review, both (default: task)"
+            }
+          ],
+          "examples": [
+            "ari agents add claude",
+            "ari agents add codex --name codex-review --role review --model gpt-5.5",
+            "ari agents add gemini --role both"
+          ],
+          "commands": []
+        },
+        {
+          "name": "remove",
+          "path": "ari agents remove",
+          "description": "Remove an agent from .ari/config.json unless the routing or the review gate still names it",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "name",
+              "required": true,
+              "variadic": false,
+              "description": "Agent name in config.agents"
+            }
+          ],
+          "options": [],
+          "examples": [
+            "ari agents remove codex-review"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "hook",
+      "path": "ari hook",
+      "description": "Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision",
+      "tier": "internal",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "agent",
+          "required": true,
+          "variadic": false,
+          "description": "Agent name"
+        },
+        {
+          "name": "event",
+          "required": true,
+          "variadic": false,
+          "description": "before-edit, before-shell, after-tool, stop, pre-compact or session-start"
+        }
+      ],
+      "options": [],
+      "examples": [
+        "ari hook claude before-edit < payload.json"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "ari mcp",
+      "replacement": "ari uninstall --mcp --skills",
+      "hint": "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\"."
+    },
+    {
+      "path": "ari skills",
+      "replacement": "ari uninstall --mcp --skills",
+      "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory."
+    },
+    {
+      "path": "ari setup",
+      "replacement": "ari install",
+      "hint": "Run \"ari install\" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's \"Tuning ari to a repository\" section describes. \"ari uninstall --skills\" removes the ariadne-setup skill that ari 0.7 installed."
+    },
+    {
+      "path": "ari new",
+      "replacement": "ari task --new <title>"
+    },
+    {
+      "path": "ari list",
+      "replacement": "ari task"
+    },
+    {
+      "path": "ari show",
+      "replacement": "ari task <id>"
+    },
+    {
+      "path": "ari ready",
+      "replacement": "ari task <id> --ready"
+    },
+    {
+      "path": "ari start",
+      "replacement": "ari task <id> --start"
+    },
+    {
+      "path": "ari block",
+      "replacement": "ari task <id> --block <question>"
+    },
+    {
+      "path": "ari resolve",
+      "replacement": "ari approve <id> --answer <text>",
+      "hint": "A person answers a blocked task with \"ari approve <id> --answer <text>\"."
+    },
+    {
+      "path": "ari amend",
+      "replacement": "ari approve <id> --contract --reason <text>",
+      "hint": "A person accepts a changed contract with \"ari approve <id> --contract --reason <text>\"."
+    },
+    {
+      "path": "ari trust",
+      "replacement": "ari approve --config",
+      "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record."
+    },
+    {
+      "path": "ari init",
+      "replacement": "ari install",
+      "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\"."
+    },
+    {
+      "path": "ari hooks install",
+      "replacement": "ari install --agent <name> --hooks",
+      "hint": "Run \"ari install --agent <name> --hooks\" instead, or \"ari install --git-hooks\" for git."
+    },
+    {
+      "path": "ari hooks uninstall",
+      "replacement": "ari uninstall --agent <name> --hooks",
+      "hint": "A person removes hooks with \"ari uninstall --agent <name> --hooks\", or \"--git-hooks\" for git."
+    },
+    {
+      "path": "ari hooks list",
+      "replacement": "ari install --dry-run",
+      "hint": "Run \"ari install --dry-run --json\" in the repository instead; its \"agents\" and \"gitHooks\" fields list every hook integration and whether it is installed."
+    },
+    {
+      "path": "ari hooks",
+      "replacement": "ari install"
+    },
+    {
+      "path": "ari agents detect",
+      "replacement": "ari install --dry-run",
+      "hint": "Run \"ari install --dry-run --json\" in a repository instead; its \"agents\" field lists each agent's binary, version and hooks."
+    },
+    {
+      "path": "ari knowledge list",
+      "replacement": "ari memory"
+    },
+    {
+      "path": "ari knowledge search",
+      "replacement": "ari memory --search <words>"
+    },
+    {
+      "path": "ari knowledge show",
+      "replacement": "ari memory <id>"
+    },
+    {
+      "path": "ari knowledge archive",
+      "replacement": "ari memory <id> --archive"
+    },
+    {
+      "path": "ari knowledge restore",
+      "replacement": "ari memory <id> --unarchive"
+    },
+    {
+      "path": "ari knowledge",
+      "replacement": "ari memory"
+    },
+    {
+      "path": "ari snapshot list",
+      "replacement": "ari memory --snapshots"
+    },
+    {
+      "path": "ari snapshot show",
+      "replacement": "ari memory --snapshots <id>"
+    },
+    {
+      "path": "ari snapshot restore",
+      "replacement": "ari memory --restore <id>",
+      "hint": "A person restores a snapshot with \"ari memory --restore <id>\"."
+    },
+    {
+      "path": "ari snapshot",
+      "replacement": "ari memory --snapshot"
+    },
+    {
+      "path": "ari sleep",
+      "replacement": "ari memory --sleep",
+      "hint": "Run \"ari memory --sleep\" with the same options instead, for example \"ari memory --sleep --undo\"."
+    },
+    {
+      "path": "ari replay",
+      "replacement": "ari verify --replay"
+    }
+  ]
+}
+
+$ ari ["--version"]
+exit 0 [1m[36mAriadne[0m[0m [2m0[0m
+
+$ ari ["--version","--json"]
+exit 0 {
+  "name": "Ariadne",
+  "bin": "ari",
+  "version": "0"
+}
+
+$ ari ["--version","--help"]
+exit 0 [1m[36mAriadne[0m[0m [2mv0[0m
+Task contracts, CLI-evaluated gates and tiered memory for coding agents
+
+[1m[33mSuggested:[0m[0m
+  [36mari doctor[0m                             .ari/config.json cannot be read
+  [36mari approve some-task --answer <text>[0m  a person answers: Which format?
+  [36mari install[0m                            
+
+[1m[33mUsage:[0m[0m
+  [36mari[0m [35m[command][0m [35m[options][0m
+
+[1m[33mMore commands:[0m[0m
+  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m  Print the context pack of a task within a token budget
+  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36mupdate[0m   Check for a newer ari, or update it with --apply
+  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mOptions:[0m[0m
+  [32m-h[0m, [32m--help[0m         Show help
+  [32m-i[0m, [32m--interactive[0m  Open interactive mode
+  [32m-v[0m, [32m--version[0m      Show version
+  [32m-j[0m, [32m--json[0m         Write one JSON document to stdout
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+[2mRun[0m [36mari <command> --help[0m [2mfor command details.[0m
+[2mRun[0m [36mari help --all[0m [2mto also list 1 internal command.[0m
+
+$ ari ["-hj"]
+exit 0 {
+  "name": "Ariadne",
+  "bin": "ari",
+  "version": "0",
+  "description": "Task contracts, CLI-evaluated gates and tiered memory for coding agents",
+  "suggestions": [
+    {
+      "command": "ari doctor",
+      "reason": ".ari/config.json cannot be read"
+    },
+    {
+      "command": "ari approve some-task --answer <text>",
+      "reason": "a person answers: Which format?"
+    },
+    {
+      "command": "ari install",
+      "reason": ""
+    }
+  ],
+  "exitCodes": {
+    "0": "success",
+    "1": "failure",
+    "2": "usage error"
+  },
+  "options": [
+    {
+      "name": "help",
+      "flag": "--help",
+      "alias": "-h",
+      "type": "boolean",
+      "description": "Show help"
+    },
+    {
+      "name": "interactive",
+      "flag": "--interactive",
+      "alias": "-i",
+      "type": "boolean",
+      "description": "Open interactive mode"
+    },
+    {
+      "name": "version",
+      "flag": "--version",
+      "alias": "-v",
+      "type": "boolean",
+      "description": "Show version"
+    },
+    {
+      "name": "json",
+      "flag": "--json",
+      "alias": "-j",
+      "type": "boolean",
+      "description": "Write one JSON document to stdout"
+    }
+  ],
+  "commands": [
+    {
+      "name": "note",
+      "path": "ari note",
+      "description": "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "text",
+          "required": false,
+          "variadic": true,
+          "description": "The note text, unless --file or --stdin gives it"
+        }
+      ],
+      "options": [
+        {
+          "name": "file",
+          "flag": "--file",
+          "type": "string",
+          "description": "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments"
+        },
+        {
+          "name": "force",
+          "flag": "--force",
+          "type": "boolean",
+          "default": false,
+          "description": "With --supersedes: allow superseding a constraint or decision"
+        },
+        {
+          "name": "global",
+          "flag": "--global",
+          "type": "boolean",
+          "default": false,
+          "description": "Write a project knowledge entry instead of a task note"
+        },
+        {
+          "name": "kind",
+          "flag": "--kind",
+          "type": "string",
+          "description": "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)"
+        },
+        {
+          "name": "local",
+          "flag": "--local",
+          "type": "boolean",
+          "default": false,
+          "description": "Write a local knowledge entry that stays in this clone and is never committed"
+        },
+        {
+          "name": "scope",
+          "flag": "--scope",
+          "type": "string",
+          "description": "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)"
+        },
+        {
+          "name": "stdin",
+          "flag": "--stdin",
+          "type": "boolean",
+          "default": false,
+          "description": "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments"
+        },
+        {
+          "name": "supersedes",
+          "flag": "--supersedes",
+          "type": "string",
+          "description": "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given"
+        }
+      ],
+      "examples": [
+        "ari note \"The fixture needs a real git repository\"",
+        "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
+        "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
+        "ari note --local \"The staging database answers on a private host\"",
+        "ari note --global --kind gotcha --file notes/finding.md"
+      ],
+      "commands": []
+    },
+    {
+      "name": "context",
+      "path": "ari context",
+      "description": "Print the context pack of a task within a token budget",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "id",
+          "required": false,
+          "variadic": false,
+          "description": "Task id (default: the active task of this worktree)"
+        }
+      ],
+      "options": [
+        {
+          "name": "budget",
+          "flag": "--budget",
+          "type": "number",
+          "description": "Token budget (default: context.budget from .ari/config.json)"
+        }
+      ],
+      "examples": [
+        "ari context",
+        "ari context add-profile-inheritance --budget 2000",
+        "ari context --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "memory",
+      "path": "ari memory",
+      "description": "Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "operands",
+          "required": false,
+          "variadic": true,
+          "description": "Entry id, search words, task id, snapshot id or sleep ledger id, by mode"
+        }
+      ],
+      "options": [
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "With the list or --search: include archived entries"
+        },
+        {
+          "name": "apply",
+          "flag": "--apply",
+          "type": "string",
+          "description": "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal"
+        },
+        {
+          "name": "archive",
+          "flag": "--archive",
+          "type": "boolean",
+          "default": false,
+          "description": "Archive the knowledge entry <id>"
+        },
+        {
+          "name": "browse",
+          "flag": "--browse",
+          "type": "boolean",
+          "default": false,
+          "description": "Browse knowledge, task notes and snapshots interactively; needs a terminal"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "type": "boolean",
+          "default": false,
+          "description": "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing"
+        },
+        {
+          "name": "force",
+          "flag": "--force",
+          "type": "boolean",
+          "default": false,
+          "description": "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them"
+        },
+        {
+          "name": "from",
+          "flag": "--from",
+          "type": "string",
+          "description": "With --import: read Claude Code's auto memory from this directory instead of looking it up"
+        },
+        {
+          "name": "ifDue",
+          "flag": "--if-due",
+          "type": "boolean",
+          "default": false,
+          "description": "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due"
+        },
+        {
+          "name": "import",
+          "flag": "--import",
+          "type": "boolean",
+          "default": false,
+          "description": "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing"
+        },
+        {
+          "name": "kind",
+          "flag": "--kind",
+          "type": "string",
+          "description": "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)"
+        },
+        {
+          "name": "notes",
+          "flag": "--notes",
+          "type": "boolean",
+          "default": false,
+          "description": "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full"
+        },
+        {
+          "name": "path",
+          "flag": "--path",
+          "type": "string",
+          "description": "With the list or --search: only entries whose scope covers these paths or globs, separated by commas"
+        },
+        {
+          "name": "reason",
+          "flag": "--reason",
+          "type": "string",
+          "description": "With --snapshot: why the snapshot is taken"
+        },
+        {
+          "name": "restore",
+          "flag": "--restore",
+          "type": "boolean",
+          "default": false,
+          "description": "Write snapshot <id>'s design files back and print its context pack (people only)"
+        },
+        {
+          "name": "search",
+          "flag": "--search",
+          "type": "boolean",
+          "default": false,
+          "description": "Rank the knowledge entries against the words with BM25"
+        },
+        {
+          "name": "sleep",
+          "flag": "--sleep",
+          "type": "boolean",
+          "default": false,
+          "description": "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget"
+        },
+        {
+          "name": "snapshot",
+          "flag": "--snapshot",
+          "type": "boolean",
+          "default": false,
+          "description": "Save the plan and context pack of a task"
+        },
+        {
+          "name": "snapshots",
+          "flag": "--snapshots",
+          "type": "boolean",
+          "default": false,
+          "description": "List saved snapshots and restores, or show snapshot <id>"
+        },
+        {
+          "name": "supersededBy",
+          "flag": "--superseded-by",
+          "type": "string",
+          "description": "With --archive: the active committed entry that replaces it, recorded as its supersededBy"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)"
+        },
+        {
+          "name": "tier",
+          "flag": "--tier",
+          "type": "string",
+          "description": "With the list or --search: only committed or only local entries"
+        },
+        {
+          "name": "unarchive",
+          "flag": "--unarchive",
+          "type": "boolean",
+          "default": false,
+          "description": "Give an archived entry back, byte for byte when the sleep ledger holds its original"
+        },
+        {
+          "name": "undo",
+          "flag": "--undo",
+          "type": "boolean",
+          "default": false,
+          "description": "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import"
+        }
+      ],
+      "examples": [
+        "ari memory",
+        "ari memory --browse",
+        "ari memory --kind constraint,decision --path src/profile.ts",
+        "ari memory --search profile resolution",
+        "ari memory --notes",
+        "ari memory --notes add-profile-inheritance",
+        "ari memory build-uses-bun",
+        "ari memory --snapshot --reason \"Before the design review\"",
+        "ari memory --snapshots",
+        "ari memory --snapshots 20261202T101530123Z --json",
+        "ari memory --sleep --dry-run",
+        "ari memory --sleep --undo",
+        "ari memory --import",
+        "ari memory --import --apply /tmp/import-proposal.json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "update",
+      "path": "ari update",
+      "description": "Check for a newer ari, or update it with --apply",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "apply",
+          "flag": "--apply",
+          "type": "boolean",
+          "description": "Update ari through the package manager that installed it; a person runs it in a terminal"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "description": "Show the command that --apply would run, and run nothing"
+        },
+        {
+          "name": "notify",
+          "flag": "--notify",
+          "type": "string",
+          "description": "Turn the update notices and the daily check on or off: on or off"
+        }
+      ],
+      "examples": [
+        "ari update",
+        "ari update --json",
+        "ari update --dry-run",
+        "ari update --apply",
+        "ari update --notify off"
+      ],
+      "commands": []
+    },
+    {
+      "name": "verify",
+      "path": "ari verify",
+      "description": "Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "Verify every done task over the whole history of HEAD"
+        },
+        {
+          "name": "base",
+          "flag": "--base",
+          "type": "string",
+          "description": "CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference"
+        },
+        {
+          "name": "replay",
+          "flag": "--replay",
+          "type": "boolean",
+          "default": false,
+          "description": "Re-run the checks of done tasks whose scope changed since --since"
+        },
+        {
+          "name": "since",
+          "flag": "--since",
+          "type": "string",
+          "description": "With --replay: the reference to compare with (default: HEAD~1)"
+        }
+      ],
+      "examples": [
+        "ari verify",
+        "ari verify --base origin/develop",
+        "ari verify --all --json",
+        "ari verify --replay --since origin/develop --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "agents",
+      "path": "ari agents",
+      "description": "Configure the agents that 'ari run' and 'ari review' start",
+      "tier": "advanced",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [],
+      "commands": [
+        {
+          "name": "list",
+          "path": "ari agents list",
+          "description": "List the configured agents, their roles and the routing; environment values are never shown",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [],
+          "options": [],
+          "examples": [
+            "ari agents list --json"
+          ],
+          "commands": []
+        },
+        {
+          "name": "add",
+          "path": "ari agents add",
+          "description": "Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "preset",
+              "required": true,
+              "variadic": false,
+              "description": "Preset: claude, codex, gemini, opencode"
+            }
+          ],
+          "options": [
+            {
+              "name": "model",
+              "flag": "--model",
+              "type": "string",
+              "description": "Model the agent uses unless the routing or --model says otherwise"
+            },
+            {
+              "name": "name",
+              "flag": "--name",
+              "type": "string",
+              "description": "Name in config.agents (default: the preset's name)"
+            },
+            {
+              "name": "role",
+              "flag": "--role",
+              "type": "string",
+              "description": "What the agent does: task, review, both (default: task)"
+            }
+          ],
+          "examples": [
+            "ari agents add claude",
+            "ari agents add codex --name codex-review --role review --model gpt-5.5",
+            "ari agents add gemini --role both"
+          ],
+          "commands": []
+        },
+        {
+          "name": "remove",
+          "path": "ari agents remove",
+          "description": "Remove an agent from .ari/config.json unless the routing or the review gate still names it",
+          "tier": "primary",
+          "json": true,
+          "prompts": false,
+          "passthrough": false,
+          "positionals": [
+            {
+              "name": "name",
+              "required": true,
+              "variadic": false,
+              "description": "Agent name in config.agents"
+            }
+          ],
+          "options": [],
+          "examples": [
+            "ari agents remove codex-review"
+          ],
+          "commands": []
+        }
+      ]
+    },
+    {
+      "name": "hook",
+      "path": "ari hook",
+      "description": "Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision",
+      "tier": "internal",
+      "json": false,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [
+        {
+          "name": "agent",
+          "required": true,
+          "variadic": false,
+          "description": "Agent name"
+        },
+        {
+          "name": "event",
+          "required": true,
+          "variadic": false,
+          "description": "before-edit, before-shell, after-tool, stop, pre-compact or session-start"
+        }
+      ],
+      "options": [],
+      "examples": [
+        "ari hook claude before-edit < payload.json"
+      ],
+      "commands": []
+    }
+  ],
+  "retired": [
+    {
+      "path": "ari mcp",
+      "replacement": "ari uninstall --mcp --skills",
+      "hint": "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\"."
+    },
+    {
+      "path": "ari skills",
+      "replacement": "ari uninstall --mcp --skills",
+      "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory."
+    },
+    {
+      "path": "ari setup",
+      "replacement": "ari install",
+      "hint": "Run \"ari install\" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's \"Tuning ari to a repository\" section describes. \"ari uninstall --skills\" removes the ariadne-setup skill that ari 0.7 installed."
+    },
+    {
+      "path": "ari new",
+      "replacement": "ari task --new <title>"
+    },
+    {
+      "path": "ari list",
+      "replacement": "ari task"
+    },
+    {
+      "path": "ari show",
+      "replacement": "ari task <id>"
+    },
+    {
+      "path": "ari ready",
+      "replacement": "ari task <id> --ready"
+    },
+    {
+      "path": "ari start",
+      "replacement": "ari task <id> --start"
+    },
+    {
+      "path": "ari block",
+      "replacement": "ari task <id> --block <question>"
+    },
+    {
+      "path": "ari resolve",
+      "replacement": "ari approve <id> --answer <text>",
+      "hint": "A person answers a blocked task with \"ari approve <id> --answer <text>\"."
+    },
+    {
+      "path": "ari amend",
+      "replacement": "ari approve <id> --contract --reason <text>",
+      "hint": "A person accepts a changed contract with \"ari approve <id> --contract --reason <text>\"."
+    },
+    {
+      "path": "ari trust",
+      "replacement": "ari approve --config",
+      "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record."
+    },
+    {
+      "path": "ari init",
+      "replacement": "ari install",
+      "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\"."
+    },
+    {
+      "path": "ari hooks install",
+      "replacement": "ari install --agent <name> --hooks",
+      "hint": "Run \"ari install --agent <name> --hooks\" instead, or \"ari install --git-hooks\" for git."
+    },
+    {
+      "path": "ari hooks uninstall",
+      "replacement": "ari uninstall --agent <name> --hooks",
+      "hint": "A person removes hooks with \"ari uninstall --agent <name> --hooks\", or \"--git-hooks\" for git."
+    },
+    {
+      "path": "ari hooks list",
+      "replacement": "ari install --dry-run",
+      "hint": "Run \"ari install --dry-run --json\" in the repository instead; its \"agents\" and \"gitHooks\" fields list every hook integration and whether it is installed."
+    },
+    {
+      "path": "ari hooks",
+      "replacement": "ari install"
+    },
+    {
+      "path": "ari agents detect",
+      "replacement": "ari install --dry-run",
+      "hint": "Run \"ari install --dry-run --json\" in a repository instead; its \"agents\" field lists each agent's binary, version and hooks."
+    },
+    {
+      "path": "ari knowledge list",
+      "replacement": "ari memory"
+    },
+    {
+      "path": "ari knowledge search",
+      "replacement": "ari memory --search <words>"
+    },
+    {
+      "path": "ari knowledge show",
+      "replacement": "ari memory <id>"
+    },
+    {
+      "path": "ari knowledge archive",
+      "replacement": "ari memory <id> --archive"
+    },
+    {
+      "path": "ari knowledge restore",
+      "replacement": "ari memory <id> --unarchive"
+    },
+    {
+      "path": "ari knowledge",
+      "replacement": "ari memory"
+    },
+    {
+      "path": "ari snapshot list",
+      "replacement": "ari memory --snapshots"
+    },
+    {
+      "path": "ari snapshot show",
+      "replacement": "ari memory --snapshots <id>"
+    },
+    {
+      "path": "ari snapshot restore",
+      "replacement": "ari memory --restore <id>",
+      "hint": "A person restores a snapshot with \"ari memory --restore <id>\"."
+    },
+    {
+      "path": "ari snapshot",
+      "replacement": "ari memory --snapshot"
+    },
+    {
+      "path": "ari sleep",
+      "replacement": "ari memory --sleep",
+      "hint": "Run \"ari memory --sleep\" with the same options instead, for example \"ari memory --sleep --undo\"."
+    },
+    {
+      "path": "ari replay",
+      "replacement": "ari verify --replay"
+    }
+  ]
+}
+
+=== note
+$ ari ["help","note"]
+exit 0 [1m[36mari note[0m[0m
+Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+
+[1m[33mUsage:[0m[0m
+  [36mari note[0m [35m[text...][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mtext...[0m  The note text, unless --file or --stdin gives it[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--file[0m [35m<value>[0m        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
+      [32m--force[0m               With --supersedes: allow superseding a constraint or decision
+      [32m--global[0m              Write a project knowledge entry instead of a task note
+      [32m--kind[0m [35m<value>[0m        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
+      [32m--local[0m               Write a local knowledge entry that stays in this clone and is never committed
+      [32m--scope[0m [35m<value>[0m       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
+      [32m--stdin[0m               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
+      [32m--supersedes[0m [35m<value>[0m  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
+  [32m-j[0m, [32m--json[0m                Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari note "The fixture needs a real git repository"[0m
+  [36mari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"[0m
+  [36mari note --global --supersedes builds-use-npm "Builds use Bun, not npm"[0m
+  [36mari note --local "The staging database answers on a private host"[0m
+  [36mari note --global --kind gotcha --file notes/finding.md[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","note"]
+exit 0 [1m[36mari note[0m[0m
+Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+
+[1m[33mUsage:[0m[0m
+  [36mari note[0m [35m[text...][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mtext...[0m  The note text, unless --file or --stdin gives it[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--file[0m [35m<value>[0m        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
+      [32m--force[0m               With --supersedes: allow superseding a constraint or decision
+      [32m--global[0m              Write a project knowledge entry instead of a task note
+      [32m--kind[0m [35m<value>[0m        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
+      [32m--local[0m               Write a local knowledge entry that stays in this clone and is never committed
+      [32m--scope[0m [35m<value>[0m       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
+      [32m--stdin[0m               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
+      [32m--supersedes[0m [35m<value>[0m  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
+  [32m-j[0m, [32m--json[0m                Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari note "The fixture needs a real git repository"[0m
+  [36mari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"[0m
+  [36mari note --global --supersedes builds-use-npm "Builds use Bun, not npm"[0m
+  [36mari note --local "The staging database answers on a private host"[0m
+  [36mari note --global --kind gotcha --file notes/finding.md[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["note","--help"]
+exit 0 [1m[36mari note[0m[0m
+Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+
+[1m[33mUsage:[0m[0m
+  [36mari note[0m [35m[text...][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mtext...[0m  The note text, unless --file or --stdin gives it[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--file[0m [35m<value>[0m        Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments
+      [32m--force[0m               With --supersedes: allow superseding a constraint or decision
+      [32m--global[0m              Write a project knowledge entry instead of a task note
+      [32m--kind[0m [35m<value>[0m        Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)
+      [32m--local[0m               Write a local knowledge entry that stays in this clone and is never committed
+      [32m--scope[0m [35m<value>[0m       Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)
+      [32m--stdin[0m               Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments
+      [32m--supersedes[0m [35m<value>[0m  With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given
+  [32m-j[0m, [32m--json[0m                Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari note "The fixture needs a real git repository"[0m
+  [36mari note --global --kind constraint --scope "packages/atlas/src/**" "Profile resolution stays synchronous"[0m
+  [36mari note --global --supersedes builds-use-npm "Builds use Bun, not npm"[0m
+  [36mari note --local "The staging database answers on a private host"[0m
+  [36mari note --global --kind gotcha --file notes/finding.md[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== context
+$ ari ["help","context"]
+exit 0 [1m[36mari context[0m[0m
+Print the context pack of a task within a token budget
+
+[1m[33mUsage:[0m[0m
+  [36mari context[0m [35m[id][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mid[0m  Task id (default: the active task of this worktree)[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--budget[0m [35m<number>[0m  Token budget (default: context.budget from .ari/config.json)
+  [32m-j[0m, [32m--json[0m             Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari context[0m
+  [36mari context add-profile-inheritance --budget 2000[0m
+  [36mari context --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","context"]
+exit 0 [1m[36mari context[0m[0m
+Print the context pack of a task within a token budget
+
+[1m[33mUsage:[0m[0m
+  [36mari context[0m [35m[id][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mid[0m  Task id (default: the active task of this worktree)[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--budget[0m [35m<number>[0m  Token budget (default: context.budget from .ari/config.json)
+  [32m-j[0m, [32m--json[0m             Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari context[0m
+  [36mari context add-profile-inheritance --budget 2000[0m
+  [36mari context --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["context","--help"]
+exit 0 [1m[36mari context[0m[0m
+Print the context pack of a task within a token budget
+
+[1m[33mUsage:[0m[0m
+  [36mari context[0m [35m[id][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mid[0m  Task id (default: the active task of this worktree)[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--budget[0m [35m<number>[0m  Token budget (default: context.budget from .ari/config.json)
+  [32m-j[0m, [32m--json[0m             Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari context[0m
+  [36mari context add-profile-inheritance --budget 2000[0m
+  [36mari context --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== memory
+$ ari ["help","memory"]
+exit 0 [1m[36mari memory[0m[0m
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+
+[1m[33mUsage:[0m[0m
+  [36mari memory[0m [35m[operands...][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35moperands...[0m  Entry id, search words, task id, snapshot id or sleep ledger id, by mode[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--all[0m                    With the list or --search: include archived entries
+      [32m--apply[0m [35m<value>[0m          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      [32m--archive[0m                Archive the knowledge entry <id>
+      [32m--browse[0m                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      [32m--dry-run[0m                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      [32m--force[0m                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      [32m--from[0m [35m<value>[0m           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      [32m--if-due[0m                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      [32m--import[0m                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      [32m--kind[0m [35m<value>[0m           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      [32m--notes[0m                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      [32m--path[0m [35m<value>[0m           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      [32m--reason[0m [35m<value>[0m         With --snapshot: why the snapshot is taken
+      [32m--restore[0m                Write snapshot <id>'s design files back and print its context pack (people only)
+      [32m--search[0m                 Rank the knowledge entries against the words with BM25
+      [32m--sleep[0m                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      [32m--snapshot[0m               Save the plan and context pack of a task
+      [32m--snapshots[0m              List saved snapshots and restores, or show snapshot <id>
+      [32m--superseded-by[0m [35m<value>[0m  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      [32m--task[0m [35m<value>[0m           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      [32m--tier[0m [35m<value>[0m           With the list or --search: only committed or only local entries
+      [32m--unarchive[0m              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      [32m--undo[0m                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  [32m-j[0m, [32m--json[0m                   Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari memory[0m
+  [36mari memory --browse[0m
+  [36mari memory --kind constraint,decision --path src/profile.ts[0m
+  [36mari memory --search profile resolution[0m
+  [36mari memory --notes[0m
+  [36mari memory --notes add-profile-inheritance[0m
+  [36mari memory build-uses-bun[0m
+  [36mari memory --snapshot --reason "Before the design review"[0m
+  [36mari memory --snapshots[0m
+  [36mari memory --snapshots 20261202T101530123Z --json[0m
+  [36mari memory --sleep --dry-run[0m
+  [36mari memory --sleep --undo[0m
+  [36mari memory --import[0m
+  [36mari memory --import --apply /tmp/import-proposal.json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","memory"]
+exit 0 [1m[36mari memory[0m[0m
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+
+[1m[33mUsage:[0m[0m
+  [36mari memory[0m [35m[operands...][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35moperands...[0m  Entry id, search words, task id, snapshot id or sleep ledger id, by mode[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--all[0m                    With the list or --search: include archived entries
+      [32m--apply[0m [35m<value>[0m          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      [32m--archive[0m                Archive the knowledge entry <id>
+      [32m--browse[0m                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      [32m--dry-run[0m                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      [32m--force[0m                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      [32m--from[0m [35m<value>[0m           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      [32m--if-due[0m                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      [32m--import[0m                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      [32m--kind[0m [35m<value>[0m           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      [32m--notes[0m                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      [32m--path[0m [35m<value>[0m           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      [32m--reason[0m [35m<value>[0m         With --snapshot: why the snapshot is taken
+      [32m--restore[0m                Write snapshot <id>'s design files back and print its context pack (people only)
+      [32m--search[0m                 Rank the knowledge entries against the words with BM25
+      [32m--sleep[0m                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      [32m--snapshot[0m               Save the plan and context pack of a task
+      [32m--snapshots[0m              List saved snapshots and restores, or show snapshot <id>
+      [32m--superseded-by[0m [35m<value>[0m  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      [32m--task[0m [35m<value>[0m           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      [32m--tier[0m [35m<value>[0m           With the list or --search: only committed or only local entries
+      [32m--unarchive[0m              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      [32m--undo[0m                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  [32m-j[0m, [32m--json[0m                   Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari memory[0m
+  [36mari memory --browse[0m
+  [36mari memory --kind constraint,decision --path src/profile.ts[0m
+  [36mari memory --search profile resolution[0m
+  [36mari memory --notes[0m
+  [36mari memory --notes add-profile-inheritance[0m
+  [36mari memory build-uses-bun[0m
+  [36mari memory --snapshot --reason "Before the design review"[0m
+  [36mari memory --snapshots[0m
+  [36mari memory --snapshots 20261202T101530123Z --json[0m
+  [36mari memory --sleep --dry-run[0m
+  [36mari memory --sleep --undo[0m
+  [36mari memory --import[0m
+  [36mari memory --import --apply /tmp/import-proposal.json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["memory","--help"]
+exit 0 [1m[36mari memory[0m[0m
+Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+
+[1m[33mUsage:[0m[0m
+  [36mari memory[0m [35m[operands...][0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35moperands...[0m  Entry id, search words, task id, snapshot id or sleep ledger id, by mode[2m (optional)[0m
+
+[1m[33mOptions:[0m[0m
+      [32m--all[0m                    With the list or --search: include archived entries
+      [32m--apply[0m [35m<value>[0m          With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal
+      [32m--archive[0m                Archive the knowledge entry <id>
+      [32m--browse[0m                 Browse knowledge, task notes and snapshots interactively; needs a terminal
+      [32m--dry-run[0m                With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing
+      [32m--force[0m                  With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them
+      [32m--from[0m [35m<value>[0m           With --import: read Claude Code's auto memory from this directory instead of looking it up
+      [32m--if-due[0m                 With --sleep: run the pass only when sleep is due, otherwise say that nothing is due
+      [32m--import[0m                 Read Claude Code's auto memory for this repository and print the files to judge; writes nothing
+      [32m--kind[0m [35m<value>[0m           With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)
+      [32m--notes[0m                  List the tasks with counts of their notes, answers and entries, or show task <task>'s in full
+      [32m--path[0m [35m<value>[0m           With the list or --search: only entries whose scope covers these paths or globs, separated by commas
+      [32m--reason[0m [35m<value>[0m         With --snapshot: why the snapshot is taken
+      [32m--restore[0m                Write snapshot <id>'s design files back and print its context pack (people only)
+      [32m--search[0m                 Rank the knowledge entries against the words with BM25
+      [32m--sleep[0m                  Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget
+      [32m--snapshot[0m               Save the plan and context pack of a task
+      [32m--snapshots[0m              List saved snapshots and restores, or show snapshot <id>
+      [32m--superseded-by[0m [35m<value>[0m  With --archive: the active committed entry that replaces it, recorded as its supersededBy
+      [32m--task[0m [35m<value>[0m           With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)
+      [32m--tier[0m [35m<value>[0m           With the list or --search: only committed or only local entries
+      [32m--unarchive[0m              Give an archived entry back, byte for byte when the sleep ledger holds its original
+      [32m--undo[0m                   With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import
+  [32m-j[0m, [32m--json[0m                   Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari memory[0m
+  [36mari memory --browse[0m
+  [36mari memory --kind constraint,decision --path src/profile.ts[0m
+  [36mari memory --search profile resolution[0m
+  [36mari memory --notes[0m
+  [36mari memory --notes add-profile-inheritance[0m
+  [36mari memory build-uses-bun[0m
+  [36mari memory --snapshot --reason "Before the design review"[0m
+  [36mari memory --snapshots[0m
+  [36mari memory --snapshots 20261202T101530123Z --json[0m
+  [36mari memory --sleep --dry-run[0m
+  [36mari memory --sleep --undo[0m
+  [36mari memory --import[0m
+  [36mari memory --import --apply /tmp/import-proposal.json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== update
+$ ari ["help","update"]
+exit 0 [1m[36mari update[0m[0m
+Check for a newer ari, or update it with --apply
+
+[1m[33mUsage:[0m[0m
+  [36mari update[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--apply[0m           Update ari through the package manager that installed it; a person runs it in a terminal
+  [32m-d[0m, [32m--dry-run[0m         Show the command that --apply would run, and run nothing
+      [32m--notify[0m [35m<value>[0m  Turn the update notices and the daily check on or off: on or off
+  [32m-j[0m, [32m--json[0m            Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari update[0m
+  [36mari update --json[0m
+  [36mari update --dry-run[0m
+  [36mari update --apply[0m
+  [36mari update --notify off[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","update"]
+exit 0 [1m[36mari update[0m[0m
+Check for a newer ari, or update it with --apply
+
+[1m[33mUsage:[0m[0m
+  [36mari update[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--apply[0m           Update ari through the package manager that installed it; a person runs it in a terminal
+  [32m-d[0m, [32m--dry-run[0m         Show the command that --apply would run, and run nothing
+      [32m--notify[0m [35m<value>[0m  Turn the update notices and the daily check on or off: on or off
+  [32m-j[0m, [32m--json[0m            Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari update[0m
+  [36mari update --json[0m
+  [36mari update --dry-run[0m
+  [36mari update --apply[0m
+  [36mari update --notify off[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["update","--help"]
+exit 0 [1m[36mari update[0m[0m
+Check for a newer ari, or update it with --apply
+
+[1m[33mUsage:[0m[0m
+  [36mari update[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--apply[0m           Update ari through the package manager that installed it; a person runs it in a terminal
+  [32m-d[0m, [32m--dry-run[0m         Show the command that --apply would run, and run nothing
+      [32m--notify[0m [35m<value>[0m  Turn the update notices and the daily check on or off: on or off
+  [32m-j[0m, [32m--json[0m            Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari update[0m
+  [36mari update --json[0m
+  [36mari update --dry-run[0m
+  [36mari update --apply[0m
+  [36mari update --notify off[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== verify
+$ ari ["help","verify"]
+exit 0 [1m[36mari verify[0m[0m
+Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+
+[1m[33mUsage:[0m[0m
+  [36mari verify[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--all[0m            Verify every done task over the whole history of HEAD
+      [32m--base[0m [35m<value>[0m   CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference
+      [32m--replay[0m         Re-run the checks of done tasks whose scope changed since --since
+      [32m--since[0m [35m<value>[0m  With --replay: the reference to compare with (default: HEAD~1)
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari verify[0m
+  [36mari verify --base origin/develop[0m
+  [36mari verify --all --json[0m
+  [36mari verify --replay --since origin/develop --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","verify"]
+exit 0 [1m[36mari verify[0m[0m
+Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+
+[1m[33mUsage:[0m[0m
+  [36mari verify[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--all[0m            Verify every done task over the whole history of HEAD
+      [32m--base[0m [35m<value>[0m   CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference
+      [32m--replay[0m         Re-run the checks of done tasks whose scope changed since --since
+      [32m--since[0m [35m<value>[0m  With --replay: the reference to compare with (default: HEAD~1)
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari verify[0m
+  [36mari verify --base origin/develop[0m
+  [36mari verify --all --json[0m
+  [36mari verify --replay --since origin/develop --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["verify","--help"]
+exit 0 [1m[36mari verify[0m[0m
+Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+
+[1m[33mUsage:[0m[0m
+  [36mari verify[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--all[0m            Verify every done task over the whole history of HEAD
+      [32m--base[0m [35m<value>[0m   CI mode: verify the commits from the merge base of this reference and HEAD to HEAD, under the policy at this reference
+      [32m--replay[0m         Re-run the checks of done tasks whose scope changed since --since
+      [32m--since[0m [35m<value>[0m  With --replay: the reference to compare with (default: HEAD~1)
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari verify[0m
+  [36mari verify --base origin/develop[0m
+  [36mari verify --all --json[0m
+  [36mari verify --replay --since origin/develop --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== agents
+$ ari ["help","agents"]
+exit 0 [1m[36mari agents[0m[0m
+Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mUsage:[0m[0m
+  [36mari agents[0m [35m<command>[0m [35m[options][0m
+
+[1m[33mCommands:[0m[0m
+  [36mlist[0m    List the configured agents, their roles and the routing; environment values are never shown
+  [36madd[0m     Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+  [36mremove[0m  Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","agents"]
+exit 0 [1m[36mari agents[0m[0m
+Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mUsage:[0m[0m
+  [36mari agents[0m [35m<command>[0m [35m[options][0m
+
+[1m[33mCommands:[0m[0m
+  [36mlist[0m    List the configured agents, their roles and the routing; environment values are never shown
+  [36madd[0m     Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+  [36mremove[0m  Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["agents","--help"]
+exit 0 [1m[36mari agents[0m[0m
+Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mUsage:[0m[0m
+  [36mari agents[0m [35m<command>[0m [35m[options][0m
+
+[1m[33mCommands:[0m[0m
+  [36mlist[0m    List the configured agents, their roles and the routing; environment values are never shown
+  [36madd[0m     Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+  [36mremove[0m  Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== agents list
+$ ari ["help","agents","list"]
+exit 0 [1m[36mari agents list[0m[0m
+List the configured agents, their roles and the routing; environment values are never shown
+
+[1m[33mUsage:[0m[0m
+  [36mari agents list[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents list --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","agents","list"]
+exit 0 [1m[36mari agents list[0m[0m
+List the configured agents, their roles and the routing; environment values are never shown
+
+[1m[33mUsage:[0m[0m
+  [36mari agents list[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents list --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["agents","list","--help"]
+exit 0 [1m[36mari agents list[0m[0m
+List the configured agents, their roles and the routing; environment values are never shown
+
+[1m[33mUsage:[0m[0m
+  [36mari agents list[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents list --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== agents add
+$ ari ["help","agents","add"]
+exit 0 [1m[36mari agents add[0m[0m
+Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+
+[1m[33mUsage:[0m[0m
+  [36mari agents add[0m [35m<preset>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mpreset[0m  Preset: claude, codex, gemini, opencode
+
+[1m[33mOptions:[0m[0m
+      [32m--model[0m [35m<value>[0m  Model the agent uses unless the routing or --model says otherwise
+      [32m--name[0m [35m<value>[0m   Name in config.agents (default: the preset's name)
+      [32m--role[0m [35m<value>[0m   What the agent does: task, review, both (default: task)
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents add claude[0m
+  [36mari agents add codex --name codex-review --role review --model gpt-5.5[0m
+  [36mari agents add gemini --role both[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","agents","add"]
+exit 0 [1m[36mari agents add[0m[0m
+Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+
+[1m[33mUsage:[0m[0m
+  [36mari agents add[0m [35m<preset>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mpreset[0m  Preset: claude, codex, gemini, opencode
+
+[1m[33mOptions:[0m[0m
+      [32m--model[0m [35m<value>[0m  Model the agent uses unless the routing or --model says otherwise
+      [32m--name[0m [35m<value>[0m   Name in config.agents (default: the preset's name)
+      [32m--role[0m [35m<value>[0m   What the agent does: task, review, both (default: task)
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents add claude[0m
+  [36mari agents add codex --name codex-review --role review --model gpt-5.5[0m
+  [36mari agents add gemini --role both[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["agents","add","--help"]
+exit 0 [1m[36mari agents add[0m[0m
+Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+
+[1m[33mUsage:[0m[0m
+  [36mari agents add[0m [35m<preset>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mpreset[0m  Preset: claude, codex, gemini, opencode
+
+[1m[33mOptions:[0m[0m
+      [32m--model[0m [35m<value>[0m  Model the agent uses unless the routing or --model says otherwise
+      [32m--name[0m [35m<value>[0m   Name in config.agents (default: the preset's name)
+      [32m--role[0m [35m<value>[0m   What the agent does: task, review, both (default: task)
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents add claude[0m
+  [36mari agents add codex --name codex-review --role review --model gpt-5.5[0m
+  [36mari agents add gemini --role both[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== agents remove
+$ ari ["help","agents","remove"]
+exit 0 [1m[36mari agents remove[0m[0m
+Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mUsage:[0m[0m
+  [36mari agents remove[0m [35m<name>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mname[0m  Agent name in config.agents
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents remove codex-review[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","agents","remove"]
+exit 0 [1m[36mari agents remove[0m[0m
+Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mUsage:[0m[0m
+  [36mari agents remove[0m [35m<name>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mname[0m  Agent name in config.agents
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents remove codex-review[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["agents","remove","--help"]
+exit 0 [1m[36mari agents remove[0m[0m
+Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mUsage:[0m[0m
+  [36mari agents remove[0m [35m<name>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35mname[0m  Agent name in config.agents
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari agents remove codex-review[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== hook
+$ ari ["help","hook"]
+exit 0 [1m[36mari hook[0m[0m
+Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision
+
+[1m[33mUsage:[0m[0m
+  [36mari hook[0m [35m<agent>[0m [35m<event>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35magent[0m  Agent name
+  [35mevent[0m  before-edit, before-shell, after-tool, stop, pre-compact or session-start
+
+[1m[33mExamples:[0m[0m
+  [36mari hook claude before-edit < payload.json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","hook"]
+exit 0 [1m[36mari hook[0m[0m
+Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision
+
+[1m[33mUsage:[0m[0m
+  [36mari hook[0m [35m<agent>[0m [35m<event>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35magent[0m  Agent name
+  [35mevent[0m  before-edit, before-shell, after-tool, stop, pre-compact or session-start
+
+[1m[33mExamples:[0m[0m
+  [36mari hook claude before-edit < payload.json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["hook","--help"]
+exit 0 [1m[36mari hook[0m[0m
+Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision
+
+[1m[33mUsage:[0m[0m
+  [36mari hook[0m [35m<agent>[0m [35m<event>[0m [35m[options][0m
+
+[1m[33mArguments:[0m[0m
+  [35magent[0m  Agent name
+  [35mevent[0m  before-edit, before-shell, after-tool, stop, pre-compact or session-start
+
+[1m[33mExamples:[0m[0m
+  [36mari hook claude before-edit < payload.json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+

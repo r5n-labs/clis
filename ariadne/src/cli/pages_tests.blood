@@ -1,0 +1,158 @@
+namespace ariadne
+
+/// Suggestions of several widths, for the pages that show some.
+priv const PAGE_SUGGESTIONS: [(str, str); 3] = [("ari doctor", ".ari/config.json cannot be read"), ("ari approve some-task --answer <text>", "a person answers: Which format?"), ("ari install", "")]
+/// Pages about the whole program.
+priv const ROOT_PAGES: [str; 10] = ["", "--help", "help", "help --all", "--help --json", "help --all --json", "--version", "--version --json", "--version --help", "-hj"]
+/// Command lines around removed and unknown commands, each with a rule of its own.
+priv const REFUSED_LINES: [str; 62] = [
+    "hooks --json install", "hooks -x install", "hooks --help install --agent claude", "hooks -h uninstall", "hooks --no-json list", "hooks --json=false list", "hooks --json=maybe list", "hooks nothing", "hooks -- install", "-- hooks install", "knowledge show an-entry --json", "knowledge -j search bun", "snapshot restore 20260105T100000000Z",
+    "agents detect", "agents --json detect --help", "agents -- detect", "agents detect claude --model opus", "agents dtect", "agents detect-it", "help agents detect", "help --all new", "help new --all", "help new --all=true", "help new --no-all", "help --bogus new", "help -- new", "help help", "help hlep", "help chekc --json",
+    "-- x --json --json", "-- x --json -j", "-- x -jj", "-- x --json -j -j", "-- x -j -j --json", "-- x --no-json --json", "-- x --json --json --no-json", "-- x --json=true --json=false", "-j -- x -j -j", "-j -- x -- -j -j", "--bogus -- x -j -j", "-- x --json --help --help --json",
+    "-- mcp --help --help", "-- help new -j -j", "-- agents --help --no-help", "-- agents --no-h -h", "-- agents --help -h", "-- agents list --help --no-help",
+    "New", "new=", "new-task", "--bogus new", "--version new", "-i new", "chekc", "chekc --json", "tsk --new Title", "don", "aprove some-task", "x", "", "-", "hlep",
+]
+priv const REFUSED_PIECES: [str; 14] = ["--json", "-j", "--help", "-h", "--no-json", "--all", "--", "-x", "--agent", "claude", "some-task", "help", "--json=true", "-hj"]
+priv const THROWN_REFUSALS: u64 = 400
+
+priv fn page_suggestions() -> Vec<HelpSuggestion> {
+    PAGE_SUGGESTIONS.to_vec().map({ one => HelpSuggestion { command: one.0.clone(), reason: one.1.clone() } })
+}
+
+/// What the program with `commands` answers to `args`, as the query `cli-pages` writes it.
+priv fn told_answer(args: [str], commands: [clikit.CommandDoc]) -> str {
+    let told = match (try read_request(args, commands)) {
+        .Ok(.Say(page)) => "exit 0 $page",
+        .Ok(.Overview { all, json }) => "exit 0 ${root_page(commands, page_suggestions(), all, json)}",
+        .Ok(.Menu { .. }) => "exit 0 the menu\n",
+        .Ok(.Run(name, _)) => "exit 0 runs $name\n",
+        .Err(f) => told_refusal(args, f),
+    }
+    "$$ ari ${compact_json(texts_json(args))}\n${told.replace(VERSION, "0")}"
+}
+
+/// Compares the answers to `lines` of a program with the commands `names`, which this build has at least in part.
+priv fn compare_pages(mut r: Recording, title: str, dir: str, names: [str], lines: [Vec<str>]) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let suggested: Vec<std.json.Value> = []
+    for one in page_suggestions() { suggested.push(texts_object([("command", one.command.clone()), ("reason", one.reason.clone())])) }
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    let commands = ari_commands()
+    for words in lines {
+        asked.push(texts_json(words))
+        own.push(told_answer(words, commands))
+    }
+    let given = given_json(dir, js_object([("commands", texts_json(names)), ("description", clikit.str_json(DESCRIPTION)), ("lines", js_list(asked)), ("suggestions", js_list(suggested))]))?
+    let expected = if title == LIVE_TITLE { reference_text(r, dir, "cli-pages", [given])? } else { answer(mut r, title, dir, "cli-pages", [given])? }
+    assert_same(title, expected, std.text.join(own, "\n"))
+}
+
+/// The words of `line`, of which there are none in an empty one.
+priv fn line_words(line: str) -> Vec<str> {
+    if line.is_empty() { [] } else { line.split(" ") }
+}
+
+test "cli: every page of the help has the sections, the columns and the colours of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-pages")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-pages")?
+        let names = commands_below(ari_commands(), "").map({ command => command.name.clone() })
+        compare_pages(mut r, "the program", t.path(), names, ROOT_PAGES.to_vec().map({ line => line_words(line) }))?
+        for command in ari_commands() {
+            let path = command.name.split(" ")
+            let lines: Vec<Vec<str>> = [["help"], ["help", "--all"], ["--help"]]
+            let whole: Vec<Vec<str>> = []
+            for line in lines {
+                let words = line.clone()
+                if words[0] == "--help" { words = [] }
+                words.append_move(path.clone())
+                if line[0] == "--help" { words.push("--help") }
+                whole.push(words)
+            }
+            compare_pages(mut r, command.name, t.path(), names, whole)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// `count` command lines that start with a word of a removed command, or with the name of one in another spelling.
+priv fn thrown_refusals(seed: u64, count: u64) -> Vec<Vec<str>> {
+    let g = std.rand.seeded(seed)
+    let removed: Vec<str> = []
+    for entry in retired_commands() { for word in entry.path.split(" ") { removed.push(word.clone()) } }
+    let out: Vec<Vec<str>> = []
+    while out.len() < count {
+        let words: Vec<str> = []
+        if g.below(4) == 0 { words.push(["help", "help", "--json", "-j", "--"][g.below(5)].clone()) }
+        let first = if g.below(3) == 0 { mistyped(mut g, EVERY_COMMAND[g.below(EVERY_COMMAND.len)]) } else { removed[g.below(removed.len())].clone() }
+        if EVERY_COMMAND.any({ known => known == first }) && first != "agents" { continue }
+        words.push(first)
+        for _ in 0..g.below(4) { words.push(if g.below(2) == 0 { removed[g.below(removed.len())].clone() } else { REFUSED_PIECES[g.below(REFUSED_PIECES.len)].clone() }) }
+        out.push(words)
+    }
+    out
+}
+
+/// `word` with a letter less, one more, or two of them the other way round.
+priv fn mistyped(mut g: std.rand.Rng, word: str) -> str {
+    let at = g.below(word.len() - 1)
+    match g.below(3) {
+        0 => "${word[..at]}${word[at + 1..]}",
+        1 => "${word[..at]}x${word[at..]}",
+        _ => "${word[..at]}${word[at + 1..at + 2]}${word[at..at + 1]}${word[at + 2..]}",
+    }
+}
+
+test "cli: a removed command names what replaces it, and an unknown one what it was meant to be, as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-refusals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-refusals")?
+        let removed: Vec<Vec<str>> = []
+        for entry in retired_commands() {
+            for around in ["", "help ", "--json "] { removed.push("$around${entry.path}".split(" ")) }
+            removed.push("${entry.path} --json more words --help".split(" "))
+        }
+        compare_pages(mut r, "removed", t.path(), EVERY_COMMAND, removed)?
+        compare_pages(mut r, "spelt", t.path(), EVERY_COMMAND, REFUSED_LINES.to_vec().map({ line => line.split(" ") }))?
+        compare_pages(mut r, "thrown", t.path(), EVERY_COMMAND, thrown_refusals(1, THROWN_REFUSALS))?
+        if is_live(r) { compare_pages(mut r, LIVE_TITLE, t.path(), EVERY_COMMAND, thrown_refusals(2, live_rounds(10 * THROWN_REFUSALS)))? }
+        close_recording(r)?
+    }
+}
+
+/// Command lines that the program answers whole, without colours.
+priv const WHOLE_LINES: [str; 14] = ["mcp", "mcp --json", "hooks install --agent claude", "agents detect --json", "help new", "help knowledge search --json", "chekc", "chekc --json", "help hlep", "-i", "--interactive --json", "-i note", "help note", "help agents add"]
+
+test "cli: the program refuses what was removed and shows its help as the TypeScript program does" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-whole")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-whole")?
+        let (theirs, mine) = (std.path.join(t.path(), "typescript"), std.path.join(t.path(), "blood"))
+        for root in [theirs.clone(), mine.clone()] { build_fixture(root, "git init -q")? }
+        for line in WHOLE_LINES { assert_same(line, answer(mut r, line, theirs, "cli", line.split(" "))?, transcript_at_home(mine, line.split(" "))?.replace(NO_HINT, "")) }
+        let whole = answer(mut r, "--help --json", theirs, "cli", ["--help", "--json"])?
+        let (told, own) = (printed_document(whole)?, printed_document(transcript_at_home(mine, ["--help", "--json"])?)?)
+        for part in ["name", "bin", "description", "suggestions", "exitCodes", "options", "retired"] {
+            assert_same(part, document_part(told, part), document_part(own, part))
+        }
+        let names: Vec<str> = []
+        for command in items_of(member_of(told, "commands") ?? std.json.Value.Null) { names.push(text_member(command, "name") ?? "") }
+        assert names == EVERY_COMMAND.to_vec()
+        close_recording(r)?
+        let plain = transcript_at_home(mine, ["--help"])?
+        assert plain.contains("Suggested:\n  ari install  set up ari here: .ari/ is missing\n") && !plain.contains("\u{1b}")
+    }
+}
+
+/// The document that a program printed, as the query `cli` writes it.
+priv fn printed_document(transcript: str) -> std.json.Value fails { std.json.Bad } {
+    let text: str = transcript.split("--- stderr\n")[0].clone()
+    parse_js(text["exit 0\n".len()..].clone())?
+}
+
+priv fn document_part(document: std.json.Value, name: str) -> str {
+    if member_of(document, name) is .Some(value) { compact_json(value) } else { "nothing" }
+}

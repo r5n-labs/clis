@@ -175,6 +175,38 @@ priv fn given_for(words: Words, name: str) -> Option<Given> {
     .None
 }
 
+/// The options of `words` that are known, each once, as TypeScript keeps what stands behind a command. The first
+/// spelling of an option decides: a negation replaces what was there, and the same spelling after another is refused.
+priv fn kept_options(words: Words, options: [clikit.OptionDoc]) -> Vec<GivenOption> fails { clikit.Fault } {
+    let out: Vec<GivenOption> = []
+    for first in words.given {
+        if !first.known || out.any({ one => one.name == first.name }) { continue }
+        let kept = first.clone()
+        let (count, is_repeated) = (0u64, false)
+        for one in words.given {
+            if !one.known || bare_spelling(one.typed) != bare_spelling(first.typed) { continue }
+            is_repeated = count > 0 && !one.typed.starts_with("--$NEGATION")
+            kept = one.clone()
+            count += 1
+        }
+        if is_repeated { fail clikit.usage_error("${flag_named(options, first.name)} can only be provided once", "") }
+        out.push(kept)
+    }
+    out
+}
+
+/// `typed` without its dashes and its negation.
+priv fn bare_spelling(typed: str) -> str {
+    if typed.starts_with("--$NEGATION") { return typed[2 + NEGATION.len()..].clone() }
+    if typed.starts_with("--") { typed[2..].clone() } else { typed[1..].clone() }
+}
+
+/// The option of `options` that TypeScript calls `name`, as a person writes it.
+priv fn flag_named(options: [clikit.OptionDoc], name: str) -> str {
+    for option in options { if option_name(option) == name { return option.flag.clone() } }
+    name.clone()
+}
+
 /// Whether the flag that TypeScript calls `name` is on.
 priv fn is_switched_on(words: Words, name: str) -> bool {
     given_for(words, name) == .Some(.Switch(true))

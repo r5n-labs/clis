@@ -16,7 +16,7 @@ priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, 
 priv fn run_words(words: [str]) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
     match read_request(words, ari_commands())? {
         .Run(name, call) => run_named_command(name, call)?,
-        .Say(_) => fail plain_fault("No command in ${std.text.join(words.to_vec(), " ")}"),
+        _ => fail plain_fault("No command in ${std.text.join(words.to_vec(), " ")}"),
     }
 }
 
