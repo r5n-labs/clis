@@ -73,6 +73,8 @@ priv fn copy_courses() -> Vec<CopyCourse> {
             change: "w out/AGENTS.md 'changed rules'; git add -A; git commit -qm change; git sparse-checkout set --no-cone /src/ /.mcp.json\n",
         },
         CopyCourse { name: "inside", before: "w CLAUDE.md rules\n", change: "mkdir scratch\n", vars: [("TMPDIR", "{root}/scratch")] },
+        CopyCourse { name: "at-root", before: "w CLAUDE.md rules\n", change: "mkdir scratch\n", vars: [("TMPDIR", "{root}")] },
+        CopyCourse { name: "beside", before: "w CLAUDE.md rules\n", change: "mkdir \"$$PWD-beside\"\n", vars: [("TMPDIR", "{root}-beside")] },
         CopyCourse { name: "name-taken", before: "w .mcp.json '{}'; w .mcp.json.ari-withheld kept\n" },
         CopyCourse {
             name: "imports",
