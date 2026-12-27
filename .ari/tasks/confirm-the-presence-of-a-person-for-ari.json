@@ -3,7 +3,123 @@
   "attempts": 0,
   "base": "11a84c6bd8652cff85646694d1a62392819ca544",
   "contractHash": "644a781fb68adb10957fc6d0c7214ca5b10700ada048b5d6ddfef48a63471c4d",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T07:23:30.542Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "7 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 189,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k presence:",
+              "durationMs": 47175,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "presence",
+              "ok": true,
+              "outputSha256": "53c9f880c68fa613001c0b7e0e00e8b495bbfd2e2cbe47be302bd2aadef6edac",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=14 executed=14 passed=14 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/presence-story.txt && test -s ariadne/fixtures/typescript/touch-id.txt",
+              "durationMs": 3,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q '## Presence' ariadne/AGENTS.md",
+              "durationMs": 5,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 111,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "fbbd0860e0b79a5d5b8ca376ad7080d7d7c9a45703abb537d240e3e142d9de94",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1197 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 597,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "c65c90036a74933d02fff2a7223cd3b6e116502a3cadbba8c4ddda6bd4e890b6",
+              "outputTail": "Checked 1323 files in 526ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "40 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/own-home.test.ts": "580c019f8ab89b0534e2fb63d7398a949d1f295b147bf173eeff04bdc41321d1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "6a3b9dda7db0399344898c97a60ada402c9bfd47"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +142,22 @@
       "detail": "11a84c6bd8652cff85646694d1a62392819ca544",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T07:23:30.542Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "confirm-the-presence-of-a-person-for-ari",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 8767198190360
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2211,7 +2339,13 @@
     "sisyphus/src/testing/unit_harness_tests.blood": "52bd9789ca404326153fb7433bc41ca8e6dd1c41a53f67681277b14fc1833e35",
     "sisyphus/src/version.blood": "51b8e3cf21a92cb8ed480629c8a44de2fe2fbab42c9125e087cbdf2d31d7b95e"
   },
-  "notes": [],
+  "notes": [
+    {
+      "at": "2026-12-27T07:22:40.400Z",
+      "promoted": false,
+      "text": "A test that starts a background process which waits for a file bounds that wait: when an assertion fails, the fixture goes and the process would wait for good."
+    }
+  ],
   "question": null,
   "stage": 0,
   "stageTestHashes": {
@@ -2219,5 +2353,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
