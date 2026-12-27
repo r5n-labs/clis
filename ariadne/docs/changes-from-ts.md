@@ -20,6 +20,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
 | A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
 
+## Gates
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A pack may ask for a section named `constructor` or another property that every JavaScript object has; writing the template of a design then fails with a `TypeError` | the template says `Fill this section.` there, as for every other section without words of its own | TypeScript finds the property of the object instead of an instruction |
+| A directory without the right to write, which a check left in the worktree of the base commit, makes its removal fail: the gate ends with `ENOTEMPTY`, and the directory stays | ari gives itself the right and removes it | the worktree has to go on every path, and the directory is ari's own |
+| When git is stopped while it makes that worktree, `.git/worktrees` keeps an entry for it | ari looks for the entry that names its directory and removes it | nothing of a gate should stay after a signal |
+
 ## Files
 
 | TypeScript | Blood | Reason |
@@ -48,6 +56,18 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | An integer may be as large as a double | An integer from 2^64 on is refused: `<path> is too large: ari counts up to 18446744073709551615` | counts are 64-bit integers; the refusal names the reason instead of rounding |
 | A glob may repeat a `!(..)` that has an empty alternative, such as `*(a\|!())` | Such a glob is refused: `repeats a !(..) that has an empty alternative, which ari cannot match` | what it matches depends in `Bun.Glob` on the order in which it tries things, and a scope must not be decided differently without a word |
 
+## Secrets, private data and local notes
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The scan and the redaction answer for a line of any length | A line of more than 65,536 bytes whose search takes too many steps is refused: `The search for secrets and private data gave up on line 2, which has 65538 characters` | the budget of Blood's engine, see above; "nothing found" would be a guess. Prose, minified code, source maps and base64 of several times that length are searched to the end. Refused are a line that repeats the first letters of a token, and more than 300,000 letters and digits without another sign between them |
+| A local entry of any shape is compared with a text | An entry with such a line is refused: `The search for hosts, addresses and keys gave up on the local entry <id>` | a copy of it could not be found, and the text would look clean. More than 65,536 letters and digits without another sign are enough; an entry has at most 1,200 bytes unless the configuration allows more |
+| The place of an id can end inside a character above U+FFFF, and half of it stays | The whole character is hidden | texts are UTF-8 in Blood and cannot be cut there; it happens only behind an id with less than twelve digits |
+| When ari may not look into the directory of the local entries, or into that of the active task and its record, there are none | a failure: `EACCES: permission denied, stat '<path>'` | the guard would take every text for clean, or excuse a copy that was committed during the task |
+| A changed design, contract or knowledge entry whose name is not UTF-8 is not searched | refused: `<path> cannot be searched for private data, because its name is not UTF-8` | ari cannot open it by the name that git gives, and would commit it unread |
+| A symbolic link whose target is not UTF-8 is searched with U+FFFD in its place | a failure that names the link | what is committed is not what was searched |
+| A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
+
 ## Hooks
 
 | TypeScript | Blood | Reason |
@@ -56,11 +76,37 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
 | An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
 
+## Knowledge and context
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
+
 ## Configuration
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | `routing` and `review.agent` may name an agent `constructor` or another property that every JavaScript object has, although `agents` does not define it | refused: `<path> names agent "constructor", which agents does not define` | TypeScript finds the property of the object instead of an agent; the task would only fail when the agent starts |
+
+## Trust
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The commands that a person is asked about stand in a frame | on plain lines on stdout, below `Commands that ari would run for this repository` | the house style of the CLIs written in Blood; the lines are the same |
+| A trust record may hold half a surrogate pair in its texts | such a record counts as none, so ari asks again | texts are UTF-8 in Blood; a digest or a path that only resembles another one must not count as trust |
+
+## Signatures
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A signature whose key has the type `constructor`, or the name of another property that every JavaScript object has, ends in an internal error (`TypeError`) | refused: `a constructor key cannot make a ssh-ed25519 signature` | TypeScript finds the property of the object instead of the kinds of signatures; no such key exists, and ari refuses in both versions |
+
+## Shell commands
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`), which the hook answers with `ari could not check this before-shell event: Maximum call stack size exceeded.` | above 1,000 commands inside each other the same answer names the reason: `More than 1,000 commands stand inside each other` | the hook must answer, and each level is read again for the one above it, so many levels take long |
+| A string of about 20 MB between double quotes that holds more than a million here-documents is split at its first quote | read to its closing quote | the pattern of TypeScript gives up at a limit of its engine |
 
 ## Front matter
 

@@ -49,7 +49,7 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
         "readReceipt" => .Some(receipt_json(read_receipt(state, first, second))),
         "recordedKeys" => .Some(js_object(recorded_keys(state, first))),
         "recordKeys" => {
-            record_keys(state, first, members_of(args[1]))?
+            record_keys(state, first, object_members(args[1]))?
             .None
         },
         "remove" => {
@@ -90,10 +90,6 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
 
 priv fn put_text(path: str, text: str) needs { std.sys.Fs } {
     write_in_place(path, text) ?? ()
-}
-
-priv fn given_text(args: [std.json.Value], at: u64) -> Option<str> {
-    if at < args.len && args[at] is .Str(text) { .Some(text.clone()) } else { .None }
 }
 
 priv fn given_words(args: [std.json.Value], at: u64) -> Option<Vec<str>> {

@@ -2,7 +2,6 @@ namespace ariadne
 
 priv const QUICK_TIMEOUT_SECONDS: u64 = 30
 priv const SLOW_TIMEOUT_SECONDS: u64 = 120
-priv const MS_PER_SECOND: u64 = 1_000
 priv const CODEX_PATCH_TOOL: str = "apply_patch"
 priv const GEMINI_SHELL_TOOL: str = "run_shell_command"
 /// The matcher of a session start in Claude Code and in Codex.

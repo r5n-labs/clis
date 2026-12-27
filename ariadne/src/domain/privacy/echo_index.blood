@@ -1,0 +1,115 @@
+namespace ariadne
+
+/// How a text repeats a local entry: all of its text, words in a row, or a token such as a host.
+/// A message names the first of these that applies.
+@derive(Copy, std.Eq, std.Show)
+priv enum EchoKind {
+    Text,
+    Words,
+    Token,
+}
+
+priv const ECHO_KINDS: [(str, EchoKind); 3] = [("text", .Text), ("words", .Words), ("token", .Token)]
+
+/// The id and the text of a local entry.
+@derive(std.Eq, std.Show)
+priv struct LocalSource {
+    id: str
+    text: str
+}
+
+/// What `local_index` keeps of a local entry. `held_by` names the committed texts that hold all of its
+/// words already.
+priv struct PreparedEntry {
+    id: str
+    digest: str
+    count: u64
+    whole: str
+    held_by: Vec<u64>
+    tokens: Vec<DistinctiveToken>
+}
+
+/// The local entries of a clone, ready for `find_local`. `runs` names the entries that hold a run of
+/// words, `held` the committed texts that do.
+priv struct LocalIndex {
+    entries: Vec<PreparedEntry>
+    ids: Set<str>
+    runs: Map<str, Vec<u64>>
+    held: Map<str, Vec<u64>>
+}
+
+priv const LOCAL_RUN_MIN_UNITS: u64 = 40
+priv const LOCAL_DIGEST_UNITS: u64 = 12
+
+/// `localIndex` of local-echo.ts: what a search for copies of `entries` needs. A text that is one of
+/// `committed` already is no copy. Fails when an entry has a line that no search gets through, because
+/// copies of it could not be found then.
+priv fn local_index(p: EchoPatterns, entries: [LocalSource], committed: [str]) -> LocalIndex fails { clikit.Fault } {
+    let sorted = entries.to_vec()
+    sorted.sort_by { a, b => utf16_cmp(a.id, b.id) }
+    let words: Vec<Vec<str>> = []
+    let runs: Map<str, Vec<u64>> = Map.new()
+    let ids: Set<str> = Set.new()
+    for entry in sorted {
+        let own = words_of(entry.text)
+        for first in 0..run_count(own.len()) {
+            let run = word_run(own, first)
+            if utf16_len(run) >= LOCAL_RUN_MIN_UNITS { add_holder(mut runs, move run, words.len()) }
+        }
+        words.push(move own)
+        ids.insert(entry.id.clone())
+    }
+    let held: Map<str, Vec<u64>> = Map.new()
+    let texts: Vec<str> = []
+    for text in committed {
+        let own = words_of(text)
+        if runs.len() > 0 {
+            for first in 0..run_count(own.len()) {
+                let run = word_run(own, first)
+                if runs.contains_str(run) { add_holder(mut held, move run, texts.len()) }
+            }
+        }
+        texts.push(padded_words(own))
+    }
+    let prepared: Vec<PreparedEntry> = []
+    for i in 0..sorted.len() { prepared.push(prepared_entry(p, sorted[i], words[i], texts)?) }
+    LocalIndex { entries: prepared, ids, runs, held }
+}
+
+/// Notes that the text `position` holds `run`. The positions come in order.
+priv fn add_holder(mut holders: Map<str, Vec<u64>>, move run: str, position: u64) {
+    if holders.get_view_str(run) is .Some(known) && known[known.len() - 1] == position { return }
+    holders.push_entry(move run, position)
+}
+
+priv fn prepared_entry(p: EchoPatterns, entry: LocalSource, words: [str], committed: [str]) -> PreparedEntry fails { clikit.Fault } {
+    let held_by: Vec<u64> = []
+    let needle = padded_words(words)
+    for i in 0..committed.len {
+        if !words.is_empty() && committed[i].contains(needle) { held_by.push(i) }
+    }
+    let tokens = match try distinctive_tokens(p, entry.text) {
+        .Ok(found) => found,
+        .Err(_) => fail clikit.fault(PRIVACY_STOPPED, "The search for hosts, addresses and keys gave up on the local entry ${entry.id}", "Break its long line into shorter ones: ari takes no text while it could not see a copy of the entry"),
+    }
+    PreparedEntry {
+        id: entry.id.clone(),
+        digest: local_digest(entry.id),
+        count: words.len,
+        whole: std.text.join(words.to_vec(), " "),
+        held_by,
+        tokens,
+    }
+}
+
+/// The digest in the id of a local entry, or nothing.
+priv fn local_digest(id: str) -> str {
+    if !is_local_id(id) { return "" }
+    let rest = id[LOCAL_ID_PREFIX.len()..].clone()
+    rest[..utf16_prefix(rest, LOCAL_DIGEST_UNITS).len()].clone()
+}
+
+/// `words` joined, with a space at both ends.
+priv fn padded_words(words: [str]) -> str {
+    " ${std.text.join(words.to_vec(), " ")} "
+}

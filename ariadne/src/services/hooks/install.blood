@@ -82,7 +82,7 @@ priv fn plan_hook_file(adapter: HookAdapter, before: Option<str>) -> HookFilePla
     if adapter.defaults.is_empty() { return HookFilePlan { next: text, hooks, settings: [], added: [] } }
     let settings = parse_json_object(adapter.file, text)?
     let added = missing_keys(adapter.defaults, settings)
-    let next = if added.is_empty() { text } else { json_object_text(.Some(text), js_object(with_members(members_of(settings), added)))? }
+    let next = if added.is_empty() { text } else { json_object_text(.Some(text), js_object(with_members(object_members(settings), added)))? }
     HookFilePlan { next, hooks, settings: planned_keys(adapter.defaults, before, settings), added }
 }
 

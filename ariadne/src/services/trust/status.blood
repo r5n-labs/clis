@@ -1,0 +1,171 @@
+namespace ariadne
+
+/// The variable that makes ari run the commands of a repository without a record of trust, for a machine
+/// where the repository is trusted already, such as one of CI.
+pub const TRUST_VARIABLE: str = "ARI_TRUST_CONFIG"
+priv const TRUST_VARIABLE_ON: str = "1"
+
+@derive(Copy, std.Eq, std.Show)
+priv enum TrustState {
+    Trusted,
+    Untrusted,
+    /// Other commands of this repository are trusted, but not these.
+    Changed,
+    /// Nothing here runs a command.
+    NotRequired,
+}
+
+priv const TRUST_STATES: [(str, TrustState); 4] = [
+    ("trusted", .Trusted),
+    ("untrusted", .Untrusted),
+    ("changed", .Changed),
+    ("not-required", .NotRequired),
+]
+
+/// `TrustStatus`: whether the user trusts the commands of a checkout. `trusted_sha256` and `trusted_at`
+/// tell what they trusted last when it is not these commands.
+@derive(std.Eq, std.Show)
+priv struct TrustStatus {
+    root: str
+    /// The git directory that all worktrees share, or `.None` when the checkout cannot prove its own.
+    repository: Option<str>
+    state: TrustState
+    sha256: str
+    trusted_sha256: Option<str>
+    trusted_at: Option<str>
+    commands: Vec<TrustedCommand>
+}
+
+/// `TrustWithdrawal`.
+@derive(std.Eq, std.Show)
+priv struct TrustWithdrawal {
+    removed: bool
+    repository: Option<str>
+}
+
+/// `trustedByEnvironment`.
+priv fn trusted_by_environment() -> bool needs { std.sys.Env } {
+    std.sys.Env.var(TRUST_VARIABLE) == .Some(TRUST_VARIABLE_ON)
+}
+
+/// `trustStatus`: whether the user trusts what `config` and the packs of `root` run.
+priv fn trust_status(root: str, config: AriConfig) -> TrustStatus needs { UserPlaces } fails { clikit.Fault } {
+    let subject = trust_subject(root, config)?
+    let repository = repository_directory(root)
+    let known = known_hashes(root, repository)?
+    let matching: Vec<TrustedHash> = []
+    for item in known { if item.sha256 == subject.sha256 { matching.push(item.clone()) } }
+    let state: TrustState = if subject.commands.is_empty() {
+        .NotRequired
+    } else if !matching.is_empty() {
+        .Trusted
+    } else if known.is_empty() {
+        .Untrusted
+    } else {
+        .Changed
+    }
+    let (trusted_sha256, trusted_at): (Option<str>, Option<str>) = (.None, .None)
+    if newest_hash(if matching.is_empty() { known } else { matching }) is .Some(item) {
+        trusted_sha256 = .Some(item.sha256.clone())
+        trusted_at = .Some(item.trusted_at.clone())
+    }
+    TrustStatus { root: trust_key(root), repository, state, sha256: subject.sha256, trusted_sha256, trusted_at, commands: subject.commands }
+}
+
+/// `needsTrust`: whether a person has to trust these commands before ari runs one.
+priv fn needs_trust(status: TrustStatus) -> bool {
+    status.state is .Untrusted || status.state is .Changed
+}
+
+/// `grantTrust`: records that the user trusts the commands of `root`, which they saw as `shown`. It fails
+/// with the tag `TrustedCommandsChanged` when those are not the commands any more.
+priv fn grant_trust(root: str, config: AriConfig, shown: TrustStatus) -> TrustStatus needs { TrustStore } fails { clikit.Fault } {
+    let status = trust_status(root, config)?
+    if status.sha256 != shown.sha256 {
+        fail clikit.fault(
+            "TrustedCommandsChanged",
+            "The commands that ari would run changed while they were shown, so ari trusts none of them",
+            "Review them again with 'ari approve --config'",
+        )
+    }
+    if status.state is .NotRequired { return status }
+    let record = write_trust_record(root, shown.sha256)?
+    if status.repository is .Some(repository) { add_trusted_hash(repository, hash_of_record(record))? }
+    status.state = .Trusted
+    status.trusted_at = .Some(record.trusted_at)
+    status.trusted_sha256 = .Some(record.sha256)
+    status
+}
+
+/// `withdrawTrust`: forgets the digest `sha256`, or everything without one, for the repository of `root`
+/// and all its worktrees, and the record of `root` itself whatever it says.
+priv fn withdraw_trust(root: str, sha256: Option<str>) -> TrustWithdrawal needs { TrustStore } fails { clikit.Fault } {
+    let repository = repository_directory(root)
+    let own = trust_key(root)
+    let removed = if repository is .Some(directory) { remove_trusted_hashes(directory, sha256)? } else { false }
+    if remove_trust_record(root)? { removed = true }
+    if repository is .Some(directory) {
+        for other in worktree_roots(directory)? {
+            if trust_key(other) == own || !holds_hash(other, sha256)? { continue }
+            if remove_trust_record(other)? { removed = true }
+        }
+    }
+    TrustWithdrawal { removed, repository }
+}
+
+/// Whether the record of `root` stands for `sha256`, or for anything without one.
+priv fn holds_hash(root: str, sha256: Option<str>) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(record) = read_trust_record(root)? else { return false }
+    if sha256 is .Some(digest) { record.sha256 == digest } else { true }
+}
+
+/// What the user trusts in the repository of `root`, and in the records of single checkouts that older
+/// versions kept: the one of `root` and the one of its main checkout.
+priv fn known_hashes(root: str, repository: Option<str>) -> Vec<TrustedHash> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<TrustedHash> = if repository is .Some(directory) { trusted_hashes(directory)? } else { [] }
+    if read_trust_record(root)? is .Some(record) { out.push(hash_of_record(record)) }
+    let .Some(directory) = repository else { return out }
+    let .Some(main) = main_checkout_of(directory) else { return out }
+    if trust_key(main) == trust_key(root) { return out }
+    if read_trust_record(main)? is .Some(record) { out.push(hash_of_record(record)) }
+    out
+}
+
+priv fn hash_of_record(record: TrustRecord) -> TrustedHash {
+    TrustedHash { root: record.root.clone(), sha256: record.sha256.clone(), trusted_at: record.trusted_at.clone() }
+}
+
+/// The one of `known` with the latest time; the last of several.
+priv fn newest_hash(known: [TrustedHash]) -> Option<TrustedHash> {
+    let out: Option<TrustedHash> = .None
+    for item in known {
+        let later = if out is .Some(best) { !(utf16_cmp(item.trusted_at, best.trusted_at) is .Less) } else { true }
+        if later { out = .Some(item.clone()) }
+    }
+    out
+}
+
+/// The members of `status` as `--json` writes them.
+priv fn trust_status_members(status: TrustStatus) -> Vec<(str, std.json.Value)> {
+    let commands: Vec<std.json.Value> = []
+    for command in status.commands { commands.push(trusted_command_json(command)) }
+    [
+        ("commands", js_list(move commands)),
+        ("repository", clikit.opt_json(status.repository)),
+        ("root", clikit.str_json(status.root)),
+        ("sha256", clikit.str_json(status.sha256)),
+        ("state", clikit.str_json(name_of(TRUST_STATES, status.state))),
+        ("trustedAt", clikit.opt_json(status.trusted_at)),
+        ("trustedSha256", clikit.opt_json(status.trusted_sha256)),
+    ]
+}
+
+priv fn trusted_command_json(command: TrustedCommand) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("command", clikit.str_json(command.command)),
+        ("environment", clikit.opt_json(command.environment)),
+        ("source", clikit.str_json(command.source)),
+    ]
+    if command.model is .Some(model) { members.push(("model", clikit.str_json(model))) }
+    js_object(move members)
+}

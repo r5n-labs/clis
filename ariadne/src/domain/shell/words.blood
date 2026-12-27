@@ -1,0 +1,273 @@
+namespace ariadne
+
+/// Commands inside commands are read down to this level.
+priv const MAX_SHELL_DEPTH: u64 = 1000
+
+/// One command of a command line, `ShellCommand` of shell-words.ts.
+///
+/// `before` is the separator in front of it and `separators` are all of them since the command before.
+/// `documents` are here-strings and here-documents. `expanded` are the words and documents in which the
+/// shell runs a command, `verbatim` the ones that hold a `$` that it leaves alone. `literal` says that
+/// the shell changes no word.
+@derive(std.Eq, std.Show)
+priv struct ShellCommand {
+    before: str = ""
+    separators: Vec<str> = []
+    words: Vec<str> = []
+    inputs: Vec<str> = []
+    outputs: Vec<str> = []
+    documents: Vec<str> = []
+    expanded: Vec<str> = []
+    verbatim: Vec<str> = []
+    literal: bool = true
+}
+
+/// A command and how many commands it stands in, itself included.
+priv struct ShellNested {
+    command: ShellCommand
+    depth: u64
+}
+
+/// A here-document whose text starts at the next line end, for the command at the place `command`.
+priv struct ShellHeredoc {
+    command: u64
+    delimiter: str
+    quoted: bool
+    tabs: bool
+}
+
+/// What the word that is being read is.
+@derive(Copy, std.Eq)
+priv enum ShellPlaceOfWord {
+    Word,
+    Input,
+    Output,
+    Document,
+}
+
+/// The commands read so far, the one that is being read, and its last word, if one is open.
+priv struct ShellReader {
+    commands: Vec<ShellCommand> = []
+    heredocs: Vec<ShellHeredoc> = []
+    command: ShellCommand = ShellCommand {}
+    kind: ShellPlaceOfWord = .Word
+    word: Option<str> = .None
+    live: bool = false
+    unexpanded: bool = false
+}
+
+/// `shellCommands`: the commands of the command line `text`, in the order in which they stand there.
+/// Every text is read, also one that the shell would refuse.
+priv fn shell_commands(text: str) -> Vec<ShellCommand> {
+    let r = ShellReader {}
+    let closers = shell_closers(text)
+    let at: u64 = 0
+    while at < text.len() {
+        let (token, end) = shell_token(text, at, closers)
+        at = end
+        match token {
+            .Nothing => {},
+            .Escaped(own) => r.append(own, true, false, own == "$$"),
+            .Single(own) => r.append(own, true, false, own.contains("$$")),
+            .Double(own) => {
+                let (expands, substitutes) = shell_expansions(own)
+                r.append(shell_unescaped(own), !expands, substitutes, own.contains("\\$$"))
+            },
+            .Arithmetic(own) => r.append(own, false, false, false),
+            .Plain(own) => r.append(own, !is_shell_dynamic(own) && (r.word.is_some() || !own.starts_with("~")), false, false),
+            .Blank => { if r.word.is_some() { r.end_word(.Word) } },
+            .Output => r.end_word(.Output),
+            .Input { document } => r.end_word(if document { .Document } else { .Input }),
+            .Heredoc { tabs, delimiter } => {
+                r.end_word(.Word)
+                let quoted = delimiter.contains("'") || delimiter.contains("\"") || delimiter.contains("\\")
+                r.heredocs.push(ShellHeredoc { command: r.commands.len(), delimiter: delimiter.replace("'", "").replace("\"", "").replace("\\", ""), quoted, tabs })
+            },
+            .Separator(own) => {
+                if own == "\n" { at = r.read_heredocs(text, at) }
+                r.end_command(own)
+            },
+        }
+    }
+    r.end_command("")
+    std.mem.take(mut r.commands)
+}
+
+/// Adds `part` to the word that is being read, or starts one with it.
+priv fn ShellReader.append(mut r: ShellReader, part: str, literal: bool, substitutes: bool, keeps_dollar: bool) {
+    let word: str = r.word.take() ?? ""
+    word.push(part)
+    r.word = .Some(word)
+    r.live = r.live || substitutes
+    r.unexpanded = r.unexpanded || keeps_dollar
+    r.command.literal = r.command.literal && literal
+}
+
+/// Ends the word that is being read, if there is one. The next one is of the kind `next`.
+priv fn ShellReader.end_word(mut r: ShellReader, next: ShellPlaceOfWord) {
+    if r.word.take() is .Some(word) {
+        if r.live { r.command.expanded.push(word.clone()) }
+        if r.unexpanded { r.command.verbatim.push(word.clone()) }
+        match r.kind {
+            .Word => r.command.words.push(word),
+            .Input => r.command.inputs.push(word),
+            .Output => r.command.outputs.push(word),
+            .Document => r.command.documents.push(word),
+        }
+    }
+    r.live = false
+    r.unexpanded = false
+    r.kind = next
+}
+
+/// Ends the command that is being read at `separator`, and keeps it unless it is empty.
+priv fn ShellReader.end_command(mut r: ShellReader, separator: str) {
+    r.end_word(.Word)
+    let own = std.mem.replace(mut r.command, ShellCommand { before: separator.clone() })
+    if separator.contains("(") || separator.contains("`") { own.literal = false }
+    let place = r.commands.len()
+    if own.has_parts() || r.heredocs.any({ heredoc => heredoc.command == place }) {
+        r.commands.push(own)
+    } else {
+        r.command.separators = own.separators.clone()
+    }
+    r.command.separators.push(separator.clone())
+}
+
+/// Reads the here-documents that wait for the line that starts at `from`, and returns where they end.
+priv fn ShellReader.read_heredocs(mut r: ShellReader, text: str, from: u64) -> u64 {
+    let at = from
+    for heredoc in std.mem.take(mut r.heredocs) {
+        let (body, end) = shell_heredoc_body(text, at, heredoc)
+        let live = !heredoc.quoted && shell_expansions(body).1
+        let unexpanded = if heredoc.quoted { body.contains("$$") } else { body.contains("\\$$") }
+        if heredoc.command == r.commands.len() { r.command.add_document(body, live, unexpanded) } else { r.commands[heredoc.command].add_document(body, live, unexpanded) }
+        at = end
+    }
+    at
+}
+
+priv fn ShellCommand.add_document(mut c: ShellCommand, body: str, live: bool, unexpanded: bool) {
+    c.documents.push(body.clone())
+    if live { c.expanded.push(body.clone()) }
+    if unexpanded { c.verbatim.push(body.clone()) }
+}
+
+priv fn ShellCommand.has_parts(c: ShellCommand) -> bool {
+    !c.words.is_empty() || !c.inputs.is_empty() || !c.outputs.is_empty() || !c.documents.is_empty()
+}
+
+/// The text of `heredoc` from `from` on, and where the line with its delimiter ends. Without such a
+/// line it takes the rest of `text`.
+priv fn shell_heredoc_body(text: str, from: u64, heredoc: ShellHeredoc) -> (str, u64) {
+    let line = from
+    while line < text.len() {
+        let end = shell_find(text, line, '\n')
+        let start = line
+        while heredoc.tabs && start < end && text.byte(start) == '\t' { start += 1 }
+        if text[start..end] == heredoc.delimiter { return (text[from..line].clone(), end) }
+        line = end + 1
+    }
+    (text[from..].clone(), text.len())
+}
+
+/// Whether the shell puts something else into `text`, which stands between double quotes, and whether
+/// it runs a command for that.
+priv fn shell_expansions(text: str) -> (bool, bool) {
+    if !text.contains("$$") && !text.contains("`") { return (false, false) }
+    let live = shell_without_quoted(text)
+    let runs = live.contains("`")
+    (runs || live.contains("$$"), runs || live.contains("$$("))
+}
+
+/// `text` without the here-documents of `$(cat <<'MARK' .. MARK)` and without escaped characters. An
+/// escaped character above U+FFFF leaves one behind, as it leaves half of itself in TypeScript.
+priv fn shell_without_quoted(text: str) -> str {
+    let closers = shell_closers(text)
+    let kept = std.text.with_capacity(text.len())
+    let from: u64 = 0
+    let at = shell_find(text, 0, '$')
+    while at < text.len() {
+        if shell_cat_end(text, at, closers, true) is .Some(end) {
+            kept.push(text[from..at])
+            from = end
+            at = end
+        } else {
+            at += 1
+        }
+        at = shell_find(text, at, '$')
+    }
+    kept.push(text[from..])
+    let out = std.text.with_capacity(kept.len())
+    from = 0
+    at = shell_find(kept, 0, '\\')
+    while at + 1 < kept.len() {
+        out.push(kept[from..at])
+        let (_, width) = char_at(kept, at + 1)
+        if width == SURROGATE_PAIR_BYTES { out.push("x") }
+        from = at + 1 + width
+        at = shell_find(kept, from, '\\')
+    }
+    out.push(kept[from..])
+    out
+}
+
+/// `text`, which stands between double quotes, without the backslashes that the shell takes away.
+priv fn shell_unescaped(text: str) -> str {
+    let out = std.text.with_capacity(text.len())
+    let from: u64 = 0
+    let at = shell_find(text, 0, '\\')
+    while at + 1 < text.len() {
+        let b = text.byte(at + 1)
+        if b == '$' || b == '`' || b == '"' || b == '\\' || b == '\n' {
+            out.push(text[from..at])
+            from = if b == '\n' { at + 2 } else { at + 1 }
+            at += 1
+        }
+        at = shell_find(text, at + 1, '\\')
+    }
+    out.push(text[from..])
+    out
+}
+
+/// `/[$*?[]|\{./`: whether the shell can make something else of the plain characters `text`.
+priv fn is_shell_dynamic(text: str) -> bool {
+    for i in 0..text.len() {
+        match text.byte(i) {
+            '$' | '*' | '?' | '[' => return true,
+            '{' => { if i + 1 < text.len() && !is_shell_line_end(char_at(text, i + 1).0) { return true } },
+            _ => {},
+        }
+    }
+    false
+}
+
+/// `everyCommand`: the commands of `text`, each followed by the commands of its words, inputs and
+/// documents that hold a blank, since another program may run them. It fails when more than
+/// `MAX_SHELL_DEPTH` of them stand inside each other, and when something interrupts ari: each level is
+/// read again for the one above it, so a long line of many levels takes long.
+priv fn shell_every_command(text: str) -> Vec<ShellCommand> needs { Interrupts } fails { clikit.Fault } {
+    let out: Vec<ShellCommand> = []
+    let waiting: Vec<ShellNested> = []
+    push_nested_commands(mut waiting, shell_commands(text), 1)?
+    while waiting.try_pop() is .Some(own) {
+        stop_if_interrupted()?
+        let inner: Vec<ShellCommand> = []
+        for list in [own.command.words.clone(), own.command.inputs.clone(), own.command.documents.clone()] {
+            for word in list { if holds_shell_blank(word) { inner.append_move(shell_commands(word)) } }
+        }
+        push_nested_commands(mut waiting, move inner, own.depth + 1)?
+        out.push(own.command)
+    }
+    out
+}
+
+/// Puts `commands` onto `waiting`, the first one on top.
+priv fn push_nested_commands(mut waiting: Vec<ShellNested>, move commands: Vec<ShellCommand>, depth: u64) fails { clikit.Fault } {
+    if depth > MAX_SHELL_DEPTH && !commands.is_empty() { fail plain_fault("More than 1,000 commands stand inside each other") }
+    while commands.try_pop() is .Some(command) { waiting.push(ShellNested { command, depth }) }
+}
+
+priv fn holds_shell_blank(text: str) -> bool {
+    text.contains(" ") || text.contains("\t") || text.contains("\r") || text.contains("\n")
+}

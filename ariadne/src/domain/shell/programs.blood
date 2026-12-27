@@ -1,0 +1,164 @@
+namespace ariadne
+
+/// What may stand in front of the program of a command.
+priv const SHELL_PREFIXES: [str; 16] = ["!", "{", "builtin", "command", "do", "elif", "else", "env", "exec", "if", "nohup", "sudo", "then", "time", "until", "while"]
+/// Programs that only read, whatever their arguments are.
+priv const SHELL_READERS: [str; 20] = ["ari", "ariadne", "cat", "cd", "diff", "echo", "egrep", "file", "gh", "grep", "head", "jq", "ls", "popd", "printf", "pushd", "rg", "tail", "test", "wc"]
+priv const SHELL_GIT_READERS: [str; 13] = ["add", "blame", "branch", "commit", "diff", "fetch", "grep", "log", "ls-files", "push", "show", "status", "tag"]
+priv const SHELL_DIRECTORY_PROGRAMS: [str; 3] = ["cd", "popd", "pushd"]
+/// Programs that start the program that stands behind their own arguments.
+priv const SHELL_WRAPPERS: [str; 11] = ["caffeinate", "chrt", "doas", "flock", "ionice", "nice", "setsid", "stdbuf", "taskset", "timeout", "xargs"]
+priv const SHELL_FIND_ACTIONS: [str; 9] = ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"]
+priv const SHELL_NAMES: [str; 6] = ["bash", "dash", "fish", "ksh", "sh", "zsh"]
+/// Programs that run code, with a version behind the name or without one.
+priv const INTERPRETER_NAMES: [str; 9] = ["bun", "deno", "node", "perl", "php", "python", "ruby", "ts-node", "tsx"]
+priv const SHELL_EVAL: str = "eval"
+/// The options of git that take the next word as their value.
+priv const GIT_VALUED_OPTIONS: [str; 7] = ["-C", "-c", "--config-env", "--exec-path", "--git-dir", "--namespace", "--work-tree"]
+priv const GIT_DIRECTORY_OPTION: str = "-C"
+priv const GIT_WORK_TREE_OPTION: str = "--work-tree"
+priv const GIT_WORK_TREE_VALUE: str = "--work-tree="
+priv const GIT_DIR_OPTION: str = "--git-dir"
+priv const GIT_DIR_VALUE: str = "--git-dir="
+
+/// What a call of git asks for, `GitCall` of shell-words.ts. `directories` are the values of `-C`.
+@derive(std.Eq, std.Show)
+priv struct ShellGitCall {
+    subcommand: str
+    args: Vec<str>
+    directories: Vec<str>
+    work_tree: Option<str>
+    git_directory: bool
+}
+
+/// The program that runs code and the words behind it, `Runner` of shell-writes.ts.
+@derive(std.Eq, std.Show)
+priv struct ShellRunner {
+    name: str
+    rest: Vec<str>
+}
+
+/// `gitCall`: the subcommand behind the options of git in `args`, or none without one.
+priv fn shell_git_call(args: [str]) -> Option<ShellGitCall> {
+    let directories: Vec<str> = []
+    let work_tree: Option<str> = .None
+    let git_directory = false
+    let i: u64 = 0
+    while i < args.len {
+        let arg: str = args[i].clone()
+        if !is_shell_option(arg) { return .Some(ShellGitCall { subcommand: arg, args: args[i + 1..].to_vec(), directories, work_tree, git_directory }) }
+        if arg == GIT_DIR_OPTION || arg.starts_with(GIT_DIR_VALUE) { git_directory = true }
+        if arg.starts_with(GIT_WORK_TREE_VALUE) { work_tree = .Some(arg[GIT_WORK_TREE_VALUE.len()..].clone()) }
+        if shell_among(GIT_VALUED_OPTIONS, arg) { i += 1 }
+        let value: str = if i < args.len { args[i].clone() } else { "" }
+        if arg == GIT_DIRECTORY_OPTION { directories.push(value.clone()) }
+        if arg == GIT_WORK_TREE_OPTION { work_tree = .Some(value) }
+        i += 1
+    }
+    .None
+}
+
+priv fn shell_among(names: [str], word: str) -> bool {
+    names.any({ name => name == word })
+}
+
+/// `baseName`: what stands behind the last `/` of `word`.
+priv fn shell_base_name(word: str) -> str {
+    let start = word.len()
+    while start > 0 && word.byte(start - 1) != '/' { start -= 1 }
+    word[start..].clone()
+}
+
+/// Whether `name` is a shell: `SHELL` of shell-words.ts.
+priv fn is_shell_name(name: str) -> bool {
+    shell_among(SHELL_NAMES, name)
+}
+
+/// Whether `word` is an option of a shell that takes code, such as `-c` or `-lc`: `/^-[a-z]*c$/`.
+priv fn is_shell_code_option(word: str) -> bool {
+    if !word.starts_with("-") || !word.ends_with("c") { return false }
+    for i in 1..word.len() { if !is_lower_letter(word.byte(i)) { return false } }
+    true
+}
+
+/// Whether `name` runs code of a language: `INTERPRETER` of shell-words.ts.
+priv fn is_interpreter_name(name: str) -> bool {
+    let end = name.len()
+    while end > 0 && (is_digit(name.byte(end - 1)) || name.byte(end - 1) == '.') { end -= 1 }
+    INTERPRETER_NAMES.any({ own => own.len() == end && name.starts_with(own) })
+}
+
+/// `runsCode`: whether the program `name` runs code that it is given.
+priv fn shell_runs_code(name: str) -> bool {
+    is_shell_name(name) || is_interpreter_name(name) || name == SHELL_EVAL
+}
+
+/// `isOption`: whether `word` starts with a hyphen.
+priv fn is_shell_option(word: str) -> bool {
+    word.starts_with("-")
+}
+
+/// `commandWords`: the words of `command` from its program on, without assignments and words such as
+/// `sudo` in front of it.
+priv fn shell_command_words(command: ShellCommand) -> Vec<str> {
+    for i in 0..command.words.len() {
+        let word = command.words[i]
+        if !is_shell_assignment(word) && !shell_among(SHELL_PREFIXES, word) { return command.words[i..].to_vec() }
+    }
+    []
+}
+
+/// `simpleWords`: the same with the name of the program alone instead of its path.
+priv fn shell_simple_words(command: ShellCommand) -> Vec<str> {
+    let words = shell_command_words(command)
+    if !words.is_empty() { words[0] = shell_base_name(words[0]) }
+    words
+}
+
+/// `/^[A-Za-z_]\w*\+?=/`: whether `word` sets a variable.
+priv fn is_shell_assignment(word: str) -> bool {
+    let at = shell_name_end(word, 0)
+    if at == 0 { return false }
+    if is_shell_byte(word, at, '+') { at += 1 }
+    is_shell_byte(word, at, '=')
+}
+
+/// Where the name of a variable ends that starts at `from`; `from` itself when none does.
+priv fn shell_name_end(text: str, from: u64) -> u64 {
+    let at = from
+    while at < text.len() && is_shell_word_byte(text.byte(at)) && (at > from || !is_digit(text.byte(at))) { at += 1 }
+    at
+}
+
+/// `isReader`: whether `command` only reads files and passes on what it reads.
+priv fn is_shell_reader(command: ShellCommand) -> bool {
+    let words = shell_simple_words(command)
+    if words.is_empty() || shell_among(SHELL_DIRECTORY_PROGRAMS, words[0]) { return false }
+    if shell_among(SHELL_READERS, words[0]) { return true }
+    let args = words[1..]
+    match words[0] {
+        "git" => if shell_git_call(args) is .Some(call) { shell_among(SHELL_GIT_READERS, call.subcommand) } else { false },
+        "find" => !args.any({ arg => shell_among(SHELL_FIND_ACTIONS, arg) }),
+        "sed" => shell_sed_reads(args),
+        _ => false,
+    }
+}
+
+/// `runnerOf`: the program of `command` that runs code, also behind a program such as `timeout`.
+priv fn shell_runner(command: ShellCommand) -> Option<ShellRunner> {
+    let words = shell_command_words(command)
+    if words.is_empty() { return .None }
+    let program = shell_base_name(words[0])
+    if shell_runs_code(program) { return shell_runner_at(words, 0) }
+    if shell_among(SHELL_WRAPPERS, program) || is_shell_option(program) { shell_first_runner(words) } else { .None }
+}
+
+/// The first of `words` that names a program that runs code, and the words behind it.
+priv fn shell_first_runner(words: [str]) -> Option<ShellRunner> {
+    for i in 0..words.len { if shell_runs_code(shell_base_name(words[i])) { return shell_runner_at(words, i) } }
+    .None
+}
+
+priv fn shell_runner_at(words: [str], at: u64) -> Option<ShellRunner> {
+    .Some(ShellRunner { name: shell_base_name(words[at]), rest: words[at + 1..].to_vec() })
+}

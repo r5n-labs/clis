@@ -1,0 +1,573 @@
+=== courses
+# nothing-changed
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"works@base","ok":true,"outputSha256":"c8e5ff9e7bb52cba5668ccc3cdb2d50589fe7429615a44fc51b93d32d605e31d","outputTail":"./\n./held -> ../outside\n./kept.txt: keep \n./src/\n./src/app.txt: v1 \n./swap.test.d/\n./swap.test.d/x.test.txt: in \n./target.txt: t \n./tests/\n./tests/a.test.sh: old \n./tests/deep/\n./tests/deep/x.test.txt: deep \n./tests/gone.test.txt: gone \n./tests/link.test.txt -> ../target.txt\n./tests/turned.test.txt: plain \n./was.test: was ","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: works@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/nothing-changed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/nothing-changed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/nothing-changed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/nothing-changed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/nothing-changed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/nothing-changed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/nothing-changed/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/nothing-changed/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# files
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"works@base","ok":true,"outputSha256":"1b583c3c520b8f2614f94cb2fc7653bae1810d50fe15d3de740d5a4b7302602c","outputTail":"./\n./held -> ../outside\n./kept.txt: keep \n./new/\n./new/way/\n./new/way/n.test.txt: n \n./src/\n./src/app.txt: v1 \n./swap.test.d/\n./swap.test.d/x.test.txt: in \n./target.txt: t \n./tests/\n./tests/a.test.sh: new \n./tests/deep/\n./tests/deep/x.test.txt: deep \n./tests/link.test.txt: file \n./tests/turned.test.txt -> nowhere\n./was.test: was ","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: works@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/files/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/files/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/files/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/files/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/files/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/files/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/files/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/files/repo
+HEAD
+branch refs/heads/main
+
+ M src/app.txt
+ M tests/a.test.sh
+ D tests/gone.test.txt
+ T tests/link.test.txt
+ T tests/turned.test.txt
+?? .ari/
+?? loose.txt
+?? new/
+./outside/kept.test.txt
+./repo/.ari/x.test.txt
+./repo/kept.txt
+./repo/loose.txt
+./repo/new/way/n.test.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/link.test.txt
+./repo/was.test
+
+# kinds
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"works@base","ok":true,"outputSha256":"18ad27f22f4422a2926e50f97b6138d815b495c32365962bb451e3d063bab174","outputTail":"./\n./held/\n./held/deep/\n./held/deep/new.test.txt: new \n./held/kept.test.txt: mine \n./kept.txt: keep \n./src/\n./src/app.txt: v1 \n./swap.test.d: flat \n./target.txt: t \n./tests/\n./tests/a.test.sh: old \n./tests/deep -> ../../moved\n./tests/gone.test.txt: gone \n./tests/link.test.txt -> ../target.txt\n./tests/turned.test.txt: plain \n./was.test/\n./was.test/y.test.txt: below ","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: works@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/kinds/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/kinds/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/kinds/repo
+HEAD
+branch refs/heads/main
+
+ D held
+ D swap.test.d/x.test.txt
+ D tests/deep/x.test.txt
+ D was.test
+?? swap.test.d
+?? tests/deep
+./moved/x.test.txt
+./outside/kept.test.txt
+./repo/held/deep/new.test.txt
+./repo/held/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test/y.test.txt
+
+# behind-links
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"works@base","ok":true,"outputSha256":"c61e6c228dc8063f6ef2b8266d874c9ad8aff8130d446a5a26b74a6f250d553e","outputTail":"./\n./held -> ../outside\n./kept.txt: keep \n./src/\n./src/app.txt: v1 \n./swap.test.d/\n./swap.test.d/x.test.txt: in \n./target.txt: t \n./tests/\n./tests/a.test.sh: old \n./tests/deep/\n./tests/gone.test.txt: gone \n./tests/link.test.txt -> ../target.txt\n./tests/turned.test.txt: plain \n./was.test: was ","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: works@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/behind-links/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/behind-links/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/behind-links/repo
+HEAD
+branch refs/heads/main
+
+ D tests/deep/x.test.txt
+?? tests/deep
+./moved/x.test.txt
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# directories-stay
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"works@base","ok":true,"outputSha256":"c8e5ff9e7bb52cba5668ccc3cdb2d50589fe7429615a44fc51b93d32d605e31d","outputTail":"./\n./held -> ../outside\n./kept.txt: keep \n./src/\n./src/app.txt: v1 \n./swap.test.d/\n./swap.test.d/x.test.txt: in \n./target.txt: t \n./tests/\n./tests/a.test.sh: old \n./tests/deep/\n./tests/deep/x.test.txt: deep \n./tests/gone.test.txt: gone \n./tests/link.test.txt -> ../target.txt\n./tests/turned.test.txt: plain \n./was.test: was ","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: works@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/directories-stay/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/directories-stay/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/directories-stay/repo
+HEAD
+branch refs/heads/main
+
+ D swap.test.d/x.test.txt
+ D tests/deep/x.test.txt
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# modes
+ok {"checks":[{"command":"for f in x p r; do ls -l tests/$f.test.sh | cut -c1-10; done; case \"$PWD\" in *ari-base-*) exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"modes@base","ok":true,"outputSha256":"cb48c4666873f4d443a4ea5e929b2bc6dc8308044cc31ec80ea924e694dd6a54","outputTail":"-rwxr-xr-x\n-rw-r-----\n-r--r--r--","timedOut":false},{"command":"for f in x p r; do ls -l tests/$f.test.sh | cut -c1-10; done; case \"$PWD\" in *ari-base-*) exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"modes","ok":true,"outputSha256":"cb48c4666873f4d443a4ea5e929b2bc6dc8308044cc31ec80ea924e694dd6a54","outputTail":"-rwxr-xr-x\n-rw-r-----\n-r--r--r--","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: modes@base started (timeout 30 s): for f in x p r; do ls -l tests/$f.test.sh | cut -c1-10; done; case \"$PWD\" in *ari-base-*) exit 1;; esac"
+"a-task regression: modes started (timeout 30 s): for f in x p r; do ls -l tests/$f.test.sh | cut -c1-10; done; case \"$PWD\" in *ari-base-*) exit 1;; esac"
+<dir>/modes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/modes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/modes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/modes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/modes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/modes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/modes/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/modes/repo
+HEAD
+branch refs/heads/main
+
+?? tests/p.test.sh
+?? tests/r.test.sh
+?? tests/x.test.sh
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/p.test.sh
+./repo/tests/r.test.sh
+./repo/tests/turned.test.txt
+./repo/tests/x.test.sh
+./repo/was.test
+
+# outcomes
+ok {"checks":[{"command":"exit 0","durationMs":0,"exitCode":0,"expect":"fail","name":"passes-everywhere@base","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"echo no; exit 1","durationMs":0,"exitCode":1,"expect":"fail","name":"fails-everywhere@base","ok":true,"outputSha256":"564739ea8fa5926d4fa5c9734fed462061960a22e6b8d5c06e94969d97891bf2","outputTail":"no","timedOut":false},{"command":"exit 127","durationMs":0,"exitCode":127,"expect":"fail","name":"not-found@base","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"kill -9 $$","durationMs":0,"exitCode":null,"expect":"fail","name":"killed@base","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) sleep 30;; esac","durationMs":0,"exitCode":null,"expect":"fail","name":"slow@base","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":true},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"good@base","ok":true,"outputSha256":"c8e5ff9e7bb52cba5668ccc3cdb2d50589fe7429615a44fc51b93d32d605e31d","outputTail":"./\n./held -> ../outside\n./kept.txt: keep \n./src/\n./src/app.txt: v1 \n./swap.test.d/\n./swap.test.d/x.test.txt: in \n./target.txt: t \n./tests/\n./tests/a.test.sh: old \n./tests/deep/\n./tests/deep/x.test.txt: deep \n./tests/gone.test.txt: gone \n./tests/link.test.txt -> ../target.txt\n./tests/turned.test.txt: plain \n./was.test: was ","timedOut":false},{"command":"exit 0","durationMs":0,"exitCode":0,"expect":"pass","name":"passes-everywhere","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"echo no; exit 1","durationMs":0,"exitCode":1,"expect":"pass","name":"fails-everywhere","ok":false,"outputSha256":"564739ea8fa5926d4fa5c9734fed462061960a22e6b8d5c06e94969d97891bf2","outputTail":"no","timedOut":false},{"command":"exit 127","durationMs":0,"exitCode":127,"expect":"pass","name":"not-found","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"kill -9 $$","durationMs":0,"exitCode":null,"expect":"pass","name":"killed","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) sleep 30;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"slow","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"good","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["passes-everywhere@base should fail but exited with 0","not-found@base should fail but could not run (exit code 127)","killed@base should fail but was killed by a signal","slow@base should fail but timed out after <t> ms","fails-everywhere should pass but exited with 1","not-found should pass but could not run (exit code 127)","killed should pass but was killed by a signal"],"gate":"regression","ok":false,"summary":"7 regression problems against base"}
+"a-task regression: passes-everywhere@base started (timeout 30 s): exit 0"
+"a-task regression: passes-everywhere@base should fail but exited with 0 after <t> s"
+"a-task regression: fails-everywhere@base started (timeout 30 s): echo no; exit 1"
+"a-task regression: not-found@base started (timeout 30 s): exit 127"
+"a-task regression: not-found@base should fail but could not run (exit code 127) after <t> s"
+"a-task regression: killed@base started (timeout 30 s): kill -9 $$"
+"a-task regression: killed@base should fail but was killed by a signal after <t> s"
+"a-task regression: slow@base started (timeout 0.4 s): case \"$PWD\" in *ari-base-*) sleep 30;; esac"
+"a-task regression: slow@base should fail but timed out after <t> ms"
+"a-task regression: good@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: passes-everywhere started (timeout 30 s): exit 0"
+"a-task regression: fails-everywhere started (timeout 30 s): echo no; exit 1"
+"a-task regression: fails-everywhere should pass but exited with 1 after <t> s"
+"a-task regression: not-found started (timeout 30 s): exit 127"
+"a-task regression: not-found should pass but could not run (exit code 127) after <t> s"
+"a-task regression: killed started (timeout 30 s): kill -9 $$"
+"a-task regression: killed should pass but was killed by a signal after <t> s"
+"a-task regression: slow started (timeout 0.4 s): case \"$PWD\" in *ari-base-*) sleep 30;; esac"
+"a-task regression: good started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/outcomes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/outcomes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/outcomes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/outcomes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/outcomes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/outcomes/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/outcomes/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/outcomes/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# no-checks
+ok {"checks":[],"details":[],"gate":"regression","ok":false,"summary":"the contract has no check with expect: regression"}
+<dir>/no-checks/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/no-checks/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/no-checks/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/no-checks/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/no-checks/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+
+worktree <dir>/no-checks/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# quiet
+ok {"checks":[{"command":"exit 0","durationMs":0,"exitCode":0,"expect":"fail","name":"works@base","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"exit 0","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["works@base should fail but exited with 0"],"gate":"regression","ok":false,"summary":"1 regression problem against base"}
+<dir>/quiet/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/quiet/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/quiet/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/quiet/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/quiet/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/quiet/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/quiet/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/quiet/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# setup
+ok {"checks":[{"command":"echo made >made.txt; pwd | grep -c ari-base-","durationMs":0,"exitCode":0,"expect":"pass","name":"setup[0]","ok":true,"outputSha256":"4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865","outputTail":"1","timedOut":false},{"command":"test -f made.txt && echo $PWD | grep -o ari-base-","durationMs":0,"exitCode":0,"expect":"pass","name":"setup[1]","ok":true,"outputSha256":"bf6c29aff9544612026f8b2fc9a23b2824bcdbc1d6746e076c9e004d6c062925","outputTail":"ari-base-","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"works@base","ok":true,"outputSha256":"c2013700c124cc18b3092ab1c1b1b64792ba78809cb62dde600d9285612941b1","outputTail":"./\n./held -> ../outside\n./kept.txt: keep \n./made.txt: made \n./src/\n./src/app.txt: v1 \n./swap.test.d/\n./swap.test.d/x.test.txt: in \n./target.txt: t \n./tests/\n./tests/a.test.sh: old \n./tests/deep/\n./tests/deep/x.test.txt: deep \n./tests/gone.test.txt: gone \n./tests/link.test.txt -> ../target.txt\n./tests/new.test.txt: t \n./tests/turned.test.txt: plain \n./was.test: was ","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: setup[0] started (timeout 20 s): echo made >made.txt; pwd | grep -c ari-base-"
+"a-task regression: setup[1] started (timeout 20 s): test -f made.txt && echo $PWD | grep -o ari-base-"
+"a-task regression: works@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/setup/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/setup/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/setup/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/setup/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/setup/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/setup/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/setup/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/setup/repo
+HEAD
+branch refs/heads/main
+
+?? tests/new.test.txt
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/new.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# setup-fails
+ok {"checks":[{"command":"echo first","durationMs":0,"exitCode":0,"expect":"pass","name":"setup[0]","ok":true,"outputSha256":"b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41","outputTail":"first","timedOut":false},{"command":"echo broken; exit 4","durationMs":0,"exitCode":4,"expect":"pass","name":"setup[1]","ok":false,"outputSha256":"cdd6c109503d4e19cad782eef4d9ba162af0d84727445edbb9d300df1adc6048","outputTail":"broken","timedOut":false},{"command":"echo third","durationMs":0,"exitCode":0,"expect":"pass","name":"setup[2]","ok":true,"outputSha256":"5eef8098ed6ec0a16249fc7c12422027fc9fd75b16130cc9382cf09102014796","outputTail":"third","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["setup[1] should pass but exited with 4","regression checks did not run on base because its setup failed"],"gate":"regression","ok":false,"summary":"2 regression problems against base"}
+"a-task regression: setup[0] started (timeout 300 s): echo first"
+"a-task regression: setup[1] started (timeout 300 s): echo broken; exit 4"
+"a-task regression: setup[1] should pass but exited with 4 after <t> s"
+"a-task regression: setup[2] started (timeout 300 s): echo third"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/setup-fails/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/setup-fails/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/setup-fails/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/setup-fails/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/setup-fails/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/setup-fails/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/setup-fails/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/setup-fails/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# untrusted
+refused untrusted
+<dir>/untrusted/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/untrusted/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/untrusted/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/untrusted/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/untrusted/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/untrusted/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/untrusted/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/untrusted/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# inherited
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) git rev-parse --show-toplevel | grep -o ari-base-; echo \"$GIT_DIR|$GIT_INDEX_FILE\"; rm -f .git;; esac; exit 1","durationMs":0,"exitCode":1,"expect":"fail","name":"inherit@base","ok":true,"outputSha256":"33e38eb3e7a90a0d5539adf763b86d227b4089708c47a99a5be0adc88cbfe7c2","outputTail":"ari-base-\n|","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) git rev-parse --show-toplevel | grep -o ari-base-; echo \"$GIT_DIR|$GIT_INDEX_FILE\"; rm -f .git;; esac; exit 1","durationMs":0,"exitCode":1,"expect":"pass","name":"inherit","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["inherit should pass but exited with 1"],"gate":"regression","ok":false,"summary":"1 regression problem against base"}
+"a-task regression: inherit@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) git rev-parse --show-toplevel | grep -o ari-base-; echo \"$GIT_DIR|$GIT_INDEX_FILE\"; rm -f .git;; esac; exit 1"
+"a-task regression: inherit started (timeout 30 s): case \"$PWD\" in *ari-base-*) git rev-parse --show-toplevel | grep -o ari-base-; echo \"$GIT_DIR|$GIT_INDEX_FILE\"; rm -f .git;; esac; exit 1"
+"a-task regression: inherit should pass but exited with 1 after <t> s"
+<dir>/inherited/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/inherited/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/inherited/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/inherited/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/inherited/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/inherited/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<home>/ari-base-<x> git <rev-parse> <--show-toplevel> |
+<dir>/inherited/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/inherited/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# without-link
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) rm .git; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"unlink@base","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) rm .git; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"unlink","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: unlink@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) rm .git; exit 1;; esac"
+"a-task regression: unlink started (timeout 30 s): case \"$PWD\" in *ari-base-*) rm .git; exit 1;; esac"
+<dir>/without-link/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/without-link/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/without-link/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/without-link/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/without-link/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/without-link/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/without-link/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/without-link/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# locked
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) git worktree lock .; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"lock@base","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) git worktree lock .; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"lock","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: lock@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) git worktree lock .; exit 1;; esac"
+"a-task regression: lock started (timeout 30 s): case \"$PWD\" in *ari-base-*) git worktree lock .; exit 1;; esac"
+<dir>/locked/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/locked/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/locked/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/locked/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/locked/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/locked/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<home>/ari-base-<x> git <worktree> <lock> <.> |
+<dir>/locked/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/locked/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# claimed
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) echo /elsewhere/.git >\"$(git rev-parse --absolute-git-dir)/gitdir\"; rm .git; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"claim@base","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) echo /elsewhere/.git >\"$(git rev-parse --absolute-git-dir)/gitdir\"; rm .git; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"claim","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: claim@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) echo /elsewhere/.git >\"$(git rev-parse --absolute-git-dir)/gitdir\"; rm .git; exit 1;; esac"
+"a-task regression: claim started (timeout 30 s): case \"$PWD\" in *ari-base-*) echo /elsewhere/.git >\"$(git rev-parse --absolute-git-dir)/gitdir\"; rm .git; exit 1;; esac"
+<dir>/claimed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/claimed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/claimed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/claimed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/claimed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/claimed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<home>/ari-base-<x> git <rev-parse> <--absolute-git-dir> |
+<dir>/claimed/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/claimed/repo
+HEAD
+branch refs/heads/main
+
+worktree /elsewhere
+HEAD
+detached
+prunable gitdir file points to non-existent location
+
+ari-base-<x>
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# removed
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) rm -rf \"$PWD\"; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"remove@base","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) rm -rf \"$PWD\"; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"remove","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: remove@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) rm -rf \"$PWD\"; exit 1;; esac"
+"a-task regression: remove started (timeout 30 s): case \"$PWD\" in *ari-base-*) rm -rf \"$PWD\"; exit 1;; esac"
+<dir>/removed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/removed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/removed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/removed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/removed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/removed/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/removed/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/removed/repo
+HEAD
+branch refs/heads/main
+
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+# others
+ok {"checks":[{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":1,"expect":"fail","name":"works@base","ok":true,"outputSha256":"c8e5ff9e7bb52cba5668ccc3cdb2d50589fe7429615a44fc51b93d32d605e31d","outputTail":"./\n./held -> ../outside\n./kept.txt: keep \n./src/\n./src/app.txt: v1 \n./swap.test.d/\n./swap.test.d/x.test.txt: in \n./target.txt: t \n./tests/\n./tests/a.test.sh: old \n./tests/deep/\n./tests/deep/x.test.txt: deep \n./tests/gone.test.txt: gone \n./tests/link.test.txt -> ../target.txt\n./tests/turned.test.txt: plain \n./was.test: was ","timedOut":false},{"command":"case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"regression","ok":true,"summary":"every regression check fails on base and passes on the working tree"}
+"a-task regression: works@base started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+"a-task regression: works started (timeout 30 s): case \"$PWD\" in *ari-base-*) find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$f\" ]; then echo \"$f -> $(readlink \"$f\")\"; elif [ -f \"$f\" ]; then echo \"$f: $(tr '\\n' ' ' <\"$f\")\"; else echo \"$f/\"; fi; done; exit 1;; esac"
+<dir>/others/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/others/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <-v> <-z> |
+<dir>/others/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <base> <--> own index|
+<dir>/others/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <base> <--> |
+<dir>/others/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <ls-files> <--others> <--exclude-standard> <-z> |
+<dir>/others/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <base> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<dir>/others/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/others/repo
+HEAD
+branch refs/heads/main
+
+worktree <dir>/others/linked
+HEAD
+branch refs/heads/side
+
+worktree <dir>/others/missing
+HEAD
+branch refs/heads/far
+prunable gitdir file points to non-existent location
+
+linked
+missing
+./linked/.git
+./linked/kept.txt
+./linked/src/app.txt
+./linked/swap.test.d/x.test.txt
+./linked/target.txt
+./linked/tests/a.test.sh
+./linked/tests/deep/x.test.txt
+./linked/tests/gone.test.txt
+./linked/tests/turned.test.txt
+./linked/was.test
+./moved/.git
+./moved/kept.txt
+./moved/src/app.txt
+./moved/swap.test.d/x.test.txt
+./moved/target.txt
+./moved/tests/a.test.sh
+./moved/tests/deep/x.test.txt
+./moved/tests/gone.test.txt
+./moved/tests/turned.test.txt
+./moved/was.test
+./outside/kept.test.txt
+./repo/kept.txt
+./repo/src/app.txt
+./repo/swap.test.d/x.test.txt
+./repo/target.txt
+./repo/tests/a.test.sh
+./repo/tests/deep/x.test.txt
+./repo/tests/gone.test.txt
+./repo/tests/turned.test.txt
+./repo/was.test
+
+left 0

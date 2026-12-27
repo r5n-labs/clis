@@ -1,0 +1,178 @@
+namespace ariadne
+
+/// What the guard takes besides running programs: it warns of local entries that it cannot read.
+pub bundle Guard = { Programs, std.sys.Stdio, LocalWarnings }
+
+pub const INSTRUCTION_FILES: [str; 2] = ["AGENTS.md", "CLAUDE.md"]
+priv const KNOWLEDGE_PREFIX: str = ".ari/knowledge/"
+priv const BLOB_KIND: str = "blob"
+
+/// The local entries that ari has warned about, so that a command warns of each once.
+pub service LocalWarnings {
+    /// Whether nobody asked about the file `path` before.
+    fn is_new(path: str) -> bool;
+}
+
+/// Keeps them for as long as it stands. `main` provides it for a whole command.
+pub layer LocalWarnings.Once: LocalWarnings {
+    let known: std.sync.Mutex<Set<str>> = std.sync.Mutex.new(Set.new())
+    fn is_new(path: str) -> bool { known.with({ mut paths => paths.insert(path.clone()) }) }
+}
+
+/// `CommittedTexts`: the texts of a commit that a local entry may repeat, and their paths.
+@derive(std.Eq, std.Show)
+priv struct CommittedTexts {
+    paths: Vec<str> = []
+    texts: Vec<str> = []
+}
+
+/// `LocalTier`: the local entries of a clone, ready to be compared with a text. `sources` also has the
+/// ones that cannot be read as entries.
+priv struct LocalTier {
+    entries: Vec<KnowledgeEntry>
+    sources: Vec<LocalSource>
+    committed: CommittedTexts
+    index: LocalIndex
+    patterns: PrivacyPatterns
+}
+
+/// `committedTexts`: what the commit `revision` holds of the knowledge and the instruction files.
+priv fn committed_texts(root: str, revision: str) -> CommittedTexts needs { Programs } fails { clikit.Fault } {
+    committed_of(files_at(root, revision, committed_pathspecs())?)
+}
+
+priv fn committed_pathspecs() -> Vec<str> {
+    let out: Vec<str> = [KNOWLEDGE_PREFIX.clone()]
+    for name in INSTRUCTION_FILES { out.push(name.clone()) }
+    out
+}
+
+priv fn committed_of(files: Map<str, str>) -> CommittedTexts {
+    let paths: Vec<str> = []
+    for (path, _) in files.entries() { if is_exemption_source(path) { paths.push(path.clone()) } }
+    paths.sort_by { a, b => utf16_cmp(a, b) }
+    let texts: Vec<str> = []
+    for path in paths { texts.push(files.get_cloned(path) ?? "") }
+    CommittedTexts { paths, texts }
+}
+
+/// `exemptionSource`: an instruction file, or a file directly in the directory of the knowledge.
+priv fn is_exemption_source(path: str) -> bool {
+    if is_instruction_file(path) { return true }
+    path.starts_with(KNOWLEDGE_PREFIX) && path.ends_with(KNOWLEDGE_EXTENSION) && !path[KNOWLEDGE_PREFIX.len()..].contains("/")
+}
+
+priv fn is_instruction_file(path: str) -> bool {
+    INSTRUCTION_FILES.any { name => name == path }
+}
+
+/// `exemptionRevision`: the commit whose texts a local entry may repeat: the base of the active task, so
+/// that nothing committed during the task excuses itself. Files of the task that hold something else count
+/// for no task, as in TypeScript; a git command or a read that fails is a failure.
+priv fn exemption_revision(root: str) -> str needs { Programs } fails { clikit.Fault } {
+    let state = state_directory(root)?
+    let _ = target_at(join_path(state, ACTIVE_FILE))?
+    match (try base_of_active_task(root, state)) {
+        .Ok(base) => base ?? HEAD_REVISION,
+        .Err(f) => if is_exit(f) { HEAD_REVISION.clone() } else { fail f },
+    }
+}
+
+priv fn base_of_active_task(root: str, state: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let .Some(active) = read_active(state)? else { return .None }
+    let _ = target_at(join_path(root, record_file(active.task)?))?
+    read_task_record(root, active.task)?.base
+}
+
+/// `filesAt`: the texts of the files that `pathspecs` name in the commit `revision`, or none when there
+/// is no such commit. Less than there is only makes the guard stricter. What starts with `-` is an option
+/// for git and no commit, and git never gets it.
+priv fn files_at(root: str, revision: str, pathspecs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    if revision.starts_with("-") { return Map.new() }
+    let args: Vec<str> = ["ls-tree", "-r", "-z", revision.clone(), "--"]
+    args.append_move(unique_texts(pathspecs))
+    let listed = run_git(root, args, GitOptions { allowed: [SUCCESS, FATAL] })?
+    let out: Map<str, str> = Map.new()
+    if listed.exit_code != SUCCESS { return out }
+    let paths: Vec<str> = []
+    let objects: Vec<str> = []
+    for line in split_nul(listed.stdout) {
+        let .Ok(tab) = try line.find("\t") else { continue }
+        let fields = line[..tab].clone().split(" ")
+        if fields.len() != TREE_FIELDS || fields[1] != BLOB_KIND { continue }
+        paths.push(line[tab + 1..].clone())
+        objects.push(fields[2].clone())
+    }
+    let texts = read_blobs(root, objects)?
+    for i in 0..paths.len() { out.insert(paths[i].clone(), texts[i].clone()) }
+    out
+}
+
+/// `texts`, each once, in the order in which they come first.
+priv fn unique_texts(texts: [str]) -> Vec<str> {
+    let seen: Set<str> = Set.new()
+    let out: Vec<str> = []
+    for text in texts { if seen.insert(text.clone()) { out.push(text.clone()) } }
+    out
+}
+
+/// `heldLocalTier`: the local entries below `local`, for a caller that holds their lock. With `strict`
+/// an entry that cannot be read is a failure; without it ari warns and guards its text all the same.
+priv fn held_local_tier(local: str, committed: CommittedTexts, strict: bool) -> LocalTier needs { Guard } fails { clikit.Fault } {
+    if strict {
+        let entries = list_local_knowledge(local)?
+        let sources = sources_of(entries)
+        return local_tier(entries, sources, committed)?
+    }
+    let reading = read_local_leniently(local)?
+    let sources = sources_of(reading.entries)
+    for found in reading.unreadable {
+        if LocalWarnings.is_new(found.path) {
+            clikit.write_stderr("warning: ${found.problem}; ari still keeps its text out of committed files. ${local_fix_hint(found.path)}")
+        }
+        sources.push(LocalSource { id: found.id.clone(), text: found.text.clone() })
+    }
+    local_tier(reading.entries, sources, committed)?
+}
+
+priv fn sources_of(entries: [KnowledgeEntry]) -> Vec<LocalSource> {
+    let out: Vec<LocalSource> = []
+    for entry in entries { out.push(LocalSource { id: entry.id.clone(), text: entry.text.clone() }) }
+    out
+}
+
+/// `tierOf`.
+priv fn local_tier(entries: [KnowledgeEntry], sources: [LocalSource], committed: CommittedTexts) -> LocalTier fails { clikit.Fault } {
+    let compared: Vec<str> = if sources.len == 0 { [] } else { committed.texts.clone() }
+    LocalTier {
+        entries: entries.to_vec(),
+        sources: sources.to_vec(),
+        committed: committed.clone(),
+        index: local_index(echo_patterns(), sources, compared)?,
+        patterns: privacy_patterns(),
+    }
+}
+
+/// Whether this clone has a place for local entries. It fails when that cannot be told, where
+/// `existsSync` of TypeScript says no.
+priv fn has_local_tier(local: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    target_at(local)?.is_some()
+}
+
+/// `localTierWith`: `held_local_tier` that takes the lock.
+priv fn local_tier_with(local: str, committed: CommittedTexts, strict: bool) -> LocalTier needs { Guard } fails { clikit.Fault } {
+    if !has_local_tier(local)? { return local_tier([], [], committed)? }
+    with_local_lock(local) { => held_local_tier(local, committed, strict)? }?
+}
+
+/// `readLocalTier`: the local entries of the clone of `root`. `revision` is the commit whose texts they
+/// may repeat, that of `exemption_revision` without one.
+priv fn read_local_tier(root: str, revision: Option<str>) -> LocalTier needs { Guard } fails { clikit.Fault } {
+    let local = local_directory(root)?
+    if !has_local_tier(local)? { return local_tier([], [], CommittedTexts {})? }
+    local_tier_with(local, committed_texts(root, exempt_at(root, revision)?)?, false)?
+}
+
+priv fn exempt_at(root: str, revision: Option<str>) -> str needs { Programs } fails { clikit.Fault } {
+    if revision is .Some(given) { given.clone() } else { exemption_revision(root)? }
+}

@@ -1,0 +1,223 @@
+namespace ariadne
+
+priv const RECORDED_OUTCOMES: u64 = 250
+priv const LIVE_OUTCOMES: u64 = 40_000
+priv const OUTCOME_GATES: [GateKind; 8] = [.Approval, .Approval, .Review, .Review, .Review, .Scope, .Checks, .Artifact]
+priv const OUTCOME_DETAILS: [str; 9] = ["question: Which API?", "question: ", "question: \u{A0}", "question:x", " question: x", "Question: x", "question: \u{FEFF}two\nlines ", "the reviewer left", ""]
+priv const SUMMARY_PIECES: [str; 24] = [
+    "the review agent ", "the review agent", "The review agent ", "codex", "ż🦊", " ", "passed the change", "failed the change", "asks a person to decide", "gave no verdict", " passed the change", " gave no verdict", "; ", ";", "1", "23", "٣", " changed .ari or instruction",
+    " file holds", " files hold", " local text", " private data", "\n", "x",
+]
+
+/// A summary that a gate can have, mostly whole.
+priv fn thrown_summary(mut g: std.rand.Rng) -> str {
+    let kinds = REVIEW_SUMMARY_TAILS
+    let held = ARI_FILES_HELD[g.below(ARI_FILES_HELD.len)].1
+    match g.below(6) {
+        0 | 1 | 2 => review_summary(["codex", "", "a b"][g.below(3)], kinds[g.below(kinds.len)].1),
+        3 => "${thrown(mut g, SUMMARY_PIECES, 3)}; ${ari_files_held(g.below(3), held)}",
+        4 => "${review_summary("codex", .Unavailable)}; ${ari_files_held(g.below(30), held)}",
+        _ => thrown(mut g, SUMMARY_PIECES, 6),
+    }
+}
+
+/// Up to three gates of a stage, most of them not passed.
+priv fn thrown_gates(mut g: std.rand.Rng) -> Vec<GateResult> {
+    let out: Vec<GateResult> = []
+    for _ in 0..g.below(4) {
+        let gate = GateResult { gate: OUTCOME_GATES[g.below(OUTCOME_GATES.len)], ok: g.below(3) == 0, summary: thrown_summary(mut g) }
+        for _ in 0..g.below(3) { gate.details.push(OUTCOME_DETAILS[g.below(OUTCOME_DETAILS.len)].clone()) }
+        for i in 0..g.below(3) {
+            let outcome = CommandOutcome { command: "x", exit_code: .Some(1), timed_out: false, duration_ms: 1, output_sha256: "", output_tail: "" }
+            gate.checks.push(CheckEvidence { name: "check $i", expect: .Pass, ok: gate.ok, outcome })
+        }
+        out.push(gate)
+    }
+    out
+}
+
+/// A record that may wait for a person at the stage `design`.
+priv fn thrown_wait(mut g: std.rand.Rng) -> TaskRecord {
+    let times = ["a", "m", "m", "z", "🦊", "\u{FFFD}"]
+    let record = new_record("x", "a")
+    record.status = if g.below(4) == 0 { TASK_STATUSES[g.below(TASK_STATUSES.len)].1 } else { .Active }
+    if g.below(8) > 0 {
+        let gates = thrown_gates(mut g)
+        gates.push(GateResult { gate: .Approval, ok: g.below(4) == 0, summary: "stage design has no approval" })
+        record.last_failure = .Some(FailedAttempt { stage: if g.below(4) == 0 { "red" } else { "design" }, at: times[g.below(times.len)].clone(), tree_hash: "", gates })
+    }
+    if g.below(3) == 0 {
+        let approval = Approval { stage: if g.below(3) == 0 { "red" } else { "design" }, at: times[g.below(times.len)].clone(), by: "Ada", state: ReviewedState { tree_hash: .None, artifact_hashes: Map.new() } }
+        record.approvals.push(approval)
+    }
+    if g.below(3) == 0 { record.notes.push(Note { at: times[g.below(times.len)].clone(), text: "x", promoted: false, by: if g.below(2) == 0 { .Some(.Run) } else { .None } }) }
+    record
+}
+
+priv const GATE_CLASS_NAMES: [(str, GateClass); 4] = [("people", .People), ("unavailable", .Unavailable), ("escalate", .Escalate), ("verdict", .Verdict)]
+priv const STAGE_CLASS_NAMES: [(str, StageClass); 5] = [("passed", .Passed), ("failed", .Failed), ("escalated", .Escalated), ("waiting", .Waiting), ("unavailable", .Unavailable)]
+priv const SUMMARY_KIND_NAMES: [(str, ReviewSummaryKind); 4] = [("passed", .Passed), ("failed", .Failed), ("escalated", .Escalated), ("unavailable", .Unavailable)]
+
+priv fn outcome_forms(gates: [GateResult], record: TaskRecord, stage: str) -> str {
+    let each: Vec<std.json.Value> = []
+    for gate in gates { each.push(list_json([clikit.str_json(name_of(GATE_CLASS_NAMES, gate_class(gate))), clikit.opt_json(escalation_question(gate))])) }
+    let approvals: Vec<std.json.Value> = []
+    for approval in approvals_since_wait(record, stage) { approvals.push(approval_json(approval)) }
+    let notes: Vec<std.json.Value> = []
+    for note in notes_since_wait(record) { notes.push(note_json(note)) }
+    let escalation: std.json.Value = if escalation_of(gates) is .Some(e) { members_json([("by", clikit.str_json(e.by)), ("question", clikit.str_json(e.question))]) } else { .Null }
+    compact_json(list_json([
+        clikit.str_json(name_of(STAGE_CLASS_NAMES, classify_stage(gates))), js_list(each), escalation, texts_json(unavailable_problems(gates)), std.json.Value.Bool(holds_waiting_result(record, stage)), js_list(approvals), js_list(notes),
+        std.json.Value.Bool(is_waiting(record, stage)),
+    ]))
+}
+
+/// The gates that a stage ended with, and a record that `stage` is asked about.
+priv struct OutcomeCase {
+    gates: Vec<GateResult>
+    record: TaskRecord
+    stage: str = "design"
+}
+
+priv fn thrown_outcomes(seed: u64, count: u64) -> Vec<OutcomeCase> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<OutcomeCase> = []
+    for _ in 0..count {
+        let gates = thrown_gates(mut g)
+        let record = thrown_wait(mut g)
+        out.push(OutcomeCase { gates, record, stage: if g.below(6) == 0 { "red" } else { "design" } })
+    }
+    out
+}
+
+/// Every set of the four classes that the open gates of an active task can have.
+priv fn mixed_outcomes() -> Vec<OutcomeCase> {
+    let failed = CheckEvidence { name: "review:codex", expect: .Pass, ok: false, outcome: CommandOutcome { command: "x", exit_code: .Some(1), timed_out: false, duration_ms: 1, output_sha256: "", output_tail: "" } }
+    let classes: [GateResult; 4] = [
+        GateResult { gate: .Approval, ok: false, summary: "stage design has no approval" },
+        GateResult { gate: .Review, ok: false, summary: review_summary("codex", .Unavailable), details: ["the review agent printed nothing"], checks: [failed.clone()] },
+        GateResult { gate: .Review, ok: false, summary: review_summary("codex", .Escalated), details: [question_detail("Which API?")], checks: [failed.clone()] },
+        GateResult { gate: .Checks, ok: false, summary: "1 of 1 checks fail", checks: [failed.clone()] },
+    ]
+    let out: Vec<OutcomeCase> = []
+    for chosen in 0..16u64 {
+        let gates: Vec<GateResult> = [GateResult { gate: .Scope, ok: true, summary: "1 changed file in scope" }]
+        for i in 0..classes.len {
+            if (chosen >> i) & 1 == 1 { gates.push(classes[i].clone()) }
+        }
+        let record = new_record("x", "a")
+        record.status = .Active
+        record.last_failure = .Some(FailedAttempt { stage: "design", at: "m", tree_hash: "", gates: gates.clone() })
+        out.push(OutcomeCase { gates, record })
+    }
+    out
+}
+
+/// Summaries that end as those about the files of ari do, or nearly so.
+priv fn worded_outcomes() -> Vec<OutcomeCase> {
+    let out: Vec<OutcomeCase> = []
+    for held in ARI_FILES_HELD {
+        for files in [1u64, 2] {
+            let whole = ari_files_held(files, held.1)
+            let unnumbered = whole[1..].clone()
+            for summary in ["x; $whole", "; $whole", "x; 1$whole", whole, " $whole", "x;$whole", "x: $whole", "x; -$whole", "x; $unnumbered", "x;$unnumbered", "x; $whole\n", "x; $whole."] {
+                out.push(OutcomeCase { gates: [GateResult { gate: .Approval, ok: false, summary: summary.clone() }], record: new_record("x", "a") })
+            }
+        }
+    }
+    out
+}
+
+priv fn compare_outcomes(mut r: Recording, dir: str, title: str, cases: [OutcomeCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    for one in cases {
+        asked.push(members_json([("gates", gate_results_json(one.gates)), ("record", record_json(one.record)), ("stage", clikit.str_json(one.stage))]))
+        own.push(outcome_forms(one.gates, one.record, one.stage))
+    }
+    compare_lines(mut r, dir, title, "gate-outcomes", asked, own)?
+}
+
+test "outcome: gates, stages and waiting tasks are classified as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-outcome")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("gate-outcomes")?
+        compare_outcomes(mut r, t.path(), "mixed", mixed_outcomes())?
+        compare_outcomes(mut r, t.path(), "worded", worded_outcomes())?
+        compare_outcomes(mut r, t.path(), "thrown", thrown_outcomes(101, RECORDED_OUTCOMES))?
+        compare_outcomes(mut r, t.path(), LIVE_TITLE, thrown_outcomes(102, if is_live(r) { live_rounds(LIVE_OUTCOMES) } else { 0 }))?
+        close_recording(r)?
+    }
+}
+
+test "outcome: a stage passes only when each of its gates passed" {
+    let g = std.rand.seeded(103)
+    for _ in 0..2_000 {
+        let gates = thrown_gates(mut g)
+        assert (classify_stage(gates) is .Passed) == gates.all({ gate => gate.ok })
+    }
+}
+
+/// The words around the outcome of a review, as the query `outcome-words` writes them.
+priv fn word_forms(agent: str, files: u64, summary: str) -> str {
+    let summaries: Vec<str> = []
+    for own in SUMMARY_KIND_NAMES { summaries.push(review_summary(agent, own.1)) }
+    let held: Vec<str> = []
+    for own in ARI_FILES_HELD { held.push(ari_files_held(files, own.1)) }
+    let kind: Option<str> = if review_summary_kind(summary) is .Some(found) { .Some(name_of(SUMMARY_KIND_NAMES, found)) } else { .None }
+    compact_json(list_json([
+        texts_json(summaries), texts_json(held), clikit.opt_json(kind), clikit.opt_json(review_summary_agent(summary)), clikit.str_json(question_detail(summary)), clikit.str_json(waiting_instruction(agent, summary)),
+    ]))
+}
+
+test "outcome: the words of a review are read and written as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-words")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("outcome-words")?
+        let g = std.rand.seeded(104)
+        let summaries: Vec<str> = ["the review agent passed the change", "the review agent  passed the change", "the review agent codex passed the change", "the review agent codex gave no verdict", "codex passed the change"]
+        for summary in thrown_texts(105, 60, SUMMARY_PIECES, 5) { summaries.push(summary.clone()) }
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for summary in summaries {
+            let agent = ["codex", "ż🦊", ""][g.below(3)]
+            let files = g.below(4)
+            asked.push(members_json([("agent", clikit.str_json(agent)), ("files", count_json(files)), ("summary", clikit.str_json(summary))]))
+            own.push(word_forms(agent, files, summary))
+        }
+        compare_lines(mut r, t.path(), "words", "outcome-words", asked, own)?
+        close_recording(r)?
+    }
+}
+
+test "outcome: the limit of a review comes from the same setting as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-limit")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("review-limits")?
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for checks in [1.0f64, 1800.0, 1800.5, 2400.0] {
+            for configured in [Option<f64>.None, .Some(30.0), .Some(2.5), .Some(1e21)] {
+                for agent in [Option<ReviewLimitAgent>.None, .Some(ReviewLimitAgent { name: "critic", timeout_seconds: .None }), .Some(ReviewLimitAgent { name: "critic", timeout_seconds: .Some(600.0) })] {
+                    let config = AriConfig { check_timeout_seconds: checks }
+                    config.review.timeout_seconds = configured
+                    let review: Vec<(str, std.json.Value)> = []
+                    if configured is .Some(seconds) { review.push(("timeoutSeconds", number_json(seconds))) }
+                    let reviewer: std.json.Value = .Null
+                    if agent is .Some(one) {
+                        let settings: Vec<(str, std.json.Value)> = []
+                        if one.timeout_seconds is .Some(seconds) { settings.push(("timeoutSeconds", number_json(seconds))) }
+                        reviewer = members_json([("config", js_object(settings)), ("name", clikit.str_json(one.name))])
+                    }
+                    asked.push(members_json([("agent", reviewer), ("checkTimeoutSeconds", number_json(checks)), ("review", js_object(review))]))
+                    own.push(review_limit_detail(review_limit(config, agent)))
+                }
+            }
+        }
+        compare_lines(mut r, t.path(), "limits", "review-limits", asked, own)?
+        close_recording(r)?
+    }
+}

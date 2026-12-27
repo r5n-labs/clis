@@ -9,6 +9,8 @@ priv const RECORD_KEYS: [str; 18] = [
     "approvals", "attempts", "base", "contractHash", "evidence", "gatesHash", "history", "id", "journalStats", "knowledgeUsed", "lastFailure", "lockHashes",
     "notes", "question", "stage", "stageTestHashes", "status", "signatures",
 ]
+/// The hexadecimal digits of a SHA-1 and of a SHA-256.
+priv const COMMIT_HASH_LENGTHS: [u64; 2] = [40, 64]
 priv const CHECK_EVIDENCE_KEYS: [str; 9] = ["command", "durationMs", "exitCode", "expect", "name", "ok", "outputSha256", "outputTail", "timedOut"]
 
 /// `parseRecord` of record-schema.ts: the record of the task `id` in the JSON value `v`.
@@ -26,7 +28,7 @@ priv fn read_record(v: Option<view std.json.Value>) -> TaskRecord fails { Valida
     let raw = read_object(v, "record", RECORD_KEYS)?
     let approvals = read_list(field(raw, "approvals"), "approvals", read_approval)?
     let attempts = read_non_negative_integer(field(raw, "attempts"), "attempts")?
-    let base = read_nullable_string(field(raw, "base"), "base")?
+    let base = read_base(field(raw, "base"), "base")?
     let contract_hash = read_nullable_string(field(raw, "contractHash"), "contractHash")?
     let evidence = read_list(field(raw, "evidence"), "evidence", read_stage_evidence)?
     let gates_hash: Option<str> = if field(raw, "gatesHash").is_none() { .None } else { read_nullable_string(field(raw, "gatesHash"), "gatesHash")? }
@@ -52,6 +54,21 @@ priv fn read_record(v: Option<view std.json.Value>) -> TaskRecord fails { Valida
         id, status, stage, base, contract_hash, gates_hash, lock_hashes, stage_test_hashes, attempts, approvals, evidence, last_failure, notes, knowledge_used, journal_stats, question,
         history, signatures,
     }
+}
+
+/// `readBase`: the commit that a task started at. git gets it as a revision, so an option of git or the name
+/// of a branch is refused.
+priv fn read_base(v: Option<view std.json.Value>, path: str) -> Option<str> fails { ValidationError } {
+    let base = read_nullable_string(v, path)?
+    if base is .Some(text) && !is_commit_hash(text) { fail invalid("$path must be a full commit hash or null, got ${js_string(text)}") }
+    base
+}
+
+/// `COMMIT_HASH`: `/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/`.
+priv fn is_commit_hash(text: str) -> bool {
+    if !COMMIT_HASH_LENGTHS.any({ length => length == text.len() }) { return false }
+    for i in 0..text.len() { if !is_digit(text.byte(i)) && (text.byte(i) < 'a' || text.byte(i) > 'f') { return false } }
+    true
 }
 
 /// Whether the member `key` is there and `null`; an absent one is refused by its reader.

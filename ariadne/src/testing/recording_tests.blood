@@ -56,8 +56,13 @@ priv fn recorded_entries(file: str) -> Vec<(str, str)> {
 /// What the TypeScript code answers to `query` of `scripts/reference.ts` with `inputs`, run in
 /// `cwd`. `title` tells several uses of one query apart.
 priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault } {
-    let hint = "Record the test again with scripts/record.sh when its steps changed"
     if is_live(r) { r.entries.push((title.clone(), reference_text(r, cwd, query, inputs)?)) }
+    next_entry(mut r, title)?
+}
+
+/// The entry that the test asks for next, which has to be the one of `title`.
+priv fn next_entry(mut r: Recording, title: str) -> str fails { clikit.Fault } {
+    let hint = "Record the test again with scripts/record.sh when its steps changed"
     if r.at >= r.entries.len() { fail clikit.fault("Recording", "${r.path} ends before `$title`", hint) }
     let e = r.entries[r.at].clone()
     if e.0 != title { fail clikit.fault("Recording", "${r.path} has `${e.0}` where the test asks for `$title`", hint) }

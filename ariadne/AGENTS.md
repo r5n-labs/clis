@@ -31,16 +31,27 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
+| `domain/workflow/` | what a stage and the next step come to: a design and its sections (`design.blood`), the classes of gate results (`outcomes.blood`), the limit of a review (`review_limit.blood`), the next action (`next.blood`) |
+| `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
+| `domain/decisions/` | what stands in an SSH signature (`sshsig.blood`), a public key (`public_key.blood`) and an allowed signers file (`allowed_signers.blood`, `signer_options.blood`) |
+| `domain/shell/` | a shell command line: its pieces (`scan.blood`), commands and words (`words.blood`), braces (`braces.blood`), programs and their options (`programs.blood`, `sed.blood`), names and paths (`places.blood`), and what one command passes on to a later one (`flow.blood`) |
 | `domain/hooks/` | the agents that ari knows (`adapters.blood`), the types of their hooks (`hook_types.blood`), what is in a payload (`payload.blood`) |
+| `domain/knowledge/` | what is common to all entries: the ranking of a search (`ranking.blood`, `natural_log.blood`), the words of a task (`content_terms.blood`), how alike two texts are (`similarity.blood`, `entry_differences.blood`), which entries a filter keeps (`entry_filter.blood`) and whether two scopes meet (`scope_overlap.blood`, `scope_tokens.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
-| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) |
+| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`), whole directories (`trees.blood`) and the terminal of a command with `--json` (`console.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
+| `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`) |
+| `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
+| `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`), new entries before they are written (`drafts.blood`), notes, lists, searches and archives (`entries.blood`), and an entry that replaces another (`supersede.blood`) |
+| `services/sleep/` | the ledger of changes to the knowledge that can be undone (`ledger.blood`) and what an entry of it says about them (`changes.blood`) |
+| `services/context/` | what an agent reads before a task: the parts that always stand in it (`fixed.blood`), those that may be left out (`candidates.blood`, `failure.blood`), how they fit into a budget (`layout.blood`), the result (`pack.blood`) and `build_context` (`context.blood`) |
 | `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
+| `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -153,10 +164,92 @@ The files of `.ari/` and the values that every part passes on. A type has the na
 
 - Signatures and hashes of other files cover the bytes of a record, a contract and a knowledge entry. Each type has a builder `<type>_json` that puts the members in the order of the TypeScript objects and leaves an absent optional one out; write a value only through it.
 - `gates_hash` of a record is `None` for a file without the member and for one with `null`, and ari writes `null`, as TypeScript does. Hash the bytes of the file, never a record that was read and written again.
-- A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `without_local_ids`, or the one of the privacy scan where TypeScript calls `withPrivateRedaction`. There is no default, so that no caller forgets it.
+- A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `without_local_ids`, or `redact_committed` where TypeScript calls `withPrivateRedaction`. There is no default, so that no caller forgets it.
 - `BUILTIN_PACKS` is the function `builtin_packs()`. Records hold the hash of the gates of a pack, so no character of a pack may change; `PACK_HASHES` in the tests pins each of them.
 - Never change the order of a table of names: refusals list the names in it.
 - The tests change valid files at random places and compare what both versions say (`mangled_texts`). The test `corpus:` compares every record, contract and knowledge entry of this repository; its recording holds only hashes, and files that came later are passed over.
+
+## Secrets, private data and local notes
+
+What ari commits must hold no secret, no private data and nothing of a local entry. A miss is the worst error that this code can make. The rules are those of `privacy.ts`, `privacy-rules.ts`, `privacy-values.ts` and `local-echo.ts`.
+
+| TypeScript | Here |
+|------------|------|
+| `scanPrivacy(text, "commit")` | `scan_privacy(p, text, .Commit)`, `.Import` for texts that a person is about to take over; there is no default |
+| `describeFlag(flag)`, `isFlagDescription(text)` | `describe_flag(flag)`, `is_flag_description(text)` |
+| `redactPrivate(text)` | `redact_private(p, text)` |
+| `localIndex(entries, committed)` | `local_index(e, entries, committed)` |
+| `findLocal(text, index, own)` | `find_local(text, index, own)`; `own` is `.None` for `NO_OWN_SOURCE` |
+| `localEchoes`, `wholeCopies`, `citedLocalIds` | `.echoes`, `.copies` and `unique_ids(found.cited)` of what `find_local` gives |
+| `addedFindings(found, before)`, `redactFound(found)` | `added_findings(found, before)`, `redact_found(found)` |
+| `committedRedaction(root)`, a closure | `CommittedRedaction { patterns, index }` with `redact_committed(redaction, text)`; a closure cannot be returned |
+
+The guard of `privacy-guard.ts` stands on them, and everything that ari writes into a commit passes it. `root` is the root of the working tree; `revision` is the commit whose texts a local entry may repeat, and `.None` stands for that of `exemption_revision(root)`: the base of the active task, or `HEAD`.
+
+| TypeScript | Here |
+|------------|------|
+| `Committable { text, where }` | `Committable { text, place }` |
+| `readLocalTier(root, revision?)` | `read_local_tier(root, revision)` |
+| `heldLocalTier`, `localTierWith` | `held_local_tier(local, committed, strict)` for a caller that holds the lock, `local_tier_with(..)`; `strict` fails for an entry that cannot be read |
+| `committedTexts(root, revision)` | `committed_texts(root, revision)` |
+| `requireCommittable(root, texts, revision?)` | `require_committable(root, texts, revision)` |
+| `withCommittable(root, texts, revision?)`, which returns a function | `let guard = entry_guard(root, texts, revision)?` before the caller takes locks of its own, then `with_guard(guard) { => write }?` inside them |
+| `committedRedaction(root, revision?)` | `committed_redaction(root, revision)`, for `redact_committed` |
+| `withheldText(text, tier)` | `withheld_text(text, tier)` |
+| `privateDataProblems(texts)` | `private_data_problems(tier.patterns, texts)` |
+| `committableMessages(texts, tier)`, `committableFileMessages(path, text, tier)` | `committable_messages(texts, tier)`, `committable_file_messages(path, text, tier)` |
+| `localCopyMessages`, `fileCopyMessages` | `local_copy_messages(texts, tier)`, `file_copy_messages(path, text, tier)` |
+| `keptIndex(kept, tier)`, `keptCopyMessages(texts, kept)` | `kept_index(kept, tier)`, `kept_copy_messages(texts, kept)` |
+| `entryTexts(draft, where, scopeWhere)` | `entry_texts(text, scope, place, scope_place)` |
+| `changedAriFileProblems(root, base, changed, except)` | `changed_ari_file_problems(root, base, changed, except)`; `private` is the field `personal` |
+| `localDirectory(root)`, `localDirectoryIn(common)`, `localPath`, `localIds` | `local_directory(root)`, `local_directory_in(common)`, `local_path(local, id)`, `local_ids(local)` |
+| `listLocalKnowledge`, `readLocalKnowledgeLeniently`, `readLocalEntry` | `list_local_knowledge(local)`, `read_local_leniently(local)`, `read_local_entry(local, id)` |
+| `writeLocalEntry`, `rewriteLocalEntry`, `localIdFor(text, taken)` | `write_local_entry(local, entry)`, `rewrite_local_entry(local, entry)`, `local_id_for(text, mut taken)` |
+| `withLocalLock`, `withImportLock` | `with_local_lock(local) { => .. }`, `with_import_lock(local) { => .. }` |
+| `activeTextBytes`, `requireLocalBudget`, `localFixHint` | `active_text_bytes(entries)`, `require_local_budget(entries, texts, most)`, `local_fix_hint(path)` |
+| `readNoteFile(path)`, `readNoteStdin()` | `read_note_file(path)`, `read_note_stdin()` |
+
+- **The guard refuses whenever it cannot look.** A git command, a lock, a directory or a file that fails is a failure of the guard, and so is a signal. Never turn one into "nothing found": no `?? []`, no `exists_at` in front of a read, no catch that does not ask `is_exit` first. `guard_failures_tests.blood` breaks each of them for every way into the guard; add a new way to its `GUARD_ASKS`.
+- The guard needs the bundle `Guard`. `LocalWarnings` remembers for a whole command which unreadable entries ari has warned about: `main` provides `LocalWarnings.Once`, and so does a test.
+- Read the tier once for a command that checks several texts. The commit is read once for each tier, however many files are checked.
+- Build `p = privacy_patterns()` and `e = echo_patterns()` once for each command and pass them on.
+- `scan_privacy`, `redact_private`, `redact_committed` and `local_index` fail with `PrivacySearchStopped` when a search gives up. That is a refusal of the text: hand it on, and never catch it to go on as if nothing was found. The message has the length of the line or the id of the entry, and never the text itself.
+- Give `CommittedRedaction` `index: .None` in a clone without local entries, never an index of none: that one folds a text with the id of a local entry, which TypeScript leaves as it stands.
+- A step of a record takes the redaction as `record_failure(record, attempt, budget) { text => redact_committed(redaction, text)? }`.
+- Spans are bytes of the folded text, not of the text that was given. `folded_line` of the scan is NFKC without the characters that nobody sees; `folded_text` of the echo normalises once more, so that a letter and its accent join when a hidden character between them is gone.
+- A text without a match keeps every byte. One with a match is written in its folded form, but for the lines of `redact_private` that hold nothing.
+- Lines of private keys and runs of characters are found by loops, because a pattern that looks for them takes too many steps in a long text. A new rule must hold for a line of any length: use a loop, or a pattern whose search `privacy: a text of any length` still gets through.
+- Never put a sample that looks like a secret into a file in one piece. `samples_tests.blood` marks where it is cut with `·`, and `sample` puts it together; `scripts/privacy-texts.ts` does so with `glued`. Recordings hold digests and hexadecimal digits instead of generated texts. The recordings `echo-cases` and `echo-edges` list the tokens of a text in one piece, so give a key there a prefix that no service uses.
+- `scripts/privacy-texts.ts` makes texts with each kind of secret and private data whole, cut, in quotes, over line ends, in look-alikes and in other normal forms, and keys with their lines cut or shifted; `scripts/echo-texts.ts` makes local entries, committed texts and copies of them. `ARIADNE_ROUNDS=<count>` sets how many a recording compares beyond the ones it keeps, and is the seed as well.
+
+## Knowledge and the context of a task
+
+| TypeScript | Here |
+|------------|------|
+| `rankBm25(query, documents)`, `contentTerms(text)`, `similarity(left, right)` | `rank_bm25(query, documents)`, `content_terms(text)`, `similarity(left, right)` |
+| `filterEntries(entries, filter, files)`, `needsFiles(filter)`, `tierOf(entry)` | `filter_entries(entries, filter, files)`, `needs_files(filter)`, `tier_of(id)` |
+| `scopesOverlap(left, right, files)` | `area_meets(area, right)` with `let area = scope_area(left, files)` once for all entries |
+| `globsMayOverlap(a, b)`, `scopeSpecificity(scope, taskScope)` | `globs_may_overlap(a, b)`, `scope_specificity(scope, scope_globs(task_scope))` |
+| `entryDifferences(entries)`, `sameScope(left, right)` | `entry_differences(entries)`, `same_scope(left, right)` |
+| `readDraft`, `noteDraft`, `entryFrom(draft, origin)`, `allocateId(draft, taken)`, `archived(entry, by)` | `read_draft`, `note_draft(config, draft)`, `entry_from(draft, id, origin)`, `allocate_id(draft, mut taken)`, `archived_entry(entry, by)` |
+| `isProtected(entry)`, `isChangeable(entry)`, `protectedBytes`, `keptBytes`, `budgetFor`, `dateOf`, `splitGlobList` | `is_protected(entry.kind)`, `is_changeable(entry.id)`, and the same names in snake case |
+| `createEntry(root, state, draft, origin, { budget, guard })` | `create_entry(root, state, draft, origin, guard, budget)` |
+| `addGlobalNote(root, input)`, `addLocalNote(root, input)` | `add_global_note(root, draft)`, `add_local_note(root, draft)` |
+| `listEntries`, `searchKnowledge`, `showKnowledge`, `archiveKnowledge` | the same names in snake case; the options are `ListOptions` and `ArchiveOptions` |
+| `requireAnyEntry`, `requireEntry`, `requireChangeableEntry`, `requireChangeable`, `rewriteEntry`, `activeSuccessor`, `activeSources`, `repositoryFiles` | the same names in snake case |
+| `supersedeEntry(root, id, input, { force })` | `supersede_entry(root, id, SupersedeInput { .. }, force)` gives `SupersedeResult`, with the warnings for the caller to print |
+| `withSleepLock`, `writeLedger(state, at, body)`, `pruneLedger(state, keep)`, `changesKnowledge(entry)` | `with_sleep_lock(state) { => .. }`, `write_ledger(state, at, work)`, `prune_ledger(state, keep)`, `changes_knowledge(entry.work)` |
+| `carryOutLogged(entry, () => work())` | `carry_out_logged(entry, try { work()? })?` |
+| `plannedRetirements`, `plannedCreations`, `commitRetirements` | the same names in snake case |
+| `buildContext(root, options)` | `build_context(root, ContextOptions { .. })` gives `ContextPack`, and `context_pack_json(pack)` the document |
+| `failureParts(failure, { commandOutput })`, `detailLine`, `summaryLine` | `failure_parts(failure, command_output)`, `detail_line`, `summary_line`, for the prompt of a run too |
+
+- **Never take `std.f64.ln` for a score.** It differs from the logarithm of JavaScript in the last bit for one number in ten, and two entries with the same score then change places. `natural_log` rounds every value correctly.
+- A change of an entry runs inside `with_sleep_lock` and reads the entry again there; a new entry takes its id inside `with_knowledge_ids_lock`. A change of more than one file goes through `write_ledger` and `carry_out_logged` first, so that a change that stops half way says how to take it back. Reading the ledger and undoing an entry of it come with the sleep pass.
+- A caller builds the guard before it takes a lock, and writes through it inside.
+- The bytes of a context are part of its contract: agents keep it by its `sha256`. Every length in `layout.blood` is one of bytes, and `footer_reserve` counts on the longest last line that can come out. Change neither without the sweeps of `context_tests.blood`, which ask for the context at one budget after another.
+- Text that a person, an agent or a check wrote gets into the context only through `quoted`, `item_text`, `fenced_block`, `code_span` or `one_line`. The story `quoting` has a text for every line end and every start of a block of Markdown.
+- The query `memory` does the same steps in a repository for each version and compares the answers, the commands of git and the files of the knowledge, the ledger, the local entries and the journal after each. `StandingClock` and `StandingDate` hold the time still.
 
 ## Waits and signals
 
@@ -238,6 +331,264 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - `write_through_links` follows a link to the file that it names, also when nothing stands there yet; `write_atomically` of the store replaces the link.
 - The tests of `edit_json` write values as a person might (`untidy`), change them at random places and compare the edits. Add a file that went wrong to `PINNED_EDITS`.
 
+## Gates
+
+| TypeScript | Here |
+|------------|------|
+| `designTemplate(title, required)`, `designReport(reading)` | `design_template(title, required)`, `design_report(DesignReading { .. })`; `requirements` are the fields `sections` and `traceable` |
+| `classifyStage`, `gateClass`, `escalationOf`, `escalationQuestion`, `unavailableProblems`, `isWaiting`, `holdsWaitingResult`, `approvalsSinceWait`, `notesSinceWait`, `waitingInstruction`, `questionDetail` | the same names in snake case, with the enums `StageClass` and `GateClass` |
+| `reviewSummary(agent, kind)`, `reviewSummaryKind`, `reviewSummaryAgent`, `ariFilesHeld(count, held)` | the same names in snake case, with the enums `ReviewSummaryKind` and `AriFileHeld` |
+| `reviewLimit(config, agent)`, `reviewLimitDetail` | `review_limit(config, agent)`, `review_limit_detail`; the agent is a `ReviewLimitAgent { name, timeout_seconds }` or none |
+| `nextAction(input)`, `startableTasks(tasks, candidates)` | `next_action(NextInput { .. })`, `startable_tasks(tasks, candidates)`, and `next_action_json` for the document |
+| `gateResult(gate, ok, summary, details, checks)` | `GateResult { gate, ok, summary, details, checks }` |
+| `runSpecs(specs, expect, cwd, progress)` | `run_specs(specs, expect, cwd, label)`; `command_specs(checks)` makes the commands of a contract |
+| `runConfigSpecs(trust, action, ..)` | ask for trust, then `run_specs` |
+| `announcedProgress(label, notify)`, `QUIET_PROGRESS`, `Notify` | the label of `run_specs`, `.None` for silence, and the service `Progress`: a command that has somewhere to write provides a layer of it, every other one `Progress.Quiet` |
+| `checkRun`, `describeCheck`, `failingChecks`, `checkEvidence` | the same names in snake case, and `check_run_json` |
+| `withBaseWorktree(root, base, use, settings)` | `with_base_worktree(root, base, settings) { directory => .. }` |
+| `evaluateRegression(input)` | `evaluate_regression(RegressionInput { .. }) { action => .. }`, where the closure fails when nobody trusts the configuration (`requireTrustedConfig`) |
+| `artifactResult({ .., tier })`, `workingArtifact`, `textArtifact`, `isStructured` | `artifact_result(ArtifactInput { .. }) { text => .. }`, where the closure gives what must not be committed (`committableFileMessages`) and `[]` stands for `tier: null`; the others have the same names in snake case, and `artifact_gate(gate)` gives the `ArtifactGate` of a `Gate` |
+| `scaffoldDesigns(root, pack, id, title)` | `scaffold_designs(root, pack, id, title)` |
+
+- **A gate that could not run has not passed.** `CheckEvidence.ok` comes from `check_evidence` alone: a command that was killed, ran out of time or could not start is neither the pass nor the failure that a stage expects. A failure of a wait is no evidence at all and goes on to the caller.
+- **The worktree of a base commit goes on every path.** `with_base_worktree` takes it away after a result, after a failure and after a signal, under `Interrupts.Unheard`. It touches what git keeps for a worktree only when that names the very directory that it made. Never add or remove a worktree in another way.
+- The regression gate copies the changed test files into that worktree. A link on the way there is replaced by a directory first, so that nothing is written outside of it.
+- `needs { Gates }` stands for all that evaluating a gate takes.
+- A course in `regression_courses()` is a repository, a gate and the environment; both versions run it, and the recording holds the result, the messages, every git command and what is left. Its commands print what they find, so the output tells how the worktree looked.
+
+## Workflow
+
+The shapes that the other parts of the port may rely on. **Nothing in this section exists yet**: `services/workflow/` gets it once context, signed decisions and the processes of agents are there. Write no substitute for one of these functions; leave the call out, and say so in the contract of your task.
+
+The gates (`services/gates.ts`):
+
+```blood
+priv struct StageInput {
+    root: str
+    task: Task
+    pack: Pack
+    config: AriConfig
+}
+
+priv fn evaluate_stage(input: StageInput, mut ledger: Option<Ledger>) -> Vec<GateResult> needs { Workflow } fails { clikit.Fault }
+priv fn scoped_test_hashes(root: str, config: AriConfig, contract: Contract) -> Map<str, str> needs { Programs } fails { clikit.Fault }
+priv fn reviewed_state(root: str, stage: Stage, id: str) -> ReviewedState needs { Programs, std.sys.Random } fails { clikit.Fault }
+priv fn hash_differences(expected: Map<str, str>, actual: Map<str, str>) -> Vec<str>
+```
+
+The life of a task (`services/workflow.ts`; `finish_stage` comes from `services/run-loop.ts`):
+
+```blood
+priv struct CreateOptions {
+    pack: Option<str> = .None
+    scope: Vec<str> = []
+    priority: Option<Priority> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct CreatedTask {
+    task: Task
+    contract_path: str
+    designs: Vec<ScaffoldedDesign>
+}
+
+priv struct StageInstruction {
+    stage: str
+    instruction: str
+}
+
+priv struct StartedTask {
+    task: Task
+    next: StageInstruction
+}
+
+priv struct StageCheck {
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    ok: bool
+    contract_changed: bool
+    gates_changed: bool
+}
+
+priv struct CompletionOptions {
+    /// The task that has to be the active one.
+    task: Option<str> = .None
+    /// Records nothing for a stage that did not pass.
+    success_only: bool = false
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum CompletionOutcome {
+    Advanced,
+    Done,
+    Failed,
+    Blocked,
+    Waiting,
+    Unavailable,
+}
+
+priv struct StageCompletion {
+    outcome: CompletionOutcome
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    next: Option<StageInstruction>
+    attempts: u64
+    budget: u64
+    recorded: bool
+    warnings: Vec<str>
+}
+
+/// A completion, and the snapshot that ari made because the stage advanced.
+priv struct FinishedStage {
+    completion: StageCompletion
+    snapshot: Option<str>
+}
+
+priv struct AmendOptions {
+    onto: Option<str> = .None
+    signer: Option<DecisionSigner> = .None
+}
+
+priv struct BlockedTask {
+    task: Task
+    /// Why parts of the question were left out of the record.
+    withheld: Vec<str>
+}
+
+priv struct ResolvedTask {
+    task: Task
+    knowledge_id: Option<str>
+}
+
+priv struct TaskFilter {
+    statuses: Option<Vec<TaskStatus>> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct TaskView {
+    task: Task
+    /// What to do now, for a task that is active or blocked.
+    next: Option<StageInstruction>
+    active: bool
+}
+
+priv fn create_task(root: str, title: str, options: CreateOptions) -> CreatedTask needs { Workflow } fails { clikit.Fault }
+priv fn ready_task(root: str, id: str) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn start_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
+priv fn start_draft_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
+priv fn check_active(root: str, mut ledger: Option<Ledger>) -> StageCheck needs { Workflow } fails { clikit.Fault }
+priv fn complete_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> StageCompletion needs { Workflow } fails { clikit.Fault }
+priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> FinishedStage needs { Workflow } fails { clikit.Fault }
+priv fn frozen_inputs_changed(root: str, id: str) -> bool needs { Programs } fails { clikit.Fault }
+priv fn amend_task(root: str, id: str, reason: str, options: AmendOptions) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask needs { Workflow } fails { clikit.Fault }
+priv fn resolve_task(root: str, id: str, answer: str, signer: Option<DecisionSigner>) -> ResolvedTask needs { Workflow } fails { clikit.Fault }
+priv fn approve_stage(root: str, id: str, by: str, signer: Option<DecisionSigner>) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn note_on_task(root: str, text: str, by_run: bool) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn next_action_for(root: str) -> NextAction needs { Programs } fails { clikit.Fault }
+priv fn tasks_matching(root: str, filter: TaskFilter) -> TaskListing needs { std.sys.Fs } fails { clikit.Fault }
+priv fn show_task(root: str, id: str) -> TaskView needs { Programs } fails { clikit.Fault }
+```
+
+What the commands print (`services/documents.ts`, `services/task-notes.ts`, `services/done-amendment.ts`):
+
+```blood
+priv struct NoteInput {
+    global: bool = false
+    local: bool = false
+    kind: Option<str> = .None
+    scope: Option<Vec<str>> = .None
+    supersedes: Option<str> = .None
+    force: bool = false
+}
+
+priv enum NoteDocument {
+    Task { task: str, index: u64, note: TaskNoteLine },
+    Knowledge(KnowledgeEntry),
+    Superseded(SupersedeResult),
+    Local(KnowledgeEntry),
+}
+
+/// A note as it got into the record of the task.
+priv struct TaskNoteLine {
+    at: str
+    text: str
+}
+
+priv fn check_document(root: str) -> StageCheck needs { Workflow } fails { clikit.Fault }
+priv fn done_document(root: str) -> FinishedStage needs { Workflow } fails { clikit.Fault }
+priv fn is_completed(outcome: CompletionOutcome) -> bool
+priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails E) -> NoteDocument needs { Workflow } fails { clikit.Fault, E }
+priv fn context_document(root: str, id: Option<str>, budget: Option<f64>) -> ContextPack needs { Programs } fails { clikit.Fault }
+priv fn parse_statuses(values: [str]) -> Vec<TaskStatus> fails { clikit.Fault }
+priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_text: str) needs { Programs } fails { clikit.Fault }
+```
+
+- `Workflow` is the bundle of all that changing a task takes: `Gates`, `Guard` and `TrustPrompt`, and what signed decisions and the processes of agents add to it. A caller writes `needs { Workflow }`, so that a new service in it changes no other part. What only reads asks for `Programs` or `std.sys.Fs`.
+- A result carries the `Task`, and its document comes from a function with the name of the result: `created_task_json`, `started_task_json`, `blocked_task_json`, `stage_check_json`, `finished_stage_json`, `task_view_json`, `task_list_json` and `note_document_json`. So `newTaskDocument`, `readyDocument`, `startDocument`, `blockDocument` and `listDocument` have no counterpart. A stage that did not pass is `!check.ok` or `!is_completed(outcome)`, and the command turns it into its exit code.
+- The ledger is a parameter of its own and `mut`, because the review gate writes down in it which reviews it started, and `run-loop` reads them afterwards. `check_document` and `done_document` take it from the environment; give `.None` where no run is involved.
+- The clock is always `std.sys.Clock`, there is no parameter for it. A test sets it with a layer.
+- Expected failures that a caller tells apart have a tag: `FrozenGatesChanged`, `TaskDoneOnBranch`, `PointerNotRestored`, `TreeChangedDuringGates` and `UnwritableScope`. Compare with the constant, `f.tag == FROZEN_GATES_CHANGED`, never with a text.
+- `CompletionOutcome.Unavailable` and `CompletionOutcome.Waiting` are not failures of the task and cost no attempt. An interrupted wait is neither: it fails, and nothing is recorded.
+## Signatures
+
+| TypeScript | Here |
+|------------|------|
+| `sshsigEvidence(armoured)` | `signer_evidence(armoured)` gives `SignerEvidence { key_type, namespace_name, hash_algorithm, touch }` or fails with `SignerRefused { why }`; `touch` is `sk`, a `SignerTouch` |
+| `parsePublicKey(text)`, `keyFingerprint(text)` | `signer_key(text)` gives `SignerKey { key_type, key }`, `signer_fingerprint(text)` |
+| `parseSignerLine(line)` | `signer_line(line)` |
+| `keyListing(text, principal, publicKey, now)` | `signer_listing(text, principal, public_key, now)` gives `.Listed` or `.Unlisted(window)`; `now` is in milliseconds |
+| `windowText(window)`, `unreadableLine(text)` | `signer_window_text(window)`, `signer_unreadable_line(text)` |
+| `listsPrincipal(text, principal)` | `signer_lists_principal(text, principal)` |
+| `signerChanges(before, after)` | `signer_changes(before ?? "", after ?? "")` |
+
+- Nothing here proves a signature: only `ssh-keygen` does. Ask `signer_evidence` after it, never instead of it.
+- Anybody can write a signature or a list. Check a length against what is left before you add it to a place, and never take a count from the text as the size of something.
+- `workingSigners` and `signersAt` read the file from the disk and from git, so they come with the state.
+- The tests make a key with `ssh-keygen` in a temporary directory. Its signature differs in each run, so a recording keeps only what does not depend on the key.
+
+## Shell commands
+
+| TypeScript | Here |
+|------------|------|
+| `shellCommands(text)`, `everyCommand(text)` | `shell_commands(text)`, `shell_every_command(text)?` give `ShellCommand`s |
+| `gitCall(args)`, `baseName(word)` | `shell_git_call(args)`, `shell_base_name(word)` |
+| `SHELL`, `SHELL_CODE`, `INTERPRETER`, `runsCode(name)` | `is_shell_name(name)`, `is_shell_code_option(word)`, `is_interpreter_name(name)`, `shell_runs_code(name)` |
+| `commandWords`, `simpleWords`, `isReader`, `runnerOf` | `shell_command_words`, `shell_simple_words`, `is_shell_reader`, `shell_runner`, each with a `ShellCommand` |
+| `isOption`, `operands`, `sedScripts`, `SED_SUBSTITUTION` | `is_shell_option`, `shell_operands`, `shell_sed_scripts`, `is_sed_substitution` |
+| `braceWords(word)` | `shell_brace_words(word)` |
+| `Place`, `Placed` | `ShellPlace`, `ShellPlaced`; `closer` is a place in the list |
+| `expandNames`, `plainNames`, `readings` | `shell_expanded_names(text, placed)`, `shell_plain_names(text)`, `shell_readings(path, place)` |
+| `tokensOf(text, code)`, `runnerScript(runner)` | `shell_parts(text, code)`, `shell_runner_script(runner)` |
+| `flowOf(placed, i)`, `isQuiet(placed, i)` | `let flows = shell_flows(placed)` once for a list, then `shell_flow(placed, flows, i)`, `is_shell_quiet(placed, flows, i, flow)` |
+| `feedsLater(placed, i, flow.outputs)`, `fedRunner(placed)` | `shell_feeds_later(flows, i)`, `shell_fed_runner(placed, flows)` |
+
+- The hook decides by these words which commands it stops, so a word that is split in another way is a hole. Compare each change on generated lines with `ARIADNE_ROUNDS=100000 sh ariadne/scripts/record.sh <checkout> -k shell:`; more than 60,000 rounds also compare every line of four signs. `<checkout>` needs the corrected `shell-braces.ts`, which came after ariadne 0.18.0: the one before it counts some sequences for ever, so the query refuses it.
+- The order of the rules in `shell_token` is the order of the alternatives in the pattern `TOKEN` of shell-words.ts.
+- An agent writes these lines. Read each text once, call nothing that calls itself for each level, and work out for the whole list what every command asks for: a hook that is slow on a long line may be ended before it answers. `shell_every_command` reads each level again for the one above it, so it refuses more than 1,000 levels and stops when `Interrupts.Until` says that the time is over. The hook turns that failure into its answer that it could not check the command; never go on with the commands read so far.
+- `placeCommands` looks at the disk, so it comes with the state. Until then the tests take the places from TypeScript.
+
+## Trust
+
+| TypeScript | Here |
+|------------|------|
+| `requireTrustedConfig({ config, root }, action)` | `require_trusted_config(TrustContext { root, config }, action)?` |
+| `isTrusted(context, commands)` | `is_trusted(context, commands)?` |
+| `trustStatus(root, config)`, `needsTrust(status)` | `trust_status(root, config)?`, `needs_trust(status)`; the state is a `TrustState` |
+| `grantTrust(root, config, shown)`, `withdrawTrust(root, sha256)` | `grant_trust(root, config, shown)?`, `withdraw_trust(root, sha256)?` |
+| `carryTrust(root, edit)` of `services/trust/carry.ts` | `carry_trust(root) { => .. }?`; the `carryTrust` of the run queue is another function |
+| `trustSubject`, `commandLines`, `askToTrust`, `trustedByEnvironment` | `trust_subject`, `trust_command_lines`, `ask_to_trust`, `trusted_by_environment` |
+| `readTrustRecord`, `trustedHashes` and the others of `record.ts` and `repository.ts` | the same names in snake case |
+| `showOrGrantTrust`, `revokeTrust` of `commands/trust-mode.ts` | the same names in snake case; `trust_report_json` and `revoke_report_json` give the documents, `render_trust` and `render_revoke` the texts |
+
+- **Whatever starts a command that the configuration or a pack names calls `require_trusted_config` first**, or asks `is_trusted` with the exact command where nobody can be asked. The checks of a contract are not among them.
+- When something cannot be read, the answer is no: a configuration or a pack is a failure for the caller, and a record that is damaged, too large or not the own one counts as none. Never catch one of these failures to go on.
+- A new way to run a command from a file of the repository belongs into `trust_document` and into `trusted_commands`: the first one asks again after a change, the second one shows the command. Leave a new section out of the document while it is not set, because every record that people have holds the digest of today.
+- `clikit.can_ask(false)` in the guard is right for `--json` only because the command line provides `JsonConsole` then. Keep it that way for every command with a document.
+- A test of trust has a home of its own, and `trust_act` stops when the records would lie outside its directory. Never let one reach the records of the person who runs the tests.
+
 ## Agents, the active task and its scope
 
 | TypeScript | Here |
@@ -261,11 +612,12 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/ariadne`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail.
+- For many made inputs whose answers nobody reads, use `assert_same_digests` in place of `answer` and `assert_same_lines`: the recording then keeps a digest for every 20 lines, and a run of `record.sh` still compares each line. Keep in full what a person may want to look up.
 - `scripts/reference-kit.ts` holds what the queries share. Give each area a file of its own, `scripts/reference-<area>.ts`, and add one line for it to `scripts/reference.ts`.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

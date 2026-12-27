@@ -22,7 +22,7 @@ impl RemovableFile for UserHooksFile {
     fn is_managed(target: Self, text: Option<str>) -> bool fails { clikit.Fault } { hook_set_in_text(user_hooks(target.agent, target.file), text)? }
     fn without_ari(target: Self, text: str) -> Option<str> fails { clikit.Fault } {
         let remaining = without_hook_set(user_hooks(target.agent, target.file), text)?
-        if owns_user_file(target.agent) && members_of(member_value(members_of(remaining), HOOKS_KEY) ?? .Null).is_empty() { return .None }
+        if owns_user_file(target.agent) && object_members(member_value(object_members(remaining), HOOKS_KEY) ?? .Null).is_empty() { return .None }
         .Some(json_object_text(.Some(text.clone()), remaining)?)
     }
 }

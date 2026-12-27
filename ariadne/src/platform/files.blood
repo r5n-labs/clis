@@ -9,9 +9,10 @@ priv const DEFAULT_TEMPORARY_DIRECTORY: str = "/tmp"
 /// How many links to something missing `canonical_path` follows.
 priv const LINK_LIMIT: u64 = 40
 
-/// The failure of the system call `call` for `path`, in the words of Node.
+/// The failure of the system call `call` for `path`, in the words of Node, which leave an empty path out.
 priv fn file_fault(call: str, path: str, e: std.sys.IoError) -> clikit.Fault {
-    plain_fault("${system_words(e.kind)}, $call '$path'")
+    let place = if path.is_empty() { "" } else { " '$path'" }
+    plain_fault("${system_words(e.kind)}, $call$place")
 }
 
 /// The name and the words that Node has for a failure of the operating system.

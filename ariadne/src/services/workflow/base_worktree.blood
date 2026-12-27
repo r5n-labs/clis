@@ -1,0 +1,67 @@
+namespace ariadne
+
+/// A temporary worktree, and the directory that git keeps for it once git has told it.
+priv struct BaseWorktree {
+    directory: str
+    admin: Option<str> = .None
+}
+
+/// `withBaseWorktree`: hands `use` a directory with the commit `base` of the repository `root` checked out,
+/// without running a hook. `settings` are words that stand before the git command. The worktree is gone
+/// when this returns, whatever happened, and no other worktree is touched.
+priv fn with_base_worktree<T>(root: str, base: str, settings: [str], use: str -> T fails E) -> T needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, E } {
+    let made = make_temporary(BASE_WORKTREE_PREFIX)?
+    errdefer remove_temporary(made)
+    let worktree = BaseWorktree { directory: real_path(made)? }
+    errdefer remove_base_worktree(root, worktree) ?? ()
+    add_base_worktree(root, base, settings, mut worktree)?
+    let given = use(worktree.directory)?
+    remove_base_worktree(root, worktree)?
+    given
+}
+
+priv fn add_base_worktree(root: str, base: str, settings: [str], mut worktree: BaseWorktree) needs { Programs } fails { clikit.Fault } {
+    let directory = worktree.directory.clone()
+    let runner = without_hooks()
+    runner.settings.append_move(settings.to_vec())
+    let added = run_git_by(runner, root, ["worktree", "add", "--detach", directory.clone(), base.clone()], GitOptions { vars: [("GIT_INDEX_FILE", .None)], allowed: [SUCCESS, FATAL] })?
+    if added.exit_code != SUCCESS { fail plain_fault("git worktree add $directory $base failed in $root: ${git_errors(added.stderr)}") }
+    let told = run_git(directory, ["rev-parse", "--absolute-git-dir"], GitOptions { vars: without_git_location(), allowed: [SUCCESS, FATAL] })?
+    let admin = js_trimmed(told.stdout)
+    if told.exit_code == SUCCESS && administers(admin, directory) { worktree.admin = .Some(admin) }
+}
+
+/// Removes the worktree from git and from the disk. A signal does not end this, so that a clean-up after
+/// one is complete. Where git gives up, because a check removed `.git` or git was stopped while it made the
+/// worktree, its directory for this worktree goes by hand, and only when it names this one.
+priv fn remove_base_worktree(root: str, worktree: BaseWorktree) needs { Programs, FileMode } fails { clikit.Fault } {
+    let directory = worktree.directory.clone()
+    provide { Interrupts.Unheard } {
+        let vars = absolute_path_vars()
+        vars.push(("GIT_INDEX_FILE", .None))
+        let removed: Option<str> = output_of(Program { argv: ["git", "worktree", "remove", "--force", directory.clone()], cwd: root.clone(), vars }) ?? .None
+        let gone = try remove_all(directory)
+        if removed.is_none() {
+            let admin: Option<str> = if worktree.admin.is_some() { worktree.admin.clone() } else { admin_of(root, directory) }
+            if admin is .Some(place) && administers(place, directory) { remove_all(place)? }
+        }
+        gone?
+    }
+}
+
+/// The directory that the repository `root` keeps for its worktree `directory`, found without git.
+priv fn admin_of(root: str, directory: str) -> Option<str> needs { std.sys.Fs } {
+    let .Ok(places) = try git_locations(root) else { return .None }
+    let worktrees = join_path(places.common, WORKTREES_DIRECTORY)
+    for name in names_in(worktrees) ?? [] {
+        let place = join_path(worktrees, name)
+        if administers(place, directory) { return .Some(place) }
+    }
+    .None
+}
+
+/// `administers`: whether git keeps the directory `admin` for the worktree `directory` and for no other.
+priv fn administers(admin: str, directory: str) -> bool needs { std.sys.Fs } {
+    let link: Option<str> = read_pointer(join_path(admin, BACK_LINK_FILE)) ?? .None
+    if link is .Some(text) { resolve_path(admin, js_trimmed(text)) == join_path(directory, GIT_ENTRY) } else { false }
+}

@@ -1,0 +1,91 @@
+namespace ariadne
+
+priv const RECORDED_ECHOES: u64 = 200
+priv const LIVE_ECHOES: u64 = 4_000
+
+@derive(std.Json)
+priv struct GivenSource {
+    id: str
+    text: str
+}
+
+/// What `scripts/reference-echo.ts` is asked: what `text` gives away of `entries`, and what of that
+/// the earlier text `before` did not.
+@derive(std.Json)
+priv struct EchoCase {
+    entries: Vec<GivenSource>
+    committed: Vec<str>
+    own: Option<u64>
+    text: str
+    before: Option<str>
+}
+
+priv fn case_index(p: EchoPatterns, given: EchoCase) -> LocalIndex fails { clikit.Fault } {
+    let entries: Vec<LocalSource> = []
+    for entry in given.entries { entries.push(LocalSource { id: entry.id.clone(), text: entry.text.clone() }) }
+    local_index(p, entries, given.committed)?
+}
+
+priv fn shown_span(span: TextSpan) -> str {
+    "${span.start}-${span.end}"
+}
+
+priv fn shown_token(token: Option<EchoToken>) -> str {
+    if token is .Some(kind) { name_of(ECHO_TOKENS, kind).clone() } else { "-" }
+}
+
+priv fn listed_or_dash(items: [str], joint: str) -> str {
+    if items.is_empty() { "-" } else { std.text.join(items.to_vec(), joint) }
+}
+
+/// The findings as `shown` of `scripts/reference-echo.ts` writes them.
+priv fn shown_findings(found: LocalFindings) -> str {
+    let cited: Vec<str> = []
+    for citation in found.cited { cited.push("${citation.id}@${shown_span(citation.span)}") }
+    let echoes: Vec<str> = []
+    for echo in found.echoes {
+        let matches: Vec<str> = []
+        for own in echo.matches { matches.push("${name_of(ECHO_KINDS, own.kind)}/${shown_token(own.token)}@${shown_span(own.span)}") }
+        echoes.push("${echo.entry}:${name_of(ECHO_KINDS, echo.kind)}/${shown_token(echo.token)}[${std.text.join(matches, ",")}]")
+    }
+    "cited ${listed_or_dash(cited, ",")} copies ${listed_or_dash(found.copies, ",")} echoes ${listed_or_dash(echoes, " ")}"
+}
+
+/// The five answers to a case: the tokens of its text, what it gives away, the ids in it, the redacted
+/// text, and what the earlier text did not give away.
+priv fn echo_answers(p: EchoPatterns, given: EchoCase) -> Vec<str> fails { clikit.Fault } {
+    let index = case_index(p, given)?
+    let found = find_local(given.text, index, given.own)
+    let tokens: Vec<str> = []
+    for token in searched("the text", try distinctive_tokens(p, given.text))? { tokens.push("${name_of(ECHO_TOKENS, token.kind)} ${token.value}") }
+    let added = if given.before is .Some(before) { shown_findings(added_findings(found, find_local(before, index, given.own))) } else { "-" }
+    [compact_json(texts_json(tokens)), shown_findings(found), listed_or_dash(unique_ids(found.cited), ","), js_string(redact_found(found)), added]
+}
+
+priv fn echo_answer(p: EchoPatterns, given: EchoCase, digested: bool) -> str {
+    let .Ok(parts) = try echo_answers(p, given) else { return "stopped" }
+    if !digested { return std.text.join(parts, " | ") }
+    let out: Vec<str> = []
+    for part in parts { out.push(short_digest(part)) }
+    std.text.join(out, " ")
+}
+
+test "echo: generated texts give away of generated entries what they do in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-echo")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("echo-made")?
+        let p = echo_patterns()
+        assert_guard_answers("made", answer(mut r, "made", t.path(), "echo-made", ["1", "$RECORDED_ECHOES"])?) { text => echo_answer(p, std.json.decode<EchoCase>(text) ?? empty_case(), true) }
+        if is_live(r) {
+            let rounds = "${live_rounds(LIVE_ECHOES)}"
+            let more = reference_text(r, t.path(), "echo-made", [rounds.clone(), rounds.clone()])?
+            assert_guard_answers("more", more) { text => echo_answer(p, std.json.decode<EchoCase>(text) ?? empty_case(), true) }
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn empty_case() -> EchoCase {
+    EchoCase { entries: [], committed: [], own: .None, text: "", before: .None }
+}
