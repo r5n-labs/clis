@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { requireOwnHome } from "./own-home";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
+import { loopActs } from "./reference-loop";
 import { memoryActs, StandingDate, standAt } from "./reference-memory";
 import { filesUnder, withoutReasons } from "./reference-store";
 
@@ -196,7 +197,7 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
 }
 
 async function actsIn(root: string): Promise<Record<string, Act>> {
-  const groups = [guardActs, memoryActs, taskActs, documentActs];
+  const groups = [guardActs, memoryActs, taskActs, documentActs, (place: string) => loopActs(place, timeless)];
   return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
 

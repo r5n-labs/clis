@@ -1,0 +1,64 @@
+namespace ariadne
+
+/// `an agent that gives no result`: it exits with 2 and changes nothing, and then gives a result in between, so
+/// that the count of the turns without one begins again. A change of ari's own record is no change.
+priv const NO_RESULT_STORY: str = r#"
+["agents",{"fake":"exit 2"},{"run":{"retries":1,"retryDelaySeconds":0}}]
+["trust"]
+["readied","Say nothing","say-nothing",{}]
+["runAgent",{"agent":"fake","task":"say-nothing"}]
+["agents",{"fake":"n=$(cat .git/turns 2>/dev/null || echo 0); echo $((n+1)) >.git/turns; case $n in 1|4) echo $n >>src/try.txt; exit 1 ;; 2) exit 7 ;; *) exit 2 ;; esac"},{"run":{"retries":1,"retryDelaySeconds":0}}]
+["trust"]
+["runAgent",{"agent":"fake","task":"say-nothing"}]
+["agents",{"fake":"echo >>.ari/tasks/say-nothing.json; exit 2"},{"run":{"retries":0,"retryDelaySeconds":0}}]
+["trust"]
+["sh","cp .ari/tasks/say-nothing.json .git/record"]
+["runAgent",{"agent":"fake","task":"say-nothing"}]
+["sh","cp .git/record .ari/tasks/say-nothing.json"]
+["agents",{"fake":"true"},{"run":{"retries":0,"retryDelaySeconds":0}}]
+["trust"]
+["runAgent",{"agent":"fake","task":"say-nothing"}]
+"#
+
+/// `is stopped at the turn limit with its group`, `that writes the work and then outlives its limit` and `an
+/// agent's own timeoutSeconds wins`. An attempt is spent for none of them.
+priv const LIMIT_STORY: str = r#"
+["agents",{"fake":"sleep 60 & echo $! >.git/child; sleep 60"},{"run":{"retries":1,"retryDelaySeconds":0,"turnTimeoutSeconds":2}}]
+["trust"]
+["readied","Take too long","take-too-long",{"budget":{"attempts":1},"checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
+["runAgent",{"agent":"fake"}]
+["sh","if kill -0 \"$(cat .git/child)\" 2>/dev/null; then echo runs; else echo gone; fi >.ari/child"]
+["remove",".ari/child"]
+["agents",{"fake":"echo half >src/half.txt; sleep 60"},{"run":{"retries":0,"retryDelaySeconds":0,"turnTimeoutSeconds":2}}]
+["trust"]
+["runAgent",{"agent":"fake"}]
+["agents",{"fake":{"script":"sleep 3; echo own >>src/half.txt; exit 1","timeoutSeconds":30}},{"run":{"retries":0,"turnTimeoutSeconds":2}}]
+["trust"]
+["runAgent",{"agent":"fake"}]
+["resolveTask","take-too-long","Go on",false]
+["agents",{"fake":{"script":"echo done >src/done.txt; sleep 60","timeoutSeconds":2.5}},{"run":{"retries":0,"turnTimeoutSeconds":40}}]
+["trust"]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// An agent that runs `ari done` or blocks the task and then outlives its limit, or exits as if nothing had
+/// come of it: the record has its result.
+priv const OWN_RESULT_STORY: str = r#"
+["put",".ari/packs/twice.yaml","name: twice\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
+["agents",{"fake":"if [ ! -f .git/first ]; then touch .git/first; \"$HOME/bin/ari\" 2026-01-05T10:01:00.000Z done; sleep 60; fi; \"$HOME/bin/ari\" 2026-01-05T10:02:00.000Z block own-result 'Which API?'; exit 9"},{"run":{"retries":0,"turnTimeoutSeconds":8}}]
+["trust"]
+["readied","Own result","own-result",{"pack":"twice"}]
+["runAgent",{"agent":"fake"}]
+"#
+
+test "run: an agent that gives no result, or gives it too late, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("run-silent")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-silent")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let stories: [(str, str); 3] = [("no-result", NO_RESULT_STORY), ("limit", LIMIT_STORY), ("own-result", OWN_RESULT_STORY)]
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        close_recording(r)?
+    }
+}

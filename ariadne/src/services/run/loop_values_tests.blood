@@ -1,0 +1,244 @@
+namespace ariadne
+
+priv const RECORDED_LEADS: u64 = 40
+priv const LIVE_LEADS: u64 = 300
+/// The gates of one lead that only a live run asks for: the TypeScript code reads the whole task for each lead.
+priv const LIVE_LEAD_FAILURES: u64 = 12
+priv const RECORDED_RESULTS: u64 = 120
+priv const LIVE_RESULTS: u64 = 8_000
+priv const LIVE_ROUTES: u64 = 1_500
+priv const RESULT_TIMES: [str; 4] = ["2026-01-05T10:00:00.000Z", "2026-01-05T10:01:00.000Z", "2026-01-05T10:02:00.000Z", ""]
+priv const RESULT_STAGES: [str; 3] = ["design", "implement", ""]
+priv const ROUTED_AGENTS: [str; 4] = ["alpha", "beta:sharp", "beta", "10"]
+priv const LEAD_TASK: str = "lead"
+
+priv fn attempt_json(attempt: StageAttempt) -> std.json.Value {
+    js_object([
+        ("attempts", count_json(attempt.attempts)), ("budget", count_json(attempt.budget)), ("gates", gate_results_json(attempt.gates)), ("outcome", clikit.str_json(name_of(COMPLETION_OUTCOMES, attempt.outcome))),
+        ("question", clikit.opt_json(attempt.question)), ("stage", clikit.str_json(attempt.stage)),
+    ])
+}
+
+/// `lead` as the query `run-leads` gets it.
+priv fn lead_json(lead: PromptLead) -> std.json.Value {
+    match lead {
+        .Nothing => js_object([("kind", clikit.str_json("none"))]),
+        .Interrupted => js_object([("kind", clikit.str_json("interrupted"))]),
+        .Silent(cause) => js_object([("kind", clikit.str_json("silent")), ("cause", clikit.str_json(cause))]),
+        .Failure(attempt) => js_object([("kind", clikit.str_json("failure")), ("attempt", attempt_json(attempt))]),
+        .Notes(notes) => {
+            let out: Vec<std.json.Value> = []
+            for note in notes { out.push(note_json(note)) }
+            js_object([("kind", clikit.str_json("notes")), ("notes", js_list(out))])
+        },
+    }
+}
+
+/// The lead of the story step whose JSON is `v`, the other way round.
+priv fn lead_of(v: std.json.Value) -> PromptLead fails { ValidationError } {
+    match member_text(v, "kind") {
+        "interrupted" => .Interrupted,
+        "silent" => .Silent(member_text(v, "cause")),
+        "notes" => .Notes(read_list(field(v, "notes"), "notes", read_note)?),
+        "failure" => {
+            let .Some(own) = field(v, "attempt") else { return .Nothing }
+            .Failure(StageAttempt {
+                outcome: .Failed, stage: member_text(own, "stage"), gates: read_list(field(own, "gates"), "gates", read_gate_result)?, attempts: read_non_negative_integer(field(own, "attempts"), "attempts")?,
+                budget: read_non_negative_integer(field(own, "budget"), "budget")?, question: member_or_none(own, "question"),
+            })
+        },
+        _ => .Nothing,
+    }
+}
+
+priv fn failure_lead(attempts: u64, gates: [GateResult]) -> PromptLead {
+    .Failure(StageAttempt { outcome: .Failed, stage: "implement", gates: gates.to_vec(), attempts, budget: 3, question: .None })
+}
+
+/// The leads that the TypeScript tests pin, and the edges of what a failure shows.
+priv fn chosen_leads() -> Vec<PromptLead> {
+    let out: Vec<PromptLead> = [.Nothing, .Interrupted, .Silent("the agent fake exited with 2 and changed nothing"), .Silent(""), .Silent("two\nlines"), .Notes([]), failure_lead(1, [])]
+    for count in [0u64, 1, 20, 21] {
+        let details: Vec<str> = []
+        for i in 0..count { details.push("file $i is outside the scope") }
+        out.push(failure_lead(2, [GateResult { gate: .Scope, ok: false, summary: "$count files outside the scope", details }]))
+    }
+    let checks = [ended_check("works", "still broken\n", false), ended_check("quiet", "", false), ended_check("fine", "all is well", true), ended_check("a `b`\nc", "```\nfenced\n```", false)]
+    out.push(failure_lead(3, [GateResult { gate: .Artifact, ok: true, summary: "there" }, GateResult { gate: .Checks, ok: false, summary: "3 of 4 checks fail", checks: checks.to_vec() }, GateResult { gate: .Review, ok: true, summary: "passed", checks: checks.to_vec() }]))
+    let notes: Vec<Note> = []
+    for text in ["Split the parser section", "- a list\n- of two", "```\ncode\n```", "# Heading", "  indented", "", "żółć \u{1F600}\u{2028}x"] { notes.push(Note { at: FIRST_TIME, text: text.clone(), promoted: false }) }
+    out.push(.Notes(notes))
+    out
+}
+
+priv fn thrown_lead(mut g: std.rand.Rng, failures: u64) -> PromptLead {
+    if g.below(6) == 0 { return .Silent(thrown(mut g, CONTEXT_WORDS, 6)) }
+    if g.below(5) == 0 {
+        let notes: Vec<Note> = []
+        for _ in 0..1 + g.below(4) * failures { notes.push(Note { at: thrown_time(mut g), text: thrown(mut g, CONTEXT_WORDS, 9), promoted: g.below(2) == 0 }) }
+        return .Notes(notes)
+    }
+    let gates: Vec<GateResult> = []
+    for _ in 0..failures {
+        for gate in thrown_failure(mut g).gates { gates.push(gate.clone()) }
+        if g.below(8) > 0 || gates.is_empty() { continue }
+        let last = gates.len() - 1
+        for i in 0..15 + g.below(10) { gates[last].details.push("$i ${thrown(mut g, CONTEXT_WORDS, 1)}") }
+    }
+    failure_lead(g.below(9), gates)
+}
+
+test "run: the prompt says why the agent gets one more turn, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-leads")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let project = std.path.join(dir, "project")
+        let r = recording("run-leads")?
+        build_fixture(project, TASK_FIXTURE)?
+        put(std.path.join(project, ".ari/tasks/$LEAD_TASK.md"), plain_contract())?
+        put(std.path.join(project, ".ari/tasks/$LEAD_TASK.json"), "${compact_json(record_json(new_record(LEAD_TASK, FIRST_TIME)))}\n")?
+        let g = std.rand.seeded(211)
+        for (title, count, failures) in [("leads", RECORDED_LEADS, 1u64), (LIVE_TITLE, live_rounds(LIVE_LEADS), LIVE_LEAD_FAILURES)] {
+            let leads: Vec<PromptLead> = if title == LIVE_TITLE { [] } else { chosen_leads() }
+            for _ in 0..count { leads.push(thrown_lead(mut g, failures)) }
+            let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+            for lead in leads {
+                asked.push(lead_json(lead))
+                assert lead_of(parse_js(compact_json(lead_json(lead)))?)? == lead
+                own.push(js_string(if lead_text(lead) is .Some(text) { "$PROMPT_SECTION_BREAK$text" } else { "" }))
+            }
+            compare_lines(mut r, dir, title, "run-leads", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// A record after a turn, and what was known before it.
+priv struct ResultCase {
+    view: TaskView
+    before: TurnMark
+}
+
+/// A contract with a budget of four attempts.
+priv fn plain_contract() -> str {
+    contract_of([
+        ("budget", js_object([("attempts", count_json(4))])), ("checks", js_object([("works", texts_object([("run", "true")]))])),
+        ("criteria", js_list([js_object([("checks", texts_json(["works"])), ("id", clikit.str_json("AC-1")), ("text", clikit.str_json("It works"))])])), ("scope", texts_json(["src/**"])), ("title", clikit.str_json("Plain")),
+    ], "Goal.\n")
+}
+
+priv fn result_view(record: TaskRecord, stage: Option<str>) -> TaskView fails { clikit.Fault } {
+    let contract = parse_contract("x", plain_contract(), AriConfig {})?
+    let next: Option<StageInstruction> = if stage is .Some(name) { .Some(StageInstruction { stage: name.clone(), instruction: "Do it." }) } else { .None }
+    TaskView { task: Task { contract, record: record.clone() }, next, active: true }
+}
+
+priv fn result_event(type_: HistoryType, stage: Option<str>) -> HistoryEvent {
+    HistoryEvent { at: FIRST_TIME, type_, stage: stage.clone() }
+}
+
+/// Every status with every last event, and a failure that is old, new, of another stage or not there.
+priv fn chosen_results() -> Vec<ResultCase> fails { clikit.Fault } {
+    let out: Vec<ResultCase> = []
+    let gates = [GateResult { gate: .Checks, ok: false, summary: "1 of 1 checks fail" }, GateResult { gate: .Approval, ok: false, summary: "stage design has no approval" }]
+    for (_, status) in TASK_STATUSES {
+        for (_, type_) in HISTORY_TYPES {
+            for failure in 0..4u64 {
+                let record = new_record("x", FIRST_TIME)
+                record.status = status
+                record.attempts = 2
+                record.question = if status is .Blocked { .Some("Which API?") } else { .None }
+                record.history.push(result_event(type_, .Some("implement")))
+                if failure > 0 { record.last_failure = .Some(FailedAttempt { stage: if failure == 3 { "implement" } else { "design" }, at: RESULT_TIMES[failure].clone(), tree_hash: "x", gates: gates[failure / 3..].to_vec() }) }
+                let last_failure_at: Option<str> = if failure == 0 { .None } else { .Some(RESULT_TIMES[1].clone()) }
+                out.push(ResultCase { view: result_view(record, .Some("design"))?, before: TurnMark { history: 1, last_failure_at } })
+            }
+        }
+    }
+    out
+}
+
+priv fn thrown_result_case(mut g: std.rand.Rng) -> ResultCase fails { clikit.Fault } {
+    let record = thrown_wait(mut g)
+    record.attempts = g.below(5)
+    record.history = []
+    if g.below(3) == 0 { record.question = .Some(thrown(mut g, CONTEXT_WORDS, 2)) }
+    for _ in 0..g.below(6) {
+        let stage: Option<str> = if g.below(4) == 0 { .None } else { .Some(RESULT_STAGES[g.below(RESULT_STAGES.len)].clone()) }
+        let type_ = if g.below(3) > 0 { [HistoryType.Advanced, .Done, .Failed][g.below(3)] } else { HISTORY_TYPES[g.below(HISTORY_TYPES.len)].1 }
+        record.history.push(result_event(type_, stage))
+    }
+    let known: Option<str> = if record.last_failure is .Some(failure) && g.below(2) == 0 { .Some(failure.at.clone()) } else if g.below(2) == 0 { .Some("m") } else { .None }
+    let stage: Option<str> = if g.below(6) == 0 { .None } else { .Some(RESULT_STAGES[g.below(RESULT_STAGES.len)].clone()) }
+    ResultCase { view: result_view(record, stage)?, before: TurnMark { history: g.below(record.history.len() + 3), last_failure_at: known } }
+}
+
+priv fn attempt_or_null(attempt: Option<StageAttempt>) -> std.json.Value {
+    if attempt is .Some(own) { attempt_json(own) } else { .Null }
+}
+
+test "run: what the record tells of a turn, and the failure to go on from, as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-results")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("run-results")?
+        let g = std.rand.seeded(212)
+        for (title, count) in [("results", RECORDED_RESULTS), (LIVE_TITLE, live_rounds(LIVE_RESULTS))] {
+            let cases: Vec<ResultCase> = if title == LIVE_TITLE { [] } else { chosen_results()? }
+            for _ in 0..count { cases.push(thrown_result_case(mut g)?) }
+            let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+            for one in cases {
+                let stage: Option<str> = if one.view.next is .Some(next) { .Some(next.stage.clone()) } else { .None }
+                asked.push(js_object([
+                    ("attempts", count_json(one.view.task.contract.attempts)), ("before", js_object([("history", count_json(one.before.history)), ("lastFailureAt", clikit.opt_json(one.before.last_failure_at))])),
+                    ("record", record_json(one.view.task.record)), ("stage", clikit.opt_json(stage)),
+                ]))
+                own.push(compact_json(js_list([attempt_or_null(recorded_result(one.view, one.before)), attempt_or_null(newest_failure(one.view))])))
+            }
+            compare_lines(mut r, t.path(), title, "run-results", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn routes_line(config: std.json.Value, agent: Option<str>) -> str {
+    let read = try parse_config(config)
+    match read {
+        .Err(f) => "refused ${js_string(f.message)} | ${js_string(f.hint)}",
+        .Ok(own) => {
+            let out: Vec<std.json.Value> = []
+            for route in planned_routes(own, agent) { out.push(if route is .Some(ref_) { js_object([("agent", clikit.str_json(ref_.agent)), ("model", clikit.opt_json(ref_.model))]) } else { .Null }) }
+            "ok ${compact_json(js_list(out))}"
+        },
+    }
+}
+
+test "run: the agents that a run may need are checked in the order of the settings, as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-routes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("run-routes")?
+        let g = std.rand.seeded(213)
+        let agents: Vec<(str, std.json.Value)> = []
+        for name in ["alpha", "beta", "10"] { agents.push((name.clone(), js_object([("command", texts_json(["x", PROMPT_PLACEHOLDER]))]))) }
+        for (title, count) in [("routes", 40u64), (LIVE_TITLE, live_rounds(LIVE_ROUTES))] {
+            let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+            for i in 0..count {
+                let routing: Vec<(str, std.json.Value)> = []
+                if i > 0 && g.below(3) > 0 { routing.push(("default", if g.below(4) == 0 { .Null } else { clikit.str_json(ROUTED_AGENTS[g.below(ROUTED_AGENTS.len)]) })) }
+                let stages: Vec<(str, std.json.Value)> = []
+                for stage in ["red", "2", "green", "1", "design"] { if i > 0 && g.below(3) == 0 { stages.push((stage.clone(), clikit.str_json(ROUTED_AGENTS[g.below(ROUTED_AGENTS.len)]))) } }
+                routing.push(("stages", js_object(stages)))
+                let config = js_object([("agents", js_object(agents.clone())), ("routing", js_object(routing))])
+                let agent: Option<str> = if g.below(4) == 0 { .Some("alpha") } else { .None }
+                let members: Vec<(str, std.json.Value)> = [("config", copied(config))]
+                if agent is .Some(name) { members.push(("agent", clikit.str_json(name))) }
+                asked.push(js_object(members))
+                own.push(routes_line(config, agent))
+            }
+            compare_lines(mut r, t.path(), title, "run-routes", asked, own)?
+        }
+        close_recording(r)?
+    }
+}

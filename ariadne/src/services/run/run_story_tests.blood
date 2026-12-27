@@ -1,0 +1,118 @@
+namespace ariadne
+
+/// `starts the next task`, `counts one attempt per turn`, the replacement patterns and the placeholders in the
+/// prompt of run.test.ts, and the plain run of run-turns.test.ts. The last two runs begin in one millisecond.
+priv const RUN_TURNS_STORY: str = r#"
+["agents",{"fake":"mkdir -p src; echo done >src/done.txt; echo agent-noise"},{}]
+["trust"]
+["readied","Add the feature","add-the-feature",{}]
+["runAgent",{"agent":"fake"}]
+["runFiles"]
+["at","2026-01-05T10:02:00.000Z"]
+["remove","src/done.txt"]
+["commit"]
+["agents",{"fake":"echo to-stderr >&2; if [ -f .git/second ]; then echo done >src/done.txt; time=2026-01-05T10:04:00.000Z; else time=2026-01-05T10:03:00.000Z; fi; touch .git/second; \"$HOME/bin/ari\" $time done"},{}]
+["trust"]
+["readied","Finish it yourself","finish-it-yourself",{"budget":{"attempts":2},"checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
+["runAgent",{"agent":"fake","hooks":false}]
+["agents",{"fake":{"command":["sh","-c","printf '%s\\n=== turn ===\\n' \"$1\" >>\"$HOME/prompts.log\"; echo \"model=$2\"","agent","{prompt}","{model}"],"model":"m1"}},{}]
+["trust"]
+["commit"]
+["readied","Keep the text","keep-the-text",{"checks":{"works":{"run":"echo '$$ $& $` $1 {model} and {prompt}'"}}}]
+["runAgent",{"agent":"fake"}]
+["commit"]
+["readied","Keep it again","keep-it-again",{}]
+["runAgent",{"agent":"fake","task":"keep-it-again","model":"m2"}]
+["runFiles"]
+"#
+
+/// `feeds failures back and stops when the attempt budget is spent`. A person answers, and the next run goes on.
+priv const RUN_BUDGET_STORY: str = r#"
+["agents",{"fake":"echo more >>src/partial.txt; exit 3"},{"run":{"retries":0}}]
+["trust"]
+["readied","Never done","never-done",{"budget":{"attempts":2},"checks":{"works":{"run":"echo still broken; exit 1"}}}]
+["readied","Another one","another-one",{}]
+["runAgent",{"agent":"fake","task":"never-done"}]
+["runAgent",{"agent":"fake","task":"another-one"}]
+["runAgent",{"agent":"fake"}]
+["runAgent",{"agent":"fake","task":"never-done"}]
+["resolveTask","never-done","Use the retry helper",false]
+["at","2026-01-05T10:01:00.000Z"]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// `stops without another attempt when the agent blocks the task` and `refuses a blocked task that no worktree
+/// holds`.
+priv const RUN_BLOCKS_STORY: str = r#"
+["agents",{"fake":"\"$HOME/bin/ari\" 2026-01-05T10:06:00.000Z block ask-somebody 'Which API?'"},{}]
+["trust"]
+["readied","Ask somebody","ask-somebody",{}]
+["runAgent",{"agent":"fake"}]
+["sh","git add -A; git commit -qm blocked"]
+["remove",".git/ari/active.json"]
+["runAgent",{"agent":"fake"}]
+["runAgent",{"agent":"fake","task":"ask-somebody"}]
+"#
+
+/// What cannot run. A refusal comes before the task starts, whatever the order of what is wrong.
+priv const RUN_REFUSED_STORY: str = r#"
+["runAgent",{"agent":"fake"}]
+["runAgent",{}]
+["agents",{"fake":"true"},{}]
+["runAgent",{"agent":"fake"}]
+["createTask","Only a draft",{}]
+["runAgent",{"agent":"fake"}]
+["runAgent",{"agent":"fake","task":"only-a-draft"}]
+["runAgent",{"agent":"fake","task":"missing"}]
+["readied","Not trusted","not-trusted",{}]
+["runAgent",{"agent":"fake","task":"not-trusted"}]
+["runAgent",{"agent":"nobody","task":"missing"}]
+["runAgent",{"agent":"fake","task":"not-trusted","model":"x"}]
+["trust"]
+["put","src/done.txt","done\n"]
+["runAgent",{"agent":"fake","task":"not-trusted"}]
+["commit"]
+["runAgent",{"agent":"fake","task":"not-trusted"}]
+["runAgent",{"agent":"fake","task":"not-trusted"}]
+["put",".ari/config.json","{\"agents\":7}"]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// `finishes only its own task when the worktree's pointer moves during a turn`.
+priv const RUN_POINTER_STORY: str = r#"
+["agents",{"fake":"printf '{\"since\":\"2026-12-01T00:00:00.000Z\",\"task\":\"the-other\"}' >.git/ari/active.json"},{}]
+["trust"]
+["begun","The other","the-other",{}]
+["remove",".git/ari/active.json"]
+["readied","The own","the-own",{}]
+["runAgent",{"agent":"fake","task":"the-own"}]
+["remove",".git/ari/active.json"]
+["runAgent",{"agent":"fake","task":"the-own"}]
+["agents",{"fake":"echo done >src/done.txt"},{}]
+["trust"]
+["remove",".git/ari/active.json"]
+["runAgent",{"agent":"fake","task":"the-own"}]
+"#
+
+/// `prints the warnings of the stages it finishes`: the directory of the snapshots cannot be written, then a
+/// design is too large for one.
+priv const RUN_WARNINGS_STORY: str = r#"
+["put",".ari/packs/thrice.yaml","name: thrice\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n  - name: third\n    instruction: Do the third part.\n    gates: [{ kind: artifact, path: '.ari/designs/{id}.md' }]\n"]
+["agents",{"fake":"echo done >src/done.txt; if [ -f .git/large ]; then head -c 1048577 /dev/zero >.ari/designs/warn-me.md; fi"},{}]
+["trust"]
+["readied","Warn me","warn-me",{"pack":"thrice"}]
+["sh","mkdir -p .git/ari .ari/designs; echo 'x' >.git/ari/snapshots"]
+["runAgent",{"agent":"fake"}]
+"#
+
+test "run: turns of an agent until the task is done, blocked or out of attempts, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("run-turns")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let stories: [(str, str); 6] = [("turns", RUN_TURNS_STORY), ("budget", RUN_BUDGET_STORY), ("blocks", RUN_BLOCKS_STORY), ("refused", RUN_REFUSED_STORY), ("pointer", RUN_POINTER_STORY), ("warnings", RUN_WARNINGS_STORY)]
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        close_recording(r)?
+    }
+}

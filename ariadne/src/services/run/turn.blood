@@ -65,7 +65,7 @@ priv service RunHooks {
 }
 
 /// A run that nobody takes note of.
-priv layer RunHooks.Nobody: RunHooks {
+pub layer RunHooks.Nobody: RunHooks {
     fn holds_agents() -> bool { false }
     fn on_spawn(_group: GroupIdentity, _mark: TurnMark) fails { clikit.Fault } {}
     fn on_exit() fails { clikit.Fault } {}

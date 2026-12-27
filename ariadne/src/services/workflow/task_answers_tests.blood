@@ -98,7 +98,7 @@ priv fn begin_task(root: str, state: str, id: str) needs { Workflow } fails { cl
 }
 
 /// What Blood gives for the step `name` of the query `tasks` in the project `root`: a step of its own, or one
-/// of `document_act`.
+/// of `loop_act`.
 priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
     let (state, a, b) = (join_path(root, STATE_PLACE), text_at(args, 0), text_at(args, 1))
     .Some(match name {
@@ -159,7 +159,7 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             let _ = grant_trust(root, config, trust_status(root, config)?)?
             return .None
         },
-        _ => return document_act(root, name, args)?,
+        _ => return loop_act(root, name, args)?,
     })
 }
 
