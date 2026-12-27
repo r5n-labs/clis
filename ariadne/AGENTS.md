@@ -933,6 +933,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/ariadne`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail.
+- **`reference-network.ts` reaches only the process that loads it, not a program that this one starts.** A session start of the TypeScript ari lets a second, detached ari ask the registry for a newer release. So a query that starts the whole program adds `NO_UPDATE_CHECK` of `reference-hook-events.ts` to its environment.
 - For many made inputs whose answers nobody reads, use `assert_same_digests` in place of `answer` and `assert_same_lines`: the recording then keeps a digest for every 20 lines, and a run of `record.sh` still compares each line. Keep in full what a person may want to look up.
 - `scripts/reference-kit.ts` holds what the queries share. Give each area a file of its own, `scripts/reference-<area>.ts`, and add one line for it to `scripts/reference.ts`.
 
