@@ -1,0 +1,57 @@
+namespace ariadne
+
+/// Stand-ins for agents in the `bin` of the user, and a repository whose configuration names them.
+priv const AGENT_REPOSITORY: str = r#"mkdir bin; cat >bin/stand-in <<'END'
+#!/bin/sh
+printf '<%s>' "$@"; echo; pwd -P; : >ran
+env | cut -d= -f1 | grep -vxE '_|PWD|OLDPWD|SHLVL' | sort | tr '\n' ' '
+END
+cat >bin/slow <<'END'
+#!/bin/sh
+echo begun; exec sleep 8
+END
+cat >bin/parent <<'END'
+#!/bin/sh
+exec 2>/dev/null; rm -f ready
+(trap 'sleep 0.3; echo late; exit' TERM; : >ready; while :; do sleep 0.05; done) &
+until [ -e ready ]; do sleep 0.05; done; echo first
+END
+cat >bin/loud <<'END'
+#!/bin/sh
+head -c $1 /dev/zero | tr '\0' x; sleep 0.3
+END
+chmod 755 bin/*
+git init -q -b main work; cd work; mkdir .ari; printf '%s' 'CONFIG' >.ari/config.json; git add -A; git commit -qm one"#
+priv const AGENT_CONFIG: str = r#"{"agents":{"stand-in":{"command":["stand-in","-p","{prompt}"],"roles":["task","review"]},"open":{"command":["stand-in","{prompt}"],"inheritEnv":true},"slow":{"command":["slow","{prompt}"],"timeoutSeconds":1},"patient":{"command":["slow","{prompt}"],"timeoutSeconds":60},"parent":{"command":["parent","{prompt}"],"roles":["task","review"]},"loud":{"command":["loud","{prompt}"]},"missing":{"command":["missing-agent","{prompt}"],"roles":["task","review"]}}}"#
+
+test "agent: an agent of a repository runs once a person trusts its commands, as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("agent-story", QueueStory {
+            script: AGENT_REPOSITORY.replace("CONFIG", AGENT_CONFIG),
+            acts: r#"["work","runAgent",{"agent":"stand-in","role":"task"},"Do it",{}]
+["work","runAgent",{"agent":"stand-in","role":"review"},"Do it",{"held":true}]
+["work","runAgent",{"agent":"missing","role":"task"},"Do it",{}]
+["work","runAgent",{"agent":"nobody","role":"task"},"Do it",{}]
+["work","sh","ls; ls -A ../.ari 2>/dev/null || echo no state"]
+["work","trustConfig"]
+["work","runAgent",{"agent":"stand-in","role":"task"},"Do it",{}]
+["work","runAgent",{"agent":"stand-in","role":"review"},"two\nlines",{"held":true}]
+["work","runAgent",{"agent":"open","role":"task"},"",{}]
+["work","sh","ls"]
+["work","runAgent",{"agent":"slow","role":"task"},"x",{}]
+["work","runAgent",{"agent":"slow","role":"task"},"x",{"seconds":0.4}]
+["work","runAgent",{"agent":"patient","role":"task"},"x",{"seconds":0.4}]
+["work","runAgent",{"agent":"parent","role":"task"},"x",{}]
+["work","runAgent",{"agent":"parent","role":"review"},"x",{}]
+["work","runAgent",{"agent":"loud","role":"task"},"1048576",{}]
+["work","runAgent",{"agent":"loud","role":"task"},"1048577",{}]
+["work","runAgent",{"agent":"missing","role":"task"},"x",{}]
+["work","runAgent",{"agent":"missing","role":"review"},"x",{}]
+["work","runAgent",{"agent":"stand-in","role":"task"},"x",{"huge":true}]
+["work","sh","rm ran held; sed 's/\"-p\"/\"-q\"/' .ari/config.json >new; mv new .ari/config.json"]
+["work","runAgent",{"agent":"stand-in","role":"task"},"Do it",{}]
+["work","runAgent",{"agent":"stand-in","role":"task"},"Do it",{"held":true}]
+["work","sh","ls"]"#,
+        })?
+    }
+}

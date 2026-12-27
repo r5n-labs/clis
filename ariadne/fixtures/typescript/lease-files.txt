@@ -1,0 +1,69 @@
+=== acts
+work paths []
+ok {"branch":"<dir>/work/.git/ari/run/branch.json","common":"<dir>/work/.git","lock":"<dir>/work/.git/ari/run/lock.json","locks":"<dir>/work/.git/ari/run/locks","logs":"<dir>/work/.git/ari/run/logs","mainCheckout":"<dir>/work","reports":"<dir>/work/.git/ari/run/reports","run":"<dir>/work/.git/ari/run","tasks":"<dir>/work/.git/ari/run/tasks","turns":"<dir>/work/.git/ari/run/turns","workers":"<dir>/work/.git/ari/run/workers"}
+work leaseIds []
+ok []
+work listLeases []
+ok []
+work readLease ["a"]
+ok null
+work updateLease ["a","blocked",1]
+ok null
+work removeLease ["a"]
+ok null
+work files [".git/ari"]
+ok ["run/ 755","run/locks/ 755","run/locks/tasks/ 755"]
+work writeLease [{"version":1,"task":"a","run":"2026-01-05-120000","worktree":"<dir>/work/a","branch":"ari/task/a","fork":"f0","state":"creating","reason":"é  \n","action":{"cwd":"/x","command":"ls"},"pid":41,"start":"s","agent":{"pid":42,"pgid":43,"start":null,"since":"t","exited":true,"history":0,"lastFailureAt":"u"},"commit":"c","tip":"d","step":"rebase","updated":"2026-01-05T12:00:00.000Z","unavailableRuns":2,"skippedRuns":3,"interrupted":true,"interruptedRuns":4}]
+ok {"action":{"command":"ls","cwd":"/x"},"agent":{"exited":true,"history":0,"lastFailureAt":"u","pgid":43,"pid":42,"since":"t","start":null},"branch":"ari/task/a","commit":"c","fork":"f0","interrupted":true,"interruptedRuns":4,"pid":41,"reason":"é  \n","run":"2026-01-05-120000","skippedRuns":3,"start":"s","state":"creating","step":"rebase","task":"a","tip":"d","unavailableRuns":2,"updated":"2026-01-05T12:00:00.000Z","version":1,"worktree":"<dir>/work/a"}
+work writeLease [{"version":1,"task":"b","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":9007199254740991,"start":null,"agent":null,"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok {"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":9007199254740991,"reason":null,"run":"r","skippedRuns":0,"start":null,"state":"running","step":null,"task":"b","tip":null,"unavailableRuns":0,"updated":"","version":1,"worktree":""}
+work files [".git/ari/run/tasks"]
+ok ["a.json 644 {\n  \"action\": {\n    \"command\": \"ls\",\n    \"cwd\": \"/x\"\n  },\n  \"agent\": {\n    \"exited\": true,\n    \"history\": 0,\n    \"lastFailureAt\": \"u\",\n    \"pgid\": 43,\n    \"pid\": 42,\n    \"since\": \"t\",\n    \"start\": null\n  },\n  \"branch\": \"ari/task/a\",\n  \"commit\": \"c\",\n  \"fork\": \"f0\",\n  \"interrupted\": true,\n  \"interruptedRuns\": 4,\n  \"pid\": 41,\n  \"reason\": \"é  \\n\",\n  \"run\": \"2026-01-05-120000\",\n  \"skippedRuns\": 3,\n  \"start\": \"s\",\n  \"state\": \"creating\",\n  \"step\": \"rebase\",\n  \"task\": \"a\",\n  \"tip\": \"d\",\n  \"unavailableRuns\": 2,\n  \"updated\": \"2026-01-05T12:00:00.000Z\",\n  \"version\": 1,\n  \"worktree\": \"<dir>/work/a\"\n}\n","b.json 644 {\n  \"action\": null,\n  \"agent\": null,\n  \"branch\": \"\",\n  \"commit\": null,\n  \"fork\": \"\",\n  \"pid\": 9007199254740991,\n  \"reason\": null,\n  \"run\": \"r\",\n  \"start\": null,\n  \"state\": \"running\",\n  \"step\": null,\n  \"task\": \"b\",\n  \"tip\": null,\n  \"unavailableRuns\": 0,\n  \"updated\": \"\",\n  \"version\": 1,\n  \"worktree\": \"\"\n}\n"]
+work readLease ["a"]
+ok {"action":{"command":"ls","cwd":"/x"},"agent":{"exited":true,"history":0,"lastFailureAt":"u","pgid":43,"pid":42,"since":"t","start":null},"branch":"ari/task/a","commit":"c","fork":"f0","interrupted":true,"interruptedRuns":4,"pid":41,"reason":"é  \n","run":"2026-01-05-120000","skippedRuns":3,"start":"s","state":"creating","step":"rebase","task":"a","tip":"d","unavailableRuns":2,"updated":"2026-01-05T12:00:00.000Z","version":1,"worktree":"<dir>/work/a"}
+work updateLease ["a","leftover",0]
+ok {"action":{"command":"ls","cwd":"/x"},"agent":{"exited":true,"history":0,"lastFailureAt":"u","pgid":43,"pid":42,"since":"t","start":null},"branch":"ari/task/a","commit":"c","fork":"f0","interrupted":true,"interruptedRuns":4,"pid":41,"reason":"é  \n","run":"2026-01-05-120000","skippedRuns":0,"start":"s","state":"leftover","step":"rebase","task":"a","tip":"d","unavailableRuns":2,"updated":"2026-01-05T12:00:00.000Z","version":1,"worktree":"<dir>/work/a"}
+work updateLease ["b","skipped",7]
+ok {"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":9007199254740991,"reason":null,"run":"r","skippedRuns":7,"start":null,"state":"skipped","step":null,"task":"b","tip":null,"unavailableRuns":0,"updated":"","version":1,"worktree":""}
+work listLeases []
+ok [{"action":{"command":"ls","cwd":"/x"},"agent":{"exited":true,"history":0,"lastFailureAt":"u","pgid":43,"pid":42,"since":"t","start":null},"branch":"ari/task/a","commit":"c","fork":"f0","interrupted":true,"interruptedRuns":4,"pid":41,"reason":"é  \n","run":"2026-01-05-120000","skippedRuns":0,"start":"s","state":"leftover","step":"rebase","task":"a","tip":"d","unavailableRuns":2,"updated":"2026-01-05T12:00:00.000Z","version":1,"worktree":"<dir>/work/a"},{"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":9007199254740991,"reason":null,"run":"r","skippedRuns":7,"start":null,"state":"skipped","step":null,"task":"b","tip":null,"unavailableRuns":0,"updated":"","version":1,"worktree":""}]
+work files [".git/ari"]
+ok ["run/ 755","run/locks/ 755","run/locks/tasks/ 755","run/tasks/ 755","run/tasks/a.json 644 {\n  \"action\": {\n    \"command\": \"ls\",\n    \"cwd\": \"/x\"\n  },\n  \"agent\": {\n    \"exited\": true,\n    \"history\": 0,\n    \"lastFailureAt\": \"u\",\n    \"pgid\": 43,\n    \"pid\": 42,\n    \"since\": \"t\",\n    \"start\": null\n  },\n  \"branch\": \"ari/task/a\",\n  \"commit\": \"c\",\n  \"fork\": \"f0\",\n  \"interrupted\": true,\n  \"interruptedRuns\": 4,\n  \"pid\": 41,\n  \"reason\": \"é  \\n\",\n  \"run\": \"2026-01-05-120000\",\n  \"start\": \"s\",\n  \"state\": \"leftover\",\n  \"step\": \"rebase\",\n  \"task\": \"a\",\n  \"tip\": \"d\",\n  \"unavailableRuns\": 2,\n  \"updated\": \"2026-01-05T12:00:00.000Z\",\n  \"version\": 1,\n  \"worktree\": \"<dir>/work/a\"\n}\n","run/tasks/b.json 644 {\n  \"action\": null,\n  \"agent\": null,\n  \"branch\": \"\",\n  \"commit\": null,\n  \"fork\": \"\",\n  \"pid\": 9007199254740991,\n  \"reason\": null,\n  \"run\": \"r\",\n  \"skippedRuns\": 7,\n  \"start\": null,\n  \"state\": \"skipped\",\n  \"step\": null,\n  \"task\": \"b\",\n  \"tip\": null,\n  \"unavailableRuns\": 0,\n  \"updated\": \"\",\n  \"version\": 1,\n  \"worktree\": \"\"\n}\n"]
+work put [".git/ari/run/tasks/10.json","{"]
+ok null
+work put [".git/ari/run/tasks/9.json",{"version":2}]
+ok null
+work put [".git/ari/run/tasks/B.json","{"]
+ok null
+work put [".git/ari/run/tasks/a.b.json","{"]
+ok null
+work put [".git/ari/run/tasks/c.txt","{"]
+ok null
+work put [".git/ari/run/tasks/.json","{"]
+ok null
+work leaseIds []
+ok ["10","9","a","b"]
+work readLease ["10"]
+Exit <dir>/work/.git/ari/run/tasks/10.json is not valid JSON | Delete <dir>/work/.git/ari/run/tasks/10.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work readLease ["9"]
+Exit Invalid run lease <dir>/work/.git/ari/run/tasks/9.json: version 2 is not supported | Delete <dir>/work/.git/ari/run/tasks/9.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work updateLease ["9","running",0]
+Exit Invalid run lease <dir>/work/.git/ari/run/tasks/9.json: version 2 is not supported | Delete <dir>/work/.git/ari/run/tasks/9.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work listLeases []
+Exit <dir>/work/.git/ari/run/tasks/10.json is not valid JSON | Delete <dir>/work/.git/ari/run/tasks/10.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work readableLeases []
+ok [{"action":{"command":"ls","cwd":"/x"},"agent":{"exited":true,"history":0,"lastFailureAt":"u","pgid":43,"pid":42,"since":"t","start":null},"branch":"ari/task/a","commit":"c","fork":"f0","interrupted":true,"interruptedRuns":4,"pid":41,"reason":"é  \n","run":"2026-01-05-120000","skippedRuns":0,"start":"s","state":"leftover","step":"rebase","task":"a","tip":"d","unavailableRuns":2,"updated":"2026-01-05T12:00:00.000Z","version":1,"worktree":"<dir>/work/a"}]
+work removeLease ["10"]
+ok null
+work removeLease ["9"]
+ok null
+work removeLease ["b"]
+ok null
+work leaseIds []
+ok ["a"]
+work put [".git/ari/run/tasks/d.json/x","1"]
+ok null
+work readableLeases []
+ EISDIR: illegal operation on a directory, read |  | 
+work listLeases []
+ EISDIR: illegal operation on a directory, read |  | 

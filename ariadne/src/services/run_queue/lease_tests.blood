@@ -1,0 +1,217 @@
+namespace ariadne
+
+priv const LEASE_REPOSITORY: str = "git init -q -b main work; cd work; git commit -q --allow-empty -m one"
+priv const FULL_LEASE: str = r#"{"version":1,"task":"a","run":"2026-01-05-120000","worktree":"<dir>/work/a","branch":"ari/task/a","fork":"f0","state":"creating","reason":"é \u2028\n","action":{"cwd":"/x","command":"ls"},"pid":41,"start":"s","agent":{"pid":42,"pgid":43,"start":null,"since":"t","exited":true,"history":0,"lastFailureAt":"u"},"commit":"c","tip":"d","step":"rebase","updated":"2026-01-05T12:00:00.000Z","unavailableRuns":2,"skippedRuns":3,"interrupted":true,"interruptedRuns":4}"#
+priv const BARE_LEASE: str = r#"{"version":1,"task":"b","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":9007199254740991,"start":null,"agent":null,"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}"#
+
+test "lease: a run writes, reads, changes and lists its leases as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("lease-files", QueueStory {
+            script: LEASE_REPOSITORY,
+            acts: r#"["work","paths"]
+["work","leaseIds"]
+["work","listLeases"]
+["work","readLease","a"]
+["work","updateLease","a","blocked",1]
+["work","removeLease","a"]
+["work","files",".git/ari"]
+["work","writeLease",$FULL]
+["work","writeLease",$BARE]
+["work","files",".git/ari/run/tasks"]
+["work","readLease","a"]
+["work","updateLease","a","leftover",0]
+["work","updateLease","b","skipped",7]
+["work","listLeases"]
+["work","files",".git/ari"]
+["work","put",".git/ari/run/tasks/10.json","{"]
+["work","put",".git/ari/run/tasks/9.json",{"version":2}]
+["work","put",".git/ari/run/tasks/B.json","{"]
+["work","put",".git/ari/run/tasks/a.b.json","{"]
+["work","put",".git/ari/run/tasks/c.txt","{"]
+["work","put",".git/ari/run/tasks/.json","{"]
+["work","leaseIds"]
+["work","readLease","10"]
+["work","readLease","9"]
+["work","updateLease","9","running",0]
+["work","listLeases"]
+["work","readableLeases"]
+["work","removeLease","10"]
+["work","removeLease","9"]
+["work","removeLease","b"]
+["work","leaseIds"]
+["work","put",".git/ari/run/tasks/d.json/x","1"]
+["work","readableLeases"]
+["work","listLeases"]"#.replace("$$FULL", FULL_LEASE).replace("$$BARE", BARE_LEASE),
+        })?
+    }
+}
+
+/// A dead process: no system gives its number.
+priv const LOCK_CLAIM: str = r#""root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z""#
+priv const LOCK_OTHER_SPACE: str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+/// A line that writes the lock of a run with `members`.
+priv fn lock_line(members: str) -> str {
+    "[\"work\",\"put\",\".git/ari/run/lock.json\",{\"version\":1,\"run\":\"old\",$LOCK_CLAIM,$members}]"
+}
+
+test "lease: one run at a time has the lock, and only a dead one loses it, as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let take = "[\"work\",\"takeRunLock\",{\"run\":\"new\",\"pid\":\"<pid>\",\"start\":\"<start>\",$LOCK_CLAIM}]"
+        let lines: Vec<str> = [
+            r#"["work","readRunLock"]"#,
+            r#"["work","refuseLiveLock"]"#,
+            r#"["work","releaseRunLock","new"]"#,
+            take.clone(),
+            r#"["work","files",".git/ari"]"#,
+            take.clone(),
+            r#"["work","refuseLiveLock"]"#,
+            "[\"work\",\"takeFreeRunLock\",{\"run\":\"other\",\"pid\":\"<pid>\",\"start\":null,$LOCK_CLAIM}]",
+            r#"["work","releaseRunLock","other"]"#,
+            r#"["work","readRunLock"]"#,
+            r#"["work","releaseRunLock","new"]"#,
+            "[\"work\",\"takeFreeRunLock\",{\"run\":\"other\",\"pid\":\"<pid>\",\"start\":null,$LOCK_CLAIM}]",
+            r#"["work","files",".git/ari"]"#,
+            r#"["work","releaseRunLock","other"]"#,
+        ]
+        for members in [
+            r#""pid":2147483647,"host":"<host>","start":null"#,
+            r#""pid":2147483647,"host":"<host>","start":"then","processSpace":null"#,
+            r#""pid":2147483647,"host":"renamed","start":null,"processSpace":"<space>""#,
+            r#""pid":"<pid>","host":"<host>","start":"another start","processSpace":"<space>""#,
+            r#""pid":2147483648,"host":"<host>","start":null"#,
+            r#""pid":4294967297,"host":"<host>","start":null"#,
+            r#""pid":1000000000000000,"host":"<host>","start":"x""#,
+        ] {
+            lines.push(lock_line(members))
+            for line in [r#"["work","refuseLiveLock"]"#, r#"["work","takeFreeRunLock",{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]"#] { lines.push(line.clone()) }
+            lines.push(take.clone())
+            lines.push(r#"["work","releaseRunLock","new"]"#)
+        }
+        for members in [
+            r#""pid":"<pid>","host":"renamed","start":"<start>","processSpace":"<space>""#,
+            r#""pid":"<pid>","host":"<host>","start":null,"processSpace":"$OTHER""#,
+            r#""pid":2147483647,"host":"elsewhere","start":null,"processSpace":"$OTHER""#,
+            r#""pid":2147483647,"host":"elsewhere","start":null"#,
+            r#""pid":7,"host":"<host>","start":null,"processSpace":"0f3e2a1b-raw-boot-id""#,
+            r#""pid":7,"host":"<host>","start":null,"processSpace":7"#,
+            r#""pid":7,"host":"<host>","start":null,"processSpace":"$UPPER""#,
+            r#""pid":7,"host":"<host>","start":null,"new":1"#,
+            r#""pid":0,"host":"<host>","start":null"#,
+        ] {
+            lines.push(lock_line(members.replace("$$OTHER", LOCK_OTHER_SPACE).replace("$$UPPER", LOCK_OTHER_SPACE.replace("bb", "bB"))))
+            for line in [r#"["work","readRunLock"]"#, r#"["work","refuseLiveLock"]"#] { lines.push(line.clone()) }
+            lines.push(take.clone())
+            lines.push(r#"["work","releaseRunLock","new"]"#)
+        }
+        for text in ["", "{", "[]", "{\\\"version\\\":2}"] {
+            lines.push("[\"work\",\"put\",\".git/ari/run/lock.json\",\"$text\"]")
+            lines.push(take.clone())
+            lines.push(r#"["work","releaseRunLock","new"]"#)
+        }
+        lines.push(r#"["work","files",".git/ari"]"#)
+        assert_same_queue_story("lease-lock", QueueStory { script: LEASE_REPOSITORY, acts: std.text.join(lines, "\n") })?
+    }
+}
+
+test "lease: the numbers of processes mean the same on one machine, whatever its name" {
+    for (lock, own, same) in [
+        (("old", "a"), ("new", "a"), true),
+        (("h", "a"), ("h", "a"), true),
+        (("h", "b"), ("h", "a"), true),
+        (("o", "b"), ("h", "a"), false),
+        (("h", ""), ("h", "a"), true),
+        (("o", ""), ("h", "a"), false),
+        (("h", "a"), ("h", ""), true),
+        (("o", "a"), ("h", ""), false),
+        (("o", ""), ("h", ""), false),
+    ] {
+        assert owned_here(lock_place(lock.0, lock.1), lock_place(own.0, own.1)) == same
+    }
+}
+
+priv fn lock_place(host: str, space: str) -> LockPlace {
+    LockPlace { host: host.clone(), process_space: if space.is_empty() { .None } else { .Some(space.clone()) } }
+}
+
+priv const QUEUE_FILE_BASES: [(str, str); 7] = [
+    ("lease", FULL_LEASE), ("lease", BARE_LEASE),
+    ("lock", r#"{"version":1,"run":"r","pid":4242,"host":"h","start":null,"root":"/w","branch":"b","startedAt":"t"}"#),
+    ("lock", r#"{"version":1,"run":"r","pid":4242,"host":"h","processSpace":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","start":"s","root":"/w","branch":"b","startedAt":"t"}"#),
+    ("branch", r#"{"version":1,"branch":"b","tip":"t","next":null}"#),
+    ("worker", r#"{"agent":"queue","outcome":"waiting","reason":"Stage design waits for a person","settles":[],"task":"t-one","turns":[],"waitsFor":"approval"}"#),
+    ("worker", r#"{"error":{"_tag":"ConfigNotTrusted","causes":[],"exitCode":1,"hint":"Run it","message":"No"},"future":1}"#),
+]
+priv const QUEUE_FILE_VALUES: [str; 28] = [
+    "null", "true", "false", "0", "1", "2", "-1", "1.5", "1e3", "9007199254740991", "9007199254740992", "\"\"", "\"x\"", "\"1\"", "[]", "{}", "[null]", "\"done\"", "\"blocked\"", "\"unavailable\"", "\"contract\"",
+    "\"integration\"", "\"skipped\"", "\"swap\"", "\"conflict\"", "\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbB\"", "\"gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg\"", "{\"cwd\":\"\",\"command\":\"\"}",
+]
+priv const QUEUE_FILE_NAMES: [str; 12] = ["version", "x", "__proto__", "processSpace", "skippedRuns", "interrupted", "interruptedRuns", "history", "lastFailureAt", "error", "waitsFor", "hint"]
+priv const RECORDED_QUEUE_FILES: u64 = 420
+priv const LIVE_QUEUE_FILES: u64 = 20_000
+
+test "lease: the files of a run are read, or refused, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live } {
+        let r = recording("queue-files")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-files")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let paths = run_paths_under(dir, dir)
+        for (count, live) in [(RECORDED_QUEUE_FILES, false), (live_rounds(LIVE_QUEUE_FILES), true)] {
+            if live && !is_live(r) { break }
+            let shown: Vec<str> = []
+            let asked: Vec<std.json.Value> = []
+            for i in 0..QUEUE_FILE_BASES.len() {
+                let (kind, base) = (QUEUE_FILE_BASES[i].0.clone(), QUEUE_FILE_BASES[i].1.clone())
+                let texts = mangled_texts(if live { 90 + i } else { 80 + i }, count / QUEUE_FILE_BASES.len(), [base.clone()], QUEUE_FILE_VALUES, QUEUE_FILE_NAMES)?
+                texts.push(base.clone())
+                for text in ["", "{", "null", "[]"] { texts.push(text.clone()) }
+                if kind == "worker" { texts.push(base.replace("wait", "\\ud800")) }
+                for text in texts {
+                    shown.push("$kind $text")
+                    asked.push(texts_json([kind.clone(), text.clone()]))
+                }
+            }
+            let given = given_json(dir, js_list(asked))?
+            let expected = if live { reference_text(r, dir, "queue-files", [given])? } else { answer(mut r, "files", dir, "queue-files", [given])? }
+            let told: Vec<str> = []
+            for line in shown {
+                let at = line.find(" ") ?? 0
+                told.push(told_file(paths, line[..at], line[at + 1..].clone()).replace(dir, "<dir>"))
+            }
+            assert_same_lines("files", shown, expected, told)
+        }
+        close_recording(r)?
+    }
+}
+
+/// How the query `queue-files` tells what the file `text` of a run says.
+priv fn told_file(paths: RunPaths, kind: str, text: str) -> str needs { std.sys.Fs } {
+    match (try file_value(paths, kind, text)) {
+        .Ok(v) => "ok ${js_string(stable_stringify(v))}",
+        .Err(f) => "${f.tag} ${f.message} | ${f.hint} | ${f.causes.get_cloned(0) ?? ""}".replace("\n", " "),
+    }
+}
+
+priv fn file_value(paths: RunPaths, kind: str, text: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    match kind {
+        "lease" => {
+            let path = lease_path(paths, "a")
+            put(path, text) catch { e => fail file_fault("open", path, e) }
+            let .Some(lease) = read_lease(paths, "a")? else { return .Null }
+            let named = lease.clone()
+            named.task = "a"
+            clikit.str_json(stable_stringify(lease_json(named)))
+        },
+        "lock" => {
+            put(paths.lock, text) catch { e => fail file_fault("open", paths.lock, e) }
+            run_lock_json(read_run_lock(paths)?)
+        },
+        "branch" => {
+            put(paths.branch, text) catch { e => fail file_fault("open", paths.branch, e) }
+            let .Some(file) = read_branch_file(paths)? else { return .Null }
+            js_object([("branch", clikit.str_json(file.branch)), ("next", clikit.opt_json(file.next)), ("tip", clikit.opt_json(file.tip)), ("version", count_json(BRANCH_FILE_VERSION))])
+        },
+        _ => worker_result_json(parse_worker_result(text)),
+    }
+}

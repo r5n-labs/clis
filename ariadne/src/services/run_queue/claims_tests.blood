@@ -1,0 +1,71 @@
+namespace ariadne
+
+/// A repository `work` with a linked worktree for each way in which one can hold a task, or not. `hold`
+/// makes one whose pointer names a task, `say` writes the record of the task there, `lease` a lease of the
+/// run.
+priv const CLAIM_REPOSITORY: str = r#"git init -q -b main work; cd work; git commit -q --allow-empty -m one; mkdir -p .git/ari/run/tasks
+hold() { git worktree add -q --detach ../$1; mkdir -p .git/worktrees/$1/ari ../$1/.ari/tasks; printf '%s' "$2" >.git/worktrees/$1/ari/active.json; }
+points() { hold $1 "{\"since\":\"s\",\"task\":\"$2\"}"; }
+say() { printf '%s' 'RECORD' | sed "s/\"id\":\"ID\"/\"id\":\"$2\"/; s/\"status\":\"draft\"/\"status\":\"$3\"/" >../$1/.ari/tasks/$2.json; }
+lease() { printf '%s' 'LEASE' | sed "s|\"task\":\"b\"|\"task\":\"$1\"|; s|\"worktree\":\"\"|\"worktree\":\"$2\"|" >.git/ari/run/tasks/$1.json; }
+points l1 active; say l1 active active
+points l2 blocked; say l2 blocked blocked
+points l3 ready; say l3 ready ready
+points l4 done; say l4 done done
+points l5 draft; say l5 draft draft
+points l6 no-record
+points l7 broken-record; echo '{' >../l7/.ari/tasks/broken-record.json
+points l8 other-record; say l8 other-record active; sed 's/"id":"other-record"/"id":"x"/' ../l8/.ari/tasks/other-record.json >../l8/x; mv ../l8/x ../l8/.ari/tasks/other-record.json
+points l9 directory; mkdir ../l9/.ari/tasks/directory.json
+hold m1 '{'; hold m2 '{"task":"half"}'; hold m3 '[]'; hold m4 '{"since":"s","task":"more","x":1}'
+points n1 active; say n1 active active
+points n2 ready; say n2 ready active
+git worktree add -q --detach ../bare
+here=$(cd .. && pwd -P); lease leased $here/bare; lease gone $here/nowhere; lease own $here/work; lease active $here/bare; lease through $here/link
+ln -s work ../link; echo '{' >.git/ari/run/tasks/unreadable.json
+mkdir -p .git/ari; printf '{"since":"s","task":"mine"}' >.git/ari/active.json"#
+
+test "claim: the tasks that other worktrees hold are those of TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let acts: Vec<str> = []
+        for place in ["work", "link", "l1", "l3", "bare"] { acts.push("[\"$place\",\"claimsElsewhere\"]") }
+        for id in ["active", "blocked", "ready", "mine", "leased", "own", "nobody"] { acts.push("[\"work\",\"holderOf\",\"$id\"]") }
+        for id in ["active", "mine"] { acts.push("[\"l1\",\"holderOf\",\"$id\"]") }
+        for line in [
+            r#"["work","put",".git/ari/active.json","{"]"#,
+            r#"["work","holderOf","mine"]"#,
+            r#"["work","holderOf","active"]"#,
+            r#"["work","sh","rm .git/ari/active.json; mkdir .git/ari/active.json"]"#,
+            r#"["work","holderOf","mine"]"#,
+            r#"["l1","claimsElsewhere"]"#,
+            r#"["work","sh","rmdir .git/ari/active.json; rm -r .git/ari/run/tasks"]"#,
+            r#"["work","claimsElsewhere"]"#,
+            r#"["work","sh","mkdir .git/worktrees/bare/ari; mkdir .git/worktrees/bare/ari/active.json"]"#,
+            r#"["work","claimsElsewhere"]"#,
+            r#"["work","holderOf","nobody"]"#,
+            r#"["work","sh","rmdir .git/worktrees/bare/ari/active.json; rm -r ../l1"]"#,
+            r#"["work","claimsElsewhere"]"#,
+        ] { acts.push(line.clone()) }
+        assert_same_queue_story("claim-worktrees", QueueStory {
+            script: CLAIM_REPOSITORY.replace("RECORD", QUEUE_DRAFT_RECORD).replace("LEASE", BARE_LEASE),
+            acts: std.text.join(acts, "\n"),
+        })?
+    }
+}
+
+test "claim: the tasks that are done on a branch are those of TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("claim-branch", QueueStory {
+            script: r#"git init -q -b main work; cd work; mkdir -p .ari/tasks
+say() { printf '%s' "$2" >.ari/tasks/$1.json; }
+git commit -q --allow-empty -m one; git branch empty
+say a '{"status":"done"}'; say b '{"status":"done"}'; say c '{"status":"active"}'; git add -A; git commit -qm two; git branch ari/integration
+say c '{"status":"done"}'; git add -A; git commit -qm three"#,
+            acts: r#"["work","doneOnBranch","main"]
+["work","doneOnBranch","ari/integration"]
+["work","doneOnBranch","empty"]
+["work","doneOnBranch","missing"]
+["work","doneOnBranch","main~1"]"#,
+        })?
+    }
+}

@@ -17,6 +17,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `environment` prints every variable that it got as JSON, sorted, and `passed` those that ari would
 ///   pass on.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
+/// - `limited <directory> <seconds> <command>` runs a command of the configuration and prints how it ended.
 /// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
@@ -48,11 +49,16 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
         "environment" => std.sys.Stdio.write_out(std.bytes.of_str(environment_line())) ?? (),
         "passed" => std.sys.Stdio.eprintln(compact_json(texts_json(own_environment().map({ v => "${v.0}=${v.1}" })))),
         "clean" => clean_up_after(args[1])?,
+        "limited" => std.sys.Stdio.write_out(std.bytes.of_str(limited_line(run_limited(args[1], args[3..], std.num.parse_f64(args[2]) ?? 0.0)?))) ?? (),
         "regression" => judge_regression(args[1], args[2], args[3])?,
         "trust" => return help_with_trust(args[1..])?,
         _ => fail plain_fault("No helper ${args[0]}"),
     }
     0
+}
+
+priv fn limited_line(out: LimitedOutput) -> str {
+    compact_json(js_list([count_json(out.exit_code), .Bool(out.started), .Bool(out.timed_out), clikit.str_json(out.tail)]))
 }
 
 /// A note or its refusal in a line.

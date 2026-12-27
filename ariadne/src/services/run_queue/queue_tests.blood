@@ -1,0 +1,376 @@
+namespace ariadne
+
+/// A `git` that fails in words of its own when an argument asks for it, and is the real one otherwise.
+priv const QUEUE_FAILING_GIT: str = r#"mkdir bin; cat >bin/git <<'END'
+#!/bin/sh
+for word in "$@"; do case "$word" in
+*stumble*) echo "fatal: made-up words" >&2; echo said; exit 3;;
+*mumble*) echo "only said"; exit 4;;
+*silence*) exit 5;;
+esac; done
+PATH=${PATH#*:}; export PATH; exec git "$@"
+END
+chmod 755 bin/git; "#
+
+/// Environments of a user of whom something lies outside the fixture, below `<dir>`, or nothing does.
+priv const HOME_CASES: [(str, str); 12] = [
+    ("HOME", "<dir>"), ("HOME", "<dir>/deeper"), ("CODEX_HOME", "<dir>/codex"), ("HOME", ""), ("HOME", "/elsewhere"), ("HOME", "<dir>-beside"), ("HOME", "<dir>/../beside"), ("CLAUDE_CONFIG_DIR", "/elsewhere"), ("CODEX_HOME", "/elsewhere"),
+    ("COPILOT_HOME", "/elsewhere"), ("GEMINI_CLI_HOME", "/elsewhere"), ("TMPDIR", "/elsewhere"),
+]
+
+test "queue: a story refuses to start when a place of its user lies outside the fixture" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-home")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert (try refuse_places_outside(dir, [])).is_err()
+        for i in 0..HOME_CASES.len {
+            let (name, value) = HOME_CASES[i].clone()
+            provide { std.sys.Env.Fixed(fixture_env(dir, [(name, value.replace("<dir>", dir))])?) } { assert (try refuse_places_outside(dir, [])).is_ok() == (i < 3) }
+        }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            assert (try refuse_places_outside(dir, ["$dir/work"])).is_ok() && (try refuse_places_outside(dir, ["$dir/work", "$dir/../work"])).is_err()
+            assert (try refuse_places_outside("/", [])).is_err()
+        }
+        let r = recording("queue-homes")?
+        let cases: Vec<std.json.Value> = []
+        for c in HOME_CASES { if !c.1.is_empty() { cases.push(texts_json([c.0.clone(), c.1.clone()])) } }
+        assert_same("homes", answer(mut r, "homes", dir, "queue-homes", [compact_json(js_list(cases))])?, "true true true false false false false false false false false")
+        close_recording(r)?
+    }
+}
+
+test "queue: git answers a run as in TypeScript, whatever the environment of ari says" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("queue-git", QueueStory {
+            script: "$QUEUE_FAILING_GIT$QUEUE_HISTORY",
+            acts: r#"["work","paths"]
+["linked","paths"]
+["work/sub","paths"]
+["bare.git","paths"]
+["work","revision","main"]
+["work","revision","at-one"]
+["work","revision","noted"]
+["work","revision","nope"]
+["work","revision","--all"]
+["linked","revision","HEAD"]
+["work","ancestor","at-one","main"]
+["work","ancestor","main","at-one"]
+["work","ancestor","main","main"]
+["work","ancestor","side","main"]
+["work","moveRef","refs/ari/x","@main",""]
+["work","moveRef","refs/ari/x","@at-one",""]
+["work","moveRef","refs/ari/x","@at-one","@side"]
+["work","moveRef","refs/ari/x","@at-one","@main"]
+["work","moveRef","refs/ari/bad..name","@at-one",""]
+["work","sh","git for-each-ref --format='%(refname) %(objectname)'"]
+["work","deleteRef","refs/ari/x","@main"]
+["work","deleteRef","refs/ari/x","@at-one"]
+["work","deleteRef","refs/ari/x","@at-one"]
+["work","sh","git for-each-ref --format='%(refname) %(objectname)' refs/ari"]
+["work","taskHead"]
+["linked","taskHead"]
+["work","taskStateDirectory"]
+["linked","taskStateDirectory"]
+["work/sub","taskStateDirectory"]
+["work","taskGit",["hash-object","--stdin"],[0],"text é\n"]
+["work","taskGit",["diff","--no-index","--quiet","x.txt","/dev/null"],[0,1]]
+["work","taskGit",["stumble"],[0]]
+["work","taskGit",["stumble","more words"],[0,3]]
+["work","taskGit",["mumble","a"],[0]]
+["work","taskGit",["silence"],[0,1]]
+["work","revision","stumble"]
+["work","ancestor","mumble","main"]
+["work","moveRef","refs/ari/silence","@main",""]
+["work","deleteRef","refs/ari/stumble","@main"]
+["work","checkedOutIn","stumble"]"#,
+            live: r#"["work","taskGit",["nonsense"],[0]]
+["work","taskGit",["rev-parse","nope"],[0]]
+["work","ancestor","nope","main"]
+["work","revision","main:x.txt"]
+["outside","taskHead"]
+["outside","revision","HEAD"]"#,
+        })?
+    }
+}
+
+priv const QUEUE_HISTORY: str = r#"mkdir outside; git init -q -b main work; cd work
+git commit -q --allow-empty -m one; git tag at-one; git tag -a -m note noted
+mkdir sub; echo x >x.txt; echo y >sub/y.txt; git add -A; git commit -qm two
+git worktree add -q -b side ../linked at-one
+cd ../linked; git commit -q --allow-empty -m three; cd ..
+git clone -q --bare work bare.git"#
+
+test "queue: worktrees go where they are in nobody's way, as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let acts: Vec<str> = []
+        for setting in [
+            ".ari-worktrees", "ignored", "ignored/", "./ignored/../ignored", "~/outside", "~/", "~", "~x", "<dir>/outside", ".", "..", "", "../outside", "inside-link/x", ".git", ".git/x", ".ari", ".ari/worktrees",
+            "<dir>/link/deep", "<dir>/work", "<dir>/workshop", "missing/a/b", "held", "held/deep", "plain", "ignored/é", "<dir>/linked", "<dir>/linked/x", "<dir>/linked/.ari/x", "ignored/inner/x", "/nonexistent-ari/place",
+        ] {
+            acts.push("[\"work\",\"resolveLocation\",\"$setting\"]")
+            acts.push("[\"work\",\"requireUsableLocation\",\"$setting\"]")
+        }
+        for path in ["ignored/a", "ignored", "ignoredx", "ignored/../x", "ignored/inner/", "through/a"] { acts.push("[\"work\",\"insideLocation\",\"ignored\",\"<dir>/work/$path\"]") }
+        for path in ["link/x/y", "link", "dangling", "dangling/x", "loop", "loop/x", "missing/../link", "file/x", "through/x", "a//b/"] {
+            acts.push("[\"work\",\"realPathOf\",\"<dir>/$path\"]")
+            acts.push("[\"work\",\"linkedPathOf\",\"<dir>/$path\"]")
+        }
+        for path in ["new/a/b", "outside", "file", "file/x"] { acts.push("[\"work\",\"createLocation\",\"<dir>/$path\"]") }
+        for line in [
+            r#"["work","linkedPathOf","/"]"#,
+            r#"["","sh","ls -d new/a/b"]"#,
+            r#"["work","ensureExcluded","ignored"]"#,
+            r#"["work","files",".git/info"]"#,
+            r#"["work","ensureExcluded",".ari-worktrees"]"#,
+            r#"["work","files",".git/info"]"#,
+            r#"["work","ensureExcluded",".ari-worktrees"]"#,
+            r#"["work","files",".git/info"]"#,
+            r#"["work","put",".git/info/exclude","a\n\nb"]"#,
+            r#"["work","ensureExcluded",".ari-worktrees"]"#,
+            r#"["work","files",".git/info"]"#,
+            r#"["work","put",".git/info/exclude","/.ari-worktrees/\n!.ari-worktrees/\n"]"#,
+            r#"["work","ensureExcluded",".ari-worktrees"]"#,
+            r#"["work","files",".git/info"]"#,
+            r#"["work","put",".gitignore",".ari-worktrees"]"#,
+            r#"["work","put",".git/info/exclude",""]"#,
+            r#"["work","ensureExcluded",".ari-worktrees"]"#,
+            r#"["work","files",".git/info"]"#,
+            r#"["work","files",".git/ari"]"#,
+        ] { acts.push(line.clone()) }
+        assert_same_queue_story("queue-location", QueueStory {
+            script: r#"git init -q -b main work; cd work
+mkdir held plain; echo y >held/y.txt; printf '/ignored/\n/held/\n' >.gitignore; git add -A; git add -f held; git commit -qm one; rm -rf .git/info
+git worktree add -q -b side ../linked; git worktree add -q -b inner ignored/inner
+cd ..; mkdir -p outside/deep real; ln -s real link; ln -s nowhere/else dangling; ln -s loop2 loop; ln -s loop loop2; echo x >file
+ln -s ../real work/inside-link; ln -s ignored work/through"#,
+            acts: std.text.join(acts, "\n"),
+        })?
+    }
+}
+
+priv const QUEUE_BRANCHES: str = r#"git init -q -b main work; cd work; mkdir -p .ari/tasks
+keep() { printf '{"status":"%s"}' $2 >.ari/tasks/a.json; echo $1 >$1.txt; git add -A; git commit -qm $1; git tag at-$1; }
+keep one ready; keep two ready
+git checkout -q -b aside at-one; keep aside ready
+git checkout -q -b finished at-one; keep finished done
+git checkout -q -b squashed at-two; keep squashed done; git checkout -q main"#
+
+test "queue: the branch of a run starts, moves and stays where TypeScript has it" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let refs = "[\"work\",\"sh\",\"git for-each-ref --format='%(refname) %(objectname)' refs/heads/ari refs/ari\"]"
+        assert_same_queue_story("queue-branch", QueueStory {
+            script: QUEUE_BRANCHES,
+            acts: r#"["work","readBranchFile"]
+["work","requireUsableBranch","ari/integration"]
+["work","moveBranch","ari/integration","@at-one","@at-two"]
+["work","readBranchFile"]
+["work","applyStartRule","ari/integration","@at-one","run-1"]
+["work","files",".git/ari"]
+["work","applyStartRule","ari/integration","@at-one","run-2"]
+["work","applyStartRule","ari/integration","@at-two","run-3"]
+["work","readBranchFile"]
+["work","applyStartRule","ari/integration","@at-one","run-4"]
+["work","applyStartRule","ari/integration","@at-aside","run-5"]
+REFS
+["work","moveBranch","ari/integration","@at-aside","@at-finished"]
+["work","applyStartRule","ari/integration","@at-aside","run-6"]
+["work","readBranchFile"]
+["work","applyStartRule","ari/integration","@at-squashed","run-7"]
+REFS
+["work","readBranchFile"]
+["work","moveBranch","ari/integration","@at-one","@at-two"]
+["work","readBranchFile"]
+["work","checkedOutIn","main"]
+["work","checkedOutIn","ari/integration"]
+["work","checkedOutIn","ari"]
+["work","sh","git worktree add -q ../other ari/integration"]
+["work","checkedOutIn","ari/integration"]
+["other","checkedOutIn","main"]
+["work","requireUsableBranch","ari/integration"]
+["work","sh","git worktree remove ../other"]
+["work","writeBranchFile","ari/integration","@at-squashed",null]
+["work","requireUsableBranch","ari/integration"]
+["work","sh","git update-ref refs/heads/ari/integration at-one"]
+["work","requireUsableBranch","ari/integration"]
+["work","requireUsableBranch","ari/other"]
+["work","writeBranchFile","ari/integration","@at-squashed","@at-one"]
+["work","requireUsableBranch","ari/integration"]
+["work","applyStartRule","ari/integration","@at-one","run-8"]
+["work","readBranchFile"]
+["work","writeBranchFile","ari/integration",null,null]
+["work","requireUsableBranch","ari/integration"]
+["work","applyStartRule","ari/integration","@at-one","run-9"]
+["work","readBranchFile"]
+["work","writeBranchFile","another","@at-two","@at-one"]
+["work","requireUsableBranch","ari/integration"]
+["work","applyStartRule","ari/integration","@at-one","run-10"]
+["work","readBranchFile"]
+["work","writeBranchFile","another","@at-two",null]
+["work","sh","git update-ref refs/heads/ari/integration at-finished"]
+["work","applyStartRule","ari/integration","@at-aside","run-11"]
+["work","readBranchFile"]
+["work","put",".git/ari/run/branch.json","{"]
+["work","requireUsableBranch","ari/none"]
+["work","applyStartRule","ari/integration","@at-one","run-12"]
+["work","put",".git/ari/run/branch.json",{"version":2}]
+["work","readBranchFile"]
+REFS"#.replace("REFS", refs),
+            live: r#"["work","sh","rm .git/ari/run/branch.json"]
+["work","sh","git update-ref refs/heads/ari/integration at-finished"]
+["work","applyStartRule","ari/integration","@at-squashed","run-7"]
+["work","readBranchFile"]
+["work","applyStartRule","bad..name","@at-one","run-13"]"#,
+        })?
+    }
+}
+
+/// A task that nobody has started.
+priv const QUEUE_DRAFT_RECORD: str = r#"{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"ID","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}"#
+
+priv fn tip_script() -> str {
+    r#"git init -q -b main work; cd work; t=.ari/tasks
+keep() { git add -A; git commit -qm $1; git tag at-$1; }
+record() { sed "s/\"ID\"/\"$1\"/" ../record.json >$t/$1.json; }
+contract() { printf -- '---\ntitle: %s\nscope: ["src/**"]\n---\nText\n' "$1" >$t/$1.md; }
+printf '%s' 'RECORD' >../record.json
+echo x >x.txt; keep nothing
+mkdir -p $t/deep .ari/packs; contract a; record a; keep plain
+printf '{"pack":"hotfix","run":{"branch":"work/queue"}}' >.ari/config.json
+printf 'name: hotfix\nstages:\n  - name: fix\n    instruction: Fix {id}.\n    gates:\n      - { kind: scope }\n' >.ari/packs/hotfix.yaml
+echo text >.ari/packs/notes.txt; mkdir .ari/packs/more; cp .ari/packs/hotfix.yaml .ari/packs/more/z.yaml
+contract no-record; contract no-title; echo none >$t/no-title.md; record no-title; contract other-id; cp $t/a.json $t/other-id.json
+contract Upper; record Upper; contract b.c; record b.c; contract deep/a; record 10; contract 10; record 9; contract 9
+echo '{"id":1}' >$t/wrong.json; contract wrong; record only-record; printf 'tab' >"$t/tab	name.json"; printf 'tab' >"$t/tab	name.md"
+contract a--b; keep many
+git update-index --add --cacheinfo 160000,$(git rev-parse at-plain),$t/module.json; git commit -qm module; git tag at-module; git reset -q --hard at-many
+printf '{"pack":1}' >.ari/config.json; keep wrong-config; printf '{}' >.ari/config.json; echo 'name: 1' >.ari/packs/hotfix.yaml; keep wrong-pack
+git reset -q --hard at-many; say() { printf "$2" >$t/$1.json; }
+say done '{"status":"done"}'; say list '[]'; say text '"done"'; say number '{"status":1}'; say broken '{'; say empty ''; say null null; say twice '{"status":"done","status":"ready"}'; keep statuses"#.replace("RECORD", QUEUE_DRAFT_RECORD)
+}
+
+test "queue: a commit tells its configuration and its tasks as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let acts: Vec<str> = []
+        for name in ["nothing", "plain", "many", "module", "wrong-config", "wrong-pack"] {
+            acts.push("[\"work\",\"readTip\",\"at-$name\"]")
+            acts.push("[\"work\",\"statusesAt\",\"at-$name\"]")
+        }
+        for line in [r#"["work","statusesAt","at-statuses"]"#, r#"["work","doneOnBranch","main"]"#, r#"["work","doneOnBranch","nope"]"#, r#"["work/.ari","statusesAt","at-statuses"]"#] { acts.push(line.clone()) }
+        assert_same_queue_story("queue-tip", QueueStory { script: tip_script(), acts: std.text.join(acts, "\n"), live: r#"["work","readTip","nope"]"# })?
+    }
+}
+
+test "queue: a tip that git cannot give whole is refused, and so is one without JSON" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-tip")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        make_scene(home, r#"git init -q -b main work; cd work; mkdir -p .ari/tasks; echo '{"status":"done"}' >.ari/tasks/a.json; git add -A; git commit -qm one; git tag at-one
+echo '{' >.ari/config.json; git add -A; git commit -qm two; git tag at-two
+object=$(git rev-parse at-one:.ari/tasks/a.json); rm -f .git/objects/$(echo $object | cut -c1-2)/$(echo $object | cut -c3-)"#)?
+        provide { std.sys.Env.Fixed(fixture_env(home, [])?) } {
+            let root = std.path.join(home, "work")
+            let lost = refused(try statuses_at(root, "at-one"))
+            assert lost.message.starts_with("git cat-file --batch could not read ")
+            make_scene(std.path.join(home, "whole"), "git init -q -b main work; cd work; mkdir .ari; echo '{' >.ari/config.json; git add -A; git commit -qm two")?
+            let f = refused(try read_tip(std.path.join(home, "whole/work"), "main"))
+            assert f.message.starts_with(".ari/config.json is not valid JSON (") && f.hint == "Fix .ari/config.json on the branch"
+        }
+    }
+}
+
+priv const QUEUE_WORDS: [str; 14] = ["", "one", "\n", " ", "\t", "two words", "\r\n", "\u{a0}", "\u{feff}", "é", "\n\n", "three", "\u{2028}", "x\n"]
+
+/// How often the longest output of `LIMITED_CASES` repeats a letter.
+priv const LIMITED_REPETITION: u64 = 200_000
+
+/// Commands of the configuration: how many seconds each may take, the variables of ari, and its words.
+priv const LIMITED_CASES: str = r#"[8,{},"sh","-c","echo out; echo err >&2; exit 3"]
+[8,{},"sh","-c","printf half"]
+[8,{},"sh","-c",":"]
+[8,{},"sh","-c","printf '\\n\\n'"]
+[8,{},"sh","-c","echo err >&2; sleep 0.2; echo out"]
+[8,{},"sh","-c","i=0; while [ $i -lt 30 ]; do i=$((i + 1)); echo line $i; echo; done"]
+[8,{},"sh","-c","kill -TERM $$"]
+[8,{},"sh","-c","kill -KILL $$"]
+[0.4,{},"sh","-c","echo begun; sleep 8; echo over"]
+[0.4,{},"sh","-c","trap '' TERM; echo deaf; sleep 8; echo over"]
+[0,{},"sh","-c","sleep 8"]
+[8,{},"sh","-c","(sleep 0.4; echo late) & echo first"]
+[0.6,{},"sh","-c","sleep 8 & echo first"]
+[8,{},"sh","-c","sleep 8 >/dev/null 2>&1 & echo $! >left; echo first"]
+[8,{},"sh","-c","sleep 0.1; kill -0 $(cat left) 2>/dev/null && echo alive || echo gone"]
+[8,{},"sh","-c","cat; echo no input"]
+[8,{},"sh","-c","head -c 200000 /dev/zero | tr '\\0' a; echo; head -c 200000 /dev/zero | tr '\\0' b >&2"]
+[8,{},"sh","-c","printf '\\377\\303'; printf '\\251' >&2"]
+[8,{},"missing-command","x"]
+[8,{},"./missing-command"]
+[8,{},"bin"]
+[8,{},"bin/plain"]
+[8,{},"bin/own","a b",""]
+[8,{"PATH":"bin:/usr/bin:/bin"},"own"]
+[8,{"PATH":"::/usr/bin:/bin"},"sh","-c","echo \"$PATH\""]
+[8,{"GIT_DIR":"/elsewhere","GIT_WORK_TREE":"/x","GIT_INDEX_FILE":"/y","GIT_PREFIX":"p","GIT_AUTHOR_NAME":"kept","ARI_RUN":"r"},"sh","-c","env | grep -E '^(GIT|ARI)_' | grep -v CEILING | sort"]"#
+
+test "queue: a command of the configuration ends, says and leaves what it does under TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("queue-limited")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-limited")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let helper = std.path.join(package_root()?, ".build/helper")
+        for place in [std.path.join(dir, "bin"), std.path.join(dir, "blood/bin")] {
+            put(std.path.join(place, "own"), "#!/bin/sh\nprintf '<%s>' \"$$@\"; echo; pwd -P\n")?
+            change_mode(std.path.join(place, "own"), 0o755)?
+            put(std.path.join(place, "plain"), "text")?
+        }
+        let given = acts_json(LIMITED_CASES)
+        let expected = answer(mut r, "commands", dir, "limited-commands", ["[$given]"])?
+        let own = std.path.join(dir, "blood")
+        let shown: Vec<str> = []
+        for case in items_of(parse_js("[$given]")?) {
+            let words = items_of(case)
+            let vars: Vec<(str, Option<str>)> = []
+            if words[1] is .Object { keys, values } { for i in 0..keys.len() { vars.push((keys[i].clone(), act_text(values[i]))) } }
+            let argv: Vec<str> = [helper.clone(), "limited", own.clone(), compact_json(words[0])]
+            for word in words[2..] { argv.push(act_text(word) ?? "") }
+            provide { std.sys.Env.Fixed(fixture_env(own, [])?) } {
+                let ran = run_program(Program { argv, cwd: own.clone(), vars })?
+                shown.push("${compact_json(case)}\n${decoded(ran.stdout.view_of())}\n${js_string(decoded(ran.stderr.view_of()))}")
+            }
+        }
+        let text = std.text.join(shown, "\n").replace(own, "<dir>")
+        for letter in ["a", "b"] { text = text.replace(std.text.repeat(letter, LIMITED_REPETITION), "<$LIMITED_REPETITION $letter>") }
+        assert_same("commands", expected, text)
+        close_recording(r)?
+    }
+}
+
+test "queue: the last lines of an output are those of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("queue-words")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-words")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for (count, seed, live) in [(60u64, 71u64, false), (live_rounds(5000), 72, true)] {
+            if live && !is_live(r) { break }
+            let shown = thrown_texts(seed, count, QUEUE_WORDS, 40)
+            let asked: Vec<std.json.Value> = []
+            let given: Vec<str> = []
+            for i in 0..shown.len() {
+                let most = if i % 3 == 0 { LIMITED_TAIL_LINES } else { i % 5 + 1 }
+                asked.push(js_list([clikit.str_json("lastLines"), clikit.str_json(shown[i]), count_json(most)]))
+                given.push(js_string(last_lines(shown[i], most)))
+            }
+            for hint in ["", "Do this"] {
+                shown.push(hint.clone())
+                asked.push(texts_json(["reasonOf", "It failed", hint.clone()]))
+                given.push(js_string(reason_of(clikit.fault("X", "It failed", hint))))
+            }
+            let path = given_json(t.path(), js_list(asked))?
+            let expected = if live { reference_text(r, t.path(), "queue-words", [path])? } else { answer(mut r, "words", t.path(), "queue-words", [path])? }
+            assert_same_lines("words", shown, expected, given)
+        }
+        close_recording(r)?
+    }
+}
