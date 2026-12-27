@@ -1,0 +1,180 @@
+namespace ariadne
+
+priv const RECORDED_STORY_STEPS: u64 = 160
+priv const LIVE_STORY_STEPS: u64 = 1_500
+priv const STORY_TURNS: u64 = 10
+priv const STORY_TURN_STEPS: u64 = 12
+/// More digests than a repository keeps.
+priv const MANY_HASHES: u64 = 35
+
+/// Both kinds of records as they are written, and as other programs could write them.
+priv const TRUST_TEXTS: [str; 5] = [
+    "{\"root\":\"<dir>/main\",\"sha256\":\"1\",\"trustedAt\":\"2026-01-05T10:00:00.000Z\"}",
+    "{\"repository\":\"<dir>/main\",\"trusted\":[{\"root\":\"<dir>/main\",\"sha256\":\"1\",\"trustedAt\":\"2026-01-05T10:00:00.000Z\"}],\"v\":1}",
+    "{\"repository\":\"<dir>/main\",\"trusted\":[{\"root\":\"<dir>/main\",\"sha256\":\"1\",\"trustedAt\":\"b\"},{\"root\":\"/linked\",\"sha256\":\"2\",\"trustedAt\":\"a\"},{\"root\":\"x\",\"sha256\":\"1\",\"trustedAt\":\"c\"}],\"v\":1}",
+    "{\"v\":1,\"trusted\":[],\"repository\":\"<dir>/main\"}",
+    "{\"trustedAt\":\"é\\u2028\",\"sha256\":\"\\u0000\",\"root\":\"<dir>/main\",\"more\":[]}",
+]
+priv const TRUST_TEXT_POOL: [str; 20] = [
+    "null", "true", "0", "1", "1.0", "2", "\"\"", "\" \"", "\"\\u00a0\"", "\"1\"", "\"2\"", "\"<dir>/main\"", "\"<dir>/main/\"", "\"<dir>\"", "[]", "{}", "[{}]", "{\"root\":\"a\",\"sha256\":\"b\",\"trustedAt\":\"c\"}", "[{\"root\":\"a\",\"sha256\":\"1\",\"trustedAt\":\"c\"}]", "\"x\"",
+]
+priv const TRUST_TEXT_NAMES: [str; 9] = ["root", "sha256", "trustedAt", "repository", "trusted", "v", "extra", "__proto__", "0"]
+/// What a damaged file holds somewhere.
+priv const TRUST_TEXT_PIECES: [str; 14] = ["", " ", "\\n", "\u{feff}", "\u{0}", "{", "}", "]", ",", "\"", "\\", "\"root\":\"x\",", "\"v\":1,", "//"]
+
+/// `count` records, every third of them damaged as a text.
+priv fn thrown_records(seed: u64, count: u64) -> Vec<str> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for text in mangled_texts(seed, count, TRUST_TEXTS, TRUST_TEXT_POOL, TRUST_TEXT_NAMES)? {
+        if g.below(3) > 0 {
+            out.push(text.clone())
+            continue
+        }
+        let from = text.floor_char_boundary(g.below(text.len() + 1))
+        let to = if g.below(4) == 0 { text.len() } else { text.floor_char_boundary(std.num.min(text.len(), from + g.below(3))) }
+        out.push("${text[..from]}${TRUST_TEXT_PIECES[g.below(TRUST_TEXT_PIECES.len)]}${text[std.num.max(from, to)..]}")
+    }
+    out
+}
+
+/// What the query `trust-records` answers to `text`, written as the record of `main` of both kinds.
+priv fn record_line(mut s: TrustStory, text: str) -> str needs { TrustPrompt } fails { clikit.Fault } {
+    let _ = trust_step(mut s, "legacy-text", ["main", "$text"])?
+    let _ = trust_step(mut s, "record", ["main", "$text"])?
+    let out: Vec<std.json.Value> = []
+    for words in [["legacy", "main", ""], ["hashes", "main", ""], ["forget", "main", "1"], ["hashes", "main", ""]] {
+        if trust_step(mut s, words[0], words[1..])? is .Some(v) { out.push(v) }
+    }
+    "ok ${js_trimmed_end(stable_line(js_list(move out)))}".replace(s.dir, "<dir>")
+}
+
+test "trust: a damaged record is read, or taken for none, as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("trust-records")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (theirs, mine) = (std.path.join(dir, "typescript"), std.path.join(dir, "blood"))
+        for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(root)? }
+        let s = TrustStory { dir: mine }
+        let listed = TRUST_TEXTS.to_vec()
+        listed.append_move(thrown_records(71, 40)?)
+        let lines: Vec<str> = []
+        for text in listed { lines.push(record_line(mut s, text)?) }
+        assert_same_lines("listed", listed, answer(mut r, "listed", theirs, "trust-records", [given_json(theirs, texts_json(listed))?])?, lines)
+        let made = thrown_records(72, RECORDED_TRUST_TEXTS)?
+        lines = []
+        for text in made { lines.push(record_line(mut s, text)?) }
+        assert_same_digests(mut r, "made", "trust-records", theirs, texts_json(made), made, lines)?
+        if is_live(r) {
+            made = thrown_records(73, live_rounds(LIVE_TRUST_TEXTS))?
+            lines = []
+            for text in made { lines.push(record_line(mut s, text)?) }
+            assert_same_lines("more", made, reference_text(r, theirs, "trust-records", [given_json(theirs, texts_json(made))?])?, lines)
+        }
+        let trusted = lines.filter({ line => !line.starts_with("ok [null,[],true,[]]") })
+        assert trusted.len() * 10 > lines.len()
+        close_recording(r)?
+    }
+}
+
+test "trust: a record with half a surrogate pair is none" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-half")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let s = TrustStory { dir: real_path(t.path())? }
+        assert record_line(mut s, TRUST_TEXTS[0])?.contains("\"sha256\":\"1\"") && record_line(mut s, TRUST_TEXTS[1])?.contains("\"sha256\":\"1\"")
+        for i in 0..2 { assert record_line(mut s, TRUST_TEXTS[i].replace("2026-01-05T10:00:00.000Z", "\\ud800"))? == "ok [null,[],true,[]]" }
+    }
+}
+
+/// The checkouts of a random story: a repository, a worktree of it, a clone, and a directory without git.
+priv const STORY_PLACES: [str; 3] = [
+    "sh git -C main worktree add -q -b linked ../linked",
+    "sh git clone -q main clone",
+    "sh mkdir plain; cp -R main/.ari plain",
+]
+priv const STORY_CONFIGS: [str; 8] = [TRUST_BASE, TRUST_BASE, TRUST_YOLO, TRUST_OTHER, TRUST_SETUP, "{}", "{", "{\"regression\":{\"setup\":[\"builder {prompt}\"]}}"]
+
+/// `count` operations on few checkouts and few configurations, so that they meet each other's records.
+/// `turns` leaves out what one version only knows itself.
+priv fn thrown_story(mut g: std.rand.Rng, count: u64, turns: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let place = ["main", "linked", "clone", "plain", "main"][g.below(5)].clone()
+        let config = STORY_CONFIGS[g.below(STORY_CONFIGS.len)].clone()
+        let digest = ["this", "all", "1", TRUST_BASE_DIGEST][g.below(4)].clone()
+        let repository = ["main/.git", "clone/.git"][g.below(2)].clone()
+        out.push(match g.below(24) {
+            0 | 1 | 2 => "put $place/.ari/config.json $config",
+            3 => "put $place/.ari/packs/extra.yaml ${[TRUST_PACK, TRUST_PACK_CHANGED, TRUST_PACK_SCOPE][g.below(3)]}",
+            4 => "remove $place/.ari/packs",
+            5 | 6 => "grant $place",
+            7 => "withdraw $place $digest",
+            8 => "revoke $place",
+            9 => "report $place ${if g.below(2) == 0 { "yes" } else { "no" }}",
+            10 | 11 => "require $place run an agent",
+            12 => "allowed $place builder {prompt}",
+            13 => "carry $place $place/.ari/config.json $config",
+            14 => "carry $place $place/.ari/packs/extra.yaml $TRUST_PACK",
+            15 => "add $repository ${if digest.len() > 4 { digest } else { "${g.below(4)}" }} 2026-01-0${1 + g.below(9)}T10:00:00.000Z",
+            16 => "forget $repository ${if digest == "this" { "2" } else { digest }}",
+            17 => "legacy-write $place ${if digest.len() > 4 { digest } else { "3" }}",
+            18 => "legacy-remove $place",
+            19 => "clock ${1767607200000 + g.below(9) * 1000}",
+            20 => if turns { "status $place" } else { "show $place" },
+            21 => if turns { "hashes $repository" } else { "grant-shown $place" },
+            22 => "files",
+            _ => "status $place",
+        })
+    }
+    out.push("files")
+    out
+}
+
+test "trust: random steps end as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("trust-steps")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-steps")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let g = std.rand.seeded(81)
+        let steps = STORY_PLACES.to_vec()
+        for place in ["main", "linked", "clone", "plain"] { steps.push("show $place") }
+        let more = steps.clone()
+        steps.append_move(thrown_story(mut g, RECORDED_STORY_STEPS, false))
+        for i in 0..MANY_HASHES { steps.push("add main/.git $i 2026-01-01T00:00:${i + 10}Z") }
+        for line in ["hashes main/.git", "forget main/.git 3", "forget main/.git 2", "status main", "files"] { steps.push(line.clone()) }
+        assert_same_story(mut r, "steps", dir, steps, true)?
+        more.append_move(thrown_story(mut g, live_rounds(LIVE_STORY_STEPS), false))
+        if is_live(r) { assert_same_story(mut r, "more", dir, more, false)? }
+        close_recording(r)?
+    }
+}
+
+test "trust: both versions take turns with the records of one user" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = Recording { path: "", reference: std.sys.Env.var("ARIADNE_REFERENCE") ?? "", entries: [] }
+        let t = std.r#test.TempDir.with_prefix("ariadne-trusters")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (mixed, alone) = (TrustStory { dir: std.path.join(dir, "mixed"), names: TRUST_NAMES.to_vec() }, TrustStory { dir: std.path.join(dir, "alone"), names: TRUST_NAMES.to_vec() })
+        for root in [mixed.dir.clone(), alone.dir.clone()] { put(std.path.join(root, ".gitconfig"), FIXTURE_CONFIG)? }
+        let start = TRUST_START.to_vec()
+        for line in STORY_PLACES { start.push(line.clone()) }
+        assert story_lines(mut mixed, start)? == story_lines(mut alone, start)?
+        let g = std.rand.seeded(82)
+        for turn in 0..STORY_TURNS {
+            let lines: Vec<str> = ["clock ${1767607200000 + turn * 1000}"]
+            lines.append_move(thrown_story(mut g, STORY_TURN_STEPS, true))
+            let expected = std.text.join(story_lines(mut alone, lines)?, "\n")
+            if turn % 2 == 0 && is_live(r) {
+                let asked = js_object([("lines", texts_json(lines)), ("names", texts_json(TRUST_NAMES))])
+                assert_same("turn $turn", reference_text(r, mixed.dir, "trust-story", [given_json(dir, asked)?])?, expected)
+            } else {
+                assert_same("turn $turn", std.text.join(story_lines(mut mixed, lines)?, "\n"), expected)
+            }
+        }
+    }
+}

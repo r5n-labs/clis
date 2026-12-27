@@ -1,0 +1,163 @@
+namespace ariadne
+
+priv const CERT_AUTHORITY: str = "cert-authority"
+priv const NAMESPACES_OPTION: str = "namespaces="
+priv const VALID_AFTER_OPTION: str = "valid-after="
+priv const VALID_BEFORE_OPTION: str = "valid-before="
+priv const ZONE_SUFFIXES: [str; 2] = ["z", "utc"]
+priv const MS_PER_SECOND: u64 = 1000
+priv const SECONDS_PER_DAY: u64 = 86_400
+/// How many digits a time has as a date, with hours and minutes, and with seconds.
+priv const DATE_DIGITS: u64 = 8
+priv const MINUTE_DIGITS: u64 = 12
+priv const SECOND_DIGITS: u64 = 14
+priv const FIRST_YEAR: u64 = 1970
+/// The first second of the year 10000, which JavaScript writes with a sign and six digits.
+priv const LONG_YEAR_SECOND: u64 = 253_402_300_800
+
+/// The options of a line of an allowed signers file, `SignerOptions` of allowed-signers.ts.
+@derive(std.Eq, std.Show)
+priv struct SignerOptions {
+    cert_authority: bool = false
+    namespaces: Option<str> = .None
+    from_second: Option<u64> = .None
+    until_second: Option<u64> = .None
+    zoned: bool = false
+}
+
+/// The line `line` and its options, or none when one of the two cannot be read.
+priv fn signer_line_and_options(line: str) -> Option<(SignerLine, SignerOptions)> {
+    let .Some(parsed) = signer_line(line) else { return .None }
+    let .Some(options) = signer_options(parsed.options) else { return .None }
+    .Some((parsed, options))
+}
+
+/// The options `text`, or none when OpenSSH would refuse them: an unknown one, one that is there
+/// twice, a value without quotes, or a time that is none.
+priv fn signer_options(text: str) -> Option<SignerOptions> {
+    let out = SignerOptions {}
+    let after: Option<str> = .None
+    let before: Option<str> = .None
+    let at: u64 = 0
+    while at < text.len() {
+        if signer_starts_with(text[at..], CERT_AUTHORITY) {
+            out.cert_authority = true
+            at += CERT_AUTHORITY.len()
+        } else if signer_starts_with(text[at..], NAMESPACES_OPTION) {
+            let .Some((value, end)) = signer_unquoted(text, at + NAMESPACES_OPTION.len()) else { return .None }
+            if out.namespaces.is_some() { return .None }
+            out.namespaces = .Some(value)
+            at = end
+        } else if signer_starts_with(text[at..], VALID_AFTER_OPTION) {
+            let .Some((value, end)) = signer_unquoted(text, at + VALID_AFTER_OPTION.len()) else { return .None }
+            if after.is_some() { return .None }
+            after = .Some(value)
+            at = end
+        } else if signer_starts_with(text[at..], VALID_BEFORE_OPTION) {
+            let .Some((value, end)) = signer_unquoted(text, at + VALID_BEFORE_OPTION.len()) else { return .None }
+            if before.is_some() { return .None }
+            before = .Some(value)
+            at = end
+        }
+        if at == text.len() { break }
+        if text.byte(at) != ',' || at + 1 == text.len() { return .None }
+        at += 1
+    }
+    if after is .Some(value) {
+        out.from_second = signer_second(value)
+        if out.from_second.is_none() { return .None }
+        out.zoned = signer_names_zone(value)
+    }
+    if before is .Some(value) {
+        out.until_second = signer_second(value)
+        if out.until_second.is_none() { return .None }
+        out.zoned = out.zoned || signer_names_zone(value)
+    }
+    if out.from_second is .Some(from) && out.until_second is .Some(until) && until <= from { return .None }
+    .Some(out)
+}
+
+/// Whether `text` starts with the ASCII `name`, in lower or upper case.
+priv fn signer_starts_with(text: str, name: str) -> bool {
+    if text.len() < name.len() { return false }
+    for i in 0..name.len() { if signer_ascii_lower(text.byte(i)) != name.byte(i) { return false } }
+    true
+}
+
+priv fn signer_ascii_lower(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + ('a' - 'A') } else { b }
+}
+
+/// The value in quotes that starts at `from` of `text`, with `\"` for a quote in it, and where it ends.
+priv fn signer_unquoted(text: str, from: u64) -> Option<(str, u64)> {
+    if from >= text.len() || text.byte(from) != '"' { return .None }
+    let value = ""
+    let start = from + 1
+    let at = start
+    while at < text.len() {
+        let b = text.byte(at)
+        if b == '"' {
+            value.push(text[start..at])
+            return .Some((value, at + 1))
+        }
+        if b == '\\' && at + 1 < text.len() && text.byte(at + 1) == '"' {
+            value.push(text[start..at])
+            start = at + 1
+            at += 1
+        }
+        at += 1
+    }
+    .None
+}
+
+/// Whether the time `text` names UTC as its zone.
+priv fn signer_names_zone(text: str) -> bool {
+    for suffix in ZONE_SUFFIXES {
+        if text.len() >= suffix.len() && text.is_char_boundary(text.len() - suffix.len()) && signer_starts_with(text[text.len() - suffix.len()..], suffix) { return true }
+    }
+    false
+}
+
+/// `signerTime`: the seconds since 1970 of `YYYYMMDD[HHMM[SS]][Z|UTC]`, or none for a time that is not
+/// after 1970 began. The last days of a short month are the first of the next one, as in JavaScript.
+priv fn signer_second(text: str) -> Option<u64> {
+    let digits: u64 = 0
+    while digits < text.len() && is_digit(text.byte(digits)) { digits += 1 }
+    let zone = text[digits..]
+    if !zone.is_empty() && !ZONE_SUFFIXES.any({ suffix => zone.len() == suffix.len() && signer_starts_with(zone, suffix) }) { return .None }
+    if digits != DATE_DIGITS && digits != MINUTE_DIGITS && digits != SECOND_DIGITS { return .None }
+    let year = signer_digits(text, 0, 4)
+    let month = signer_digits(text, 4, 2)
+    let day = signer_digits(text, 6, 2)
+    let hour = if digits > DATE_DIGITS { signer_digits(text, 8, 2) } else { 0 }
+    let minute = if digits > DATE_DIGITS { signer_digits(text, 10, 2) } else { 0 }
+    let second = if digits > MINUTE_DIGITS { signer_digits(text, 12, 2) } else { 0 }
+    if month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60 { return .None }
+    if year < FIRST_YEAR { return .None }
+    let first = std.time.Date { year: year.to_i32(), month: std.time.Month(month.to_u8()), day: std.time.Day(1) }
+    let days = std.time.days_from_civil(first).to_u64() + day - 1
+    let total = days * SECONDS_PER_DAY + hour * 3600 + minute * 60 + second
+    if total == 0 { .None } else { .Some(total) }
+}
+
+/// The number that the `count` digits of `text` from `from` on spell.
+priv fn signer_digits(text: str, from: u64, count: u64) -> u64 {
+    let value: u64 = 0
+    for i in from..from + count { value = value * 10 + (text.byte(i) - '0').to_u64() }
+    value
+}
+
+/// `shownTime`: the second `second` since 1970 as `YYYY-MM-DD HH:MM:SS UTC`.
+priv fn signer_shown_second(second: u64) -> str {
+    let clock = second % SECONDS_PER_DAY
+    let date = std.time.civil_from_days((second / SECONDS_PER_DAY).to_i64())
+    let day = "${signer_padded(date.year.to_u64(), if second < LONG_YEAR_SECOND { 4 } else { 6 })}-${signer_padded(date.month.to_u64(), 2)}-${signer_padded(date.day.to_u64(), 2)}"
+    let minute = "${signer_padded(clock / 3600, 2)}:${signer_padded(clock / 60 % 60, 2)}"
+    if second < LONG_YEAR_SECOND { "$day $minute:${signer_padded(clock % 60, 2)} UTC" } else { "+$day $minute UTC" }
+}
+
+/// `n` in decimal, signer_padded with zeros to `width` digits.
+priv fn signer_padded(n: u64, width: u64) -> str {
+    let digits = "$n"
+    if digits.len() >= width { digits } else { "${repeated("0", width - digits.len())}$digits" }
+}

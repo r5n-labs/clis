@@ -1,0 +1,105 @@
+namespace ariadne
+
+priv const DIGEST_CHARACTERS: u64 = 12
+
+/// `TrustReport`: what `ari approve --config` found and did.
+@derive(std.Eq, std.Show)
+priv struct TrustReport {
+    status: TrustStatus
+    /// Whether the user trusted the commands just now.
+    granted: bool
+    /// Whether `TRUST_VARIABLE` lets the commands run in any case.
+    environment: bool
+}
+
+/// `RevokeReport`: what `ari approve --config --revoke` did.
+@derive(std.Eq, std.Show)
+priv struct RevokeReport {
+    revoked: bool
+    environment: bool
+    repository: Option<str>
+    root: str
+}
+
+/// `revokeTrust`: forgets that the user trusts the present commands of `root`, or everything of its
+/// repository when they cannot be read.
+priv fn revoke_trust(root: str) -> RevokeReport needs { TrustStore } fails { clikit.Fault } {
+    let withdrawn = withdraw_trust(root, current_trust_hash(root))?
+    RevokeReport { revoked: withdrawn.removed, environment: trusted_by_environment(), repository: withdrawn.repository, root: trust_key(root) }
+}
+
+/// The digest of what `root` runs, or `.None` when that cannot be read.
+priv fn current_trust_hash(root: str) -> Option<str> needs { std.sys.Fs } {
+    if !exists_at(join_path(root, ARI_DIRECTORY)) { return .None }
+    let read = try present_subject(root)
+    if read is .Ok(subject) { .Some(subject.sha256.clone()) } else { .None }
+}
+
+priv fn present_subject(root: str) -> TrustSubject needs { std.sys.Fs } fails { clikit.Fault } {
+    trust_subject(root, read_ari_config(root)?)?
+}
+
+/// `showOrGrantTrust`: shows whether the user trusts the commands of `root`, and trusts them with `yes` or
+/// when the user says so at the terminal.
+priv fn show_or_grant_trust(root: str, json: bool, yes: bool) -> TrustReport needs { TrustPrompt } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let environment = trusted_by_environment()
+    let status = trust_status(root, config)?
+    if !needs_trust(status) { return TrustReport { status, granted: false, environment } }
+    let granted = yes || (clikit.can_ask(json) && ask_to_trust(status.root, status.commands)?)
+    if granted { status = grant_trust(root, config, status)? }
+    TrustReport { status, granted, environment }
+}
+
+/// `failed` of `ShownTrust`: whether ari would refuse to run the commands.
+priv fn trust_report_failed(report: TrustReport) -> bool {
+    needs_trust(report.status) && !report.environment
+}
+
+/// `renderTrust`.
+priv fn render_trust(report: TrustReport) -> str {
+    let lines: Vec<str> = ["Trust for ${report.status.root}: ${trust_state_text(report.status)}"]
+    lines.append_move(trust_command_lines(report.status.commands))
+    if report.granted { lines.push("Trusted the commands above") }
+    if report.environment { lines.push("$TRUST_VARIABLE=1 is set, so ari runs these commands without a record") }
+    if needs_trust(report.status) {
+        lines.push("Review the commands above, then run 'ari approve --config --yes' or answer the prompt in a terminal")
+    }
+    std.text.join(lines, "\n")
+}
+
+priv fn trust_state_text(status: TrustStatus) -> str {
+    let since = status.trusted_at ?? ""
+    match status.state {
+        .Trusted => "trusted since $since (configuration ${status.sha256[..DIGEST_CHARACTERS]})",
+        .Changed => "not trusted: the commands changed since $since",
+        .Untrusted => "not trusted",
+        .NotRequired => "nothing to trust, the configuration starts no commands",
+    }
+}
+
+/// `renderRevoke`.
+priv fn render_revoke(report: RevokeReport) -> str {
+    let lines: Vec<str> = [if report.revoked { "Revoked the trust record of ${report.root}" } else { "${report.root} had no trust record on this machine" }]
+    if report.repository is .Some(repository) { lines.push("Repository: $repository") }
+    if report.environment { lines.push("$TRUST_VARIABLE=1 is still set, so ari runs the configured commands without a record") }
+    std.text.join(lines, "\n")
+}
+
+/// The document of `ari approve --config`.
+priv fn trust_report_json(report: TrustReport) -> std.json.Value {
+    let members = trust_status_members(report.status)
+    members.push(("action", clikit.str_json(if report.granted { "trusted" } else { "none" })))
+    members.push(("environment", std.json.Value.Bool(report.environment)))
+    js_object(move members)
+}
+
+/// The document of `ari approve --config --revoke`.
+priv fn revoke_report_json(report: RevokeReport) -> std.json.Value {
+    js_object([
+        ("action", clikit.str_json(if report.revoked { "revoked" } else { "none" })),
+        ("environment", std.json.Value.Bool(report.environment)),
+        ("repository", clikit.opt_json(report.repository)),
+        ("root", clikit.str_json(report.root)),
+    ])
+}

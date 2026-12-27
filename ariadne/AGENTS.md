@@ -33,8 +33,10 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
 | `domain/workflow/` | what a stage and the next step come to: a design and its sections (`design.blood`), the classes of gate results (`outcomes.blood`), the limit of a review (`review_limit.blood`), the next action (`next.blood`) |
 | `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
+| `domain/decisions/` | what stands in an SSH signature (`sshsig.blood`), a public key (`public_key.blood`) and an allowed signers file (`allowed_signers.blood`, `signer_options.blood`) |
+| `domain/shell/` | a shell command line: its pieces (`scan.blood`), commands and words (`words.blood`), braces (`braces.blood`), programs and their options (`programs.blood`, `sed.blood`), names and paths (`places.blood`), and what one command passes on to a later one (`flow.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
-| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) and whole directories (`trees.blood`) |
+| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`), whole directories (`trees.blood`) and the terminal of a command with `--json` (`console.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
@@ -44,6 +46,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
+| `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -494,6 +497,62 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
 - The clock is always `std.sys.Clock`, there is no parameter for it. A test sets it with a layer.
 - Expected failures that a caller tells apart have a tag: `FrozenGatesChanged`, `TaskDoneOnBranch`, `PointerNotRestored`, `TreeChangedDuringGates` and `UnwritableScope`. Compare with the constant, `f.tag == FROZEN_GATES_CHANGED`, never with a text.
 - `CompletionOutcome.Unavailable` and `CompletionOutcome.Waiting` are not failures of the task and cost no attempt. An interrupted wait is neither: it fails, and nothing is recorded.
+## Signatures
+
+| TypeScript | Here |
+|------------|------|
+| `sshsigEvidence(armoured)` | `signer_evidence(armoured)` gives `SignerEvidence { key_type, namespace_name, hash_algorithm, touch }` or fails with `SignerRefused { why }`; `touch` is `sk`, a `SignerTouch` |
+| `parsePublicKey(text)`, `keyFingerprint(text)` | `signer_key(text)` gives `SignerKey { key_type, key }`, `signer_fingerprint(text)` |
+| `parseSignerLine(line)` | `signer_line(line)` |
+| `keyListing(text, principal, publicKey, now)` | `signer_listing(text, principal, public_key, now)` gives `.Listed` or `.Unlisted(window)`; `now` is in milliseconds |
+| `windowText(window)`, `unreadableLine(text)` | `signer_window_text(window)`, `signer_unreadable_line(text)` |
+| `listsPrincipal(text, principal)` | `signer_lists_principal(text, principal)` |
+| `signerChanges(before, after)` | `signer_changes(before ?? "", after ?? "")` |
+
+- Nothing here proves a signature: only `ssh-keygen` does. Ask `signer_evidence` after it, never instead of it.
+- Anybody can write a signature or a list. Check a length against what is left before you add it to a place, and never take a count from the text as the size of something.
+- `workingSigners` and `signersAt` read the file from the disk and from git, so they come with the state.
+- The tests make a key with `ssh-keygen` in a temporary directory. Its signature differs in each run, so a recording keeps only what does not depend on the key.
+
+## Shell commands
+
+| TypeScript | Here |
+|------------|------|
+| `shellCommands(text)`, `everyCommand(text)` | `shell_commands(text)`, `shell_every_command(text)?` give `ShellCommand`s |
+| `gitCall(args)`, `baseName(word)` | `shell_git_call(args)`, `shell_base_name(word)` |
+| `SHELL`, `SHELL_CODE`, `INTERPRETER`, `runsCode(name)` | `is_shell_name(name)`, `is_shell_code_option(word)`, `is_interpreter_name(name)`, `shell_runs_code(name)` |
+| `commandWords`, `simpleWords`, `isReader`, `runnerOf` | `shell_command_words`, `shell_simple_words`, `is_shell_reader`, `shell_runner`, each with a `ShellCommand` |
+| `isOption`, `operands`, `sedScripts`, `SED_SUBSTITUTION` | `is_shell_option`, `shell_operands`, `shell_sed_scripts`, `is_sed_substitution` |
+| `braceWords(word)` | `shell_brace_words(word)` |
+| `Place`, `Placed` | `ShellPlace`, `ShellPlaced`; `closer` is a place in the list |
+| `expandNames`, `plainNames`, `readings` | `shell_expanded_names(text, placed)`, `shell_plain_names(text)`, `shell_readings(path, place)` |
+| `tokensOf(text, code)`, `runnerScript(runner)` | `shell_parts(text, code)`, `shell_runner_script(runner)` |
+| `flowOf(placed, i)`, `isQuiet(placed, i)` | `let flows = shell_flows(placed)` once for a list, then `shell_flow(placed, flows, i)`, `is_shell_quiet(placed, flows, i, flow)` |
+| `feedsLater(placed, i, flow.outputs)`, `fedRunner(placed)` | `shell_feeds_later(flows, i)`, `shell_fed_runner(placed, flows)` |
+
+- The hook decides by these words which commands it stops, so a word that is split in another way is a hole. Compare each change on generated lines with `ARIADNE_ROUNDS=100000 sh ariadne/scripts/record.sh <checkout> -k shell:`; more than 60,000 rounds also compare every line of four signs. `<checkout>` needs the corrected `shell-braces.ts`, which came after ariadne 0.18.0: the one before it counts some sequences for ever, so the query refuses it.
+- The order of the rules in `shell_token` is the order of the alternatives in the pattern `TOKEN` of shell-words.ts.
+- An agent writes these lines. Read each text once, call nothing that calls itself for each level, and work out for the whole list what every command asks for: a hook that is slow on a long line may be ended before it answers. `shell_every_command` reads each level again for the one above it, so it refuses more than 1,000 levels and stops when `Interrupts.Until` says that the time is over. The hook turns that failure into its answer that it could not check the command; never go on with the commands read so far.
+- `placeCommands` looks at the disk, so it comes with the state. Until then the tests take the places from TypeScript.
+
+## Trust
+
+| TypeScript | Here |
+|------------|------|
+| `requireTrustedConfig({ config, root }, action)` | `require_trusted_config(TrustContext { root, config }, action)?` |
+| `isTrusted(context, commands)` | `is_trusted(context, commands)?` |
+| `trustStatus(root, config)`, `needsTrust(status)` | `trust_status(root, config)?`, `needs_trust(status)`; the state is a `TrustState` |
+| `grantTrust(root, config, shown)`, `withdrawTrust(root, sha256)` | `grant_trust(root, config, shown)?`, `withdraw_trust(root, sha256)?` |
+| `carryTrust(root, edit)` of `services/trust/carry.ts` | `carry_trust(root) { => .. }?`; the `carryTrust` of the run queue is another function |
+| `trustSubject`, `commandLines`, `askToTrust`, `trustedByEnvironment` | `trust_subject`, `trust_command_lines`, `ask_to_trust`, `trusted_by_environment` |
+| `readTrustRecord`, `trustedHashes` and the others of `record.ts` and `repository.ts` | the same names in snake case |
+| `showOrGrantTrust`, `revokeTrust` of `commands/trust-mode.ts` | the same names in snake case; `trust_report_json` and `revoke_report_json` give the documents, `render_trust` and `render_revoke` the texts |
+
+- **Whatever starts a command that the configuration or a pack names calls `require_trusted_config` first**, or asks `is_trusted` with the exact command where nobody can be asked. The checks of a contract are not among them.
+- When something cannot be read, the answer is no: a configuration or a pack is a failure for the caller, and a record that is damaged, too large or not the own one counts as none. Never catch one of these failures to go on.
+- A new way to run a command from a file of the repository belongs into `trust_document` and into `trusted_commands`: the first one asks again after a change, the second one shows the command. Leave a new section out of the document while it is not set, because every record that people have holds the digest of today.
+- `clikit.can_ask(false)` in the guard is right for `--json` only because the command line provides `JsonConsole` then. Keep it that way for every command with a document.
+- A test of trust has a home of its own, and `trust_act` stops when the records would lie outside its directory. Never let one reach the records of the person who runs the tests.
 
 ## Recordings
 
@@ -502,11 +561,12 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 - `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/ariadne`.
 - `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail.
+- For many made inputs whose answers nobody reads, use `assert_same_digests` in place of `answer` and `assert_same_lines`: the recording then keeps a digest for every 20 lines, and a run of `record.sh` still compares each line. Keep in full what a person may want to look up.
 - `scripts/reference-kit.ts` holds what the queries share. Give each area a file of its own, `scripts/reference-<area>.ts`, and add one line for it to `scripts/reference.ts`.
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

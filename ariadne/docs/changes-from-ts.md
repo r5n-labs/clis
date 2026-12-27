@@ -72,6 +72,26 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | `routing` and `review.agent` may name an agent `constructor` or another property that every JavaScript object has, although `agents` does not define it | refused: `<path> names agent "constructor", which agents does not define` | TypeScript finds the property of the object instead of an agent; the task would only fail when the agent starts |
 
+## Trust
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The commands that a person is asked about stand in a frame | on plain lines on stdout, below `Commands that ari would run for this repository` | the house style of the CLIs written in Blood; the lines are the same |
+| A trust record may hold half a surrogate pair in its texts | such a record counts as none, so ari asks again | texts are UTF-8 in Blood; a digest or a path that only resembles another one must not count as trust |
+
+## Signatures
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A signature whose key has the type `constructor`, or the name of another property that every JavaScript object has, ends in an internal error (`TypeError`) | refused: `a constructor key cannot make a ssh-ed25519 signature` | TypeScript finds the property of the object instead of the kinds of signatures; no such key exists, and ari refuses in both versions |
+
+## Shell commands
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`), which the hook answers with `ari could not check this before-shell event: Maximum call stack size exceeded.` | above 1,000 commands inside each other the same answer names the reason: `More than 1,000 commands stand inside each other` | the hook must answer, and each level is read again for the one above it, so many levels take long |
+| A string of about 20 MB between double quotes that holds more than a million here-documents is split at its first quote | read to its closing quote | the pattern of TypeScript gives up at a limit of its engine |
+
 ## Front matter
 
 Contracts, knowledge entries and packs are read with the YAML package of Blood instead of `Bun.YAML`. No text gives another value than with TypeScript; these are refused although TypeScript reads them, or refused in other words:

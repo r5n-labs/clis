@@ -1,0 +1,38 @@
+namespace ariadne
+
+/// A terminal where the file `path` gets the text `text` once the person is asked.
+priv layer SwappingConsole(path: str, text: str): clikit.Console needs { clikit.Console, std.sys.Fs } {
+    fn attended() -> bool { clikit.Console.attended() }
+    fn colour() -> bool { clikit.Console.colour() }
+    fn size() -> (u64, u64) { clikit.Console.size() }
+    fn open() -> clikit.RawConsole fails { std.sys.IoError } {
+        std.sys.Fs.write(path, std.bytes.of_str(text))?
+        clikit.Console.open()?
+    }
+    fn draw(text: str) fails { std.sys.IoError } { clikit.Console.draw(text)? }
+    fn hear(mut raw: clikit.RawConsole, limit: Option<u64>) -> clikit.Heard fails { std.sys.IoError } { clikit.Console.hear(mut raw, limit)? }
+    fn close(move raw: clikit.RawConsole) fails { std.sys.IoError } { clikit.Console.close(move raw)? }
+}
+
+/// Does what `args` say with the trust of the checkout `args[1]`, and tells how it went:
+/// - `ask <root>` asks for trust as a command does that is about to run an agent;
+/// - `json <root>` does so for a command with `--json`;
+/// - `swap <root> <path> <text>` changes the file while the question is open;
+/// - `show <root>` is the command that shows and grants trust, and `report <root>` is it with `--json`.
+priv fn help_with_trust(args: [str]) -> u8 needs { TrustPrompt } fails { clikit.Fault } {
+    let root = args[1].clone()
+    let context = TrustContext { root: root.clone(), config: read_ari_config(root)? }
+    match args[0] {
+        "ask" => require_trusted_config(context, "run an agent")?,
+        "json" => provide { JsonConsole } { require_trusted_config(context, "run an agent")? },
+        "swap" => provide { SwappingConsole(args[2], args[3]) } { require_trusted_config(context, "run an agent")? },
+        "show" | "report" => {
+            let report = show_or_grant_trust(root, args[0] == "report", false)?
+            let _ = clikit.write_stdout("${render_trust(report)}\n")
+            return if trust_report_failed(report) { 1 } else { 0 }
+        },
+        _ => fail plain_fault("No such help with trust: ${args[0]}"),
+    }
+    std.sys.Stdio.eprintln("the agent runs")
+    0
+}
