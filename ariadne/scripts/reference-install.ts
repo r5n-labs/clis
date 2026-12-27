@@ -16,8 +16,10 @@ const HOME = `${FILES}/home`;
 const PROJECT = `${FILES}/project`;
 const PROGRAMS = `${FILES}/bin`;
 const GIT_PROGRAM = "bin";
+const TARGET_KINDS = ["hooks", "config", "git", "routing", "memory", "signing"];
 const WHOLE_PATH = "WHOLE_PATH";
 const GIT_DIRECTORY = `${PROJECT}/.git/`;
+const GIT_WORDS = / with exit code \d+: [^"]*"/g;
 const OWN_GIT_FILES = /^files\/project\/\.git\/(hooks\/pre-(commit|push) |ari[ /])/;
 
 function atHome(root: string): string | null {
@@ -49,11 +51,18 @@ const shell = (root: string, script: string): void => {
 async function installActs(root: string): Promise<Record<string, Act>> {
   const project = join(root, PROJECT);
   const state = await loadSource("services/install/state.ts");
+  const { installCommand, undoCommand } = await loadSource("services/install/commands.ts");
+  const { selfCheck } = await loadSource("services/install/self-check.ts");
   const { readConfig } = await loadSource("services/store.ts");
   return {
     ...(await managedActs(root)),
+    commands: () =>
+      TARGET_KINDS.flatMap((kind) =>
+        [null, "codex"].map((agent) => [installCommand({ agent, kind }), undoCommand({ agent, kind })]),
+      ),
     known: (given: boolean) => state.detectInstallState(project, given ? readConfig(project) : null),
     legacyState: (inProject: boolean) => state.detectLegacyState(inProject ? project : null),
+    selfCheck: (rows) => selfCheck(project, rows),
     shell: (script) => shell(root, script),
     state: () => state.detectInstallState(project),
   };
@@ -108,6 +117,8 @@ export const installQueries: Record<string, Query> = {
       if (!act) throw new Error(`No step ${name}`);
       lines.push(`${name} ${JSON.stringify(args)}`, withoutReasons(await told(() => act(...args))));
     }
-    return plain([...lines, ...installedFiles(root)].join("\n")).replaceAll(TEMPORARY_NAME, "/<temporary>");
+    return plain([...lines, ...installedFiles(root)].join("\n"))
+      .replaceAll(TEMPORARY_NAME, "/<temporary>")
+      .replaceAll(GIT_WORDS, ' with exit code <words>"');
   },
 };

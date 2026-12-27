@@ -39,8 +39,7 @@ priv fn install_state_with(root: str, config: Option<AriConfig>) -> InstallState
     let project_packs: Vec<Pack> = if exists_at(join_path(root, ARI_DIRECTORY)) { list_project_packs(root)? } else { [] }
     let packs: Vec<PackChoice> = []
     for p in available_packs(project_packs) { packs.push(PackChoice { name: p.name.clone(), description: p.description.clone() }) }
-    let agents: Vec<AgentInfo> = []
-    for (_, agent) in HOOK_AGENTS { agents.push(detect_agent(agent)?) }
+    let agents = detect_agents()?
     let manager = git_hook_manager(root)?
     let hooks_directory = git_hooks_directory(root)?
     let targets: Vec<TargetState> = if initialised { [agents_block_state(root)?] } else { [] }
@@ -80,14 +79,27 @@ priv fn detect_legacy_state(root: Option<str>) -> LegacyState needs { UserPlaces
     }
 }
 
-/// `detectAgentInfo`.
-priv fn detect_agent(agent: HookAgent) -> AgentInfo needs { UserPlaces } fails { clikit.Fault } {
-    let adapter = adapter_of(agent)
-    let binaries = agent_binaries(agent)
-    let found = detect_binary(binaries)?
-    let preset = agent_presets().any({ p => p.name == adapter.name })
-    let binary: Option<str> = if found.path.is_some() { .Some(found.binary.clone()) } else { .None }
-    AgentInfo { agent, label: adapter.label.clone(), support: adapter.support, binaries, binary, path: found.path.clone(), version: found.version.clone(), preset }
+/// `detectAgentInfo` for every agent. Their programs answer at the same time.
+priv fn detect_agents() -> Vec<AgentInfo> needs { UserPlaces } fails { clikit.Fault } {
+    let names: Vec<Vec<str>> = []
+    for (_, agent) in HOOK_AGENTS { names.push(agent_binaries(agent)) }
+    let found = detect_binaries(names)?
+    let out: Vec<AgentInfo> = []
+    for i in 0..found.len() {
+        let adapter = adapter_of(HOOK_AGENTS[i].1)
+        let binary: Option<str> = if found[i].path.is_some() { .Some(found[i].binary.clone()) } else { .None }
+        out.push(AgentInfo {
+            agent: adapter.agent,
+            label: adapter.label.clone(),
+            support: adapter.support,
+            binaries: names[i].clone(),
+            binary,
+            path: found[i].path.clone(),
+            version: found[i].version.clone(),
+            preset: agent_presets().any({ p => p.name == adapter.name }),
+        })
+    }
+    out
 }
 
 priv fn configured_agents(config: Option<AriConfig>) -> Vec<ConfiguredAgent> {

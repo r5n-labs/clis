@@ -59,7 +59,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
-| `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`) |
+| `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), and the types of all of them (`types.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
@@ -760,6 +760,24 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 - The receipts and the settings have the same bytes in both versions, because one installs what the other removes. `assert_same_turns` lets both take turns on the same files.
 - `with_file_lock` judges a lock by its age, as cli-core does, and `with_lock` by the process that holds it. A file that the TypeScript CLIs lock with `withFileLock` needs the first one.
 - **A test that installs at user scope calls `require_user_files_inside(root)` first.** It calls `require_own_home(root)` and also looks at the settings file of each agent and at the receipts; `acts` in `scripts/reference-managed.ts` does the same. One run without such a check has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
+
+## The plan of an installation
+
+| TypeScript | Blood |
+|------------|-------|
+| `detectInstallState(root)`, with settings that were read before | `detect_install_state(root)`, `install_state_with(root, config)`; `.None` stands for settings that are missing or broken |
+| `detectLegacyState(root)` | `detect_legacy_state(root)` |
+| `targetOptions`, `candidateTargets`, `preselectedTargets`, `routingCandidates` | `target_options`, `candidate_targets`, `preselected_targets`, `routing_candidates` |
+| `planInstall(state, answers)`, `installWarnings` | `plan_install(state, answers)`, `install_warnings` |
+| `duplicateDrops(state, ids)` | `duplicate_drops(state, ids)` |
+| `installCommand(target)`, `undoCommand(target)` | `install_command(kind, agent)`, `undo_command(kind, agent)` |
+| `selfCheck(root, rows)`, `checkAriOnPath`, `checkName` | `self_check(root, rows)`, `check_ari_on_path(found)`, `check_name(kind, agent, file)` |
+
+- **A state is read once and names every agent.** `agent_info` and `option_of` assert that; build a state with `install_state_with` and never by hand outside a test.
+- **A file that ari cannot work with is a problem of its target, not of the command.** `problem_of` takes a refusal of ari and the errors in `FILE_ERRORS`. Any other failure, an interruption too, ends the command.
+- **A target that git does not know is asked for in one go** (`untracked_files`). A file behind a link or in a submodule belongs to another repository, so ari says nothing about it.
+- **Nothing here writes.** What a plan does to the files is the work of the step that carries it out.
+- A story of an installation runs with `install_lines_at_home`: its search path holds git and the programs of the story, and it proves before every step that could lead out that the home and the hooks of git lie in its own directory.
 
 ## The setup of a user and of a project
 
