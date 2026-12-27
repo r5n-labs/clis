@@ -1,0 +1,93 @@
+namespace clikit
+
+/// A terminal that a test reads: every row it has shown, also those that scrolled off at the top.
+priv struct Screen {
+    rows: u64
+    columns: u64
+    /// The characters of each row; the second cell of a wide one is empty.
+    lines: Vec<Vec<str>> = [[]]
+    row: u64 = 0
+    cell: u64 = 0
+    /// Whether a row was longer than the terminal is wide.
+    is_overrun: bool = false
+}
+
+/// The first row still in the window.
+priv fn top_of(s: Screen) -> u64 {
+    if s.lines.len() > s.rows { s.lines.len() - s.rows } else { 0 }
+}
+
+/// Shows `text` on `s` as a terminal does, with the control sequences that a question uses.
+priv fn show_on(mut s: Screen, text: str) {
+    let at: u64 = 0
+    while at < text.len() {
+        let next = std.text.next_grapheme(text, at)
+        let shown = text[at..next].clone()
+        match shown {
+            "\u{1b}" => {
+                at = obey(mut s, text, at + 2)
+                continue
+            },
+            "\r" => s.cell = 0,
+            "\n" => line_feed(mut s),
+            "\r\n" => { s.cell = 0; line_feed(mut s) },
+            _ => put_on(mut s, move shown),
+        }
+        at = next
+    }
+}
+
+priv fn line_feed(mut s: Screen) {
+    s.row += 1
+    if s.row == s.lines.len() { s.lines.push([]) }
+}
+
+priv fn put_on(mut s: Screen, move shown: str) {
+    let cells = std.text.grapheme_width(shown)
+    if s.cell + cells > s.columns {
+        s.is_overrun = true
+        s.cell = 0
+        line_feed(mut s)
+    }
+    while s.lines[s.row].len() < s.cell + cells { s.lines[s.row].push(" ") }
+    s.lines[s.row][s.cell] = shown
+    for i in 1..cells { s.lines[s.row][s.cell + i] = "" }
+    s.cell += cells
+}
+
+/// Follows the control sequence whose parameters start at `at`; where the text goes on.
+priv fn obey(mut s: Screen, text: str, at: u64) -> u64 {
+    let end = at
+    while end < text.len() && !std.text.is_ascii_alpha(text.byte(end)) { end += 1 }
+    let count: u64 = std.text.parse_u64(text[at..end]) ?? 0
+    match text[end..end + 1] {
+        "A" => s.row = std.num.max(top_of(s), if s.row > count { s.row - count } else { 0 }),
+        "C" => s.cell = std.num.min(s.columns - 1, s.cell + count),
+        "J" => {
+            s.lines[s.row].truncate(s.cell)
+            for i in s.row + 1..s.lines.len() { s.lines[i] = [] }
+        },
+        "h" | "l" | "m" => {},
+        _ => assert false,
+    }
+    end + 1
+}
+
+/// The rows of `s`, one per line, without the empty ones at the end.
+priv fn screen_text(s: Screen) -> str {
+    let rows: Vec<str> = []
+    for line in s.lines { rows.push(std.text.join(line, "").trim_end()) }
+    std.text.join(rows, "\n").trim_end()
+}
+
+test "clikit: the screen harness wraps, scrolls, moves up inside the window and clears below" {
+    let s = Screen { rows: 2, columns: 4 }
+    show_on(mut s, "ab\r\ncd")
+    assert screen_text(s) == "ab\ncd" && !s.is_overrun
+    show_on(mut s, "\r\u{1b}[1A\u{1b}[J\u{1b}[1mx\u{1b}[0m\u{1b}[1Cz")
+    assert screen_text(s) == "x z"
+    show_on(mut s, "\r\n1\r\n2\r\u{1b}[9A\u{1b}[Jy")
+    assert screen_text(s) == "x z\ny"
+    show_on(mut s, "\u{4f60}\u{4f60}")
+    assert s.is_overrun && screen_text(s) == "x z\ny\u{4f60}\n\u{4f60}"
+}

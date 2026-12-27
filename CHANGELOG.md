@@ -1,5 +1,206 @@
 # Changelog
 
+## 2026-12-27 - @r5n/argus@0.8.0, @r5n/ariadne@0.18.1, @r5n/atlas@0.10.2, @r5n/cli-core@0.8.7, @r5n/hydra@3.0.2, @r5n/sisyphus@0.18.2, @r5n/tools@0.13.0
+
+**Packages**
+- ✨ `@r5n/argus` 0.7.6 → 0.8.0
+- 🐛 `@r5n/ariadne` 0.18.0 → 0.18.1
+- 🐛 `@r5n/atlas` 0.10.1 → 0.10.2
+- 🐛 `@r5n/cli-core` 0.8.6 → 0.8.7
+- 🐛 `@r5n/hydra` 3.0.1 → 3.0.2
+- 🐛 `@r5n/sisyphus` 0.18.1 → 0.18.2
+- ✨ `@r5n/tools` 0.12.0 → 0.13.0
+
+### 🪨 Features
+**Packages:** `@r5n/argus` · `@r5n/tools`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`f6d25e6`](https://github.com/r5n-labs/clis/commit/f6d25e6) feat(argus): release the native binary instead of the bundled script (#261)
+  <details>
+  <summary>Details</summary>
+
+  Argus becomes one native Blood binary per platform and no longer needs Bun.
+  @r5n/argus holds a small launcher and installs the binary for macOS arm64,
+  Linux x64 or Linux arm64 as an optional dependency. Commands, options, JSON
+  documents, exit codes and the files in .argus/ stay as they were.
+  
+  What changes for people who update:
+  
+  - There is no binary for Windows, Intel Macs, musl-based Linux such as
+    Alpine, or a glibc before 2.36. They stay on @r5n/argus@0.7, which gets no
+    further releases.
+  - argus run sends its requests with curl, which has to be on PATH.
+  - Text output is plain; scripts that read it should use --json.
+  - NODE_EXTRA_CA_CERTS and NODE_TLS_REJECT_UNAUTHORIZED have no effect;
+    SSL_CERT_FILE and CURL_CA_BUNDLE name the certificates.
+  
+  argus/docs/upgrading.md has the steps.
+  
+  In the repository packages/argus is retired. Its guides, changelog, schema
+  and logo move to argus/, and a schema that refers to the new one stays at
+  the former address, because configs may name it. The release unit continues
+  from 0.7.6, the last TypeScript version. bun argus runs the published
+  version that the catalog pins, so a review of this repository needs no Blood
+  toolchain. CI plans a small review with every release binary, on Linux x64
+  with a CPU without AVX, and the size budget follows the measured binaries.
+  </details>
+- [`491e9aa`](https://github.com/r5n-labs/clis/commit/491e9aa) feat(argus): complete the Blood argus with the planner, runs and reports (#256)
+  <details>
+  <summary>Details</summary>
+
+  Completes argus in Blood at argus/. It now has every command of
+  packages/argus. The npm package is still the TypeScript one; the switch
+  comes next.
+  
+  - The review planner and the runner: argus run with its budgets, retries,
+    cache and limits, and report create and report verify.
+  - GDScript, Godot projects, scenes and resources, and translations in the
+    gettext and Godot formats.
+  - Extended groups in glob patterns, such as !(*.test).ts, as Bun.Glob reads
+    them.
+  - The npm packaging: a launcher and one binary package each for macOS arm64,
+    Linux x64 and Linux arm64, with the licences of the parsers and of the
+    Blood library.
+  - The character classes of the parsers come from fixed tables, so letters
+    outside ASCII are read the same on every system. tree-sitter is at 0.27.3.
+  
+  Most tests compare with recordings of the TypeScript version.
+  argus/docs/changes-from-ts.md lists the deliberate differences and the rare
+  patterns that still differ.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/argus` · `@r5n/hydra` · `@r5n/sisyphus` · `@r5n/ariadne` · `@r5n/cli-core`
+
+<details>
+<summary>Commits (5)</summary>
+
+- [`60cd3a5`](https://github.com/r5n-labs/clis/commit/60cd3a5) fix(clikit): show long questions and answers in full (#264)
+  <details>
+  <summary>Details</summary>
+
+  The prompts cut a path or an address wider than the terminal, a low terminal
+  cut the question, and the line that stays after the answer could hide the
+  answer itself. Long words wrap now, a question that does not fit the height
+  is printed once above the frame, and the question and the answer stay in
+  full.
+  
+  A message can have rows of its own with the new field multiline. It is off
+  by default, because messages can hold names of files, and a line break in
+  such a name must not draw a row.
+  </details>
+- [`d231f3f`](https://github.com/r5n-labs/clis/commit/d231f3f) fix(ariadne): show the keys of a question below it (#263)
+  <details>
+  <summary>Details</summary>
+
+  ari approve printed the keys of a question above it, so they read as the end
+  of the question before, and the later lines of a long question fell out of
+  the frame. The keys now stand below their question while it is open, and
+  every line stays inside the frame.
+  
+  The list of decisions starts with those that can be recorded as they are.
+  Those that need a typed answer or reason come last and say so in their hint.
+  </details>
+- [`d3e2543`](https://github.com/r5n-labs/clis/commit/d3e2543) fix(ariadne): accept only a full commit hash as the base of a task (#259)
+  <details>
+  <summary>Details</summary>
+
+  A task record names the commit its task started from, and ari hands that
+  value to git as a revision. The reader took any string:
+  
+  - With --output=<path>, git diff emptied or created the file at that path
+    and printed nothing, so ari scope, ari check and ari done found no change
+    outside the scope. ari verify refused it.
+  - With HEAD, a change outside the scope disappeared from all four as soon as
+    it was committed, and ari verify passed.
+  
+  The reader now accepts only null or a full commit hash of 40 or 64
+  lower-case hex digits, which is all that ari ever writes. Every command
+  reads records through this one place, so all of them refuse such a record
+  with the usual hint to restore it from git.
+  </details>
+- [`120f508`](https://github.com/r5n-labs/clis/commit/120f508) fix(ariadne): end the reading of a brace sequence with numbers too large to count (#258)
+  <details>
+  <summary>Details</summary>
+
+  The shell hook never answered for a command with a brace sequence between
+  numbers above 2^53. A number of that size plus one is the same number, so
+  the loop went on and gathered words. The hook's own limit of 20 seconds
+  could not fire, because the loop never gave way.
+  
+  Claude Code stops the command when the hook runs out of time, so there it is
+  a hang of 30 seconds. An agent whose hooks fail open would run the command
+  unchecked.
+  
+  Such a sequence now stays as written, and the other braces in the word are
+  still read.
+  </details>
+- [`181e94a`](https://github.com/r5n-labs/clis/commit/181e94a) fix(ariadne): hide the whole copy of a local note when a hidden character splits an accent (#257)
+  <details>
+  <summary>Details</summary>
+
+  ari hides copies of local notes in texts that get committed. With a
+  zero-width character between a letter and its accent somewhere before the
+  copy, the hidden part moved to the left and the end of the note stayed
+  readable.
+  
+  The text was folded twice, and the second fold could be shorter than the
+  first. Folding now ends with a normalisation, so doing it twice changes
+  nothing.
+  </details>
+
+</details>
+
+### 🪨 Documentation
+**Packages:** `@r5n/argus` · `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`9bbb8e2`](https://github.com/r5n-labs/clis/commit/9bbb8e2) docs(ariadne): link the Argus guides where they will stay (#254)
+  <details>
+  <summary>Details</summary>
+
+  Prepares ariadne for the native argus, which removes packages/argus. It
+  comes separately, so that the switch does not change the version of ariadne.
+  
+  - The guide for ariadne moves to argus/docs/ariadne.md, and the links in the
+    documents of ariadne follow.
+  - The tests with the real argus use the version that the repository installs
+    once packages/argus is gone. They pass in both states.
+  </details>
+
+</details>
+
+### 🪨 Build
+**Packages:** `@r5n/argus` · `@r5n/atlas` · `@r5n/hydra` · `@r5n/sisyphus` · `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`8510068`](https://github.com/r5n-labs/clis/commit/8510068) build(blood): build with Blood 0.0.25 (#262)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  The ownership check is stricter since 0.0.24: a text that is taken out of a
+  borrowed value has to be cloned. That affects one function of hydra, one of
+  argus and five tests of argus.
+  
+  Blood also tells EPERM from EACCES since 0.0.24. The tables of hydra and
+  sisyphus that turn an error into the words of Node have a default arm, so the
+  compiler did not point at them: sisyphus would have called a refused
+  operation EIO. Both say EPERM now; before, they said EACCES.
+  </details>
+
+</details>
+
 ## 2026-12-26 - @r5n/argus@0.7.6, @r5n/ariadne@0.18.0, @r5n/atlas@0.10.1, @r5n/cli-core@0.8.6, @r5n/hydra@3.0.1, @r5n/sisyphus@0.18.1, @r5n/tools@0.12.0
 
 **Packages**

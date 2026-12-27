@@ -1,0 +1,38 @@
+{
+  "commits": [
+    {
+      "body": "Argus becomes one native Blood binary per platform and no longer needs Bun.\n@r5n/argus holds a small launcher and installs the binary for macOS arm64,\nLinux x64 or Linux arm64 as an optional dependency. Commands, options, JSON\ndocuments, exit codes and the files in .argus/ stay as they were.\n\nWhat changes for people who update:\n\n- There is no binary for Windows, Intel Macs, musl-based Linux such as\n  Alpine, or a glibc before 2.36. They stay on @r5n/argus@0.7, which gets no\n  further releases.\n- argus run sends its requests with curl, which has to be on PATH.\n- Text output is plain; scripts that read it should use --json.\n- NODE_EXTRA_CA_CERTS and NODE_TLS_REJECT_UNAUTHORIZED have no effect;\n  SSL_CERT_FILE and CURL_CA_BUNDLE name the certificates.\n\nargus/docs/upgrading.md has the steps.\n\nIn the repository packages/argus is retired. Its guides, changelog, schema\nand logo move to argus/, and a schema that refers to the new one stays at\nthe former address, because configs may name it. The release unit continues\nfrom 0.7.6, the last TypeScript version. bun argus runs the published\nversion that the catalog pins, so a review of this repository needs no Blood\ntoolchain. CI plans a small review with every release binary, on Linux x64\nwith a CPU without AVX, and the size budget follows the measured binaries.",
+      "hash": "f6d25e6",
+      "message": "release the native binary instead of the bundled script (#261)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/tools"
+      ],
+      "scope": "argus",
+      "subject": "feat(argus): release the native binary instead of the bundled script (#261)",
+      "type": "feat"
+    },
+    {
+      "body": "Completes argus in Blood at argus/. It now has every command of\npackages/argus. The npm package is still the TypeScript one; the switch\ncomes next.\n\n- The review planner and the runner: argus run with its budgets, retries,\n  cache and limits, and report create and report verify.\n- GDScript, Godot projects, scenes and resources, and translations in the\n  gettext and Godot formats.\n- Extended groups in glob patterns, such as !(*.test).ts, as Bun.Glob reads\n  them.\n- The npm packaging: a launcher and one binary package each for macOS arm64,\n  Linux x64 and Linux arm64, with the licences of the parsers and of the\n  Blood library.\n- The character classes of the parsers come from fixed tables, so letters\n  outside ASCII are read the same on every system. tree-sitter is at 0.27.3.\n\nMost tests compare with recordings of the TypeScript version.\nargus/docs/changes-from-ts.md lists the deliberate differences and the rare\npatterns that still differ.",
+      "hash": "491e9aa",
+      "message": "complete the Blood argus with the planner, runs and reports (#256)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/tools"
+      ],
+      "scope": "argus",
+      "subject": "feat(argus): complete the Blood argus with the planner, runs and reports (#256)",
+      "type": "feat"
+    }
+  ],
+  "dependency": [
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ],
+  "id": "0001-6b1d104b",
+  "message": "Features",
+  "minor": [
+    "@r5n/argus",
+    "@r5n/tools"
+  ]
+}

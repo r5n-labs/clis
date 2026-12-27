@@ -1,5 +1,25 @@
 # @r5n/cli-core
 
+## 🐛 0.8.7 (2026-12-27)
+
+### 🪨 Bug fixes
+
+- [`d231f3f`](https://github.com/r5n-labs/clis/commit/d231f3f) fix(ariadne): show the keys of a question below it (#263)
+  <details>
+  <summary>Details</summary>
+
+  ari approve printed the keys of a question above it, so they read as the end
+  of the question before, and the later lines of a long question fell out of
+  the frame. The keys now stand below their question while it is open, and
+  every line stays inside the frame.
+  
+  The list of decisions starts with those that can be recorded as they are.
+  Those that need a typed answer or reason come last and say so in their hint.
+  </details>
+
+### Dependency updates
+- `@r5n/tools` 0.12.0 → 0.13.0
+
 ## 📦 0.8.6 (2026-12-26)
 
 ### Dependency updates

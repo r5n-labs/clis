@@ -26,7 +26,7 @@ priv fn interrupted(number: i32) -> Fault {
 /// Asks `a` until it is answered, and gives the terminal back however it ends. Every question
 /// starts from an empty input queue, so no key typed before it can answer it.
 priv fn converse(mut a: Asked) needs { Console } fails { Fault } {
-    let what = sanitise(a.message, false)
+    let what = sanitise(if a.multiline { a.message.replace("\n", " ") } else { a.message.clone() }, false)
     if !Console.attended() { fail usage_error("Cannot prompt for $what without a terminal", "Pass the value as an argument or option instead") }
     let raw = try { Console.open()? } catch { std.sys.IoError { path, kind } => fail terminal_fault(what, std.sys.IoError { path, kind }) }
     let ended = try converse_on(mut raw, mut a)
@@ -47,10 +47,16 @@ priv fn converse_on(mut raw: RawConsole, mut a: Asked) -> Ending needs { Console
     let colour = Console.colour()
     let drawn = Drawn {}
     let typed: Vec<u8> = []
+    let is_told = false
     loop {
         let (rows, columns) = Console.size()
         let look = Look { width: columns - 1, height: rows, colour }
-        Console.draw(repaint(mut drawn, frame_of(a, look), columns))?
+        let f = frame_of(a, look)
+        if f.is_cut && !is_told {
+            f.above = whole_question(a, look)
+            is_told = true
+        }
+        Console.draw(repaint(mut drawn, f, columns))?
         let step: Step = .Stay
         let settled = false
         let signal: Option<i32> = .None
@@ -65,7 +71,7 @@ priv fn converse_on(mut raw: RawConsole, mut a: Asked) -> Ending needs { Console
             if !(step is .Stay) { break }
         }
         if step is .Stay { continue }
-        let last = Frame { rows: [record_row(a, step, look)] }
+        let last = Frame { rows: record_rows(a, step, look) }
         let recorded = try Console.draw("${repaint(mut drawn, last, columns)}\r\n$SHOW_CURSOR")
         if signal is .Some(number) { return .Signal { number } }
         if step is .Cancelled { return .Cancelled }

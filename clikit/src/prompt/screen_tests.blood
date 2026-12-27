@@ -1,0 +1,265 @@
+namespace clikit
+
+priv const PUBLISH: str = "Publish @acme/tools to https://registry.example.com/repository/npm-hosted-releases/@acme%2ftools/-/tools-12.4.0-rc.1.tgz from /Volumes/work/日本語のプロジェクト/packages/tools?"
+priv const KEEP: str = "No, keep the version that is on the registry now"
+
+/// What the scripted terminal has shown after each step of the questions asked on it.
+priv fn screens() -> Vec<str> needs { ConsoleControl } {
+    let screen = Screen { rows: 0, columns: 0 }
+    let shown: Vec<str> = []
+    for ((rows, columns), text) in ConsoleControl.seen().steps {
+        screen.rows = rows
+        screen.columns = columns
+        show_on(mut screen, text)
+        shown.push(screen_text(screen))
+    }
+    assert !screen.is_overrun
+    shown
+}
+
+/// Fails unless `shown` is the screen written in `block`, and shows it then.
+priv fn assert_screen(shown: str, block: str) {
+    let is_same = shown == block.trim_end()
+    if !is_same { let _ = dbg("the screen is\n$shown") }
+    assert is_same
+}
+
+test "clikit: prompt screens show a long address and a path with wide characters in full" {
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: ENTER }], true, (24, 100)) } {
+        assert !ask_confirm(Confirm { message: PUBLISH, no: KEEP, initial: false })?
+        let shown = screens()
+        assert shown.len() == 2
+        assert_screen(shown[0], """
+            ? Publish @acme/tools to
+              https://registry.example.com/repository/npm-hosted-releases/@acme%2ftools/-/tools-12.4.0-rc.1.tgz
+              from /Volumes/work/日本語のプロジェクト/packages/tools?
+                Yes
+              › No, keep the version that is on the registry now
+              ↑↓ navigate · y/n answer · Enter confirm · Esc cancel
+            """)
+        assert_screen(shown[1], """
+            ✓ Publish @acme/tools to
+              https://registry.example.com/repository/npm-hosted-releases/@acme%2ftools/-/tools-12.4.0-rc.1.tgz
+              from /Volumes/work/日本語のプロジェクト/packages/tools? No, keep the version that is on the
+              registry now
+            """)
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: ENTER }], true, (24, 80)) } {
+        assert !ask_confirm(Confirm { message: PUBLISH, no: KEEP, initial: false })?
+        let shown = screens()
+        assert shown.len() == 2
+        assert_screen(shown[0], """
+            ? Publish @acme/tools to
+              https://registry.example.com/repository/npm-hosted-releases/@acme%2ftools/-/t
+              ools-12.4.0-rc.1.tgz from /Volumes/work/日本語のプロジェクト/packages/tools?
+                Yes
+              › No, keep the version that is on the registry now
+              ↑↓ navigate · y/n answer · Enter confirm · Esc cancel
+            """)
+        assert_screen(shown[1], """
+            ✓ Publish @acme/tools to
+              https://registry.example.com/repository/npm-hosted-releases/@acme%2ftools/-/t
+              ools-12.4.0-rc.1.tgz from /Volumes/work/日本語のプロジェクト/packages/tools?
+              No, keep the version that is on the registry now
+            """)
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: ENTER }], true, (24, 40)) } {
+        assert !ask_confirm(Confirm { message: PUBLISH, no: KEEP, initial: false })?
+        let shown = screens()
+        assert shown.len() == 2
+        assert_screen(shown[0], """
+            ? Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from
+              /Volumes/work/日本語のプロジェクト/pa
+              ckages/tools?
+                Yes
+              › No, keep the version that is on th…
+              ↑↓ navigate · y/n answer · Enter con…
+            """)
+        assert_screen(shown[1], """
+            ✓ Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from
+              /Volumes/work/日本語のプロジェクト/pa
+              ckages/tools? No, keep the version
+              that is on the registry now
+            """)
+    }
+}
+
+test "clikit: prompt screens print a question too tall for the terminal once, before the frame" {
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: DOWN }, .Keys { text: DOWN }, .Keys { text: ENTER }], true, (6, 40)) } {
+        assert ask_confirm(Confirm { message: PUBLISH, no: KEEP })?
+        let shown = screens()
+        assert shown.len() == 4 && shown[2] == shown[0]
+        assert_screen(shown[0], """
+            ? Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from
+              /Volumes/work/日本語のプロジェクト/pa
+              ckages/tools?
+            ? Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from…
+              › Yes
+              1 of 2 · ↑↓ navigate · y/n answer ·…
+            """)
+        assert_screen(shown[1], """
+            ? Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from
+              /Volumes/work/日本語のプロジェクト/pa
+              ckages/tools?
+            ? Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from…
+              › No, keep the version that is on th…
+              2 of 2 · ↑↓ navigate · y/n answer ·…
+            """)
+        assert_screen(shown[3], """
+            ? Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from
+              /Volumes/work/日本語のプロジェクト/pa
+              ckages/tools?
+            ✓ Publish @acme/tools to
+              https://registry.example.com/reposito
+              ry/npm-hosted-releases/@acme%2ftools/
+              -/tools-12.4.0-rc.1.tgz from
+              /Volumes/work/日本語のプロジェクト/pa
+              ckages/tools? Yes
+            """)
+    }
+    for columns in [80u64, 100] {
+        provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: ENTER }], true, (6, columns)) } {
+            assert ask_confirm(Confirm { message: PUBLISH, no: KEEP })?
+            let shown = screens()
+            assert shown[0].split("\n").len() == 6 && shown[0].contains("/packages/tools?\n  › Yes\n    $KEEP\n  ↑↓ navigate")
+            assert shown[1].starts_with("✓ Publish") && shown[1].ends_with(if columns == 80 { "/packages/tools?\n  Yes" } else { "/packages/tools? Yes" })
+        }
+    }
+}
+
+test "clikit: prompt screens print the question when a complaint or a lower window leaves no room for it" {
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: ENTER }, .Keys { text: " " }, .Keys { text: ENTER }], true, (5, 40)) } {
+        let q = SelectMany { message: "Which of the packages in this repository should have a release with a major version now?", choices: [Choice { label: "tools", hint: "日本語" }, Choice { label: "core", hint: "1.0.0" }], needed: "Pick at least one" }
+        assert ask_many(q)? == [0]
+        let shown = screens()
+        assert shown.len() == 4
+        assert_screen(shown[0], """
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+              › [ ] tools  日本語
+              1 of 2 · ↑↓ navigate · Space toggle…
+            """)
+        assert_screen(shown[1], """
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+            ? Which of the packages in this
+              repository should have a release wit…
+              › [ ] tools  日本語
+              ! Pick at least one
+              1 of 2 · ↑↓ navigate · Space toggle…
+            """)
+        assert_screen(shown[2], """
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+              › [x] tools  日本語
+              1 of 2 · ↑↓ navigate · Space toggle…
+            """)
+        assert_screen(shown[3], """
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+            ✓ Which of the packages in this
+              repository should have a release with
+              a major version now? tools
+            """)
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Resize { rows: 4, columns: 40 }, .Keys { text: "日本!" }, .Keys { text: ENTER }], true, (24, 40)) } {
+        assert ask_text(Text { message: "Which of the packages in this repository should have a release with a major version now?" })? == "日本!"
+        let shown = screens()
+        assert shown.len() == 4
+        assert_screen(shown[0], """
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+              ›
+              Enter submit · Esc cancel
+            """)
+        assert_screen(shown[2], """
+            ? Which of the packages in this
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+            ? Which of the packages in this
+              repository should have a release wit…
+              › 日本!
+              Enter submit · Esc cancel
+            """)
+        assert_screen(shown[3], """
+            ? Which of the packages in this
+            ? Which of the packages in this
+              repository should have a release with
+              a major version now?
+            ✓ Which of the packages in this
+              repository should have a release with
+              a major version now? 日本!
+            """)
+    }
+}
+
+test "clikit: prompt screens show a line break as an escape unless the question is multiline" {
+    let message = "Approve the design?\n\n  file: a\tb\u{1b}[2J\r\n  digest: 日本語"
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: ENTER }], true, (24, 40)) } {
+        assert ask_confirm(Confirm { message: message.clone() })?
+        let shown = screens()
+        assert_screen(shown[0], """
+            ? Approve the design?\\u000a\\u000a
+              file: a\\u0009b\\u001b[2J\\u000d\\u000a
+              digest: 日本語
+              › Yes
+                No
+              ↑↓ navigate · y/n answer · Enter con…
+            """)
+        assert_screen(shown[1], """
+            ✓ Approve the design?\\u000a\\u000a
+              file: a\\u0009b\\u001b[2J\\u000d\\u000a
+              digest: 日本語: Yes
+            """)
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: ENTER }], true, (24, 40)) } {
+        assert ask_confirm(Confirm { message, multiline: true })?
+        let shown = screens()
+        assert_screen(shown[0], """
+            ? Approve the design?
+
+                file: a\\u0009b\\u001b[2J\\u000d
+                digest: 日本語
+              › Yes
+                No
+              ↑↓ navigate · y/n answer · Enter con…
+            """)
+        assert_screen(shown[1], """
+            ✓ Approve the design?
+
+                file: a\\u0009b\\u001b[2J\\u000d
+                digest: 日本語
+              Yes
+            """)
+    }
+}
