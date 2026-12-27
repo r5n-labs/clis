@@ -353,6 +353,7 @@ priv fn file_line(root: str, file: str) -> str needs { std.sys.Fs } fails { clik
     let place = join_path(root, file)
     let stats = std.sys.Fs.lstat(place)?
     if stats.kind is .Symlink { return "$file link ${std.sys.Fs.read_link(place)?}" }
+    if stats.kind is .Dir { return "$file ${if (stats.mode & 0o077) == 0 { "private" } else { "open" }} directory" }
     "$file ${if (stats.mode & 0o077) == 0 { "private" } else { "open" }} ${js_string(read_file(place)?)}"
 }
 
