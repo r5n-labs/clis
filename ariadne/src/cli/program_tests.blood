@@ -10,6 +10,7 @@ priv struct ProgramCall {
 
 /// Starts the program `$0` with the words behind `$1`, which names its standard input, or closes that.
 priv const WITH_INPUT: str = "f=$$1; shift; [ \"$$f\" = closed ] && exec \"$$0\" \"$$@\" <&-; exec \"$$0\" \"$$@\" <\"$$f\""
+/// What differs from one run to the next, and its mark.
 priv const PASSING: [(str, str); 4] = [("[0-9a-f]{64}", "<hash>"), ("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z", "<time>"), ("\\d{8}T\\d{9}Z", "<moment>"), ("\\d{4}-\\d\\d-\\d\\d", "<day>")]
 
 priv const NOTE_CALLS: [(str, str); 32] = [
@@ -31,7 +32,10 @@ priv const MEMORY_CALLS: [(str, str); 40] = [
     ("memory --search", ""), ("memory --json=false --kind decision", ""), ("memory --interactive", ""),
 ]
 /// Calls below the project, beside it, and about nothing but the command.
-priv const PLACED_CALLS: [(str, str); 8] = [("memory --kind decision", "docs"), ("note From~below", "docs"), ("memory", ".."), ("memory --json", ".."), ("context", ".."), ("note Text", ".."), ("note --help", ".."), ("context --help --json", "..")]
+priv const PLACED_CALLS: [(str, str); 12] = [
+    ("update --help", ".."), ("update --help --json", ".."), ("hook --help", ".."), ("hook --json claude stop", ".."),
+    ("memory --kind decision", "docs"), ("note From~below", "docs"), ("memory", ".."), ("memory --json", ".."), ("context", ".."), ("note Text", ".."), ("note --help", ".."), ("context --help --json", ".."),
+]
 
 priv fn program_calls() -> Vec<ProgramCall> {
     let out: Vec<ProgramCall> = []
@@ -42,13 +46,14 @@ priv fn program_calls() -> Vec<ProgramCall> {
     out
 }
 
-/// What the program wrote and how it ended when it ran `call` in the project `root`, whose files lie beside it.
-priv fn program_transcript(root: str, call: ProgramCall) -> str needs { Programs } fails { clikit.Fault } {
-    let words = call.line.split(" ").map({ word => word.replace("~", " ") })
-    if asks_a_person(words) { fail plain_fault("A test must not start 'ari ${call.line}', which can open a real dialog") }
-    let .Some(program) = std.sys.Env.var("ARI_OF_THE_TEST") else { fail plain_fault("The fixture names no program") }
-    let argv: Vec<str> = ["sh", "-c", WITH_INPUT.clone(), program, if call.input.starts_with("/") || call.input == "closed" { call.input.clone() } else { std.path.join(dir_name(root), call.input) }]
-    argv.append_move(words)
+priv fn call_words(call: ProgramCall) -> Vec<str> {
+    call.line.split(" ").map({ word => word.replace("~", " ") })
+}
+
+/// What `program` wrote and how it ended when it ran `call` in the project `root`, whose files lie beside it.
+priv fn program_transcript(program: str, root: str, call: ProgramCall) -> str needs { Programs } fails { clikit.Fault } {
+    let argv: Vec<str> = ["sh", "-c", WITH_INPUT.clone(), program.clone(), if call.input.starts_with("/") || call.input == "closed" { call.input.clone() } else { std.path.join(dir_name(root), call.input) }]
+    argv.append_move(call_words(call))
     let ran = run_program(Program { argv, cwd: resolve_path(root, call.place) })?
     "exit ${exit_number(ran.exit)}\n${decoded(ran.stdout.view_of()).replace(NO_HINT, "")}--- stderr\n${decoded(ran.stderr.view_of())}"
 }
@@ -68,8 +73,10 @@ priv fn compare_program_calls() needs { Seated } fails { clikit.Fault, std.sys.I
     let t = std.r#test.TempDir.with_prefix("ariadne-program")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
-    let .Some(program) = std.sys.Env.var("ARIADNE_BIN") else { fail plain_fault("ARIADNE_BIN is not set; run the tests with scripts/test.sh") }
-    provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_OF_THE_TEST", program)])?) } {
+    let calls = program_calls()
+    let programs: Vec<str> = []
+    for call in calls { programs.push(released_program(call_words(call))?) }
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
         require_own_home(dir)?
         put("$dir/.gitconfig", FIXTURE_CONFIG)?
         let roots: Vec<str> = []
@@ -84,13 +91,14 @@ priv fn compare_program_calls() needs { Seated } fails { clikit.Fault, std.sys.I
         }
         let asked: Vec<std.json.Value> = []
         let own: Vec<str> = []
-        for call in program_calls() {
+        for i in 0..calls.len() {
+            let call = calls[i].clone()
             asked.push(texts_json([call.line.clone(), call.input.clone(), call.place.clone()]))
-            own.push("$$ ari ${call.line} <${call.input}\n${program_transcript(roots[0], call)?}")
+            own.push("$$ ari ${call.line} <${call.input}\n${program_transcript(programs[i], roots[0], call)?}")
         }
         let expected = answer(mut r, "calls", dir, "program", [given_json(dir, js_list(asked))?, roots[1].clone()])?
-        let told = std.text.join(own, "\n").replace(roots[0], "<root>").replace(dir_name(roots[0]), "<home>")
-        for (time, mark) in PASSING { told = js_replaced(js_pattern(time, "g"), told, mark)? }
+        let told = std.text.join(own, "\n").replace(roots[0], "<root>").replace(dir_name(roots[0]), "<beside>").replace(encoded_project_name(roots[0]), "<encoded root>").replace(dir, "<home>")
+        for (part, mark) in PASSING { told = js_replaced(js_pattern(part, "g"), told, mark)? }
         assert_same("calls", expected, told)
     }
     close_recording(r)?

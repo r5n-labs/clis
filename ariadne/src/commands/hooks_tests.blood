@@ -16,7 +16,7 @@ priv const HOOK_INPUTS: [(str, str); 15] = [
     ("lines", "\n{\"cwd\":\"<dir>/work\",\r\n\"tool_input\":{\"command\":\"echo a\\necho b >.ari/b\"}}\n\n"),
     ("array", "[{\"cwd\":\"<dir>/work\"}]"), ("twice", "{\"cwd\":\"/\",\"cwd\":\"<dir>/work\",\"tool_input\":{}}"),
 ]
-priv const HOOK_RUNS: [(str, str, str); 30] = [
+priv const HOOK_RUNS: [(str, str, str); 34] = [
     ("claude", "before-edit", "gone"), ("claude", "before-shell", "nowhere"), ("claude", "session-start", "nowhere"),
     ("claude", "before-shell", "denied"), ("claude", "before-shell", "allowed"), ("codex", "before-shell", "denied"), ("gemini", "before-shell", "denied"), ("gemini", "before-shell", "allowed"),
     ("cursor", "before-shell", "allowed"), ("copilot", "before-shell", "allowed"), ("claude", "before-edit", "placeless"), ("claude", "before-edit", "below"), ("gemini", "before-edit", "below"),
@@ -24,6 +24,7 @@ priv const HOOK_RUNS: [(str, str, str); 30] = [
     ("claude", "before-shell", "broken"), ("claude", "after-tool", "broken"), ("cursor", "stop", "broken"), ("claude", "before-shell", "zero"), ("claude", "before-shell", "marked"),
     ("claude", "before-shell", "accented"), ("claude", "before-shell", "lines"), ("claude", "before-shell", "array"), ("claude", "before-shell", "twice"),
     ("vim", "stop", "empty"), ("claude", "before-lunch", "start"), ("amp", "stop", "empty"),
+    ("claude", "before-edit", "closed"), ("gemini", "before-shell", "closed"), ("claude", "session-start", "closed"), ("claude", "stop", "closed"),
 ]
 /// Bytes that are no UTF-8: in a command, and before the object.
 priv const ODD_INPUTS: [(str, str, str); 2] = [
@@ -54,29 +55,30 @@ test "hook: the command reads the standard input and writes as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-hook-command")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let ari = "${package_root()?}/.build/ari"
+        let asked = HOOK_RUNS.to_vec()
+        for (name, _, _) in ODD_INPUTS { asked.push(("claude", "before-shell", name.clone())) }
+        let programs: Vec<str> = []
+        for (agent, event, _) in asked { programs.push(released_program(["hook", agent.clone(), event.clone()])?) }
         provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
             require_own_home(dir)?
             put("$dir/.gitconfig", FIXTURE_CONFIG)?
             build_fixture("$dir/work", HOOK_REPOSITORY)?
             for (name, text) in HOOK_INPUTS { put(std.path.join(dir, name), text.replace("<dir>", dir))? }
-            let asked = HOOK_RUNS.to_vec()
             for (name, before, odd) in ODD_INPUTS {
                 let bytes = std.bytes.of_str(before.replace("<dir>", dir))
                 let digits = odd.split(" ")
                 bytes.append_move(std.text.from_hex(digits[0])?)
                 if digits.len() > 1 { bytes.append_move(std.bytes.of_str(" ${digits[1]}\"}}")) }
                 std.sys.Fs.write(std.path.join(dir, name), bytes)?
-                asked.push(("claude", "before-shell", name.clone()))
             }
             let given: Vec<std.json.Value> = []
             for one in asked { given.push(texts_json([one.0.clone(), one.1.clone(), one.2.clone()])) }
             let expected = answer(mut r, "commands", dir, "hook-command", [given_json(dir, js_list(given))?])?
             let lines: Vec<str> = []
-            for one in asked { lines.push(hook_command_line(ari, dir, one)?) }
+            for i in 0..asked.len() { lines.push(hook_command_line(programs[i], dir, asked[i])?) }
             assert_same("the command", expected, std.text.join(lines, "\n").replace(dir, "<dir>"))
             std.sys.Fs.write("$dir/wide", std.text.from_hex(WIDE_OBJECT)?)?
-            let denied = hook_command_line(ari, dir, ("claude", "before-shell", "wide"))?
+            let denied = hook_command_line(programs[0], dir, ("claude", "before-shell", "wide"))?
             assert denied.contains("deny") && denied.contains("ari could not check this before-shell event: The hook payload on stdin is not a JSON object")
         }
         close_recording(r)?
