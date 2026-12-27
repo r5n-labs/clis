@@ -130,3 +130,46 @@ ok nothing
 ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"plan-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which side?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"plan-it","worktree":"<root>.d/other"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which side?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"81395aaf6c119872c2b8a7bba61c7e90f7ed89a5567af9cbb3f4540ba46358d1"},"holder":"<root>.d/real","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"plan-it","v":1},"worktrees":null}],"command":null,"warnings":[]}
 ["holder","plan-it"]
 ok {"held":["<root>.d/real","<root>.d/other","blocked",{}],"warnings":[]}
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"plan-it\"}"]
+ok nothing
+.git/ari/active.json open "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"plan-it\"}"
+["put",".ari/tasks/plan-it.md","---\ntitle: [\n---\n"]
+ok nothing
+.ari/tasks/plan-it.md open "---\ntitle: [\n---\n"
+["inbox"]
+ok {"candidates":[],"command":null,"warnings":["Task \"plan-it\" in <root> cannot be listed: Invalid contract \"plan-it\": the front matter is not valid YAML (<reason>)"]}
+["sh","sed -i.bak 's/\"status\": \"active\"/\"status\": \"done\"/' .ari/tasks/plan-it.json; rm .ari/tasks/plan-it.json.bak"]
+ok nothing
+.ari/tasks/plan-it.json open f59c32d96dc0 {"status":"done"}
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"plan-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which side?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"plan-it","worktree":"<root>.d/other"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which side?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"81395aaf6c119872c2b8a7bba61c7e90f7ed89a5567af9cbb3f4540ba46358d1"},"holder":"<root>.d/real","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"plan-it","v":1},"worktrees":null}],"command":null,"warnings":[]}
+["remove",".git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["remove",".git/worktrees/other/ari/active.json"]
+ok nothing
+gone .git/worktrees/other/ari/active.json
+["put",".ari/tasks/plan-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"answer":"pending","id":"plan-it","kind":"answer"},"item":{"acceptable":true,"code":"waits","command":null,"kind":"answer","lines":["question: Which side?"],"needs":"answer","proposal":null,"reason":null,"source":"state","stage":"specify","task":"plan-it","worktree":"<root>.d/other"},"view":{"answerSha256":null,"basis":{"lastBlockedAt":"2026-01-05T10:00:00.000Z","question":"Which side?","stage":0,"status":"blocked"},"by":null,"frozen":{"contract":"81395aaf6c119872c2b8a7bba61c7e90f7ed89a5567af9cbb3f4540ba46358d1"},"holder":"<root>.d/real","kind":"answer","onto":null,"reasonSha256":null,"stage":"specify","task":"plan-it","v":1},"worktrees":null}],"command":null,"warnings":[]}
+["sh","sed -i.bak 's/\"status\": \"done\"/\"status\": \"ready\"/' .ari/tasks/plan-it.json; sed -i.bak 's/\"status\": \"blocked\"/\"status\": \"done\"/' \"$PWD.d/real/.ari/tasks/plan-it.json\"; rm .ari/tasks/plan-it.json.bak \"$PWD.d/real/.ari/tasks/plan-it.json.bak\""]
+ok nothing
+.ari/tasks/plan-it.json open 50b25988ffb2 {"status":"ready"}
+other/.ari/tasks/plan-it.json open d294808eb5b9 {"status":"done"}
+real/.ari/tasks/plan-it.json open d294808eb5b9 {"status":"done"}
+["in","other"]
+ok nothing
+["put",".ari/tasks/plan-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+other/.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"
+real/.ari/tasks/plan-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task plan-it\"\npack: \"spec-driven\"\nscope: [\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"
+["in",null]
+ok nothing
+["proposed","plan-it",{"author":"agent","kind":"contract","reason":"Wider"}]
+ok nothing
+.git/ari/proposals private directory
+.git/ari/proposals/plan-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 3,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"plan-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"kind\": \"contract\",\n  \"reason\": \"Wider\"\n}\n"
+["inbox"]
+ok {"candidates":[{"afterContract":false,"decision":{"id":"plan-it","kind":"contract","reason":"Wider"},"item":{"acceptable":false,"code":null,"command":null,"kind":"contract","lines":["contract 81395aaf6c11 -> 65e42ec72611","reason: Wider","proposed by agent at 2026-01-05T10:00:00.000Z"],"needs":null,"proposal":{"author":"agent","proposedAt":"2026-01-05T10:00:00.000Z"},"reason":"the proposal is stale: the task changed after agent proposed it at 2026-01-05T10:00:00.000Z; propose again or withdraw it","source":"proposal","stage":null,"task":"plan-it","worktree":"<root>.d/other"},"view":null,"worktrees":null}],"command":null,"warnings":[]}

@@ -24,6 +24,9 @@ priv const CORNERS_STORY: str = r#"
 "#
 
 /// A working tree behind a symbolic link holds the task, and the place of another one has become a repository of its own.
+/// Then the main one points at the task too, where its contract cannot be read: while it is active there, and once it is
+/// done there. At last no working tree points at it: an active copy counts before one whose contract changed after the
+/// task was done, and that one before a copy which has only a proposal.
 priv const LINKED_STORY: str = r#"
 ["begun","Plan it","plan-it",{"pack":"spec-driven"}]
 ["sh","git add .ari; git commit -qm started; rm .git/ari/active.json; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; git worktree add -q -b gone \"$PWD.d/gone\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
@@ -37,6 +40,21 @@ priv const LINKED_STORY: str = r#"
 ["sh","rm \"$PWD.d/gone/.git\"; git init -q \"$PWD.d/gone\""]
 ["inbox"]
 ["holder","plan-it"]
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"plan-it\"}"]
+["put",".ari/tasks/plan-it.md","---\ntitle: [\n---\n"]
+["inbox"]
+["sh","sed -i.bak 's/\"status\": \"active\"/\"status\": \"done\"/' .ari/tasks/plan-it.json; rm .ari/tasks/plan-it.json.bak"]
+["inbox"]
+["remove",".git/ari/active.json"]
+["remove",".git/worktrees/other/ari/active.json"]
+["contract","plan-it",{"pack":"spec-driven","scope":["docs/**"]}]
+["inbox"]
+["sh","sed -i.bak 's/\"status\": \"done\"/\"status\": \"ready\"/' .ari/tasks/plan-it.json; sed -i.bak 's/\"status\": \"blocked\"/\"status\": \"done\"/' \"$PWD.d/real/.ari/tasks/plan-it.json\"; rm .ari/tasks/plan-it.json.bak \"$PWD.d/real/.ari/tasks/plan-it.json.bak\""]
+["in","other"]
+["contract","plan-it",{"pack":"spec-driven","scope":["docs/**"]}]
+["in",null]
+["proposed","plan-it",{"author":"agent","kind":"contract","reason":"Wider"}]
+["inbox"]
 "#
 
 @timeout(ms: 1200000)
