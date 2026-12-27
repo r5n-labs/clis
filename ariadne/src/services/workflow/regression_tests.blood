@@ -1,0 +1,221 @@
+namespace ariadne
+
+/// A regression gate of the tests. `script` changes the repository `<side>/<name>/repo`, which has the
+/// commit `base` of `BASE_FILES`; every command prints what it finds, so its output tells the worktree.
+priv struct RegressionCourse {
+    name: str
+    script: str = ":"
+    revision: str = "base"
+    /// The changed files, or those since `revision`.
+    changed: Option<Vec<str>> = .None
+    checks: Vec<CheckSpec>
+    config: str = "{\"testGlobs\":[\"tests/**\",\"**/*.test.*\"]}"
+    trusted: bool = true
+    label: Option<str> = .Some("a-task regression")
+    /// Variables of the environment, with `{root}` for the repository.
+    vars: Vec<(str, str)> = []
+    /// Whether git itself says something in the result, which differs between its versions.
+    live: bool = false
+}
+
+/// The base commit, and a hook that no gate may run.
+priv const BASE_FILES: str = "git init -q; mkdir -p src tests/deep swap.test.d; echo v1 >src/app.txt; echo old >tests/a.test.sh; echo gone >tests/gone.test.txt; echo deep >tests/deep/x.test.txt; echo t >target.txt; ln -s ../target.txt tests/link.test.txt; echo plain >tests/turned.test.txt; echo in >swap.test.d/x.test.txt; echo was >was.test; ln -s ../outside held; mkdir ../outside; echo kept >../outside/kept.test.txt; echo keep >kept.txt; git add -A; git commit -qm base; git tag base; mkdir -p .git/hooks; printf '#!/bin/sh\\necho ran >>\"$$HOME/hooked\"\\n' >.git/hooks/post-checkout; chmod 755 .git/hooks/post-checkout\n"
+/// Shows the files of the directory: links with their targets, the others with what they hold.
+priv const SHOW_FILES: str = "find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do if [ -L \"$$f\" ]; then echo \"$$f -> $$(readlink \"$$f\")\"; elif [ -f \"$$f\" ]; then echo \"$$f: $$(tr '\\n' ' ' <\"$$f\")\"; else echo \"$$f/\"; fi; done"
+/// Fails in the worktree of the base commit and passes elsewhere.
+priv const FAILS_ON_BASE: str = "case \"$$PWD\" in *ari-base-*) $SHOW_FILES; exit 1;; esac"
+/// What is left after a gate: the worktrees and what stands beside the repository.
+priv const AFTERMATH: str = "git worktree list --porcelain | sed 's/^HEAD .*/HEAD/'; ls .git/worktrees 2>/dev/null || :; git status --porcelain; cd ..; find . -path ./repo/.git -prune -o -type f -print | LC_ALL=C sort"
+
+priv fn regression_check(name: str, run: str) -> CheckSpec {
+    CheckSpec { name: name.clone(), run: run.clone(), expect: .Regression, timeout_seconds: 30.0 }
+}
+
+priv fn other_check() -> CheckSpec {
+    CheckSpec { name: "other", run: "echo not run", expect: .Pass, timeout_seconds: 30.0 }
+}
+
+priv fn regression_courses() -> Vec<RegressionCourse> {
+    let usual: Vec<CheckSpec> = [regression_check("works", FAILS_ON_BASE)]
+    let setup = "{\"testGlobs\":[\"tests/**\"],\"checkTimeoutSeconds\":20,\"regression\":{\"setup\":[\"echo made >made.txt; pwd | grep -c ari-base-\",\"test -f made.txt && echo $$PWD | grep -o ari-base-\"]}}"
+    [
+        RegressionCourse { name: "nothing-changed", checks: usual.clone() },
+        RegressionCourse {
+            name: "files",
+            script: "echo v2 >src/app.txt; echo new >tests/a.test.sh; rm tests/gone.test.txt; mkdir -p new/way; echo n >new/way/n.test.txt; rm tests/link.test.txt; echo file >tests/link.test.txt; rm tests/turned.test.txt; ln -s nowhere tests/turned.test.txt; echo loose >loose.txt; mkdir -p .ari; echo no >.ari/x.test.txt",
+            checks: usual.clone(),
+        },
+        RegressionCourse {
+            name: "kinds",
+            script: "rm -r swap.test.d; echo flat >swap.test.d; rm was.test; mkdir was.test; echo below >was.test/y.test.txt; rm held; mkdir held; echo mine >held/kept.test.txt; mv tests/deep ../moved; ln -s ../../moved tests/deep; mkfifo pipe.test.x; mkdir only.test.d",
+            changed: .Some(["swap.test.d", "was.test/y.test.txt", "held/kept.test.txt", "tests/deep/x.test.txt", "pipe.test.x", "only.test.d", "missing.test.x", "swap.test.d/x.test.txt", ".ari/y.test.txt", "tests/deep"]),
+            checks: usual.clone(),
+        },
+        RegressionCourse {
+            name: "behind-links",
+            script: "mv tests/deep ../moved; ln -s ../../moved tests/deep",
+            changed: .Some(["tests/deep/x.test.txt", "held/kept.test.txt"]),
+            checks: usual.clone(),
+        },
+        RegressionCourse {
+            name: "directories-stay",
+            script: "rm -r tests/deep swap.test.d",
+            changed: .Some(["tests/deep", "swap.test.d", "held/kept.test.txt", "tests/a.test.sh"]),
+            checks: usual.clone(),
+        },
+        RegressionCourse {
+            name: "modes",
+            script: "echo x >tests/x.test.sh; chmod 755 tests/x.test.sh; echo p >tests/p.test.sh; chmod 640 tests/p.test.sh; echo r >tests/r.test.sh; chmod 444 tests/r.test.sh",
+            checks: [regression_check("modes", "for f in x p r; do ls -l tests/$$f.test.sh | cut -c1-10; done; case \"$$PWD\" in *ari-base-*) exit 1;; esac")],
+        },
+        RegressionCourse {
+            name: "outcomes",
+            checks: [
+                regression_check("passes-everywhere", "exit 0"), regression_check("fails-everywhere", "echo no; exit 1"), regression_check("not-found", "exit 127"), regression_check("killed", "kill -9 $$$$"),
+                CheckSpec { name: "slow", run: "case \"$$PWD\" in *ari-base-*) sleep 30;; esac", expect: .Regression, timeout_seconds: 0.4 }, regression_check("good", FAILS_ON_BASE), other_check(),
+            ],
+        },
+        RegressionCourse { name: "no-checks", checks: [other_check()] },
+        RegressionCourse { name: "quiet", checks: [regression_check("works", "exit 0")], label: .None },
+        RegressionCourse { name: "setup", script: "echo t >tests/new.test.txt", checks: usual.clone(), config: setup.clone() },
+        RegressionCourse { name: "setup-fails", checks: usual.clone(), config: "{\"regression\":{\"setup\":[\"echo first\",\"echo broken; exit 4\",\"echo third\"]}}" },
+        RegressionCourse { name: "untrusted", checks: usual.clone(), config: setup, trusted: false },
+        RegressionCourse {
+            name: "inherited",
+            checks: [regression_check("inherit", "case \"$$PWD\" in *ari-base-*) git rev-parse --show-toplevel | grep -o ari-base-; echo \"$$GIT_DIR|$$GIT_INDEX_FILE\"; rm -f .git;; esac; exit 1")],
+            vars: [("GIT_DIR", "{root}/.git"), ("GIT_INDEX_FILE", "{root}/.git/index")],
+        },
+        RegressionCourse { name: "without-link", checks: [regression_check("unlink", "case \"$$PWD\" in *ari-base-*) rm .git; exit 1;; esac")] },
+        RegressionCourse { name: "locked", script: "git config worktree.useRelativePaths true", checks: [regression_check("lock", "case \"$$PWD\" in *ari-base-*) git worktree lock .; exit 1;; esac")] },
+        RegressionCourse {
+            name: "claimed",
+            checks: [regression_check("claim", "case \"$$PWD\" in *ari-base-*) echo /elsewhere/.git >\"$$(git rev-parse --absolute-git-dir)/gitdir\"; rm .git; exit 1;; esac")],
+        },
+        RegressionCourse { name: "removed", checks: [regression_check("remove", "case \"$$PWD\" in *ari-base-*) rm -rf \"$$PWD\"; exit 1;; esac")] },
+        RegressionCourse {
+            name: "others",
+            script: "git worktree add -q -b side ../linked 2>/dev/null; git worktree add -q -b far ../missing 2>/dev/null; mv ../missing ../moved",
+            checks: usual.clone(),
+        },
+        RegressionCourse { name: "no-commit", revision: "0123456789012345678901234567890123456789", changed: .Some([]), checks: usual.clone(), live: true },
+        RegressionCourse { name: "no-repository", script: "mv .git ../elsewhere", changed: .Some([]), checks: usual, live: true },
+    ]
+}
+
+priv fn course_json(course: RegressionCourse, side: str) -> std.json.Value {
+    let checks: Vec<std.json.Value> = []
+    for check in course.checks { checks.push(members_json([("name", clikit.str_json(check.name)), ("run", clikit.str_json(check.run)), ("expect", clikit.str_json(name_of(CHECK_EXPECTATIONS, check.expect))), ("timeoutSeconds", number_json(check.timeout_seconds))])) }
+    let vars: Vec<(str, std.json.Value)> = []
+    for own in course.vars { vars.push((own.0.clone(), clikit.str_json(own.1))) }
+    members_json([
+        ("directory", clikit.str_json("$side/${course.name}/repo")), ("revision", clikit.str_json(course.revision)), ("changed", if course.changed is .Some(files) { texts_json(files) } else { .Null }), ("checks", js_list(checks)),
+        ("config", clikit.str_json(course.config)), ("trusted", .Bool(course.trusted)), ("label", clikit.opt_json(course.label)), ("vars", js_object(vars)),
+    ])
+}
+
+/// What Blood says for `course` in the directory `side`: the result, what it told, the git commands and
+/// what is left.
+priv fn course_lines(dir: str, side: str, course: RegressionCourse) -> Vec<str> needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, std.json.Bad, std.Malformed } {
+    let root = std.path.join(dir, "$side/${course.name}/repo")
+    let log = std.path.join(dir, "git.log")
+    let heard = std.path.join(dir, "heard")
+    std.sys.Fs.remove(log) ?? ()
+    std.sys.Fs.remove(heard) ?? ()
+    let changed_files: Vec<str> = if course.changed is .Some(files) { files.clone() } else { changed_files_since(root, course.revision)? }
+    let contract = Contract { id: "task", title: "T", pack: "basic", scope: [], checks: course.checks.clone() }
+    let input = RegressionInput { root: root.clone(), contract, config: parse_config(parse_js(course.config)?)?, base: course.revision.clone(), changed_files, label: course.label.clone() }
+    let more: Vec<(str, str)> = [("PATH", std.sys.Env.var("PATH") ?? "")]
+    for own in course.vars { more.push((own.0.clone(), own.1.replace("{root}", root))) }
+    let line = ""
+    provide { std.sys.Env.Fixed(fixture_env(dir, more)?), Progress.Kept(heard) } {
+        let evaluated = try evaluate_regression(input) { action => if !course.trusted { fail clikit.fault("ConfigNotTrusted", "Cannot $action", "") } }
+        line = match evaluated {
+            .Ok(result) => {
+                let timeless = result.clone()
+                for i in 0..timeless.checks.len() { timeless.checks[i].outcome.duration_ms = 0 }
+                "ok ${js_trimmed_end(stable_line(gate_result_json(timeless)))}"
+            },
+            .Err(f) => if f.message == "Cannot run regression.setup" { "refused untrusted" } else { "refused ${js_string(f.message)}" },
+        }
+    }
+    let told = "${std.sys.Fs.read_text(heard) ?? ""}${std.sys.Fs.read_text(log) ?? ""}"
+    let after = run_program(Program { argv: ["sh", "-euc", AFTERMATH.clone(), "sh"], cwd: root })?
+    ["# ${course.name}", line, told, decoded(after.stdout.view_of())]
+}
+
+/// `text` without what differs from run to run: names of temporary directories and durations.
+priv fn settled(text: str) -> str {
+    let named = without_part(text, BASE_WORKTREE_PREFIX, "<x>") { rest => if starts_with_word(rest, TEMPORARY_NAME_LENGTH) { TEMPORARY_NAME_LENGTH } else { 0 } }
+    let timed = without_part(named, "timed out after ", "<t>") { rest => leading_digits(rest) }
+    without_part(timed, " after ", "<t>") { rest => if leading_digits(rest) > 0 && rest[leading_digits(rest)..].starts_with(".") { leading_digits(rest) + 2 } else { 0 } }
+}
+
+/// Whether `text` begins with `length` ASCII letters, digits or underscores.
+priv fn starts_with_word(text: str, length: u64) -> bool {
+    if text.len() < length { return false }
+    for i in 0..length {
+        let b = text.byte(i)
+        if !is_letter(b) && !is_digit(b) && b != '_' { return false }
+    }
+    true
+}
+
+priv fn leading_digits(text: str) -> u64 {
+    let n: u64 = 0
+    while n < text.len() && is_digit(text.byte(n)) { n += 1 }
+    n
+}
+
+/// `text` with `kept` instead of what follows each `mark`, as many bytes as `length` says for the rest; 0
+/// leaves it as it is.
+priv fn without_part(text: str, mark: str, kept: str, length: str -> u64) -> str {
+    let out = ""
+    let rest = text.clone()
+    loop {
+        let .Ok(at) = try rest.find(mark) else { return "$out$rest" }
+        let from = at + mark.len()
+        let own = length(rest[from..].clone())
+        out.push(rest[..from])
+        if own > 0 { out.push(kept) }
+        rest = rest[from + own..].clone()
+    }
+}
+
+/// The courses in which git itself says something, or the others.
+priv fn courses_of(courses: [RegressionCourse], live: bool) -> Vec<RegressionCourse> {
+    courses.to_vec().filter({ course => course.live == live })
+}
+
+priv fn asked_courses(courses: [RegressionCourse], side: str) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for course in courses { out.push(course_json(course, side)) }
+    list_json([js_list(out), clikit.str_json(AFTERMATH)])
+}
+
+test "regression: the checks run on the base commit and on the working tree as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-regression")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("regressions")?
+        let dir = real_path(t.path())?
+        let courses = regression_courses()
+        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            for course in courses {
+                for side in ["typescript", "blood"] { build_fixture(std.path.join(dir, "$side/${course.name}/repo"), "$BASE_FILES${course.script}")? }
+            }
+            std.sys.Fs.remove(std.path.join(dir, "hooked")) ?? ()
+            for (title, live) in [("courses", false), ("courses of git", true)] {
+                if live && !is_live(r) { continue }
+                let own = courses_of(courses, live)
+                let asked = given_json(dir, asked_courses(own, "typescript"))?
+                let expected = if live { reference_text(r, dir, "regressions", [asked])? } else { answer(mut r, title, dir, "regressions", [asked])? }
+                let lines: Vec<str> = []
+                for course in own { lines.append_move(course_lines(dir, "blood", course)?) }
+                lines.push("left ${names_in(dir)?.filter({ name => name.starts_with(BASE_WORKTREE_PREFIX) }).len()}")
+                assert_same(title, expected, settled(std.text.join(lines, "\n").replace("$dir/blood", "<dir>").replace(dir, "<home>")))
+            }
+        }
+        assert !exists_at(std.path.join(dir, "hooked"))
+        close_recording(r)?
+    }
+}

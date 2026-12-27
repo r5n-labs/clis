@@ -1,0 +1,83 @@
+namespace ariadne
+
+/// An artifact gate of a stage: a file that has to be there, and what it has to hold.
+@derive(std.Eq, std.Show)
+priv struct ArtifactGate {
+    /// The file, with `{id}` for the id of the task; see `artifact_file`.
+    path: str
+    min_bytes: u64
+    sections: Option<Vec<str>> = .None
+    traceable: bool = false
+}
+
+/// The file that an artifact gate looks at.
+priv enum ArtifactFile {
+    /// A file on the disk at `path`, whose text is read only when the gate asks for it.
+    Working { path: str, size: u64 },
+    Text(str),
+}
+
+priv struct ArtifactInput {
+    gate: ArtifactGate
+    contract: Contract
+    path: str
+    file: Option<ArtifactFile>
+}
+
+/// `gate` as an artifact gate, when it is one.
+priv fn artifact_gate(gate: Gate) -> Option<ArtifactGate> {
+    match gate {
+        .Artifact { path, min_bytes, sections, traceable } => .Some(ArtifactGate { path: path.clone(), min_bytes, sections: sections.clone(), traceable }),
+        _ => .None,
+    }
+}
+
+/// `isStructured`: whether `gate` reads the file and not only its size.
+priv fn is_structured(gate: ArtifactGate) -> bool {
+    gate.sections.is_some() || gate.traceable
+}
+
+/// `workingArtifact`: the file at `path` in `root`, at the end of its links.
+priv fn working_artifact(root: str, path: str) -> Option<ArtifactFile> needs { std.sys.Fs } fails { clikit.Fault } {
+    let file = join_path(root, path)
+    let .Some(found) = target_at(file)? else { return .None }
+    if found.kind is .File { .Some(.Working { path: file, size: found.len }) } else { .None }
+}
+
+/// `textArtifact`: a file that is not on the disk, such as one of a commit.
+priv fn text_artifact(text: str) -> ArtifactFile {
+    .Text(text.clone())
+}
+
+/// `artifactResult`. `committable` names what in the text of a design must not be committed
+/// (`committableFileMessages`); only a gate that reads its file asks for it.
+priv fn artifact_result(input: ArtifactInput, committable: str -> Vec<str> fails E) -> GateResult needs { std.sys.Fs } fails { clikit.Fault, E } {
+    let gate = input.gate
+    let path = input.path
+    let .Some(file) = input.file else {
+        let details: Vec<str> = if gate.sections is .Some(names) { ["Write $path with the sections: ${std.text.join(names, ", ")}"] } else { [] }
+        return GateResult { gate: .Artifact, ok: false, summary: "$path does not exist", details }
+    }
+    let bytes = match file {
+        .Working { size, .. } => size,
+        .Text(text) => text.len(),
+    }
+    let size = "$path has $bytes bytes"
+    let short: Option<str> = if bytes < gate.min_bytes { .Some("$size; it needs at least ${gate.min_bytes}") } else { .None }
+    if !is_structured(gate) { return GateResult { gate: .Artifact, ok: short.is_none(), summary: short ?? size } }
+    let text = match file {
+        .Working { path: place, .. } => read_file(place)?,
+        .Text(own) => own.clone(),
+    }
+    let criteria: Vec<str> = []
+    for criterion in input.contract.criteria { criteria.push(criterion.id.clone()) }
+    let sections: Vec<str> = if gate.sections is .Some(names) { names.clone() } else { [] }
+    let report = design_report(DesignReading { text: text.clone(), path: path.clone(), contract_path: contract_file(input.contract.id)?, criteria, sections, traceable: gate.traceable })
+    let problems: Vec<str> = if short is .Some(problem) { [problem] } else { [] }
+    problems.append_move(report.problems.clone())
+    problems.append_move(committable(text)?)
+    if !problems.is_empty() { return GateResult { gate: .Artifact, ok: false, summary: "$path has ${counted(problems.len(), "problem")}", details: problems } }
+    let filled = "${counted_as(report.filled, "required section", "required sections")} filled"
+    let traced: str = if gate.traceable { ", ${counted_as(report.traced, "criterion", "criteria")} traced" } else { "" }
+    GateResult { gate: .Artifact, ok: true, summary: "$size, $filled$traced" }
+}

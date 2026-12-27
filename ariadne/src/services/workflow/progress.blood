@@ -1,0 +1,14 @@
+namespace ariadne
+
+/// Tells the person who waits what ari is doing: `Notify` of TypeScript. Nobody hears it unless a command
+/// provides a layer that writes it down.
+pub service Progress default Progress.Quiet {
+    fn tell(message: str);
+}
+
+pub layer Progress.Quiet: Progress {
+    fn tell(_message: str) {}
+}
+
+/// What evaluating a gate takes.
+pub bundle Gates = { Programs, FileMode, std.sys.Random, Progress }

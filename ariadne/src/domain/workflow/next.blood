@@ -202,7 +202,8 @@ priv fn dependency_depth(id: str, tasks: Map<str, Task>, mut depths: Map<str, u6
     visiting.push(id.clone())
     let depth: u64 = 0
     for name in task.contract.depends {
-        let own = dependency_depth(name.clone(), tasks, mut depths, mut visiting) + 1
+        let needed = name.clone()
+        let own = dependency_depth(needed, tasks, mut depths, mut visiting) + 1
         if own > depth { depth = own }
     }
     visiting.truncate(visiting.len() - 1)
