@@ -1,0 +1,70 @@
+namespace ariadne
+
+priv const USER_SETUP_CHECK: str = "user setup"
+priv const USER_HOOKS_RAN_CHECK: str = "user hooks ran"
+priv const UNREADABLE_SETUP_HINT: str = "Fix or remove the file, then run 'ari doctor' again"
+priv const RAN_HINT: str = "Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks"
+priv const RAN_WITHIN_DAYS: i64 = 14
+priv const DAY_NS: i64 = 86_400_000_000_000
+
+/// `checkUserSetup`: whether what an installation for the user wrote is in place, and when each of their agents
+/// last ran its hook.
+priv fn check_user_setup() -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let out = user_setup_checks()?
+    out.append_move(user_hooks_checks()?)
+    out
+}
+
+/// `setupCheck`.
+priv fn user_setup_checks() -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let listed = exists_at(user_manifest_path()?)
+    let found = run_setup_probes(SetupInput {}, USER_SETUP)?
+    let problems: Vec<str> = []
+    let commands: Vec<str> = []
+    for finding in found.findings {
+        problems.push(finding.problem.clone())
+        let command = "'${finding.command}'"
+        if !commands.contains(command) { commands.push(command) }
+    }
+    for one in found.unreadable { problems.push("${one.file} ${one.reason}") }
+    if problems.is_empty() { return if listed { [doctor_pass(USER_SETUP_CHECK, "everything ~/.ari/user-install.json lists is in place")] } else { [] } }
+    let hint: str = if commands.is_empty() { UNREADABLE_SETUP_HINT.clone() } else { "Run ${std.text.join(commands, " and ")}" }
+    [doctor_warn(USER_SETUP_CHECK, std.text.join(problems, "; "), hint)]
+}
+
+/// `ranCheck`.
+priv fn user_hooks_checks() -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(manifest) = read_user_manifest()? else { return [] }
+    if manifest.agents.is_empty() { return [] }
+    let seen = noted_times(join_path(user_state()?, SEEN_FILE))
+    let now = std.sys.Clock.wall()
+    let texts: Vec<str> = []
+    let stale = false
+    for agent in manifest.agents {
+        let elapsed = since_noted(seen, name_of(HOOK_AGENTS, agent), now)
+        texts.push("${adapter_of(agent).label} ${ran_text(elapsed)}")
+        stale = stale || (elapsed ?? std.i64.MAX) > RAN_WITHIN_DAYS * DAY_NS
+    }
+    let detail = std.text.join(texts, "; ")
+    [if stale { doctor_warn(USER_HOOKS_RAN_CHECK, detail, RAN_HINT) } else { doctor_pass(USER_HOOKS_RAN_CHECK, detail) }]
+}
+
+/// How many nanoseconds before `now` the time for `name` in `seen` lies, or `.None` without a time that ari wrote.
+priv fn since_noted(seen: [(str, str)], name: str, now: std.time.Timestamp) -> Option<i64> {
+    for (noted, at) in seen {
+        if noted != name { continue }
+        let .Ok(time) = try std.time.parse_rfc3339(at) else { return .None }
+        return .Some(std.num.max(0, now.ns - time.ns))
+    }
+    .None
+}
+
+/// `ranText`.
+priv fn ran_text(elapsed: Option<i64>) -> str {
+    let .Some(ns) = elapsed else { return "never in a repository with .ari/" }
+    match ns / DAY_NS {
+        0 => "today",
+        1 => "1 day ago",
+        days => "$days days ago",
+    }
+}
