@@ -1,0 +1,21 @@
+namespace effect_boundary.good
+
+pub struct NoNote { name: str }
+
+pub service Notes { fn read(name: str) -> str fails { NoNote } }
+
+/// Notes for tests; `known` holds their names and texts.
+pub layer Notes.Memory(known: view Map<str, str>): Notes {
+    fn read(name: str) -> str fails { NoNote } { known.get(name) catch { _ => fail NoNote { name: name.clone() } } }
+}
+
+namespace effect_boundary.bad
+
+pub struct NoNote { name: str }
+
+pub service Notes { fn read(name: str) -> str fails { NoNote } }
+
+/// Notes for tests; `known` holds their names and texts.
+pub layer Notes.Memory(known: view Map<str, str>): Notes {
+    fn read(name: str) -> str { known.get(name) ?? "" }
+}

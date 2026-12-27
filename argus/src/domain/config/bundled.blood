@@ -1,7 +1,7 @@
 namespace argus
 
 /// A question text that Argus bundles: the current presets, the two broad presets they replaced,
-/// and the version-1 texts that are upgraded.
+/// the version-1 texts that are upgraded, and the questions about Blood.
 @derive(Copy, Eq, Hash)
 priv enum BundledText {
     Naming
@@ -18,16 +18,27 @@ priv enum BundledText {
     ArchitectureV1
     TranslationsV1
     CommentsV1
+    BloodHiddenFailure
+    BloodSwallowedVariant
+    BloodTrapOnInput
+    BloodClosureServices
+    BloodCleanupOnFailure
+    BloodErrorContext
+    BloodOwnershipVerbs
+    BloodRepeatedWork
+    BloodIllegalStates
+    BloodEffectBoundary
+    BloodTestIsolation
 }
 
 /// The number of `BundledText`s, the most that one `Bundled` ever parses.
-priv const BUNDLED_TEXT_COUNT: u64 = 14
+priv const BUNDLED_TEXT_COUNT: u64 = 25
 
 /// The version-1 texts and the texts that replace them, in the order TypeScript tries them.
 priv const UPGRADES: [(BundledText, BundledText); 4] = [(.NamingV1, .Naming), (.ArchitectureV1, .Architecture), (.TranslationsV1, .Translations), (.CommentsV1, .Comments)]
 
 /// The texts whose review queues a question without its own takes over, in the order TypeScript
-/// tries them.
+/// tries them. Configurations from before the queues hold no question about Blood.
 priv const QUEUED_TEXTS: [BundledText; 10] = [.Naming, .Architecture, .Translations, .Changes, .CommentContradictions, .ContractExplanations, .TestMeaningfulness, .TestPromises, .Comments, .Tests]
 
 /// The bundled questions that were needed so far. Each text is parsed when it is first asked for,
@@ -54,6 +65,17 @@ priv fn bundled_json(text: BundledText) -> str {
         .ArchitectureV1 => PRESET_ARCHITECTURE_V1,
         .TranslationsV1 => PRESET_TRANSLATIONS_V1,
         .CommentsV1 => PRESET_COMMENTS_V1,
+        .BloodHiddenFailure => PRESET_BLOOD_HIDDEN_FAILURE,
+        .BloodSwallowedVariant => PRESET_BLOOD_SWALLOWED_VARIANT,
+        .BloodTrapOnInput => PRESET_BLOOD_TRAP_ON_INPUT,
+        .BloodClosureServices => PRESET_BLOOD_CLOSURE_SERVICES,
+        .BloodCleanupOnFailure => PRESET_BLOOD_CLEANUP_ON_FAILURE,
+        .BloodErrorContext => PRESET_BLOOD_ERROR_CONTEXT,
+        .BloodOwnershipVerbs => PRESET_BLOOD_OWNERSHIP_VERBS,
+        .BloodRepeatedWork => PRESET_BLOOD_REPEATED_WORK,
+        .BloodIllegalStates => PRESET_BLOOD_ILLEGAL_STATES,
+        .BloodEffectBoundary => PRESET_BLOOD_EFFECT_BOUNDARY,
+        .BloodTestIsolation => PRESET_BLOOD_TEST_ISOLATION,
     }
 }
 

@@ -18,7 +18,7 @@ priv struct RangePolicy {
 }
 
 /// `rangePolicy`: the policy in the configurations of `commits`.
-priv fn range_policy(root: str, commits: [str], source: PolicySource) -> RangePolicy needs { Programs } fails { clikit.Fault } {
+priv fn range_policy(root: str, commits: [str], source: PolicySource) -> RangePolicy needs { Reading } fails { clikit.Fault } {
     let policies: Vec<VerifyPolicy> = []
     for commit in commits { policies.push(policy_at(root, commit, source)?) }
     RangePolicy {
@@ -49,8 +49,8 @@ priv fn range_signers(root: str, commits: [str]) -> Option<str> needs { Programs
 
 /// `refConfig`: the policy at `commit`. Without a configuration there is no rule; one that cannot be read is
 /// a failure, because nobody may get out of a rule by it.
-priv fn policy_at(root: str, commit: str, source: PolicySource) -> VerifyPolicy needs { Programs } fails { clikit.Fault } {
-    let .Some(text) = file_at(root, commit, CONFIG_PATH)? else { return VerifyPolicy { require_task: false, signing: .None } }
+priv fn policy_at(root: str, commit: str, source: PolicySource) -> VerifyPolicy needs { Reading } fails { clikit.Fault } {
+    let .Some(text) = known_file_at(root, commit, CONFIG_PATH)? else { return VerifyPolicy { require_task: false, signing: .None } }
     let label = policy_label([commit.clone()], source.reference)
     let .Some(value) = parse_js_loosely(text) else { fail policy_refusal(label, source.command, no_json_words(text)) }
     parse_verify_policy(value) catch { f => fail if is_exit(f) { policy_refusal(label, source.command, f.message) } else { f } }

@@ -8,7 +8,7 @@
 
 Argus extracts source code, gathers related evidence and asks configurable review questions. Answers are cached against the exact code, question and model, so new questions and changed code receive fresh evaluations. Review candidates can then be checked independently and saved as verdicts.
 
-Supports **GDScript, TypeScript/TSX, Godot resources and gettext catalogues**, with **Jev, Cloudflare Clef and Clef Flash** as evaluation models. Argus never executes or edits the reviewed source.
+Supports **GDScript, TypeScript/TSX, Blood, Godot resources and gettext catalogues**, with **Jev, Cloudflare Clef and Clef Flash** as evaluation models. Argus never executes or edits the reviewed source.
 
 Argus is one native executable, written in Blood, and needs no runtime such as Bun or Node. Coming from 0.7, which was written in TypeScript, read [Changes from 0.7](#changes-from-07) first: Windows, Intel Macs and Alpine stay on 0.7.
 
@@ -100,6 +100,13 @@ Add `--config <path>` when using an external configuration. `--only <globs>` lim
 
 `run --dry-run --json`, `run --json` and `report create --json` print a compact index: summary, model, `skipped` (`{ path, reason }` for each file Argus could not parse) and one entry per check with its status, answer, verification and context notes. Source, rubrics, per-check instructions and unresolved expressions stay out of it (`contextReview.unresolvedCount` counts the expressions); fetch them from the saved snapshot with `report show`. `run --json` adds the saved run report's `reportPath` and the number of older run reports it pruned as `prunedReports`. `report create --json` saves the snapshot and template like the text form and adds `snapshotId`, `snapshotPath` and `verdictFile`. `report export --json` prints `{ snapshotId, batches, parts: [{ number, text }] }`, `report export --html --json` prints `{ path, verdictFile }` and `report verify --json` prints `{ imported, remaining, uncertain }`. `init --json` returns the created config path and the `next` command to run.
 
+## Changes from 0.8
+
+- Argus reads Blood. A configuration without an `include` reviews `.blood` files from now on, which asks new questions and costs requests. A configuration with an `include`, which `argus init` writes, stays as it is. To leave Blood out, add `"**/*.blood"` to `exclude`, or name what you want in `include`; `argus run --dry-run` shows what a run would ask.
+- Saved answers keep counting. Only `.blood` files that a configuration already included are asked about again, because Argus read them as plain text before.
+- `argus config preset blood` adds [eleven questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md#blood-questions). `all` does not include them.
+- In Blood, Argus does not know the type of a receiver behind an `Option`, a list, a closure or a pattern, and it does not show the standard library. What is missing from a context for this reason is no finding.
+
 ## Changes from 0.7
 
 - Argus is a native binary for the [platforms above](#install) and needs no Bun. On Windows, Intel Macs and Alpine only 0.7 is left: install `@r5n/argus@0.7`.
@@ -120,7 +127,7 @@ Add `--config <path>` when using an external configuration. `--only <globs>` lim
 | [Running and caching](https://github.com/r5n-labs/clis/blob/develop/argus/docs/execution.md) | Request budgets, retries, concurrency, cache recovery and storage |
 | [Review and verification](https://github.com/r5n-labs/clis/blob/develop/argus/docs/review.md) | HTML reports, evidence snapshots, review queues and verdict imports |
 | [Using Argus from Ariadne](https://github.com/r5n-labs/clis/blob/develop/argus/docs/ariadne.md) | Add candidates to an Ariadne review prompt, in cached or run mode, and import the reviewer's explicit answers |
-| [Upgrading](https://github.com/r5n-labs/clis/blob/develop/argus/docs/upgrading.md) | From 0.7 to 0.8, and the commands that 0.7 removed |
+| [Upgrading](https://github.com/r5n-labs/clis/blob/develop/argus/docs/upgrading.md) | From 0.8 to 0.9, from 0.7 to 0.8, and the commands that 0.7 removed |
 
 Configuration has an [editor schema](https://github.com/r5n-labs/clis/blob/develop/argus/schema.json).
 

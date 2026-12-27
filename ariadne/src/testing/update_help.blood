@@ -9,6 +9,9 @@ priv layer AtTerminal: std.sys.Stdio needs { std.sys.Stdio } {
     fn is_tty(_fd: i32) -> bool { true }
 }
 
+/// The entry of an ari that runs from where a package manager put this helper; `scripts/upgrade-test.ts` asks for it.
+priv const OWN_ENTRY: str = "own"
+
 /// Runs `ari update` as the ari `<version>` at `<entry>`, on a terminal when `<seat>` is `terminal`. It
 /// refuses to start unless the home is one of a fixture.
 priv fn help_with_update(args: [str]) -> u8 needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
@@ -28,7 +31,8 @@ priv fn help_with_update(args: [str]) -> u8 needs { UserPlaces, FileMode, std.sy
         }
         at += 1
     }
-    let ran = if args[2] == "terminal" { try { provide { AtTerminal } { say_update(args[0], args[1], options)? } } } else { try say_update(args[0], args[1], options) }
+    let entry = if args[0] == OWN_ENTRY { running_entry()? } else { args[0].clone() }
+    let ran = if args[2] == "terminal" { try { provide { AtTerminal } { say_update(entry, args[1], options)? } } } else { try say_update(entry, args[1], options) }
     match ran {
         .Ok(code) => code,
         .Err(f) => clikit.report_fault(f, options.json),
@@ -68,7 +72,7 @@ priv fn race_for_refresh(control: str, name: str, rounds: u64, start_ms: i64) ne
             require_own_home(control)?
             let moment = (start_ms + i.to_i64() * REFRESH_RACE_STEP_MS) * NS_PER_MS.to_i64()
             while std.sys.Clock.wall().ns < moment {}
-            if refresh_when_stale_as(["/bin/sh", child.clone()])? == .Started { won.push("$i") }
+            if refresh_when_stale_as(.Some(["/bin/sh", child.clone()]))? == .Started { won.push("$i") }
         }
     }
     write_text(std.path.join(control, "won-$name"), std.text.join(won, " "))?

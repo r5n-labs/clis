@@ -1,0 +1,71 @@
+namespace argus
+
+priv const BLOOD_EXAMPLES: u64 = 2
+
+test "preset: blood adds every question about Blood, each has a name of its own, and all has none of them" {
+    let b = Bundled {}
+    let entries = preset_questions(mut b, [BLOOD_PRESET.clone()])?
+    assert entries.len() == BLOOD_PRESET_NAMES.len()
+    for i in 0..entries.len() {
+        let q = entries[i].question
+        assert q.id == BLOOD_PRESET_NAMES[i]
+        assert q.include == ["**/*.blood"]
+        assert q.context == if entries[i].group == "methods" { "class" } else { "references" }
+        assert !q.flag.is_empty()
+        let answers: Vec<str> = []
+        for (name, _) in q.criteria { answers.push(name.clone()) }
+        for name in q.flag { assert has_text(answers, name) }
+        assert q.review_queues == .Some([("insufficient_context", "context")])
+        assert answers[answers.len() - 1] == "insufficient_context"
+        let alone = preset_questions(mut b, [q.id.clone()])?
+        assert alone.len() == 1 && alone[0].group == entries[i].group && same_question(alone[0].question, q)
+    }
+    for entry in preset_questions(mut b, ["all"])? { assert !entry.question.id.starts_with(BLOOD_PRESET) }
+}
+
+test "preset: a name that is no preset gets the names to choose from" {
+    let b = Bundled {}
+    let .Err(other) = try preset_questions(mut b, ["nope"]) else { assert false; return }
+    assert other.hint.ends_with("test-meaningfulness, test-promises, blood or all")
+    let .Err(blood) = try preset_questions(mut b, ["blood-nope"]) else { assert false; return }
+    assert blood.hint.starts_with("Choose blood for every question about Blood, or one of blood-hidden-failure, ")
+}
+
+/// The file of `fixtures/blood` with the examples for the question `id`.
+priv fn example_file(id: str) -> str {
+    let name = id.replace("blood-", "").replace("-", "_")
+    "$name.blood"
+}
+
+test "preset: each question about Blood is asked about its good and its bad example, from all that they rest on" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let b = Bundled {}
+        let groups: Vec<Vec<Question>> = []
+        for _ in GROUPS { groups.push([]) }
+        for entry in preset_questions(mut b, [BLOOD_PRESET.clone()])? {
+            let .Some(g) = group_index(entry.group) else { continue }
+            groups[g].push(entry.question.clone())
+        }
+        let config = std.path.join(home, "config.json")
+        put(config, "{\"version\":1,\"root\":${js_string("${package_root()?}/fixtures/blood")},\"questions\":${compact_json(questions_json(groups))}}")?
+        let c = PlannerCase { project: ContextCase { title: "examples", config, base: .None, bytes: SAMPLE_REQUEST_BYTES }, cache: std.path.join(home, "cache") }
+        let (_, plan, _) = planned_case(c)?
+        assert plan.skipped.is_empty()
+        for id in BLOOD_PRESET_NAMES {
+            let namespaces: Set<str> = Set.new()
+            for item in plan.items {
+                let target = plan.targets[item.target]
+                if item.question.id != id || target.path != example_file(id) { continue }
+                assert item.blocked.is_none()
+                assert plan.contexts[item.context].1.unresolved.is_none()
+                for part in ["good", "bad"] {
+                    if target.id.contains(".$part.") { let _ = namespaces.insert(part.clone()) }
+                }
+            }
+            assert "$id ${namespaces.len()}" == "$id $BLOOD_EXAMPLES"
+        }
+    }
+}

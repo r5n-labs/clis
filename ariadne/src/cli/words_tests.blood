@@ -1,0 +1,105 @@
+namespace ariadne
+
+/// Words that no command takes, that end the options, or that only look like an option or a value.
+priv const ODD_WORDS: [str; 32] = [
+    "", "-", "--", "---x", "--=x", "-=x", "-_", "--_", "-a_b", "-no-x", "--no-", "--no-json", "--no-help", "--no-nothing", "--constructor", "--json=maybe", "--json=false", "--json=true", "--help=false",
+    "--JSON", "-jh", "-hj", "-jx", "-xj=1", "-é", "--é=ü", "--jsn", "--bas", "--scop=x", "a=b", "two words", "line\nbreak",
+]
+priv const OPTION_VALUES: [str; 16] = ["1", "0", "-5", "1.5", "0x10", "0b2", "1e3", "1e999", " 7 ", "x", "true", "false", "é", "-", "a=b", ""]
+/// Command lines with a rule of their own.
+priv const SPELT_LINES: [str; 46] = [
+    "", "--help", "--version", "-v", "--version --json", "-j -v", "--json", "-hv", "--bogus", "-x", "--no-version", "--json --json", "--version note", "note -v", "-i note", "-j note a", "note a -j", "note -- -j",
+    "-- note a", "-- -- note a", "note --help", "note --help --json", "context --help", "memory --help", "memory -h --json", "verify -h", "help", "help verify", "help --all", "help --bogus", "help verify --json",
+    "help --json verify more", "help -- verify", "--help=false context", "--no-json context --json", "context a b", "context a b --bogus", "context --budget", "context --budget=", "context --budget x", "context --budget 0x10 --json",
+    "context --no-budget", "verify --base --all", "verify --base=", "verify --all --all", "verify --all=1",
+]
+/// What the document of a failure without a hint has here and not in TypeScript.
+priv const NO_HINT: str = "    \"hint\": null,\n"
+priv const THROWN_LINES: u64 = 400
+priv const WORDS_SEED: u64 = 3_100
+
+priv fn known_commands() -> Vec<clikit.CommandDoc> {
+    [note_command(), context_command(), memory_command(), verify_command()]
+}
+
+/// One of `texts`.
+priv fn thrown_piece(mut g: std.rand.Rng, texts: [str]) -> str {
+    texts[g.below(texts.len)].clone()
+}
+
+/// A word for a command with `options`: one of them in some spelling, with or without a value, or an odd one.
+priv fn thrown_option_word(mut g: std.rand.Rng, options: [clikit.OptionDoc]) -> str {
+    let kind = g.below(10)
+    if kind < 2 { return thrown_piece(mut g, ODD_WORDS) }
+    if kind < 4 || options.is_empty() { return thrown_piece(mut g, OPTION_VALUES) }
+    let option = options[g.below(options.len)].clone()
+    let value = thrown_piece(mut g, OPTION_VALUES)
+    match kind {
+        4 => "${option.flag}=$value",
+        5 => "--${option_name(option)}",
+        6 => "--no-${option.flag[2..]}",
+        7 => if option.short.is_empty() { option.flag.clone() } else { option.short.clone() },
+        8 => "-${thrown_piece(mut g, ["j", "h", "jd", "x", "fj"])}${if option.short.is_empty() { "" } else { option.short[1..] }}",
+        _ => option.flag.clone(),
+    }
+}
+
+priv fn thrown_command_lines(seed: u64, count: u64) -> Vec<Vec<str>> {
+    let g = std.rand.seeded(seed)
+    let commands = known_commands()
+    let out: Vec<Vec<str>> = []
+    for _ in 0..count {
+        let command = commands[g.below(commands.len())].clone()
+        let words: Vec<str> = []
+        if g.below(8) == 0 { words.push(thrown_piece(mut g, ["--json", "--no-json", "-j", "--help=false", "--no-help", "--", "--bogus", "-v", "--jsn"])) }
+        words.push(command.name.clone())
+        for _ in 0..g.below(5) { words.push(thrown_option_word(mut g, command.options)) }
+        out.push(words)
+    }
+    out
+}
+
+/// What `call` gives the command `name`, with the flags that TypeScript sets when they are left out.
+priv fn told_call(name: str, call: CommandCall) -> std.json.Value {
+    let given: Vec<(str, std.json.Value)> = []
+    let options = known_commands().filter({ doc => doc.name == name })[0].options.clone()
+    for option in options {
+        let own = option_name(option)
+        if member_of(call.options, own) is .Some(value) { given.push((own, copied(value))) } else if option.value.is_empty() && !option.negatable { given.push((own, .Bool(false))) }
+    }
+    js_object([("args", js_object(given)), ("operands", texts_json(call.operands))])
+}
+
+/// What `args` ask of a program with `known_commands`, as the query `cli-words` writes it.
+priv fn told_words(args: [str]) -> str {
+    let told = match (try read_request(args, known_commands())) {
+        .Ok(.Say(text)) => "exit 0 ${if text.starts_with("$NAME v") || text.contains("\"exitCodes\"") { "the help" } else { text.replace(VERSION, "0") }}",
+        .Ok(.Run(name, call)) => "exit 0 ${if call.json { clikit.pretty(told_call(name, call)) } else { "${compact_json(told_call(name, call))}\n" }}",
+        .Err(f) => if f.message.starts_with("This build of") { "nothing of this build" } else {
+            let document = if asks_for_json(args) { clikit.pretty(clikit.fault_json(f)).replace(NO_HINT, "") } else { "" }
+            "exit ${f.code} ${document}error: ${f.message}\n${if f.hint.is_empty() { "" } else { "hint: ${f.hint}\n" }}"
+        },
+    }
+    "${compact_json(texts_json(args))} $told"
+}
+
+test "cli: words are read and refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-words")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-words")?
+        let spelt: Vec<Vec<str>> = SPELT_LINES.to_vec().map({ line => if line.is_empty() { [] } else { line.split(" ") } })
+        let groups: Vec<(str, Vec<Vec<str>>)> = [("spelt", spelt), ("thrown", thrown_command_lines(WORDS_SEED, THROWN_LINES))]
+        for (title, lines) in groups {
+            let given = given_json(t.path(), js_list(lines.map({ words => texts_json(words) })))?
+            let told = answer(mut r, title, t.path(), "cli-words", [given])?
+            assert_same(title, told, std.text.join(lines.map({ words => told_words(words) }), "\n"))
+        }
+        if is_live(r) {
+            let lines = thrown_command_lines(WORDS_SEED + 1, live_rounds(THROWN_LINES))
+            let told = reference_text(r, t.path(), "cli-words", [given_json(t.path(), js_list(lines.map({ words => texts_json(words) })))?])?
+            assert_same("more", told, std.text.join(lines.map({ words => told_words(words) }), "\n"))
+        }
+        close_recording(r)?
+    }
+}

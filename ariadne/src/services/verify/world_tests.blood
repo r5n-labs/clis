@@ -38,6 +38,10 @@ priv struct WorldContract {
     run: str = WORLD_CHECK
     criterion: str = "The change is done"
     invariants: Vec<str> = []
+    /// What the check `works` has to do when it is not to pass.
+    expect: str = ""
+    /// Further checks and their commands. The second criterion names them, unless there is none.
+    more: Vec<(str, str)> = []
     body: str = "Done.\n"
 }
 
@@ -57,6 +61,9 @@ priv fn world_time(mut w: World) -> str {
     "2026-01-05T${padded(WORLD_FIRST_HOUR + w.minutes / 60, 2)}:${padded(w.minutes % 60, 2)}:00.000Z"
 }
 
+/// The start of the text of a file that stands for a submodule; the commit follows.
+priv const SUBMODULE_AT: str = "submodule at "
+
 /// Commits the files of `w` on its branch, with the commits `merged` as further parents.
 priv fn commit_world(mut w: World, message: str, merged: [str]) -> str needs { Programs } fails { clikit.Fault } {
     let when = "${WORLD_START + w.minutes * 60} +0000"
@@ -66,7 +73,8 @@ priv fn commit_world(mut w: World, message: str, merged: [str]) -> str needs { P
     stream.push("deleteall\n")
     for i in 0..w.files.len() {
         let text = w.files.values_view()[i].clone()
-        stream.push("M 100644 inline ${w.files.keys_view()[i]}\ndata ${text.len()}\n$text\n")
+        let path = w.files.keys_view()[i].clone()
+        stream.push(if text.starts_with(SUBMODULE_AT) { "M 160000 ${text[SUBMODULE_AT.len()..]} $path\n" } else { "M 100644 inline $path\ndata ${text.len()}\n$text\n" })
     }
     stream.push("\nget-mark :1\n")
     let commit = js_trimmed(run_git(w.root, ["fast-import", "--quiet", "--force"], GitOptions { input: .Some(std.text.join(stream, "")) })?.stdout)
@@ -124,9 +132,13 @@ priv fn activate_world(w: World, id: str) needs { Store } fails { clikit.Fault, 
 priv fn world_contract_text(own: WorldContract) -> str {
     let fields: Vec<str> = [
         "title: ${yaml_string(own.title)}", "pack: ${yaml_string(own.pack)}", "scope: ${yaml_list(own.scope)}", "lock: ${yaml_list(own.lock)}", "criteria:",
-        "  - id: \"AC-1\"", "    text: ${yaml_string(own.criterion)}", "    checks: [\"works\"]", "checks:", "  works:", "    run: ${yaml_string(own.run)}",
-        "invariants: ${yaml_list(own.invariants)}",
+        "  - id: \"AC-1\"", "    text: ${yaml_string(own.criterion)}", "    checks: [\"works\"]",
     ]
+    if !own.more.is_empty() { fields.append_move(["  - id: \"AC-2\"", "    text: \"The rest is done too\"", "    checks: ${yaml_list(own.more.map({ check => check.0.clone() }))}"]) }
+    fields.append_move(["checks:", "  works:", "    run: ${yaml_string(own.run)}"])
+    if !own.expect.is_empty() { fields.push("    expect: ${own.expect}") }
+    for (name, run) in own.more { fields.append_move(["  $name:", "    run: ${yaml_string(run)}"]) }
+    fields.push("invariants: ${yaml_list(own.invariants)}")
     join_front_matter(fields, own.body)
 }
 

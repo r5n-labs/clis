@@ -5,6 +5,7 @@ import { answersKeepTheirQuestion } from "./reference-answers";
 import { approvalActs } from "./reference-approvals";
 import { approveActs, prepareApprovals } from "./reference-approve";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
+import { hookActs } from "./reference-hook-events";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { loopActs } from "./reference-loop";
 import { memoryActs, StandingDate, standAt } from "./reference-memory";
@@ -219,6 +220,7 @@ async function actsIn(root: string): Promise<Record<string, Act>> {
     taskActs,
     documentActs,
     reviewActs,
+    hookActs,
     (place: string) => approvalActs(place, told),
     (place: string) => loopActs(place, timeless),
     approveActs,

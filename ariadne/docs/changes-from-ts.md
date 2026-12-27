@@ -8,8 +8,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same but for the next row |
 | The JSON document of a failure without a hint has no `hint` | `"hint": null` | `clikit` writes the same members for every CLI written in Blood; a reader that asks for the hint finds none in both |
+| Below `caused by:` stands the hint of that cause | it is left out | a failure of `clikit` keeps the messages of its causes, as the JSON document of both versions does; the hint of the failure itself is shown |
 | A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
-| Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
+| Every command | `ari` answers `--version`, `--help` and the commands that its help lists, and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
 ## Signals and programs
 
@@ -82,6 +83,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The request offers compressed answers | it offers none | the answer has a few hundred bytes |
 | A time in `update.json` may have any form that `Date.parse` takes | the form of RFC 3339, which ari writes; with another one the cache is old | the others depend on the time zone of the machine |
 | Bytes in `cli-state.json` that are not UTF-8 become U+FFFD and are written back | refused, and the file stays as it is | a file of the user must not change behind their back |
+| The package runs wherever Bun runs | on macOS on arm64 and on Linux with glibc on x64 and arm64; elsewhere, and where the package of the platform is missing, every command and hook ends with exit code 1 and one line that says so | the program is native, and these are the platforms that it is built for |
+| `dist/cli.js` is ari | `dist/cli.js` is left for an `ari run` that started before the update, and turns into the native ari | such a run starts its workers with Bun and this path, and a worker must be its child |
 | An ari below `node_modules/@r5n/ariadne` counts as installed by a package manager | one below `node_modules/@r5n/ariadne-<machine>` as well, for bun and npm | the program lies in the package of its platform |
 
 ## Setup
@@ -127,6 +130,10 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `ari hook constructor <event>` answers `function Object() { [native code] } hooks run only as in-process plugins` with exit 1, and so does every property that a JavaScript object has | `Unknown agent "constructor"` with exit 2 | TypeScript finds the property of the object instead of an agent |
 | `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
 | An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
+| The payload of an event may be in UTF-16 behind its byte order mark | it is no JSON, so an edit and a command are denied and any other event goes on with a warning | ari reads UTF-8; no agent writes anything else |
+| The journal keeps the first 500 UTF-16 units of a command, and the brief of a session the first 59 of the reason for a snapshot, also when the last one is half a character | such a character is left out as a whole | texts are UTF-8 in Blood |
+| Lists and tables in the `config.toml` of Codex may lie in each other as deep as memory allows | with more than 64 levels ari says that it cannot tell whether Codex trusts the project | the limit of Blood's reader; ari never takes a project as trusted in settings that it cannot read |
+| A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew | only a file that somebody edited is concerned |
 | A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
 
 ## Knowledge and context
@@ -243,8 +250,8 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| A record or a configuration of an earlier commit that holds an integer from 2^64 on, or nests deeper than 128 levels, is read | the run fails and names the file and its commit | TypeScript leaves out such a file only when it is not valid. This version cannot read it, and leaving it out would judge the task by other files |
-| The contract that a task had when a stage passed may repeat a `!(..)` that has an empty alternative in a glob of its scope or lock (see [Values](#values)) | the run fails and names the glob | the scope of a finished task must not be decided differently without a word |
+| A record or a configuration that holds an integer from 2^64 on, or nests deeper than 128 levels, is read, from the working tree or from a commit | the run fails and names the file, with its commit if it has one | TypeScript leaves out such a file only when it is not valid. This version cannot read it, and leaving it out would judge the task by other files |
+| The contract of a task, in the working tree or as it was when a stage passed, may repeat a `!(..)` that has an empty alternative in a glob of its scope or lock (see [Values](#values)) | the run fails and names the glob | the scope of a finished task must not be decided differently without a word |
 | The time of an event may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another text with a digit in it is refused with `VerifyTimeUnreadable` | the contract of a stage is chosen by these times, and the same history must not be judged differently on two machines |
 | `the configuration at <ref> cannot be read: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
 | A record that changed only from one half of a surrogate pair to another one has changed | both are read as U+FFFD, so it counts as the same | texts are UTF-8 in Blood; such a half stands in a record only where ari cut an output within a character |

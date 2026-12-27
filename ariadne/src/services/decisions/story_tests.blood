@@ -199,9 +199,11 @@ priv fn decision_told(s: DecisionStory, place: str, name: str, words: [str]) -> 
         },
         "versions" => {
             let out: Vec<std.json.Value> = []
-            for version in record_versions(place, words[1], words[2])? {
-                let told: Vec<std.json.Value> = [clikit.str_json(version.commit)]
-                told.append_move(items_of(shown_record(.Some(version.record.clone()))))
+            for commit in record_commits(place, words[1], words[2])? {
+                let record = record_at(place, commit, words[1])?
+                if record.is_none() { continue }
+                let told: Vec<std.json.Value> = [clikit.str_json(commit)]
+                told.append_move(items_of(shown_record(record)))
                 out.push(js_list(move told))
             }
             js_list(move out)

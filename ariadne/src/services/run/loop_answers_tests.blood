@@ -205,3 +205,16 @@ priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str, kin
     change_mode(program, 0o755)?
     assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, kind)?
 }
+
+/// Compares `stories`, each a title and its steps, with the recording `name`. Tests run side by side, so stories
+/// that take long or wait have a test and a recording of their own.
+priv fn compare_runs(name: str, stories: [(str, str)]) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    try {
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
+}

@@ -1,0 +1,124 @@
+namespace ariadne
+
+priv const NO_STAGE_EVIDENCE: str = "the task is done but has no stage evidence"
+
+/// `Plan`: what a run knows about a task before it starts a command.
+priv struct TaskPlan {
+    task: str
+    status: str
+    stage: Option<str> = .None
+    problems: Vec<str> = []
+    attested: Vec<AttestedGate> = []
+    gates: Vec<PlannedGate> = []
+    /// The commit that says where the task began.
+    start: Option<str> = .None
+}
+
+/// `planTask`: judges everything about a task but its commands. `finishes` are the commits in which the
+/// other tasks of the run finished.
+priv fn plan_task(mut context: VerifyContext, stored: StoredTask, history: TaskHistory, finishes: [str]) -> TaskPlan needs { Judging } fails { clikit.Fault } {
+    let (contract, record) = (stored.task.contract.clone(), stored.task.record.clone())
+    let count = record.evidence.len()
+    let plan = TaskPlan { task: contract.id.clone(), status: name_of(TASK_STATUSES, record.status), start: commit_in(history.authority) }
+    if count > 0 { plan.stage = .Some(record.evidence[count - 1].stage.clone()) }
+    if count == 0 && record.status is .Done {
+        plan.problems = [NO_STAGE_EVIDENCE.clone()]
+        return plan
+    }
+    plan.problems = continuity_problems(context, history, record, contract, stored.contract_text)?
+    if is_notes_only(context.window, history, record, stored.contract_text) { return plan }
+
+    let task = reproduced_task(context, history, stored.task, stored.contract_text)?
+    let references = reference_gates(mut context, history, task)?
+    let chosen: Option<Pack> = if chosen_pair(references) is .Some(pair) { .Some(pair.pack.clone()) } else { .None }
+    let basis = ScopeBasis { artifacts: design_artifacts(chosen, contract.id), other_finishes: finishes.to_vec() }
+    if count > 0 {
+        let compared = references_of(mut context, history, task)?
+        if references.exact is .Some(exact) { compared.push(GateReference { pack: .Some(exact.pack.clone()), exact: true }) }
+        let primary = compared[0].clone()
+        plan.problems.append_move(all_evidence_problems(task, compared))
+        for gate in reproducible_gates(task, primary, if chosen.is_some() { chosen } else { primary.pack.clone() }) {
+            if planned_gate(mut context, history, task, gate, basis, judged_stage(record, gate.gate))? is .Some(planned) { plan.gates.push(planned) }
+        }
+    }
+    let judged: Vec<AttestedGate> = []
+    for gate in plan.gates { if attested_in_plan(gate) is .Some(reason) { judged.push(AttestedGate { gate: .Gate(gate.recorded.gate), reason, stage: judged_stage(record, gate.recorded.gate) }) } }
+    let current = current_stage_name(references, record)
+    let unfinished = if is_unfinished(record.status) { unfinished_findings(mut context, history, task, plan.gates, basis, current)? } else { VerifyFindings {} }
+    let decisions = decision_review(context.signing, history, record, current)?
+    let recomputed = recompute_task(mut context, RecomputeInput { history: history.clone(), task, references, other_finishes: finishes.to_vec() }, decisions)?
+    plan.attested = accepted_after_finish(record)
+    plan.attested.append_move(recomputed.findings.attested.clone())
+    plan.attested.append_move(judged)
+    plan.attested.append_move(unfinished.attested.clone())
+    plan.gates.append_move(recomputed.gates.clone())
+    plan.problems.append_move(unfinished.problems.clone())
+    plan.problems.append_move(recomputed.findings.problems.clone())
+    plan
+}
+
+/// The problems of the evidence with each of `references`, each once.
+priv fn all_evidence_problems(task: Task, references: [GateReference]) -> Vec<str> {
+    let out = evidence_problems(task, references[0])
+    let own = out.clone()
+    let more: Vec<str> = []
+    for reference in references[1..] {
+        for problem in evidence_problems(task, reference) { if !own.contains(problem) && !more.contains(problem) { more.push(problem.clone()) } }
+    }
+    out.append_move(more)
+    out
+}
+
+/// `referencesOf`: the packs that the evidence has to fit: with `--all` the one that the record froze, else
+/// the present one and, when that is another one, the frozen one too.
+priv fn references_of(mut context: VerifyContext, history: TaskHistory, task: Task) -> Vec<GateReference> needs { Reading } fails { clikit.Fault } {
+    let commits = [commit_in(history.authority), commit_in(history.started), commit_in(history.finish)]
+    let name = task.contract.pack
+    if context.window.mode is .All {
+        let stored = gates_of_each(mut context, commits, name)?
+        return [finished_gates(task, .Some(StoredGates { packs: context.packs.clone(), config: context.config.clone() }), stored)]
+    }
+    let current = current_gates(context.packs, task)
+    if current.pack.is_none() || task.record.gates_hash.is_none() || matches_frozen_gates(context.packs, context.config, task) { return [current] }
+    let frozen = finished_gates(task, .None, gates_of_each(mut context, commits, name)?)
+    if frozen.pack.is_none() { [current] } else { [current, frozen] }
+}
+
+/// `acceptedChange`: that a person changed the contract after the finish.
+priv fn accepted_after_finish(record: TaskRecord) -> Vec<AttestedGate> {
+    let (changes, count) = (changes_after_done(record), record.evidence.len())
+    if changes.is_empty() || count == 0 { return [] }
+    let at = changes[changes.len() - 1].at
+    let reason = "a person accepted a change of the contract at $at, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence"
+    [AttestedGate { gate: .Gate(.Checks), reason, stage: record.evidence[count - 1].stage.clone() }]
+}
+
+/// `judgedStage`: the last stage that recorded a gate of the kind `kind`.
+priv fn judged_stage(record: TaskRecord, kind: GateKind) -> str {
+    let count = record.evidence.len()
+    for back in 1..count + 1 {
+        let entry = record.evidence[count - back]
+        if entry.gates.any({ gate => gate.gate == kind }) { return entry.stage.clone() }
+    }
+    if count > 0 { record.evidence[count - 1].stage.clone() } else { "" }
+}
+
+/// `currentStageName`.
+priv fn current_stage_name(references: References, record: TaskRecord) -> str {
+    if chosen_pair(references) is .Some(pair) && record.stage < pair.pack.stages.len() { return pair.pack.stages[record.stage].name.clone() }
+    let count = record.evidence.len()
+    if count > 0 { record.evidence[count - 1].stage.clone() } else { "" }
+}
+
+/// `unfinishedFindings`: the scope and the locked files of a task under way, unless `gates` judge them.
+priv fn unfinished_findings(mut context: VerifyContext, history: TaskHistory, task: Task, gates: [PlannedGate], basis: ScopeBasis, stage: str) -> VerifyFindings needs { Reading, std.sys.Random } fails { clikit.Fault } {
+    let out = VerifyFindings {}
+    if !gates.any({ gate => gate.recorded.gate is .Scope }) { add_outcome(mut out, .Scope, scope_outcome(mut context, history, task, basis)?, stage) }
+    if !gates.any({ gate => gate.recorded.gate is .Locked }) && !task.contract.lock.is_empty() { add_outcome(mut out, .Locked, locked_outcome(mut context, history, task)?, stage) }
+    out
+}
+
+priv fn add_outcome(mut findings: VerifyFindings, gate: GateKind, outcome: GateOutcome, stage: str) {
+    if outcome.attested is .Some(reason) { findings.attested.push(AttestedGate { gate: .Gate(gate), reason: reason.clone(), stage: stage.clone() }) }
+    findings.problems.append_move(outcome.details.clone())
+}

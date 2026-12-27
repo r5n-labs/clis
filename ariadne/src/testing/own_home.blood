@@ -8,16 +8,23 @@ priv const GIT_USER_VARIABLES: [str; 2] = ["GIT_CONFIG_GLOBAL", "XDG_CONFIG_HOME
 /// Fails unless everything that ari, git and the agents keep for a user lies in `dir`, a temporary
 /// directory of a test. Whatever writes below a home in a test calls this first, in the same block as
 /// the code that writes: a closure keeps the services of the place where it was written, so a home that
-/// is provided around the call of a closure is not the home that the closure has.
+/// is provided around the call of a closure is not the home that the closure has. The places lie side by side, so
+/// one `KnownPlaces` answers for all of them: a story asks before each of its steps.
 priv fn require_own_home(dir: str) needs { UserPlaces } fails { clikit.Fault } {
-    if !canonical_path(dir).contains(FIXTURE_MARK) { fail plain_fault("$dir is no temporary directory of a test") }
+    let known = KnownPlaces {}
+    let whole = known_place(mut known, dir)
+    if !whole.contains(FIXTURE_MARK) { fail plain_fault("$dir is no temporary directory of a test") }
     let places: Vec<str> = [user_home()?, trust_directory()?, temporary_root(), claude_home()?, codex_home()?, copilot_home()?, cursor_home()?, gemini_home()?]
     for name in GIT_USER_VARIABLES { if user_setting(name)? is .Some(path) { places.push(path) } }
-    for path in places { require_inside(dir, path)? }
+    for path in places { if !lies_in(whole, known_place(mut known, path)) { fail outside_fault(dir, path) } }
 }
 
 /// Fails unless the place that `path` leads to lies in `dir`.
 priv fn require_inside(dir: str, path: str) needs { std.sys.Fs } fails { clikit.Fault } {
-    let (whole, place) = (canonical_path(dir), canonical_path(path))
-    if place != whole && !place.starts_with("$whole/") { fail plain_fault("A test must not reach $path, which lies outside $dir") }
+    if !lies_in(canonical_path(dir), canonical_path(path)) { fail outside_fault(dir, path) }
 }
+
+/// Whether `place` is the directory `whole` or lies in it. Both are followed to their ends.
+priv fn lies_in(whole: str, place: str) -> bool { place == whole || place.starts_with("$whole/") }
+
+priv fn outside_fault(dir: str, path: str) -> clikit.Fault { plain_fault("A test must not reach $path, which lies outside $dir") }

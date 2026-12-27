@@ -1,0 +1,94 @@
+namespace argus
+
+/// What a declaration of a Blood file is. A `Type` is a struct, an enum or another name for a type, a
+/// `Value` a constant or a bundle.
+@derive(Copy, Eq)
+priv enum BloodKind {
+    Function
+    Type
+    Value
+    Service
+    Layer
+    Trait
+    Impl
+    Test
+}
+
+/// A declaration of a Blood file by the bytes of its source: `start` with the comments that lead to
+/// it, `code` without them, `body` where its heading ends, and `end`.
+///
+/// `around` is the declaration whose operation it is, a place in the same file as `target` is.
+/// `promises` holds the services of a layer, or the trait and the type of an `impl`. `signature` holds
+/// the types and capabilities that it names, `fields` those of a struct whose type has a plain name,
+/// `result` the type of a constant or of what a function returns, when that is a plain name.
+priv struct BloodUnit {
+    kind: BloodKind
+    space: str
+    name: str
+    around: Option<u64> = .None
+    target: Option<u64> = .None
+    start: u64
+    code: u64
+    body: u64
+    end: u64
+    promises: Vec<str> = []
+    signature: Vec<str> = []
+    fields: Vec<(str, str)> = []
+    result: str = ""
+}
+
+/// An expression that may lead to a declaration. A name is a place in the names of the file, any other
+/// number the place of an earlier expression.
+@derive(Copy, Eq)
+priv enum BloodExpression {
+    Name(u32)
+    Member {
+        of: u32
+        name: u32
+    }
+    Call(u32)
+    Made(u32)
+    Type(u32)
+    Unknown
+}
+
+/// A local name between two bytes of the source. Its type is `written` or that of the expression
+/// `value`.
+priv struct BloodBinding {
+    name: u32
+    start: u64
+    from: u64
+    until: u64
+    written: str = ""
+    value: Option<u32> = .None
+}
+
+/// What a Blood file declares and uses. `starts` holds the byte at which each expression starts, which
+/// never goes back.
+priv struct BloodSymbols {
+    units: Vec<BloodUnit> = []
+    names: Vec<str> = []
+    expressions: Vec<BloodExpression> = []
+    starts: Vec<u32> = []
+    bindings: Vec<BloodBinding> = []
+}
+
+/// The place of the first of `starts`, which never go back, that is `at` or more.
+priv fn first_blood_start(starts: [u32], at: u64) -> u64 {
+    loop (low: u64 = 0, high: u64 = starts.len()) {
+        if low >= high { break low }
+        let middle = low + (high - low) / 2
+        if starts[middle].to_u64() < at { continue(middle + 1, high) }
+        continue(low, middle)
+    }
+}
+
+/// The place of the first of `bindings` that starts at `at` or later.
+priv fn first_blood_binding(bindings: [BloodBinding], at: u64) -> u64 {
+    loop (low: u64 = 0, high: u64 = bindings.len()) {
+        if low >= high { break low }
+        let middle = low + (high - low) / 2
+        if bindings[middle].start < at { continue(middle + 1, high) }
+        continue(low, middle)
+    }
+}

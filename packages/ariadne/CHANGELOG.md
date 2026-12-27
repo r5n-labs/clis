@@ -1,5 +1,88 @@
 # @r5n/ariadne
 
+## 🐛 0.18.1 (2026-12-27)
+
+### 🪨 Bug fixes
+
+- [`d231f3f`](https://github.com/r5n-labs/clis/commit/d231f3f) fix(ariadne): show the keys of a question below it (#263)
+  <details>
+  <summary>Details</summary>
+
+  ari approve printed the keys of a question above it, so they read as the end
+  of the question before, and the later lines of a long question fell out of
+  the frame. The keys now stand below their question while it is open, and
+  every line stays inside the frame.
+  
+  The list of decisions starts with those that can be recorded as they are.
+  Those that need a typed answer or reason come last and say so in their hint.
+  </details>
+- [`d3e2543`](https://github.com/r5n-labs/clis/commit/d3e2543) fix(ariadne): accept only a full commit hash as the base of a task (#259)
+  <details>
+  <summary>Details</summary>
+
+  A task record names the commit its task started from, and ari hands that
+  value to git as a revision. The reader took any string:
+  
+  - With --output=<path>, git diff emptied or created the file at that path
+    and printed nothing, so ari scope, ari check and ari done found no change
+    outside the scope. ari verify refused it.
+  - With HEAD, a change outside the scope disappeared from all four as soon as
+    it was committed, and ari verify passed.
+  
+  The reader now accepts only null or a full commit hash of 40 or 64
+  lower-case hex digits, which is all that ari ever writes. Every command
+  reads records through this one place, so all of them refuse such a record
+  with the usual hint to restore it from git.
+  </details>
+- [`120f508`](https://github.com/r5n-labs/clis/commit/120f508) fix(ariadne): end the reading of a brace sequence with numbers too large to count (#258)
+  <details>
+  <summary>Details</summary>
+
+  The shell hook never answered for a command with a brace sequence between
+  numbers above 2^53. A number of that size plus one is the same number, so
+  the loop went on and gathered words. The hook's own limit of 20 seconds
+  could not fire, because the loop never gave way.
+  
+  Claude Code stops the command when the hook runs out of time, so there it is
+  a hang of 30 seconds. An agent whose hooks fail open would run the command
+  unchecked.
+  
+  Such a sequence now stays as written, and the other braces in the word are
+  still read.
+  </details>
+- [`181e94a`](https://github.com/r5n-labs/clis/commit/181e94a) fix(ariadne): hide the whole copy of a local note when a hidden character splits an accent (#257)
+  <details>
+  <summary>Details</summary>
+
+  ari hides copies of local notes in texts that get committed. With a
+  zero-width character between a letter and its accent somewhere before the
+  copy, the hidden part moved to the left and the end of the note stayed
+  readable.
+  
+  The text was folded twice, and the second fold could be shorter than the
+  first. Folding now ends with a normalisation, so doing it twice changes
+  nothing.
+  </details>
+
+### 🪨 Documentation
+
+- [`9bbb8e2`](https://github.com/r5n-labs/clis/commit/9bbb8e2) docs(ariadne): link the Argus guides where they will stay (#254)
+  <details>
+  <summary>Details</summary>
+
+  Prepares ariadne for the native argus, which removes packages/argus. It
+  comes separately, so that the switch does not change the version of ariadne.
+  
+  - The guide for ariadne moves to argus/docs/ariadne.md, and the links in the
+    documents of ariadne follow.
+  - The tests with the real argus use the version that the repository installs
+    once packages/argus is gone. They pass in both states.
+  </details>
+
+### Dependency updates
+- `@r5n/cli-core` 0.8.6 → 0.8.7
+- `@r5n/tools` 0.12.0 → 0.13.0
+
 ## ✨ 0.18.0 (2026-12-26)
 
 ### 🪨 Features

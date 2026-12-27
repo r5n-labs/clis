@@ -1,0 +1,83 @@
+namespace ariadne
+
+/// `ScopeBasis`: what a scope is judged with besides the contract.
+priv struct ScopeBasis {
+    other_finishes: Vec<str> = []
+    /// The designs that the pack of the task asks for.
+    artifacts: Vec<str> = []
+}
+
+/// `Companions`: the other tasks of a squash, and what they may change.
+@derive(std.Eq, std.Show)
+priv struct Companions {
+    scopes: Vec<str> = []
+    artifacts: Vec<str> = []
+    tasks: u64 = 0
+    started: u64 = 0
+    finished: u64 = 0
+}
+
+/// `windowChanges`: what `task` changed, as the window of the run sees it.
+priv fn window_changes(context: VerifyContext, history: TaskHistory, task: Task, other_finishes: [str]) -> TaskChanges needs { Reading, std.sys.Random } fails { clikit.Fault } {
+    let window = context.window
+    let target = window.target.clone()
+    if history.commits is .Some(own) && is_pushed_squash(context.root, window, history.commits)? { target = .Some(own.finished.clone()) }
+    changes_of_task(ChangesInput {
+        root: context.root.clone(), base: task.record.base.clone(), commits: history.commits.clone(), started: commit_in(history.started), head: window.head.clone(), target,
+        other_finishes: other_finishes.to_vec(), working_tree: window.mode is .Local,
+    })?
+}
+
+/// `scopeOutcome`: whether `task` changed only what its scope holds.
+priv fn scope_outcome(mut context: VerifyContext, history: TaskHistory, task: Task, basis: ScopeBasis) -> GateOutcome needs { Reading, std.sys.Random } fails { clikit.Fault } {
+    let changes = window_changes(context, history, task, basis.other_finishes)?
+    if changes.problem is .Some(problem) { return GateOutcome { current: false, details: [problem.clone()] } }
+    let companions = companion_scopes(mut context, history, task.contract.id)?
+    let globs = task.contract.scope.clone()
+    globs.append_move(companions.scopes.clone())
+    let artifacts = basis.artifacts.clone()
+    artifacts.append_move(companions.artifacts.clone())
+    let scope = globs_of(globs)
+    let details: Vec<str> = []
+    for path in scoped_paths(changes.files, artifacts) { if !any_glob_matches(scope, path) { details.push("outside the scope: $path") } }
+    let out = GateOutcome { current: details.is_empty(), details }
+    if companions.tasks > 0 && history.commits is .Some(own) { out.attested = .Some("${short_commit(own.finished)} ${squash_tasks(companions)}; its paths are checked against the union of their scopes") }
+    out
+}
+
+/// `companionScopes`: the tasks that started, or for a pushed squash also finished, in the commit in which
+/// the task `id` did both.
+priv fn companion_scopes(mut context: VerifyContext, history: TaskHistory, id: str) -> Companions needs { Reading } fails { clikit.Fault } {
+    let out = Companions {}
+    let .Some(commits) = history.commits else { return out }
+    if commits.started != commits.finished { return out }
+    let root = context.root.clone()
+    let squash = commits.finished.clone()
+    let changed = split_nul(run_git(root, ["diff-tree", "-r", "--no-commit-id", "--name-only", "--no-renames", "-z", "--root", squash.clone()], GitOptions {})?.stdout)
+    let parent = known_parent_of(root, squash)?
+    let pushed = is_pushed_squash(root, context.window, history.commits)?
+    for other in ids_of(changed, [RECORD_GLOB]) {
+        if other == id { continue }
+        let .Some(record) = known_record_at(root, squash, other)? else { continue }
+        let done = record.status is .Done
+        if !(if pushed { has_started(record.status) } else { done }) { continue }
+        let before: Option<TaskRecord> = if parent is .Some(own) { known_record_at(root, own, other)? } else { .None }
+        let started_here = if before is .Some(own) { own.base.is_none() } else { true }
+        let finished_here = pushed && done && before is .Some(own) && own.status != .Done
+        if !started_here && !finished_here { continue }
+        out.tasks += 1
+        if started_here { out.started += 1 }
+        if done { out.finished += 1 }
+        let .Some(stored) = known_contract_at(root, squash, other, context.config)? else { continue }
+        let .Some(contract) = stored.contract else { continue }
+        out.scopes.append_move(contract.scope.clone())
+        out.artifacts.append_move(artifacts_at(mut context, squash, contract.pack, other)?)
+    }
+    out
+}
+
+/// `squashTasks`: what a squash did, the judged task included.
+priv fn squash_tasks(own: Companions) -> str {
+    if own.started == own.tasks && own.finished == own.tasks { return "starts and finishes ${own.tasks + 1} tasks" }
+    "starts ${counted_as(own.started + 1, "task", "tasks")} and finishes ${own.finished + 1}"
+}

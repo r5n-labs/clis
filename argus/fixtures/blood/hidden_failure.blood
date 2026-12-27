@@ -1,0 +1,16 @@
+namespace hidden_failure.good
+
+/// The note at `path`, `.None` when nobody has written one.
+pub fn note(path: str) -> Option<Vec<u8>> needs { std.sys.Fs } fails { std.sys.IoError } {
+    try { .Some(std.sys.Fs.read(path)?) } catch {
+        std.sys.IoError { kind: .NotFound, .. } => .None,
+        _ => ?,
+    }
+}
+
+namespace hidden_failure.bad
+
+/// The note at `path`, `.None` when nobody has written one.
+pub fn note(path: str) -> Option<Vec<u8>> needs { std.sys.Fs } {
+    (try std.sys.Fs.read(path)).ok()
+}

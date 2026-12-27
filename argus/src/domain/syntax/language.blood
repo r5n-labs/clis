@@ -7,6 +7,7 @@ pub enum SyntaxLanguage {
     Tsx
     GDScript
     GodotResource
+    Blood
 }
 
 /// The name of `language` in messages.
@@ -16,6 +17,7 @@ priv fn language_label(language: SyntaxLanguage) -> str {
         .Tsx => "TSX",
         .GDScript => "GDScript",
         .GodotResource => "Godot resource",
+        .Blood => "Blood",
     }
 }
 
@@ -26,5 +28,6 @@ priv fn native_language(language: SyntaxLanguage) -> u32 {
         .Tsx => 1,
         .GDScript => 2,
         .GodotResource => 3,
+        .Blood => 4,
     }
 }

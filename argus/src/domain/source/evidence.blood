@@ -1,5 +1,8 @@
 namespace argus
 
+priv const UNRESOLVED_BYTES: u64 = 8000
+priv const SOURCE_OMISSION: str = "Omitted by context allowance: "
+
 /// How far a reference selection may go, `ReferenceOptions` in analysis/contracts.ts. A field that
 /// is `.None` was not given, which a language may tell apart from its default.
 @derive(Copy)
@@ -52,4 +55,35 @@ priv fn add_evidence(mut e: SupportingEvidence, path: str, source: str) -> bool 
     let former = e.related[at].1.clone()
     e.related[at].1 = if former.is_empty() || source.is_empty() { "$former$source" } else { "$former\n\n$source" }
     true
+}
+
+/// The `notes` on the file `target` and on the files that are shown, as far as the allowance goes: the
+/// target first, then by path.
+priv fn bounded_unresolved(notes: Map<str, Set<str>>, target: str, related: Map<str, str>) -> Vec<Unresolved> {
+    let paths = notes.keys()
+    let order: Vec<u64> = []
+    for at in 0..paths.len() { if paths[at] == target { order.push(at) } }
+    for at in sorted_places(paths) { if paths[at] != target && related.contains(paths[at]) { order.push(at) } }
+    let remaining = UNRESOLVED_BYTES
+    let omitted: u64 = 0
+    let out: Vec<Unresolved> = []
+    for at in order {
+        let known = notes.values_view()[at].items()
+        known.sort_by { a, b => utf16_cmp(a, b) }
+        let expressions: Vec<str> = []
+        for note in known {
+            let bytes = json_bytes(note)
+            if bytes > remaining {
+                omitted += 1
+                continue
+            }
+            remaining -= bytes
+            expressions.push(note.clone())
+        }
+        if !expressions.is_empty() { out.push(Unresolved { path: paths[at].clone(), expressions }) }
+    }
+    if omitted > 0 {
+        out.push(Unresolved { path: target.clone(), expressions: ["$omitted additional unresolved expressions omitted from this diagnostic list; this is not an exhaustive dependency proof."] })
+    }
+    out
 }

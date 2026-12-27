@@ -61,7 +61,7 @@ priv fn check_run_from(v: Option<view std.json.Value>, path: str) -> CheckRun fa
 }
 
 test "verify: the document of a report has the bytes of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, CommitAnswers.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-report")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())

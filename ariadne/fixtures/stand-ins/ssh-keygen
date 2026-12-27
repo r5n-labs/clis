@@ -2,7 +2,8 @@
 # Stands in for ssh-keygen in the tests of signed decisions. It writes every call to keygen.log in the
 # directory above its own, and does what the word in the file `mode` there says. A signature is the
 # namespace, the key and the signed text in the clear, so a changed text, another namespace and a key
-# that is not listed are refused, in words that no version of the real program can change. A file
+# that is not listed are refused, in words that no version of the real program can change. So is a key
+# whose `valid-before` is over on the day of `-Overify-time`, or without that option on any day. A file
 # `touch-<namespace>` there is the signature instead, one of a security key that was made before. A script
 # `meddle-<namespace>` there runs once while the key waits: what another program does in the meantime. The
 # text that was to be signed last stands in `asked-<namespace>` there.
@@ -53,5 +54,9 @@ case $2 in
     [ "$word $namespace" = "signature $8" ] || refuse 'the signature is for something else'
     [ "$signed" = "$given" ] || refuse 'the text was changed'
     grep -q "^$6 .*$key" "$4" || refuse "$6 is not allowed by $4"
+    limit=$(grep "^$6 .*$key" "$4" | sed -n '1s/.*valid-before="\([0-9]\{8\}\).*/\1/p')
+    day=99999999
+    for word in "$@"; do case $word in -Overify-time=*) day=$(echo "${word#*=}" | cut -c1-8) ;; esac; done
+    [ -z "$limit" ] || [ "$day" -lt "$limit" ] || refuse "the key of $6 is no longer valid"
     ;;
 esac

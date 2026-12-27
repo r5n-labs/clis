@@ -125,3 +125,19 @@ test "command: argus config edits through a link, from a directory below and aft
         assert_course("command-config", steps, false)?
     }
 }
+
+test "preset: argus config preset blood saves its questions, and says when no pattern selects a .blood file" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        for (include, noted) in [("[\"**/*.ts\"]", true), ("[\"src/**\"]", false), ("[\"app/**/*.blood\"]", false)] {
+            put(std.path.join(root, ".argus/config.json"), "{\"version\":1,\"root\":\"..\",\"include\":$include,\"questions\":{}}")?
+            let said = std.text.join(shell_run(root, ["config", "preset", "blood"], "", true)?, "\n")
+            assert said.contains("exit 0")
+            assert said.contains(BLOOD_NOTE) == noted
+            assert std.sys.Fs.read_text(std.path.join(root, ".argus/config.json"))?.split("\"id\": \"blood-").len() == BLOOD_PRESETS.len() + 1
+            assert std.text.join(shell_run(root, ["config", "preset", "blood-hidden-failure"], "", true)?, "\n").contains("already configured")
+        }
+    }
+}

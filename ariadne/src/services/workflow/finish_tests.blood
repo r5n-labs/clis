@@ -147,12 +147,12 @@ priv const REVIEWED_ENDS_STORY: str = r#"
 
 test "run: the end of a stage, with its snapshot and what stands when a write fails, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        let r = recording("run-finish")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-finish")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        let stories: [(str, str); 5] = [("finish", FINISH_STORY), ("snapshot-fails", SNAPSHOT_FAILS_STORY), ("writes-fail", WRITES_FAIL_STORY), ("writes-order", WRITES_ORDER_STORY), ("reviewed", REVIEWED_ENDS_STORY)]
-        for (title, story) in stories { assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, .Kept)? }
-        close_recording(r)?
+        compare_runs("run-finish", [("finish", FINISH_STORY), ("snapshot-fails", SNAPSHOT_FAILS_STORY), ("writes-fail", WRITES_FAIL_STORY)])?
+    }
+}
+
+test "run: the order in which the end of a stage is written, and the ends that a reviewer brings, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-finish-order", [("writes-order", WRITES_ORDER_STORY), ("reviewed", REVIEWED_ENDS_STORY)])?
     }
 }

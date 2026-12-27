@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { inputFile, loadSource, plain, type Query } from "./reference-kit";
+import { NO_NETWORK, unframed } from "./reference-cli";
+import { inputFile, loadSource, plain, type Query, sourceRoot } from "./reference-kit";
 
 type Json = Record<string, unknown>;
 type Look = [mode: "all" | "base" | "local", ref?: string];
@@ -10,7 +11,10 @@ type Snapshot = { contractText: string; task: { contract: Json & { pack: string 
 type Line = [label: string, ask: () => unknown];
 
 const DIGEST_SHOWN = 12;
+const DURATION = /after \d+\.\d s/g;
+const LIMIT_REACHED = /(?<=timed out after )\d+ ms/g;
 const HASH = /[0-9a-f]{40,}/g;
+const FILE_WORDS = /(?<= is not valid JSON \()(.*?)(?=\)")/g;
 const PARSER_WORDS = /(?<=JSON Parse error: )(.*?)(?=" \| |$)/gm;
 
 async function modules() {
@@ -202,4 +206,66 @@ async function reports(): Promise<string> {
   return shown(lines);
 }
 
-export const verifyQueries: Record<string, Query> = { "verify-history": histories, "verify-report": reports };
+async function runs(): Promise<string> {
+  const own = await modules();
+  const { verify } = await loadSource("services/verify.ts");
+  const lines: string[] = [];
+  for (const { directory, looks } of JSON.parse(inputFile(0)) as Asked[]) {
+    for (const [kind, ref] of looks) {
+      const place = `${directory} ${(ref === undefined ? [kind] : [kind, ref]).join(" ")}`;
+      const notify = (message: string) => {
+        lines.push(`${place} told: ${JSON.stringify(message)}`);
+      };
+      let report: Json & { configChanges: Json[]; tasks: Json[]; uncovered: Json[] } = {} as never;
+      const line = await told(own, async () => {
+        report = await verify(join(process.cwd(), directory), { kind, ref }, { notify });
+      });
+      if (!line.startsWith("ok")) {
+        lines.push(`${place}: ${line}`);
+        continue;
+      }
+      const { configChanges, tasks, uncovered, ...rest } = report;
+      lines.push(`${place}: ${JSON.stringify(rest)}`);
+      for (const task of tasks) lines.push(`${place} task: ${JSON.stringify(task)}`);
+      for (const change of configChanges) lines.push(`${place} configuration: ${JSON.stringify(change)}`);
+      for (const change of uncovered) lines.push(`${place} uncovered: ${JSON.stringify(change)}`);
+    }
+  }
+  return withoutMachine(shown(lines));
+}
+
+function withoutMachine(text: string): string {
+  const timeless = text.replaceAll(LIMIT_REACHED, "<time>").replaceAll(DURATION, "after <time>");
+  return timeless.replaceAll(FILE_WORDS, "<words>").replaceAll(PARSER_WORDS, "<words>");
+}
+
+function commands(): string {
+  const { calls, directory } = JSON.parse(inputFile(0)) as { calls: string[][]; directory: string };
+  const program = ["bun", "--no-env-file", "--config=/dev/null", "--preload", NO_NETWORK, join(sourceRoot, "cli.ts")];
+  const texts = calls.map((words) => {
+    const cwd = join(process.cwd(), directory);
+    const { exitCode, stderr, stdout } = Bun.spawnSync([...program, "verify", ...words], { cwd });
+    return `verify ${words.join(" ")}\nexit ${exitCode}\n${stdout}--- stderr\n${unframed(stderr.toString())}`;
+  });
+  return withoutMachine(plain(texts.join("\n")));
+}
+
+async function tails(): Promise<string> {
+  const { failingRuns } = await loadSource("services/verify/reproduce.ts");
+  const outcome = { command: "true", durationMs: 1, exitCode: 1, outputSha256: "", timedOut: false };
+  const texts = JSON.parse(inputFile(0)) as string[];
+  return texts
+    .map((outputTail) => {
+      const [run] = failingRuns([{ ...outcome, expect: "pass", name: "works", ok: false, outputTail }]);
+      return plain(JSON.stringify(run.outputTail));
+    })
+    .join("\n");
+}
+
+export const verifyQueries: Record<string, Query> = {
+  "verify-command": commands,
+  "verify-history": histories,
+  "verify-report": reports,
+  "verify-run": runs,
+  "verify-tails": tails,
+};

@@ -1,0 +1,661 @@
+=== noisy check
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt) output:
+      | first line
+      | <redacted token>
+      | \u001b[31mred
+      | ::error::boom
+      | ##［error]boom
+      | a	b\u000dc
+  invariants: recorded passed, now failed
+    invariants[1] should pass but exited with 4
+    invariants[1] (echo no; exit 4) output:
+      | no
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+ari verify: one checks: fine started (timeout 300 s): test -d src
+ari verify: one invariants: invariants[1] started (timeout 300 s): echo no; exit 4
+ari verify: one invariants: invariants[1] should pass but exited with 4 after <time>
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 1"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo 'first line'; printf '%s_%s\\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\\033[31mred\\n'; echo '::error::boom'; echo '##[error]boom'; printf 'a\\tb\\rc\\n\\n'; test -f src/gone.txt",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "first line\n<redacted token>\n\u001b[31mred\n::error::boom\n##[error]boom\na\tb\rc\n",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": false,
+          "details": [
+            "invariants[1] should pass but exited with 4"
+          ],
+          "gate": "invariants",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo no; exit 4",
+              "exitCode": 4,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": false,
+              "outputTail": "no",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+ari verify: one checks: fine started (timeout 300 s): test -d src
+ari verify: one invariants: invariants[1] started (timeout 300 s): echo no; exit 4
+ari verify: one invariants: invariants[1] should pass but exited with 4 after <time>
+
+verify --all
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt) output:
+      | first line
+      | <redacted token>
+      | \u001b[31mred
+      | ::error::boom
+      | ##［error]boom
+      | a	b\u000dc
+  invariants: recorded passed, now failed
+    invariants[1] should pass but exited with 4
+    invariants[1] (echo no; exit 4) output:
+      | no
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+ari verify: one checks: fine started (timeout 300 s): test -d src
+ari verify: one invariants: invariants[1] started (timeout 300 s): echo no; exit 4
+ari verify: one invariants: invariants[1] should pass but exited with 4 after <time>
+
+=== noisy check of two tasks
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt) output:
+      | first line
+      | <redacted token>
+      | \u001b[31mred
+      | ::error::boom
+      | ##［error]boom
+      | a	b\u000dc
+FAILED two (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    other should pass but exited with 1
+    works (echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt) output: shown above under one checks
+    other (echo no; exit 1) output:
+      | no
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+ari verify: two checks: other started (timeout 300 s): echo no; exit 1
+ari verify: two checks: other should pass but exited with 1 after <time>
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one",
+    "two"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 1"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo 'first line'; printf '%s_%s\\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\\033[31mred\\n'; echo '::error::boom'; echo '##[error]boom'; printf 'a\\tb\\rc\\n\\n'; test -f src/gone.txt",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "first line\n<redacted token>\n\u001b[31mred\n::error::boom\n##[error]boom\na\tb\rc\n",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    },
+    {
+      "status": "done",
+      "task": "two",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 1",
+            "other should pass but exited with 1"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo 'first line'; printf '%s_%s\\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\\033[31mred\\n'; echo '::error::boom'; echo '##[error]boom'; printf 'a\\tb\\rc\\n\\n'; test -f src/gone.txt",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "first line\n<redacted token>\n\u001b[31mred\n::error::boom\n##[error]boom\na\tb\rc\n",
+              "timedOut": false
+            },
+            {
+              "command": "echo no; exit 1",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "other",
+              "ok": false,
+              "outputTail": "no",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+ari verify: two checks: other started (timeout 300 s): echo no; exit 1
+ari verify: two checks: other should pass but exited with 1 after <time>
+
+verify --all
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt) output:
+      | first line
+      | <redacted token>
+      | \u001b[31mred
+      | ::error::boom
+      | ##［error]boom
+      | a	b\u000dc
+FAILED two (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    other should pass but exited with 1
+    works (echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt) output: shown above under one checks
+    other (echo no; exit 1) output:
+      | no
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+ari verify: two checks: other started (timeout 300 s): echo no; exit 1
+ari verify: two checks: other should pass but exited with 1 after <time>
+
+=== command like one of a log
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo '##［group]x'; exit 1 # ##［error]x \u001b[31m \u202e) output:
+      | ##［group]x
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo '##［group]x'; exit 1 # ##［error]x \u001b[31m \u202e
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 1"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo '##[group]x'; exit 1 # ##[error]x \u001b[31m ‮",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "##[group]x",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo '##［group]x'; exit 1 # ##［error]x \u001b[31m \u202e
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --all
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo '##［group]x'; exit 1 # ##［error]x \u001b[31m \u202e) output:
+      | ##［group]x
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo '##［group]x'; exit 1 # ##［error]x \u001b[31m \u202e
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+=== check that printed blanks
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (printf ' \n\t\n\n'; exit 1) printed no output
+--- stderr
+ari verify: one checks: works started (timeout 300 s): printf ' \n\t\n\n'; exit 1
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 1"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "printf ' \\n\\t\\n\\n'; exit 1",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": " \n\t\n",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): printf ' \n\t\n\n'; exit 1
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --all
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (printf ' \n\t\n\n'; exit 1) printed no output
+--- stderr
+ari verify: one checks: works started (timeout 300 s): printf ' \n\t\n\n'; exit 1
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+=== approver with a line break
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+ok one (implement)
+  attested: approval (specify): approved by Ari\u000aok two (implement)	\u001b[2K at 2026-01-05T10:04:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [
+        {
+          "gate": "approval",
+          "reason": "approved by Ari\nok two (implement)\t\u001b[2K at 2026-01-05T10:04:00.000Z; the approval is not signed",
+          "stage": "specify"
+        }
+      ],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (implement)
+  attested: approval (specify): approved by Ari\u000aok two (implement)	\u001b[2K at 2026-01-05T10:04:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+=== nothing to verify
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+No task to verify
+--- stderr
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+=== no task at all
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+configuration changed: .ari/config.json
+--- stderr
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [
+    {
+      "details": [],
+      "path": ".ari/config.json"
+    }
+  ],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+=== base that is an option
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one
+  Invalid task record "one": base must be a full commit hash or null, got "--output=written-by-git"
+--- stderr
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "invalid",
+      "task": "one",
+      "attested": [],
+      "gates": [],
+      "ok": false,
+      "problems": [
+        "Invalid task record \"one\": base must be a full commit hash or null, got \"--output=written-by-git\""
+      ],
+      "stage": null
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 1
+FAILED one
+  Invalid task record "one": base must be a full commit hash or null, got "--output=written-by-git"
+--- stderr
+
+=== base that is a name
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one
+  Invalid task record "one": base must be a full commit hash or null, got "HEAD"
+--- stderr
+
+verify --base 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "invalid",
+      "task": "one",
+      "attested": [],
+      "gates": [],
+      "ok": false,
+      "problems": [
+        "Invalid task record \"one\": base must be a full commit hash or null, got \"HEAD\""
+      ],
+      "stage": null
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 1
+FAILED one
+  Invalid task record "one": base must be a full commit hash or null, got "HEAD"
+--- stderr
+
