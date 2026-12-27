@@ -17,6 +17,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A git command that runs when the signal arrives goes on | it gets SIGTERM, two seconds, then SIGKILL, before ari cleans up | git removes its lock files on SIGTERM, and nothing runs on behind the back of the clean-up |
 | A wait for a lock hears no signal until it is over, up to ten seconds | it ends at once | the wait is the same as any other |
 | `ps`, which tells the start of a process, is looked up in every entry of `PATH` | in the absolute entries only, like git | an entry such as `.` lets a project put a program of its own in the way |
+| An agent or a command given as a relative path is started as it is written; whether the system looks it up from the directory of the program or from that of ari depends on the version of macOS | from the directory of the program everywhere | the wrong directory finds no program, or another one with the same name |
 | The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
 | A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
 
@@ -47,8 +48,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | Without `HOME`, the home comes from the account by a call of the system | from the program that knows the accounts (`id -P` or `getent`), and a failure `Ari cannot tell the home directory of this user` when it is missing | Blood has no such call; the directory is the same |
 | `Cannot edit JSON`: a text that is not JSON gives the words of the parser alone, and one with something behind its value is changed | `Cannot edit JSON: <words of the parser>` for both | ari reads the text before it changes it, so neither happens in a command; a file that is no JSON must not be written |
 | A line of the journal, a record in an earlier commit or a state file such as the receipts of an installation may hold half a surrogate pair | it is read with U+FFFD in its place | such a file is no JSON for a strict reader, and ari would count or undo less without a word |
-| On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given | Blood has no call that names an open file |
+| On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given, and also for a file with two names in one directory that differ only in letters such as `I` and `ı` | Blood has no call that names an open file |
 | On macOS, `/.vol/<device>/<inode>` becomes the path of the file | it stays as it is | no call tells ari the path of an inode |
+| A settings file, `AGENTS.md` or the configuration may hold bytes that are not UTF-8; an installation or a removal writes U+FFFD over them | the file is refused and stays as it is: `<file> is not UTF-8 text` | the file belongs to the user, and what stood there would be lost |
 
 ## Agents and runs
 
@@ -101,6 +103,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `ari hook constructor <event>` answers `function Object() { [native code] } hooks run only as in-process plugins` with exit 1, and so does every property that a JavaScript object has | `Unknown agent "constructor"` with exit 2 | TypeScript finds the property of the object instead of an agent |
 | `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
 | An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
+| A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
 
 ## Knowledge and context
 
@@ -108,6 +111,26 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
 | `ari context --budget` takes any whole number, `1e21` too | at most 9,007,199,254,740,991 tokens; more is refused with exit code 2 | the number is printed in the answer and in the text, and above this limit it could not be kept exactly |
+
+## Sleep
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| An entry of the sleep ledger may keep a file in base64 that is none, or has no padding or the letters of an address; what can be read of it is used | refused: `Invalid sleep ledger entry <file>: archived[0].original.content must be base64` | an undo would write other bytes than the ones that were kept; ari itself writes the common form |
+| When ari may not look into `.ari/knowledge`, an undo says that every file `is missing` | a failure: `EACCES: permission denied, stat '<path>'` | the files are there, and the hint to restore them from git would be wrong |
+
+## Snapshots
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| An entry of the snapshot history may keep a file in base64 that is none, or has no padding or the letters of an address; what can be read of it is used | the entry cannot be read: `written[0].before.content must be base64` | a restore would write other bytes than the ones that were kept; ari itself writes the common form |
+| A kept file whose bytes are UTF-8 but that stands in base64 is shown in base64 | shown as text, with `"encoding": "utf8"` | the same bytes; ari itself writes such a file as text, so only an entry that somebody edited is concerned |
+
+## Importing the memory of Claude Code
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| When ari may list the memory directory but not look at its files, it finds no files and says that there is nothing to import | refused: `ari cannot read Claude Code's memory directory <path> (EACCES: permission denied, lstat '<file>')` | the files are there, and nobody would hear of them |
 
 ## Configuration
 
@@ -144,7 +167,7 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | `<label> is not valid YAML (YAML Parse error: Unexpected token)` | `<label> is not valid YAML (unexpected indentation at line 3, column 1)` | the words of the parser differ, and Blood's name the place |
 | A text may both be broken and repeat a key: Bun reports one of the two | Blood may report the other | the parsers give up at different places |
 | A plain text may start with a comma in block style (`title: , x`), and a comma in the first column may follow a bracket, a key without a value or a comment | refused | not YAML; quote the text or indent the comma |
-| Control characters, U+FFFE and U+FFFF may stand outside quotes | refused | not YAML; ari itself writes every text in quotes |
+| Control characters, U+FFFE and U+FFFF may stand outside quotes, and control characters below U+0020 also between quotes | refused, except for tabs | not YAML; ari itself writes every text in quotes, and such a character there as `\u001b` |
 | A tag or an anchor may stand before `?`, a tag before a mapping whose first key is a number, true, null or tagged, a lone `!` before nothing | refused | Bun gives the tag to the key as well, or reads it in brackets and in lines in two ways |
 | A text may start with a `...` line, or with a byte order mark in a later line | refused | Bun counts one more document, or reads the mark as a letter |
 | Tabs may stand among the blanks of a block scalar; an empty one that names its indentation and keeps its line breaks (`a: \|2+`) may be followed by a last line of blanks | refused in some places where Bun reads them | the two parsers draw the line elsewhere, and Bun counts one more line break for the second |
@@ -157,3 +180,12 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A base commit whose configuration requires signatures and holds a value that only Blood refuses (see [Values](#values) and [Configuration](#configuration)) requires them | every command that asks for the rule fails with the refusal | the answer "nothing has to be signed" would let the working tree turn the rule off |
 | The time of a decision may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another one gives `the decision's time <time> cannot be read`, as a time that is none does in TypeScript | a person signs only times that ari wrote, and the same record must not be good on one machine and bad on another |
 | The payload of a signature may hold half a surrogate pair | it does not match: `payload` | texts are UTF-8 in Blood; ari never signs such a text |
+
+## Presence
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `~/.ari/agent-approvals.json is not a valid permission for agents: JSON Parse error: <words>`, and the same for `confirm.json` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
+| A key or a time in `agent-approvals.json` or `confirm.json` may hold half a surrogate pair | the file is not valid, so nothing confirms until a person repairs it | texts are UTF-8 in Blood, and a damaged file must not permit anything |
+| The dialog could answer with a number in quotes, which counts as that number | it counts as no known answer: `LocalAuthentication failed with code NaN` | the script prints numbers only, and neither answer confirms |
+| A terminal that cannot be read ends with the error of the runtime | `Cannot ask at the terminal: <reason>` | the runtime is another one, and the message says what ari was doing |

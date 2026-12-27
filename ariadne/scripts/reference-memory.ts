@@ -34,9 +34,9 @@ export function standAt(time: string): void {
 
 const pathOf = (line: string) => line.slice(0, line.indexOf(" "));
 
-function watched(root: string): string[] {
+function watched(root: string, places: string[]): string[] {
   const holds = (path: string) => fs.statSync(join(root, path), { throwIfNoEntry: false })?.isDirectory() === true;
-  return WATCHED.filter(holds).flatMap((path) => filesUnder(root, path));
+  return places.filter(holds).flatMap((path) => filesUnder(root, path));
 }
 
 function changes(before: string[], after: string[]): string[] {
@@ -142,19 +142,37 @@ export async function memoryActs(root: string): Promise<Record<string, Act>> {
   };
 }
 
-export const memoryQueries: Record<string, Query> = {
-  memory: async () => {
+export type Named = (root: string) => [mark: string, text: string][];
+type StepsQuery = {
+  acts: (root: string) => Promise<Record<string, Act>>;
+  named?: Named;
+  places: string[];
+  sorted?: boolean;
+};
+
+const SHOWN_BEFORE_COMMANDS = 2;
+
+export function stepsQuery({ acts, named = () => [], places, sorted = false }: StepsQuery): Query {
+  return async () => {
     globalThis.Date = StandingDate as DateConstructor;
     const root = join(process.cwd(), "typescript");
-    const known = { ...(await guardActs(root)), ...(await memoryActs(root)) };
+    const known = { ...(await guardActs(root)), ...(await memoryActs(root)), ...(await acts(root)) };
     const lines: string[] = [];
-    let before = watched(root);
-    for (const step of JSON.parse(inputFile(0)) as Step[]) {
-      await takeStep(step, known, lines);
-      const after = watched(root);
-      lines.push(...changes(before, after));
+    let before = watched(root, places);
+    const names = named(root);
+    const given = names.reduce((text, [mark, value]) => text.replaceAll(mark, value), inputFile(0));
+    for (const step of JSON.parse(given) as Step[]) {
+      const told: string[] = [];
+      await takeStep(step, known, told);
+      const commands = told.splice(SHOWN_BEFORE_COMMANDS);
+      const after = watched(root, places);
+      lines.push(...told, ...(sorted ? commands.sort() : commands), ...changes(before, after));
       before = after;
     }
-    return withoutReasons(plain(lines.join("\n"))).replaceAll("<dir>/typescript", "<root>");
-  },
-};
+    const shown = withoutReasons(names.length === 0 ? plain(lines.join("\n")) : lines.join("\n"));
+    if (names.length === 0) return shown.replaceAll("<dir>/typescript", "<root>");
+    return names.reduce((text, [mark, value]) => text.replaceAll(value, mark), shown.replaceAll(root, "<root>"));
+  };
+}
+
+export const memoryQueries: Record<string, Query> = { memory: stepsQuery({ acts: async () => ({}), places: WATCHED }) };

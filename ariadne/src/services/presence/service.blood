@@ -1,0 +1,22 @@
+namespace ariadne
+
+/// `PRESENCE_PROVIDERS`: what only this machine and the person at it can answer. It has no default, so
+/// nothing asks a person by accident: `ariadne.main` alone provides `Presence.Live`, and the tests and
+/// their program provide `Presence.StandIn`.
+pub service Presence {
+    /// The home that the account of the user has, whatever the environment says.
+    fn account_home() -> Option<str> fails { clikit.Fault };
+    /// Asks Touch ID. Only the mode `.Confirm` opens a dialog, which shows `reason`.
+    fn touch_id(mode: TouchIdMode, reason: str) -> TouchIdOutcome fails { clikit.Fault };
+}
+
+/// What confirming the presence of a person takes.
+pub bundle PresencePrompt = { TrustPrompt, Presence }
+
+/// This machine: its accounts and the dialog of macOS.
+pub layer Presence.Live: Presence needs { UserPlaces } {
+    fn account_home() -> Option<str> fails { clikit.Fault } { account_home()? }
+    fn touch_id(mode: TouchIdMode, reason: str) -> TouchIdOutcome fails { clikit.Fault } {
+        if std.os.target() is .MacOs { ask_touch_id(touch_id_command(mode, reason)?)? } else { .Unavailable("Touch ID needs macOS") }
+    }
+}

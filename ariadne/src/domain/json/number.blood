@@ -103,6 +103,12 @@ priv fn json_number(text: str) -> str {
     if text == INFINITY || text == NEGATIVE_INFINITY || text == NOT_A_NUMBER { "null" } else { text.clone() }
 }
 
+/// `Math.round`: the nearest integer, and of two that are as near the greater one.
+priv fn js_round(x: f64) -> f64 {
+    let floor = x.floor()
+    if x - floor >= 0.5 { floor + 1.0 } else { floor }
+}
+
 /// The double that `text` spells, a number in JavaScript's shape.
 priv fn js_number_value(text: str) -> f64 {
     if text == INFINITY { return std.f64.INFINITY }

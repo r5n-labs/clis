@@ -1,0 +1,16 @@
+=== homes
+["locateMemory",{"env":{"CLAUDE_CONFIG_DIR":"/no/such/place"}}]
+refused Error "The home of this step lies outside the fixture" | ""
+["locateMemory",{"env":{"CLAUDE_CONFIG_DIR":"<home>/../homes-beside"}}]
+refused Error "The home of this step lies outside the fixture" | ""
+["locateMemory",{"env":{"CLAUDE_CONFIG_DIR":"<home>-beside"}}]
+refused Error "The home of this step lies outside the fixture" | ""
+["locateMemory",{"env":{"HOME":"/no/such/home"}}]
+refused Error "The home of this step lies outside the fixture" | ""
+["locateMemory",{"env":{"CODEX_HOME":"/no/such/place"}}]
+refused Error "The home of this step lies outside the fixture" | ""
+["locateMemory",{"env":{"XDG_CONFIG_HOME":"<home>/.."}}]
+refused Error "The home of this step lies outside the fixture" | ""
+["locateMemory",{"env":{"CLAUDE_CONFIG_DIR":"<home>/inside"}}]
+ok {"directory":null,"looked":["<home>/inside/projects/<project>/memory"],"notes":[],"shared":false,"via":null}
+git <rev-parse> <--git-common-dir> |

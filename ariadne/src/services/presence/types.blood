@@ -1,0 +1,86 @@
+namespace ariadne
+
+pub const NOTHING_RECORDED: str = "nothing was recorded"
+priv const OTHER_METHODS: str = "Presence can be confirmed with a security key (an sk- key as user.signingkey in your global git config), with Touch ID on a Mac, or by a person in a terminal"
+
+/// `PresenceMethod`: how a person shows that they are there.
+@derive(Copy, std.Eq, std.Show)
+pub enum PresenceMethod { Key, TouchId, Terminal }
+
+pub const PRESENCE_METHODS: [(str, PresenceMethod); 3] = [("key", .Key), ("touch-id", .TouchId), ("terminal", .Terminal)]
+/// `STORED_PRESENCE_METHODS`: those that a person can choose for good. A key press is none of them.
+pub const STORED_METHODS: [(str, PresenceMethod); 2] = [("key", .Key), ("touch-id", .TouchId)]
+
+/// `PresenceChoice`: the way to confirm that `resolve_presence` found, with all that it takes.
+@derive(std.Eq, std.Show)
+priv enum PresenceChoice {
+    /// The security key of `setup`. `pinned` is its public key when a person chose this one for good.
+    Key { setup: SigningSetup, require_verified: bool, pinned: Option<str> },
+    TouchId,
+    Terminal,
+}
+
+/// `PresenceRequest`: what a person confirms. A security key signs `digest`, Touch ID shows `reason`, and
+/// `screen` stands in the terminal before either. `kept` ends the sentence that says what a refusal left
+/// as it was.
+priv struct PresenceRequest {
+    digest: str
+    reason: str
+    screen: str
+    kept: str = NOTHING_RECORDED
+}
+
+priv fn method_of(choice: PresenceChoice) -> PresenceMethod {
+    match choice {
+        .Key { .. } => .Key,
+        .TouchId => .TouchId,
+        .Terminal => .Terminal,
+    }
+}
+
+/// `STORED_METHOD_NAMES`: `method` in a sentence.
+priv fn method_words(method: PresenceMethod) -> str {
+    match method {
+        .Key => "a touch of your security key",
+        .TouchId => "Touch ID",
+        .Terminal => "a key press",
+    }
+}
+
+/// `presenceUnavailable`: nobody can be asked with `method`, or in any way when there is none.
+priv fn presence_unavailable(method: Option<PresenceMethod>, cause: str, kept: str, hint: str) -> clikit.Fault {
+    let how = if method is .Some(own) { " with ${method_words(own)}" } else { "" }
+    clikit.fault("ApprovePresenceUnavailable", "Cannot confirm presence$how: $cause, so $kept", hint)
+}
+
+/// `presenceMissing`: a signature of a security key does not show a touch of the right one.
+priv fn presence_missing(cause: str, kept: str) -> clikit.Fault {
+    clikit.fault(
+        "ApprovePresenceMissing",
+        "The signature does not prove a touch of your security key: $cause, so $kept",
+        "Sign with a security key that requires a touch (not made with -O no-touch-required), touch it when it blinks, then run the command again",
+    )
+}
+
+/// `notConfirmed`: the person was asked and did not confirm.
+priv fn not_confirmed(method: PresenceMethod, cause: str, kept: str) -> clikit.Fault {
+    clikit.fault("ApproveNotConfirmed", "Presence was not confirmed with ${method_words(method)}: $cause, so $kept", "Run the command again and confirm when asked")
+}
+
+/// `agentTerminal`: the variable `name` says that an agent holds the terminal.
+priv fn agent_terminal(name: str) -> clikit.Fault {
+    clikit.fault(
+        "ApproveAgentTerminal",
+        "$name shows that an agent started this command, and an agent could press the key itself, so $NOTHING_RECORDED",
+        "A person runs the command in a terminal of their own, outside an agent's session. $OTHER_METHODS",
+    )
+}
+
+/// `needsTerminal`.
+priv fn needs_terminal() -> clikit.Fault {
+    clikit.fault(
+        "ApproveNeedsTerminal",
+        "Confirming presence without a security key or Touch ID needs a terminal: stdin and stdout must both be terminals",
+        "A person runs the command in a terminal. $OTHER_METHODS",
+    )
+}

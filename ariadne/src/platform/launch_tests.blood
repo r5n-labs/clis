@@ -1,0 +1,52 @@
+namespace ariadne
+
+/// Programs in `<directory>/programs`: what they say tells which of two with one name ran.
+priv fn put_launched(directory: str) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    let place = std.path.join(directory, "programs")
+    let whose = "echo \"${std.path.file_name(directory) ?? ""} $$0 $$*\"\n"
+    for program in [("tool", "#!/bin/sh\n$whose"), ("spaced", "#! \t/bin/sh\t-e\n$whose"), ("a=b", "#!/bin/sh\n$whose"), ("lost", "#!/no/such/reader\n"), ("near", "#!.build/helper\n"), ("text", whose.clone())] {
+        put(std.path.join(place, program.0), program.1)?
+        change_mode(std.path.join(place, program.0), 0o755)?
+    }
+    put(std.path.join(place, "plain"), "#!/bin/sh\n$whose")?
+}
+
+test "launch: the system gets a whole path for every program, whatever stands at it" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-launch")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let there = std.path.join(t.path(), "there")
+        put_launched(there)?
+        for name in ["programs/tool", "./programs/tool", "programs/spaced", "programs/../programs/tool"] {
+            assert launch_words(name, there) == ["/usr/bin/env", "--", name.clone()]
+        }
+        for name in ["programs/a=b", "programs/lost", "programs/near", "programs/text", "programs/plain", "programs/missing", "programs/"] {
+            assert launch_words(name, there) == ["$there/$name"]
+        }
+        provide { Groups.Live, Interrupts.Unheard } {
+            assert refused(try run_program(Program { argv: ["./gone"], cwd: there.clone() })).causes.any({ c => c.starts_with("./gone: ") })
+        }
+        assert launch_words("/bin/sh", there) == ["/bin/sh"] && launch_words("programs/tool", "") == ["programs/tool"]
+    }
+}
+
+test "launch: of two programs with one relative path the one below the directory of the program runs" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-launch")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (here, there) = (std.path.join(t.path(), "here"), std.path.join(t.path(), "there"))
+        for directory in [here.clone(), there.clone()] { put_launched(directory)? }
+        std.sys.Fs.remove(std.path.join(there, "programs/plain"))?
+        let helper = std.path.join(package_root()?, ".build/helper")
+        for (name, said) in [
+            ("programs/tool", "[0,true,false,\"there programs/tool a b\"]"),
+            ("./programs/spaced", "[0,true,false,\"there ./programs/spaced a b\"]"),
+            ("programs/a=b", "[0,true,false,\"there $there/programs/a=b a b\"]"),
+            ("programs/plain", "[127,false,false,\"ENOENT: no such file or directory, posix_spawn 'programs/plain'\"]"),
+            ("programs/lost", "[127,false,false,\"ENOENT: no such file or directory, posix_spawn 'programs/lost'\"]"),
+        ] {
+            let ran = run_program(Program { argv: [helper.clone(), "limited", there.clone(), "20", name.clone(), "a b"], cwd: here.clone() })?
+            assert_same(name, said, decoded(ran.stdout.view_of()))
+        }
+    }
+}

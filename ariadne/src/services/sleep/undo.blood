@@ -1,0 +1,172 @@
+namespace ariadne
+
+priv const HISTORY_HINT: str = "Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest $SLEEP_LEDGER_KEEP; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed"
+
+/// What an undo did, or would do.
+@derive(std.Eq, std.Show)
+priv struct UndoReport {
+    undo: LedgerUndo
+    /// The tasks whose journals the pass put into their records, where they stay.
+    journals_not_restored: Vec<str>
+    /// The id of the entry of the sleep ledger, none for a preview.
+    ledger: Option<str> = .None
+    warnings: Vec<str> = []
+}
+
+/// The entry that an undo takes back, and what of it is still as it left it.
+priv struct UndoPlan {
+    target: LedgerEntry
+    restore: Vec<LedgerArchived>
+    remove: Vec<LedgerCreated>
+    unpromote: Vec<PromotedNotes>
+}
+
+/// `undoSleep`: takes back the ledger entry `id`, or the last one that changed the knowledge.
+priv fn undo_sleep(root: str, id: Option<str>) -> UndoReport needs { Store } fails { clikit.Fault } {
+    let state = state_directory(root)?
+    let at = iso_now()
+    with_sleep_lock(state) { =>
+        let plan = plan_undo(root, state, id)?
+        for one in plan.restore { write_atomically(knowledge_path(root, one.id), one.original.bytes)? }
+        for one in plan.remove { remove_file(knowledge_path(root, one.id))? }
+        for one in plan.unpromote { let _ = update_record(root, state, one.task) { record => unmark_notes_promoted(record, one.notes) }? }
+        let report = undo_report(plan)
+        let ledger = write_undo(state, at, report.undo)?
+        report.warnings = prune_ledger(state, ledger)
+        report.ledger = .Some(ledger)
+        report
+    }?
+}
+
+/// `previewUndo`: what `undo_sleep` would do now.
+priv fn preview_undo(root: str, id: Option<str>) -> UndoReport needs { Programs } fails { clikit.Fault } {
+    undo_report(plan_undo(root, state_directory(root)?, id)?)
+}
+
+priv fn undo_report(plan: UndoPlan) -> UndoReport {
+    let undo = LedgerUndo { undoes: plan.target.id.clone(), unpromoted: plan.unpromote.clone() }
+    for one in plan.restore { undo.restored.push(LedgerFile { id: one.id.clone(), sha256: one.original.sha256.clone() }) }
+    for one in plan.remove { undo.removed.push(LedgerFile { id: one.id.clone(), sha256: one.sha256.clone() }) }
+    let journals: Vec<str> = []
+    for journal in plan.target.work.pruned { journals.push(journal.task.clone()) }
+    UndoReport { undo, journals_not_restored: journals }
+}
+
+/// `planUndo`: what there is to take back, or a failure that names every file which is no longer as the
+/// ledger entry left it.
+priv fn plan_undo(root: str, state: str, id: Option<str>) -> UndoPlan needs { std.sys.Fs } fails { clikit.Fault } {
+    let target = undo_target(read_ledger(state)?, id)?
+    let problems: Vec<str> = []
+    let restore: Vec<LedgerArchived> = []
+    for one in target.work.archived {
+        let current = hash_of_file(knowledge_path(root, one.id))?
+        if current == .Some(one.sha256.clone()) {
+            restore.push(one.clone())
+        } else if current != .Some(one.original.sha256.clone()) { problems.push("${entry_file(one.id)} ${if current.is_none() { "is missing" } else { "changed after sleep archived it" }}") }
+    }
+    let remove: Vec<LedgerCreated> = []
+    for one in target.work.created {
+        let .Some(current) = hash_of_file(knowledge_path(root, one.id))? else { continue }
+        if current == one.sha256 { remove.push(one.clone()) } else { problems.push("${entry_file(one.id)} changed after sleep created it") }
+    }
+    if !problems.is_empty() {
+        let hint = "Nothing was changed. Restore those files from git, undo the later sleep entries first, or use 'ari memory <id> --unarchive' for a single entry"
+        fail exit_fault("Cannot undo sleep entry ${target.id}; ${problems.len()} file(s) are not as it left them:\n${listed_lines(problems)}", hint)
+    }
+    let unpromote = reopenable_notes(root, target.work.promoted)?
+    UndoPlan { target, restore, remove, unpromote }
+}
+
+/// `chooseTarget`: the entry `id` among `records`, or the last one that changed the knowledge and was not
+/// taken back. A note that replaced an entry is taken back only by its id.
+priv fn undo_target(records: [LedgerRecord], id: Option<str>) -> LedgerEntry fails { clikit.Fault } {
+    let undone = undone_by(records)
+    let .Some(wanted) = id else {
+        let latest: Option<LedgerEntry> = .None
+        for record in records {
+            let .Work(entry) = record else { continue }
+            if undone.get_view(entry.id).is_none() && changes_knowledge(entry.work) && !is_note_supersede(entry.work) { latest = .Some(entry.clone()) }
+        }
+        let .Some(entry) = latest else { fail exit_fault("The sleep ledger has no entry that changed knowledge and is not undone yet", HISTORY_HINT) }
+        return entry
+    }
+    let known: Vec<str> = []
+    for record in records {
+        known.push(ledger_record_id(record))
+        if ledger_record_id(record) != wanted { continue }
+        let .Work(entry) = record else { fail exit_fault("Ledger entry $wanted records an undo itself", "Run 'ari memory --sleep' or 'ari memory <id> --unarchive' instead") }
+        if undone.get_view(wanted) is .Some(by) { fail exit_fault("Sleep entry $wanted was already undone by $by", HISTORY_HINT) }
+        if !changes_knowledge(entry.work) { fail exit_fault("Sleep entry $wanted changed no knowledge entry, so there is nothing to undo", "Journals that sleep pruned cannot be restored") }
+        return entry.clone()
+    }
+    fail exit_fault("The sleep ledger has no entry \"$wanted\"", "Known entries: ${if known.is_empty() { "none yet" } else { std.text.join(known, ", ") }}")
+}
+
+/// `reopenable`: the notes of `promoted` that are still marked as promoted.
+priv fn reopenable_notes(root: str, promoted: [PromotedNotes]) -> Vec<PromotedNotes> needs { std.sys.Fs } fails { clikit.Fault } {
+    let known = record_ids(root)?
+    let out: Vec<PromotedNotes> = []
+    for one in promoted {
+        if !known.contains(one.task) { continue }
+        let record = read_task_record(root, one.task)?
+        let notes: Vec<u64> = []
+        for index in one.notes { if index < record.notes.len() && record.notes[index].promoted { notes.push(index) } }
+        if !notes.is_empty() { out.push(PromotedNotes { task: one.task.clone(), notes }) }
+    }
+    out
+}
+
+/// `hashOfFile`: the hash of the file at `path`, or nothing when none is there. TypeScript also says nothing
+/// of a file that it may not look at; here that is a failure.
+priv fn hash_of_file(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if target_at(path)?.is_none() { .None } else { .Some(sha256_hex(read_bytes(path)?)) }
+}
+
+/// `restoreKnowledge`: makes the entry `id` active again. An entry that a pass or a proposal archived gets
+/// back the exact bytes that it had.
+priv fn restore_knowledge(root: str, local: str, id: str) -> KnowledgeEntry needs { Store } fails { clikit.Fault } {
+    if is_local_id(id) {
+        return with_local_lock(local) { =>
+            let restored = reactivated(require_archived(require_any_entry(root, local, id)?)?)
+            rewrite_local_entry(local, restored)?
+            restored
+        }?
+    }
+    let _ = read_ari_config(root)?
+    let state = state_directory(root)?
+    with_sleep_lock(state) { =>
+        let entry = require_archived(require_entry(root, id)?)?
+        require_changeable(id)?
+        let path = knowledge_path(root, id)
+        let current = sha256_hex(read_bytes(path)?)
+        match kept_original(read_ledger(state)?, id, current) {
+            .Some(original) => write_atomically(path, original.bytes)?,
+            .None => rewrite_entry(root, reactivated(entry))?,
+        }
+        require_entry(root, id)?
+    }?
+}
+
+/// The file of the entry `id` before the last change that made it the file with the hash `current` and was
+/// not taken back.
+priv fn kept_original(records: [LedgerRecord], id: str, current: str) -> Option<FileSnapshot> {
+    let undone = undone_by(records)
+    for back in 0..records.len {
+        let .Work(entry) = records[records.len - 1 - back] else { continue }
+        if undone.get_view(entry.id).is_some() { continue }
+        for one in entry.work.archived { if one.id == id && one.sha256 == current { return .Some(one.original.clone()) } }
+    }
+    .None
+}
+
+priv fn reactivated(entry: KnowledgeEntry) -> KnowledgeEntry {
+    let out = entry.clone()
+    out.status = .Active
+    out.superseded_by = .None
+    out
+}
+
+priv fn require_archived(move entry: KnowledgeEntry) -> KnowledgeEntry fails { clikit.Fault } {
+    if entry.status is .Active { fail exit_fault("Knowledge entry \"${entry.id}\" is already active", "Run 'ari memory --all' to see archived entries") }
+    entry
+}

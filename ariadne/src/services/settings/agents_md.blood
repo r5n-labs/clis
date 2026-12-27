@@ -1,0 +1,107 @@
+namespace ariadne
+
+pub const AGENTS_FILE: str = "AGENTS.md"
+pub const BLOCK_BEGIN: str = "<!-- ari:begin -->"
+priv const BLOCK_END: str = "<!-- ari:end -->"
+priv const BLOCK_BODY: [str; 13] = [
+    "## Ariadne", "", "This repository tracks work as Ariadne (`ari`) tasks. Work in this loop:", "", "1. Run `ari next` and follow the one action it prints.",
+    "2. Change only files inside the active task's `scope`.", "3. Run `ari check` to evaluate the current stage's gates.",
+    "4. Run `ari done`; it records evidence and advances. Fix what it reports and run it again.", "",
+    "ari is this project's memory: record what you learn with `ari note \"<text>\"` (`--global` for the whole project) and reload a task's context with `ari context`. Never record tokens or credentials, and record private host names and personal data only with `ari note --local`, which stays in this clone: `.ari/tasks/` and `.ari/knowledge/` are committed.",
+    "Before you ask a person to approve a design, run `ari memory --snapshot`.",
+    "If you are stuck, run `ari task <id> --block \"<question>\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop. Only people decide: never run `ari memory --restore`, and start `ari approve` only when the session start says that you may.",
+    "Under `.ari/`, edit only the active task's design (`.ari/designs/<id>.md`), and its contract (`.ari/tasks/<id>.md`) only when the stage asks for it. `ari --help --json` describes every command.",
+]
+priv const INVALID_CONFIG_TAG: str = "InvalidConfig"
+
+/// A line with a marker of the block, and where the marker starts.
+priv struct BlockMarker {
+    marker: str
+    start: u64
+}
+
+/// A code fence that is open, and how many markers stood before it.
+@derive(Copy)
+priv struct OpenFence {
+    fence: Fence
+    markers: u64
+}
+
+/// `upsertAgentsBlock`: writes the block of ari into the AGENTS.md of `root`.
+priv fn upsert_agents_block(root: str) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    write_settings(root, AGENTS_FILE, agents_block_text(settings_text(root, AGENTS_FILE)?)?)?
+}
+
+/// `initialiseConfig`: writes the configuration of ari in `root` with the pack and the setup of runs that the
+/// person chose.
+priv fn initialise_config(root: str, pack: Option<str>, run_setup: Option<Vec<str>>) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    write_settings(root, CONFIG_PATH, config_text(settings_text(root, CONFIG_PATH)?, pack, run_setup)?)?
+}
+
+/// `configText`: the configuration `text`, or the usual one, with `pack` and `run_setup`.
+priv fn config_text(text: Option<str>, pack: Option<str>, run_setup: Option<Vec<str>>) -> str fails { clikit.Fault } {
+    let base: str = if text is .Some(given) { given.clone() } else { default_config_text()? }
+    let settings = parse_json_object(CONFIG_PATH, base)?
+    let current = parse_config(settings)?
+    let members = json_members(settings)
+    let changed = false
+    if pack is .Some(name) && name != current.pack {
+        members = with_members(members, [("pack", clikit.str_json(name))])
+        changed = true
+    }
+    if run_setup is .Some(command) && current.run.setup != [command.clone()] {
+        let run = with_members(json_members(member_value(members, "run") ?? .Null), [("setup", js_list([texts_json(command)]))])
+        members = with_members(members, [("run", js_object(run))])
+        changed = true
+    }
+    if !changed { return base }
+    let next = js_object(members)
+    if config_problem(next) is .Some(problem) { fail clikit.fault(INVALID_CONFIG_TAG, "ari cannot write the configuration: $problem", "Fix $CONFIG_PATH, then run 'ari install' again") }
+    json_object_text(.Some(base), next)?
+}
+
+/// `agentsBlockText`: the text of AGENTS.md with the block of ari, in place of the one that stands there or at
+/// the end.
+priv fn agents_block_text(existing: Option<str>) -> str fails { clikit.Fault } {
+    let text = existing ?? ""
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" }
+    let block = "$BLOCK_BEGIN$newline${std.text.join(BLOCK_BODY.to_vec(), newline)}$newline$BLOCK_END"
+    let markers = block_markers(text)
+    if markers.is_empty() {
+        let separator: str = if text.is_empty() { "" } else if text.ends_with(newline) { newline } else { "$newline$newline" }
+        return "$text$separator$block$newline"
+    }
+    if markers.len() != 2 || markers[0].marker != BLOCK_BEGIN || markers[1].marker != BLOCK_END {
+        fail exit_fault("The AGENTS.md block in $AGENTS_FILE is damaged: expect one $BLOCK_BEGIN followed by one $BLOCK_END", "Remove the ari markers and the lines between them from $AGENTS_FILE, then run 'ari install' again")
+    }
+    "${text[..markers[0].start]}$block${text[markers[1].start + BLOCK_END.len()..]}"
+}
+
+/// The markers of the block in `text`, without those in a code fence that is closed again.
+priv fn block_markers(text: str) -> Vec<BlockMarker> {
+    let out: Vec<BlockMarker> = []
+    let fence: Option<OpenFence> = .None
+    let offset: u64 = 0
+    for line in text.split("\n") {
+        if fence is .Some(open) {
+            if closes_fence(if line.ends_with("\r") { line[..line.len() - 1] } else { line }, open.fence) {
+                out.truncate(open.markers)
+                fence = .None
+            }
+        } else if fence_at_start(line) is .Some(opening) && !(opening.marker == '`' && line[margin_end(line) + opening.length..].contains("`")) {
+            fence = .Some(OpenFence { fence: opening, markers: out.len() })
+        }
+        if block_marker(line) is .Some(marker) { out.push(BlockMarker { marker: marker.clone(), start: offset + margin_end(line) }) }
+        offset += line.len() + 1
+    }
+    out
+}
+
+/// The marker of the block that fills `line`.
+priv fn block_marker(line: str) -> Option<str> {
+    let rest = line[margin_end(line)..]
+    for marker in [BLOCK_BEGIN, BLOCK_END] {
+        if rest.starts_with(marker) && js_trimmed(rest[marker.len()..]).is_empty() { return .Some(marker.clone()) }
+    }
+    .None
+}

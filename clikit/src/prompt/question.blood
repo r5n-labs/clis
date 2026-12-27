@@ -5,10 +5,12 @@ priv const SELECT_KEYS: str = "↑↓ navigate · Enter select · Esc cancel"
 priv const MANY_KEYS: str = "↑↓ navigate · Space toggle · a all · Enter confirm · Esc cancel"
 priv const TEXT_KEYS: str = "Enter submit · Esc cancel"
 
-/// One choice of a question: its `label`, and a `hint` shown beside it.
+/// One choice of a question: its `label`, and a `hint` shown beside it. A `disabled` one is shown
+/// dimmed, and the pointer passes over it.
 pub struct Choice {
     pub label: str
     pub hint: str = ""
+    pub disabled: bool = false
 }
 
 /// Asks `message` with the two answers `yes` and `no`, the pointer on the one `initial` names.
@@ -70,8 +72,9 @@ pub fn ask_text(q: Text) -> str needs { Console } fails { Fault } {
 /// The index of the choice the person picked.
 pub fn ask_select(q: Select) -> u64 needs { Console } fails { Fault } {
     reject_no_choices(q.message, q.choices)?
-    let at: u64 = if q.initial < q.choices.len() { q.initial } else { 0 }
-    let a = Asked { message: q.message.clone(), keys: SELECT_KEYS, choices: q.choices.clone(), list: ListState { count: q.choices.len(), at } }
+    let off = disabled_of(q.choices)
+    let at = enabled_from(off, if q.initial < off.len() { q.initial } else { 0 }, true)
+    let a = Asked { message: q.message.clone(), keys: SELECT_KEYS, choices: q.choices.clone(), list: ListState { count: off.len(), at, off } }
     converse(mut a)?
     a.list.at
 }
@@ -81,7 +84,9 @@ pub fn ask_many(q: SelectMany) -> Vec<u64> needs { Console } fails { Fault } {
     reject_no_choices(q.message, q.choices)?
     let ticked: Vec<bool> = []
     for i in 0..q.choices.len() { ticked.push(q.ticked.contains(i)) }
-    let list = ListState { count: q.choices.len(), many: true, ticked, needed: q.needed.clone() }
+    let off = disabled_of(q.choices)
+    let at = enabled_from(off, 0, true)
+    let list = ListState { count: off.len(), at, many: true, ticked, off, needed: q.needed.clone() }
     let a = Asked { message: q.message.clone(), keys: MANY_KEYS, choices: q.choices.clone(), list }
     converse(mut a)?
     let picked: Vec<u64> = []
@@ -92,5 +97,11 @@ pub fn ask_many(q: SelectMany) -> Vec<u64> needs { Console } fails { Fault } {
 }
 
 priv fn reject_no_choices(message: str, choices: [Choice]) fails { Fault } {
-    if choices.is_empty() { fail fault("Error", "Nothing to choose from for \"$message\"", "") }
+    if choices.all({ c => c.disabled }) { fail fault("Error", "Nothing to choose from for \"$message\"", "") }
+}
+
+priv fn disabled_of(choices: [Choice]) -> Vec<bool> {
+    let off: Vec<bool> = []
+    for c in choices { off.push(c.disabled) }
+    off
 }

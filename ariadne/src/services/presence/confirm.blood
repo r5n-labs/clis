@@ -1,0 +1,45 @@
+namespace ariadne
+
+/// How much of a reason the dialog of Touch ID shows, in UTF-16 code units.
+priv const REASON_MAX_UNITS: u64 = 200
+priv const REASON_ELLIPSIS: str = "…"
+
+/// `confirmPresence`: shows the person what they confirm, asks them in the way `choice`, and fails unless
+/// they confirm.
+priv fn confirm_presence(choice: PresenceChoice, request: PresenceRequest) -> PresenceMethod needs { PresencePrompt } fails { clikit.Fault } {
+    match choice {
+        .Key { setup, require_verified, .. } => {
+            show_screen(request.screen)
+            confirm_with_key(setup, request.digest, TouchDemand { require_verified, pinned: .None, kept: request.kept.clone() })?
+        },
+        .TouchId => {
+            show_screen(request.screen)
+            match Presence.touch_id(.Confirm, presence_reason(request.reason))? {
+                .Confirmed => {},
+                .Refused(why) => fail not_confirmed(.TouchId, why, request.kept),
+                .Unavailable(why) => fail presence_unavailable(.Some(.TouchId), why, request.kept, OTHER_METHODS),
+            }
+        },
+        .Terminal => confirm_at_terminal(request.screen, request.kept)?,
+    }
+    method_of(choice)
+}
+
+priv fn show_screen(screen: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_err_bytes(std.bytes.of_str(screen)) ?? ()
+}
+
+/// `presenceReason`: `reason` on one line without characters that nobody sees, cut to what the dialog shows.
+priv fn presence_reason(reason: str) -> str {
+    let parts: Vec<str> = []
+    for part in reason.split("\n") {
+        let words = js_trimmed(part)
+        if !words.is_empty() { parts.push(words) }
+    }
+    let line = escape_hidden(std.text.join(parts, " "))
+    if utf16_len(line) <= REASON_MAX_UNITS { return line }
+    let room = REASON_MAX_UNITS - utf16_len(REASON_ELLIPSIS)
+    let kept = utf16_prefix(line, room)
+    let half = if utf16_len(kept) < room { "\u{FFFD}" } else { "" }
+    "$kept$half$REASON_ELLIPSIS"
+}

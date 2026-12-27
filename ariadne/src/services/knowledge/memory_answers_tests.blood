@@ -62,7 +62,7 @@ priv fn ledger_work_of(v: std.json.Value) -> LedgerWork {
     }
     for one in members_of(v, "archived") {
         let original = if one.get_view("original") is .Some(o) { member_text(o, "content") } else { "" }
-        work.archived.push(LedgerArchived { id: member_text(one, "id"), reason: called(RETIRE_REASONS, member_text(one, "reason")), superseded_by: member_or_none(one, "supersededBy"), original: FileSnapshot { bytes: std.bytes.of_str(original) }, sha256: member_text(one, "sha256") })
+        work.archived.push(LedgerArchived { id: member_text(one, "id"), reason: called(RETIRE_REASONS, member_text(one, "reason")), superseded_by: member_or_none(one, "supersededBy"), original: snapshot_of(std.bytes.of_str(original)), sha256: member_text(one, "sha256") })
     }
     work
 }
@@ -182,8 +182,12 @@ priv fn path_of(line: str) -> str {
 
 /// What the knowledge, the ledger and the local entries of `root` hold.
 priv fn watched_files(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    files_in(root, WATCHED_PLACES)?
+}
+
+priv fn files_in(root: str, places: [str]) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
     let out: Vec<str> = []
-    for place in WATCHED_PLACES {
+    for place in places {
         let is_directory = target_at(join_path(root, place))? is .Some(found) && found.kind is .Dir
         if is_directory { out.append_move(files_under(root, place)?) }
     }
@@ -202,15 +206,28 @@ priv fn file_changes(before: [str], after: [str]) -> Vec<str> {
     out
 }
 
-/// The lines of the query `memory` for `steps`: each step, what Blood gives, the git commands that it
-/// runs and the files that it changes. The step `at` sets the time.
-priv fn memory_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
+/// A query of the reference that takes steps.
+priv struct StepQuery {
+    name: str
+    /// The directories whose files it compares.
+    places: Vec<str>
+    /// Whether the git commands of a step are put in order, for steps that run several at once in TypeScript.
+    sorted: bool = false
+    /// Whether `import_names` stand for paths in the steps and in the answers.
+    named: bool = false
+}
+
+/// The lines of the query `query` for `steps`: each step, what Blood gives, the git commands that it runs
+/// and the files that it changes. The step `at` sets the time.
+priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<str> needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
     let log = join_path(dir_name(root), "git.log")
     let lines: Vec<str> = []
     let time = std.time.parse_rfc3339(FIRST_TIME)?
-    let before = watched_files(root)?
+    let before = files_in(root, query.places)?
     for step in steps {
-        let words = items_of(parse_js(sample(compact_json(step)))?)
+        let whole = sample(compact_json(step))
+        if query.named { for (mark, value) in import_names(root) { whole = whole.replace(mark, value) } }
+        let words = items_of(parse_js(whole)?)
         let name = words[0].as_str() ?? ""
         lines.push(compact_json(step))
         if name == "at" {
@@ -218,21 +235,29 @@ priv fn memory_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Gua
             lines.push("ok nothing")
             continue
         }
-        provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try memory_act(root, name, words[1..].to_vec())))) }
+        provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try import_act(root, name, words[1..].to_vec())))) }
+        let commands: Vec<str> = []
         for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
-            if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { lines.push("git${halves.after}") }
+            if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { commands.push("git${halves.after}") }
         }
+        if query.sorted { commands.sort_by { a, b => utf16_cmp(a, b) } }
+        lines.append_move(commands)
         std.sys.Fs.remove(log) ?? ()
-        let after = watched_files(root)?
+        let after = files_in(root, query.places)?
         lines.append_move(file_changes(before, after))
         before = after
     }
     lines
 }
 
-/// Runs `steps` in a new repository for each version, and compares everything that `memory_lines` gives.
+/// Runs `steps` of the query `memory`, as `assert_same_steps` does.
+priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "memory", places: WATCHED_PLACES.to_vec() })?
+}
+
+/// Runs `steps` in a new repository for each version, and compares everything that `step_lines` gives.
 /// `kept` says whether the answers belong to the recording.
-priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     let mine = std.path.join(home, "blood")
     std.sys.Fs.make_dir_all(home)?
@@ -240,7 +265,9 @@ priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.j
         for root in [std.path.join(home, "typescript"), mine.clone()] { build_fixture(root, "git init -q; git commit -q --allow-empty -m first; git tag base; mkdir .ari; echo '{}' >.ari/config.json")? }
         std.sys.Fs.remove(std.path.join(home, "git.log"))?
         let given = given_json(home, js_list(steps.to_vec()))?
-        let expected = if kept { answer(mut r, title, home, "memory", [given])? } else { reference_text(r, home, "memory", [given])? }
-        assert_same(title, expected, std.text.join(memory_lines(mine, steps)?, "\n").replace(mine, "<root>"))
+        let expected = if kept { answer(mut r, title, home, query.name, [given])? } else { reference_text(r, home, query.name, [given])? }
+        let given_back = std.text.join(step_lines(mine, steps, query)?, "\n").replace(mine, "<root>")
+        if query.named { for (mark, value) in import_names(mine) { given_back = given_back.replace(value, mark) } }
+        assert_same(title, expected, given_back)
     }
 }

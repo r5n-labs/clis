@@ -1,0 +1,143 @@
+namespace ariadne
+
+/// A repository without the example hooks that some versions of git put there.
+priv const BARE_HOOKS: str = "umask 022\ngit init -q\nrm -rf .git/hooks\n"
+priv const OWN_HOOK: str = "printf '#!/bin/sh\\nmake lint\\n'"
+priv const OLD_HOOK: str = "printf '#!/bin/sh\\n# ari:managed\\nexec ari old\\n'"
+/// What is asked about a repository in which nothing keeps ari from its hooks.
+priv const HOOK_STEPS: str = "[[\"gitHookManager\"],[\"hookManagerFile\"],[\"gitHooksDirectory\"],[\"gitHooksInstalled\"],[\"planGitHookRemoval\"],[\"planGitHooks\"],[\"installGitHooks\"],[\"hookFile\",\".git/hooks/pre-commit\"],[\"hookFile\",\".git/hooks/pre-push\"],[\"gitHooksInstalled\"],[\"planGitHooks\"],[\"installGitHooks\"],[\"planGitHookRemoval\"],[\"uninstallGitHooks\"],[\"hookFile\",\".git/hooks/pre-commit\"],[\"hookFile\",\".git/hooks/pre-push\"],[\"uninstallGitHooks\"]]"
+/// What is asked about a repository whose hooks belong to somebody else.
+priv const MANAGER_STEPS: str = "[[\"gitHookManager\"],[\"hookManagerFile\"],[\"planGitHooks\"],[\"installGitHooks\"],[\"hookFile\",\".git/hooks/pre-commit\"],[\"gitHooksInstalled\"],[\"uninstallGitHooks\"]]"
+
+priv fn git_hook_scenarios() -> Vec<GitScenario> {
+    let hooks: [(str, str); 12] = [
+        ("plain", ""),
+        ("no-directory-yet", "rm -rf .git/hooks\n"),
+        ("old", "mkdir .git/hooks\n$OLD_HOOK >.git/hooks/pre-commit\n$OLD_HOOK >.git/hooks/pre-push\nchmod 755 .git/hooks/pre-commit\n"),
+        ("one-old", "mkdir .git/hooks\n$OLD_HOOK >.git/hooks/pre-push\nchmod 700 .git/hooks/pre-push\n"),
+        ("foreign", "mkdir .git/hooks\n$OWN_HOOK >.git/hooks/pre-commit\n"),
+        ("both-foreign", "mkdir .git/hooks\n$OWN_HOOK >.git/hooks/pre-commit\n$OWN_HOOK >.git/hooks/pre-push\n"),
+        ("foreign-and-old", "mkdir .git/hooks\n$OWN_HOOK >.git/hooks/pre-push\n$OLD_HOOK >.git/hooks/pre-commit\nchmod 755 .git/hooks/*\n"),
+        ("empty", "mkdir .git/hooks\n: >.git/hooks/pre-commit\n"),
+        ("no-text", "mkdir .git/hooks\nprintf '\\377# ari:managed\\n' >.git/hooks/pre-commit\nprintf '\\377' >.git/hooks/post-merge\n"),
+        ("dangling", "mkdir .git/hooks team\nln -s ../../team/check .git/hooks/pre-commit\n"),
+        ("linked", "mkdir .git/hooks team\n$OLD_HOOK >team/check\nln -s ../../team/check .git/hooks/pre-commit\n"),
+        ("folder", "mkdir -p .git/hooks/pre-commit\n"),
+    ]
+    let managers: [(str, str); 21] = [
+        ("hooks-path", "git config core.hooksPath .githooks\n"),
+        ("hooks-path-runs-ari", "git config core.hooksPath .githooks\nmkdir .githooks\necho 'ari scope --staged' >.githooks/pre-commit\necho 'exec ari verify --x' >.githooks/pre-push\n"),
+        ("hooks-path-runs-half", "git config core.hooksPath .githooks\nmkdir .githooks\necho 'ari scope --staged' >.githooks/pre-commit\n"),
+        ("hooks-path-absolute", "git config core.hooksPath \"$$(pwd -P)/shared hooks\"\nmkdir 'shared hooks'\necho 'ari scope --staged' >'shared hooks/pre-commit'\necho 'ari verify' >'shared hooks/pre-push'\n"),
+        ("hooks-path-home", "git config core.hooksPath '~/none'\n"),
+        ("hooks-path-usual", "git config core.hooksPath .git/hooks\n"),
+        ("hooks-path-and-lefthook", "git config core.hooksPath a\n: >lefthook.yml\n"),
+        ("lefthook-yml", "printf 'pre-commit:\\n  commands: {}\\n' >lefthook.yml\n"),
+        ("lefthook-runs-ari", "printf 'a: ari scope --staged\\nb: ari verify\\n' >lefthook.yml\n"),
+        ("lefthook-runs-half", "printf 'b: ari verify\\n' >lefthook.yaml\n"),
+        ("lefthook-json", "echo '{\"a\":\"ari scope --staged\",\"b\":\"ari verify\"}' >lefthook.json\n"),
+        ("lefthook-toml", ": >lefthook.toml\n"),
+        ("lefthook-hidden", ": >.lefthook.yml\n"),
+        ("lefthook-hidden-toml", ": >.lefthook.toml\n"),
+        ("lefthook-two", ": >.lefthook.yml\necho 'ari scope --staged ari verify' >lefthook.toml\n"),
+        ("lefthook-folder", "mkdir lefthook.yml\n"),
+        ("lefthook-dangling", "ln -s none lefthook.yml\nmkdir .husky\n"),
+        ("husky", "mkdir .husky\n"),
+        ("husky-runs-ari", "mkdir .husky\necho 'ari scope --staged' >.husky/pre-commit\necho 'ari verify' >.husky/pre-push\n"),
+        ("husky-folders", "mkdir -p .husky/pre-commit .husky/pre-push\n"),
+        ("husky-and-old", "mkdir .husky .git/hooks\n$OLD_HOOK >.git/hooks/pre-commit\nchmod 755 .git/hooks/pre-commit\n"),
+    ]
+    let out: Vec<GitScenario> = []
+    for (name, script) in hooks { out.push(GitScenario { name: name.clone(), script: "$BARE_HOOKS$script", questions: HOOK_STEPS }) }
+    for (name, script) in managers { out.push(GitScenario { name: name.clone(), script: "$BARE_HOOKS$script", questions: MANAGER_STEPS }) }
+    let own = git_hook_script("pre-commit") ?? ""
+    out.push(GitScenario { name: "own-without-permission", script: "${BARE_HOOKS}mkdir .git/hooks\ncat >.git/hooks/pre-commit <<'END'\n${own}END\n", questions: HOOK_STEPS })
+    out.push(GitScenario { name: "hooks-path-empty", script: "${BARE_HOOKS}git config core.hooksPath ''\n", questions: "[[\"gitHookManager\"]]" })
+    out.push(GitScenario {
+        name: "main-tree", script: "${BARE_HOOKS}git commit -q --allow-empty -m one\ngit worktree add -q ../linked-tree\n",
+        questions: "[[\"gitHooksDirectory\"]]",
+    })
+    out.push(GitScenario {
+        name: "linked-tree", script: ":\n",
+        questions: "[[\"gitHooksDirectory\"],[\"planGitHooks\"],[\"installGitHooks\"],[\"hookFile\",\"../main-tree/.git/hooks/pre-push\"],[\"gitHooksInstalled\"],[\"uninstallGitHooks\"]]",
+    })
+    out
+}
+
+/// What Blood gives for the question `name` of the query `git-hooks`.
+priv fn git_hook_answer(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Store } fails { clikit.Fault } {
+    match name {
+        "gitHookManager" => {
+            let .Some(manager) = git_hook_manager(root)? else { return clikit.str_json("null") }
+            clikit.str_json(compact_json(js_object([("hint", clikit.str_json(manager.hint)), ("lines", texts_json(manager.lines)), ("name", clikit.str_json(manager.name)), ("runsAri", .Bool(manager.runs_ari))])))
+        },
+        "gitHooksDirectory" => clikit.str_json(git_hooks_directory(root)?),
+        "gitHooksInstalled" => clikit.str_json("${git_hooks_installed(root)?}"),
+        "hookFile" => {
+            let file = join_path(root, text_at(args, 0))
+            if exists_at(file) { texts_json([read_file(file)?, octal_mode(file)]) } else { .Null }
+        },
+        "hookManagerFile" => .Bool(hook_manager_file(root)),
+        "installGitHooks" => hook_files_json(install_git_hooks(root)?),
+        "uninstallGitHooks" => hook_files_json(uninstall_git_hooks(root)?),
+        "planGitHookRemoval" => planned_hooks_json(plan_git_hook_removal(root)?, false),
+        "planGitHooks" => planned_hooks_json(plan_git_hooks(root)?, true),
+        _ => fail plain_fault("No question $name"),
+    }
+}
+
+priv fn hook_file_members(file: GitHookFile) -> Vec<(str, std.json.Value)> {
+    [("action", action_json(file.action)), ("hook", clikit.str_json(file.hook)), ("path", clikit.str_json(file.path))]
+}
+
+/// The JSON text of `files`, as the query gives it.
+priv fn hook_files_json(files: [GitHookFile]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for file in files { out.push(js_object(hook_file_members(file))) }
+    clikit.str_json(compact_json(js_list(out)))
+}
+
+priv fn planned_hooks_json(planned: [PlannedGitHook], scripts: bool) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for hook in planned {
+        let members = hook_file_members(hook.file)
+        if scripts { members.push(("script", clikit.str_json(hook.script))) }
+        out.push(js_object(members))
+    }
+    clikit.str_json(compact_json(js_list(out)))
+}
+
+/// Builds `scenarios` below `dir` for a user whose home that is.
+priv fn build_hook_trees(dir: str, scenarios: [GitScenario]) needs { Store } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
+    }
+}
+
+test "git-hooks: the hooks of git are planned, written and removed as in TypeScript, never beside those of others" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("git-hooks")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-git-hooks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let scenarios = git_hook_scenarios()
+        let (theirs, mine) = (std.path.join(dir, "typescript"), std.path.join(dir, "blood"))
+        for tree in [theirs.clone(), mine.clone()] {
+            std.sys.Fs.make_dir_all(tree)?
+            build_hook_trees(tree, scenarios)?
+        }
+        let expected = ""
+        provide { std.sys.Env.Fixed(logged_git(theirs)?) } {
+            expected = answer(mut r, "answers", theirs, "git-hooks", [given_json(theirs, asked_git(scenarios, false)?)?])?
+        }
+        assert expected.contains(" git <")
+        provide { std.sys.Env.Fixed(logged_git(mine)?) } {
+            let lines = answer_lines(mine, scenarios, false) { root, name, args => thrown_line(try git_hook_answer(root, name, args)) }?
+            assert_same("answers", expected, std.text.join(lines, "\n").replace(mine, "<dir>"))
+        }
+        assert git_hook_script("pre-merge").is_none()
+        assert git_hook_script("pre-push") is .Some(script) && expected.contains(compact_json(clikit.str_json(script)))
+        close_recording(r)?
+    }
+}

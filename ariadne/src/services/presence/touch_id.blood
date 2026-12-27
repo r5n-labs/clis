@@ -1,0 +1,134 @@
+namespace ariadne
+
+priv const OSASCRIPT: str = "/usr/bin/osascript"
+priv const TOUCH_ID_PATH: str = "/usr/bin:/bin"
+priv const TOUCH_ID_TIMEOUT_MS: u64 = 60_000
+/// How long the program may take to end by itself after that.
+priv const TOUCH_ID_GRACE_MS: u64 = 1_000
+priv const TOUCH_ID_TIMEOUT: str = "timeout"
+/// The exit code of a program that is told to end.
+priv const TERMINATED_CODE: u64 = 143
+priv const TOUCH_ID_SCRIPT: str = """
+    ObjC.import("LocalAuthentication");
+    ObjC.import("Foundation");
+    function run(argv) {
+      const mode = argv[0];
+      const reason = argv[1];
+      const limit = Number(argv[2]);
+      const policy = $$.LAPolicyDeviceOwnerAuthenticationWithBiometrics;
+      const context = $$.LAContext.alloc.init;
+      const failure = Ref();
+      const finish = (result) => {
+        context.invalidate;
+        return JSON.stringify(result);
+      };
+      if (!context.canEvaluatePolicyError(policy, failure)) {
+        return finish({ ok: false, code: failure[0] ? Number(failure[0].code) : -1 });
+      }
+      if (mode === "check") return finish({ ok: true, code: 0 });
+      if (mode === "non-interactive") context.interactionNotAllowed = true;
+      const state = { done: false, ok: false, code: 0 };
+      context.evaluatePolicyLocalizedReasonReply(policy, reason, (success, error) => {
+        state.ok = success === true;
+        state.code = success === true ? 0 : Number(error.code);
+        state.done = true;
+      });
+      const deadline = Date.now() + limit;
+      while (!state.done && Date.now() < deadline) {
+        $$.NSRunLoop.currentRunLoop.runUntilDate($$.NSDate.dateWithTimeIntervalSinceNow(0.05));
+      }
+      return finish(state.done ? { ok: state.ok, code: state.code } : { ok: false, code: "timeout" });
+    }
+    """
+/// The answers of the system that mean that the person did not confirm.
+priv const REFUSED_TOUCHES: [(i64, str); 5] = [
+    (-1, "the fingerprint was not recognised"),
+    (-2, "the dialog was cancelled"),
+    (-3, "the password fallback was chosen, which ari does not offer"),
+    (-4, "the system cancelled the dialog"),
+    (-9, "the dialog was cancelled"),
+]
+/// Those that mean that it cannot ask.
+priv const UNAVAILABLE_TOUCHES: [(i64, str); 5] = [
+    (-5, "no login password is set"),
+    (-6, "Touch ID is not available here"),
+    (-7, "no fingerprint is enrolled"),
+    (-8, "Touch ID is locked after too many attempts"),
+    (-1004, "no dialog can be shown from this session"),
+]
+
+/// `TouchIdMode`: `.Check` asks whether there is Touch ID and shows nothing.
+@derive(Copy, std.Eq, std.Show)
+pub enum TouchIdMode { Check, Confirm }
+
+/// `TouchIdOutcome`: what came of it, and why when nobody confirmed.
+@derive(std.Eq, std.Show)
+pub enum TouchIdOutcome {
+    Confirmed,
+    Refused(str),
+    Unavailable(str),
+}
+
+/// `TouchIdCommand`: the program that asks, and all that it gets as its environment.
+@derive(std.Eq, std.Show)
+priv struct TouchIdCommand {
+    argv: Vec<str>
+    vars: Vec<(str, str)>
+    /// How long the person has to answer.
+    limit_ms: u64 = TOUCH_ID_TIMEOUT_MS
+}
+
+/// `touchIdCommand`. The reason is an argument and never a part of the script.
+priv fn touch_id_command(mode: TouchIdMode, reason: str) -> TouchIdCommand needs { UserPlaces } fails { clikit.Fault } {
+    let vars: Vec<(str, str)> = [(HOME_VARIABLE, home_directory()?), (PATH_VARIABLE, TOUCH_ID_PATH)]
+    if std.sys.Env.var("LANG") is .Some(lang) { vars.push(("LANG", lang)) }
+    let word = match mode {
+        .Check => "check",
+        .Confirm => "confirm",
+    }
+    TouchIdCommand { argv: [OSASCRIPT, "-l", "JavaScript", "-e", TOUCH_ID_SCRIPT, word, reason.clone(), "$TOUCH_ID_TIMEOUT_MS"], vars }
+}
+
+/// `runTouchId`: runs `command` and reads its answer. A signal ends the program, and the dialog with it.
+priv fn ask_touch_id(command: TouchIdCommand) -> TouchIdOutcome needs { Programs } fails { clikit.Fault } {
+    let vars: Vec<(str, Option<str>)> = []
+    for v in command.vars { vars.push((v.0.clone(), .Some(v.1.clone()))) }
+    let ran = run_program(Program { argv: command.argv.clone(), vars, bare: true, limit_ms: command.limit_ms + TOUCH_ID_GRACE_MS })?
+    let code = if ran.timed_out { TERMINATED_CODE } else { exit_number(ran.exit) }
+    touch_id_outcome(decoded(ran.stdout.view_of()), decoded(ran.stderr.view_of()), code)
+}
+
+/// `touchIdOutcome`: what the answer `stdout` of the script means.
+priv fn touch_id_outcome(stdout: str, stderr: str, code: u64) -> TouchIdOutcome {
+    let printed = printed_touch(stdout)
+    if code != SUCCESS || printed.is_none() {
+        let (complaint, answer) = (js_trimmed(stderr), js_trimmed(stdout))
+        let said = if !complaint.is_empty() { complaint } else if !answer.is_empty() { answer } else { "it exited with code $code" }
+        return .Unavailable("$OSASCRIPT did not report a result: $said")
+    }
+    let .Some((ok, answer)) = printed else { return .Unavailable("") }
+    if ok { return .Confirmed }
+    if answer is .Str(word) && word == TOUCH_ID_TIMEOUT { return .Refused("nobody answered within ${TOUCH_ID_TIMEOUT_MS / 1_000} seconds") }
+    let number = touch_code(answer)
+    for (known, why) in REFUSED_TOUCHES { if known.to_f64() == number { return .Refused(why.clone()) } }
+    for (known, why) in UNAVAILABLE_TOUCHES { if known.to_f64() == number { return .Unavailable(why.clone()) } }
+    .Unavailable("LocalAuthentication failed with code ${js_number(number)}")
+}
+
+/// `parsedResult`: the members `ok` and `code` of the object in `stdout`.
+priv fn printed_touch(stdout: str) -> Option<(bool, std.json.Value)> {
+    let .Some(value) = parse_js_loosely(js_trimmed(stdout)) else { return .None }
+    let .Some(given) = field(value, "ok") else { return .None }
+    let .Bool(ok) = given else { return .None }
+    let code: std.json.Value = if field(value, "code") is .Some(own) { copied(own) } else { std.json.Value.Null }
+    .Some((ok, code))
+}
+
+/// `Number(code)` for the values that the script can print; no other one stands for an answer of the system.
+priv fn touch_code(code: std.json.Value) -> f64 {
+    match code {
+        .Number(n) => js_number_value(n.text),
+        .Null => 0.0,
+        _ => std.f64.NAN,
+    }
+}

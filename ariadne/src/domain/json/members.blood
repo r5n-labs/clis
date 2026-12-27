@@ -1,0 +1,71 @@
+namespace ariadne
+
+/// The one key that an object of JavaScript takes for something else than a member.
+priv const PROTOTYPE_KEY: str = "__proto__"
+
+/// The value of `key` in `members`.
+priv fn member_value(members: [(str, std.json.Value)], key: str) -> Option<std.json.Value> {
+    for (name, value) in members {
+        if name == key { return .Some(copied(value)) }
+    }
+    .None
+}
+
+/// `{ ...members, ...more }`: a key that both have keeps its place and gets the value of `more`.
+priv fn with_members(members: [(str, std.json.Value)], more: [(str, std.json.Value)]) -> Vec<(str, std.json.Value)> {
+    let out = members.to_vec()
+    for (key, value) in more {
+        if out.find_index({ entry => entry.0 == key }) is .Some(i) { out[i].1 = copied(value) } else { out.push((key.clone(), copied(value))) }
+    }
+    out
+}
+
+/// The members of the object `v`.
+priv fn json_members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    if v is .Object { keys, values } {
+        for i in 0..keys.len() { out.push((keys[i].clone(), copied(values[i]))) }
+    }
+    out
+}
+
+/// The members of `v` as `record` of banditypes reads them, which takes a list for an object with its places
+/// as keys; `.None` when `v` is neither.
+priv fn record_members(v: std.json.Value) -> Option<Vec<(str, std.json.Value)>> {
+    match v {
+        .Object { .. } => .Some(json_members(v).filter({ entry => entry.0 != PROTOTYPE_KEY })),
+        .List { items } => {
+            let out: Vec<(str, std.json.Value)> = []
+            for i in 0..items.len() { out.push(("$i", copied(items[i]))) }
+            .Some(out)
+        },
+        _ => .None,
+    }
+}
+
+/// `isDeepStrictEqual` of two values in JavaScript's shape: the order of keys does not count.
+priv fn is_same_json(a: std.json.Value, b: std.json.Value) -> bool {
+    match a {
+        .Object { keys, .. } => {
+            let own = json_members(b)
+            b is .Object { .. } && keys.len() == own.len() && json_members(a).all({ entry => member_value(own, entry.0) is .Some(other) && is_same_json(entry.1, other) })
+        },
+        .List { items } => {
+            let .Some(own) = list_items(b) else { return false }
+            if items.len() != own.len() { return false }
+            for i in 0..items.len() {
+                if !is_same_json(items[i], own[i]) { return false }
+            }
+            true
+        },
+        _ => a == b,
+    }
+}
+
+/// The items of the list `v`, or `.None` when it is none.
+priv fn list_items(v: std.json.Value) -> Option<Vec<std.json.Value>> {
+    let .List { items } = v else { return .None }
+    let out: Vec<std.json.Value> = []
+    for i in 0..items.len() { out.push(copied(items[i])) }
+    .Some(out)
+}

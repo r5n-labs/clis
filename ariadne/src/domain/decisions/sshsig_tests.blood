@@ -266,7 +266,8 @@ test "signer: a signature that ssh-keygen makes with a throwaway key is read who
         let real: Vec<str> = []
         for kind in ["ed25519", "ecdsa", "rsa"] { real.push(real_signature(t.path(), kind)?) }
         let _ = assert_same_signatures("whole", real, answer(mut r, "whole", t.path(), "signature-texts", [given_json(t.path(), texts_json(real))?])?)
-        assert signer_evidence(real[0])? == SignerEvidence { key_type: "ssh-ed25519", namespace_name: SIGNED_NAMESPACE, hash_algorithm: "sha512", touch: .None }
+        let own = signer_evidence(real[0])?
+        assert own == SignerEvidence { key_type: "ssh-ed25519", public_key: own.public_key.clone(), namespace_name: SIGNED_NAMESPACE, hash_algorithm: "sha512", touch: .None }
         let blobs: Vec<Vec<u8>> = []
         for text in real { blobs.push(signer_blob(text)?) }
         let cuts: Vec<str> = []

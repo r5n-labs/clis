@@ -31,6 +31,20 @@ test "clikit: prompt frames show the question, the choices and the keys" {
     assert plain(hinted, 40, 24) == "? Do?\n  › go     Start\n    leave  Stop\n  KEYS"
 }
 
+test "clikit: prompt frames dim what is disabled and say so without colour" {
+    let a = list_of("Do?", ["go", "leave", "stay"], 0)
+    a.choices[1].disabled = true
+    a.choices[2].disabled = true
+    a.choices[2].hint = "Broken"
+    assert plain(a, 40, 24) == "? Do?\n  › go\n    leave  not available\n    stay   Broken\n  KEYS"
+    let coloured = frame_of(a, Look { width: 40, height: 24, colour: true })
+    assert coloured.rows[2].text.contains("\u{1b}[2mleave\u{1b}[0m") && !coloured.rows[1].text.contains("\u{1b}[2m")
+    a.list.many = true
+    a.list.ticked = [true, true, false]
+    let ticks = frame_of(a, Look { width: 40, height: 24, colour: true })
+    assert ticks.rows[1].text.contains("\u{1b}[32m[x] ") && ticks.rows[2].text.contains("\u{1b}[2m[x] ")
+}
+
 test "clikit: prompt frames show the typed line with its cursor, or an example" {
     let a = Asked { message: "Message", keys: "KEYS", placeholder: "feat: x" }
     assert plain(a, 40, 24) == "? Message\n  › (feat: x)\n  KEYS"

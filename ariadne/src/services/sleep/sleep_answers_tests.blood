@@ -1,0 +1,58 @@
+namespace ariadne
+
+priv const SLEEP_PLACES: [str; 6] = [".ari/knowledge", ".ari/tasks", ".git/ari/journal", ".git/ari/local/knowledge", ".git/ari/locks", ".git/ari/sleep"]
+
+/// What Blood gives for the step `name` of the query `sleep` in the project `root`: a step of its own, or one
+/// of the query `memory`.
+priv fn sleep_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Guard, Store } fails { clikit.Fault } {
+    let state = join_path(root, STATE_PLACE)
+    let forced = args.len > 1 && (args[1].as_bool() ?? false)
+    .Some(match name {
+        "applyProposal" => applied_proposal_json(apply_proposal(root, join_path(root, text_at(args, 0)), forced)?),
+        "parseLedgerEntry" => ledger_record_json(parse_ledger_record(args[0], text_at(args, 1), text_at(args, 2))?),
+        "previewProposal" => proposal_preview_json(preview_proposal(root, join_path(root, text_at(args, 0)), forced)?),
+        "previewSleep" => sleep_preview_json(preview_sleep_pass(root)?),
+        "previewUndo" => undo_preview_json(preview_undo(root, given_text(args, 0))?),
+        "readLedger" => {
+            let out: Vec<std.json.Value> = []
+            for record in read_ledger(state)? { out.push(ledger_record_json(record)) }
+            js_list(out)
+        },
+        "readSleepFacts" => sleep_due_json(read_sleep_facts(root, args[0].as_bool() ?? false)?),
+        "restoreKnowledge" => entry_json(restore_knowledge(root, join_path(state, "local"), text_at(args, 0))?),
+        "sleep" => sleep_report_json(run_sleep_pass(root)?),
+        "sleepDue" => sleep_due_json(sleep_facts_of(args[0])),
+        "sleepWhenPending" => if sleep_when_pending(root)? is .Some(report) { sleep_report_json(report) } else { .Null },
+        "undoneBy" => {
+            let undone = undone_by(read_ledger(state)?)
+            let out: Vec<std.json.Value> = []
+            for i in 0..undone.len() { out.push(texts_json([undone.keys_view()[i].clone(), undone.values_view()[i].clone()])) }
+            js_list(out)
+        },
+        "undoSleep" => undo_report_json(undo_sleep(root, given_text(args, 0))?),
+        _ => return memory_act(root, name, args)?,
+    })
+}
+
+priv fn ledger_record_json(record: LedgerRecord) -> std.json.Value {
+    match record {
+        .Work(entry) => ledger_entry_json(entry),
+        .Undo { id, at, undo } => ledger_undo_json(id, at, undo),
+    }
+}
+
+priv fn sleep_facts_of(v: std.json.Value) -> SleepFacts {
+    SleepFacts {
+        journaled: member_texts(v, "journaled"), active_bytes: count_of(v, "activeBytes"), max_bytes: count_of(v, "maxBytes"), clusters: count_of(v, "clusters"), notes: count_of(v, "notes"), decisions: count_of(v, "decisions"),
+        stale: count_of(v, "stale"),
+    }
+}
+
+priv fn count_of(v: std.json.Value, key: str) -> u64 {
+    if v.get_view(key) is .Some(n) { n.as_u64() ?? 0 } else { 0 }
+}
+
+/// Runs `steps` of the query `sleep`, as `assert_same_steps` does.
+priv fn assert_same_sleep(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "sleep", places: SLEEP_PLACES.to_vec(), sorted: true })?
+}

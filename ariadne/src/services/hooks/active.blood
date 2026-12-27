@@ -12,6 +12,8 @@ priv struct ActiveWorkspace {
     root: str
     config: AriConfig
     state: str
+    /// Where the knowledge of this clone is that no commit holds.
+    local: str
     main_checkout: str
     /// None when no task is active, or the one that was is done or gone.
     task: Option<Task> = .None
@@ -31,7 +33,7 @@ priv fn open_active_workspace_at(root: str, place: GitPlace) -> ActiveWorkspace 
 }
 
 priv fn active_workspace_of(root: str, move config: AriConfig, place: GitPlace) -> ActiveWorkspace needs { std.sys.Fs } fails { clikit.Fault } {
-    let out = ActiveWorkspace { root: root.clone(), config, state: place.state.clone(), main_checkout: main_checkout(place.common, root) }
+    let out = ActiveWorkspace { root: root.clone(), config, state: place.state.clone(), local: local_directory_in(place.common), main_checkout: main_checkout(place.common, root) }
     let .Some(pointer) = read_active(place.state)? else { return out }
     let id = pointer.task
     if !task_ids(root)?.contains(id) {

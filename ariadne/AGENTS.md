@@ -30,18 +30,18 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`); paths by the rules of `node:path` (`paths.blood`) |
 | `domain/markdown/` | quoting (`quote.blood`), the sections of a document (`sections.blood`) and what instructions import with `@` (`imports.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
-| `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
+| `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal, knowledge entries, snapshots and the ledgers of the sleep pass and of imports |
 | `domain/workflow/` | what a stage and the next step come to: a design and its sections (`design.blood`), the classes of gate results (`outcomes.blood`), the limit of a review (`review_limit.blood`), the next action (`next.blood`) |
 | `domain/review/` | the rules of a review: which names of a change could configure the reviewer (`copy_names.blood`, `launchers.blood`), the prompt (`prompt.blood`, `argus_section.blood`), the verdict (`verdict.blood`), what argus prints (`argus_report.blood`) and the answers to it (`argus_answers.blood`) |
 | `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
 | `domain/decisions/` | what stands in an SSH signature (`sshsig.blood`), a public key (`public_key.blood`) and an allowed signers file (`allowed_signers.blood`, `signer_options.blood`) |
 | `domain/shell/` | a shell command line: its pieces (`scan.blood`), commands and words (`words.blood`), braces (`braces.blood`), programs and their options (`programs.blood`, `sed.blood`), names and paths (`places.blood`), and what one command passes on to a later one (`flow.blood`) |
 | `domain/hooks/` | the agents that ari knows (`adapters.blood`), the types of their hooks (`hook_types.blood`), what is in a payload (`payload.blood`) |
-| `domain/knowledge/` | what is common to all entries: the ranking of a search (`ranking.blood`, `natural_log.blood`), the words of a task (`content_terms.blood`), how alike two texts are (`similarity.blood`, `entry_differences.blood`), which entries a filter keeps (`entry_filter.blood`) and whether two scopes meet (`scope_overlap.blood`, `scope_tokens.blood`) |
+| `domain/knowledge/` | what is common to all entries: the ranking of a search (`ranking.blood`, `natural_log.blood`), the words of a task (`content_terms.blood`), how alike two texts are (`similarity.blood`, `entry_differences.blood`), which entries a filter keeps (`entry_filter.blood`), whether two scopes meet (`scope_overlap.blood`, `scope_tokens.blood`), what done tasks used (`usage.blood`), when a sleep is due (`sleep_due.blood`) and what it leaves to others (`sleep_candidates.blood`) |
 | `domain/run/` | what `ari run` keeps: the lines of a turns file (`turns.blood`), what an agent used (`usage.blood`), the totals of a task (`totals.blood`), a lease (`lease.blood`) and what a worker reports (`worker_result.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
 | `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`), whole directories (`trees.blood`) and the terminal of a command with `--json` (`console.blood`) |
-| `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`), the programs that the repository names (`trusted_process.blood`), agents (`agent_process.blood`) and their variables (`environment.blood`) |
+| `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`) and the one of cli-core for a file (`file_lock.blood`), who a process is (`identity.blood`, `space.blood`), the programs that the repository names (`trusted_process.blood`), agents (`agent_process.blood`) and their variables (`environment.blood`) |
 | `services/run/` | the files of the runs: their paths (`paths.blood`), the ledger (`ledger.blood`, `turns_file.blood`), the logs (`log.blood`), the totals (`totals.blood`), and how long they stay (`retention.blood`) |
 | `services/run_queue/` | the runs that share a repository: leases (`lease.blood`), the lock (`lock.blood`), git in a worktree of the run (`queue_git.blood`), the place of the worktrees (`location.blood`), the branch and what stands on it (`branch.blood`, `tip.blood`), who holds a task (`claims.blood`), and the ari that works on one (`worker.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
@@ -50,14 +50,18 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/review/` | the copy for a reviewer (`review_copy.blood`, `copy.blood`), the git that works in it (`copy_git.blood`) and its repository (`isolated_repository.blood`); what `ari review` and the gate do with it (`command.blood`, `run.blood`, `stored.blood`); how argus is started (`argus_process.blood`), asked (`argus_evidence.blood`) and answered (`argus_verdicts.blood`), where it keeps its state (`argus_state.blood`) and which candidates a reviewer may answer (`argus_offer.blood`) |
 | `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
 | `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`), new entries before they are written (`drafts.blood`), notes, lists, searches and archives (`entries.blood`), and an entry that replaces another (`supersede.blood`) |
-| `services/sleep/` | the ledger of changes to the knowledge that can be undone (`ledger.blood`) and what an entry of it says about them (`changes.blood`) |
+| `services/sleep/` | the ledger of changes to the knowledge that can be undone (`ledger.blood`) and what an entry of it says about them (`changes.blood`), the pass (`pass.blood`), a proposal (`proposal.blood`, `rehearsal.blood`, `apply.blood`), what takes both back (`undo.blood`) and their JSON (`views.blood`) |
+| `services/snapshots/` | the plans of tasks that outlive a context: their files (`history.blood`), saving (`save.blood`), giving back (`restore.blood`) and showing them (`list.blood`) |
+| `services/memory_import/` | the memory that Claude Code keeps beside ari: where it is (`locate.blood`), what its files hold (`scan.blood`), what became of each (`status.blood`, `candidates.blood`), and a proposal that makes entries of them (`proposal.blood`, `apply.blood`, `undo.blood`, `ledger.blood`) |
 | `services/context/` | what an agent reads before a task: the parts that always stand in it (`fixed.blood`), those that may be left out (`candidates.blood`, `failure.blood`), how they fit into a budget (`layout.blood`), the result (`pack.blood`) and `build_context` (`context.blood`) |
-| `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`) |
-| `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
-| `services/doctor/` | what `ari doctor` finds (`result.blood`) |
+| `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`), the hooks of ari in a settings file (`hook_set.blood`), in those of a project (`install.blood`) and of a user (`user_hooks.blood`), and the hooks of git (`git_hooks.blood`) |
+| `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
+| `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
+| `services/doctor/` | what `ari doctor` finds (`result.blood`), and whether Claude Code keeps a memory of its own (`auto_memory.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
+| `services/presence/` | how a person shows that they are there: the way that counts (`method.blood`), a touch of a security key (`challenge.blood`), Touch ID (`touch_id.blood`), a key press (`terminal.blood`), the question itself (`confirm.blood`), one at a time (`turn.blood`), what a person has chosen (`preference.blood`) and what they let agents start (`agents.blood`), and the service that only the entry point provides (`service.blood`) |
 | `services/verify/` | the records and contracts of earlier commits (`record_history.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
@@ -252,17 +256,62 @@ The guard of `privacy-guard.ts` stands on them, and everything that ari writes i
 | `failureParts(failure, { commandOutput })`, `detailLine`, `summaryLine` | `failure_parts(failure, command_output)`, `detail_line`, `summary_line`, for the prompt of a run too |
 
 - **Never take `std.f64.ln` for a score.** It differs from the logarithm of JavaScript in the last bit for one number in ten, and two entries with the same score then change places. `natural_log` rounds every value correctly.
-- A change of an entry runs inside `with_sleep_lock` and reads the entry again there; a new entry takes its id inside `with_knowledge_ids_lock`. A change of more than one file goes through `write_ledger` and `carry_out_logged` first, so that a change that stops half way says how to take it back. Reading the ledger and undoing an entry of it come with the sleep pass.
+- A change of an entry runs inside `with_sleep_lock` and reads the entry again there; a new entry takes its id inside `with_knowledge_ids_lock`. A change of more than one file goes through `write_ledger` and `carry_out_logged` first, so that a change that stops half way says how to take it back.
 - A caller builds the guard before it takes a lock, and writes through it inside.
 - The bytes of a context are part of its contract: agents keep it by its `sha256`. Every length in `layout.blood` is one of bytes, and `footer_reserve` counts on the longest last line that can come out. Change neither without the sweeps of `context_tests.blood`, which ask for the context at one budget after another.
 - Text that a person, an agent or a check wrote gets into the context only through `quoted`, `item_text`, `fenced_block`, `code_span` or `one_line`. The story `quoting` has a text for every line end and every start of a block of Markdown.
 - The query `memory` does the same steps in a repository for each version and compares the answers, the commands of git and the files of the knowledge, the ledger, the local entries and the journal after each. `StandingClock` and `StandingDate` hold the time still.
+
+## Sleep
+
+| TypeScript | Here |
+|------------|------|
+| `sleep(root)`, `previewSleep(root)`, `sleepWhenPending(root)` | `run_sleep_pass(root)`, `preview_sleep_pass(root)`, `sleep_when_pending(root)`, which gives nothing when no pass was due |
+| `readSleepFacts(root, { candidates })`, `sleepDue(facts)` | `read_sleep_facts(root, with_candidates)`, `sleep_due(facts)`, whose reasons are empty when no pass is due, and `sleep_due_json(facts)` |
+| `applyProposal(root, file, { force })`, `previewProposal` | `apply_proposal(root, file, force)`, `preview_proposal(root, file, force)` |
+| `undoSleep(root, id)`, `previewUndo(root, id)`, `restoreKnowledge(root, local, id)` | `undo_sleep(root, id)`, `preview_undo(root, id)`, `restore_knowledge(root, local, id)` |
+| `readLedger(state)`, `undoneBy(entries)`, `isNoteSupersede(entry)` | `read_ledger(state)` gives `LedgerRecord`, either `.Work` or `.Undo`; `undone_by(records)`, `is_note_supersede(entry.work)` |
+| `snapshotOf(bytes)`, `readFileSnapshot(value, path)`, `readSha256` | `snapshot_of(bytes)` gives `FileSnapshot`, which holds the bytes; `read_file_snapshot`, `read_sha256` |
+| `candidatesOf`, `doneTasks`, `creditedUses`, `survivorFinder`, `rehearsalWindow` | `candidates_of`, `finished_tasks`, `credited_uses`, `has_survivor`, `measured_tasks(tasks, count)` |
+| `contextIds(journal)` | `context_ids(journal)` |
+
+- The documents of `ari memory --sleep --json` come from `views.blood`: `sleep_report_json`, `sleep_preview_json`, `applied_proposal_json`, `proposal_preview_json`, `undo_report_json` and `undo_preview_json`. A caller prints `warnings` on stderr as well.
+- `apply_proposal` takes the lock of the ledger, then that of the ids, then that of the local entries, and gives the last two back before it writes to a task, whose lock another ari may hold for long. Keep this order in everything that takes two of them.
+- What a proposal says is checked again under these locks, and what it does stands in the ledger before the first file changes. An undo is written down once it is done, since a second undo carries on where the first one stopped.
+- A pass, a proposal and an undo read everything before they write anything, and a file that cannot be read stops them. An undo gives back the bytes that the ledger kept, never an entry that ari wrote anew.
+- The query `sleep` works like the query `memory` and knows its steps too. It also compares the tasks and the locks, and puts the git commands of a step in order, because TypeScript runs some of them at once. `carry_out_steps` prepares a project for a test with the same steps.
+
+## Snapshots and the import of a memory
+
+| TypeScript | Here |
+|------------|------|
+| `saveSnapshot(root, { task, reason, trigger })` | `save_snapshot(root, SnapshotOptions { task, reason, trigger })`; `saved` is false when the newest snapshot of the task holds the same plan |
+| `snapshotAutomatically(root, task, trigger)` | `snapshot_automatically(root, task, trigger)`, which gives an id, a warning or neither, and fails only when a signal ends ari |
+| `restoreSnapshot(root, id, { dryRun })` | `restore_snapshot(root, id, dry_run)`; `restore_notice(report)` is the line for a person |
+| `listSnapshots(root, { task })`, `showSnapshot(root, id)` | `list_snapshots(root, task)`, `show_snapshot(root, id)` |
+| `readSnapshots(state)`, `readSnapshot(state, id)`, `parseSnapshotEntry` | `read_snapshots(state)` gives `SnapshotHistory { entries, unreadable }`; `read_snapshot(state, id)`, `parse_snapshot_entry` |
+| `importContext(root, environment, cwd)` | `import_context(root, cwd)`; the environment is the one of the process |
+| `importCandidates(context, from)`, `applyImport`, `previewImport` | `import_candidates(context, from)`, `apply_import(context, file, from)`, `preview_import(context, file, from)` |
+| `undoImport(context, id)`, `previewImportUndo` | `undo_import(context, id)`, `preview_import_undo(context, id)` |
+| `pendingImport(root, environment)`, `importHint(input, off)` | `pending_import(root, cwd, capped)`, `import_hint(context, capped, off)`; with `capped` both fail with the tag `ImportReadCap` instead of reading more than a hint is worth |
+| `importHintLines(pending)` | `import_hint_lines(pending)` |
+| `readImportLedger(local)`, `liveImports(entries)`, `undoneImports(entries)` | `read_import_ledger(local)`, `live_imports(records)`, `undone_imports(records)` |
+| `locateClaudeMemory(input)`, `scanMemoryDirectory(directory)` | `locate_claude_memory(context, from)`, `scan_memory_directory(directory)` |
+| `autoMemoryDecisionAt`, `installDecides`, `checkAutoMemory` | `auto_memory_decision_at(root, checkout)`, `install_decides(decision)`, `check_auto_memory(root)` |
+
+- The documents of the commands come from `saved_snapshot_json`, `restore_report_json`, `snapshot_listing_json`, `snapshot_view_json`, `import_candidates_json`, `applied_import_json` and `undone_import_json`. A caller prints `warnings` on stderr as well.
+- A hint that fails is no hint of nothing: a caller that must go on shows no hint, or says why there is none, but never says that all files were decided about.
+- `apply_import` takes the lock of the imports, then that of the ids, then that of the local entries; an undo takes that of the sleep ledger behind the first. What a proposal says is checked before ari waits and again under the locks, with the files read anew.
+- What an import creates stands in its ledger before the first file is written, so an import that stops half way fails with the tag `ImportInterrupted` and can be undone. A restore writes its entry of the history afterwards, like TypeScript.
+- Everything that Claude Code keeps lies in the home of a person. The steps of the query `import` go through `import_act`, which calls `require_own_home` before each of them, and the script does the same with `requireOwnHome`. Call neither `locate_claude_memory` nor `auto_memory_decision_at` in a test without it.
+- The query `snapshots` works like the query `sleep` and knows its steps too, and the query `import` knows those of both. In the steps of `import`, `<home>` and `<project>` stand for the home and for the name that Claude Code gives the project.
 
 ## Waits and signals
 
 TypeScript registers a clean-up for a signal in 15 places, and some of them run git or remove a worktree, which a signal handler cannot do. Here no handler does anything: `main` holds SIGHUP, SIGINT and SIGTERM back with `Interrupts.Live`, every wait hears them, and the clean-ups run on the ordinary way out.
 
 - **Every blocking wait goes through `platform/`**: `run_program`, `run_command` and `run_git` for a child, `with_lock` for a lock, `pause(ms)` for a moment, `read_input(most)` for the standard input, `Interrupts.wait(ns)` in a loop of your own. `scripts/waits.test.ts` refuses `Clock.sleep`, `Process.run`, `spawn_io` and the like anywhere else. A question to a person goes through `clikit.Console`, whose failure for a signal has the same tag; the watcher of ari hears that signal as well.
+- **`launch` in `platform/launch.blood` starts every program**, and it never gives the system a relative path: some versions of macOS look one up from the directory of the program, others from that of ari. `/usr/bin/env` runs a relative program from its own directory, so that it still sees the name that it was given. A program that the system would refuse, or whose name holds a `=`, gets its whole path instead.
 - The wait that a signal arrives in fails with the tag `clikit.SIGNAL_TAG`, and every later wait, child and lock fails at once in the same way. So a caller that swallows the failure cannot go on to write a record. `exec` then ends with 129, 130 or 143, whatever the command made of it, and writes nothing about it.
 - **Clean up with `defer` or `errdefer`** in the line after the resource was taken. There is no gap in which a signal could leave it behind. A child that runs when the signal arrives is told to end, has two seconds, is killed then, and has ended before the clean-ups run.
 - A clean-up that waits itself, such as `git worktree remove`, runs inside `provide { Interrupts.Unheard } { .. }`: it hears nothing, so it must be short.
@@ -520,6 +569,29 @@ priv struct FinishedStage {
 - The program that signs talks to the person. `run_aloud` gives it the standard input of ari and passes on what it says while it runs; use `run_program` for everything that asks nobody.
 - `fixtures/stand-ins/ssh-keygen` signs in the clear for the recorded stories. No word of the real program may get into a recording, because its versions differ; `decision-real.txt` holds only whether a signature was good.
 
+## Presence
+
+| TypeScript | Here |
+|------------|------|
+| `resolvePresence(root)` | `resolve_presence(root)?` gives a `PresenceChoice`: `.Key { setup, require_verified, pinned }`, `.TouchId` or `.Terminal`; `method_of(choice)` names it |
+| `confirmPresence(choice, { digest, kept, reason, screen })` | `confirm_presence(choice, PresenceRequest { digest, reason, screen, kept })?`, inside `one_touch_at_a_time` |
+| `oneTouchAtATime(method, use, kept)` | `one_touch_at_a_time(method, kept) { => .. }?` |
+| `pinnedSigner(presenceSigner(signer, requireVerified, kept), pinned, kept)` | `with_touch(signer, choice, kept)`: `signed_decision` then refuses a signature that shows no touch, or one of another key |
+| `requirePinnedKeys(choice, roots)`, `securityKeySignatures(roots)` | `require_pinned_keys(choice, roots)?`, `security_key_signatures(roots)?` |
+| `readAgentPermission()`, `agentsMayStart()`, `agentsMayOpenDialog()` | `read_agent_permission()?` gives `.Absent`, `.Valid(permission)` or `.Invalid(why)`; `agents_may_start()?`, `agents_may_open_dialog()?` |
+| `writeAgentPermission(method, key)`, `removeAgentPermission()`, `accountHomeMatch()` | the same names in snake case |
+| `readPresencePreference()` | `read_presence_preference()?` |
+| `PRESENCE_PROVIDERS` | the service `Presence` |
+| `applyTestPresence()` of the test helpers | the layer `Presence.StandIn` |
+
+- **`Presence` has no default layer, and only `ariadne.main` provides `Presence.Live`.** A command that asks a person says so with `Presence` in its `needs`. Give the service no default: a test that forgot the stand-in would open a dialog on the machine of a person.
+- No test opens a dialog, asks for a finger or a key, or uses a key of a person. `Presence.StandIn` answers what `ARI_TEST_PRESENCE` says (`accept`, `cancel`, `hold` or `unavailable`) and fails without it. A test of a command that asks a person starts `.build/helper`, which has the stand-in, and never `.build/ari`. `safety_tests.blood` looks for all this in the sources and in both programs.
+- A way that a person has chosen never gives way to another one, and a file that cannot be read permits nothing. Do not turn one of these failures into the next best way.
+- `require_touch` reads only what a signature says about itself. Call it after `verify_message` or `verify_signature` has accepted the signature.
+- The lock `~/.ari/confirm.lock` holds for both versions, because one touch must not answer two requests.
+- The stories of `presence_tests.blood` go through the query `decision-story`, with a nonce that is the same in every challenge. Signatures of security keys come from throwaway keys that `reference-presence.ts` makes from fixed seeds.
+- Whether the real dialog opens and a real key blinks is for a person to try: no test can show it.
+
 ## Agents, the active task and its scope
 
 | TypeScript | Here |
@@ -535,6 +607,29 @@ priv struct FinishedStage {
 
 - `hook_input` and `governing_projects` fail when they cannot tell what an agent is about to do. A hook that asks for permission denies then; never turn such a failure into "nothing found".
 - Add a repository to `scope_scenarios()` or `project_scenarios()` for a new question. Both versions also have to run the same git commands. A question whose answer depends on the letter case of file names goes into `live`.
+
+## Installing and removing
+
+| TypeScript | Here |
+|------------|------|
+| `installManagedFile(target)`, `removeManagedFile(target, view, forget)`, `managedState(target)` | `install_managed_file(target)`, `remove_managed_file(target, mut view, forget)`, `managed_state(target)`; a target implements the trait `RemovableFile`, and `ManagedFile` too when ari writes into the file |
+| `removeManagedLink`, `forgetManagedFile`, `carryOut` | `remove_managed_link(place, held, mut view, forget)`, `forget_managed_file(place)`, `carry_out(base, file, removal, mut view)` |
+| `diskView`, `linkSafeView`, `overlayView`, `canonicalOverlayView`; `view.read`, `view.write`, `view.remove` | the same names in snake case give a `FileView`; `view_text(view, base, file)`, `write_view(mut view, ..)`, `remove_from_view(mut view, ..)` |
+| `readReceipt`, `writeReceipt`, `inspectReceipts` | the same names in snake case; `InstallReceipt`, `ReceiptStore`; `write_private_json(path, value)` writes such a file for the user alone |
+| `plannedKeys`, `missingKeys`, `recordedKeys`, `recordKeys`, `forgetKeys`, `withoutRecordedKeys` | the same names in snake case; `KeyChange`, with the names of its actions in `KEY_ACTIONS` |
+| `installAgentHooks`, `uninstallAgentHooks`, `removeAgentHooks`, `agentHooksInstalled`, `planHookFile` | `install_agent_hooks(root, adapter, state)`, `uninstall_agent_hooks(..)`, `remove_agent_hooks(root, adapter, state, mut view, forget)`, `agent_hooks_installed(root, adapter)`, `plan_hook_file(adapter, before)` |
+| `userHooksFile`, `userHooksText`, `userHooksInText`, `userHookPath`; `USER_HOOK_FILES[agent].location(env)` | the same names in snake case; `user_hook_location(agent)`; `user_hooks_file(agent)` is a target for the functions of the first row |
+| `installGitHooks`, `uninstallGitHooks`, `planGitHooks`, `planGitHookRemoval`, `gitHookManager`, `gitHooksInstalled` | the same names in snake case |
+| `upsertAgentsBlock`, `agentsBlockText`, `initialiseConfig`, `configText` | the same names in snake case |
+| `scopeBase(scope, cwd)`, `requireScope(value)`, `displayPath(scope, file)` | `scope_base(scope, cwd)`, `require_scope(value)`, `display_path(scope, file)`; `InstallScope` |
+| `withFileLock(path, use)` of cli-core | `with_file_lock(path) { => .. }` |
+
+- **The files belong to the user.** What ari cannot read as it expects, it refuses by name and leaves byte for byte as it is; what ari did not write survives an installation and a removal. Read such a file with `settings_text` only: `read_file` puts U+FFFD in the place of bytes that are not UTF-8, and that text would be written back.
+- One file that is refused must not stop the others. A command that treats several catches the failure of each, a dry run included, and reports it.
+- A dry run takes the same steps through an overlay. Never write a second way that only tells what would happen.
+- The receipts and the settings have the same bytes in both versions, because one installs what the other removes. `assert_same_turns` lets both take turns on the same files.
+- `with_file_lock` judges a lock by its age, as cli-core does, and `with_lock` by the process that holds it. A file that the TypeScript CLIs lock with `withFileLock` needs the first one.
+- **A test that installs at user scope calls `require_user_files_inside(root)` first.** It calls `require_own_home(root)` and also looks at the settings file of each agent and at the receipts; `acts` in `scripts/reference-managed.ts` does the same. One run without such a check has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
 
 ## Agent processes and the ledger
 
@@ -557,7 +652,7 @@ Everything that ari starts because the repository names it, agents, review tools
 - **A child gets the variables of `vars` and no other one.** Neither the environment of ari nor the place of its repository or the mark of its run reaches it in another way; the test compares every name and value that arrives with TypeScript, for made-up environments. Never print or record a value of the real one.
 - A recorder is data. When the process has ended, also when that failed, call `note_recorded(mut ledger, recorder)`: only then does the ledger know the turn that the next review belongs to.
 - A held program stands behind `/bin/sh`, which waits for a line on its standard input and replaces itself. So the lease names its group before it runs, and it never runs when ari dies in between. It takes no input of its own.
-- A program is over when its first process, its group and its outputs are. The group gets five seconds after SIGTERM, ten with `gentle`; an output that a process outside the group holds open is given up after five.
+- A program is over when its first process, its group and its outputs are. The group gets five seconds after SIGTERM, ten with `gentle`; an output that a process outside the group holds open is given up after five, or at once after a signal. ari looks at the outputs once more after the end before it gives them up, so the last lines are never lost.
 - A line of the turns file that this ari does not know is passed over, in both versions. A new member would make every line unknown to the older one, so a change to a line needs a new `v`.
 - The totals count in doubles, and `two_digits_after_point` is `toFixed(2)`: Blood's own formatting rounds a tie to the even digit.
 - Agents in tests are shell scripts in the directory of the test. **Never start a real agent**, and give each fixture a home of its own. A stand-in that is killed says nothing (`exec 2>/dev/null`), because shells report that in their own words.
@@ -582,7 +677,7 @@ Everything that ari starts because the repository names it, agents, review tools
 - **A branch moves only from where ari left it.** `move_branch` writes the next commit into the branch file first, so that a run that dies in between knows its own move again, and gives git the old commit along with the new one.
 - A question to git about a branch or a worktree of the run goes through `queue_git`, which drops the variables that name another repository; for the contents of files it is `read_blobs_with(root, objects, without_git_location())`. `run_paths` and `claims_elsewhere` keep those variables, as in TypeScript. `run_limited` drops them too, and it asks nobody for trust: its caller does.
 - A `StartedWorker` is linear. Keep all of them in one `Vec.new_linear()` and give them to `stop_workers` on each way out; a signal goes to a worker only while it runs, because its number belongs to somebody else afterwards.
-- A story in `queue_story_tests.blood` is a script that makes repositories and a list of acts, which both versions carry out. Each has a home of its own, and **the story refuses to start when a home, a directory of ari or an act lies outside of it**. Add an act to `queue_act` and to `queue-acts` in `scripts/reference-queue.ts`. Acts whose answer has words of git itself belong into `live`: they run only while recording. `vars` is what the environment has beside the one of a fixture; the harness gives TypeScript a fixed one, so the story hands them over in the query.
+- A story in `queue_story_tests.blood` is a script that makes repositories and a list of acts, which both versions carry out. Each has a home of its own, and **the story refuses to start when `require_own_home` or `require_inside` finds a place of the user or an act outside of it**. Add an act to `queue_act` and to `queue-acts` in `scripts/reference-queue.ts`. Acts whose answer has words of git itself belong into `live`: they run only while recording. `vars` is what the environment has beside the one of a fixture; the harness gives TypeScript a fixed one, so the story hands them over in the query.
 - The words of a failing git come from a stand-in in the `bin` of the story.
 
 ## Recordings
@@ -597,7 +692,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `task:` for the life of a task, `document:` for what its commands print, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task, `review:` for the copy, the prompt and the verdict of a review and for what argus says, `agent:` for agents and the other programs of a repository, `ledger:` for turns files, logs and totals, `usage:` for what an agent used, `decision:` for signed decisions and the records of earlier commits, `lease:` for leases and the lock of a run, `queue:` for git, places, branches and commands of a run, `claim:` for who holds a task, `worker:` for the ari that works on one.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task, `review:` for the copy, the prompt and the verdict of a review and for what argus says, `launch:` for the path by which the system finds a program, `agent:` for agents and the other programs of a repository, `ledger:` for turns files, logs and totals, `usage:` for what an agent used, `decision:` for signed decisions and the records of earlier commits, `lease:` for leases and the lock of a run, `queue:` for git, places, branches and commands of a run, `claim:` for who holds a task, `worker:` for the ari that works on one, `hookfile:` for the hooks in settings files, `managed:` for installing, removing and receipts, `home-guard:` for the refusal to write outside of a fixture, `git-hooks:`, `agents-md:` for the block of ari and the first configuration, `sleep:` for the pass, proposals and what takes them back, `task:` for the life of a task, `document:` for what its commands print, `presence:` for how a person confirms, `snapshot:` for saved plans, `import:` for the memory of Claude Code.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - **No test may reach the home of a person.** A test that writes below a home, a state directory or a user configuration first calls `require_own_home(dir)`, in the block that provides the environment; it fails unless all those places lie in the fixture. A query of `scripts/` calls `requireOwnHome(root)` of `own-home.ts`. Provide that environment directly around the code that needs it, never around the call of a closure that was passed in, because a closure keeps the services of the place where it was written. The second barrier is `scripts/test.sh`, and `scripts/record.sh` with it: it runs the tests with an empty temporary directory as HOME (`scripts/throwaway-home.sh`).

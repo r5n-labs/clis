@@ -45,7 +45,7 @@ work put [".git/ari/run/tasks/10.json","{"]
 ok null
 work put [".git/ari/run/tasks/9.json",{"version":2}]
 ok null
-work put [".git/ari/run/tasks/B.json","{"]
+work put [".git/ari/run/tasks/E.json","{"]
 ok null
 work put [".git/ari/run/tasks/a.b.json","{"]
 ok null
@@ -64,7 +64,7 @@ Exit Invalid run lease <dir>/work/.git/ari/run/tasks/9.json: version 2 is not su
 work listLeases []
 Exit <dir>/work/.git/ari/run/tasks/10.json is not valid JSON | Delete <dir>/work/.git/ari/run/tasks/10.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 work readableLeases []
-ok [{"action":{"command":"ls","cwd":"/x"},"agent":{"exited":true,"history":0,"lastFailureAt":"u","pgid":43,"pid":42,"since":"t","start":null},"branch":"ari/task/a","commit":"c","fork":"f0","interrupted":true,"interruptedRuns":4,"pid":41,"reason":"é  \n","run":"2026-01-05-120000","skippedRuns":0,"start":"s","state":"leftover","step":"rebase","task":"a","tip":"d","unavailableRuns":2,"updated":"2026-01-05T12:00:00.000Z","version":1,"worktree":"<dir>/work/a"}]
+ok [{"action":{"command":"ls","cwd":"/x"},"agent":{"exited":true,"history":0,"lastFailureAt":"u","pgid":43,"pid":42,"since":"t","start":null},"branch":"ari/task/a","commit":"c","fork":"f0","interrupted":true,"interruptedRuns":4,"pid":41,"reason":"é  \n","run":"2026-01-05-120000","skippedRuns":0,"start":"s","state":"leftover","step":"rebase","task":"a","tip":"d","unavailableRuns":2,"updated":"2026-01-05T12:00:00.000Z","version":1,"worktree":"<dir>/work/a"},{"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":9007199254740991,"reason":null,"run":"r","skippedRuns":7,"start":null,"state":"skipped","step":null,"task":"b","tip":null,"unavailableRuns":0,"updated":"","version":1,"worktree":""}]
 work removeLease ["10"]
 ok null
 work removeLease ["9"]

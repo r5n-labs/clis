@@ -1,15 +1,15 @@
 import fs from "node:fs";
-import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { inputFile, loadSource, outcome, plain, type Query } from "./reference-kit";
+import { presenceActs, touchedSigner } from "./reference-presence";
 import { answered, withoutReasons } from "./reference-store";
+import { type Act, at, put, replaced, root, setVariable, shell, text } from "./reference-story";
 
 type Json = Record<string, unknown>;
 type Entry = Json & { signature: string };
 type TaskJson = Json & { approvals: Json[]; history: Json[]; signatures?: Entry[] };
 type Asked = { prior: TaskJson; record: TaskJson; signer: string };
 type Change = (record: TaskJson) => TaskJson;
-type Act = (words: string[]) => unknown;
 
 const KINDS = ["stage", "answer", "contract"];
 const FIXTURE_DATE = "2026-01-05T10:00:00Z";
@@ -29,42 +29,10 @@ const REVIEWED = {
 };
 const TEMPORARY = /ari-(sign|verify)-[^/\s">]+/g;
 const LOG = "keygen.log";
-const root = fs.realpathSync(process.cwd());
-const at = (path = ""): string => join(root, path);
-const searchPath = process.env.PATH ?? "";
-const text = (words: string[]): string =>
-  words.join(" ").replaceAll("\\n", "\n").replaceAll("<dir>", root).replaceAll("<path>", searchPath);
-
-function put(path: string, content: string): void {
-  requireInside(root, path);
-  fs.mkdirSync(dirname(at(path)), { recursive: true });
-  fs.writeFileSync(at(path), content);
-}
-
-function setVariable(name: string, value: string | undefined): void {
-  const { [name]: _before, ...rest } = process.env;
-  process.env = value === undefined ? rest : { ...rest, [name]: value };
-}
-
-function shell(script: string): void {
-  const dates = { GIT_AUTHOR_DATE: FIXTURE_DATE, GIT_COMMITTER_DATE: FIXTURE_DATE };
-  const env = { ...process.env, ...dates } as Record<string, string>;
-  const ran = Bun.spawnSync(["sh", "-euc", script, "sh"], { cwd: root, env, stderr: "inherit" });
-  if (ran.exitCode !== 0) throw new Error(`The fixture failed: ${script}`);
-}
-
-function replaced(path: string, words: string[]): void {
-  const [from = "", to = ""] = text(words).split(" => ");
-  const before = fs.readFileSync(at(path), "utf8");
-  if (!before.includes(from)) throw new Error(`${path} does not hold ${from}`);
-  fs.writeFileSync(
-    at(path),
-    before.replace(from, () => to),
-  );
-}
-
 async function acts(): Promise<Record<string, Act>> {
-  const { contractAt, incarnationOf, recordAt, recordVersions } = await loadSource("services/verify/record-history.ts");
+  const { contractAt, incarnationOf, recordAt, recordVersions, sameIncarnation } = await loadSource(
+    "services/verify/record-history.ts",
+  );
   const { countedApprovals, requireSignedDecisions } = await loadSource("services/decisions/local-check.ts");
   const { decisionPolicy } = await loadSource("services/decisions/policy.ts");
   const { decisionSigner, sealDecision, signedDecision } = await loadSource("services/decisions/recording.ts");
@@ -91,13 +59,15 @@ async function acts(): Promise<Record<string, Act>> {
   const decide = async (kind: string, [place = "", id = "", , how = ""]: string[], apply: Change) => {
     const { config, record, root: checkout } = local(place, id);
     if (how === "forged") return void writeRecord(checkout, apply(record));
-    const signer = how === "alone" ? null : await decisionSigner(checkout, id);
+    const own = how === "alone" ? null : await decisionSigner(checkout, id);
+    const signer = how === "touched" ? await touchedSigner(checkout, own) : own;
     const signed = await signedDecision({ apply, config, kind, record, root: checkout, signer });
     const sealed = sealDecision(fresh[how]?.(record) ?? record, signed, { apply, kind });
     writeRecord(checkout, sealed);
     return { count: sealed.signatures?.length ?? null, signed, summary: signer?.summary ?? null };
   };
   return {
+    ...(await presenceActs()),
     answer: (words) => decide("answer", words, (record) => steps.resolve(record, text(words.slice(4)), words[2] ?? "")),
     approve: (words) =>
       decide("stage", words, (record) => steps.approve(record, { ...REVIEWED, stage: words[4] }, words[2])),
@@ -149,6 +119,7 @@ async function acts(): Promise<Record<string, Act>> {
     },
     replace: ([path = "", ...words]) => replaced(path, words),
     required: ([place, id]) => requireSignedDecisions(local(place, id)),
+    same: async ([place, rev, id]) => sameIncarnation(await recordAt(at(place), rev, id), local(place, id).record),
     setup: async ([place]) => signingSetup(at(place)),
     sh: (words) => shell(words.join(" ")),
     "sign-message": async ([place, namespace, subject, ...words]) =>

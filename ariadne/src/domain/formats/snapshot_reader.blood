@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// Whether an entry is one of a save.
+priv const SNAPSHOT_KINDS: [(str, bool); 2] = [(SNAPSHOT_SAVE_KIND, true), (SNAPSHOT_RESTORE_KIND, false)]
+priv const SNAPSHOT_SAVE_KEYS: [str; 13] = ["version", "id", "at", "kind", "task", "pruned", "trigger", "reason", "contract", "record", "artifacts", "notes", "context"]
+priv const SNAPSHOT_RESTORE_KEYS: [str; 8] = ["version", "id", "at", "kind", "task", "pruned", "restores", "written"]
+priv const PARENT_SEGMENT: str = ".."
+
+/// `parseSnapshotEntry`: what the file `file` of the snapshot history holds. `hint` says what to do when it
+/// is no entry.
+priv fn parse_snapshot_entry(v: std.json.Value, file: str, hint: str) -> SnapshotEntry fails { clikit.Fault } {
+    with_validation("snapshot entry $file", hint, try read_snapshot_value(.Some(v)))?
+}
+
+priv fn read_snapshot_value(v: Option<view std.json.Value>) -> SnapshotEntry fails { ValidationError } {
+    let every: Vec<str> = SNAPSHOT_SAVE_KEYS.to_vec()
+    every.append_move(SNAPSHOT_RESTORE_KEYS.to_vec())
+    let head = read_object(v, "entry", every)?
+    let saves = read_enum(SNAPSHOT_KINDS, field(head, "kind"), "kind")?
+    let version = read_non_negative_integer(field(head, "version"), "version")?
+    if version != SNAPSHOT_VERSION { fail invalid("version $version is not supported") }
+    let at = read_string(field(head, "at"), "at")?
+    let id = read_string(field(head, "id"), "id")?
+    let pruned = read_string_list(field(head, "pruned"), "pruned")?
+    let task = read_string(field(head, "task"), "task")?
+    let work = if saves { read_saved_plan(read_object(v, "entry", SNAPSHOT_SAVE_KEYS)?)? } else { read_restored_files(read_object(v, "entry", SNAPSHOT_RESTORE_KEYS)?)? }
+    SnapshotEntry { id, at, task, pruned, work }
+}
+
+priv fn read_restored_files(raw: std.json.Value) -> SnapshotWork fails { ValidationError } {
+    let restores = read_string(field(raw, "restores"), "restores")?
+    .Restore { restores, written: read_list(field(raw, "written"), "written", read_restored_file)? }
+}
+
+priv fn read_saved_plan(raw: std.json.Value) -> SnapshotWork fails { ValidationError } {
+    let artifacts = read_list(field(raw, "artifacts"), "artifacts", read_snapshot_artifact)?
+    let context = read_snapshot_context(required(field(raw, "context"), "context")?)?
+    let contract = read_object(required(field(raw, "contract"), "contract")?, "contract", ["sha256", "text"])?
+    let contract_sha256 = read_sha256(field(contract, "sha256"), "contract.sha256")?
+    let contract_text = read_string(field(contract, "text"), "contract.text")?
+    let notes = read_list(field(raw, "notes"), "notes", read_note)?
+    let reason = read_nullable_string(field(raw, "reason"), "reason")?
+    let record = read_snapshot_record(required(field(raw, "record"), "record")?)?
+    let trigger = read_enum(SNAPSHOT_TRIGGERS, field(raw, "trigger"), "trigger")?
+    .Save { trigger, reason, plan: SnapshotPlan { contract_sha256, contract_text, record, artifacts, notes, context } }
+}
+
+priv fn read_snapshot_record(v: Option<view std.json.Value>) -> SnapshotRecord fails { ValidationError } {
+    let raw = read_object(v, "record", ["pack", "stage", "stageName", "status"])?
+    let pack = read_string(field(raw, "pack"), "record.pack")?
+    let stage = read_non_negative_integer(field(raw, "stage"), "record.stage")?
+    let stage_name = read_nullable_string(field(raw, "stageName"), "record.stageName")?
+    SnapshotRecord { pack, stage, stage_name, status: read_enum(TASK_STATUSES, field(raw, "status"), "record.status")? }
+}
+
+priv fn read_snapshot_context(v: Option<view std.json.Value>) -> SnapshotContext fails { ValidationError } {
+    let raw = read_object(v, "context", ["budget", "estimatedTokens", "knowledge", "sha256", "text"])?
+    let budget = read_non_negative_integer(field(raw, "budget"), "context.budget")?
+    let estimated_tokens = read_non_negative_integer(field(raw, "estimatedTokens"), "context.estimatedTokens")?
+    let knowledge = read_string_list(field(raw, "knowledge"), "context.knowledge")?
+    let sha256 = read_sha256(field(raw, "sha256"), "context.sha256")?
+    SnapshotContext { budget, estimated_tokens, knowledge, sha256, text: read_string(field(raw, "text"), "context.text")? }
+}
+
+priv fn read_snapshot_artifact(v: Option<view std.json.Value>, path: str) -> SnapshotArtifact fails { ValidationError } {
+    let raw = read_object(v, path, ["path", "file"])?
+    let file = read_file_snapshot(required(field(raw, "file"), "$path.file")?, "$path.file")?
+    SnapshotArtifact { file, path: read_inner_path(field(raw, "path"), "$path.path")? }
+}
+
+priv fn read_restored_file(v: Option<view std.json.Value>, path: str) -> RestoredFile fails { ValidationError } {
+    let raw = read_object(v, path, ["path", "before", "sha256"])?
+    let before: Option<FileSnapshot> = if is_null_member(raw, "before") { .None } else { .Some(read_file_snapshot(field(raw, "before"), "$path.before")?) }
+    let own = read_inner_path(field(raw, "path"), "$path.path")?
+    RestoredFile { path: own, before, sha256: read_sha256(field(raw, "sha256"), "$path.sha256")? }
+}
+
+/// `readRelativePath`: a path that cannot lead out of the repository.
+priv fn read_inner_path(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let text = read_string(v, path)?
+    let escapes = text.is_empty() || text.starts_with(SEPARATOR) || text.split(SEPARATOR).contains(PARENT_SEGMENT)
+    if escapes || text.contains("\\") || text.contains("\0") { fail invalid("$path must be a path inside the repository, got ${js_string(text)}") }
+    text
+}

@@ -127,41 +127,31 @@ priv fn start_child(p: Program) -> std.sys.IoChild needs { std.sys.Fs, std.sys.E
 }
 
 /// `start_child` with `program` as the path of what runs. The caller has asked for an interruption.
-priv fn start_child_as(p: Program, program: str) -> std.sys.IoChild needs { std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
-    let cmd = std.sys.command(program)
-    for a in p.argv[1..] { cmd.args.push(a.clone()) }
-    cmd.cwd = p.cwd.clone()
-    cmd.env = .Some(child_vars(p.vars, p.bare))
+priv fn start_child_as(p: Program, program: str) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     let options = std.sys.SpawnOptions { stdin: if p.shares_input { .Inherit } else if p.input.is_some() { .Pipe } else { .Null }, stdout: if p.shares_input { .Null } else { .Capture }, stderr: .Capture, own_group: false, reset_sigpipe: true, detached: p.apart }
-    std.sys.spawn_io(cmd, options)?
+    launch(program, Launch { args: p.argv[1..].to_vec(), cwd: p.cwd.clone(), vars: child_vars(p.vars, p.bare) }, options)?
 }
 
 /// Starts `argv` in `cwd` with `vars` and nothing else as its environment, in ari's own group, where the
 /// keys of the terminal reach it too. What it writes goes into two files, `out` from its beginning and
 /// `err` behind what it holds.
-priv fn start_beside(argv: [str], cwd: str, vars: [(str, str)], out: str, err: str) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let cmd = std.sys.command(argv[0])
-    for word in argv[1..] { cmd.args.push(word.clone()) }
-    cmd.cwd = cwd.clone()
-    let words: Vec<str> = []
-    for v in vars { words.push("${v.0}=${v.1}") }
-    cmd.env = .Some(words)
+priv fn start_beside(argv: [str], cwd: str, vars: [(str, str)], out: str, err: str) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     let options = std.sys.SpawnOptions { stdin: .Null, stdout: .File { path: out.clone() }, stderr: .File { path: err.clone(), append: true }, own_group: false, reset_sigpipe: true }
-    std.sys.spawn_io(cmd, options)?
+    launch(argv[0], Launch { args: argv[1..].to_vec(), cwd: cwd.clone(), vars: variable_words(vars) }, options)?
 }
 
 /// Starts `argv` in `cwd`, in a session of its own, with `vars` and nothing else as its environment. Its
 /// program is a path or stands on ari's search path. The caller has the duties of one of `start_child`.
-priv fn start_apart(argv: [str], cwd: str, vars: [(str, str)], options: std.sys.SpawnOptions) -> std.sys.IoChild needs { std.sys.Process } fails { std.sys.IoError } {
-    let cmd = std.sys.command(argv[0])
-    for word in argv[1..] { cmd.args.push(word.clone()) }
-    cmd.cwd = cwd.clone()
-    let words: Vec<str> = []
-    for v in vars { words.push("${v.0}=${v.1}") }
-    cmd.env = .Some(words)
+priv fn start_apart(argv: [str], cwd: str, vars: [(str, str)], options: std.sys.SpawnOptions) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     let own = options.clone()
     own.detached = true
-    std.sys.spawn_io(cmd, own)?
+    launch(argv[0], Launch { args: argv[1..].to_vec(), cwd: cwd.clone(), vars: variable_words(vars) }, own)?
+}
+
+priv fn variable_words(vars: [(str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for v in vars { out.push("${v.0}=${v.1}") }
+    out
 }
 
 /// Ends `child`, started as `pid`, and with `apart` everything in its session: it is told to end and has

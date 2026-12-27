@@ -1,0 +1,76 @@
+namespace ariadne
+
+/// Where an installation reads and writes its files.
+@derive(Copy, std.Eq)
+priv enum FileViewKind {
+    /// The files themselves; a removal takes away what a link leads to.
+    Disk,
+    /// The files themselves; a removal takes away the link.
+    LinkSafe,
+    /// The files as they would stand afterwards. Nothing is written.
+    Overlay,
+    /// The same, where two ways to one directory lead to one file.
+    CanonicalOverlay,
+}
+
+/// `FileView`: an installation writes through it, so that a dry run takes the same steps as a real one.
+priv struct FileView {
+    kind: FileViewKind
+    /// What an overlay holds for a path; `.None` for a file that is gone.
+    texts: Map<str, Option<str>> = Map.new()
+}
+
+/// `diskView`.
+priv fn disk_view() -> FileView {
+    FileView { kind: .Disk }
+}
+
+/// `linkSafeView`.
+priv fn link_safe_view() -> FileView {
+    FileView { kind: .LinkSafe }
+}
+
+/// `overlayView`.
+priv fn overlay_view() -> FileView {
+    FileView { kind: .Overlay }
+}
+
+/// `canonicalOverlayView`.
+priv fn canonical_overlay_view() -> FileView {
+    FileView { kind: .CanonicalOverlay }
+}
+
+/// `view.read(base, file)`.
+priv fn view_text(view: FileView, base: str, file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if writes_disk(view) { return settings_text(base, file)? }
+    if view.texts.lookup(overlay_key(view, base, file)) is .Some(held) { held.clone() } else { settings_text(base, file)? }
+}
+
+/// `view.write(base, file, text)`.
+priv fn write_view(mut view: FileView, base: str, file: str, text: str) needs { Store } fails { clikit.Fault } {
+    if writes_disk(view) {
+        let _ = write_settings(base, file, text)?
+        return
+    }
+    view.texts.insert(overlay_key(view, base, file), .Some(text.clone()))
+}
+
+/// `view.remove(base, file)`.
+priv fn remove_from_view(mut view: FileView, base: str, file: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(base, file)
+    match view.kind {
+        .Disk => remove_present_file(real_path(path)?)?,
+        .LinkSafe => remove_present_file(path)?,
+        .Overlay | .CanonicalOverlay => { view.texts.insert(overlay_key(view, base, file), .None) },
+    }
+}
+
+/// Whether `view` changes the files themselves.
+priv fn writes_disk(view: FileView) -> bool {
+    view.kind == .Disk || view.kind == .LinkSafe
+}
+
+priv fn overlay_key(view: FileView, base: str, file: str) -> str needs { std.sys.Fs } {
+    let path = join_path(base, file)
+    if view.kind == .CanonicalOverlay { join_path(canonical_path(dir_name(path)), base_name(path, "")) } else { path }
+}

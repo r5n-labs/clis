@@ -95,6 +95,24 @@ verify main one 2 yesterday HEAD
 ok {"ok":false,"reason":"the decision's time yesterday cannot be read"}
 log
 ok ["ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","  -Overify-time=20260105100100","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","  -Overify-time=20240229235959",""]
+approve main one 2026-01-05T10:07:00.000Z signed design
+ok {"count":6,"signed":{"entry":{"at":"2026-01-05T10:07:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:07:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":\"Ada\",\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":9,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:07:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":\"Ada\",\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":9,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:07:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":\"Ada\",\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":9,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+counted main one
+ok [["2026-01-05T10:07:00.000Z","design"]]
+replace main/.ari/tasks/one.json "contractHash": "e => "contractHash": "c
+ok nothing
+counted main one
+ok []
+replace main/.ari/tasks/one.json "contractHash": "c => "contractHash": "e
+ok nothing
+contract main one 2026-01-05T10:08:00.000Z signed d - Widen again
+ok {"count":7,"signed":{"entry":{"at":"2026-01-05T10:08:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:08:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":10,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"83a9db43df24cd399490c38f86a85deb9af23d6bf429a6fca256811d027f2a3c\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:08:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":10,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"83a9db43df24cd399490c38f86a85deb9af23d6bf429a6fca256811d027f2a3c\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:08:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":10,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"83a9db43df24cd399490c38f86a85deb9af23d6bf429a6fca256811d027f2a3c\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+contract main one 2026-01-05T10:09:00.000Z signed e - Back to what the approval was for
+ok {"count":8,"signed":{"entry":{"at":"2026-01-05T10:09:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:09:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":11,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2f8947a8440b9b8c1be0dbf8342f771bf025ea24bd803d8c18d35bff67209998\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:09:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":11,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2f8947a8440b9b8c1be0dbf8342f771bf025ea24bd803d8c18d35bff67209998\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:09:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":11,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2f8947a8440b9b8c1be0dbf8342f771bf025ea24bd803d8c18d35bff67209998\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+counted main one
+ok []
+remove keygen.log
+ok nothing
 put main/.ari/allowed_signers ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
 ok nothing
 verify main one 0 - HEAD
@@ -131,6 +149,12 @@ ok nothing
 counted main one
 ok []
 required main one
+ok nothing
+replace main/.ari/tasks/one.json "type": "ready" => "type": "resolved"
+ok nothing
+required main one
+ok nothing
+replace main/.ari/tasks/one.json "type": "resolved" => "type": "ready"
 ok nothing
 approve main one 2026-01-05T10:02:00.000Z alone design
 refused "decisions.signing is required by the base commit 0735796f8fad, but nothing signed this decision" | "Set git up to sign with SSH as for signed commits (gpg.format ssh, user.signingkey, user.email), then run the command again"
@@ -388,6 +412,10 @@ policy main one
 ok {"label":"the working tree","required":false,"signers":"eve@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"}
 counted main one
 ok null
+block main one 2026-01-05T10:00:30.000Z Which?
+ok nothing
+answer main one 2026-01-05T10:00:40.000Z alone This
+ok {"count":null,"signed":null,"summary":null}
 required main one
 ok nothing
 approve main one 2026-01-05T10:01:00.000Z signed design
@@ -427,7 +455,7 @@ ok null
 task main one 2026-01-05T10:00:00.000Z HEAD
 ok nothing
 policy main one
-ok {"label":"the base commit dda0cecdaa8f","required":true,"signers":null}
+ok {"label":"the base commit ed0f13b1f04d","required":true,"signers":null}
 put main/.ari/config.json {"decisions":{"signing":"required"},
 ok nothing
 sh cd main; git add -A; git commit -qm broken
@@ -441,6 +469,16 @@ ok {"label":"the working tree","required":false,"signers":null}
 put main/.ari/config.json {"decisions":{"signing":"required"},"unknown":1}
 ok nothing
 sh cd main; git add -A; git commit -qm unknown
+ok nothing
+put main/.ari/config.json {}
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the working tree","required":false,"signers":null}
+put main/.ari/config.json {"decisions":{"signing":"required"},"review":{"agent":"nobody"}}
+ok nothing
+sh cd main; git add -A; git commit -qm agent
 ok nothing
 put main/.ari/config.json {}
 ok nothing
@@ -521,6 +559,10 @@ sh git -C main config user.signingkey '~/keys'
 ok nothing
 setup main
 ok {"reason":"the key file <dir>/keys does not exist","setup":null}
+sh git -C main config user.signingkey '~nobody/keys/person'
+ok nothing
+setup main
+ok {"reason":"the key file <dir>/main/~nobody/keys/person does not exist","setup":null}
 sh git -C main config user.signingkey '~/keys/person'; mv keys/person.pub keys/away
 ok nothing
 setup main
@@ -647,9 +689,19 @@ sh git config --global --unset include.path; git -C main config include.path "$P
 ok nothing
 setup main
 ok {"reason":"gpg.ssh.program is set in the local git config; set it only in your global or system git config","setup":null}
-put mode refuse
-ok nothing
 sh git -C main config --unset include.path
+ok nothing
+variable GIT_CONFIG_SYSTEM <dir>/more
+ok nothing
+variable GIT_CONFIG_NOSYSTEM
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/sign","programScope":"system","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+variable GIT_CONFIG_NOSYSTEM 1
+ok nothing
+variable GIT_CONFIG_SYSTEM
+ok nothing
+put mode refuse
 ok nothing
 sign-message main ari-presence challenge text
 refused "<dir>/bin/ssh-keygen could not sign the challenge: touch the key" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
@@ -702,14 +754,20 @@ block main one 2026-01-05T10:02:00.000Z Which?
 ok nothing
 sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T12:00:00Z git commit -qm blocked
 ok nothing
-sh cd main; git checkout -q main; git merge -q -s ours -m merged side
+answer main one 2026-01-05T10:03:00.000Z forged This
+ok nothing
+sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T14:00:00Z git commit -qm answered; git checkout -q main
+ok nothing
+block main one 2026-01-05T10:02:30.000Z Which one?
+ok nothing
+sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T13:00:00Z git commit -qm asked; git merge -q -s ours -m merged side
 ok nothing
 versions main one HEAD
-ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["63fdee21679a8439a6ba05d9c06968c6714c89df","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"]]
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"]]
 versions main one side
-ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"]]
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"]]
 versions main one HEAD~1
-ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"]]
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"]]
 put main/.ari/tasks/one.json {"history":
 ok nothing
 sh cd main; git add -A; git commit -qm broken
@@ -731,7 +789,7 @@ ok nothing
 record-at main HEAD one
 ok null
 versions main one HEAD
-ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["63fdee21679a8439a6ba05d9c06968c6714c89df","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"]]
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"]]
 put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
 ok nothing
 task main one 2026-01-06T10:00:00.000Z HEAD
@@ -739,7 +797,7 @@ ok nothing
 sh cd main; git add -A; git commit -qm again
 ok nothing
 versions main one HEAD
-ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["63fdee21679a8439a6ba05d9c06968c6714c89df","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["6b6ef856ae3862580a5d1874c625ad4f46bcf49f","active","2026-01-06T10:00:00.000Z",3,"60d0c76c89ce7442a1c0794826c1657117808c5a2468b42ec327923e9df01fab"]]
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["18995d844029d3269a17456715ed9697874db58c","active","2026-01-06T10:00:00.000Z",3,"f4da28488f570f1d80e0fa0ece33e76dec5179f4df15a40c953b8c581dfa7025"]]
 record-at main HEAD ../one
 refused "\"../one\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
 message the-list - ari-presence ari@example.test signature ari-presence AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\nhello\n
@@ -769,6 +827,10 @@ ok nothing
 sh cd main; git add -A; git commit -qm widened
 ok nothing
 versions main one HEAD
-ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["63fdee21679a8439a6ba05d9c06968c6714c89df","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["6b6ef856ae3862580a5d1874c625ad4f46bcf49f","active","2026-01-06T10:00:00.000Z",3,"60d0c76c89ce7442a1c0794826c1657117808c5a2468b42ec327923e9df01fab"],["164ec4018e603b4f09e0b7e01f6fc223e6088606","active","2026-01-06T10:00:00.000Z",4,"fd7b6abfebcfab938e0cb60656d3ea80a81ee69b1e6ff0e4fcd460511426db14"]]
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["18995d844029d3269a17456715ed9697874db58c","active","2026-01-06T10:00:00.000Z",3,"f4da28488f570f1d80e0fa0ece33e76dec5179f4df15a40c953b8c581dfa7025"],["be51ee82cead14b4821657db6387f4f3be576099","active","2026-01-06T10:00:00.000Z",4,"50cbed513fece60a55f5691243c3aaed1c66009127c0cec148a2e1e22003d58e"]]
 contract-at main HEAD one
 ok ["f61b9083bf02bba24d7f9130be4b6bc0c115b7ec2702e5356dc0420845900542","One"]
+same main HEAD one
+ok true
+same main HEAD~5 one
+ok false

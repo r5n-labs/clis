@@ -35,10 +35,6 @@ priv const THROWN_COMMANDS: [str; 12] = [
     "sed 's/do the second half/do it/; s/Do the first half/Begin/' .ari/packs/own.yaml >own.new && mv own.new .ari/packs/own.yaml",
 ]
 
-priv fn one_of(mut g: std.rand.Rng, words: [str]) -> str {
-    words[g.below(words.len)].clone()
-}
-
 /// The contract of a thrown task, which asks for things that its pack or the project may refuse.
 priv fn thrown_task_contract(mut g: std.rand.Rng, id: str) -> std.json.Value {
     let members: Vec<(str, std.json.Value)> = [

@@ -1,0 +1,128 @@
+namespace ariadne
+
+/// A project whose active task has two designs that changed since the snapshot `saved`.
+priv struct SnapshotFixture {
+    root: str
+    saved: str
+    lock: str
+    /// The directory of the history.
+    history: str
+}
+
+priv fn snapshot_fixture(dir: str) -> SnapshotFixture needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.json.Bad } {
+    let root = memory_fixture(dir)?.root
+    let steps: Vec<std.json.Value> = [told(["put", ".ari/packs/two-designs.yaml", TWO_DESIGNS])]
+    steps.append_move(planned_task("two-designs"))
+    steps.append_move([design_step(PLAN_PATH, "v1"), design_step(NEXT_PLAN_PATH, "next v1")])
+    carry_out_steps(root, steps)?
+    let saved = save_snapshot(root, SnapshotOptions {})?.id
+    carry_out_steps(root, [design_step(PLAN_PATH, "v2"), design_step(NEXT_PLAN_PATH, "next v2")])?
+    SnapshotFixture { root: root.clone(), saved, lock: "$root/.git/ari/locks/snapshots.lock", history: "$root/.git/ari/snapshots" }
+}
+
+/// Everything of the project of `f` that a snapshot or a restore may change.
+priv fn planned_files(f: SnapshotFixture) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    files_in(f.root, [".ari", ".git/ari/journal", ".git/ari/snapshots"])?
+}
+
+test "snapshot: who waits for the lock changes nothing while it stays held, and a dry run does not wait" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { snapshot_fixture(dir)? }
+            let before = planned_files(f)?
+            put(f.lock, provide { Interrupts.Unheard } { lock_owner()? })?
+            provide { std.sys.Clock.Test } {
+                provide { Interrupts.OnlyLocks } {
+                    let held = "Another ari process is still changing the snapshots"
+                    assert refused(try save_snapshot(f.root, SnapshotOptions {})).message == held
+                    assert refused(try restore_snapshot(f.root, f.saved, false)).message == held
+                    let automatic = snapshot_automatically(f.root, PLANNED, .Stage)?
+                    assert automatic == AutomaticSnapshot { warning: .Some("ari could not save a snapshot of task \"$PLANNED\" ($held)") }
+                    assert restore_snapshot(f.root, f.saved, true)?.written.len() == 2
+                }
+            }
+            assert planned_files(f)? == before
+        }
+    }
+}
+
+test "snapshot: an entry that is removed while a restore waits for the lock is refused" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { snapshot_fixture(dir)? }
+            let designs = files_in(f.root, [".ari/designs"])?
+            put(f.lock, provide { Interrupts.Unheard } { lock_owner()? })?
+            provide { Interrupts.Beside(Meanwhile { lock: f.lock.clone(), from: "${f.history}/${f.saved}.json", to: "$dir/pruned.json" }) } {
+                assert refused(try restore_snapshot(f.root, f.saved, false)).message == "The snapshot history has no entry \"${f.saved}\""
+            }
+            assert files_in(f.root, [".ari/designs"])? == designs && names_in(f.history)?.is_empty()
+        }
+    }
+}
+
+test "snapshot: a place that may not be read or written stops a restore before it changes a design" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = snapshot_fixture(dir)?
+            put("$dir/closed", "")?
+            close_place("$dir/closed", "000")?
+            if (try read_bytes("$dir/closed")).is_ok() { return }
+            let before = planned_files(f)?
+            for (place, mode, back) in [(".ari/designs", "000", "755"), (".ari/designs", "555", "755"), (PLAN_PATH, "000", "644"), (NEXT_PLAN_PATH, "000", "644"), (".git/ari/snapshots", "000", "700"), (".git/ari/snapshots/${f.saved}.json", "000", "600"), (".ari/tasks/$PLANNED.md", "000", "644"), (".ari/packs", "000", "755")] {
+                close_place(join_path(f.root, place), mode)?
+                let stopped = refused(try restore_snapshot(f.root, f.saved, false))
+                let saved = try save_snapshot(f.root, SnapshotOptions {})
+                close_place(join_path(f.root, place), back)?
+                if !stopped.message.contains("EACCES: permission denied, ") { std.sys.Stdio.eprintln("$place $mode: ${stopped.message}") }
+                assert stopped.message.contains("EACCES: permission denied, ")
+                if saved is .Ok(made) {
+                    if made.saved { remove_file("${f.history}/${made.id}.json")? }
+                    if !(mode == "555" || place.ends_with("${f.saved}.json")) { std.sys.Stdio.eprintln("$place $mode was saved") }
+                    assert mode == "555" || place.ends_with("${f.saved}.json")
+                }
+                assert planned_files(f)? == before
+            }
+            assert restore_snapshot(f.root, f.saved, false)?.written.len() == 2
+        }
+    }
+}
+
+test "snapshot: a signal ends a snapshot that nobody asked for, and is no warning" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { snapshot_fixture(dir)? }
+            let before = planned_files(f)?
+            provide { Interrupts.Unheard } {
+                provide { Interrupts.Until(0) } { assert is_interruption(refused(try snapshot_automatically(f.root, PLANNED, .Stage))) }
+            }
+            assert planned_files(f)? == before
+        }
+    }
+}
+
+test "snapshot: savers at the same time keep the history whole" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let f = provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { snapshot_fixture(dir)? }
+        let vars: [(str, Option<str>); 2] = [("HOME", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1"))]
+        for i in 0..WRITERS { start_background(dir, "saver$i", [lock_program(.Blood)?, "snapshots", f.root.clone(), PLANNED, PLAN_PATH, "$NOTES_OF_A_WRITER"], vars)? }
+        for i in 0..WRITERS { assert background_exit(dir, "saver$i")? == 0 }
+        let history = read_snapshots("${f.root}/.git/ari")?
+        assert history.unreadable.is_empty() && history.entries.len() > 1
+        for i in 1..history.entries.len() { assert compare_timestamp_ids(history.entries[i - 1].id, history.entries[i].id) is .Less && history.entries[i - 1].at <= history.entries[i].at }
+    }
+}

@@ -124,17 +124,23 @@ priv fn store_lines(root: str, acts: [std.json.Value]) -> Vec<str> needs { Store
 
 /// Replaces what the parsers of JSON and YAML say about a text, which differs between Bun and Blood.
 priv fn without_reasons(line: str) -> str {
-    without_reason(without_reason(line, "is not valid JSON ("), "is not valid YAML (")
+    without_reason(without_reason(without_reason(line, "is not valid JSON ("), "is not valid YAML ("), "cannot be read (")
 }
 
+/// `line` without what the parser says behind `mark`. What the system says there stays.
 priv fn without_reason(line: str, mark: str) -> str {
     let out = ""
     let rest = line.clone()
     loop {
         let .Ok(at) = try rest.find(mark) else { return "$out$rest" }
         let from = at + mark.len()
+        if rest[from..].starts_with("E") {
+            out.push(rest[..from])
+            rest = rest[from..].clone()
+            continue
+        }
         let end = from
-        while end < rest.len() && !rest[end..].starts_with(")\"") && !rest[end..].starts_with(")\\\"") { end = next_char(rest, end) }
+        while end < rest.len() && !rest[end..].starts_with(")\"") && !rest[end..].starts_with(")\\\"") && !rest[end..].starts_with("), so ") { end = next_char(rest, end) }
         out.push("${rest[..from]}<reason>")
         rest = rest[end..].clone()
     }

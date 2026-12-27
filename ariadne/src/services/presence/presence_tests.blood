@@ -1,0 +1,492 @@
+namespace ariadne
+
+/// What a signature that shows a touch was made of. The keys are throwaway ones that a script makes of
+/// `seed`, and `label` is how a story calls the signature, as `<label>`.
+priv struct MadeTouch {
+    label: str
+    seed: str = TOUCH_SEED
+    flags: u8
+    namespace_name: str = PRESENCE_NAMESPACE
+    message: str = TOUCH_CHALLENGE
+}
+
+priv const TOUCH_SEED: str = "0101010101010101010101010101010101010101010101010101010101010101"
+priv const OTHER_TOUCH_SEED: str = "0202020202020202020202020202020202020202020202020202020202020202"
+/// The challenge for the digest `d1` with the one nonce of the stories.
+priv const TOUCH_CHALLENGE: str = "ari-presence v1\ndigest d1\nnonce 0707070707070707070707070707070707070707070707070707070707070707\n"
+/// A signature of a throwaway security key with ECDSA for that challenge, made once: another run makes another one.
+priv const ECDSA_TOUCH_KEY: str = "sk-ecdsa-sha2-nistp256@openssh.com AAAAInNrLWVjZHNhLXNoYTItbmlzdHAyNTZAb3BlbnNzaC5jb20AAAAIbmlzdHAyNTYAAABBBAiuMVFfxYwZ0P5pqyABwyPf+Wvhge3U9Y4WOfNUURsPCwxpSG3J+LIl8Vwl5O4bUNJNJRWcijGgGciBzEAlaa4AAAAEc3NoOg=="
+priv const ECDSA_TOUCH: str = "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAH8AAAAic2stZWNkc2Etc2hhMi1uaXN0cDI1NkBvcGVuc3NoLmNvbQ\nAAAAhuaXN0cDI1NgAAAEEECK4xUV/FjBnQ/mmrIAHDI9/5a+GB7dT1jhY581RRGw8LDGlI\nbcn4siXxXCXk7htQ0k0lFZyKMaAZyIHMQCVprgAAAARzc2g6AAAADGFyaS1wcmVzZW5jZQ\nAAAAAAAAAGc2hhNTEyAAAAdwAAACJzay1lY2RzYS1zaGEyLW5pc3RwMjU2QG9wZW5zc2gu\nY29tAAAASAAAACA4ctbjQLKXvy50NKecXRWLqOUtmDI4hIJSJUjgjquVFwAAACB4ELK7xT\nJYvKhTruNku7pLWQfJhG715cjy7/dLtPrhKwEAAAAH\n-----END SSH SIGNATURE-----\n"
+
+/// A repository `main` without a key in its settings, and a user who has two security keys and a plain key.
+priv const PRESENCE_START: [str; 13] = [
+    "variable PATH <dir>/bin:<path>",
+    "variable ARI_TEST_PRESENCE unavailable",
+    "put keys/touch.pub <touch-key> a security key",
+    "put keys/touch its handle",
+    "put keys/other.pub <other-key> another one",
+    "put keys/other its handle",
+    "put keys/ecdsa.pub <ecdsa-key> a third one",
+    "put keys/ecdsa its handle",
+    "put keys/plain.pub $DECISION_KEY a plain key",
+    "put keys/plain the private half",
+    "sh git init -q main; git -C main commit -q --allow-empty -m base",
+    "sh git config --global gpg.format ssh; git config --global gpg.ssh.program \"$$PWD/bin/ssh-keygen\"",
+    "sh git init -q second; git -C second commit -q --allow-empty -m base",
+]
+
+/// Nobody has chosen a way: a security key comes first, then Touch ID, and last the terminal of a person.
+priv const STORY_FIRST: [str; 61] = [
+    "resolve main",
+    "terminals on",
+    "resolve main",
+    "variable CLAUDECODE 1",
+    "resolve main",
+    "variable CLAUDECODE ",
+    "resolve main",
+    "variable CLAUDECODE",
+    "variable CODEX_THREAD_ID 1",
+    "resolve main",
+    "variable CODEX_THREAD_ID",
+    "variable CODEX_CI 1",
+    "resolve main",
+    "variable CODEX_CI",
+    "variable CODEX_SANDBOX 1",
+    "resolve main",
+    "variable CODEX_SANDBOX",
+    "variable GEMINI_CLI 1",
+    "resolve main",
+    "variable GEMINI_CLI",
+    "variable COPILOT_CLI 1",
+    "resolve main",
+    "variable COPILOT_CLI",
+    "variable CURSOR_AGENT 1",
+    "resolve main",
+    "variable CURSOR_AGENT",
+    "variable OPENCODE 1",
+    "resolve main",
+    "variable OPENCODE",
+    "variable AI_AGENT 1",
+    "resolve main",
+    "terminals off",
+    "resolve main",
+    "variable ARI_TEST_PRESENCE accept",
+    "resolve main",
+    "variable AI_AGENT",
+    "sh git config --global user.signingkey \"$$PWD/keys/plain\"",
+    "resolve main",
+    "keys main second",
+    "sh git config --global user.signingkey \"$$PWD/keys/touch\"",
+    "resolve main",
+    "keys main second",
+    "keys",
+    "sh git -C main config user.signingkey \"$$PWD/keys/other\"",
+    "resolve main",
+    "keys main second",
+    "resolve second",
+    "sh git -C main config --unset user.signingkey; git config --global gpg.format openpgp",
+    "resolve main",
+    "keys main second",
+    "sh git config --global gpg.format ssh; git config --global user.signingkey 'key::<ecdsa-key>'",
+    "resolve main",
+    "variable ARI_TEST_PRESENCE cancel",
+    "sh git config --global --unset user.signingkey",
+    "resolve main",
+    "variable ARI_TEST_PRESENCE maybe",
+    "resolve main",
+    "variable ARI_TEST_PRESENCE",
+    "resolve main",
+    "home",
+    "variable ARI_TEST_PRESENCE accept",
+]
+
+/// A person has chosen a way for themselves in `confirm.json`.
+priv const STORY_CHOSEN: [str; 58] = [
+    "preference",
+    "variable ARI_TEST_PRESENCE accept",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":null,\"requireVerified\":false,\"setAt\":\"now\"}",
+    "preference",
+    "resolve main",
+    "sh git config --global user.signingkey \"$$PWD/keys/plain\"",
+    "resolve main",
+    "sh git -C main config user.signingkey \"$$PWD/keys/touch\"",
+    "resolve main",
+    "sh git -C main config --unset user.signingkey; git config --global user.signingkey \"$$PWD/keys/touch\"",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":\"<touch-key>\",\"requireVerified\":true,\"setAt\":\"now\"}",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":\"<other-key>\",\"requireVerified\":true,\"setAt\":\"now\"}",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"touch-id\",\"requireVerified\":false,\"setAt\":\"now\"}",
+    "preference",
+    "resolve main",
+    "variable ARI_TEST_PRESENCE unavailable",
+    "terminals on",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"terminal\",\"requireVerified\":false,\"setAt\":\"now\"}",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1",
+    "preference",
+    "resolve main",
+    "put .ari/confirm.json ",
+    "resolve main",
+    "remove .ari/confirm.json",
+    "sh mkdir .ari/confirm.json",
+    "resolve main",
+    "sh rmdir .ari/confirm.json; ln -s nowhere .ari/confirm.json",
+    "preference",
+    "resolve main",
+    "sh rm .ari/confirm.json; ln -s ../chosen.json .ari/confirm.json",
+    "put chosen.json {\"v\":1,\"method\":\"key\",\"publicKey\":null,\"requireVerified\":true,\"setAt\":\"now\"}",
+    "resolve main",
+    "resolve second",
+    "pinned main main second",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":\"<touch-key>\",\"requireVerified\":true,\"setAt\":\"now\"}",
+    "pinned main",
+    "pinned main main second main",
+    "sh git -C second config user.signingkey \"$$PWD/keys/other\"",
+    "pinned main main main",
+    "pinned main main second",
+    "sh git -C second config user.signingkey \"$$PWD/keys/none\"",
+    "pinned main second",
+    "sh git -C second config --unset user.signingkey; git -C second config gpg.format openpgp",
+    "pinned main main second",
+    "sh git -C second config --unset gpg.format",
+    "put second.conf [user] signingkey = <dir>/keys/other",
+    "sh git config --global \"includeIf.gitdir:$$PWD/second/.path\" \"$$PWD/second.conf\"",
+    "resolve second",
+    "pinned main main second",
+    "pinned main second main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"touch-id\",\"requireVerified\":false,\"setAt\":\"now\"}",
+    "variable ARI_TEST_PRESENCE accept",
+    "pinned main second",
+]
+
+/// Agents may start the dialog, so only the way that was set up with it confirms.
+priv const STORY_AGENTS: [str; 95] = [
+    "permission",
+    "may",
+    "forbid",
+    "permit touch-id",
+    "show .ari/agent-approvals.json",
+    "permission",
+    "may",
+    "variable ARI_RUN 1",
+    "may",
+    "variable ARI_RUN ",
+    "may",
+    "variable ARI_RUN",
+    "resolve main",
+    "terminals on",
+    "resolve main",
+    "variable ARI_TEST_PRESENCE accept",
+    "resolve main",
+    "sh git config --global user.signingkey \"$$PWD/keys/touch\"",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":null,\"requireVerified\":false,\"setAt\":\"now\"}",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"requireVerified\":true,\"setAt\":\"now\"}",
+    "resolve main",
+    "put .ari/confirm.json []",
+    "resolve main",
+    "remove .ari/confirm.json",
+    "permit key <touch-key>",
+    "show .ari/agent-approvals.json",
+    "resolve main",
+    "pinned main main second",
+    "sh git config --global user.signingkey \"$$PWD/keys/other\"",
+    "resolve main",
+    "sh git config --global user.signingkey \"$$PWD/keys/plain\"",
+    "resolve main",
+    "sh git config --global user.signingkey \"$$PWD/keys/touch\"",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":null,\"requireVerified\":true,\"setAt\":\"now\"}",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":\"<touch-key>\",\"requireVerified\":false,\"setAt\":\"now\"}",
+    "resolve main",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":\"<other-key>\",\"requireVerified\":false,\"setAt\":\"now\"}",
+    "resolve main",
+    "remove .ari/confirm.json",
+    "sh chmod 755 .ari; chmod 644 .ari/agent-approvals.json",
+    "permit key <other-key>",
+    "show .ari/agent-approvals.json",
+    "forbid",
+    "show .ari/agent-approvals.json",
+    "forbid",
+    "resolve main",
+    "put .ari/agent-approvals.json {}",
+    "permission",
+    "may",
+    "resolve main",
+    "forbid",
+    "permission",
+    "put .ari/agent-approvals.json not JSON",
+    "permission",
+    "may",
+    "resolve main",
+    "remove .ari/agent-approvals.json",
+    "sh mkdir .ari/agent-approvals.json",
+    "permission",
+    "may",
+    "resolve main",
+    "sh rmdir .ari/agent-approvals.json; ln -s nowhere .ari/agent-approvals.json",
+    "permission",
+    "resolve main",
+    "forbid",
+    "sh ls -A .ari >left.txt",
+    "show left.txt",
+    "home",
+    "variable ARI_TEST_ACCOUNT_HOME <dir>/account",
+    "home",
+    "resolve main",
+    "put account/.ari/agent-approvals.json anything",
+    "resolve main",
+    "permit touch-id",
+    "resolve main",
+    "may",
+    "remove account/.ari/agent-approvals.json",
+    "resolve main",
+    "sh ln -s nowhere account/.ari/agent-approvals.json",
+    "resolve main",
+    "remove account",
+    "sh mkdir account; touch account/.ari",
+    "resolve main",
+    "remove account",
+    "sh ln -s . account",
+    "home",
+    "resolve main",
+    "variable ARI_TEST_ACCOUNT_HOME ",
+    "home",
+    "resolve main",
+    "variable ARI_TEST_ACCOUNT_HOME <dir>/main/..",
+    "home",
+]
+
+/// What the person sees and answers, with the stand-in for Touch ID and with a key whose signatures were
+/// made before.
+priv const STORY_ASKED: [str; 78] = [
+    "variable ARI_TEST_PRESENCE accept",
+    "variable ARI_TEST_PRESENCE_REASONS <dir>/reasons",
+    "challenge d1",
+    "confirm main d1 approve the design | Approve it?\\nReally? | it stayed",
+    "show said",
+    "show reasons",
+    "variable ARI_TEST_PRESENCE cancel",
+    "confirm main d1 approve \\n the  design \\n | Approve it? | it stayed",
+    "ask touch-id approve | Approve it? | it stayed",
+    "show said",
+    "variable ARI_TEST_PRESENCE unavailable",
+    "ask touch-id approve | Approve it? | it stayed",
+    "show said",
+    "ask terminal approve | Approve it? | it stayed",
+    "show said",
+    "show reasons",
+    "sh git config --global user.signingkey \"$$PWD/keys/touch\"",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "show said",
+    "log",
+    "left",
+    "put mode anything",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "log",
+    "put mode refuse",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "show said",
+    "put mode none",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put mode killed",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put mode anything",
+    "remove keygen.log",
+    "put touch-ari-presence <touched>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "log",
+    "put touch-ari-presence <verified>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put touch-ari-presence <untouched>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put touch-ari-presence <only-verified>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put touch-ari-presence <decision>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put mode quiet",
+    "put touch-ari-presence <touched>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put mode anything",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":null,\"requireVerified\":true,\"setAt\":\"now\"}",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put touch-ari-presence <verified>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "remove .ari/confirm.json",
+    "remove mode",
+    "remove keygen.log",
+    "variable PATH <path>",
+    "put touch-ari-presence <touched>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "left",
+    "put touch-ari-presence <verified>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "put touch-ari-presence <untouched>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "sh git config --global user.signingkey 'key::<ecdsa-key>'",
+    "put touch-ari-presence <ecdsa>",
+    "confirm main d1 approve | Touch it: | it stayed",
+    "evidence ari-presence any - touch-ari-presence",
+    "put key <touch-key>",
+    "put other <other-key>",
+    "put made <touched>",
+    "evidence ari-presence any - made",
+    "evidence ari-presence verified - made",
+    "evidence ari-decision any - made",
+    "evidence ari-presence any key made",
+    "evidence ari-presence any other made",
+    "put made <untouched>",
+    "evidence ari-presence any other made",
+    "evidence ari-presence any other keys/touch.pub",
+]
+
+/// A signature of a decision that confirms the presence of the person too.
+priv const STORY_TOUCHED: [str; 45] = [
+    "variable ARI_TEST_PRESENCE accept",
+    "put main/.ari/config.json $DECISION_REQUIRED",
+    "put main/.ari/allowed_signers ari@example.test <touch-key>\\n",
+    "put main/.ari/tasks/one.md $DECISION_CONTRACT",
+    "sh cd main; git add -A; git commit -qm rules; git config --global user.signingkey \"$$HOME/keys/touch\"",
+    "task main one 2026-01-05T10:00:00.000Z HEAD",
+    "put mode anything",
+    "put touch-ari-decision <decision>",
+    "approve main one 2026-01-05T10:01:00.000Z touched design",
+    "put touch-ari-decision <decision-verified>",
+    "approve main one 2026-01-05T10:02:00.000Z touched design",
+    "put touch-ari-decision <decision-untouched>",
+    "approve main one 2026-01-05T10:03:00.000Z touched design",
+    "approve main one 2026-01-05T10:03:00.000Z signed design",
+    "put touch-ari-decision <touched>",
+    "approve main one 2026-01-05T10:04:00.000Z touched design",
+    "remove touch-ari-decision",
+    "approve main one 2026-01-05T10:05:00.000Z touched design",
+    "put mode refuse",
+    "approve main one 2026-01-05T10:06:00.000Z touched design",
+    "put mode quiet",
+    "put touch-ari-decision <decision>",
+    "approve main one 2026-01-05T10:07:00.000Z touched design",
+    "put mode anything",
+    "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":null,\"requireVerified\":true,\"setAt\":\"now\"}",
+    "approve main one 2026-01-05T10:08:00.000Z touched design",
+    "put touch-ari-decision <decision-verified>",
+    "approve main one 2026-01-05T10:09:00.000Z touched design",
+    "remove .ari/confirm.json",
+    "permit key <touch-key>",
+    "approve main one 2026-01-05T10:10:00.000Z touched design",
+    "put touch-ari-decision <decision-other>",
+    "approve main one 2026-01-05T10:11:00.000Z touched design",
+    "permit touch-id",
+    "approve main one 2026-01-05T10:12:00.000Z touched design",
+    "forbid",
+    "approve main one 2026-01-05T10:13:00.000Z touched design",
+    "approve main one 2026-01-05T10:14:00.000Z alone design",
+    "sh git config --global user.signingkey \"$$PWD/keys/plain\"",
+    "approve main one 2026-01-05T10:15:00.000Z touched design",
+    "sh git -C main config user.signingkey \"$$PWD/keys/touch\"",
+    "remove touch-ari-decision",
+    "approve main one 2026-01-05T10:16:00.000Z touched design",
+    "remove keygen.log",
+    "left",
+]
+
+/// One touch answers one request.
+priv const STORY_TURN: [str; 33] = [
+    "variable ARI_TEST_PRESENCE accept",
+    "turn key - it stayed",
+    "turn touch-id - it stayed",
+    "turn terminal - it stayed",
+    "sh ls -A .ari >left.txt",
+    "show left.txt",
+    "turn key touch-id it stayed",
+    "turn touch-id key it stayed",
+    "turn touch-id touch-id it stayed",
+    "turn terminal key it stayed",
+    "turn key terminal it stayed",
+    "put .ari/confirm.lock 99999999",
+    "turn key - it stayed",
+    "sh echo $$PPID >.ari/confirm.lock",
+    "turn key - it stayed",
+    "turn terminal - it stayed",
+    "remove .ari/confirm.lock",
+    "remove .ari",
+    "put .ari a file",
+    "turn key - it stayed",
+    "turn touch-id - it stayed",
+    "turn terminal - it stayed",
+    "remove .ari",
+    "touch-id check",
+    "touch-id confirm approve \"it\" $$HOME `x` \\\\n",
+    "variable LANG de_CH.UTF-8",
+    "touch-id confirm grüezi",
+    "variable LANG ",
+    "variable ARI_RUN 1",
+    "touch-id confirm",
+    "touch-id check ",
+    "variable LANG",
+    "touch-id check",
+]
+
+/// The keys and signatures that the stories name, from the script that knows how a security key signs.
+priv fn made_touches(mut r: Recording, dir: str) -> Vec<(str, str)> needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault } {
+    let made: [MadeTouch; 10] = [
+        MadeTouch { label: "touched", flags: 1 },
+        MadeTouch { label: "verified", flags: 5 },
+        MadeTouch { label: "untouched", flags: 0 },
+        MadeTouch { label: "only-verified", flags: 4 },
+        MadeTouch { label: "elsewhere", flags: 1, message: "another text" },
+        MadeTouch { label: "other", flags: 1, seed: OTHER_TOUCH_SEED },
+        MadeTouch { label: "decision", flags: 1, namespace_name: DECISION_NAMESPACE },
+        MadeTouch { label: "decision-verified", flags: 5, namespace_name: DECISION_NAMESPACE },
+        MadeTouch { label: "decision-untouched", flags: 0, namespace_name: DECISION_NAMESPACE },
+        MadeTouch { label: "decision-other", flags: 1, namespace_name: DECISION_NAMESPACE, seed: OTHER_TOUCH_SEED },
+    ]
+    let asked: Vec<std.json.Value> = []
+    for m in made {
+        asked.push(js_object([("flags", count_json(m.flags.to_u64())), ("message", clikit.str_json(m.message)), ("namespace", clikit.str_json(m.namespace_name)), ("seed", clikit.str_json(m.seed))]))
+    }
+    let lines = answer(mut r, "signatures", dir, "presence-signatures", [compact_json(js_list(move asked))])?.split("\n")
+    let out: Vec<(str, str)> = [("<ecdsa-key>", ECDSA_TOUCH_KEY), ("<ecdsa>", ECDSA_TOUCH)]
+    for i in 0..made.len {
+        let told = items_of(parse_js_loosely(lines[i]) ?? .Null)
+        let (.Str(key), .Str(signature)) = (told[0].clone(), told[1].clone()) else { fail plain_fault("No signature in ${lines[i]}") }
+        if made[i].label == "touched" { out.push(("<touch-key>", key.clone())) }
+        if made[i].label == "other" { out.push(("<other-key>", key.clone())) }
+        out.push(("<${made[i].label}>", signature.clone()))
+    }
+    out
+}
+
+/// `PRESENCE_START` and `lines` with the keys and signatures of `made`, whose line ends a story spells.
+priv fn presence_lines(made: [(str, str)], lines: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for own in [PRESENCE_START[..], lines] {
+        for line in own {
+            let whole = line.clone()
+            for m in made { whole = whole.replace(m.0, m.1.replace("\n", "\\n")) }
+            out.push(whole)
+        }
+    }
+    out
+}
+
+@timeout(ms: 1200000)
+test "presence: who is asked, in which way and with which words is as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-presence")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let r = recording("presence-story")?
+        let made = made_touches(mut r, dir)?
+        assert_same_telling(mut r, "first", dir, presence_lines(made, STORY_FIRST))?
+        assert_same_telling(mut r, "chosen", dir, presence_lines(made, STORY_CHOSEN))?
+        assert_same_telling(mut r, "agents", dir, presence_lines(made, STORY_AGENTS))?
+        assert_same_telling(mut r, "asked", dir, presence_lines(made, STORY_ASKED))?
+        assert_same_telling(mut r, "touched", dir, presence_lines(made, STORY_TOUCHED))?
+        assert_same_telling(mut r, "turn", dir, presence_lines(made, STORY_TURN))?
+        close_recording(r)?
+    }
+}

@@ -17,10 +17,12 @@ priv struct SeenLock {
     modified_ns: i64
 }
 
-/// The holder that a waiting ari last found alive, and when: asking costs a process.
+/// The holder that a waiting ari last found alive, and when: asking costs a process. With `untouched_ms` the
+/// age of a lock decides instead of its holder.
 priv struct HolderJudge {
     confirmed: str = ""
     at_ns: u64 = 0
+    untouched_ms: Option<i64> = .None
 }
 
 /// `withRecordLock`: runs `use` while no other ari changes the task `id`.
@@ -183,7 +185,9 @@ priv fn seen_lock(path: str) -> Option<SeenLock> needs { std.sys.Fs } fails { cl
 /// Whether the holder of `seen` is gone: its process ended, or the number now belongs to a later one. A
 /// file without a number is abandoned after a second.
 priv fn is_stale(seen: SeenLock, mut judge: HolderJudge) -> bool needs { Programs } fails { clikit.Fault } {
-    let .Some(pid) = leading_integer(seen.content) else { return std.sys.Clock.wall().ns / NS_PER_MS.to_i64() - seen.modified_ns / NS_PER_MS.to_i64() > UNWRITTEN_GRACE_MS }
+    let age_ms = std.sys.Clock.wall().ns / NS_PER_MS.to_i64() - seen.modified_ns / NS_PER_MS.to_i64()
+    if judge.untouched_ms is .Some(limit) { return age_ms > limit }
+    let .Some(pid) = leading_integer(seen.content) else { return age_ms > UNWRITTEN_GRACE_MS }
     if !process_alive(pid) { return true }
     let first_end: u64 = seen.content.find("\n") ?? seen.content.len()
     let recorded = if first_end < seen.content.len() { seen.content[first_end + 1..].clone() } else { "" }

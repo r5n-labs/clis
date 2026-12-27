@@ -170,15 +170,6 @@ priv fn gate_inputs(record: TaskRecord) -> str {
     "${record.evidence.len()} ${stable_stringify(record_json(out))}"
 }
 
-/// `contextIds`: the entries that the agent got to read.
-priv fn context_ids(journal: [JournalEvent]) -> Vec<str> {
-    let out: Vec<str> = []
-    for event in journal {
-        if event.type_ is .Context && event.detail.lookup(CONTEXT_IDS_KEY) is .Some(.Texts(ids)) { out.append_move(ids.clone()) }
-    }
-    out
-}
-
 priv fn whole_journal(state: str, id: str) -> Vec<JournalEvent> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<JournalEvent> = []
     each_journal_batch(state, id) { batch => for event in batch { out.push(event.clone()) } }?

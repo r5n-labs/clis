@@ -24,7 +24,7 @@ priv struct StartPlaces {
 
 priv fn start_places(home: str) -> StartPlaces needs { Workflow } fails { clikit.Fault, std.sys.IoError } {
     let root = std.path.join(home, "root")
-    build_fixture(root, TASK_FIXTURE)?
+    build_fixture(root, "git init -q; git config user.name t; git config user.email t@example.test; $TASK_FIXTURE")?
     let state = std.path.join(root, STATE_PLACE)
     for id in ["first", "second"] {
         for step in [told(["createTask", id.clone(), "{}"]), contract_step(id, "The task $id", js_object([])), told(["readyTask", id.clone()])] {

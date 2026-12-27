@@ -22,9 +22,16 @@ priv fn exit_code(status: std.sys.Exit) -> i64 {
     }
 }
 
+/// Whether ari could ask for the presence of a person when it gets `args`.
+priv fn asks_a_person(args: [str]) -> bool {
+    args.any({ word => word == "approve" || word.starts_with("--presence") })
+}
+
 /// What the built program prints for `args` in `cwd`, as the query `cli` of `scripts/reference-cli.ts`
-/// writes it.
+/// writes it. It asks the real person at this machine, so it never starts with words that make it ask:
+/// `.build/helper` has the stand-in for them.
 priv fn ari_transcript(args: [str], cwd: str) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    if asks_a_person(args) { fail clikit.fault("Error", "A test must not start 'ari ${std.text.join(args.to_vec(), " ")}', which can open a real dialog", "Start it through .build/helper, which has Presence.StandIn") }
     let .Some(bin) = std.sys.Env.var("ARIADNE_BIN") else { fail clikit.fault("Error", "ARIADNE_BIN is not set", "Run the tests with scripts/test.sh") }
     let cmd = std.sys.command(bin)
     for a in args {

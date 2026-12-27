@@ -1,0 +1,206 @@
+namespace ariadne
+
+priv const IMPORT_PROPOSAL_HINT: str = "Fix the proposal file, then run 'ari memory --import --apply <file>' again"
+priv const IMPORT_PROPOSAL_KEYS: [str; 4] = ["source", "entries", "rejected", "reason"]
+priv const MAKE_LOCAL: str = "set \"local\": true or rewrite it"
+
+/// An entry that a proposal makes of the memories with the hashes `from`.
+@derive(std.Eq, std.Show)
+priv struct ProposedImport {
+    draft: EntryDraft
+    local: bool
+    from: Vec<str>
+    /// Its place in the list of the proposal.
+    position: u64
+}
+
+/// What a person or an agent decided about the memories of Claude Code.
+@derive(std.Eq, std.Show)
+priv struct ImportProposal {
+    entries: Vec<ProposedImport> = []
+    rejected: Vec<str> = []
+    reason: Option<str> = .None
+}
+
+/// A proposal as far as it could be read, the hash of its file, and what is wrong with the file.
+priv struct ReadProposal {
+    proposal: ImportProposal
+    sha256: str
+    problems: Vec<str>
+}
+
+/// What a proposal is checked against.
+priv struct ImportFacts {
+    directory: str
+    files: Vec<DecidedMemory>
+    committed: Vec<KnowledgeEntry>
+    max_bytes: u64
+}
+
+/// `readImportProposalFile`: everything that is wrong with the form of the file is a problem, so that its
+/// author sees all of it at once.
+priv fn read_import_proposal(path: str, limit: u64) -> ReadProposal needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(path) { fail exit_fault("The proposal file $path does not exist", IMPORT_PROPOSAL_HINT) }
+    let bytes = read_bytes(path)?
+    let text = std.text.from_utf8_lossy(bytes)
+    let value = parse_js(text) catch { e => fail exit_fault("The proposal file $path is not valid JSON (${e.format_in(std.bytes.of_str(text))})", IMPORT_PROPOSAL_HINT) }
+    let problems: Vec<str> = []
+    let proposal = import_proposal_of(value, limit, mut problems)
+    ReadProposal { proposal, sha256: sha256_hex(bytes), problems }
+}
+
+priv fn import_proposal_of(v: std.json.Value, limit: u64, mut problems: Vec<str>) -> ImportProposal {
+    let out = ImportProposal {}
+    if !v.is_object() {
+        problems.push("the proposal must be a JSON object")
+        return out
+    }
+    for key in object_keys(v) {
+        if !IMPORT_PROPOSAL_KEYS.any({ known => known == key }) { problems.push("the proposal has the unknown key ${js_string(key)}; expected ${std.text.join(IMPORT_PROPOSAL_KEYS.to_vec(), ", ")}") }
+    }
+    if field(v, "source") is .Some(source) {
+        if source.as_str() != .Some(IMPORT_SOURCE) { problems.push("source must be \"$IMPORT_SOURCE\", got ${compact_json(source)}") }
+    } else { problems.push("source is required and must be \"$IMPORT_SOURCE\"") }
+    for (position, item) in proposed_items(field(v, "entries"), "entries", mut problems) {
+        match (try read_proposed_import(.Some(item), item_path("entries", position), limit, position)) {
+            .Ok(entry) => out.entries.push(entry),
+            .Err(e) => problems.push(e.message.clone()),
+        }
+    }
+    for (position, item) in proposed_items(field(v, "rejected"), "rejected", mut problems) {
+        match (try read_memory_hash(.Some(item), item_path("rejected", position))) {
+            .Ok(hash) => out.rejected.push(hash),
+            .Err(e) => problems.push(e.message.clone()),
+        }
+    }
+    if field(v, "reason") is .Some(given) {
+        match (try read_non_empty_string(.Some(given), "reason")) {
+            .Ok(reason) => { out.reason = .Some(js_trimmed(reason)) },
+            .Err(e) => problems.push(e.message.clone()),
+        }
+    }
+    if !holds_items(field(v, "entries")) && !holds_items(field(v, "rejected")) { problems.push("the proposal has no entries and rejects no file, so there is nothing to apply") }
+    out
+}
+
+priv fn holds_items(v: Option<view std.json.Value>) -> bool {
+    v is .Some(value) && value is .List { items } && items.len() > 0
+}
+
+/// The items of the list `v` with their places. A list that is not there has none.
+priv fn proposed_items(v: Option<view std.json.Value>, path: str, mut problems: Vec<str>) -> Vec<(u64, std.json.Value)> {
+    let out: Vec<(u64, std.json.Value)> = []
+    let .Some(value) = v else { return out }
+    let .List { items } = value else {
+        problems.push("$path must be a list")
+        return out
+    }
+    for i in 0..items.len() { out.push((i, items[i].clone())) }
+    out
+}
+
+/// `readEntry` of proposal.ts.
+priv fn read_proposed_import(v: Option<view std.json.Value>, path: str, limit: u64, position: u64) -> ProposedImport fails { ValidationError } {
+    let raw = read_object(v, path, ["kind", "scope", "text", "local", "from"])?
+    let everywhere = js_list([])
+    let scope: Option<view std.json.Value> = if is_missing(field(raw, "scope")) { .Some(everywhere) } else { field(raw, "scope") }
+    let draft = read_draft(field(raw, "kind"), scope, field(raw, "text"), path, limit)?
+    let local = read_boolean(required(field(raw, "local"), "$path.local")?, "$path.local")?
+    let from = read_list(required(field(raw, "from"), "$path.from")?, "$path.from", read_memory_hash)?
+    if from.is_empty() { fail invalid("$path.from must name at least one file") }
+    ProposedImport { draft, local, from, position }
+}
+
+/// `proposalProblems` of proposal.ts: why `proposal` cannot be carried out. What would be committed must
+/// hold no private data and nothing of a local entry, neither of one that is there nor of one that the
+/// proposal itself keeps local.
+priv fn import_problems(proposal: ImportProposal, facts: ImportFacts, tier: LocalTier) -> Vec<str> fails { clikit.Fault } {
+    let problems: Vec<str> = []
+    let current: Map<str, ScannedMemory> = Map.new()
+    for one in facts.files { if one.file.sha256 is .Some(hash) { current.insert(hash.clone(), one.file.clone()) } }
+    for i in 0..proposal.rejected.len() { note_unknown_memory(mut problems, current, proposal.rejected[i], "rejected[$i]", facts.directory) }
+    let active: Vec<(str, str)> = []
+    for entries in [facts.committed.clone(), tier.entries.clone()] {
+        for entry in entries { if entry.status is .Active { active.push((entry.id.clone(), normalise_text(entry.text))) } }
+    }
+    let sources: Vec<LocalSource> = []
+    for entry in proposal.entries { if entry.local { sources.push(LocalSource { id: "entries[${entry.position}]", text: entry.draft.text.clone() }) } }
+    let kept = kept_index(sources, tier)?
+    let seen: Map<str, u64> = Map.new()
+    for entry in proposal.entries {
+        let place = "entries[${entry.position}]"
+        for i in 0..entry.from.len() {
+            note_unknown_memory(mut problems, current, entry.from[i], "$place.from[$i]", facts.directory)
+            if proposal.rejected.contains(entry.from[i]) { problems.push("${entry.from[i]} is both in $place.from and in rejected") }
+        }
+        if !entry.local { problems.append_move(uncommittable_import(entry, place, current, tier.patterns)?) }
+        let text = normalise_text(entry.draft.text)
+        for (id, known) in active {
+            if known != text { continue }
+            problems.push(if is_local_id(id) && !entry.local { "$place repeats the local entry $id; local entries stay in this clone" } else { "$place repeats the active entry $id" })
+            break
+        }
+        if !entry.local {
+            let texts = entry_texts(entry.draft.text, entry.draft.scope, place, "$place.scope")
+            problems.append_move(local_copy_messages(texts, tier))
+            problems.append_move(kept_copy_messages(texts, kept))
+        }
+        if seen.lookup(text) is .Some(earlier) { problems.push("$place repeats entries[$earlier]") } else { seen.insert(text, entry.position) }
+    }
+    problems.append_move(import_budget_problems(proposal, facts, tier))
+    unique_texts(problems)
+}
+
+/// Notes that no file has the hash `sha256`, which `place` names, any more.
+priv fn note_unknown_memory(mut problems: Vec<str>, current: Map<str, ScannedMemory>, sha256: str, place: str, directory: str) {
+    if current.get_view(sha256).is_none() { problems.push("$place names $sha256, which no file in $directory has now; run '$IMPORT_COMMAND' again") }
+}
+
+/// Whether the active local entries, or the constraints and decisions, would grow past the budget.
+priv fn import_budget_problems(proposal: ImportProposal, facts: ImportFacts, tier: LocalTier) -> Vec<str> {
+    let out: Vec<str> = []
+    let drafts: Vec<EntryDraft> = []
+    let (after, adds): (u64, bool) = (active_text_bytes(tier.entries), false)
+    for entry in proposal.entries {
+        if !entry.local {
+            drafts.push(entry.draft.clone())
+            continue
+        }
+        adds = true
+        after += entry.draft.text.len()
+    }
+    if adds && after > facts.max_bytes { out.push("the local entries would take the active local knowledge to $after bytes, over knowledge.maxBytes (${facts.max_bytes})") }
+    let adding = protected_draft_bytes(drafts)
+    let whole = protected_bytes(facts.committed) + adding
+    if adding > 0 && whole > facts.max_bytes { out.push("the proposal would take the committed constraints and decisions to $whole bytes, over knowledge.maxBytes (${facts.max_bytes})") }
+    out
+}
+
+/// `committedProblems`: why `entry` may not get into a commit.
+priv fn uncommittable_import(entry: ProposedImport, place: str, current: Map<str, ScannedMemory>, p: PrivacyPatterns) -> Vec<str> fails { clikit.Fault } {
+    let out: Vec<str> = []
+    let found: Vec<str> = []
+    for one in at_place(place, try scan_privacy(p, folded_line(entry.draft.text), .Import))? { found.push("${describe_flag(one.flag)} (line ${one.line})") }
+    if !found.is_empty() { out.push("$place would be committed, but its text holds ${std.text.join(found, " and ")}; $MAKE_LOCAL") }
+    for i in 0..entry.draft.scope.len() {
+        let kinds: Vec<str> = []
+        for one in at_place("$place.scope[$i]", try scan_privacy(p, entry.draft.scope[i], .Commit))? { kinds.push(describe_flag(one.flag)) }
+        if !kinds.is_empty() { out.push("$place.scope[$i] would be committed, but it holds ${std.text.join(unique_texts(kinds), " and ")}; $MAKE_LOCAL") }
+    }
+    if entry.from.all({ hash => current.get_view(hash) is .Some(file) && is_personal_memory(file) }) { out.push("$place would commit a fact from a personal memory file; set \"local\": true") }
+    out
+}
+
+/// `proposalPathProblem`: refuses a proposal inside a working tree that git does not ignore, because it holds
+/// private text.
+priv fn import_path_problem(root: str, file: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if !exists_at(file) { return .None }
+    let real = real_path(file)?
+    for worktree in listed_worktrees(root)? {
+        let base = if exists_at(worktree) { real_path(worktree)? } else { worktree.clone() }
+        let .Some(own) = inside(base, real) else { continue }
+        if own.is_empty() || own == GIT_ENTRY || own.starts_with("$GIT_ENTRY/") || is_ignored(base, real)? { continue }
+        return .Some("$file is inside $base and not ignored by git, so a commit could carry its private text; write the proposal outside the repository, for example in $$TMPDIR")
+    }
+    .None
+}

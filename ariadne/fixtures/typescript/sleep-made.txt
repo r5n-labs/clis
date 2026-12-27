@@ -1,0 +1,882 @@
+=== made
+["put","src/a.ts","x"]
+ok nothing
+["put","docs/a.ts","x"]
+ok nothing
+["put",".ari/knowledge/bun-a.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: [\"choice\", \"rule\"]\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: [\"choice\", \"rule\"]\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"merged\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"merged\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"decision\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"pattern\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"pattern\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nMerged.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"pattern\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"pattern\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"
+["put",".ari/tasks/one.md","---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/one.md open "---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/one.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-11-30T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":{\"context\":0,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"merged\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T11:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"tests need a real git  binary on path.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/one.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-11-30T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":{\"context\":0,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"merged\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T11:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"tests need a real git  binary on path.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/tasks/two.md","---\ntitle: \"Task two\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/two.md open "---\ntitle: \"Task two\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/two.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"two\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"choice\",\"tests\",\"rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"promoted\":true,\"text\":\"Tests need no git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+.ari/tasks/two.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"two\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"choice\",\"tests\",\"rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"promoted\":true,\"text\":\"Tests need no git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+["put",".ari/tasks/three.md","---\ntitle: \"Task three\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/three.md open "---\ntitle: \"Task three\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/three.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"missing\",\"merged-2\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"😀 Zażółć gęślą jaźń\"},{\"at\":\"2026-01-05T12:00:00.000Z\",\"promoted\":false,\"text\":\"tests need a real git  binary on path.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/three.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-11-30T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"missing\",\"merged-2\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"😀 Zażółć gęślą jaźń\"},{\"at\":\"2026-01-05T12:00:00.000Z\",\"promoted\":false,\"text\":\"tests need a real git  binary on path.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/tasks/four.md","---\ntitle: \"Task four\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/four.md open "---\ntitle: \"Task four\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/four.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":null,\"knowledgeUsed\":[\"claude\",\"merged\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-02T10:00:00.000Z\",\"promoted\":false,\"text\":\"Merged.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/four.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"four\",\"journalStats\":null,\"knowledgeUsed\":[\"claude\",\"merged\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-02T10:00:00.000Z\",\"promoted\":false,\"text\":\"Merged.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/journal/four.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"tests need a real git  binary on path.\"},\"task\":\"four\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-b\"]},\"task\":\"four\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"The build uses Bun 1.5.\"},\"task\":\"four\",\"type\":\"shell\"}\n"]
+ok nothing
+.git/ari/journal/four.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"tests need a real git  binary on path.\"},\"task\":\"four\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-b\"]},\"task\":\"four\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"The build uses Bun 1.5.\"},\"task\":\"four\",\"type\":\"shell\"}\n"
+["put",".ari/knowledge/missing.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"
+["sleep"]
+ok {"activeBytes":254,"archived":[],"candidates":{"clusters":[{"differences":["scope"],"ids":["bun-a","bun-c"],"similarity":1},{"differences":["scope"],"ids":["choice","merged-2","rule","tests-2"],"similarity":1},{"differences":["scope"],"ids":["merged","missing"],"similarity":1}],"decisions":[{"ids":["bun-a","choice"]},{"ids":["bun-a","tests"]},{"ids":["choice","tests"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2026-01-05T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2026-01-05T10:00:00.000Z","note":1,"task":"one","text":"tests need a real git  binary on path."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"three","text":"😀 Zażółć gęślą jaźń"},{"at":"2026-01-05T12:00:00.000Z","note":1,"task":"three","text":"tests need a real git  binary on path."}]},"ledger":"20260105T100000000Z","maxBytes":60000,"pruned":[{"events":3,"task":"four"}]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+gone .git/ari/journal/four.jsonl
+.ari/tasks/four.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"four\",\n  \"journalStats\": {\n    \"context\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 35319347806430,\n    \"shell\": 2\n  },\n  \"knowledgeUsed\": [\n    \"bun-b\",\n    \"claude\",\n    \"merged\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Merged.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [\n    {\n      \"events\": 3,\n      \"task\": \"four\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"gotcha\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"
+["sleep"]
+ok {"activeBytes":253,"archived":[],"candidates":{"clusters":[{"differences":["scope"],"ids":["bun-a","bun-c"],"similarity":1},{"ids":["choice","merged-2","rule","tests-2"],"similarity":1},{"differences":["scope"],"ids":["merged","missing"],"similarity":1}],"decisions":[{"ids":["bun-a","choice"]},{"ids":["bun-a","tests"]},{"ids":["choice","tests"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2026-01-05T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2026-01-05T10:00:00.000Z","note":1,"task":"one","text":"tests need a real git  binary on path."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"three","text":"😀 Zażółć gęślą jaźń"},{"at":"2026-01-05T12:00:00.000Z","note":1,"task":"three","text":"tests need a real git  binary on path."}]},"ledger":null,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/two.md","---\ntitle: \"Task two\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/two.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"two\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"bun-c\",\"bun-a\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"The build uses Bun 1.5.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/two.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"two\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"bun-c\",\"bun-a\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-10-01T12:00:00.000Z\",\"promoted\":false,\"text\":\"The build uses Bun 1.5.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["undoSleep",null]
+refused Exit "The sleep ledger has no entry that changed knowledge and is not undone yet" | "Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest 200; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed"
+git <rev-parse> <--git-path> <ari> |
+["restoreKnowledge","missing"]
+refused Exit "Knowledge entry \"missing\" is already active" | "Run 'ari memory --all' to see archived entries"
+git <rev-parse> <--git-path> <ari> |
+["readSleepFacts",false]
+ok {"activeBytes":253,"candidates":{"clusters":0,"decisions":0,"notes":0},"due":false,"journaled":[],"maxBytes":60000,"reasons":[],"stale":0}
+git <rev-parse> <--git-path> <ari> |
+["previewUndo","20260105T100000000Z-3"]
+refused Exit "The sleep ledger has no entry \"20260105T100000000Z-3\"" | "Known entries: 20260105T100000000Z"
+git <rev-parse> <--git-path> <ari> |
+["readSleepFacts",true]
+ok {"activeBytes":253,"candidates":{"clusters":3,"decisions":3,"notes":6},"due":true,"journaled":[],"maxBytes":60000,"reasons":["candidates"],"stale":0}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"
+["sleep"]
+ok {"activeBytes":247,"archived":[],"candidates":{"clusters":[{"ids":["bun-a","tests"],"similarity":1},{"ids":["choice","merged-2","rule","tests-2"],"similarity":1},{"differences":["scope"],"ids":["merged","missing"],"similarity":1}],"decisions":[{"ids":["choice","tests"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2026-01-05T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2026-01-05T10:00:00.000Z","note":1,"task":"one","text":"tests need a real git  binary on path."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"three","text":"😀 Zażółć gęślą jaźń"},{"at":"2026-01-05T12:00:00.000Z","note":1,"task":"three","text":"tests need a real git  binary on path."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":null,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"gotcha\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"rule\"\ncreated: \"2026-01-05\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"rule\"\ncreated: \"2026-01-05\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nTests need no git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nTests need no git binary on PATH.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"The build does not use Bun 1.4.\"},\"notes\":[1],\"task\":\"one\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+ok {"archived":[],"created":[{"id":"the-build-does-not-use-bun","kind":"fact","origin":"promotion"}],"ledger":"20260105T100000000Z-2","promoted":[{"notes":[1],"task":"one"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/the-build-does-not-use-bun.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"
+.ari/tasks/one.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-11-30T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"one\",\n  \"journalStats\": {\n    \"context\": 0,\n    \"done\": 1,\n    \"failedAttempts\": 0\n  },\n  \"knowledgeUsed\": [\n    \"merged\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T11:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Tests need a real git binary on PATH.\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"tests need a real git  binary on path.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-build-does-not-use-bun\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"9d26b27431561f29dc05cfccb18789b501e23b97315e37c5a06fac76b6b9cb95\",\n      \"task\": \"one\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"one\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"dd370e757c756f308b96d1dcc31e36232d3d3d16830b268c69e83b9d445c193e\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["previewUndo","20260105T100000000Z"]
+refused Exit "Sleep entry 20260105T100000000Z changed no knowledge entry, so there is nothing to undo" | "Journals that sleep pruned cannot be restored"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need no git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need no git binary on PATH.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"missing\"\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"missing\"\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"decision\",\"scope\":[],\"text\":\"Reach db7.corp.internal\"},\"notes\":[0],\"task\":\"three\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - promotions[0].entry holds an internal host name (line 1); it would be committed" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand.\n"
+["put",".ari/knowledge/bun-a.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-a\"\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-a\"\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need no git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need no git binary on PATH.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nReach db7.corp.internal\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"the  build uses BUN 1.4.\"},\"replace\":[\"bun-c\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"bun-c","supersededBy":"the-build-uses-bun-1-4"}],"created":[{"id":"the-build-uses-bun-1-4","kind":"fact","origin":"merge"}],"ledger":"20260105T100000000Z-3","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"the-build-uses-bun-1-4\"\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"
+.ari/knowledge/the-build-uses-bun-1-4.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-c\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+.git/ari/sleep/20260105T100000000Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"bun-c\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-02\\\"\\n---\\nThe build uses Bun 1.5.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"c949851d4b072c5aa6ae6511a5e3f5afc47dfca53238b5a8ab2490844b6af5d5\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"a3c92b59fd1dfe010948412f69ca41c2fdf9fe7045924daa7699adae8ad76703\",\n      \"supersededBy\": \"the-build-uses-bun-1-4\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-build-uses-bun-1-4\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"bun-c\"\n      ],\n      \"sha256\": \"bd215345edfb9cd9be4f61603689577e8885020e6fdf598c8616619f5ee73b56\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"6c30fbebec4dc46130bc5cec641259bc56aebb549d140a60c0a8663241a48d47\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".git/ari/journal/two.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"two\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"two\",\"type\":\"context\"}\n"]
+ok nothing
+.git/ari/journal/two.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"two\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"two\",\"type\":\"context\"}\n"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\n😀 Zażółć gęślą jaźń\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\n😀 Zażółć gęślą jaźń\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-c\"\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-c\"\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need no git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need no git binary on PATH.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"gotcha\",\"text\":\"Merged.\"},\"replace\":[\"merged\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+ok {"archived":[{"id":"merged","supersededBy":"merged-3"}],"created":[{"id":"merged-3","kind":"gotcha","origin":"merge"}],"ledger":"20260105T100000000Z-4","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/merged-3.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"merged\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nMerged.\n"
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged-3\"\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"archived\": [\n    {\n      \"id\": \"merged\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-02\\\"\\n---\\ntests need a real git  binary on path.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"98512a11cc3665ceb5dc334983689f8775ce78973aea24ea34b755da0846f8b8\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"b2db41b3237daac2ade13bee0b5280f8b6df17ca8cd1797006b07f52bff75159\",\n      \"supersededBy\": \"merged-3\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"merged-3\",\n      \"kind\": \"gotcha\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"merged\"\n      ],\n      \"sha256\": \"435981094c52738b10c194029553fd57774ce498b0ae1ea353e4f676353dec96\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"975348d6573bd086b424a5f9de68311efd09f4f78c01512f62e02cc70a86e7d2\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/config.json","{\"knowledge\":7}"]
+ok nothing
+["put",".ari/knowledge/missing.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["put",".ari/knowledge/bun-c.md","---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"x\"},\"notes\":[0],\"task\":\"four\"}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+ok {"archived":[],"created":[{"id":"x","kind":"fact","origin":"promotion"}],"ledger":"20260105T100000000Z-5","promoted":[{"notes":[0],"task":"four"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/x.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nx\n"
+.ari/tasks/four.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"four\",\n  \"journalStats\": {\n    \"context\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 35319347806430,\n    \"shell\": 2\n  },\n  \"knowledgeUsed\": [\n    \"bun-b\",\n    \"claude\",\n    \"merged\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"Merged.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-5.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"x\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        0\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"6bb7362d6ddea24d23e12c0ea61460bd2536d07b40eafe88789156e17189b738\",\n      \"task\": \"four\"\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-5\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        0\n      ],\n      \"task\": \"four\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"cb06387e96f325329699b9df4980f57fa4b665b5202b99f99608c80a3d8041b6\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["undoSleep","20260105T100000000Z"]
+refused Exit "Sleep entry 20260105T100000000Z changed no knowledge entry, so there is nothing to undo" | "Journals that sleep pruned cannot be restored"
+git <rev-parse> <--git-path> <ari> |
+["undoSleep",null]
+ok {"journalsNotRestored":[],"ledger":"20260105T100000000Z-6","removed":[{"id":"x","sha256":"6bb7362d6ddea24d23e12c0ea61460bd2536d07b40eafe88789156e17189b738"}],"restored":[],"undoes":"20260105T100000000Z-5","unpromoted":[{"notes":[0],"task":"four"}]}
+git <rev-parse> <--git-path> <ari> |
+gone .ari/knowledge/x.md
+.ari/tasks/four.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"four\",\n  \"journalStats\": {\n    \"context\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 35319347806430,\n    \"shell\": 2\n  },\n  \"knowledgeUsed\": [\n    \"bun-b\",\n    \"claude\",\n    \"merged\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Merged.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-6.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-6\",\n  \"kind\": \"undo\",\n  \"removed\": [\n    {\n      \"id\": \"x\",\n      \"sha256\": \"6bb7362d6ddea24d23e12c0ea61460bd2536d07b40eafe88789156e17189b738\"\n    }\n  ],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z-5\",\n  \"unpromoted\": [\n    {\n      \"notes\": [\n        0\n      ],\n      \"task\": \"four\"\n    }\n  ],\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nx\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged\"\ncreated: \"2025-12-02\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged\"\ncreated: \"2025-12-02\"\n---\nthe  build uses BUN 1.4.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"Never publish by hand.\",\"scope\":[]},\"replace\":[]}],\"promotions\":[]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - merges[0].replace is empty" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/three.md","---\ntitle: \"Task three\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/three.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"bun-c\",\"bun-c\",\"bun-b\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/three.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[\"bun-c\",\"bun-c\",\"bun-b\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"missing\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"missing\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"pattern\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"decision\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\n😀 Zażółć gęślą jaźń\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\n😀 Zażółć gęślą jaźń\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"gotcha\",\"text\":\"Reach db7.corp.internal\"},\"replace\":[\"bun-a\",\"bun-b\"]}],\"archive\":[\"tests\"],\"promotions\":[{\"entry\":{\"kind\":\"gotcha\",\"scope\":[\"src/**\"],\"text\":\"Reach db7.corp.internal\"},\"notes\":[0],\"task\":\"two\"}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 3 problem(s):\n  - merges[0].replace[0] names the archived entry \"bun-a\"\n  - merges[0].entry holds an internal host name (line 1); it would be committed\n  - promotions[0].entry holds an internal host name (line 1); it would be committed" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"
+["remove",".ari/knowledge"]
+ok nothing
+gone .ari/knowledge/bun-a.md
+gone .ari/knowledge/bun-b.md
+gone .ari/knowledge/bun-c.md
+gone .ari/knowledge/choice.md
+gone .ari/knowledge/claude.md
+gone .ari/knowledge/merged-2.md
+gone .ari/knowledge/merged-3.md
+gone .ari/knowledge/merged.md
+gone .ari/knowledge/missing.md
+gone .ari/knowledge/rule.md
+gone .ari/knowledge/tests-2.md
+gone .ari/knowledge/tests.md
+gone .ari/knowledge/the-build-does-not-use-bun.md
+gone .ari/knowledge/the-build-uses-bun-1-4.md
+["sleepWhenPending"]
+ok {"activeBytes":0,"archived":[],"candidates":{"clusters":[],"decisions":[],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2026-01-05T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":"20260105T100000000Z-7","maxBytes":60,"pruned":[{"events":2,"task":"two"}]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+gone .git/ari/journal/two.jsonl
+.ari/tasks/two.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-02T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"two\",\n  \"journalStats\": {\n    \"context\": 3,\n    \"done\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 210610234197232\n  },\n  \"knowledgeUsed\": [\n    \"bun-a\",\n    \"bun-c\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"The build uses Bun 1.5.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-7.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-7\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [\n    {\n      \"events\": 2,\n      \"task\": \"two\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/config.json","{\"knowledge\":7}"]
+ok nothing
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests\", \"claude\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests\", \"claude\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"missing\"\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"missing\"\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"The build uses Bun 1.5.\"},\"replace\":[\"merged-2\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"choice\"\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"choice\"\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"pattern\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"pattern\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+["sleepWhenPending"]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["put",".ari/tasks/one.md","---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/one.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/one.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-10-01T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"pattern\"\nscope: [\"**/a.ts\"]\nsources: [\"three\"]\nstatus: \"archived\"\nsupersedes: [\"bun-b\"]\nsupersededBy: \"merged-2\"\ncreated: \"2025-11-30\"\n---\n😀 Zażółć gęślą jaźń\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"pattern\"\nscope: [\"**/a.ts\"]\nsources: [\"three\"]\nstatus: \"archived\"\nsupersedes: [\"bun-b\"]\nsupersededBy: \"merged-2\"\ncreated: \"2025-11-30\"\n---\n😀 Zażółć gęślą jaźń\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need no git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need no git binary on PATH.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: [\"choice\", \"tests-2\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: [\"choice\", \"tests-2\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need a real git binary on PATH.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"decision\",\"text\":\"Never publish by hand.\"},\"replace\":[\"bun-a\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["undoSleep","20260105T100000000Z-3"]
+refused Exit "Cannot undo sleep entry 20260105T100000000Z-3; 1 file(s) are not as it left them:\n  - .ari/knowledge/bun-c.md is missing" | "Nothing was changed. Restore those files from git, undo the later sleep entries first, or use 'ari memory <id> --unarchive' for a single entry"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/journal/four.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\",\"merged-2\"]},\"task\":\"four\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Merged.\"},\"task\":\"four\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"choice\",\"bun-a\"]},\"task\":\"four\",\"type\":\"context\"}\n"]
+ok nothing
+.git/ari/journal/four.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-a\",\"merged-2\"]},\"task\":\"four\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Merged.\"},\"task\":\"four\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"choice\",\"bun-a\"]},\"task\":\"four\",\"type\":\"context\"}\n"
+["restoreKnowledge","bun-c"]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["restoreKnowledge","merged-2"]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/config.json","{}"]
+ok nothing
+["put",".ari/knowledge/bun-b.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nMerged.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"gotcha\",\"text\":\"The build uses Bun 1.4.\"},\"replace\":[\"bun-a\",\"bun-b\"]}],\"archive\":[\"tests\"],\"promotions\":[{\"entry\":{\"kind\":\"gotcha\",\"scope\":[],\"text\":\"The build uses Bun 1.4.\"},\"notes\":[0],\"task\":\"three\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 2 problem(s):\n  - archive[0] names the archived entry \"tests\"\n  - promotions[0].notes names note 0, but \"three\" has none" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-b.md","---\nkind: \"gotcha\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nx\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"pattern\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"the  build uses BUN 1.4.\"},\"replace\":[\"tests-2\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"tests-2","supersededBy":"the-build-uses-bun-1-4"}],"created":[{"id":"the-build-uses-bun-1-4","kind":"fact","origin":"merge"}],"ledger":"20260105T100000000Z-8","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/tests-2.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"the-build-uses-bun-1-4\"\ncreated: \"2025-12-02\"\n---\ntests need a real git  binary on path.\n"
+.ari/knowledge/the-build-uses-bun-1-4.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+.git/ari/sleep/20260105T100000000Z-8.json private "{\n  \"archived\": [\n    {\n      \"id\": \"tests-2\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"pattern\\\"\\nscope: []\\nsources: [\\\"four\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-02\\\"\\n---\\ntests need a real git  binary on path.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"e94bbdfbb9263f7befcf8ee748d2d32c775e84dcef3b1d77b25c235920b588e2\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"8a747f81421d2c59717e79ed46805bde7849460ec6cc248f5a0b19adff5e1afb\",\n      \"supersededBy\": \"the-build-uses-bun-1-4\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-build-uses-bun-1-4\",\n      \"kind\": \"fact\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"tests-2\"\n      ],\n      \"sha256\": \"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-8\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"f57fc5543628212cbf83303defac33de1bb595f97ad438290b428cac1cbdaf44\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".git/ari/journal/three.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-c\",\"missing\"]},\"task\":\"three\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Merged\"},\"task\":\"three\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"The build uses Bun 1.5.\"},\"task\":\"three\",\"type\":\"shell\"}\n"]
+ok nothing
+.git/ari/journal/three.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"bun-c\",\"missing\"]},\"task\":\"three\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Merged\"},\"task\":\"three\",\"type\":\"shell\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"The build uses Bun 1.5.\"},\"task\":\"three\",\"type\":\"shell\"}\n"
+["supersedeEntry","claude",{"text":"Never publish by hand!"},true]
+refused KnowledgeInstructionName "Knowledge entry \"claude\" lives in .ari/knowledge/claude.md, a name that agent CLIs load as instructions, so ari leaves the file as it is" | "Rename it to change it: 'git mv .ari/knowledge/claude.md .ari/knowledge/<new-id>.md', outside a task or in one whose scope lists .ari/knowledge/claude.md"
+git <rev-parse> <--git-path> <ari> |
+["readSleepFacts",true]
+ok {"activeBytes":158,"candidates":{"clusters":1,"decisions":0,"notes":3},"due":true,"journaled":["four","three"],"maxBytes":60000,"reasons":["journals","stale","candidates"],"stale":1}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+["sleep"]
+ok {"activeBytes":112,"archived":[{"id":"the-build-uses-bun-1-4","reason":"duplicate","supersededBy":"bun-c"}],"candidates":{"clusters":[{"ids":["bun-a","tests"],"similarity":1},{"differences":["numbers"],"ids":["bun-b","bun-c"],"similarity":0.957}],"decisions":[],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2025-12-02T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":"20260105T100000000Z-9","maxBytes":60000,"pruned":[{"events":3,"task":"four"},{"events":3,"task":"three"}]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+gone .git/ari/journal/four.jsonl
+gone .git/ari/journal/three.jsonl
+.ari/knowledge/the-build-uses-bun-1-4.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: [\"tests-2\"]\nsupersededBy: \"bun-c\"\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+.ari/tasks/four.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"four\",\n  \"journalStats\": {\n    \"context\": 3,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 253222995998970,\n    \"shell\": 3\n  },\n  \"knowledgeUsed\": [\n    \"bun-a\",\n    \"bun-b\",\n    \"choice\",\n    \"claude\",\n    \"merged\",\n    \"merged-2\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Merged.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.ari/tasks/three.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"three\",\n  \"journalStats\": {\n    \"context\": 2,\n    \"done\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 130671475847846,\n    \"shell\": 2\n  },\n  \"knowledgeUsed\": [\n    \"bun-b\",\n    \"bun-c\",\n    \"missing\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-9.json private "{\n  \"archived\": [\n    {\n      \"id\": \"the-build-uses-bun-1-4\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: [\\\"four\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: [\\\"tests-2\\\"]\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nthe  build uses BUN 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"dfe79623fc3e0cf6765ee1e159206bc0e0dc850253ddefdd53cdd9dd9c51b9db\",\n      \"supersededBy\": \"bun-c\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-9\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [\n    {\n      \"events\": 3,\n      \"task\": \"four\"\n    },\n    {\n      \"events\": 3,\n      \"task\": \"three\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"claude\", \"choice\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"claude\", \"choice\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.5.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"decision\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: [\"rule\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"decision\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: [\"rule\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nMerged\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\"},\"replace\":[\"claude\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+refused Exit "The sleep proposal has 1 problem(s):\n  - merges[0].replace[0] names \"claude\", whose file agent CLIs load as instructions; ari leaves it as it is" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/three.md","---\ntitle: \"Task three\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/three.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T11:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/three.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-02T11:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-10-01T12:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"three\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2025-12-01T11:00:00.000Z\",\"promoted\":false,\"text\":\"Tests need a real git binary on PATH.\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/journal/four.jsonl",""]
+ok nothing
+.git/ari/journal/four.jsonl open ""
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"missing\", \"missing\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"missing\", \"missing\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nx\n"
+["at","2026-01-06T10:00:00.000Z"]
+ok nothing
+["previewUndo",null]
+ok {"dryRun":true,"journalsNotRestored":["four","three"],"removed":[],"restored":[{"id":"the-build-uses-bun-1-4","sha256":"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b"}],"undoes":"20260105T100000000Z-9","unpromoted":[]}
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/journal/two.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"two\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"rule\",\"bun-c\"]},\"task\":\"two\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Never publish by hand.\"},\"task\":\"two\",\"type\":\"shell\"}\n"]
+ok nothing
+.git/ari/journal/two.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[]},\"task\":\"two\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"rule\",\"bun-c\"]},\"task\":\"two\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Never publish by hand.\"},\"task\":\"two\",\"type\":\"shell\"}\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nMerged.\n"
+["put",".git/ari/journal/one.jsonl",""]
+ok nothing
+.git/ari/journal/one.jsonl open ""
+["sleep"]
+ok {"activeBytes":144,"archived":[],"candidates":{"clusters":[{"differences":["scope"],"ids":["bun-a","tests"],"similarity":1},{"differences":["scope"],"ids":["bun-c","merged"],"similarity":0.857},{"ids":["choice","tests-2"],"similarity":1}],"decisions":[{"ids":["bun-b","choice"]},{"ids":["bun-b","merged"]},{"ids":["choice","merged"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2025-12-02T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-12-01T11:00:00.000Z","note":0,"task":"three","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":"20260106T100000000Z","maxBytes":60000,"pruned":[{"events":3,"task":"two"}]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+gone .git/ari/journal/two.jsonl
+.ari/tasks/two.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-02T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"two\",\n  \"journalStats\": {\n    \"context\": 5,\n    \"done\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 107541726147476,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [\n    \"bun-a\",\n    \"bun-c\",\n    \"rule\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"The build uses Bun 1.5.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260106T100000000Z.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260106T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [\n    {\n      \"events\": 3,\n      \"task\": \"two\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: [\"choice\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: [\"choice\", \"merged-2\"]\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nMerged.\n"
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\ntests need a real git  binary on path.\n"
+["put","proposal.json","{\"promotions\":[{\"entry\":{\"kind\":\"gotcha\",\"scope\":[],\"text\":\"😀 Zażółć gęślą jaźń\"},\"notes\":[1],\"task\":\"three\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 1 problem(s):\n  - promotions[0].notes names note 1, but \"three\" has none" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/journal/one.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"merged\",\"bun-a\"]},\"task\":\"one\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Tests need no git binary on PATH.\"},\"task\":\"one\",\"type\":\"shell\"}\n"]
+ok nothing
+.git/ari/journal/one.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"merged\",\"bun-a\"]},\"task\":\"one\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"Tests need no git binary on PATH.\"},\"task\":\"one\",\"type\":\"shell\"}\n"
+["put",".ari/knowledge/missing.md","---\nkind: \"gotcha\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"gotcha\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build does not use Bun 1.4.\n"
+["undoSleep",null]
+ok {"journalsNotRestored":["four","three"],"ledger":"20260106T100000000Z-2","removed":[],"restored":[{"id":"the-build-uses-bun-1-4","sha256":"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b"}],"undoes":"20260105T100000000Z-9","unpromoted":[]}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/the-build-uses-bun-1-4.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+.git/ari/sleep/20260106T100000000Z-2.json private "{\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"id\": \"20260106T100000000Z-2\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"restored\": [\n    {\n      \"id\": \"the-build-uses-bun-1-4\",\n      \"sha256\": \"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b\"\n    }\n  ],\n  \"undoes\": \"20260105T100000000Z-9\",\n  \"unpromoted\": [],\n  \"version\": 1\n}\n"
+["undoSleep",null]
+refused Exit "Cannot undo sleep entry 20260105T100000000Z-8; 1 file(s) are not as it left them:\n  - .ari/knowledge/tests-2.md changed after sleep archived it" | "Nothing was changed. Restore those files from git, undo the later sleep entries first, or use 'ari memory <id> --unarchive' for a single entry"
+git <rev-parse> <--git-path> <ari> |
+["previewProposal","proposal.json",true]
+refused Exit "The sleep proposal has 1 problem(s):\n  - promotions[0].notes names note 1, but \"three\" has none" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["sleepWhenPending"]
+ok {"activeBytes":286,"archived":[],"candidates":{"clusters":[{"differences":["scope"],"ids":["bun-a","bun-b","rule"],"similarity":1},{"differences":["scope"],"ids":["bun-c","merged","tests"],"similarity":1},{"differences":["numbers","scope"],"ids":["choice","the-build-uses-bun-1-4"],"similarity":0.957},{"differences":["scope"],"ids":["merged-2","missing"],"similarity":1}],"decisions":[{"ids":["bun-b","choice"]},{"ids":["bun-b","merged"]},{"ids":["bun-b","merged-2"]},{"ids":["choice","merged"]},{"ids":["choice","merged-2"]},{"ids":["merged","merged-2"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2025-12-02T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-12-01T11:00:00.000Z","note":0,"task":"three","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":"20260106T100000000Z-3","maxBytes":60000,"pruned":[{"events":2,"task":"one"}]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+gone .git/ari/journal/one.jsonl
+.ari/tasks/one.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-10-01T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"one\",\n  \"journalStats\": {\n    \"context\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 68441026857757,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [\n    \"bun-a\",\n    \"merged\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-12-02T11:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Tests need a real git binary on PATH.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260106T100000000Z-3.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260106T100000000Z-3\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [\n    {\n      \"events\": 2,\n      \"task\": \"one\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/config.json","{\"knowledge\":{\"decayAfterTasks\":1}}"]
+ok nothing
+["put",".ari/knowledge/bun-a.md","---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need no git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need no git binary on PATH.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nThe build uses Bun 1.5.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"decision\",\"text\":\"The build uses Bun 1.4.\"},\"replace\":[\"rule\"]}]}"]
+ok nothing
+["applyProposal","proposal.json",true]
+ok {"archived":[{"id":"rule","supersededBy":"the-build-uses-bun-1-4-2"}],"created":[{"id":"the-build-uses-bun-1-4-2","kind":"decision","origin":"merge"}],"ledger":"20260106T100000000Z-4","promoted":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"the-build-uses-bun-1-4-2\"\ncreated: \"2025-11-30\"\n---\ntests need a real git  binary on path.\n"
+.ari/knowledge/the-build-uses-bun-1-4-2.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"rule\"]\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nThe build uses Bun 1.4.\n"
+.git/ari/sleep/20260106T100000000Z-4.json private "{\n  \"archived\": [\n    {\n      \"id\": \"rule\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"constraint\\\"\\nscope: []\\nsources: [\\\"four\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-11-30\\\"\\n---\\ntests need a real git  binary on path.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"648c3682b91029f8e3f753e1e24941088a9a2356942a67d36a7e8714d336e6e3\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"3156f0106585ce524997992cc3204e6cc317303069fa8b99974073dfb28ab0ae\",\n      \"supersededBy\": \"the-build-uses-bun-1-4-2\"\n    }\n  ],\n  \"at\": \"2026-01-06T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-build-uses-bun-1-4-2\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"rule\"\n      ],\n      \"sha256\": \"9eed736db5198c93dc9d9b92d90f054137046984a7c0bdb6e2b6b9017dbfd112\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260106T100000000Z-4\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": {\n    \"sha256\": \"9a461153f3300cc3a18517c78323b297f998a183036c2bced0e6c8dc0f6d81cf\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["previewSleep"]
+ok {"activeBytes":246,"archived":[{"id":"the-build-uses-bun-1-4","reason":"duplicate","supersededBy":"merged-2"}],"candidates":{"clusters":[{"differences":["negation"],"ids":["bun-a","bun-b"],"similarity":0.838},{"differences":["scope"],"ids":["bun-c","choice"],"similarity":1},{"differences":["scope"],"ids":["merged-2","tests-2","the-build-uses-bun-1-4-2"],"similarity":1}],"decisions":[{"ids":["bun-b","bun-c"]},{"ids":["bun-b","choice"]},{"ids":["bun-b","merged"]},{"ids":["bun-b","the-build-uses-bun-1-4-2"]},{"ids":["bun-c","choice"]},{"ids":["bun-c","merged"]},{"ids":["bun-c","the-build-uses-bun-1-4-2"]},{"ids":["choice","merged"]},{"ids":["choice","the-build-uses-bun-1-4-2"]},{"ids":["merged","the-build-uses-bun-1-4-2"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2025-12-02T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-12-01T11:00:00.000Z","note":0,"task":"three","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"changes":[{"change":"archived","diff":["-status: \"active\"","+status: \"archived\"","-supersededBy: null","+supersededBy: \"merged-2\""],"id":"the-build-uses-bun-1-4","reason":"duplicate","supersededBy":"merged-2"}],"dryRun":true,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["readSleepFacts",false]
+ok {"activeBytes":270,"candidates":{"clusters":0,"decisions":0,"notes":0},"due":true,"journaled":[],"maxBytes":60000,"reasons":["stale"],"stale":1}
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nMerged\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\ntests need a real git  binary on path.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"decision\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"decision\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+["put","proposal.json","{\"archive\":[\"merged-2\"],\"reason\":\" the  build uses BUN 1.4.\\n\"}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal fails the rehearsal against the last 3 done task(s):\n  - \"merged-2\" would no longer be active or replaced by an active entry, but task \"four\" used it" | "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["at","2026-01-07T10:00:00.000Z"]
+ok nothing
+["put",".ari/knowledge/bun-c.md","---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\n😀 Zażółć gęślą jaźń\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\n😀 Zażółć gęślą jaźń\n"
+["restoreKnowledge","tests"]
+refused Exit "Knowledge entry \"tests\" is already active" | "Run 'ari memory --all' to see archived entries"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"decayAfterTasks\":2,\"rehearsalTasks\":1}}"]
+ok nothing
+["sleep"]
+ok {"activeBytes":228,"archived":[],"candidates":{"clusters":[{"differences":["negation"],"ids":["bun-a","bun-b"],"similarity":0.838},{"differences":["scope"],"ids":["merged-2","the-build-uses-bun-1-4","the-build-uses-bun-1-4-2"],"similarity":1}],"decisions":[{"ids":["bun-b","choice"]},{"ids":["bun-b","the-build-uses-bun-1-4-2"]},{"ids":["choice","the-build-uses-bun-1-4-2"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2025-12-02T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-12-01T11:00:00.000Z","note":0,"task":"three","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":null,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged-2\"\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged-2\"\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"pattern\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-a\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"pattern\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-a\"]\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nMerged\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nNever publish by hand!\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"gotcha\",\"text\":\"Merged\"},\"replace\":[\"bun-a\",\"bun-b\"]}],\"archive\":[\"tests\"],\"promotions\":[{\"entry\":{\"kind\":\"gotcha\",\"scope\":[],\"text\":\"Merged\"},\"notes\":[0],\"task\":\"three\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+ok {"archived":[{"id":"bun-a","supersededBy":"merged-3"},{"id":"bun-b","supersededBy":"merged-3"},{"id":"tests","supersededBy":null}],"created":[{"id":"merged-3","kind":"gotcha","origin":"merge"},{"id":"merged-4","kind":"gotcha","origin":"promotion"}],"ledger":"20260107T100000000Z","promoted":[{"notes":[0],"task":"three"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged-3\"\ncreated: \"2025-12-02\"\n---\nTests need no git binary on PATH.\n"
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged-3\"\ncreated: \"2025-11-30\"\n---\nThe build does not use Bun 1.4.\n"
+.ari/knowledge/merged-3.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"bun-a\", \"bun-b\"]\nsupersededBy: null\ncreated: \"2026-01-07\"\n---\nMerged\n"
+.ari/knowledge/merged-4.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-07\"\n---\nMerged\n"
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+.ari/tasks/three.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-02T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"three\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-12-01T11:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"Tests need a real git binary on PATH.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260107T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"bun-a\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: [\\\"four\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-02\\\"\\n---\\nTests need no git binary on PATH.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"4f57821148292c7af495bde50f93c85ccaa51bd02e4e646e4c9d1712173bbac5\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"f361093bded4d6469cf761959a04b1fd49f1a4f42272e00ec0f7917273fcf55f\",\n      \"supersededBy\": \"merged-3\"\n    },\n    {\n      \"id\": \"bun-b\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: [\\\"docs/**\\\"]\\nsources: [\\\"four\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-11-30\\\"\\n---\\nThe build does not use Bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"3eab7b9918a171211b881ce80c6860f7626c10f88878c6c7bcd0f148ace6f4c7\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"4403f51c9021791276ef4e6b4f8ed1a6588e60d82ce5baf6984561392ede3f8e\",\n      \"supersededBy\": \"merged-3\"\n    },\n    {\n      \"id\": \"tests\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: [\\\"src/{a,b}.ts\\\"]\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-11-30\\\"\\n---\\nx\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"49800a1255abec5dd75569218466767f5896d176595301305cd3e1cc33c7d316\"\n      },\n      \"reason\": \"proposal\",\n      \"sha256\": \"03261a651c867d6e1191fc2c8e726b2db4a5fde0704bd9b7d571e16fd430f60d\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-07T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"merged-3\",\n      \"kind\": \"gotcha\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"bun-a\",\n        \"bun-b\"\n      ],\n      \"sha256\": \"a51822616fbce801c31816bbe35667f6dd217c3add3c5ad9fca7206586982667\",\n      \"task\": null\n    },\n    {\n      \"id\": \"merged-4\",\n      \"kind\": \"gotcha\",\n      \"notes\": [\n        0\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"78ee455956c8bce159317d12d5d9ae0df55ff1bf31b6a88328046727d0ce8902\",\n      \"task\": \"three\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260107T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        0\n      ],\n      \"task\": \"three\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"679e74326f24eab98b483327bf3c459c3ef148a480874e779ae6b792aded8065\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["previewUndo","20260107T100000000Z-2"]
+refused Exit "The sleep ledger has no entry \"20260107T100000000Z-2\"" | "Known entries: 20260105T100000000Z, 20260105T100000000Z-2, 20260105T100000000Z-3, 20260105T100000000Z-4, 20260105T100000000Z-5, 20260105T100000000Z-6, 20260105T100000000Z-7, 20260105T100000000Z-8, 20260105T100000000Z-9, 20260106T100000000Z, 20260106T100000000Z-2, 20260106T100000000Z-3, 20260106T100000000Z-4, 20260107T100000000Z"
+git <rev-parse> <--git-path> <ari> |
+["previewUndo","20260107T100000000Z-3"]
+refused Exit "The sleep ledger has no entry \"20260107T100000000Z-3\"" | "Known entries: 20260105T100000000Z, 20260105T100000000Z-2, 20260105T100000000Z-3, 20260105T100000000Z-4, 20260105T100000000Z-5, 20260105T100000000Z-6, 20260105T100000000Z-7, 20260105T100000000Z-8, 20260105T100000000Z-9, 20260106T100000000Z, 20260106T100000000Z-2, 20260106T100000000Z-3, 20260106T100000000Z-4, 20260107T100000000Z"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: [\"rule\", \"rule\"]\nsupersededBy: \"missing\"\ncreated: \"2025-11-30\"\n---\nMerged.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"two\"]\nstatus: \"archived\"\nsupersedes: [\"rule\", \"rule\"]\nsupersededBy: \"missing\"\ncreated: \"2025-11-30\"\n---\nMerged.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"pattern\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"pattern\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"gotcha\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need a real git binary on PATH.\n"
+["supersedeEntry","tests-2",{"text":"Merged."},false]
+ok {"entry":{"created":"2026-01-07","id":"merged-5","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["tests-2"],"text":"Merged."},"ledger":"20260107T100000000Z-2","superseded":[{"id":"tests-2","supersededBy":"merged-5"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/merged-5.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2026-01-07\"\n---\nMerged.\n"
+.ari/knowledge/tests-2.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"merged-5\"\ncreated: \"2025-12-02\"\n---\nTests need a real git binary on PATH.\n"
+.git/ari/sleep/20260107T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"tests-2\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"gotcha\\\"\\nscope: []\\nsources: [\\\"one\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-02\\\"\\n---\\nTests need a real git binary on PATH.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"24a25b39957f58f918d786b07f1eff518d4cc5ee14631df833b2bfd2d70ba0ee\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"fbe1626fa8d2f56781fd1adf7626b80f8a1fca6a00c7583e3e317d95629cf7ce\",\n      \"supersededBy\": \"merged-5\"\n    }\n  ],\n  \"at\": \"2026-01-07T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"merged-5\",\n      \"kind\": \"gotcha\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"tests-2\"\n      ],\n      \"sha256\": \"eb39e64c744a21a8aa1c97af96ff7bcb15fb021ae8816f56a1768f3cae20a6ed\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260107T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes tests-2\",\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build uses Bun 1.4.\n"
+["previewProposal","proposal.json",false]
+refused Exit "The sleep proposal has 4 problem(s):\n  - merges[0].replace[0] names the archived entry \"bun-a\"\n  - merges[0].replace[1] names the archived entry \"bun-b\"\n  - archive[0] names the archived entry \"tests\"\n  - promotions[0].notes names note 0, which is already promoted" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["undoSleep",null]
+ok {"journalsNotRestored":[],"ledger":"20260107T100000000Z-3","removed":[{"id":"merged-3","sha256":"a51822616fbce801c31816bbe35667f6dd217c3add3c5ad9fca7206586982667"},{"id":"merged-4","sha256":"78ee455956c8bce159317d12d5d9ae0df55ff1bf31b6a88328046727d0ce8902"}],"restored":[{"id":"bun-a","sha256":"4f57821148292c7af495bde50f93c85ccaa51bd02e4e646e4c9d1712173bbac5"},{"id":"bun-b","sha256":"3eab7b9918a171211b881ce80c6860f7626c10f88878c6c7bcd0f148ace6f4c7"},{"id":"tests","sha256":"49800a1255abec5dd75569218466767f5896d176595301305cd3e1cc33c7d316"}],"undoes":"20260107T100000000Z","unpromoted":[{"notes":[0],"task":"three"}]}
+git <rev-parse> <--git-path> <ari> |
+gone .ari/knowledge/merged-3.md
+gone .ari/knowledge/merged-4.md
+.ari/knowledge/bun-a.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nTests need no git binary on PATH.\n"
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build does not use Bun 1.4.\n"
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nx\n"
+.ari/tasks/three.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-02T11:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-10-01T12:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"three\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2025-12-01T11:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Tests need a real git binary on PATH.\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260107T100000000Z-3.json private "{\n  \"at\": \"2026-01-07T10:00:00.000Z\",\n  \"id\": \"20260107T100000000Z-3\",\n  \"kind\": \"undo\",\n  \"removed\": [\n    {\n      \"id\": \"merged-3\",\n      \"sha256\": \"a51822616fbce801c31816bbe35667f6dd217c3add3c5ad9fca7206586982667\"\n    },\n    {\n      \"id\": \"merged-4\",\n      \"sha256\": \"78ee455956c8bce159317d12d5d9ae0df55ff1bf31b6a88328046727d0ce8902\"\n    }\n  ],\n  \"restored\": [\n    {\n      \"id\": \"bun-a\",\n      \"sha256\": \"4f57821148292c7af495bde50f93c85ccaa51bd02e4e646e4c9d1712173bbac5\"\n    },\n    {\n      \"id\": \"bun-b\",\n      \"sha256\": \"3eab7b9918a171211b881ce80c6860f7626c10f88878c6c7bcd0f148ace6f4c7\"\n    },\n    {\n      \"id\": \"tests\",\n      \"sha256\": \"49800a1255abec5dd75569218466767f5896d176595301305cd3e1cc33c7d316\"\n    }\n  ],\n  \"undoes\": \"20260107T100000000Z\",\n  \"unpromoted\": [\n    {\n      \"notes\": [\n        0\n      ],\n      \"task\": \"three\"\n    }\n  ],\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"merged-2\"]\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"merged-2\"]\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nNever publish by hand.\n"
+["sleep"]
+ok {"activeBytes":255,"archived":[{"id":"the-build-uses-bun-1-4","reason":"duplicate","supersededBy":"tests-2"}],"candidates":{"clusters":[{"differences":["negation","scope"],"ids":["bun-a","choice"],"similarity":0.838},{"differences":["scope"],"ids":["bun-b","missing"],"similarity":1},{"ids":["bun-c","rule"],"similarity":0.955},{"differences":["scope"],"ids":["merged-2","tests-2","the-build-uses-bun-1-4-2"],"similarity":1}],"decisions":[{"ids":["choice","the-build-uses-bun-1-4-2"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2025-12-02T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-12-01T11:00:00.000Z","note":0,"task":"three","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":"20260107T100000000Z-4","maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/the-build-uses-bun-1-4.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: [\"tests-2\"]\nsupersededBy: \"tests-2\"\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+.git/ari/sleep/20260107T100000000Z-4.json private "{\n  \"archived\": [\n    {\n      \"id\": \"the-build-uses-bun-1-4\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: [\\\"four\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: [\\\"tests-2\\\"]\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nthe  build uses BUN 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"65150471fa40e7a631074657d1ff769cdc5340d88bd2bd6a72176001d73135ef\",\n      \"supersededBy\": \"tests-2\"\n    }\n  ],\n  \"at\": \"2026-01-07T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260107T100000000Z-4\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/config.json","{\"knowledge\":7}"]
+ok nothing
+["put",".ari/knowledge/bun-a.md","---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"three\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand!\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nReach db7.corp.internal\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: [\"**/a.ts\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nReach db7.corp.internal\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: [\"docs/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nTests need a real git binary on PATH.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"docs/**\"]\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nTests need a real git binary on PATH.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNever publish by hand.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"gotcha\",\"text\":\"The build uses Bun 1.4.\",\"scope\":[\"src/{a,b}.ts\",\"src/**\"]},\"replace\":[\"tests-2\"]}],\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"The build does not use Bun 1.4.\",\"scope\":[\"src/{a,b}.ts\",\"src/**\"]},\"notes\":[1],\"task\":\"three\"}],\"archive\":[\"choice\"],\"reason\":\" \"}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+["sleep"]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["sleep"]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["sleepWhenPending"]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"decision\",\"text\":\"Merged.\"},\"replace\":[\"bun-a\",\"bun-b\"]}],\"archive\":[\"tests\"],\"promotions\":[{\"entry\":{\"kind\":\"decision\",\"scope\":[],\"text\":\"Merged.\"},\"notes\":[0],\"task\":\"two\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "Invalid config: knowledge must be an object" | "Fix the reported value in .ari/config.json"
+["put",".ari/config.json","{\"knowledge\":{\"decayAfterTasks\":1}}"]
+ok nothing
+["put",".ari/knowledge/merged.md","---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"decision\"\nscope: [\"docs/**\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: [\"**/a.ts\"]\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nNever publish by hand.\n"
+["sleep"]
+ok {"activeBytes":261,"archived":[],"candidates":{"clusters":[{"differences":["scope"],"ids":["bun-c","merged-2","tests-2","the-build-uses-bun-1-4-2"],"similarity":1},{"differences":["scope"],"ids":["choice","merged","missing"],"similarity":1}],"decisions":[{"ids":["choice","merged"]},{"ids":["choice","the-build-uses-bun-1-4-2"]},{"ids":["merged","the-build-uses-bun-1-4-2"]}],"notes":[{"at":"2025-12-02T10:00:00.000Z","note":0,"task":"four","text":"Merged."},{"at":"2025-12-02T11:00:00.000Z","note":0,"task":"one","text":"Tests need a real git binary on PATH."},{"at":"2025-12-01T11:00:00.000Z","note":0,"task":"three","text":"Tests need a real git binary on PATH."},{"at":"2025-10-01T12:00:00.000Z","note":0,"task":"two","text":"The build uses Bun 1.5."}]},"ledger":null,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["sleepWhenPending"]
+ok null
+git <rev-parse> <--git-path> <ari> |
+["at","2026-01-08T10:00:00.000Z"]
+ok nothing
+["put",".ari/knowledge/bun-b.md","---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-05\"\n---\n😀 Zażółć gęślą jaźń\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"fact\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-05\"\n---\n😀 Zażółć gęślą jaźń\n"
+["put",".ari/knowledge/merged.md","---\nkind: \"gotcha\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: [\"src/**\"]\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nthe  build uses BUN 1.4.\n"
+["undoSleep",null]
+ok {"journalsNotRestored":[],"ledger":"20260108T100000000Z","removed":[],"restored":[{"id":"the-build-uses-bun-1-4","sha256":"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b"}],"undoes":"20260107T100000000Z-4","unpromoted":[]}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/the-build-uses-bun-1-4.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"four\"]\nstatus: \"active\"\nsupersedes: [\"tests-2\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nthe  build uses BUN 1.4.\n"
+.git/ari/sleep/20260108T100000000Z.json private "{\n  \"at\": \"2026-01-08T10:00:00.000Z\",\n  \"id\": \"20260108T100000000Z\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"restored\": [\n    {\n      \"id\": \"the-build-uses-bun-1-4\",\n      \"sha256\": \"15eef7f3f5dc5ece1e9896b65d35c126e63b17d0f089369ee7a9b8e6fe3da27b\"\n    }\n  ],\n  \"undoes\": \"20260107T100000000Z-4\",\n  \"unpromoted\": [],\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/tests.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\ntests need a real git  binary on path.\n"]
+ok nothing
+.ari/knowledge/tests.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\ntests need a real git  binary on path.\n"
+["undoSleep","20260108T100000000Z"]
+refused Exit "Ledger entry 20260108T100000000Z records an undo itself" | "Run 'ari memory --sleep' or 'ari memory <id> --unarchive' instead"
+git <rev-parse> <--git-path> <ari> |
+["undoSleep","20260108T100000000Z"]
+refused Exit "Ledger entry 20260108T100000000Z records an undo itself" | "Run 'ari memory --sleep' or 'ari memory <id> --unarchive' instead"
+git <rev-parse> <--git-path> <ari> |
+["supersedeEntry","merged",{"text":"tests need a real git  binary on path."},false]
+ok {"entry":{"created":"2026-01-08","id":"tests-need-a-real-git-binary","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":["merged"],"text":"tests need a real git  binary on path."},"ledger":"20260108T100000000Z-2","superseded":[{"id":"merged","supersededBy":"tests-need-a-real-git-binary"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/merged.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"four\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"tests-need-a-real-git-binary\"\ncreated: \"2025-12-02\"\n---\nthe  build uses BUN 1.4.\n"
+.ari/knowledge/tests-need-a-real-git-binary.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"merged\"]\nsupersededBy: null\ncreated: \"2026-01-08\"\n---\ntests need a real git  binary on path.\n"
+.git/ari/sleep/20260108T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"merged\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"gotcha\\\"\\nscope: []\\nsources: [\\\"four\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-12-02\\\"\\n---\\nthe  build uses BUN 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"2ee3629e54a28b338bbff865807a03853cd626b91096a84c71609a11a28c4ac8\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"bab02d836072c98cd3face1251fd3a2ef242897e264c385d0fba89451f57c461\",\n      \"supersededBy\": \"tests-need-a-real-git-binary\"\n    }\n  ],\n  \"at\": \"2026-01-08T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"tests-need-a-real-git-binary\",\n      \"kind\": \"gotcha\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"merged\"\n      ],\n      \"sha256\": \"9b4692641140f274c3f53942c6e17b45d098fecc2d958338cf1cc97580460a8b\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260108T100000000Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes merged\",\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/bun-a.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2025-11-30\"\n---\n😀 Zażółć gęślą jaźń\n"]
+ok nothing
+.ari/knowledge/bun-a.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2025-11-30\"\n---\n😀 Zażółć gęślą jaźń\n"
+["put",".ari/knowledge/bun-b.md","---\nkind: \"pattern\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-b.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-10-01\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/bun-c.md","---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"merged\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/bun-c.md open "---\nkind: \"decision\"\nscope: [\"**/a.ts\"]\nsources: []\nstatus: \"active\"\nsupersedes: [\"bun-c\", \"merged\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build does not use Bun 1.4.\n"
+["put",".ari/knowledge/tests-2.md","---\nkind: \"pattern\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/tests-2.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-12-01\"\n---\nthe  build uses BUN 1.4.\n"
+["put",".ari/knowledge/merged-2.md","---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-b\"\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"]
+ok nothing
+.ari/knowledge/merged-2.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"one\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"bun-b\"\ncreated: \"2025-10-01\"\n---\nReach db7.corp.internal\n"
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: [\"missing\", \"choice\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nMerged\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"nobody\"]\nstatus: \"active\"\nsupersedes: [\"missing\", \"choice\"]\nsupersededBy: null\ncreated: \"2025-12-02\"\n---\nMerged\n"
+["put","proposal.json","{\"merges\":[{\"entry\":{\"kind\":\"decision\",\"text\":\"Merged\"},\"replace\":[\"bun-a\",\"bun-b\"]}],\"archive\":[\"tests\"],\"promotions\":[{\"entry\":{\"kind\":\"decision\",\"scope\":[],\"text\":\"Merged\"},\"notes\":[0],\"task\":\"three\"}]}"]
+ok nothing
+["applyProposal","proposal.json",false]
+refused Exit "The sleep proposal has 2 problem(s):\n  - merges[0].replace[0] names the archived entry \"bun-a\"\n  - archive[0] retires the decision \"tests\"; pass --force to retire decision entries" | "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+["at","2026-01-09T10:00:00.000Z"]
+ok nothing
+["restoreKnowledge","choice"]
+refused Exit "Knowledge entry \"choice\" is already active" | "Run 'ari memory --all' to see archived entries"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/merged.md","---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"]
+ok nothing
+.ari/knowledge/merged.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"three\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-30\"\n---\nthe  build uses BUN 1.4.\n"

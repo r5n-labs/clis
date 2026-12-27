@@ -74,7 +74,7 @@ test "review: ties, lengths at a limit and a negative zero are treated as in Typ
         for size in [119u64, 120, 121, 122] {
             candidates.push(ArgusCandidate { review_id: "id$size", path: letters(size), line: 1.0, target: letters(size), question: letters(size), answer: letters(size), confidence: -0.0 })
         }
-        let sections: (Vec<std.json.Value>, Vec<str>) = ([members_json([("candidates", candidates_json(candidates)), ("maxBytes", count_json(9_000))])], [compact_json(section_json(argus_section(candidates, 9_000)))])
+        let sections: (Vec<std.json.Value>, Vec<str>) = ([members_json([("candidates", argus_candidates_json(candidates)), ("maxBytes", count_json(9_000))])], [compact_json(section_json(argus_section(candidates, 9_000)))])
         compare_lines(mut r, t.path(), "sections", "argus-sections", sections.0, sections.1)?
 
         let given: Vec<(ReviewPromptInput, Vec<HistoryEvent>)> = []

@@ -48,7 +48,7 @@ priv fn prompt_input_json(input: ReviewPromptInput, history: [HistoryEvent]) -> 
         ("base", clikit.str_json(input.base)), ("changedFiles", texts_json(input.changed_files)), ("contract", members_json([("id", clikit.str_json(input.contract.id)), ("title", clikit.str_json(input.contract.title))])), ("contractPath", clikit.str_json(input.contract_path)),
         ("contractText", clikit.str_json(input.contract_text)), ("diff", clikit.str_json(input.diff)), ("history", js_list(events)), ("stage", clikit.str_json(input.stage)),
     ]
-    if input.argus is .Some(found) { members.push(("argus", members_json([("candidates", candidates_json(found.candidates)), ("maxBytes", count_json(found.max_bytes))]))) }
+    if input.argus is .Some(found) { members.push(("argus", members_json([("candidates", argus_candidates_json(found.candidates)), ("maxBytes", count_json(found.max_bytes))]))) }
     js_object(members)
 }
 

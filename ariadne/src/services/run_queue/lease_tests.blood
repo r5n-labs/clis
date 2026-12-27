@@ -31,7 +31,7 @@ test "lease: a run writes, reads, changes and lists its leases as in TypeScript"
 ["work","readLease","a"]
 ["work","put",".git/ari/run/tasks/10.json","{"]
 ["work","put",".git/ari/run/tasks/9.json",{"version":2}]
-["work","put",".git/ari/run/tasks/B.json","{"]
+["work","put",".git/ari/run/tasks/E.json","{"]
 ["work","put",".git/ari/run/tasks/a.b.json","{"]
 ["work","put",".git/ari/run/tasks/c.txt","{"]
 ["work","put",".git/ari/run/tasks/.json","{"]
@@ -200,8 +200,9 @@ test "lease: the files of a run are read, or refused, as in TypeScript" {
                 let texts = mangled_texts(if live { 90 + i } else { 80 + i }, count / QUEUE_FILE_BASES.len(), [base.clone()], QUEUE_FILE_VALUES, QUEUE_FILE_NAMES)?
                 texts.push(base.clone())
                 for own in narrowed_values(parse_js(base)?) { texts.push(compact_json(own)) }
-                for text in ["", "{", "null", "[]"] { texts.push(text.clone()) }
+                for text in ["", "{", "null", "[]", " \n$base\n", "\u{feff}$base", "\u{a0}$base"] { texts.push(text.clone()) }
                 if kind == "worker" { texts.push(base.replace("wait", "\\ud800")) }
+                if kind == "lock" { for space in ["bbbb", "bbbbb", "bbbg", "bbbB", "bbb0", "bbb/", "bbb:", "bbb`"] { texts.push(base.replace("bbbb\",\"start", "$space\",\"start")) } }
                 for text in texts {
                     shown.push("$kind $text")
                     asked.push(texts_json([kind.clone(), text.clone()]))

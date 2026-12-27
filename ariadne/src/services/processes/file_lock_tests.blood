@@ -1,0 +1,62 @@
+namespace ariadne
+
+/// Lets the clock of a test go on only while the lock of a file is waited for.
+priv layer Interrupts.OnlyFileLocks: Interrupts needs { std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == FILE_LOCK_POLL_MS * NS_PER_MS { std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() }) }
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+test "lock: the lock of a file is judged by its age, whoever holds it" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-file-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let file = std.path.join(t.path(), "locks/state.json")
+        put("$file.lock", "${std.sys.Process.pid()}")?
+        assert exit_number(run_program(Program { argv: ["touch", "-t", "202001010000", "$file.lock"] })?.exit) == 0
+        let held = with_file_lock(file) { => read_file("$file.lock")? }?
+        assert held.len() == FILE_LOCK_NAME_LENGTH && held != "${std.sys.Process.pid()}"
+        assert names_in(dir_name(file))?.is_empty()
+        let failed = try with_file_lock(file) { => fail exit_fault("no", "") }
+        assert failed is .Err(e) && e.message == "no"
+        assert names_in(dir_name(file))?.is_empty()
+        with_file_lock(file) { => put("$file.lock", GONE_PID)? }?
+        assert read_file("$file.lock")? == GONE_PID
+        provide { std.sys.Clock.Test } {
+            provide { Interrupts.OnlyFileLocks } {
+                let began = std.sys.Clock.now()
+                let e = refused(try with_file_lock(file) { => put("$file-in", "") ?? () })
+                assert e.message == "timed out waiting for $file.lock, which another process holds"
+                let waited = std.sys.Clock.now() - began
+                assert waited >= 10_000_000_000 && waited < 10_100_000_000
+            }
+        }
+        assert names_in(dir_name(file))? == ["state.json.lock"]
+    }
+}
+
+/// Lets `racers` write `rounds` receipts each into one file at once, and looks for every one of them.
+priv fn race_receipts(state: str, control: str, racers: [LockVersion], rounds: u64) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(control)?
+    for i in 0..racers.len { start_background(control, "racer-$i", [lock_program(racers[i])?, "receipt-race", state.clone(), "racer-$i", "$rounds"], [])? }
+    for i in 0..racers.len {
+        let code = background_exit(control, "racer-$i")?
+        if code != 0 { fail plain_fault(read_file(std.path.join(control, "racer-$i.err"))?) }
+    }
+    for i in 0..racers.len {
+        for round in 0..rounds { assert read_receipt(state, "racer-$i-$round", "race.json") is .Some(receipt) && receipt.installed == "racer-$i" }
+    }
+    assert names_in(state)? == ["race.json"]
+}
+
+test "lock: processes that write receipts at once lose none" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-receipts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        race_receipts(std.path.join(t.path(), "blood"), std.path.join(t.path(), "blood-control"), [.Blood, .Blood, .Blood, .Blood], 15)?
+        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
+        race_receipts(std.path.join(t.path(), "both"), std.path.join(t.path(), "both-control"), [.Blood, .TypeScript, .Blood, .TypeScript], 30)?
+    }
+}

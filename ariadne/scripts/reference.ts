@@ -7,13 +7,16 @@ import { gateQueries } from "./reference-gates";
 import { gitQueries } from "./reference-git";
 import { guardQueries } from "./reference-guard";
 import { hookQueries } from "./reference-hooks";
+import { importQueries } from "./reference-import";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
+import { managedQueries } from "./reference-managed";
 import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
 import { noteQueries } from "./reference-note";
 import { patternQueries } from "./reference-patterns";
+import { presenceQueries } from "./reference-presence";
 import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
 import { queueQueries } from "./reference-queue";
@@ -24,6 +27,8 @@ import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
 import { signingQueries } from "./reference-signing";
+import { sleepQueries } from "./reference-sleep";
+import { snapshotQueries } from "./reference-snapshots";
 import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
 import { taskQueries } from "./reference-tasks";
@@ -43,12 +48,15 @@ const queries: Record<string, Query> = {
   ...gitQueries,
   ...guardQueries,
   ...hookQueries,
+  ...importQueries,
   ...journalQueries,
   ...lockQueries,
+  ...managedQueries,
   ...markdownQueries,
   ...memoryQueries,
   ...noteQueries,
   ...patternQueries,
+  ...presenceQueries,
   ...privacyQueries,
   ...processQueries,
   ...queueQueries,
@@ -59,6 +67,8 @@ const queries: Record<string, Query> = {
   ...settingsQueries,
   ...shellQueries,
   ...signingQueries,
+  ...sleepQueries,
+  ...snapshotQueries,
   ...spellingQueries,
   ...storeQueries,
   ...taskQueries,

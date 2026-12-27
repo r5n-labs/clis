@@ -27,6 +27,8 @@ priv struct SignerTouch {
 @derive(std.Eq, std.Show)
 priv struct SignerEvidence {
     key_type: str
+    /// The key that made it, with its type before it as in a file of a public key.
+    public_key: str
     namespace_name: str
     hash_algorithm: str
     touch: Option<SignerTouch>
@@ -60,7 +62,7 @@ priv fn signer_evidence(armoured: str) -> SignerEvidence fails { SignerRefused }
     let signature = signer_field(data, mut at, "the signature")?
     if at != data.len { fail signer_refused("the blob has bytes after the signature") }
     let touch = signer_touch(key_type, signature)?
-    SignerEvidence { key_type, namespace_name, hash_algorithm, touch }
+    SignerEvidence { public_key: "$key_type ${std.enc.base64_str(public_key, .Standard)}", key_type, namespace_name, hash_algorithm, touch }
 }
 
 /// The bytes between the first and the last line of `armoured`.

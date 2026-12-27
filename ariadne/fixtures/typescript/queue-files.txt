@@ -141,6 +141,9 @@ Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a
 Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lease <dir>/ari/run/tasks/a.json: lease must be an object | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lease <dir>/ari/run/tasks/a.json: lease must be an object | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "\"{\\n  \\\"action\\\": {\\n    \\\"command\\\": \\\"ls\\\",\\n    \\\"cwd\\\": \\\"/x\\\"\\n  },\\n  \\\"agent\\\": {\\n    \\\"exited\\\": true,\\n    \\\"history\\\": 0,\\n    \\\"lastFailureAt\\\": \\\"u\\\",\\n    \\\"pgid\\\": 43,\\n    \\\"pid\\\": 42,\\n    \\\"since\\\": \\\"t\\\",\\n    \\\"start\\\": null\\n  },\\n  \\\"branch\\\": \\\"ari/task/a\\\",\\n  \\\"commit\\\": \\\"c\\\",\\n  \\\"fork\\\": \\\"f0\\\",\\n  \\\"interrupted\\\": true,\\n  \\\"interruptedRuns\\\": 4,\\n  \\\"pid\\\": 41,\\n  \\\"reason\\\": \\\"é  \\\\n\\\",\\n  \\\"run\\\": \\\"2026-01-05-120000\\\",\\n  \\\"skippedRuns\\\": 3,\\n  \\\"start\\\": \\\"s\\\",\\n  \\\"state\\\": \\\"creating\\\",\\n  \\\"step\\\": \\\"rebase\\\",\\n  \\\"task\\\": \\\"a\\\",\\n  \\\"tip\\\": \\\"d\\\",\\n  \\\"unavailableRuns\\\": 2,\\n  \\\"updated\\\": \\\"2026-01-05T12:00:00.000Z\\\",\\n  \\\"version\\\": 1,\\n  \\\"worktree\\\": \\\"<dir>/work/a\\\"\\n}\\n\"\n"
+Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lease <dir>/ari/run/tasks/a.json: lease has unknown key "x"; expected version, task, run, worktree, branch, fork, state, reason, action, pid, start, agent, commit, tip, step, updated, unavailableRuns, skippedRuns, interrupted, interruptedRuns | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lease <dir>/ari/run/tasks/a.json: action must be an object | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lease <dir>/ari/run/tasks/a.json: lease must be an object | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
@@ -256,6 +259,9 @@ Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a
 Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lease <dir>/ari/run/tasks/a.json: lease must be an object | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lease <dir>/ari/run/tasks/a.json: lease must be an object | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "\"{\\n  \\\"action\\\": null,\\n  \\\"agent\\\": null,\\n  \\\"branch\\\": \\\"\\\",\\n  \\\"commit\\\": null,\\n  \\\"fork\\\": \\\"\\\",\\n  \\\"pid\\\": 9007199254740991,\\n  \\\"reason\\\": null,\\n  \\\"run\\\": \\\"r\\\",\\n  \\\"start\\\": null,\\n  \\\"state\\\": \\\"running\\\",\\n  \\\"step\\\": null,\\n  \\\"task\\\": \\\"a\\\",\\n  \\\"tip\\\": null,\\n  \\\"unavailableRuns\\\": 0,\\n  \\\"updated\\\": \\\"\\\",\\n  \\\"version\\\": 1,\\n  \\\"worktree\\\": \\\"\\\"\\n}\\n\"\n"
+Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit <dir>/ari/run/tasks/a.json is not valid JSON | Delete <dir>/ari/run/tasks/a.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: start must be a string or null | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: lock has unknown key "interruptedRuns"; expected version, run, pid, host, processSpace, start, root, branch, startedAt | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: lock has unknown key "hint"; expected version, run, pid, host, processSpace, start, root, branch, startedAt | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
@@ -341,6 +347,17 @@ Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not va
 Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not valid JSON | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: lock must be an object | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: lock must be an object | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not valid JSON | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not valid JSON | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": null,\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": null,\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
 Exit Invalid run lock <dir>/ari/run/lock.json: host must be a string | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: lock must be an object | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: host must be a string | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
@@ -427,6 +444,17 @@ Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not va
 Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not valid JSON | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: lock must be an object | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run lock <dir>/ari/run/lock.json: lock must be an object | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": \"s\",\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not valid JSON | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit Invalid run lock <dir>/ari/run/lock.json: <dir>/ari/run/lock.json is not valid JSON | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": \"s\",\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+Exit Invalid run lock <dir>/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit Invalid run lock <dir>/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit Invalid run lock <dir>/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "{\n  \"branch\": \"b\",\n  \"host\": \"h\",\n  \"pid\": 4242,\n  \"processSpace\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0\",\n  \"root\": \"/w\",\n  \"run\": \"r\",\n  \"start\": \"s\",\n  \"startedAt\": \"t\",\n  \"version\": 1\n}\n"
+Exit Invalid run lock <dir>/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit Invalid run lock <dir>/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit Invalid run lock <dir>/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run branch file <dir>/ari/run/branch.json: branch file has unknown key "skippedRuns"; expected version, branch, tip, next | Delete <dir>/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run branch file <dir>/ari/run/branch.json: branch file has unknown key "hint"; expected version, branch, tip, next | Delete <dir>/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 ok "{\n  \"branch\": \"b\",\n  \"next\": \"\",\n  \"tip\": \"t\",\n  \"version\": 1\n}\n"
@@ -502,6 +530,9 @@ Exit Invalid run branch file <dir>/ari/run/branch.json: <dir>/ari/run/branch.jso
 Exit Invalid run branch file <dir>/ari/run/branch.json: <dir>/ari/run/branch.json is not valid JSON | Delete <dir>/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run branch file <dir>/ari/run/branch.json: branch file must be an object | Delete <dir>/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 Exit Invalid run branch file <dir>/ari/run/branch.json: branch file must be an object | Delete <dir>/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+ok "{\n  \"branch\": \"b\",\n  \"next\": null,\n  \"tip\": \"t\",\n  \"version\": 1\n}\n"
+Exit Invalid run branch file <dir>/ari/run/branch.json: <dir>/ari/run/branch.json is not valid JSON | Delete <dir>/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+Exit Invalid run branch file <dir>/ari/run/branch.json: <dir>/ari/run/branch.json is not valid JSON | Delete <dir>/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
 ok "{\n  \"outcome\": \"waiting\",\n  \"reason\": \"Stage design waits for a person\",\n  \"waitsFor\": \"approval\"\n}\n"
 ok "null\n"
 ok "{\n  \"outcome\": \"waiting\",\n  \"reason\": \"Stage design waits for a person\",\n  \"waitsFor\": \"approval\"\n}\n"
@@ -572,6 +603,9 @@ ok "{\n  \"outcome\": \"waiting\",\n  \"reason\": \"Stage design waits for a per
 ok "null\n"
 ok "null\n"
 ok "null\n"
+ok "null\n"
+ok "null\n"
+ok "{\n  \"outcome\": \"waiting\",\n  \"reason\": \"Stage design waits for a person\",\n  \"waitsFor\": \"approval\"\n}\n"
 ok "null\n"
 ok "null\n"
 ok "null\n"
@@ -657,6 +691,9 @@ ok "{\n  \"hint\": \"Run it\",\n  \"message\": \"No\",\n  \"tag\": \"ConfigNotTr
 ok "{\n  \"hint\": \"Run it\",\n  \"message\": \"No\",\n  \"tag\": \"ConfigNotTrusted\"\n}\n"
 ok "null\n"
 ok "null\n"
+ok "null\n"
+ok "null\n"
+ok "{\n  \"hint\": \"Run it\",\n  \"message\": \"No\",\n  \"tag\": \"ConfigNotTrusted\"\n}\n"
 ok "null\n"
 ok "null\n"
 ok "{\n  \"hint\": \"Run it\",\n  \"message\": \"No\",\n  \"tag\": \"ConfigNotTrusted\"\n}\n"

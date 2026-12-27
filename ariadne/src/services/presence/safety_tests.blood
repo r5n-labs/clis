@@ -1,0 +1,112 @@
+namespace ariadne
+
+/// Words that this file must not hold in one piece, because it looks for them in every source.
+priv const REAL_LAYER: (str, str) = ("Presence.", "Live")
+priv const BUILT_VARIABLE: (str, str) = ("ARIADNE", "_BIN")
+priv const BUILT_PATH: (str, str) = (".build", "/ari")
+priv const DIALOG_CALL: (str, str) = ("ask_touch", "_id(")
+priv const DIALOG_POLICY: (str, str) = ("evaluatePolicy", "LocalizedReasonReply")
+priv const LAX_CHECK: (str, str) = ("check-no", "validate")
+
+/// Where one of these words may stand, and why.
+priv struct AllowedPlaces {
+    words: (str, str)
+    /// The files, by the end of their path.
+    files: Vec<str>
+}
+
+/// Every source of this package and of clikit: Blood, TypeScript and shell.
+priv fn package_sources() -> Vec<(str, str)> needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let root = package_root()?
+    let out: Vec<(str, str)> = []
+    let open: Vec<str> = ["$root/src", "$root/scripts", "$root/fixtures/stand-ins", "$root/../clikit/src"]
+    let at: u64 = 0
+    while at < open.len() {
+        let place = open[at].clone()
+        at += 1
+        for name in names_in(place)? {
+            let path = std.path.join(place, name)
+            if target_at(path)? is .Some(own) && own.kind is .Dir { open.push(path) } else { out.push((path.clone(), read_file(path)?)) }
+        }
+    }
+    out
+}
+
+/// Whether the file at `path` holds `words` as they stand.
+priv fn file_holds(path: str, words: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    read_file(path)?.contains(words)
+}
+
+test "presence: the stand-in is in the program of the tests and not in the released one, and the dialog is not in that of the tests" {
+    provide { std.sys.Host } {
+        let root = package_root()?
+        let (released, tested) = ("$root/.build/ari", "$root/.build/helper")
+        for words in [STAND_IN_VARIABLE, STAND_IN_REASONS, STAND_IN_HOME, STAND_IN_NONE, STAND_IN_CANCELLED, STAND_IN_HOLDS] {
+            assert file_holds(tested, words)?
+            assert !file_holds(released, words)?
+        }
+        let policy = "${DIALOG_POLICY.0}${DIALOG_POLICY.1}"
+        assert TOUCH_ID_SCRIPT.contains(policy)
+        assert !file_holds(tested, policy)?
+    }
+}
+
+test "presence: only the entry point has the real dialog, and no test starts the released program on a way to it" {
+    provide { std.sys.Host } {
+        let rules: [AllowedPlaces; 6] = [
+            AllowedPlaces { words: REAL_LAYER, files: ["/src/main.blood", "/presence/service.blood"] },
+            AllowedPlaces { words: BUILT_VARIABLE, files: ["/testing/harness_tests.blood", "/testing/recording_tests.blood", "/scripts/test.sh"] },
+            AllowedPlaces { words: BUILT_PATH, files: ["/testing/recording_tests.blood", "/scripts/test.sh", "/presence/safety_tests.blood"] },
+            AllowedPlaces { words: DIALOG_CALL, files: ["/presence/service.blood", "/presence/touch_id.blood", "/presence/touch_id_tests.blood", "/testing/presence_helper.blood"] },
+            AllowedPlaces { words: DIALOG_POLICY, files: ["/presence/touch_id.blood"] },
+            AllowedPlaces { words: LAX_CHECK, files: [] },
+        ]
+        let sources = package_sources()?
+        assert sources.len() > 300
+        for rule in rules {
+            let words = "${rule.words.0}${rule.words.1}"
+            let found: u64 = 0
+            for (path, text) in sources {
+                if !text.contains(words) { continue }
+                found += 1
+                if rule.files.any({ end => path.ends_with(end) }) { continue }
+                std.sys.Stdio.eprintln("$path must not hold $words")
+                assert false
+            }
+            assert found == rule.files.len()
+        }
+        let main = read_file("${package_root()?}/src/main.blood")?
+        assert !main.contains("StandIn") && main.contains("${REAL_LAYER.0}${REAL_LAYER.1}")
+        assert read_file("${package_root()?}/src/services/presence/service.blood")?.contains("\npub service Presence {\n")
+        for words in ["approve one", "approve", "--json approve one --yes", "install --presence", "uninstall --presence=on", "approve --help"] {
+            let refused_ = refused(try ari_transcript(words.split(" "), "/"))
+            assert refused_.message == "A test must not start 'ari $words', which can open a real dialog"
+        }
+        assert !asks_a_person(["verify", "--json"]) && !asks_a_person(["task", "approved"])
+    }
+}
+
+test "presence: the stand-in answers nothing unless its variable says what the person does" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-stand-in")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let helper = "${package_root()?}/.build/helper"
+        for given in ["", "yes", "Accept", " accept"] {
+            let vars: Vec<(str, str)> = if given.is_empty() { [] } else { [(STAND_IN_VARIABLE, given.clone())] }
+            provide { std.sys.Env.Fixed(fixture_env(dir, vars)?) } {
+                provide { Presence.StandIn } {
+                    for f in [refused(try Presence.account_home()), refused(try Presence.touch_id(.Check, "")), refused(try Presence.touch_id(.Confirm, "")), refused(try resolve_presence(dir))] {
+                        assert f.message.starts_with("$STAND_IN_VARIABLE must be one of accept, cancel, hold, unavailable, not ")
+                    }
+                }
+                let ran = run_program(Program { argv: [helper.clone(), "presence", "probe", dir.clone(), "?"], cwd: dir.clone() })?
+                assert exit_number(ran.exit) == 1 && decoded(ran.stdout.view_of()) == "refused Error\n"
+            }
+        }
+        provide { std.sys.Env.Fixed(fixture_env("/", [(STAND_IN_VARIABLE, "accept")])?) } {
+            let ran = run_program(Program { argv: [helper.clone(), "presence", "probe", dir.clone(), "?"], cwd: dir.clone() })?
+            assert exit_number(ran.exit) == 1 && decoded(ran.stderr.view_of()).contains("A test must not reach /")
+        }
+    }
+}

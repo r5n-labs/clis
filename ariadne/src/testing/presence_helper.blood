@@ -1,0 +1,82 @@
+namespace ariadne
+
+priv const PROBE_KEPT: str = "the test kept everything"
+
+/// Asks the person whom the stand-in or the terminal has in the way that `resolve_presence` finds for the
+/// directory `args[1]`, or does another of these acts:
+/// - `probe <root> <screen>` prints how the question ended;
+/// - `early <root> <screen>` asks a person who types a key before the question appears, and ends as a
+///   command does;
+/// - `dialog <program>` runs `program` in place of the one that opens the dialog, and prints its answer.
+///   The script that opens it is not in this program.
+priv fn help_with_presence(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll } fails { clikit.Fault } {
+    let line = match args[0] {
+        "probe" | "early" => {
+            let asked = provide { Presence.StandIn } {
+                if args[0] == "early" { provide { EarlyTypist } { try probe_presence(args[1], args[2]) } } else { try probe_presence(args[1], args[2]) }
+            }
+            match asked {
+                .Ok(method) => "confirmed ${name_of(PRESENCE_METHODS, method)}",
+                .Err(f) => {
+                    if is_interruption(f) || args[0] == "early" { fail f }
+                    print_line("refused ${f.tag}")
+                    return f.code
+                },
+            }
+        },
+        "dialog" => shown_outcome(ask_touch_id(TouchIdCommand { argv: [args[1].clone()], vars: [(PATH_VARIABLE, "/usr/bin:/bin")] })?),
+        _ => fail plain_fault("No act ${args[0]}"),
+    }
+    print_line(line)
+    0
+}
+
+priv fn probe_presence(root: str, screen: str) -> PresenceMethod needs { PresencePrompt } fails { clikit.Fault } {
+    let request = PresenceRequest { digest: "probe", reason: "approve a probe", screen: screen.clone(), kept: PROBE_KEPT }
+    let choice = resolve_presence(root)?
+    one_touch_at_a_time(method_of(choice), PROBE_KEPT) { => confirm_presence(choice, request)? }?
+}
+
+priv const EARLY_MARK: str = "[raw]"
+
+/// The terminal of a person who is told when it is in raw mode. It goes on once they have typed something,
+/// which nobody has read then.
+priv layer EarlyTypist: clikit.Console needs { clikit.Console, std.sys.Poll, std.sys.Stdio } {
+    fn attended() -> bool { clikit.Console.attended() }
+    fn colour() -> bool { clikit.Console.colour() }
+    fn size() -> (u64, u64) { clikit.Console.size() }
+    fn open() -> clikit.RawConsole fails { std.sys.IoError } {
+        let raw = clikit.Console.open()?
+        std.sys.Stdio.eprintln(EARLY_MARK)
+        await_typed() ?? ()
+        raw
+    }
+    fn draw(text: str) fails { std.sys.IoError } { clikit.Console.draw(text)? }
+    fn hear(mut raw: clikit.RawConsole, limit: Option<u64>) -> clikit.Heard fails { std.sys.IoError } { clikit.Console.hear(mut raw, limit)? }
+    fn close(move raw: clikit.RawConsole) fails { std.sys.IoError } { clikit.Console.close(move raw)? }
+}
+
+/// Waits until standard input has something to read.
+priv fn await_typed() needs { std.sys.Poll } fails { std.sys.IoError } {
+    let poller = std.sys.Poll.open()?
+    let events: Vec<std.sys.PollEvent> = []
+    let watched = try std.sys.Poll.register(mut poller, 0, std.sys.Token { raw: 0 }, std.sys.Interest.of(.Readable))
+    let heard: Result<u64, std.sys.IoError> = if watched is .Ok(_) { try std.sys.Poll.wait(mut poller, mut events, .None) } else { .Ok(0) }
+    std.sys.Poll.close(mut poller)?
+    watched?
+    assert heard? > 0
+}
+
+/// An outcome as the query `presence-outcomes` writes it.
+priv fn shown_outcome(outcome: TouchIdOutcome) -> str {
+    let (status, detail): (str, Option<str>) = match outcome {
+        .Confirmed => ("confirmed", .None),
+        .Refused(why) => ("refused", .Some(why.clone())),
+        .Unavailable(why) => ("unavailable", .Some(why.clone())),
+    }
+    compact_json(js_list([clikit.str_json(status), clikit.opt_json(detail)]))
+}
+
+priv fn print_line(line: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out(std.bytes.of_str("$line\n")) ?? ()
+}

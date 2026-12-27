@@ -1,0 +1,103 @@
+namespace ariadne
+
+/// The kinds of an entry; the one of an undo stands for no work.
+priv const WRITTEN_KINDS: [(str, Option<LedgerKind>); 3] = [("pass", .Some(.Pass)), ("apply", .Some(.Apply)), (UNDO_KIND, .None)]
+priv const WORK_KEYS: [str; 11] = ["version", "id", "at", "kind", "forced", "reason", "proposal", "pruned", "archived", "created", "promoted"]
+priv const UNDO_KEYS: [str; 8] = ["version", "id", "at", "kind", "undoes", "restored", "removed", "unpromoted"]
+/// Whether the content of a file is written in base64.
+priv const SNAPSHOT_ENCODINGS: [(str, bool); 2] = [("utf8", false), ("base64", true)]
+
+/// `parseLedgerEntry`: what the file `file` of the sleep ledger holds. `hint` says what to do when it is no
+/// entry.
+priv fn parse_ledger_record(v: std.json.Value, file: str, hint: str) -> LedgerRecord fails { clikit.Fault } {
+    with_validation("sleep ledger entry $file", hint, try read_ledger_record(.Some(v)))?
+}
+
+priv fn read_ledger_record(v: Option<view std.json.Value>) -> LedgerRecord fails { ValidationError } {
+    let every: Vec<str> = UNDO_KEYS.to_vec()
+    every.append_move(WORK_KEYS.to_vec())
+    let head = read_object(v, "entry", every)?
+    let written = read_enum(WRITTEN_KINDS, field(head, "kind"), "kind")?
+    let version = read_non_negative_integer(field(head, "version"), "version")?
+    if version != LEDGER_VERSION { fail invalid("version $version is not supported") }
+    let at = read_string(field(head, "at"), "at")?
+    let id = read_string(field(head, "id"), "id")?
+    let .Some(kind) = written else { return .Undo { id, at, undo: read_undo(read_object(v, "entry", UNDO_KEYS)?)? } }
+    .Work(LedgerEntry { id, at, work: read_work(read_object(v, "entry", WORK_KEYS)?, kind)? })
+}
+
+priv fn read_undo(raw: std.json.Value) -> LedgerUndo fails { ValidationError } {
+    let removed = read_list(field(raw, "removed"), "removed", read_ledger_file_member)?
+    let restored = read_list(field(raw, "restored"), "restored", read_ledger_file_member)?
+    let undoes = read_string(field(raw, "undoes"), "undoes")?
+    LedgerUndo { undoes, removed, restored, unpromoted: read_list(field(raw, "unpromoted"), "unpromoted", read_promoted)? }
+}
+
+priv fn read_work(raw: std.json.Value, kind: LedgerKind) -> LedgerWork fails { ValidationError } {
+    let archived = read_list(field(raw, "archived"), "archived", read_archived)?
+    let created = read_list(field(raw, "created"), "created", read_created)?
+    let forced = read_boolean(field(raw, "forced"), "forced")?
+    let promoted = read_list(field(raw, "promoted"), "promoted", read_promoted)?
+    let proposal: Option<str> = if is_null_member(raw, "proposal") { .None } else {
+        let own = read_object(field(raw, "proposal"), "proposal", ["sha256"])?
+        .Some(read_sha256(field(own, "sha256"), "proposal.sha256")?)
+    }
+    let pruned = read_list(field(raw, "pruned"), "pruned", read_pruned)?
+    LedgerWork { kind, archived, created, forced, promoted, proposal, pruned, reason: read_nullable_string(field(raw, "reason"), "reason")? }
+}
+
+priv fn read_archived(v: Option<view std.json.Value>, path: str) -> LedgerArchived fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "reason", "supersededBy", "original", "sha256"])?
+    let id = read_string(field(raw, "id"), "$path.id")?
+    let original = read_file_snapshot(required(field(raw, "original"), "$path.original")?, "$path.original")?
+    let reason = read_enum(RETIRE_REASONS, field(raw, "reason"), "$path.reason")?
+    let sha256 = read_sha256(field(raw, "sha256"), "$path.sha256")?
+    LedgerArchived { id, original, reason, sha256, superseded_by: read_nullable_string(field(raw, "supersededBy"), "$path.supersededBy")? }
+}
+
+priv fn read_created(v: Option<view std.json.Value>, path: str) -> LedgerCreated fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "kind", "origin", "replaces", "task", "notes", "sha256"])?
+    let id = read_string(field(raw, "id"), "$path.id")?
+    let kind = read_enum(KNOWLEDGE_KINDS, field(raw, "kind"), "$path.kind")?
+    let notes = read_list(field(raw, "notes"), "$path.notes", read_non_negative_integer)?
+    let origin = read_enum(CREATION_ORIGINS, field(raw, "origin"), "$path.origin")?
+    let replaces = read_string_list(field(raw, "replaces"), "$path.replaces")?
+    let sha256 = read_sha256(field(raw, "sha256"), "$path.sha256")?
+    LedgerCreated { id, kind, notes, origin, replaces, sha256, task: read_nullable_string(field(raw, "task"), "$path.task")? }
+}
+
+/// `readFileSnapshot`. TypeScript takes what it can of a content that is no base64; here it is refused, since
+/// a file made of it would hold other bytes than the one that was kept.
+priv fn read_file_snapshot(v: Option<view std.json.Value>, path: str) -> FileSnapshot fails { ValidationError } {
+    let raw = read_object(v, path, ["sha256", "encoding", "content"])?
+    let content = read_string(field(raw, "content"), "$path.content")?
+    let encoded = read_enum(SNAPSHOT_ENCODINGS, field(raw, "encoding"), "$path.encoding")?
+    let sha256 = read_sha256(field(raw, "sha256"), "$path.sha256")?
+    let bytes = if encoded { std.enc.base64_decode_vec(std.bytes.of_str(content), .Standard) catch { _ => fail invalid("$path.content must be base64") } } else { std.bytes.of_str(content) }
+    FileSnapshot { bytes, sha256 }
+}
+
+priv fn read_ledger_file_member(v: Option<view std.json.Value>, path: str) -> LedgerFile fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "sha256"])?
+    let id = read_string(field(raw, "id"), "$path.id")?
+    LedgerFile { id, sha256: read_sha256(field(raw, "sha256"), "$path.sha256")? }
+}
+
+priv fn read_promoted(v: Option<view std.json.Value>, path: str) -> PromotedNotes fails { ValidationError } {
+    let raw = read_object(v, path, ["task", "notes"])?
+    let notes = read_list(field(raw, "notes"), "$path.notes", read_non_negative_integer)?
+    PromotedNotes { notes, task: read_string(field(raw, "task"), "$path.task")? }
+}
+
+priv fn read_pruned(v: Option<view std.json.Value>, path: str) -> PrunedJournal fails { ValidationError } {
+    let raw = read_object(v, path, ["task", "events"])?
+    let events = read_non_negative_integer(field(raw, "events"), "$path.events")?
+    PrunedJournal { events, task: read_string(field(raw, "task"), "$path.task")? }
+}
+
+/// `readSha256`.
+priv fn read_sha256(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let hash = read_string(v, path)?
+    if hash.len() != DIGEST_DIGITS || !is_lower_hex(hash) { fail invalid("$path must be a SHA-256 hex digest") }
+    hash
+}

@@ -17,8 +17,21 @@ priv struct ListState {
     /// Whether `y` and `n` answer with the first and the second choice.
     yes_no: bool = false
     ticked: Vec<bool> = []
+    /// The choices the pointer passes over; a list without any may leave it empty.
+    off: Vec<bool> = []
     needed: str = ""
     complaint: str = ""
+}
+
+/// The choice at `from`, or the next one in the direction of `forward` that is not `off`, around
+/// the ends of the list. It is `from` itself when every choice is off.
+priv fn enabled_from(off: [bool], from: u64, forward: bool) -> u64 {
+    let at = from
+    for _ in 0..off.len() {
+        if !off[at] { return at }
+        at = if forward { (at + 1) % off.len() } else { (at + off.len() - 1) % off.len() }
+    }
+    from
 }
 
 /// The state of a list after `key`: the pointer wraps around at both ends.
@@ -27,10 +40,10 @@ priv fn step_list(mut s: ListState, key: Key) -> Step {
     match key {
         .Interrupt | .Escape | .End => .Cancelled,
         .Enter => answer_list(mut s),
-        .Up | .Left => { s.at = if s.at == 0 { s.count - 1 } else { s.at - 1 }; .Stay },
-        .Down | .Right => { s.at = if s.at + 1 == s.count { 0 } else { s.at + 1 }; .Stay },
-        .LineStart => { s.at = 0; .Stay },
-        .LineEnd => { s.at = s.count - 1; .Stay },
+        .Up | .Left => { s.at = enabled_from(s.off, if s.at == 0 { s.count - 1 } else { s.at - 1 }, false); .Stay },
+        .Down | .Right => { s.at = enabled_from(s.off, if s.at + 1 == s.count { 0 } else { s.at + 1 }, true); .Stay },
+        .LineStart => { s.at = enabled_from(s.off, 0, true); .Stay },
+        .LineEnd => { s.at = enabled_from(s.off, s.count - 1, false); .Stay },
         .Typed { text } => type_in_list(mut s, text),
         .Backspace | .Delete | .ClearLine | .ClearWord => .Stay,
     }
@@ -42,7 +55,8 @@ priv fn answer_list(mut s: ListState) -> Step {
     .Stay
 }
 
-/// `k` and `j` move, space ticks, `a` ticks everything or, when all is ticked, nothing.
+/// `k` and `j` move, space ticks, `a` ticks everything or, when all is ticked, nothing. It leaves
+/// the choices that are off as they are.
 priv fn type_in_list(mut s: ListState, text: str) -> Step {
     if text == "k" { return step_list(mut s, .Up) }
     if text == "j" { return step_list(mut s, .Down) }
@@ -53,8 +67,12 @@ priv fn type_in_list(mut s: ListState, text: str) -> Step {
     if !s.many { return .Stay }
     if text == " " { s.ticked[s.at] = !s.ticked[s.at] }
     if text == "a" {
-        let on = !s.ticked.all(|t| t)
-        for t in mut s.ticked { t = on }
+        let open: Vec<u64> = []
+        for i in 0..s.ticked.len() {
+            if s.off.is_empty() || !s.off[i] { open.push(i) }
+        }
+        let on = !open.all({ i => s.ticked[i] })
+        for i in open { s.ticked[i] = on }
     }
     .Stay
 }
