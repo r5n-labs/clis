@@ -6,6 +6,9 @@ priv const ASKING_SIGNER: str = "#!/bin/sh\necho $$$$ >\"$$(dirname \"$$0\")/sig
 /// One that asks nobody, writes more than a pipe holds to both outputs, and ends its error output first.
 priv const LOUD_SIGNER: str = "#!/bin/sh\nhead -c 300000 /dev/zero | tr '\\0' o\nhead -c 200000 /dev/zero | tr '\\0' e >&2\nexec 2>&-\nsleep 0.3\necho touched >\"$$7.sig\"\n"
 
+/// One that leaves a process behind, which holds the standard output of the signer.
+priv const LEAVING_SIGNER: str = "#!/bin/sh\nsleep 20 2>&- &\necho $$! >\"$$(dirname \"$$0\")/left.pid\"\necho touched >\"$$7.sig\"\n"
+
 /// The stand-in `text` for a signing program in `dir`.
 priv fn signer_in(dir: str, text: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
     let path = std.path.join(dir, "signer")
@@ -58,16 +61,26 @@ test "decision: all that the signing program says is passed on byte for byte, wh
         let program = signer_in(dir, LOUD_SIGNER)?
         let setup = SigningSetup { program, program_scope: .None, principal: "", key_file: "$dir/key", key_scope: "", literal: false, public_key: "", key_type: "", fingerprint: "" }
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?), std.sys.Stdio.Capture } {
+            require_own_home(dir)?
             assert sign_decision(setup, "text")? == "touched\n"
             assert std.sys.Stdio.Capture.stderr_bytes().len() == 200_000
             assert std.sys.Stdio.Capture.stdout_bytes().is_empty()
         }
         let _ = signer_in(dir, "#!/bin/sh\nprintf 'a\\377b\\n' >&2\nexit 2\n")?
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?), std.sys.Stdio.Capture } {
+            require_own_home(dir)?
             let failed = refused(try sign_decision(setup, "text"))
             assert failed.message == "$dir/signer could not sign the decision: a\u{FFFD}b" && failed.tag == "DecisionSigningFailed"
             assert std.sys.Stdio.Capture.stderr_bytes() == [0x61u8, 0xff, 0x62, 0x0a]
         }
+        let _ = signer_in(dir, LEAVING_SIGNER)?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            assert sign_decision(setup, "text")? == "touched\n"
+        }
+        let left = leading_integer(read_file("$dir/left.pid")?) ?? 0
+        assert left > 1 && (try Groups.signal(left.to_i32(), 0)) is .Ok(_)
+        send_to_child(left.to_u32(), false, std.os.SIGTERM)
         assert left_in(dir)?.is_empty()
     }
 }
@@ -82,6 +95,7 @@ test "decision: a key that only an agent holds signs, and its signature is good"
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         provide { std.sys.Env.Fixed(fixture_env(dir, [("HELPER", "${package_root()?}/.build/helper")])?) } {
+            require_own_home(dir)?
             build_fixture(dir, AGENT_SCRIPT)?
             let query = MessageQuery { allowed_signers: "ari@example.test ${read_file("$dir/person.pub")?}", principal: "ari@example.test", namespace_name: DECISION_NAMESPACE, message: "text", signature: read_file("$dir/signature")?, signers_label: "", time: .None }
             assert verify_message(query)?.ok
