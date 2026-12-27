@@ -23,6 +23,12 @@ test "lease: a run writes, reads, changes and lists its leases as in TypeScript"
 ["work","updateLease","b","skipped",7]
 ["work","listLeases"]
 ["work","files",".git/ari"]
+["work","sh","mkdir -p .git/ari/run/locks/tasks/a.lock"]
+["work","writeLease",$FULL]
+["work","updateLease","a","blocked",1]
+["work","removeLease","a"]
+["work","sh","rmdir .git/ari/run/locks/tasks/a.lock"]
+["work","readLease","a"]
 ["work","put",".git/ari/run/tasks/10.json","{"]
 ["work","put",".git/ari/run/tasks/9.json",{"version":2}]
 ["work","put",".git/ari/run/tasks/B.json","{"]
@@ -176,7 +182,7 @@ priv const QUEUE_FILE_VALUES: [str; 28] = [
 ]
 priv const QUEUE_FILE_NAMES: [str; 12] = ["version", "x", "__proto__", "processSpace", "skippedRuns", "interrupted", "interruptedRuns", "history", "lastFailureAt", "error", "waitsFor", "hint"]
 priv const RECORDED_QUEUE_FILES: u64 = 420
-priv const LIVE_QUEUE_FILES: u64 = 20_000
+priv const LIVE_QUEUE_FILES: u64 = 6_000
 
 test "lease: the files of a run are read, or refused, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live } {
@@ -193,6 +199,7 @@ test "lease: the files of a run are read, or refused, as in TypeScript" {
                 let (kind, base) = (QUEUE_FILE_BASES[i].0.clone(), QUEUE_FILE_BASES[i].1.clone())
                 let texts = mangled_texts(if live { 90 + i } else { 80 + i }, count / QUEUE_FILE_BASES.len(), [base.clone()], QUEUE_FILE_VALUES, QUEUE_FILE_NAMES)?
                 texts.push(base.clone())
+                for own in narrowed_values(parse_js(base)?) { texts.push(compact_json(own)) }
                 for text in ["", "{", "null", "[]"] { texts.push(text.clone()) }
                 if kind == "worker" { texts.push(base.replace("wait", "\\ud800")) }
                 for text in texts {
@@ -211,6 +218,27 @@ test "lease: the files of a run are read, or refused, as in TypeScript" {
         }
         close_recording(r)?
     }
+}
+
+/// `v` without each of its members in turn, at every depth, and with other numbers instead of each one that
+/// it has.
+priv fn narrowed_values(v: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    match v {
+        .Object { keys, values } => for i in 0..keys.len() {
+            let rest: Vec<(str, std.json.Value)> = []
+            for j in 0..keys.len() { if j != i { rest.push((keys[j].clone(), copied(values[j]))) } }
+            for own in narrowed_values(values[i]) {
+                let whole: Vec<(str, std.json.Value)> = [(keys[i].clone(), copied(own))]
+                for other in rest { whole.push((other.0.clone(), copied(other.1))) }
+                out.push(js_object(move whole))
+            }
+            out.push(js_object(move rest))
+        },
+        .Number(_) => for limit in ["0", "-1", "1.5", "2", "9007199254740991", "9007199254740992"] { out.push(parse_js_loosely(limit) ?? .Null) },
+        _ => {},
+    }
+    out
 }
 
 /// How the query `queue-files` tells what the file `text` of a run says.

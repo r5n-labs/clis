@@ -276,6 +276,7 @@ export const queueQueries: Record<string, Query> = {
       ...(await agentActs()),
     };
     const acts = JSON.parse(inputFile(0)) as Act[];
+    for (const [name, value] of input(1) as [string, string][]) process.env[name] = value.replaceAll("<dir>", home());
     await refusePlacesOutside(acts.map(([place]) => join(home(), place)));
     const here = await places();
     const lines: string[] = [];

@@ -40,7 +40,7 @@ test "queue: a story refuses to start when a place of its user lies outside the 
     }
 }
 
-test "queue: git answers a run as in TypeScript, whatever the environment of ari says" {
+test "queue: git answers a run as in TypeScript" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         assert_same_queue_story("queue-git", QueueStory {
             script: "$QUEUE_FAILING_GIT$QUEUE_HISTORY",
@@ -83,7 +83,9 @@ test "queue: git answers a run as in TypeScript, whatever the environment of ari
 ["work","ancestor","mumble","main"]
 ["work","moveRef","refs/ari/silence","@main",""]
 ["work","deleteRef","refs/ari/stumble","@main"]
-["work","checkedOutIn","stumble"]"#,
+["work","checkedOutIn","stumble"]
+["linked","sh","git symbolic-ref HEAD refs/tags/noted"]
+["linked","taskHead"]"#,
             live: r#"["work","taskGit",["nonsense"],[0]]
 ["work","taskGit",["rev-parse","nope"],[0]]
 ["work","ancestor","nope","main"]
@@ -92,6 +94,45 @@ test "queue: git answers a run as in TypeScript, whatever the environment of ari
 ["outside","revision","HEAD"]"#,
         })?
     }
+}
+
+/// Two repositories that differ in all that a run asks for.
+priv const STRAYED_REPOSITORIES: str = r#"tell() { mkdir -p .ari/tasks; echo "{\"status\":\"$1\"}" >.ari/tasks/$1.json; echo "{\"pack\":\"$1\"}" >.ari/config.json; git add -A; git commit -qm $1; }
+git init -q -b main other; cd other; tell wrong; git tag at-one; cd ..
+git init -q -b main work; cd work; git commit -q --allow-empty -m one; git tag at-one; tell done
+git worktree add -q -b side ../linked at-one; mkdir .git/worktrees/linked/ari; printf '{"since":"s","task":"held"}' >.git/worktrees/linked/ari/active.json"#
+
+test "queue: git answers for the worktree when the environment of ari names another repository" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("queue-strayed", QueueStory {
+            script: STRAYED_REPOSITORIES,
+            vars: [
+                ("GIT_DIR", "<dir>/other/.git"), ("GIT_COMMON_DIR", "<dir>/other/.git"), ("GIT_WORK_TREE", "<dir>/other"), ("GIT_INDEX_FILE", "<dir>/other/.git/index"),
+                ("GIT_OBJECT_DIRECTORY", "<dir>/other/.git/objects"), ("GIT_PREFIX", "sub/"),
+            ],
+            acts: r#"["work","revision","main"]
+["work","revision","side"]
+["work","ancestor","at-one","main"]
+["work","taskHead"]
+["linked","taskHead"]
+["linked","taskStateDirectory"]
+["work","readTip","main"]
+["work","statusesAt","main"]
+["work","doneOnBranch","main"]
+["work","checkedOutIn","side"]
+["work","claimsElsewhere"]
+["work","holderOf","held"]
+["work","paths"]"#,
+        })?
+    }
+}
+
+test "queue: a failure of git for a person keeps its causes, and an interruption stays one" {
+    let f = plain_fault("no such commit")
+    f.causes = ["the first cause"]
+    let told = queue_git_failure("/work", ["rev-parse", "x"], f, QUEUE_RUN_HINT)
+    assert told.tag == RUN_GIT_FAILED && told.causes == ["no such commit", "the first cause"]
+    assert is_interruption(queue_git_failure("/work", ["rev-parse", "x"], clikit.fault(clikit.SIGNAL_TAG, "stopped", ""), QUEUE_RUN_HINT))
 }
 
 priv const QUEUE_HISTORY: str = r#"mkdir outside; git init -q -b main work; cd work

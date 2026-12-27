@@ -2,11 +2,13 @@ namespace ariadne
 
 /// What happens to repositories of one user, who has nothing else. `script` makes them in the home of the
 /// user. Each line of `acts` is a JSON list: the directory, what happens there, and its arguments. What
-/// git itself says differs between its versions, so the acts of `live` happen only while recording.
+/// git itself says differs between its versions, so the acts of `live` happen only while recording. `vars`
+/// is what the environment has beside the one of a fixture, with `<dir>` for the home of the user.
 priv struct QueueStory {
     script: str
     acts: str
     live: str = ""
+    vars: Vec<(str, str)> = []
 }
 
 /// The parts of an answer that no two runs share.
@@ -32,28 +34,33 @@ priv layer OnHost(host: str): std.sys.Env needs { std.sys.Env } {
 /// comes of every act.
 priv fn assert_same_queue_story(name: str, story: QueueStory) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let r = recording(name)?
+    let vars: Vec<std.json.Value> = []
+    for v in story.vars { vars.push(texts_json([v.0.clone(), v.1.clone()])) }
+    let inputs: Vec<str> = ["input.json", compact_json(js_list(move vars))]
     let t = std.r#test.TempDir.with_prefix("ariadne-queue")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
     let theirs = std.path.join(dir, "typescript")
     let own = std.path.join(dir, "blood")
-    provide { std.sys.Env.Fixed(story_env(own)?) } { refuse_places_outside(own, story_roots(own, "${story.acts}\n${story.live}")?)? }
+    provide { std.sys.Env.Fixed(story_env(own, story.vars)?) } { refuse_places_outside(own, story_roots(own, "${story.acts}\n${story.live}")?)? }
     put(std.path.join(theirs, "input.json"), "[${acts_json(story.acts)}]")?
     if is_live(r) { make_scene(theirs, story.script)? }
     make_scene(own, story.script)?
-    let expected = provide { std.sys.Env.Fixed(story_env(theirs)?) } { answer(mut r, "acts", theirs, "queue-acts", ["input.json"])? }
-    assert_same_acts(name, story.acts, expected, own)?
+    let expected = provide { std.sys.Env.Fixed(story_env(theirs, story.vars)?) } { answer(mut r, "acts", theirs, "queue-acts", inputs)? }
+    assert_same_acts(name, story, story.acts, expected, own)?
     if is_live(r) && !story.live.is_empty() {
         put(std.path.join(theirs, "input.json"), "[${acts_json(story.live)}]")?
-        let more = provide { std.sys.Env.Fixed(story_env(theirs)?) } { reference_text(r, theirs, "queue-acts", ["input.json"])? }
-        assert_same_acts(name, story.live, more, own)?
+        let more = provide { std.sys.Env.Fixed(story_env(theirs, story.vars)?) } { reference_text(r, theirs, "queue-acts", inputs)? }
+        assert_same_acts(name, story, story.live, more, own)?
     }
     close_recording(r)?
 }
 
-/// The environment of the user whose home is `home`, whose own programs win.
-priv fn story_env(home: str) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
-    fixture_env(home, [("PATH", "$home/bin:${std.sys.Env.var("PATH") ?? ""}")])?
+/// The environment of the user whose home is `home`, whose own programs win, with `vars`.
+priv fn story_env(home: str, vars: [(str, str)]) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
+    let more: Vec<(str, str)> = [("PATH", "$home/bin:${std.sys.Env.var("PATH") ?? ""}")]
+    for v in vars { more.push((v.0.clone(), v.1.replace("<dir>", home))) }
+    fixture_env(home, more)?
 }
 
 /// The directories in which `acts` happen.
@@ -92,12 +99,12 @@ priv fn make_scene(home: str, script: str) needs { Store } fails { clikit.Fault,
     provide { std.sys.Env.Fixed(fixture_env(home, [])?) } { build_fixture(home, script)? }
 }
 
-priv fn assert_same_acts(name: str, acts: str, expected: str, home: str) needs { TrustPrompt } fails { clikit.Fault, std.Malformed, std.json.Bad } {
+priv fn assert_same_acts(name: str, story: QueueStory, acts: str, expected: str, home: str) needs { TrustPrompt } fails { clikit.Fault, std.Malformed, std.json.Bad } {
     let here = current_place()?
     let pid = std.sys.Process.pid().to_u64()
     let scene = QueueScene { home: home.clone(), here, pid, start: start_token(pid.to_i64())? ?? "" }
     let lines: Vec<str> = []
-    provide { std.sys.Env.Fixed(story_env(home)?), OnHost(scene.here.host.clone()), JsonConsole } {
+    provide { std.sys.Env.Fixed(story_env(home, story.vars)?), OnHost(scene.here.host.clone()), JsonConsole } {
         for act in items_of(parse_js("[${acts_json(acts)}]")?) {
             let words = items_of(act)
             let (place, what) = (words[0].as_str() ?? "", words[1].as_str() ?? "")

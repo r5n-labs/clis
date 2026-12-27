@@ -63,7 +63,7 @@ priv fn tip_files(root: str, commit: str, prefix: str) -> Vec<(str, str)> needs 
         paths.push(parts.get_cloned(1) ?? "")
         objects.push(head[2].clone())
     }
-    let texts = read_blobs(root, objects)?
+    let texts = read_blobs_with(root, objects, without_git_location())?
     let out: Vec<(str, str)> = []
     for i in 0..paths.len() { out.push((paths[i].clone(), texts[i].clone())) }
     out

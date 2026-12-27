@@ -79,3 +79,7 @@ work deleteRef ["refs/ari/stumble","@main"]
  git update-ref -d refs/ari/stumble 96aa75a74cb8816a7e872372acd2fc2c79ba088b failed in <dir>/work with exit code 3: fatal: made-up words |  | 
 work checkedOutIn ["stumble"]
 ok null
+linked sh ["git symbolic-ref HEAD refs/tags/noted"]
+ok ""
+linked taskHead []
+ok "b479dab98c716c240af98f73b62164758d3d0263"
