@@ -82,6 +82,11 @@ priv fn doctor_check_json(check: DoctorCheck) -> std.json.Value {
     ])
 }
 
+/// `check` as a report of an installation prints it.
+priv fn install_check_json(check: InstallCheck) -> std.json.Value {
+    js_object([("detail", clikit.str_json(check.detail)), ("hint", clikit.opt_json(check.hint)), ("name", clikit.str_json(check.name)), ("ok", .Bool(check.ok))])
+}
+
 /// `quote` of doctor/result.ts: `text` as one word of a shell.
 priv fn shell_quoted(text: str) -> str {
     "'${text.replace("'", "'\\''")}'"

@@ -1,0 +1,67 @@
+namespace ariadne
+
+/// The pack of a project that names none.
+priv const DEFAULT_PACK: str = "basic"
+priv const INSTALL_PATH_WIDTH: u64 = 13
+priv const INSTALL_CELL_WIDTH: u64 = 8
+
+/// `statusText`: what ari sees in the repository before it asks anything. `home` is written as `~`.
+priv fn status_text(state: InstallState, version: str, home: str, colours: bool) -> str {
+    let missing = tinted(colours, .Yellow, "$CONFIG_PATH is missing")
+    let setup = if state.initialised { "set up, pack ${state.pack ?? DEFAULT_PACK}" } else { "not set up yet ($missing)" }
+    let lines: Vec<str> = [status_row("Repository", short_path(state.root, home)), status_row("Ariadne", "$version · $setup")]
+    for t in state.targets { if t.id == AGENTS_MD_TARGET { lines.push(status_row(AGENTS_FILE, "${target_symbol(t, colours)} $AGENTS_BLOCK_NAME")) } }
+    if state.routing.task.is_some() || state.routing.review.is_some() {
+        lines.push(status_row("Routing", if state.routing.task is .Some(task) { "tasks ${describe_model(task)}" } else { "tasks: not set" }))
+        lines.push(status_row("", if state.routing.review is .Some(review) { "reviews ${describe_model(review)}" } else { "reviews: not set" }))
+    }
+    lines.push(status_row("Git hooks", git_status(state, colours)))
+    lines.push("")
+    lines.push(tinted(colours, .Dim, "${in_column("Agent", INSTALL_NAME_WIDTH)}${in_column("On PATH", INSTALL_PATH_WIDTH)}${in_column("Hooks", INSTALL_CELL_WIDTH)}"))
+    for info in state.agents {
+        let found = in_column(shown_version(info), INSTALL_PATH_WIDTH)
+        let shown = if info.path.is_none() { tinted(colours, .Dim, found) } else { found }
+        lines.push("${in_column(info.label, INSTALL_NAME_WIDTH)}$shown${in_column(hooks_cell(state, info.agent, colours), INSTALL_CELL_WIDTH)}")
+    }
+    lines.push("")
+    lines.push("${tinted(colours, .Green, "✓")} installed  ${tinted(colours, .Yellow, "↑")} update  ${tinted(colours, .Dim, "·")} not installed  ${tinted(colours, .Dim, "–")} not supported")
+    fitted_text(lines)
+}
+
+priv fn status_row(label: str, value: str) -> str {
+    "${in_column(label, INSTALL_ACTION_WIDTH + 1)}$value"
+}
+
+/// `cell`: how the hooks of `agent` stand.
+priv fn hooks_cell(state: InstallState, agent: HookAgent, colours: bool) -> str {
+    for t in state.targets {
+        if t.agent != .Some(agent) || t.kind != .Hooks { continue }
+        if t.problem.is_some() { return tinted(colours, .Red, "!") }
+        if t.status == .Missing { return tinted(colours, .Dim, "·") }
+        return if t.status == .Outdated || t.settings_pending { tinted(colours, .Yellow, "↑") } else { tinted(colours, .Green, "✓") }
+    }
+    tinted(colours, .Dim, "·")
+}
+
+priv fn git_status(state: InstallState, colours: bool) -> str {
+    if state.hook_manager is .Some(manager) { return tinted(colours, .Dim, "managed by ${manager.name}") }
+    for t in state.targets {
+        if t.id != GIT_TARGET { continue }
+        if t.problem is .Some(problem) { return "${tinted(colours, .Red, "!")} ${problem.message}" }
+        return "${target_symbol(t, colours)} ${if t.status == .Missing { "not installed" } else { "pre-commit, pre-push" }}"
+    }
+    tinted(colours, .Dim, "·")
+}
+
+priv fn target_symbol(t: TargetState, colours: bool) -> str {
+    if t.problem.is_some() { return tinted(colours, .Red, "!") }
+    match t.status {
+        .Current => tinted(colours, .Green, "✓"),
+        .Outdated => tinted(colours, .Yellow, "↑"),
+        .Missing => tinted(colours, .Dim, "·"),
+    }
+}
+
+priv fn short_path(path: str, home: str) -> str {
+    if path == home || path.starts_with("$home/") { "~${path[home.len()..]}" } else { path.clone() }
+}

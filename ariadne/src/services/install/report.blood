@@ -1,0 +1,44 @@
+namespace ariadne
+
+/// `AgentReport`: what ari knows of an agent and of its hooks in this project.
+@derive(std.Eq, std.Show)
+priv struct AgentReport {
+    info: AgentInfo
+    file: str
+    events: Vec<str>
+    installed: bool
+}
+
+/// `GitHooksReport`.
+@derive(std.Eq, std.Show)
+priv struct GitHooksReport {
+    directory: str
+    manager: Option<str> = .None
+    installed: bool
+}
+
+/// `IntegrationReport`: how the agents and git stand with ari after a command.
+@derive(std.Eq, std.Show)
+priv struct IntegrationReport {
+    agents: Vec<AgentReport>
+    git_hooks: GitHooksReport
+}
+
+/// `integrationReport`: looks at the hooks again, because `state` comes from before the installation.
+priv fn integration_report(state: InstallState) -> IntegrationReport needs { Programs } fails { clikit.Fault } {
+    let agents: Vec<AgentReport> = []
+    for info in state.agents {
+        let adapter = adapter_of(info.agent)
+        let events: Vec<str> = []
+        for event in implemented_events(adapter) { events.push(name_of(HOOK_EVENTS, event)) }
+        agents.push(AgentReport { info: info.clone(), file: adapter.file.clone(), events, installed: has_hooks(state.root, adapter)? })
+    }
+    let installed = if state.hook_manager is .Some(manager) { manager.runs_ari } else { git_hooks_installed(state.root)? }
+    let manager: Option<str> = if state.hook_manager is .Some(m) { .Some(m.name.clone()) } else { .None }
+    IntegrationReport { agents, git_hooks: GitHooksReport { directory: state.git_hooks_directory.clone(), manager, installed } }
+}
+
+/// `installedHooks`: a file that ari cannot read has no hooks of ari.
+priv fn has_hooks(root: str, adapter: HookAdapter) -> bool needs { Programs } fails { clikit.Fault } {
+    agent_hooks_installed(root, adapter) catch { f => if is_interruption(f) { fail f } else { false } }
+}
