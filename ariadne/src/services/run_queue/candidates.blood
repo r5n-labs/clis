@@ -1,0 +1,195 @@
+namespace ariadne
+
+/// `Candidate`: a task with which the run can go on now.
+priv struct QueueCandidate {
+    id: str
+    /// Whether an agent works on it, so that it counts against the workers.
+    slot: bool
+    work: CandidateWork
+}
+
+/// What the run does with a candidate.
+priv enum CandidateWork {
+    /// Goes on in the worktree that the lease names.
+    Drive { lease: Lease, mark: Option<LeftMark> },
+    Start(Task),
+    /// Tells what is wrong with its contract.
+    Refuse { id: str, problems: Vec<str> },
+}
+
+/// `currentTip`: what the branch of the run holds. None, and the end of the run, when somebody else has moved it.
+priv fn current_tip(mut q: Queue) -> Option<TipState> needs { Programs } fails { clikit.Fault } {
+    let now = queue_revision(q.root, branch_ref(q.branch))?
+    if now != .Some(q.tip.clone()) {
+        q.ended = .Some(moved_branch(q.paths, q.branch, now ?? "nothing", q.tip))
+        return .None
+    }
+    q.report.tip = .Some(q.tip.clone())
+    .Some(read_tip(q.root, q.tip)?)
+}
+
+/// `candidates`: the tasks with which the run can go on, in the order in which it takes them: what an earlier run
+/// left in the middle, what a person has decided, what is ready to integrate, what is new, and last what found no
+/// agent.
+priv fn queue_candidates(mut q: Queue, tip: TipState) -> Vec<QueueCandidate> needs { TrustStore } fails { clikit.Fault } {
+    let leases: Vec<Lease> = []
+    for lease in list_leases(q.paths)? {
+        if !is_kept_worktree(q, lease)? && !is_driven(q, lease.task) { leases.push(lease.clone()) }
+    }
+    let out: Vec<QueueCandidate> = []
+    for (id, mark) in q.marks.clone() {
+        let found = leases.find({ lease => lease.task == id })
+        let .Some(lease) = found else {
+            unpair(mut q.marks, id)
+            continue
+        }
+        if q.picked.contains(id) {
+            unpair(mut q.marks, id)
+            continue
+        }
+        out.push(QueueCandidate { id: id.clone(), slot: mark != .Commit, work: .Drive { lease: lease.clone(), mark: .Some(mark) } })
+    }
+    for lease in leases {
+        if !(lease.state is .Waiting || lease.state is .Blocked || lease.state is .Skipped) { continue }
+        if lease.state is .Skipped && q.picked.contains(lease.task) { continue }
+        let .Some(status) = goes_on(lease)? else { continue }
+        out.push(QueueCandidate { id: lease.task.clone(), slot: status != .Done, work: .Drive { lease: lease.clone(), mark: .None } })
+    }
+    for lease in leases {
+        if !(lease.state is .Integration) || q.picked.contains(lease.task) || !integration_is_due(q, lease)? { continue }
+        out.push(QueueCandidate { id: lease.task.clone(), slot: false, work: .Drive { lease: lease.clone(), mark: .None } })
+    }
+    out.append_move(fresh_candidates(q, tip)?)
+    for lease in leases {
+        if !(lease.state is .Unavailable) || q.picked.contains(lease.task) { continue }
+        out.push(QueueCandidate { id: lease.task.clone(), slot: true, work: .Drive { lease: lease.clone(), mark: .None } })
+    }
+    out
+}
+
+/// `candidate.footprint`: the files of a task on which an agent is to work, by its contract on the branch of the run
+/// `tip`, or else by the one in its worktree.
+priv fn candidate_footprint(tip: TipState, candidate: QueueCandidate) -> Footprint needs { Programs } fails { clikit.Fault } {
+    match candidate.work {
+        .Start(task) => contract_footprint(task),
+        .Refuse { .. } => unreadable_footprint(),
+        .Drive { lease, .. } => {
+            let at_tip: Option<Task> = tip.tasks.find({ task => task.contract.id == lease.task })
+            if at_tip is .Some(task) { contract_footprint(task) } else { worktree_footprint(lease.worktree, lease.task)? }
+        },
+    }
+}
+
+/// `worktreeFootprint`: the files of the task `id` by its contract in `worktree`.
+priv fn worktree_footprint(worktree: str, id: str) -> Footprint needs { Programs } fails { clikit.Fault } {
+    match (try task_view(worktree, id)) {
+        .Ok(view) => contract_footprint(view.task),
+        .Err(f) => if is_exit(f) { unreadable_footprint() } else { fail f },
+    }
+}
+
+priv fn contract_footprint(task: Task) -> Footprint {
+    Footprint { scope: task.contract.scope.clone(), lock: task.contract.lock.clone() }
+}
+
+/// `UNREADABLE`: a task whose files nobody can tell may change every one.
+priv fn unreadable_footprint() -> Footprint {
+    Footprint { scope: ["**"] }
+}
+
+/// `startWithinTask`: goes on with `candidate`.
+priv fn start_candidate(mut q: Queue, candidate: QueueCandidate) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    q.driving.insert(candidate.id.clone())
+    let worked = try work_on_candidate(mut q, candidate)
+    leave_candidate(mut q, candidate.id, move worked)?
+}
+
+/// Ends the step for the task `id`, which went as `worked` tells. A signal leaves it among the tasks that are being
+/// driven.
+priv fn leave_candidate(mut q: Queue, id: str, move worked: Result<(), clikit.Fault>) needs { Store } fails { clikit.Fault } {
+    let settled = try within_task(mut q, id, move worked)
+    if settled is .Err(f) && is_interruption(f) { fail f.clone() }
+    let _ = q.driving.remove(id)
+    settled?
+}
+
+priv fn work_on_candidate(mut q: Queue, candidate: QueueCandidate) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    match candidate.work {
+        .Drive { lease, mark } => {
+            unpair(mut q.marks, candidate.id)
+            drive_lease(mut q, lease, mark)?
+        },
+        .Start(task) => start_new_task(mut q, task)?,
+        .Refuse { id, problems } => {
+            q.picked.insert(id.clone())
+            enter_task(mut q, bare_task(id, .Skipped, "the contract has ${problems.len()} problem(s): ${std.text.join(problems, "; ")}"))?
+        },
+    }
+}
+
+/// `goesOn`: the status of the task of `lease` when nothing keeps it from going on.
+priv fn goes_on(lease: Lease) -> Option<TaskStatus> needs { UserPlaces } fails { clikit.Fault } {
+    if !exists_at(lease.worktree) { return .None }
+    match (try status_to_go_on(lease)) {
+        .Ok(status) => status,
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+priv fn status_to_go_on(lease: Lease) -> Option<TaskStatus> needs { UserPlaces } fails { clikit.Fault } {
+    let view = task_view(lease.worktree, lease.task)?
+    let record = view.task.record.clone()
+    match record.status {
+        .Ready => {},
+        .Done => return .Some(.Done),
+        .Active => if is_waiting(record, viewed_stage(view)) || task_inputs_changed(lease.worktree, lease.task)? { return .None },
+        .Blocked | .Draft => return .None,
+    }
+    if is_trust_ready(lease.worktree)? { .Some(record.status) } else { .None }
+}
+
+/// `integrationDue`: whether something has changed since the checks failed on the combined tree.
+priv fn integration_is_due(q: Queue, lease: Lease) -> bool needs { Programs } fails { clikit.Fault } {
+    if lease.step != .Some(.Verify) { return true }
+    let moved = try {
+        let tip = queue_revision(q.root, branch_ref(q.branch))?
+        let head = queue_revision(lease.worktree, "$HEADS_NAMESPACE${lease.branch}")?
+        tip != lease.tip || head != lease.commit
+    }
+    match moved {
+        .Ok(due) => due,
+        .Err(f) => if is_exit(f) { true } else { fail f },
+    }
+}
+
+/// `freshTasks`: the ready tasks on the branch of the run that no worktree works on.
+priv fn fresh_candidates(q: Queue, tip: TipState) -> Vec<QueueCandidate> needs { Programs } fails { clikit.Fault } {
+    let taken = pointed_tasks(q.root)?
+    for lease in list_leases(q.paths)? { taken.insert(lease.task.clone()) }
+    let ready: Vec<Task> = []
+    for task in tip.tasks {
+        let id = task.contract.id.clone()
+        if task.record.status is .Ready && !taken.contains(id) && !q.picked.contains(id) { ready.push(task.clone()) }
+    }
+    let packs = available_packs(tip.project_packs)
+    let out: Vec<QueueCandidate> = []
+    for task in startable_tasks(tip.tasks, ready) {
+        let problems = contract_problems(task.contract, packs)
+        let id = task.contract.id.clone()
+        let work: CandidateWork = if problems.is_empty() { .Start(task.clone()) } else { .Refuse { id: id.clone(), problems: problems.clone() } }
+        out.push(QueueCandidate { id, slot: problems.is_empty(), work })
+    }
+    out
+}
+
+/// `pointedTasks`: the tasks that a worktree of the repository works on.
+priv fn pointed_tasks(root: str) -> Set<str> needs { Programs } fails { clikit.Fault } {
+    let out: Set<str> = Set.new()
+    for worktree in standing_worktrees(root)? {
+        match (try { read_active(task_state_directory(worktree)?)? }) {
+            .Ok(pointer) => if pointer is .Some(own) { out.insert(own.task.clone()) },
+            .Err(f) => if !is_exit(f) && file_failure(f).is_none() { fail f },
+        }
+    }
+    out
+}

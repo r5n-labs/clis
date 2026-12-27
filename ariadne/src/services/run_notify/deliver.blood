@@ -1,0 +1,64 @@
+namespace ariadne
+
+/// `Delivery`: how many events a watch delivered between two runs, and what went wrong.
+@derive(std.Eq, std.Show)
+priv struct Delivery {
+    delivered: u64 = 0
+    failures: Vec<NotifyFailure> = []
+}
+
+/// `deliverQueued`: sends what is due while no run works in the clone, under the lock of the runs. None when there is
+/// nothing to send or a run has the lock, which a dead one keeps. The lock is given back also after a signal.
+priv fn deliver_queued(root: str, paths: RunPaths, config: AriConfig) -> Option<Delivery> needs { AgentStarts, UserPlaces, std.sys.Random } fails { clikit.Fault } {
+    let .Some(notify) = config.run.notify else { return .None }
+    let runs = report_runs(paths.reports)?
+    if runs.is_empty() { return .None }
+    stop_if_interrupted()?
+    let run = runs[runs.len() - 1].clone()
+    let me = current_process()?
+    let claim = RunClaim { run: run.clone(), pid: me.pid.to_u64(), start: me.start.clone(), root: root.clone(), branch: config.run.branch.clone(), started_at: iso_now() }
+    match (try take_free_run_lock(paths, claim)) {
+        .Ok(taken) => if !taken { return .None },
+        .Err(f) => {
+            if file_failure(f).is_none() { fail f }
+            return .Some(Delivery { failures: [NotifyFailure { cause: .Lock, warning: "${paths.lock} cannot be created (${f.message})" }] })
+        },
+    }
+    let sent = try send_queued(NotifyTarget { config: config.clone(), notify: notify.clone(), root: root.clone(), paths: paths.clone(), run: run.clone() })
+    let stuck = provide { Interrupts.Unheard } { free_delivery_lock(paths, run)? }
+    let delivery = move sent?
+    let .Some(failure) = stuck else { return delivery }
+    let told = delivery ?? Delivery {}
+    told.failures.push(failure)
+    .Some(told)
+}
+
+/// `sendQueued`. The outbox is written once before anything is sent: an event whose delivery nobody can write down
+/// would be sent again and again.
+priv fn send_queued(target: NotifyTarget) -> Option<Delivery> needs { AgentStarts, UserPlaces, std.sys.Random } fails { clikit.Fault } {
+    let .Some(outbox) = read_queued_outbox(target.paths)? else { return .None }
+    if unwritten_outbox(target.paths, outbox)? is .Some(failure) { return .Some(Delivery { failures: [failure] }) }
+    let unwritten: Option<NotifyFailure> = .None
+    let (delivered, failed) = flush_outbox(mut outbox, .None, { event, heading => send_event(target, event, heading)? }) { own =>
+        let failure = unwritten_outbox(target.paths, own)?
+        let written = failure.is_none()
+        if unwritten.is_none() { unwritten = failure }
+        written
+    }?
+    let failures: Vec<NotifyFailure> = []
+    for one in [failed, unwritten] { if one is .Some(failure) { failures.push(failure.clone()) } }
+    .Some(Delivery { delivered, failures })
+}
+
+/// `unwritten`: writes the outbox, and gives the failure when that is not possible.
+priv fn unwritten_outbox(paths: RunPaths, outbox: Outbox) -> Option<NotifyFailure> needs { Store } fails { clikit.Fault } {
+    let .Some(cause) = store_outbox(paths, outbox)? else { return .None }
+    .Some(NotifyFailure { cause: .Queue, warning: "${notify_outbox_path(paths)} cannot be written ($cause); the watch sends no queued notification until it can" })
+}
+
+/// `freeLock`: gives the lock back, or tells that a person has to remove it.
+priv fn free_delivery_lock(paths: RunPaths, run: str) -> Option<NotifyFailure> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Err(f) = try release_run_lock(paths, run) else { return .None }
+    if file_failure(f).is_none() { fail f }
+    .Some(NotifyFailure { cause: .Lock, warning: "${paths.lock} cannot be removed (${f.message}); the watch no longer holds it, so remove it by hand" })
+}

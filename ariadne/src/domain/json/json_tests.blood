@@ -93,7 +93,7 @@ test "json: a text is JSON when JSON.parse takes it" {
         let t = std.r#test.TempDir.with_prefix("ariadne-json")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("json-parsed")?
-        let texts: Vec<str> = ["", " ", "{}", "{} {}", "[1,]", "{\"a\":1,}", "{'a':1}", "\u{FEFF}{}", "{}\u{FEFF}", "\"\u{7F}\"", "\"a\nb\"", "\"\u{2028}\"", "\u{B}1", "\r\n1\t", "1 2", "-", "--1", "0x1", "1e", "1e+", "\"\\u12\"", "\"\\u12G4\"", "tru", "True"]
+        let texts: Vec<str> = ["", " ", "{}", "{} {}", "[1,]", "{\"a\":1,}", "{'a':1}", "\u{FEFF}{}", "{}\u{FEFF}", "\"\u{7F}\"", "\"a\nb\"", "\"\u{2028}\"", "\u{B}1", "\r\n1\t", "1 2", "-", "--1", "0x1", "1e", "1e+", "\"\\u12\"", "\"\\u12G4\"", "tru", "True", "{\"a\":1,\"a\":2}", "{\"10\":1,\"9\":2}", "{\"-\":1,\"1\":2}", "{\"a\":{\"b\":1.0,\"b\":[{\"c\":1,\"c\":2e1}]},\"d\":0}"]
         for text in almost_json(3, JSON_TEXTS) { texts.push(text.clone()) }
         let lines: Vec<str> = []
         for text in texts { lines.push(parsed_line(text)) }

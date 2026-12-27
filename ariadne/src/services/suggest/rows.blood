@@ -16,6 +16,7 @@ priv const SUGGEST_ELLIPSIS: str = "…"
 priv const NEXT_COMMAND: str = "ari next"
 priv const CHECK_COMMAND: str = "ari check"
 priv const TASK_COMMAND: str = "ari task"
+priv const REPORT_COMMAND: str = "ari run --report"
 
 /// `suggestions`: at most three commands that fit the working directory, for the help and the menu. It reads few
 /// and small files, and starts a program only to find the home when `HOME` is not set; what cannot be read suggests
@@ -105,6 +106,7 @@ priv fn project_rows(root: str) -> Vec<HelpSuggestion> needs { UserPlaces } {
     let out: Vec<HelpSuggestion> = []
     if packs is .Err(f) && is_broken(f) { out.push(suggested(DOCTOR_COMMAND, f.message)) }
     if packs is .Ok(read) && located is .Ok(places) { add_tried(mut out, try state_row(root, places.state, config, read)) }
+    if located is .Ok(places) { add_tried(mut out, try report_row(places)) }
     add_tried(mut out, try block_row(root))
     add_tried(mut out, try hooks_row(root))
     if packs is .Ok(_) { add_tried(mut out, try trust_row(root, config)) }
@@ -113,6 +115,14 @@ priv fn project_rows(root: str) -> Vec<HelpSuggestion> needs { UserPlaces } {
         add_tried(mut out, try import_row(root, places))
     }
     out
+}
+
+/// `reportRow`: how many tasks of the last run wait for a person.
+priv fn report_row(places: GitLocations) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(path) = newest_report_file(run_paths_under(places.common, places.main_checkout).reports)? else { return .None }
+    let .Some(text) = suggest_text(path)? else { return .None }
+    let waiting = tasks_waiting_for_people(parse_report_text(text, path)?).len()
+    if waiting == 0 { .None } else { .Some(suggested(REPORT_COMMAND, "$waiting task(s) of the last run wait for a person")) }
 }
 
 /// `blockRow`: whether the block of ari in AGENTS.md is missing or old.

@@ -39,7 +39,7 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
         "installed" => .Some(.Bool(agent_hooks_installed(project, hook_adapter(first)?)?)),
         "installUser" => .Some(action_json(install_managed_file(user_hooks_file(hook_adapter(first)?.agent)?)?)),
         "link" => {
-            std.sys.Fs.symlink(second.replace("<root>", root), path) ?? ()
+            if (try std.sys.Fs.symlink(second.replace("<root>", root), path)) is .Err(_) { fail clikit.fault("Story", "The link $first was not made", "Remove what stands there first") }
             .None
         },
         "makeDirectory" => {
@@ -84,6 +84,10 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
             let file = user_hooks_file(hook_adapter(first)?.agent)?
             let removed = remove_managed_file(file, mut view, args[2].as_bool() ?? false)?
             .Some(js_object([("removed", removed_json(removed)), ("text", clikit.opt_json(view_text(view, SEPARATOR, file.file)?))]))
+        },
+        "tryLink" => {
+            std.sys.Fs.symlink(second.replace("<root>", root), path) ?? ()
+            .None
         },
         "twoWays" => {
             let view = view_named(first)

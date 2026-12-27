@@ -126,7 +126,10 @@ priv fn close_recording(r: Recording) needs { std.sys.Fs } fails { clikit.Fault 
     for e in r.entries {
         text.push("=== ${e.0}\n${e.1}\n")
     }
-    if text.contains(TEMPORARY_MARK) { fail clikit.fault("Recording", "${r.path} would hold a temporary path of this run", "Give the path a name, such as <dir>, on both sides") }
+    for line in text.split("\n") {
+        if !line.contains(TEMPORARY_MARK) { continue }
+        fail clikit.fault("Recording", "${r.path} would hold a temporary path of this run: ${excerpt(line, line.find(TEMPORARY_MARK) ?? 0)}", "Give the path a name, such as <dir>, on both sides")
+    }
     put(r.path, text) catch {
         std.sys.IoError { kind, .. } => fail clikit.fault("Recording", "Could not write ${r.path}: ${kind.message()}", ""),
     }

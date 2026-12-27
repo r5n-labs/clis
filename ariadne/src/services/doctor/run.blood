@@ -1,0 +1,170 @@
+namespace ariadne
+
+/// `DoctorReport`: what `ari doctor` found.
+@derive(std.Eq, std.Show)
+priv struct DoctorReport {
+    version: str
+    /// The root of the repository, or `.None` outside of one.
+    root: Option<str> = .None
+    checks: Vec<DoctorCheck>
+    skipped: Vec<DoctorSkip> = []
+}
+
+/// The checks of a place, and those that make no sense there.
+priv struct DoctorSection {
+    checks: Vec<DoctorCheck>
+    skipped: Vec<DoctorSkip> = []
+}
+
+/// The checks that need the settings: those right behind them in the report, and those at its end.
+priv struct ConfiguredChecks {
+    first: Vec<DoctorCheck> = []
+    last: Vec<DoctorCheck> = []
+}
+
+priv const GIT_ON_PATH: str = "git on PATH"
+priv const DOCTOR_INSTRUCTIONS: str = "Claude Code instructions"
+priv const DOCTOR_REPORT_COMMAND: str = "ari doctor --json"
+priv const NOT_A_REPOSITORY: str = "not inside a git working tree"
+priv const NO_GIT_ON_PATH: str = "git is not on PATH"
+priv const REPOSITORY_ONLY: [str; 11] = [
+    "configuration", "trust", "decision signing", "project integrations", "git hooks", "agent binaries", "tasks", "temporary files", "sleep", "knowledge size", "snapshots",
+]
+priv const NEEDS_CONFIGURATION: [str; 7] = ["trust", "decision signing", "agent binaries", "tasks", "sleep", "knowledge size", "snapshots"]
+
+/// `runDoctor`: every check of ari `version` that makes sense in `cwd`. A check that fails becomes a line of the
+/// report, and the others go on.
+priv fn run_doctor(cwd: str, version: str) -> DoctorReport needs { UserPlaces } fails { clikit.Fault } {
+    let git = own_program("git")?
+    let root: Option<str> = if git.is_some() { root_around(cwd)? } else { .None }
+    let checks = attempted_check(ARI_ON_PATH, try check_executable(version))?
+    checks.push(if git is .Some(path) { doctor_pass(GIT_ON_PATH, path) } else { doctor_fail(GIT_ON_PATH, "git is not on PATH, so ari cannot read any repository", "Install git") })
+    checks.append_move(attempted_checks("ari update", try check_update(version))?)
+    checks.append_move(attempted_check(AGENT_APPROVALS, try check_agent_approvals())?)
+    let section = if root is .Some(place) { repository_section(place)? } else { outside_section(cwd, if git.is_some() { NOT_A_REPOSITORY } else { NO_GIT_ON_PATH })? }
+    let DoctorSection { checks: own, skipped } = move section
+    checks.append_move(own)
+    DoctorReport { version: version.clone(), root, checks, skipped }
+}
+
+/// `findRoot`: the root of the repository around `cwd`, or `.None` when there is none.
+priv fn root_around(cwd: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    match (try repository_root(cwd)) {
+        .Ok(root) => .Some(root),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+/// `outsideSection`: the checks of the user, and why those of a repository are left out.
+priv fn outside_section(cwd: str, reason: str) -> DoctorSection needs { UserPlaces } fails { clikit.Fault } {
+    let user = scope_base(.User, cwd)?
+    let checks = attempted_checks("legacy integrations", try user_legacy_checks())?
+    checks.push(check_receipts([user]))
+    checks.append_move(attempted_checks("user setup", try check_user_setup())?)
+    DoctorSection { checks, skipped: skips(REPOSITORY_ONLY, reason) }
+}
+
+/// What ari 0.7 left in the home of the user.
+priv fn user_legacy_checks() -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } { legacy_checks(detect_legacy_state(.None)?) }
+
+/// The receipts of the repository `root` and of the user.
+priv fn receipts_check(root: str) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } { check_receipts([scope_base(.Project, root)?, scope_base(.User, root)?]) }
+
+/// `repositorySection`: the checks of the repository `root` and of its user.
+priv fn repository_section(root: str) -> DoctorSection needs { UserPlaces } fails { clikit.Fault } {
+    let ConfigurationResult { check, config, skip_reason } = check_configuration(root)?
+    let detected = attempted_checks("integrations", try integration_checks(root, config))?
+    let receipts = attempted_check("receipts", try receipts_check(root))?
+    let user = attempted_checks("user setup", try check_user_setup())?
+    let leftovers = attempted_check("temporary files", try check_leftovers(root))?
+    let ConfiguredChecks { first, last } = if config is .Some(own) { configured_checks(root, own)? } else { ConfiguredChecks {} }
+    let checks: Vec<DoctorCheck> = [check]
+    for part in [first, detected, receipts, user, last, leftovers] { for one in part { checks.push(one.clone()) } }
+    let skipped: Vec<DoctorSkip> = if config.is_none() && skip_reason is .Some(reason) { skips(NEEDS_CONFIGURATION, reason) } else { [] }
+    DoctorSection { checks, skipped }
+}
+
+/// What an installation left in `root`, and what keeps Claude Code from it.
+priv fn integration_checks(root: str, config: Option<AriConfig>) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let state = install_state_with(root, config)?
+    let checks = target_checks(state.targets)
+    checks.append_move(coverage_checks(state))
+    let has_claude = is_target_there(state, hooks_target(.Claude))
+    if has_claude { checks.append_move(attempted_check("Claude Code auto memory", try check_auto_memory(state.root))?) }
+    if has_claude && is_target_there(state, AGENTS_MD_TARGET) {
+        for hidden in state.instructions { checks.push(doctor_warn(DOCTOR_INSTRUCTIONS, hidden_text(hidden), hidden_fix(hidden))) }
+    }
+    checks.append_move(legacy_checks(state.legacy))
+    checks
+}
+
+/// `configured`: the checks that need the settings `config`.
+priv fn configured_checks(root: str, config: AriConfig) -> ConfiguredChecks needs { UserPlaces } fails { clikit.Fault } {
+    let first = attempted_check("trust", try check_trust(root, config))?
+    first.append_move(attempted_check("decision signing", try check_signing(root, config))?)
+    let last = attempted_checks("agent binaries", try check_agent_binaries(config))?
+    last.append_move(attempted_checks("tasks", try check_tasks(root, config))?)
+    last.append_move(attempted_checks("sleep", try knowledge_checks(root, config))?)
+    last.append_move(attempted_checks("Claude Code memory import", try check_memory_import(root))?)
+    last.append_move(attempted_check("snapshots", try check_snapshots(root))?)
+    last.append_move(attempted_checks("run state", try run_state_checks(root, config))?)
+    ConfiguredChecks { first, last }
+}
+
+/// The knowledge of the project and that of this machine.
+priv fn knowledge_checks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let checks = check_memory(root)?
+    checks.append_move(check_local_knowledge(local_directory(root)?, config.knowledge.max_bytes)?)
+    checks
+}
+
+/// `installed`: whether something of the target `id` is there.
+priv fn is_target_there(state: InstallState, id: str) -> bool {
+    state.targets.any({ target => target.id == id && target.status != .Missing })
+}
+
+priv fn skips(names: [str], reason: str) -> Vec<DoctorSkip> {
+    let out: Vec<DoctorSkip> = []
+    for name in names { out.push(DoctorSkip { name: name.clone(), reason: reason.clone() }) }
+    out
+}
+
+/// `attempt`: the checks in `found`, or one called `name` that says why they failed. Only the end of an interrupted wait
+/// leaves the report.
+priv fn attempted_checks(name: str, found: Result<Vec<DoctorCheck>, clikit.Fault>) -> Vec<DoctorCheck> fails { clikit.Fault } {
+    match found {
+        .Ok(checks) => checks.clone(),
+        .Err(f) => if is_interruption(f) || f.tag == clikit.CANCEL_TAG { fail f.clone() } else { [stopped_check(name, f)] },
+    }
+}
+
+/// `attempted_checks` for a single check.
+priv fn attempted_check(name: str, found: Result<DoctorCheck, clikit.Fault>) -> Vec<DoctorCheck> fails { clikit.Fault } {
+    match found {
+        .Ok(check) => [check.clone()],
+        .Err(f) => attempted_checks(name, .Err(f.clone()))?,
+    }
+}
+
+/// `stopped`: the check `name`, which ended with the failure `f`.
+priv fn stopped_check(name: str, f: clikit.Fault) -> DoctorCheck {
+    if is_exit(f) { return doctor_fail(name, f.message, then_doctor_again(f.hint)) }
+    doctor_fail(name, "the check stopped unexpectedly: ${f.message}", DOCTOR_REPORT_COMMAND)
+}
+
+/// The document of `report`, its members in the order in which TypeScript writes them.
+priv fn doctor_report_json(report: DoctorReport) -> std.json.Value {
+    let checks: Vec<std.json.Value> = []
+    for check in report.checks { checks.push(doctor_check_json(check)) }
+    let skipped: Vec<std.json.Value> = []
+    for skip in report.skipped { skipped.push(js_object([("name", clikit.str_json(skip.name)), ("reason", clikit.str_json(skip.reason))])) }
+    let counts = doctor_counts(report.checks)
+    js_object([
+        ("checks", js_list(checks)),
+        ("ok", .Bool(counts.failed == 0)),
+        ("root", clikit.opt_json(report.root)),
+        ("skipped", js_list(skipped)),
+        ("summary", js_object([("fail", count_json(counts.failed)), ("ok", count_json(counts.ok)), ("warn", count_json(counts.warn))])),
+        ("version", clikit.str_json(report.version)),
+    ])
+}

@@ -1,0 +1,250 @@
+namespace ariadne
+
+priv const OUTBOX_RUNS: [str; 4] = ["20261211T100000000Z", "20261211T110000000Z", "20261211T120000000Z", "20261211T130000000Z"]
+priv const OUTBOX_TIMES: [str; 5] = ["2026-12-11T10:00:00.000Z", "2026-12-11T10:00:29.999Z", "2026-12-11T10:00:30.000Z", "2026-12-11T10:01:00.000Z", "2026-12-11T11:30:00.500Z"]
+priv const OUTBOX_IDS: [str; 3] = ["a", "b", "c"]
+priv const SENT_FAILURE: str = "run.notify exited 1"
+
+/// The outbox of a test, and the ends that the newest end of a run replaced.
+priv struct OutboxCase {
+    paths: RunPaths
+    outbox: Outbox = Outbox {}
+    replaced: Vec<OutboxEntry> = []
+}
+
+priv fn given_report(fields: std.json.Value) -> QueueReport fails { ValidationError } {
+    let state = if field(fields, "state").is_some() { read_enum(QUEUE_STATES, field(fields, "state"), "state")? } else { QueueState.Finished }
+    let reason: Option<str> = if field(fields, "reason") is .Some(own) { act_text(own) } else { .None }
+    QueueReport { run: read_string(field(fields, "run"), "run")?, state, reason, root: "/work/project", branch: "ari/integration", started_at: "2026-12-11T10:00:00.000Z", workers: 1 }
+}
+
+priv fn given_task(fields: std.json.Value) -> ReportTask fails { ValidationError } {
+    let task = ReportTask { id: read_string(field(fields, "id"), "id")?, outcome: read_enum(QUEUE_OUTCOMES, field(fields, "outcome"), "outcome")? }
+    if field(fields, "stage") is .Some(own) { task.stage = act_text(own) }
+    if field(fields, "reason") is .Some(own) { task.reason = act_text(own) }
+    if field(fields, "worktree") is .Some(own) { task.worktree = act_text(own) }
+    if field(fields, "design") is .Some(own) { task.design = act_text(own) }
+    if field(fields, "action") is .Some(own) && !own.is_null() { task.action = .Some(read_person_action(.Some(own), "action")?) }
+    task.totals.turn_count = 1
+    task
+}
+
+priv fn act_texts(v: std.json.Value) -> Vec<str> fails { ValidationError } {
+    read_list(.Some(v), "texts", read_string)?
+}
+
+priv fn given_time(text: str) -> std.time.Timestamp fails { ValidationError } {
+    std.time.parse_rfc3339(text) catch { _ => fail invalid("$text is no time") }
+}
+
+/// What the act `name` gives, as `notify-outbox` of `scripts/reference-notify.ts` answers it.
+priv fn outbox_act(mut c: OutboxCase, name: str, args: [std.json.Value]) -> std.json.Value needs { Store } fails { clikit.Fault, ValidationError, std.sys.IoError } {
+    let first = act_text(args[0]) ?? ""
+    match name {
+        "open" => {
+            let file = notify_outbox_path(c.paths)
+            remove_file(file)?
+            if act_text(args[0]) is .Some(text) { put(file, text)? }
+            return opened_outbox(mut c, act_text(args[1]) ?? "")?
+        },
+        "reopen" => return opened_outbox(mut c, first)?,
+        "log" => put(notify_log_path(c.paths, first), "[ari] something\n")?,
+        "reports" => put(run_report_path(c.paths, first), act_text(args[1]) ?? "")?,
+        "report" => {
+            let report = given_report(args[0])?
+            for own in items_of(args[1]) { report.tasks.push(given_task(own)?) }
+            write_queue_report(c.paths, report)?
+        },
+        "task" => return .Bool(queue_task_event(mut c.outbox, QueueReport { run: first, root: "/work/project", branch: "ari/integration", started_at: "2026-12-11T10:00:00.000Z" }, given_task(args[1])?, args[2] is .Bool(true))),
+        "forgets" => return .Bool(forget_started(mut c.outbox, first)),
+        "withdraw" => return .Bool(withdraw_run_event(mut c.outbox, first, c.replaced)),
+        "end" => {
+            let finished = act_texts(args[1])?
+            c.replaced = queue_run_event(mut c.outbox, run_event(given_report(args[0])?)) { id => finished.any({ own => own == id }) }
+            return count_json(c.replaced.len())
+        },
+        "due" => {
+            let names: Vec<str> = []
+            for entry in due_events(c.outbox, given_time(first)?, act_text(args[1])) { names.push(if event_task(entry.event) is .Some(task) { task.id.clone() } else { entry.event.run.clone() }) }
+            return texts_json(names)
+        },
+        "flush" => return flushed_outbox(mut c, first, act_text(args[1]), args[2], read_non_negative_integer(.Some(args[3]), "saves")?)?,
+        _ => fail plain_fault("No act is named $name"),
+    }
+    .Null
+}
+
+priv fn opened_outbox(mut c: OutboxCase, run: str) -> std.json.Value needs { Store } fails { clikit.Fault } {
+    let (outbox, warning) = read_outbox(c.paths, run)?
+    c.outbox = outbox
+    let told: Option<str> = if warning is .Some(own) { .Some(unworded_outbox_warning(own)) } else { .None }
+    js_list([clikit.opt_json(told), .Bool(read_queued_outbox(c.paths)?.is_some())])
+}
+
+/// `warning` without what the parser of JSON says, which differs between Bun and Blood.
+priv fn unworded_outbox_warning(warning: str) -> str {
+    let .Ok(from) = try warning.find("JSON Parse error: ") else { return warning.clone() }
+    let rest = warning[from..]
+    let .Ok(end) = try rest.find("); ari starts") else { return warning.clone() }
+    "${warning[..from]}JSON Parse error: <words>${rest[end..]}"
+}
+
+/// A flush at the time `now`, whose sends fail where `fails` says so and whose saves fail from the one `saves` on.
+priv fn flushed_outbox(mut c: OutboxCase, now: str, run: Option<str>, fails_at: std.json.Value, saves: u64) -> std.json.Value fails { ValidationError } {
+    let failing = read_list(.Some(fails_at), "fails", read_boolean)?
+    let sent: Vec<str> = []
+    let saved: u64 = 0
+    let base = given_time(now)?
+    provide { std.sim.SimClockStore() } {
+        std.sim.ClockCtrl.set_wall_base(base.ns)
+        provide { std.sim.SimClock } {
+            let (delivered, failure) = flush_outbox(mut c.outbox, run, { event, heading =>
+                sent.push("$heading ${compact_json(notify_event_json(event))}")
+                if sent.len() <= failing.len() && failing[sent.len() - 1] { .Some(NotifyFailure { cause: .Exit, warning: SENT_FAILURE }) } else { .None }
+            }) { _ =>
+                saved += 1
+                saved < saves
+            }
+            let out: Vec<std.json.Value> = [count_json(delivered), if failure is .Some(own) { clikit.str_json(own.warning) } else { .Null }]
+            for line in sent { out.push(clikit.str_json(line)) }
+            js_list(out)
+        }
+    }
+}
+
+/// Runs `acts` in `dir`: a line for each with what it gave, whether the outbox was written, and the file.
+priv fn outbox_lines(dir: str, acts: [std.json.Value]) -> str needs { Store } fails { clikit.Fault, ValidationError, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let c = OutboxCase { paths: run_paths_under("$dir/common", "$dir/project") }
+    let lines: Vec<str> = []
+    for act in acts {
+        let words = items_of(act)
+        let name = act_text(words[0]) ?? ""
+        let given = outbox_act(mut c, name, words[1..])?
+        let unwritten: str = store_outbox(c.paths, c.outbox)? ?? "null"
+        let file = notify_outbox_path(c.paths)
+        lines.push("$name ${compact_json(given)} $unwritten ${permission_digits(std.sys.Fs.stat(file)?)} ${compact_json(std.json.Value.parse(std.sys.Fs.read_text(file)?)?)}".replace(dir, "<dir>"))
+    }
+    std.text.join(lines, "\n")
+}
+
+/// `acts` of a story, written as JSON.
+priv fn assert_same_outbox(mut r: Recording, title: str, acts: [std.json.Value]) needs { Store, std.sys.Stdio } fails { clikit.Fault, ValidationError, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let theirs = std.r#test.TempDir.with_prefix("ariadne-outbox")?
+    defer std.r#test.TempDir.close_quiet(move theirs)
+    let mine = std.r#test.TempDir.with_prefix("ariadne-outbox")?
+    defer std.r#test.TempDir.close_quiet(move mine)
+    let expected = answer(mut r, title, theirs.path(), "notify-outbox", [given_json(theirs.path(), js_list(acts.to_vec()))?])?
+    assert_same(title, expected, outbox_lines(mine.path(), acts)?)
+}
+
+priv fn word_or_null(mut g: std.rand.Rng, texts: [str]) -> std.json.Value {
+    let at = g.below(texts.len + 1)
+    if at == texts.len { .Null } else { clikit.str_json(texts[at]) }
+}
+
+priv fn thrown_outbox_word(mut g: std.rand.Rng, texts: [str]) -> std.json.Value {
+    clikit.str_json(texts[g.below(texts.len)])
+}
+
+priv fn thrown_outbox_task(mut g: std.rand.Rng) -> std.json.Value {
+    let action: std.json.Value = if g.below(3) == 0 { js_object([("command", clikit.str_json("ari next")), ("cwd", clikit.str_json("/w/a"))]) } else { .Null }
+    js_object([
+        ("id", thrown_outbox_word(mut g, OUTBOX_IDS)), ("outcome", thrown_outbox_word(mut g, ["waiting", "blocked", "unavailable", "skipped", "integrated"])), ("stage", word_or_null(mut g, ["design"])), ("reason", word_or_null(mut g, ["Which \"API\"?\n\u{1b}[31m é"])),
+        ("action", action), ("worktree", word_or_null(mut g, ["/w/a"])), ("design", word_or_null(mut g, [".ari/designs/a.md"])),
+    ])
+}
+
+/// `count` acts that follow each other at random, over so few tasks, runs and times that they meet.
+priv fn thrown_outbox_acts(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let acts: Vec<std.json.Value> = [js_list([clikit.str_json("open"), .Null, clikit.str_json(OUTBOX_RUNS[0])])]
+    for _ in 0..count {
+        let (run, time, id): (std.json.Value, std.json.Value, std.json.Value) = (thrown_outbox_word(mut g, OUTBOX_RUNS), thrown_outbox_word(mut g, OUTBOX_TIMES), thrown_outbox_word(mut g, OUTBOX_IDS))
+        let act: Vec<std.json.Value> = match g.below(12) {
+            0 | 1 | 2 | 3 => [clikit.str_json("task"), run, thrown_outbox_task(mut g), .Bool(g.below(5) == 0)],
+            4 => [clikit.str_json("forgets"), id],
+            5 | 6 => [clikit.str_json("end"), js_object([("run", run), ("state", thrown_outbox_word(mut g, ["finished", "failed"])), ("reason", word_or_null(mut g, ["Two tasks ended"]))]), js_list([id])],
+            7 => [clikit.str_json("withdraw"), run],
+            8 => [clikit.str_json("due"), time, word_or_null(mut g, OUTBOX_RUNS)],
+            9 => [clikit.str_json("reopen"), run],
+            _ => [clikit.str_json("flush"), time, word_or_null(mut g, OUTBOX_RUNS), js_list([.Bool(g.below(4) == 0), .Bool(g.below(4) == 0), .Bool(g.below(2) == 0)]), count_json(1 + g.below(4))],
+        }
+        acts.push(js_list(act))
+    }
+    acts
+}
+
+test "notify: the outbox queues, sends, forgets and takes back events as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("notify-outbox")?
+        for i in 0..24 {
+            let g = std.rand.seeded(100 + i)
+            assert_same_outbox(mut r, "thrown $i", thrown_outbox_acts(mut g, 14))?
+        }
+        close_recording(r)?
+    }
+}
+
+test "notify: an outbox is read, refused and begun anew from a report as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("notify-outbox-files")?
+        let event = r#"{"branch":"b","kind":"task","root":"/r","run":"20261211T100000000Z","summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"blocked","reason":null,"stage":null,"worktree":null},"version":1}"#
+        let ended = r#"{"branch":"b","kind":"run","root":"/r","run":"20261211T100000000Z","summary":{"outcomes":OUTCOMES,"reason":null,"state":"finished"},"task":null,"version":1}"#
+        let counts: Vec<str> = []
+        for (name, _) in QUEUE_OUTCOMES { counts.push("\"$name\":0") }
+        let run_ended = ended.replace("OUTCOMES", "{${std.text.join(counts, ",")}}")
+        let entry = "{\"attempts\":2,\"event\":$event,\"lastAttempt\":\"2026-12-11T10:00:00.000Z\",\"lastRun\":null}"
+        let whole = "{\"delivered\":{\"z\":{\"outcome\":\"unavailable\"},\"y\":{\"outcome\":\"blocked\",\"stage\":null,\"reason\":\"r\",\"action\":{\"command\":\"c\",\"cwd\":\"/w\"}}},\"pending\":[$entry],\"version\":1}"
+        let texts: Vec<str> = [
+            whole.clone(), "{", "", "[]", "null", "{}", whole.replace("\"version\":1}", "\"version\":2}"), whole.replace("\"task\":{", "\"tasks\":{"), whole.replace("\"kind\":\"task\"", "\"kind\":\"run\""), whole.replace("\"kind\":\"task\"", "\"kind\":\"other\""),
+            whole.replace(event, run_ended), whole.replace(event, run_ended.replace("\"blocked\":0", "\"blocked\":-1")), whole.replace(event, run_ended.replace("\"blocked\":0,", "")), whole.replace(event, run_ended.replace("\"blocked\":0", "\"elsewhere\":0")),
+            whole.replace(event, run_ended.replace("\"task\":null", "\"task\":3")), whole.replace("\"attempts\":2", "\"attempts\":-1"), whole.replace("\"attempts\":2", "\"attempts\":0"), whole.replace("2026-12-11T10:00:00.000Z", "yesterday"), whole.replace("\"2026-12-11T10:00:00.000Z\"", "null"),
+            whole.replace("\"2026-12-11T10:00:00.000Z\"", "7"), whole.replace("\"outcome\":\"unavailable\"", "\"outcome\":\"lost\""), whole.replace("\"outcome\":\"unavailable\"", "\"stage\":null"), whole.replace("\"cwd\":\"/w\"", "\"cwd\":1"), whole.replace("\"lastRun\":null", "\"lastRun\":\"20261211T100000000Z\""),
+            whole.replace("\"lastRun\":null", "\"more\":null"), whole.replace("\"delivered\":{", "\"delivered\":[{").replace("}},\"pending\"", "}}],\"pending\""), whole.replace("\"pending\":[", "\"pending\":{\"a\":").replace("}],\"version\"", "}},\"version\""),
+            whole.replace("\"id\":\"a\"", "\"id\":\"a\",\"id\":\"b\""), whole.replace("\"reason\":\"r\"", "\"reason\":4"), whole.replace("\"y\":{", "\"z\":{"), whole.replace("\"run\":\"20261211T100000000Z\"", "\"run\":\"\""), whole.replace("\"version\":1},\"lastAttempt\"", "\"version\":3},\"lastAttempt\""),
+        ]
+        let acts: Vec<std.json.Value> = []
+        for text in texts {
+            acts.push(js_list([clikit.str_json("open"), clikit.str_json(text), clikit.str_json(OUTBOX_RUNS[1])]))
+            acts.push(js_list([clikit.str_json("flush"), clikit.str_json(OUTBOX_TIMES[4]), .Null, js_list([]), count_json(9)]))
+        }
+        assert_same_outbox(mut r, "texts", acts)?
+        let tasks = std.json.Value.parse(r#"[
+            {"id":"a","outcome":"blocked","reason":"Which?","stage":"implement","worktree":"/w/a","action":{"command":"c","cwd":"/w"}},
+            {"id":"b","outcome":"blocked","reason":"Which?","stage":null,"worktree":"/w/b"},
+            {"id":"c","outcome":"unavailable","reason":"log 1","stage":null,"worktree":"/w/c"},
+            {"id":"d","outcome":"unavailable","reason":"log 1","stage":"design","worktree":"/w/d"},
+            {"id":"e","outcome":"skipped","reason":"no"},
+            {"id":"f","outcome":"running"},
+            {"id":"g","outcome":"waiting","stage":null,"worktree":null}]"#)?
+        let seeded = std.json.Value.parse("""
+            [["report",{"run":"${OUTBOX_RUNS[0]}"},[{"id":"old","outcome":"blocked"}]],["log","${OUTBOX_RUNS[0]}"],
+             ["open",null,"${OUTBOX_RUNS[1]}"],
+             ["report",{"run":"${OUTBOX_RUNS[1]}"},TASKS],["open",null,"${OUTBOX_RUNS[2]}"],
+             ["log","${OUTBOX_RUNS[1]}"],["open",null,"${OUTBOX_RUNS[1]}"],["open","{","${OUTBOX_RUNS[2]}"],
+             ["task","${OUTBOX_RUNS[2]}",{"id":"b","outcome":"blocked","reason":"Which?","stage":"implement","worktree":"/w/b"},false],
+             ["task","${OUTBOX_RUNS[2]}",{"id":"b","outcome":"blocked","reason":"Which?","stage":"verify","worktree":"/w/b"},false],
+             ["task","${OUTBOX_RUNS[2]}",{"id":"c","outcome":"unavailable","reason":"log 2","stage":"implement","worktree":"/w/c"},false],
+             ["task","${OUTBOX_RUNS[2]}",{"id":"a","outcome":"blocked","reason":"Another?","stage":null,"worktree":"/w/a"},false],
+             ["reports","${OUTBOX_RUNS[2]}","{"],["log","${OUTBOX_RUNS[2]}"],["open",null,"${OUTBOX_RUNS[3]}"],
+             ["reports","${OUTBOX_RUNS[2]}","{\\"version\\":1}"],["open",null,"${OUTBOX_RUNS[3]}"]]
+            """.replace("TASKS", compact_json(tasks)))?
+        assert_same_outbox(mut r, "seeded", items_of(seeded))?
+        close_recording(r)?
+    }
+}
+
+test "notify: an event waits after a failed attempt as long as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("notify-delays")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-delays")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let given: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for attempts in [1u64, 2, 3, 6, 7, 8, 9, 30, 64, 1000] {
+            given.push(count_json(attempts))
+            lines.push("$attempts ${notify_retry_delay(attempts)}")
+        }
+        assert_same("delays", answer(mut r, "delays", t.path(), "notify-delays", [given_json(t.path(), js_list(given))?])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}

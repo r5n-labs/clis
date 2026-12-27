@@ -28,6 +28,25 @@ priv fn asked_propose_flags(flags: std.json.Value) -> ProposeFlags {
     ProposeFlags { answer: flag_text(flags, "answer"), contract: is_on(flags, "contract"), onto: flag_text(flags, "onto"), reason: flag_text(flags, "reason"), withdraw: is_on(flags, "withdraw") }
 }
 
+/// The number that the option `name` gives. One that is none stands for 0, which no option of `ari run` takes.
+priv fn flag_number(flags: std.json.Value, name: str) -> Option<f64> {
+    if flag_text(flags, name) is .Some(typed) { .Some(number_of_text(typed) ?? 0.0) } else { .None }
+}
+
+priv fn asked_run_flags(flags: std.json.Value, json: bool) -> RunFlags {
+    RunFlags {
+        all: is_on(flags, "all"),
+        report: is_on(flags, "report"),
+        watch: is_on(flags, "watch"),
+        task: flag_text(flags, "task"),
+        agent: flag_text(flags, "agent"),
+        model: flag_text(flags, "model"),
+        workers: flag_number(flags, "workers"),
+        interval: flag_number(flags, "interval"),
+        json,
+    }
+}
+
 priv fn asked_task_flags(flags: std.json.Value) -> TaskFlags {
     TaskFlags {
         block: flag_text(flags, "block"),
