@@ -965,7 +965,7 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 | TypeScript | Here |
 |------------|------|
 | `runQueue(launch, options)` | `run_queue(launch, QueueOptions { agent, model, output, workers })` gives a `QueueReport`; `queue_report_json(report, order)` |
-| `holdRun(root, id, clock)` | `hold_run(root, id)`, then `run_held_agents(root, held, options)`; the command is `perform_run(RunFlags)` and `run_answer_text(answer, json)` |
+| `holdRun(root, id, clock)` | `hold_run(root, id)`, then `run_held_agents(root, held, options)`; the command is `run_run(RunFlags)` |
 | `Queue`, `patch`, `record`, `recordWithStage`, `entryOf` | `Queue` (`queue_state.blood`), handed on as `mut q`; `patch_lease`, `enter_task`, `enter_task_with_stage`, `report_entry` |
 | `recoverOne`, `recoverLeftovers`, `adoptLive`, `awaitAdopted`, `endedAdoptions` | the same names in snake case, `end_adoptions` for the last; they take no `busy`, which only workers need |
 | `candidates(queue, tip, busy)`, `goesOn` | `queue_candidates(mut q, tip)`, `goes_on(lease)` |
@@ -988,7 +988,7 @@ priv fn note_interrupted_queue(mut q: Queue) needs { Store, std.sys.Stdio } fail
 - `Interrupts.Marking(paths, id)` writes the interruption into the lease as soon as a wait hears the signal, before the agent gets its seconds to end, because whoever sent the signal may kill ari meanwhile.
 - **A worktree goes only when git agrees.** Nothing here passes `--force`; `keep_refused` keeps what git refuses to remove and tells the person why. A directory is removed file by file, and only what the snapshot before `run.setup` did not have.
 - **No failure of `verify` is a pass.** `verify_again` gives the reason of a failed step for a refusal that belongs to the range, also for one that only this version has; any other failure ends the run.
-- **A story is a shell script** behind the words of `scripts/queue-story.sh`, run in an empty home by both versions; `scripts/queue-story.pl` takes out what differs from run to run. `compare_queues(recording, [(title, script)])` in `run_queue/story_tests.blood` compares the whole output. `settings` refuses a place for the worktrees outside the home, and `one` and `group` signal only numbers that the story wrote down itself, never one below 2.
+- **A story is a shell script** behind the words of `scripts/queue-story.sh`, run in an empty home by both versions. Its `ari` is the program itself, which refuses to start in another home and with `approve`; `person` is `.build/helper`; `scripts/queue-story.pl` takes out what differs from run to run. `compare_queues(recording, [(title, script)])` in `run_queue/story_tests.blood` compares the whole output. `settings` refuses a place for the worktrees outside the home, and `one` and `group` signal only numbers that the story wrote down itself, never one below 2.
 - A story waits for events (`there`, `meets`, `recorded`, `one_gone`), never for a time. An agent that waits does so with `hold <name>`, two minutes at most, so that it does not outlive a story that failed. A program that writes to both outputs at once has no order: let it use one of them.
 
 ## The command line

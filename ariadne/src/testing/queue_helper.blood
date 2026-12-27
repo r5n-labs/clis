@@ -1,37 +1,10 @@
 namespace ariadne
 
-/// The commands of ari that a story of `scripts/queue-story.sh` uses. It refuses to start unless the home is one
-/// of a fixture.
-priv fn story_command(args: [str]) -> u8 needs { TrustPrompt, std.sys.Stdio } fails { clikit.Fault } {
+/// What a person does in a story of `scripts/queue-story.sh`. It refuses to start unless the home is one of a
+/// fixture.
+priv fn story_person(args: [str]) -> u8 needs { TrustPrompt, std.sys.Stdio } fails { clikit.Fault } {
     require_own_home(user_home()?)?
-    let json = args.any({ word => word == "--json" })
-    let ran = provide { LocalWarnings.Once, Progress.Quiet } {
-        match args[0] {
-            "run" => try say_run(run_flags_of(args[1..])?),
-            "done" => try say_done(),
-            "task" => try say_task(args[1..]),
-            "next" => try say_next(clikit.Sys.cwd() ?? ""),
-            "person" => try let_person(clikit.Sys.cwd() ?? "", args[1..]),
-            _ => fail plain_fault("A story has no command ${args[0]}"),
-        }
-    }
-    finished(ran, json)
-}
-
-priv fn say_next(root: str) -> u8 needs { Workflow } fails { clikit.Fault } {
-    clikit.write_stdout(clikit.pretty(next_action_json(next_action_for(root)?)))
-}
-
-/// `<id> --block <question>`, `<id> --start` for a task that cannot start, or `--new <title>`.
-priv fn say_task(args: [str]) -> u8 needs { Workflow } fails { clikit.Fault } {
-    let root = clikit.Sys.cwd() ?? ""
-    let word = if args[0] == "--new" { args[0].clone() } else { args[1].clone() }
-    match word {
-        "--new" => { let _ = create_task(root, args[1], CreateOptions {})? },
-        "--start" => { let _ = start_task(root, args[0])? },
-        _ => { let _ = block_task(root, args[0], args[2], false)? },
-    }
-    0
+    finished(provide { LocalWarnings.Once, Progress.Quiet } { try let_person(clikit.Sys.cwd() ?? "", args) }, false)
 }
 
 /// What a person decides about the checkout `root`: `trust`, `approve <id>`, `answer <id> <text>`, or
@@ -48,45 +21,4 @@ priv fn let_person(root: str, args: [str]) -> u8 needs { Workflow, TrustStore } 
         _ => fail plain_fault("A person has no act ${args[0]}"),
     }
     0
-}
-
-priv fn say_run(flags: RunFlags) -> u8 needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
-    let answer = perform_run(flags)?
-    let written = clikit.write_stdout(run_answer_text(answer, flags.json))
-    if written != 0 { return written }
-    if is_run_success(answer) { 0 } else { 1 }
-}
-
-priv fn say_done() -> u8 needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
-    let done = done_document(clikit.Sys.cwd() ?? "")?
-    let written = clikit.write_stdout(clikit.pretty(completed_stage_json(done.completion, done.snapshot)))
-    if written != 0 { return written }
-    if done.completion.outcome is .Done || done.completion.outcome is .Advanced { 0 } else { 1 }
-}
-
-priv fn run_flags_of(args: [str]) -> RunFlags fails { clikit.Fault } {
-    let flags = RunFlags {}
-    let at: u64 = 0
-    while at < args.len {
-        let next: Option<str> = if at + 1 < args.len { .Some(args[at + 1].clone()) } else { .None }
-        at += 1
-        match args[at - 1] {
-            "--all" => { flags.all = true },
-            "--json" => { flags.json = true },
-            "--report" => { flags.report = true },
-            "--watch" => { flags.watch = true },
-            "--task" => { flags.task = next },
-            "--agent" => { flags.agent = next },
-            "--model" => { flags.model = next },
-            "--workers" => { flags.workers = number_of(next) },
-            "--interval" => { flags.interval = number_of(next) },
-            _ => fail plain_fault("A story has no option ${args[at - 1]}"),
-        }
-        if ["--task", "--agent", "--model", "--workers", "--interval"].any({ name => name == args[at - 1] }) { at += 1 }
-    }
-    flags
-}
-
-priv fn number_of(text: Option<str>) -> Option<f64> {
-    try std.num.parse_f64(text ?? "")
 }
