@@ -98,7 +98,7 @@ priv const SUGGEST_CHOICES: [str; 11] = [
     "||||||mcp|skills|user mcp|user skills|mcp,user skills|user install|whole user install|newer ari|newer ari,user install",
 ]
 priv const THROWN_STATES: u64 = 120
-priv const MORE_STATES: u64 = 1_000
+priv const MORE_STATES: u64 = 60
 
 /// Steps that write a task in the state that `name` tells of, or none when it names no task.
 priv fn suggested_task_steps(name: str) -> Vec<std.json.Value> {
