@@ -58,6 +58,12 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A symbolic link whose target is not UTF-8 is searched with U+FFFD in its place | a failure that names the link | what is committed is not what was searched |
 | A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
 
+## Knowledge and context
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
+
 ## Configuration
 
 | TypeScript | Blood | Reason |

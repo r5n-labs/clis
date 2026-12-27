@@ -1,0 +1,169 @@
+namespace ariadne
+
+priv const RECORDED_SEARCH_STEPS: u64 = 400
+priv const LIVE_SEARCH_STEPS: u64 = 20_000
+priv const SEARCH_WORDS: [str; 40] = [
+    "cache", "Cache", "profile", "Profile", "release", "runner", "runners", "keys", "the", "must", "a", "is", "v2", "42", "0.0.23", "10:30", "1,000", "not", "never", "without", "don't", "can't", "cannot", "won’t",
+    "żółw", "ŻÓŁW", "z\u{307}o\u{301}łw", "हिन्दी", "İstanbul", "ΣΑΣ", "ß", "ﬁle", "１２", "\u{2764}\u{fe0f}", "1\u{fe0f}\u{20e3}", "a\u{20dd}b", "🦊", "𝐀𝐛", "e\u{301}", "№5",
+]
+priv const SEARCH_GAPS: [str; 14] = [" ", " ", " ", " ", " ", "-", "_", ", ", ". ", "\n", "'", "`", "/", "\u{ad}"]
+priv const SCOPE_PIECES: [str; 40] = [
+    "src", "src", "a", "b", "a.ts", "*.ts", "/", "/", "/", "/", "/", "*", "*", "**", "**", "/**", "**/", "?", "[ab]", "[!a]", "[^b]", "[a-c]", "[.-0]", "[/]", "[]a]", "[", "]", "{a,b}", "{a,{b,c}}", "{", "}", ",", "\\*", "\\/", "\\", "!", "!a", "@", "+", "ż",
+]
+priv const SCOPE_FILES: [str; 12] = ["src/a.ts", "src/b.ts", "src/a/b.ts", "src/b/a.ts", "a", "b", "a/b", "a.ts", "src/ż.ts", "docs/guide.md", "!a", "src/a/b/c.ts"]
+priv const KNOWN_KINDS: [str; 5] = ["fact", "decision", "constraint", "pattern", "gotcha"]
+priv const PROFILE_DOCUMENTS: [(str, str); 4] = [
+    ("cache", "Cache keys include the profile name"),
+    ("profile", "Profile inheritance merges the parent profile before the child profile"),
+    ("release", "Release builds run on GitHub-hosted runners"),
+    ("sync", "Profile resolution must stay synchronous"),
+]
+
+priv fn ranked_step(query: str, documents: [(str, str)]) -> std.json.Value {
+    let pairs: Vec<std.json.Value> = []
+    for d in documents { pairs.push(texts_json([d.0, d.1])) }
+    js_list([clikit.str_json("rankBm25"), clikit.str_json(query), js_list(pairs)])
+}
+
+priv fn compared_entries(entries: [(str, Vec<str>)]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for e in entries { out.push(js_list([clikit.str_json(e.0), texts_json(e.1)])) }
+    js_list([clikit.str_json("entryDifferences"), js_list(out)])
+}
+
+/// A step whose arguments are lists of texts.
+priv fn listed_step(name: str, lists: [Vec<str>]) -> std.json.Value {
+    let out: Vec<std.json.Value> = [clikit.str_json(name)]
+    for list in lists { out.push(texts_json(list)) }
+    js_list(out)
+}
+
+priv fn filter_step(entries: [std.json.Value], kinds: [str], task: str, paths: [str], tier: str) -> std.json.Value {
+    let task_json: std.json.Value = if task.is_empty() { .Null } else { clikit.str_json(task) }
+    let tier_named: std.json.Value = if tier.is_empty() { .Null } else { clikit.str_json(tier) }
+    let filter = js_object([("kinds", texts_json(kinds)), ("paths", texts_json(paths)), ("task", task_json), ("tier", tier_named)])
+    js_list([clikit.str_json("filterEntries"), js_list(entries.to_vec()), filter, texts_json(SCOPE_FILES)])
+}
+
+priv fn filtered_entry(id: str, kind: str, scope: [str], sources: [str]) -> std.json.Value {
+    js_object([("id", clikit.str_json(id)), ("kind", clikit.str_json(kind)), ("scope", texts_json(scope)), ("sources", texts_json(sources))])
+}
+
+priv fn chosen_search_steps() -> Vec<std.json.Value> {
+    let same: [(str, str); 3] = [("b", "same words"), ("a", "same words"), ("c", "other")]
+    let turned: [(str, str); 3] = [("c", "other"), ("a", "same words"), ("b", "same words")]
+    let out: Vec<std.json.Value> = []
+    for text in [
+        "Profile-Inheritance: `atlas run` v2, ŻÓŁW_42", "Żółw ई", "Z\u{307}o\u{301}łw ई", "हिन्दी", "\u{2764}\u{fe0f} \u{26a0}\u{fe0f} done \u{2714}\u{fe0f}", "1\u{fe0f}\u{20e3} step", "", "a\u{20dd}b", "\u{301}a", "🦊 fox", "𝐀𝐛 ab",
+        "The docs site build breaks when a heading has no text.", "Zeta alpha ALPHA of the zeta", "a an is of to", "must may might shall don't doesn't didn't isn't aren't won't wouldn't haven't", "The module must export a parser; don't break it.", "𝐀𝐛 𝐀𝐛𝐜",
+    ] {
+        out.push(told(["tokenize", text.clone()]))
+        out.push(told(["contentTerms", text.clone()]))
+    }
+    for query in ["profile inheritance", "synchronous profile", "", "nothing here", "profile profile PROFILE", "the runners"] { out.push(ranked_step(query, PROFILE_DOCUMENTS)) }
+    for query in ["words", ""] {
+        out.push(ranked_step(query, same))
+        out.push(ranked_step(query, turned))
+    }
+    out.append_move([ranked_step("anything", []), ranked_step("anything", [("empty", "")]), ranked_step("a", [("x", ""), ("y", "a"), ("\u{ffff}", "a"), ("🦊", "a")])])
+    for (left, right) in [("same text", "same text"), ("", ""), ("abc", "xyz"), ("kitten", "sitting"), ("use the cache", "use the caches"), ("", "abc"), ("🦊", "🐺"), ("🦊", "a"), ("🦊", "ab")] {
+        out.push(told(["similarity", left.clone(), right.clone()]))
+        out.push(told(["similarity", right.clone(), left.clone()]))
+    }
+    for (left, right) in [
+        ("Never cache it", "Cache it"), ("Don't cache it", "Do not cache it"), ("You can’t cache it", "You cannot cache it"), ("'no' caching", "no caching"), ("''not'' x", "not x"), ("Keep 10 entries", "Keep 20 entries"), ("Use 0.0.23", "Use 0,0.23"), ("At 10:30", "At 10:30."), ("１２ x", "12 x"), ("not no", "no not"), ("not not", "not"), ("ain't", "isn't"), ("n't", "not"), ("snot", "not"),
+    ] { out.push(compared_entries([(left.clone(), []), (right.clone(), [])])) }
+    out.push(compared_entries([]))
+    out.push(compared_entries([("x", ["a", "b"]), ("x", ["b", "a", "b"])]))
+    out.push(compared_entries([("never 1", ["a"]), ("2", ["b"]), ("2", ["b"])]))
+    out.append_move([listed_step("sameScope", [["b", "a"], ["a", "b", "a"]]), listed_step("sameScope", [["a"], []]), listed_step("sameScope", [[], []])])
+    let entries: [std.json.Value; 6] = [
+        filtered_entry("one", "fact", [], []), filtered_entry("two", "decision", ["src/**"], ["task-a"]), filtered_entry("three", "constraint", ["docs/**"], ["task-a", "task-b"]),
+        filtered_entry("local:0123456789ab", "fact", ["src/*.ts"], []), filtered_entry("local:0123456789", "fact", ["src/[/]x"], []), filtered_entry("six", "gotcha", ["src/a.ts", "docs/a.md"], ["task-b"]),
+    ]
+    out.append_move([
+        filter_step(entries, [], "", [], ""), filter_step(entries, ["fact", "gotcha"], "", [], ""), filter_step(entries, [], "task-b", [], ""), filter_step(entries, [], "", [], "local"), filter_step(entries, [], "", [], "committed"),
+        filter_step(entries, [], "", ["src/a.ts"], ""), filter_step(entries, [], "", ["docs/**", "src/b/**"], ""), filter_step(entries, ["fact"], "task-a", ["src/**"], "committed"), filter_step(entries, ["constraint"], "task-a", ["docs/x"], "committed"),
+    ])
+    out
+}
+
+priv fn thrown_sentence(mut g: std.rand.Rng, most: u64) -> str {
+    let out = ""
+    for _ in 0..g.below(most + 1) {
+        out.push(SEARCH_WORDS[g.below(SEARCH_WORDS.len)])
+        out.push(SEARCH_GAPS[g.below(SEARCH_GAPS.len)])
+    }
+    out
+}
+
+priv fn thrown_scope(mut g: std.rand.Rng, most: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for _ in 0..g.below(most + 1) { out.push(thrown_scope_glob(mut g)) }
+    out
+}
+
+/// A glob that ari can match: one with a doubtful group is refused before it gets into a scope.
+priv fn thrown_scope_glob(mut g: std.rand.Rng) -> str {
+    let glob = match g.below(4) { 0 => thrown_pattern(mut g, SCOPE_PIECES, 4, 0), 1 => thrown_pattern(mut g, STAR_PIECES, 3, 0), _ => thrown(mut g, SCOPE_PIECES, 7) }
+    if is_doubtful(glob_parts(glob, 0, glob.len(), true, glob.len()), false) { "src/**" } else { glob }
+}
+
+priv fn thrown_search_steps(seed: u64, count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        out.push(match g.below(13) {
+            0 => told(["tokenize", thrown_sentence(mut g, 9)]),
+            1 => told(["contentTerms", thrown_sentence(mut g, 12)]),
+            2 | 3 => {
+                let documents: Vec<(str, str)> = []
+                let (most, words): (u64, u64) = if g.below(20) == 0 { (200, 8) } else { (12, 30) }
+                for i in 0..g.below(most) { documents.push(("d${g.below(1000)}-$i", thrown_sentence(mut g, words))) }
+                ranked_step(thrown_sentence(mut g, 8), documents)
+            },
+            4 => {
+                let left = thrown_sentence(mut g, 40)
+                let cut = left.floor_char_boundary(g.below(left.len() + 1))
+                let right = if g.below(3) == 0 { thrown_sentence(mut g, 40) } else { "${left[..cut]}${thrown_sentence(mut g, 3)}${left[cut..]}" }
+                told(["similarity", left, right])
+            },
+            5 => compared_entries([(thrown_sentence(mut g, 5), thrown_scope(mut g, 2)), (thrown_sentence(mut g, 5), thrown_scope(mut g, 2))]),
+            6 | 7 | 8 => told(["globsMayOverlap", thrown_scope_glob(mut g), thrown_scope_glob(mut g)]),
+            9 | 10 => listed_step("scopeSpecificity", [thrown_scope(mut g, 3), thrown_scope(mut g, 2)]),
+            11 => listed_step("scopesOverlap", [thrown_scope(mut g, 2), thrown_scope(mut g, 2), some_of(mut g, SCOPE_FILES)]),
+            _ => {
+                let entries: Vec<std.json.Value> = []
+                for i in 0..5 { entries.push(filtered_entry(if g.below(3) == 0 { "local:01234567890$i" } else { "e$i" }, KNOWN_KINDS[g.below(5)], thrown_scope(mut g, 2), some_of(mut g, ["task-a", "task-b"]))) }
+                let kinds: Vec<str> = if g.below(2) == 0 { [] } else { some_of(mut g, KNOWN_KINDS) }
+                filter_step(entries, kinds, ["", "", "task-a"][g.below(3)], thrown_scope(mut g, 2), ["", "", "local", "committed"][g.below(4)])
+            },
+        })
+    }
+    out
+}
+
+test "search: words, scores, similarity, differences and filters are those of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-search")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("search")?
+        assert_same_search(mut r, "chosen", t.path(), chosen_search_steps(), true)?
+        assert_same_search(mut r, "made", t.path(), thrown_search_steps(1, RECORDED_SEARCH_STEPS), true)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_SEARCH_STEPS)
+            assert_same_search(mut r, "more", t.path(), thrown_search_steps(rounds + 1, rounds), false)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// The numbers are those of an exact calculation, not of TypeScript: for the first four the C library of
+/// macOS is wrong in the last bit.
+test "search: a logarithm is rounded correctly" {
+    let exact: [(f64, f64); 10] = [
+        (2.639_999_999_999_999_7, 0.970_778_917_158_224_7), (2.508_474_576_271_186_4, 0.919_674_829_858_395_5), (1.575_221_238_938_053, 0.454_395_731_579_744_6), (1.503_875_968_992_248, 0.408_045_754_701_656),
+        (1.0, 0.0), (2.0, 0.693_147_180_559_945_3), (3.0, 1.098_612_288_668_109_8), (1.000_000_1, 0.000_000_099_999_995_058_387_04), (802.0, 6.687_108_607_866_515), (1.0e300, 690.775_527_898_213_7),
+    ]
+    for (x, expected) in exact { assert natural_log(x) == expected }
+}
