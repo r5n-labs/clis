@@ -36,6 +36,20 @@ priv fn snapshot_values() -> Vec<std.json.Value> {
     out
 }
 
+test "snapshot: a kept file that is no base64 is refused, where TypeScript would write other bytes" {
+    provide { std.sys.Host } {
+        let entry = "{\"version\":1,\"id\":\"i\",\"at\":\"x\",\"task\":\"t\",\"pruned\":[],\"kind\":\"restore\",\"restores\":\"h\",\"written\":[{\"path\":\"a.md\",\"before\":{\"content\":\"CONTENT\",\"encoding\":\"base64\",\"sha256\":\"$HASH_SAMPLE\"},\"sha256\":\"$HASH_SAMPLE\"}]}"
+        for content in ["/w8", "_w8=", "/w 8=", "%", "/w8=="] {
+            let refusal = refused(try parse_snapshot_entry(parse_js(entry.replace("CONTENT", content))?, "/x/i.json", "Do this"))
+            if !refusal.message.ends_with("written[0].before.content must be base64") { std.sys.Stdio.eprintln("$content: ${refusal.message}") }
+            assert refusal.message.ends_with("written[0].before.content must be base64") && refusal.hint == "Do this"
+        }
+        let text = parse_snapshot_entry(parse_js(entry.replace("CONTENT", "Zm9v"))?, "/x/i.json", "Do this")?
+        assert text.work is .Restore { written, .. } && written[0].before is .Some(file) && file.bytes == std.bytes.of_str("foo")
+        assert compact_json(snapshot_entry_json(text)).contains("\"content\":\"foo\",\"encoding\":\"utf8\"")
+    }
+}
+
 test "snapshot: a file of the history is read or refused as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let r = recording("snapshot-values")?
