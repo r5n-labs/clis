@@ -87,6 +87,27 @@ priv const TOGETHER_STORY: str = r#"
 ["ari",{},"approve","--json"]
 "#
 
+/// The changed contract of another task does not let a stage through that waits for its own.
+priv const APART_STORY: str = r#"
+["begun","First part","first-part",{"pack":"spec-driven"}]
+["sh","git add .ari; git commit -qm first; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/first-part.md"]
+["completeStage",null,false]
+["contract","first-part",{"title":"First part","pack":"spec-driven","scope":["src/**","docs/**"]}]
+["in","other"]
+["createTask","Second part","second-part",{}]
+["contract","second-part",{"title":"Second part"}]
+["readyTask","second-part"]
+["startTask","second-part"]
+["contract","second-part",{"title":"Second part","scope":["src/**","docs/**"]}]
+["in",null]
+["ari",{},"propose","first-part","--contract","--reason","Wider","--json"]
+["ari",{},"propose","second-part","--contract","--reason","Wider too","--json"]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<stage first-part>,<contract second-part>","--json"]
+["sh","rm -rf .git/ari/snapshots; echo in the way >.git/ari/snapshots"]
+["ari",{},"approve","--accept","<stage first-part>,<contract second-part>,<contract first-part>","--json"]
+"#
+
 /// An agent may start the dialog, so it quotes what the person decides about.
 priv const AGENTS_STORY: str = r#"
 ["put","../.ari/agent-approvals.json","{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}"]
@@ -179,6 +200,18 @@ priv const POLICY: str = r#"
 ["put","../touch-ari-decision","<decision>"]
 "#
 
+/// The second working tree has a key of its own although one key was chosen for good.
+priv const PINNED_STORY: str = r#"
+["put","../.ari/agent-approvals.json","{\"v\":1,\"method\":\"key\",\"publicKey\":\"<touch-key>\",\"setAt\":\"2026-01-05T10:00:00.000Z\"}"]
+["sh","sed 's/./X/70; s/./Y/71' ../keys/touch.pub >../keys/other.pub; echo handle >../keys/other; git config extensions.worktreeConfig true; git -C \"$PWD.d/other\" config --worktree user.signingkey \"$(cd ../keys; pwd)/other\""]
+["ari",{},"approve","--accept","<answer first-part>,<answer second-part>","--json"]
+["ari",{},"approve","--accept","<answer second-part>","--json"]
+["ari",{},"approve","--json"]
+["sh","git -C \"$PWD.d/other\" config --worktree --unset user.signingkey"]
+["ari",{},"approve","--accept","<answer first-part>,<answer second-part>","--json"]
+["remove","../.ari/agent-approvals.json"]
+"#
+
 priv const POLICY_STORY: str = r#"
 ["ari",{},"approve","--accept","<answer first-part>","--json"]
 ["ari",{},"propose","second-part","--answer","Markdown again"]
@@ -201,6 +234,11 @@ priv const POLICY_STORY: str = r#"
 ["ari",{},"propose","first-part","--contract","--reason","Narrower"]
 ["ari",{},"propose","first-part","--answer","This one"]
 ["ari",{},"approve","--accept","<contract first-part>,<answer first-part>","--json"]
+["blockTask","first-part","Which last?",false]
+["ari",{},"propose","first-part","--answer","The last one"]
+["sh","echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA no security key' >../keys/plain.pub; echo handle >../keys/plain; git config user.signingkey \"$(cd ../keys; pwd)/plain\""]
+["pictured","approve","--accept","<answer first-part>"]
+["ari",{},"approve","--accept","<answer first-part>","--json"]
 "#
 
 /// The three decisions of `HALF_STEPS`: a contract and an answer of one task, and the answer of another one.
@@ -274,6 +312,7 @@ test "decide: decisions that are accepted together go as in TypeScript, from bot
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "codes", dir, batch_steps([], [CODES_STORY])?, .Kept)?
         assert_same_tasks(mut r, "together", dir, batch_steps([], [TOGETHER_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "apart", dir, batch_steps([], [APART_STORY])?, .Kept)?
         assert_same_tasks(mut r, "agents", dir, batch_steps([], [AGENTS_STORY])?, .Kept)?
         assert_same_tasks(mut r, "between", dir, batch_steps([], [TWO_ANSWERS, BETWEEN_STORY])?, .Kept)?
         close_recording(r)?
@@ -290,6 +329,7 @@ test "decide: a security key confirms and signs as in TypeScript, and what fails
         let made = made_touches(mut r, dir)?
         assert_same_tasks(mut r, "key", dir, batch_steps(made, [OWN_KEY, KEY_STORY])?, .Kept)?
         assert_same_tasks(mut r, "design", dir, batch_steps(made, [OWN_KEY, DESIGN_KEY_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "pinned", dir, batch_steps(made, [OWN_KEY, POLICY, TWO_ANSWERS, PINNED_STORY])?, .Kept)?
         assert_same_tasks(mut r, "policy", dir, batch_steps(made, [OWN_KEY, POLICY, TWO_ANSWERS, POLICY_STORY])?, .Kept)?
         for (name, steps) in HALF_STORIES { assert_same_tasks(mut r, name, dir, batch_steps(made, [OWN_KEY, POLICY, TWO_ANSWERS, HALF_START, steps.clone()])?, .Kept)? }
         close_recording(r)?
