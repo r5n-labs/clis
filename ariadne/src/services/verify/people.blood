@@ -1,0 +1,116 @@
+namespace ariadne
+
+/// The gates that verify computes again from the record, the packs and the commits.
+priv const RECOMPUTED_GATES: [GateKind; 7] = [.Criteria, .Artifact, .Approval, .Review, .Regression, .Command, .TestsUnchanged]
+
+/// `peopleGateFindings` for a gate that a person let pass: which approvals say so.
+priv fn person_findings(mut review: DecisionReview, passed: StageEvidence, gate: GateKind) -> VerifyFindings {
+    let stage = passed.stage
+    judge_person_gate(mut review, stage, passed.at)
+    let approvals = review.record.approvals.clone().filter({ approval => approval.stage == stage })
+    if approvals.is_empty() {
+        let claim = if gate is .Approval { "a passed approval gate" } else { "a review that a person approved" }
+        return VerifyFindings { problems: ["the evidence of stage \"$stage\" records $claim, but the record holds no approval of that stage"] }
+    }
+    let attested: Vec<AttestedGate> = []
+    for approval in approvals { attested.push(AttestedGate { gate: .Gate(gate), reason: approval_reason(mut review, approval), stage: stage.clone() }) }
+    VerifyFindings { attested }
+}
+
+/// `reviewFindings`: who gave the review `gate`, and whether the configuration names that reviewer.
+priv fn review_gate_findings(mut review: DecisionReview, passed: StageEvidence, gate: GateResult, references: References) -> VerifyFindings {
+    let stage = passed.stage
+    let machine = if references.exact is .Some(exact) { reviewer_of(exact.config) } else { matching_reviewer(gate, references) }
+    if machine is .People { return person_findings(mut review, passed, .Review) }
+    if references.exact is .Some(exact) && !is_review_by(gate, machine) {
+        return VerifyFindings { problems: [
+            "the evidence of stage \"$stage\" records a review by ${reviewer_text(recorded_reviewer(gate))}, but the configuration at ${short_commit(exact.commit)} reviews with ${reviewer_text(machine)}",
+        ] }
+    }
+    VerifyFindings { attested: [AttestedGate { gate: .Gate(.Review), reason: review_verdict(machine), stage: stage.clone() }] }
+}
+
+/// `eventProblems`: the approvals that no event of the history recorded.
+priv fn approval_event_problems(record: TaskRecord) -> Vec<str> {
+    let out: Vec<str> = []
+    for approval in record.approvals {
+        if approval_index(record, approval).is_none() { out.push("the approval of stage \"${approval.stage}\" by ${approval.by} at ${approval.at} has no approved event in the history") }
+    }
+    out
+}
+
+/// `reviewVerdict`.
+priv fn review_verdict(reviewer: Reviewer) -> str {
+    "the verdict of ${reviewer_text(reviewer)} is not recomputed"
+}
+
+/// `matchingReviewer`: the reviewer of a configuration that `gate` names, else a person.
+priv fn matching_reviewer(gate: GateResult, references: References) -> Reviewer {
+    let configs: Vec<AriConfig> = []
+    if references.fork is .Some(fork) {
+        configs.push(fork.clone())
+    } else {
+        for pair in references.pairs { configs.push(pair.config.clone()) }
+    }
+    for config in configs {
+        let reviewer = reviewer_of(config)
+        if is_review_by(gate, reviewer) { return reviewer }
+    }
+    .People
+}
+
+/// `matches`: whether `gate` names the machine `reviewer`.
+priv fn is_review_by(gate: GateResult, reviewer: Reviewer) -> bool {
+    match reviewer {
+        .Agent(name) => review_summary_agent(gate.summary) == .Some(name.clone()),
+        .Command(command) => gate.checks.any({ check => check.name == "review" && check.outcome.command == command }),
+        .People => false,
+    }
+}
+
+/// `recordedReviewer`.
+priv fn recorded_reviewer(gate: GateResult) -> Reviewer {
+    if review_summary_agent(gate.summary) is .Some(name) { return .Agent(name) }
+    if gate.checks.is_empty() { .People } else { .Command(gate.checks[0].outcome.command.clone()) }
+}
+
+/// `describe` of people.ts.
+priv fn reviewer_text(reviewer: Reviewer) -> str {
+    match reviewer {
+        .Agent(name) => "the review agent \"$name\"",
+        .Command(command) => "the review command \"$command\"",
+        .People => "a person",
+    }
+}
+
+/// `omittedGateProblems`: the gates that the pack has at every commit that verify reads and that the
+/// evidence lacks. With the gates that the record froze, `structure_problems` compares them one by one.
+priv fn omitted_gate_problems(task: Task, references: References) -> Vec<str> {
+    let out: Vec<str> = []
+    if references.exact.is_some() || references.pairs.is_empty() { return out }
+    let evidence = task.record.evidence
+    let named: Vec<str> = []
+    if task.record.status is .Done {
+        for stage in references.pairs[0].pack.stages { named.push(stage.name.clone()) }
+    } else {
+        for entry in evidence { named.push(entry.stage.clone()) }
+    }
+    let passed: Vec<str> = []
+    for name in named { if !passed.contains(name) { passed.push(name.clone()) } }
+    for stage in passed {
+        for kind in RECOMPUTED_GATES {
+            let defined = std.u64.MAX
+            for pair in references.pairs { defined = std.num.min(defined, defined_gates(pair, stage, kind)) }
+            let recorded: u64 = 0
+            for entry in evidence { if entry.stage == stage { for gate in entry.gates { if gate.gate == kind && gate.ok { recorded += 1 } } } }
+            if recorded < defined { out.push("the evidence of stage \"$stage\" lacks a passed ${name_of(GATE_KINDS, kind)} gate that the pack \"${references.pack}\" defines at every commit that verify reads") }
+        }
+    }
+    out
+}
+
+/// `countOf`: how many gates of the kind `kind` the stage `stage` of `pair` has.
+priv fn defined_gates(pair: ReferencePair, stage: str, kind: GateKind) -> u64 {
+    let .Some(own) = pair_stage(pair, stage) else { return 0 }
+    own.gates.clone().filter({ gate => gate_kind(gate) == kind }).len()
+}

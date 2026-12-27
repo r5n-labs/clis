@@ -1,0 +1,234 @@
+namespace ariadne
+
+priv const HEAD_LABEL: str = "HEAD"
+priv const UNLISTED_SIGNER: str = "the signer is not listed"
+priv const APPROVAL_NOT_SIGNED: str = "the approval is not signed"
+priv const NO_LONGER_LISTED: str = "whom $ALLOWED_SIGNERS_PATH at HEAD no longer lists"
+
+/// `SigningSource`: whether decisions have to be signed, and by whom.
+@derive(std.Eq, std.Show)
+priv struct SigningSource {
+    required: bool
+    /// The state of the repository that `signers` is from.
+    label: str
+    signers: Option<str>
+    /// Whether a key counts for the time of the decision, and not for now.
+    timed: bool
+}
+
+/// `Judgement`: a decision, its backing, and whether the range added it.
+priv struct ReviewedDecision {
+    judged: JudgedDecision
+    fresh: bool
+}
+
+/// `DecisionReview`: the decisions of a task and what is wrong with them.
+priv struct DecisionReview {
+    /// Whether nothing is signed and nothing has to be.
+    unsigned: bool
+    source: SigningSource
+    record: TaskRecord
+    /// The record at the fork of the range, when the same task had started there.
+    baseline: Option<TaskRecord> = .None
+    decisions: Vec<ReviewedDecision> = []
+    current_stage: str
+    problems: Vec<str> = []
+    /// The decisions that the reason of an approval has named already.
+    reported: Vec<u64> = []
+}
+
+/// `signingSource`: by the policy of the range, or by the head when there is no range.
+priv fn signing_source(root: str, window: VerifyWindow, source: PolicySource) -> SigningSource needs { Programs } fails { clikit.Fault } {
+    if range_fork(window).is_none() { return SigningSource { label: HEAD_LABEL, required: false, signers: signers_at(root, window.head)?, timed: true } }
+    let policy = range_policy(root, window.policy, source)?
+    SigningSource { label: policy.label.clone(), required: policy.signing, signers: range_signers(root, window.policy)?, timed: false }
+}
+
+/// `decisionReview`.
+priv fn decision_review(source: SigningSource, history: TaskHistory, record: TaskRecord, current_stage: str) -> DecisionReview needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let signed = record.signatures is .Some(entries) && !entries.is_empty()
+    let out = DecisionReview { unsigned: !source.required && !signed, source: source.clone(), record: record.clone(), current_stage: current_stage.clone() }
+    if out.unsigned { return out }
+    if history.fork_record is .Some(before) && same_incarnation(before, record) && has_started(before.status) { out.baseline = .Some(before.clone()) }
+    out.decisions = reviewed_decisions(source, record, out.baseline)?
+    let problems = if source.timed { timed_problems(out) } else { required_problems(out) }
+    for problem in problems { add_problem(mut out, problem) }
+    out
+}
+
+/// `approvalReason`: how the approval `approval` counts.
+priv fn approval_reason(mut review: DecisionReview, approval: Approval) -> str {
+    let prefix = "approved by ${approval.by} at ${approval.at}"
+    if review.unsigned { return "$prefix; $APPROVAL_NOT_SIGNED" }
+    let .Some(decision) = decision_of(review, approval) else { return "$prefix; $APPROVAL_NOT_SIGNED" }
+    let .Some(entry) = decision.judged.backing.entry else { return "$prefix; $APPROVAL_NOT_SIGNED" }
+    let .Some(problem) = decision.judged.backing.problem else { return "$prefix; signed by ${entry.signer}" }
+    if !is_unlisted(problem) { return "$prefix; $APPROVAL_NOT_SIGNED" }
+    review.reported.push(decision.judged.at.index)
+    "$prefix; signed by ${entry.signer}, $NO_LONGER_LISTED"
+}
+
+/// `personGate`: notes a problem when the stage `stage`, which a person had to let pass at `at`, has no
+/// signed approval.
+priv fn judge_person_gate(mut review: DecisionReview, stage: str, at: str) {
+    if review.unsigned || !review.source.required { return }
+    if review.baseline is .Some(before) && before.evidence.any({ entry => entry.stage == stage && entry.at == at }) { return }
+    let history = review.record.history
+    let finish = history.find_index({ event => is_finish_event(event.type_) && event.stage == .Some(stage.clone()) && event.at == at }) ?? history.len()
+    let after = last_amended_before(history, finish)
+    for decision in review.decisions {
+        let own = decision.judged.at
+        if !(own.kind is .Stage) || own.event.stage != .Some(stage.clone()) || own.index >= finish || decision.judged.backing.problem.is_some() { continue }
+        if after is .Some(amended) && own.index <= amended { continue }
+        return
+    }
+    add_problem(mut review, "stage $stage of \"${review.record.id}\" passed without a signed approval made after its last accepted change")
+}
+
+/// `findings` of a review.
+priv fn review_findings(review: DecisionReview) -> VerifyFindings {
+    if review.unsigned { return VerifyFindings {} }
+    let attested: Vec<AttestedGate> = []
+    for decision in review.decisions {
+        let own = decision.judged.at
+        let (.Some(entry), .Some(problem)) = (decision.judged.backing.entry.clone(), decision.judged.backing.problem.clone()) else { continue }
+        if review.reported.contains(own.index) || !is_unlisted(problem) { continue }
+        let reason = "the ${name_of(DECISION_KINDS, own.kind)} decision at ${own.event.at} is signed by ${entry.signer}, $NO_LONGER_LISTED"
+        attested.push(AttestedGate { gate: .Decision, reason, stage: decision_stage(review, own.index) })
+    }
+    VerifyFindings { problems: review.problems.clone(), attested }
+}
+
+priv fn add_problem(mut review: DecisionReview, problem: str) {
+    if !review.problems.contains(problem) { review.problems.push(problem.clone()) }
+}
+
+/// `judged`: every decision of `record` with its backing.
+priv fn reviewed_decisions(source: SigningSource, record: TaskRecord, baseline: Option<TaskRecord>) -> Vec<ReviewedDecision> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let held: Vec<str> = []
+    let length: u64 = 0
+    if baseline is .Some(before) {
+        length = before.history.len()
+        for approval in before.approvals { held.push(stable_line(approval_json(approval))) }
+    }
+    let judged = judged_decisions(record) { at, in_force =>
+        let approval = decided_approval(record, at)
+        let options = DecisionMatch { approval: approval.clone(), in_force: in_force.clone() }
+        let timed = source.timed || !is_fresh_decision(at, approval, length, held)
+        backing_of(record, at.index, at.kind, options) { entry => checked_signature(source, entry, timed)? }?
+    }?
+    let out: Vec<ReviewedDecision> = []
+    for one in judged { out.push(ReviewedDecision { judged: one.clone(), fresh: is_fresh_decision(one.at, decided_approval(record, one.at), length, held) }) }
+    out
+}
+
+/// `isFresh`: whether the record at the fork lacks the decision `at`. It has `length` events and the
+/// approvals `held`.
+priv fn is_fresh_decision(at: DecisionAt, approval: Option<Approval>, length: u64, held: [str]) -> bool {
+    if at.index >= length { return true }
+    let .Some(own) = approval else { return false }
+    let line = stable_line(approval_json(own))
+    !held.any({ known => known == line })
+}
+
+/// `verifierOf`.
+priv fn checked_signature(source: SigningSource, entry: SignatureEntry, timed: bool) -> SignatureCheck needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    if source.timed && !signer_lists_principal(source.signers.clone() ?? "", entry.signer) { return SignatureCheck { ok: false, reason: UNLISTED_SIGNER } }
+    let at: Option<str> = if timed { .Some(entry.at.clone()) } else { .None }
+    verify_signature(SignatureQuery { entry: entry.clone(), allowed_signers: source.signers.clone(), label: source.label.clone(), at })?
+}
+
+/// `requiredProblems`: the decisions of the range that nothing backs, and the approvals that a later change
+/// of the contract took back.
+priv fn required_problems(review: DecisionReview) -> Vec<str> {
+    let out: Vec<str> = []
+    if !review.source.required { return out }
+    for decision in review.decisions {
+        if decision.fresh && decision.judged.backing.problem is .Some(problem) { out.push(decision_problem_text(review, decision.judged.at, problem)) }
+    }
+    for approval in review.record.approvals {
+        let .Some(decision) = decision_of(review, approval) else { continue }
+        let .Some(amended) = withdrawing_event(review.record.history, decision.judged.at.index) else { continue }
+        out.push("${decision_label(review.record, decision.judged.at)} was withdrawn by the contract change accepted at ${amended.at}; it counts only when a person approves the stage again")
+    }
+    out
+}
+
+/// `timedProblems`: the signatures that do not hold. A decision without one, and a signer who is no longer
+/// listed, are no problem here.
+priv fn timed_problems(review: DecisionReview) -> Vec<str> {
+    let out: Vec<str> = []
+    for decision in review.decisions {
+        let .Some(problem) = decision.judged.backing.problem else { continue }
+        if problem is .Missing || is_unlisted(problem) { continue }
+        out.push(decision_problem_text(review, decision.judged.at, problem))
+    }
+    let entries: Vec<SignatureEntry> = if review.record.signatures is .Some(own) { own.clone() } else { [] }
+    for entry in entries {
+        let index = payload_index(entry)
+        if index is .Some(at) && review.decisions.any({ own => own.judged.at.index == at && own.judged.at.kind == entry.kind }) { continue }
+        let field = if index.is_none() { "payload" } else { "index" }
+        out.push("the ${name_of(DECISION_KINDS, entry.kind)} decision of \"${review.record.id}\" at ${entry.at} does not match the signed payload: $field")
+    }
+    out
+}
+
+/// `problemText`.
+priv fn decision_problem_text(review: DecisionReview, at: DecisionAt, problem: DecisionProblem) -> str {
+    let label = decision_label(review.record, at)
+    let source = review.source
+    match problem {
+        .Missing => "$label carries no signature, but decisions.signing is required at ${source.label}",
+        .Mismatch(fields) => "$label does not match the signed payload: ${std.text.join(fields, ", ")}",
+        .Invalid { reason, .. } => "$label carries a signature that does not verify against $ALLOWED_SIGNERS_PATH at ${source.label}: $reason",
+    }
+}
+
+/// `labelOf`.
+priv fn decision_label(record: TaskRecord, at: DecisionAt) -> str {
+    let stage = if at.kind is .Stage { " (stage ${at.event.stage.clone() ?? ""})" } else { "" }
+    "the ${name_of(DECISION_KINDS, at.kind)} decision of \"${record.id}\" at ${at.event.at}$stage"
+}
+
+/// `withdrawingEvent`: the accepted change after the approval at `index`, unless the stage had passed by then.
+priv fn withdrawing_event(history: [HistoryEvent], index: u64) -> Option<HistoryEvent> {
+    let stage = history[index].stage.clone()
+    for i in index + 1..history.len {
+        if is_finish_event(history[i].type_) && history[i].stage == stage { return .None }
+        if history[i].type_ is .Amended { return .Some(history[i].clone()) }
+    }
+    .None
+}
+
+/// `FINISH_EVENTS`: the events with which a stage passes.
+priv fn is_finish_event(type_: HistoryType) -> bool {
+    type_ is .Advanced || type_ is .Done
+}
+
+/// The decision that recorded `approval`.
+priv fn decision_of(review: DecisionReview, approval: Approval) -> Option<ReviewedDecision> {
+    let .Some(index) = approval_index(review.record, approval) else { return .None }
+    for decision in review.decisions { if decision.judged.at.index == index { return .Some(decision.clone()) } }
+    .None
+}
+
+/// The approval that the decision `at` recorded.
+priv fn decided_approval(record: TaskRecord, at: DecisionAt) -> Option<Approval> {
+    if !(at.kind is .Stage) { return .None }
+    for approval in record.approvals { if approval_index(record, approval) == .Some(at.index) { return .Some(approval.clone()) } }
+    .None
+}
+
+/// `stageAt`: the stage in which the event `index` happened.
+priv fn decision_stage(review: DecisionReview, index: u64) -> str {
+    let record = review.record
+    if record.history[index].stage is .Some(stage) { return stage.clone() }
+    let passed: u64 = 0
+    for i in 0..index { if record.history[i].type_ is .Advanced { passed += 1 } }
+    if passed < record.evidence.len() { record.evidence[passed].stage.clone() } else { review.current_stage.clone() }
+}
+
+/// `isUnlisted`.
+priv fn is_unlisted(problem: DecisionProblem) -> bool {
+    problem is .Invalid { reason, .. } && reason == UNLISTED_SIGNER
+}

@@ -6,7 +6,7 @@ priv const GATED_PACK: str = "name: gated\ndescription: Build, then ship\nstages
 priv const RULES_OF_WORLD: str = "{\"requireTask\":true,\"decisions\":{\"signing\":\"required\"}}\n"
 
 /// The stories of `tell_history`, each a repository of its own.
-priv const HISTORY_STORIES: [str; 61] = [
+priv const HISTORY_STORIES: [str; 67] = [
     "finished", "forged after the push", "erased", "erased and made again", "erased and restored", "without ari", "deleted by a merge", "renamed",
     "reopened", "reopened in the working tree", "deleted in the working tree", "claimed as new", "kept active by a merge", "rebased", "merged main",
     "older base", "made-up base", "accepted base", "accepted base outside the range", "accepted then changed", "accepted after the finish", "scope accepted after the finish",
@@ -17,10 +17,11 @@ priv const HISTORY_STORIES: [str; 61] = [
     "finish without a contract in one commit", "finish without its contract in one commit",
     "rules broken at the base", "rules broken before the push", "no common history", "joined histories", "every task gone",
     "rules that are no JSON", "references that are none", "shallow",
+    "never had a base", "accepted with the finish", "base moved after the finish", "older base accepted", "accepted after the finish and changed", "crossed merges",
 ]
 
-priv fn base_looks(names: [str]) -> Vec<HistoryLook> {
-    let out: Vec<HistoryLook> = []
+priv fn base_looks(names: [str]) -> Vec<VerifyMode> {
+    let out: Vec<VerifyMode> = []
     for name in names { out.push(.Base(name.clone())) }
     out.push(.All)
     out.push(.Local)
@@ -49,7 +50,7 @@ priv fn merge_files(mut w: World, before: WorldTip, other: WorldTip) {
 
 /// Makes the history `name` in `w`, puts its last branch into the working tree and gives the ways to look
 /// at it. The commits it names are tags.
-priv fn tell_history(mut w: World, name: str) -> Vec<HistoryLook> needs { Store } fails { clikit.Fault, std.sys.IoError } {
+priv fn tell_history(mut w: World, name: str) -> Vec<VerifyMode> needs { Store } fails { clikit.Fault, std.sys.IoError } {
     let seed = world_tip(w, "main")?
     let looks = base_looks([seed.commit.clone()])
     match name {
@@ -82,7 +83,7 @@ priv fn tell_history(mut w: World, name: str) -> Vec<HistoryLook> needs { Store 
             looks.push(.Base(finished_one(mut w, WorldContract {})?))
             let kept = w.files.clone()
             drop_in(mut w, "one")?
-            save_world(mut w, "erase", [])?
+            looks.push(.Base(commit_world(mut w, "erase", [])?))
             w.files = kept
             save_world(mut w, "restore", [])?
         },
@@ -222,6 +223,33 @@ priv fn tell_history(mut w: World, name: str) -> Vec<HistoryLook> needs { Store 
             finish_in(mut w, "one")?
             save_world(mut w, "finish one", [])?
             looks.push(.Base(other))
+        },
+        "never had a base" | "accepted with the finish" | "base moved after the finish" | "older base accepted" | "accepted after the finish and changed" => accepted_base(mut w, name, mut looks)?,
+        "crossed merges" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            write_in(mut w, "src/feature.txt", "feature\n")
+            let ours = commit_world(mut w, "work on the feature", [])?
+            let feature = world_tip(w, "feature")?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            let theirs = commit_world(mut w, "upstream work", [])?
+            let main = world_tip(w, "main")?
+            merge_files(mut w, seed, feature)
+            save_world(mut w, "merge the feature", [ours.clone()])?
+            switch_world(mut w, "feature", .None)?
+            merge_files(mut w, seed, main)
+            save_world(mut w, "merge main", [theirs.clone()])?
+            for (id, base) in [("one", ours), ("two", theirs), ("three", seed.commit.clone())] {
+                plan_in(mut w, id, WorldContract {})?
+                start_in(mut w, id)?
+                let record = world_record(w, id)?
+                record.base = .Some(base.clone())
+                keep_record(mut w, record)?
+            }
+            save_world(mut w, "start three", [])?
+            for id in ["one", "two", "three"] { finish_in(mut w, id)? }
+            save_world(mut w, "finish three", [])?
+            looks.push(.Base("main"))
         },
         "accepted base outside the range" => {
             switch_world(mut w, "other", .Some(seed.clone()))?
@@ -513,6 +541,41 @@ priv fn tell_history(mut w: World, name: str) -> Vec<HistoryLook> needs { Store 
     looks
 }
 
+/// Accepted changes around the finish of a task whose base is older than its start, or was never kept.
+priv fn accepted_base(mut w: World, name: str, mut looks: Vec<VerifyMode>) needs { Programs } fails { clikit.Fault } {
+    let seed = world_tip(w, "main")?.commit
+    write_in(mut w, "src/more.txt", "more\n")
+    let more = commit_world(mut w, "more", [])?
+    plan_in(mut w, "one", WorldContract {})?
+    start_in(mut w, "one")?
+    let record = world_record(w, "one")?
+    if name == "never had a base" { record.base = .None }
+    if name == "base moved after the finish" { record.base = .Some(seed.clone()) }
+    keep_record(mut w, record)?
+    looks.push(.Base(commit_world(mut w, "start one", [])?))
+    if name == "older base accepted" { accept_in(mut w, "one", WorldContract { run: "true" }, .Some(seed))? }
+    finish_in(mut w, "one")?
+    let own = WorldContract { run: "true" }
+    if name == "accepted with the finish" { accept_in(mut w, "one", own, .None)? }
+    looks.push(.Base(commit_world(mut w, "finish one", [])?))
+    if name == "older base accepted" { return }
+    own.run = "false"
+    if name == "accepted after the finish and changed" { own.scope = ["**"] }
+    if name == "base moved after the finish" {
+        let open = world_record(w, "one")?
+        open.status = .Active
+        keep_record(mut w, open)?
+        accept_in(mut w, "one", own, .Some(more))?
+        let closed = world_record(w, "one")?
+        closed.status = .Done
+        keep_record(mut w, closed)?
+    } else { accept_in(mut w, "one", own, .None)? }
+    save_world(mut w, "accept", [])?
+    if name != "accepted after the finish and changed" { return }
+    write_in(mut w, contract_file("one")?, world_contract_text(WorldContract { run: "echo" }))
+    save_world(mut w, "change the contract", [])?
+}
+
 /// Changes that a person accepted after the task finished, and what may not come with them.
 priv fn accepted_finish(mut w: World, name: str) needs { Programs } fails { clikit.Fault } {
     let entry = SignatureEntry { kind: .Contract, at: "2026-01-05T10:00:00.000Z", signer: "SHA256:own", payload: "", signature: "" }
@@ -589,24 +652,32 @@ priv fn merged_squash(mut w: World, name: str) needs { Programs } fails { clikit
     }
 }
 
-/// Compares what both versions read in the histories `stories`, whose repositories stand below `dir`.
-priv fn assert_same_histories(mut r: Recording, dir: str, stories: [str]) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
-    for story in stories {
-        let name = story.replace(" ", "-")
-        let w = new_world(std.path.join(dir, name))?
-        let place = LookedAt { name: name.clone(), looks: tell_history(mut w, story)? }
-        let told = answer(mut r, story, dir, "verify-history", [given_json(dir, looked_at_json([LookedAt { name: name.clone(), looks: place.looks.clone() }]))?])?
-        assert_same_lines(story, told.split("\n"), told, history_lines(dir, [place])?)
+/// Compares what both versions read in the histories `stories`, and keeps the answers in the recording `file`.
+priv fn assert_same_histories(file: str, stories: [str]) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-$file")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = canonical_path(t.path())
+    let r = recording(file)?
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        for story in stories {
+            let name = story.replace(" ", "-")
+            let w = new_world(std.path.join(dir, name))?
+            let place = LookedAt { name, looks: tell_history(mut w, story)? }
+            let told = answer(mut r, story, dir, "verify-history", [given_json(dir, looked_at_json([place.clone()]))?])?
+            assert_same_lines(story, told.split("\n"), told, history_lines(dir, [place])?)
+        }
     }
+    close_recording(r)?
 }
 
 test "verify: the commits of a task say the same as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
-        let t = std.r#test.TempDir.with_prefix("ariadne-history")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = canonical_path(t.path())
-        let r = recording("verify-history")?
-        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { assert_same_histories(mut r, dir, HISTORY_STORIES)? }
-        close_recording(r)?
-    }
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { assert_same_histories("verify-history", HISTORY_STORIES[..24])? }
+}
+
+test "verify: the commits say the same as in TypeScript about changes after a finish" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { assert_same_histories("verify-history-changes", HISTORY_STORIES[24..46])? }
+}
+
+test "verify: the commits say the same as in TypeScript about broken rules and records" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { assert_same_histories("verify-history-broken", HISTORY_STORIES[46..])? }
 }
