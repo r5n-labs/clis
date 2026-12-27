@@ -12,6 +12,7 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { answersKeepTheirQuestion } from "./reference-answers";
+import { doctorActs } from "./reference-doctor";
 import { checkout, input, inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 import { watchActs } from "./reference-watch";
 
@@ -254,7 +255,9 @@ function masked(text: string, here: Awaited<ReturnType<typeof places>>): string 
     .replaceAll(`\\"${here.host}\\"`, '\\"<host>\\"')
     .replaceAll(`"pid":${process.pid},`, '"pid":<pid>,')
     .replaceAll(`pid\\": ${process.pid},`, 'pid\\": <pid>,')
-    .replaceAll(`(pid ${process.pid},`, "(pid <pid>,");
+    .replaceAll(`(pid ${process.pid},`, "(pid <pid>,")
+    .replaceAll(`(pid ${process.pid})`, "(pid <pid>)")
+    .replaceAll(`process ${process.pid} is gone`, "process <pid> is gone");
 }
 
 export const queueQueries: Record<string, Query> = {
@@ -266,6 +269,7 @@ export const queueQueries: Record<string, Query> = {
       ...(await branchActs()),
       ...(await workerActs()),
       ...(await agentActs()),
+      ...(await doctorActs()),
     };
     const acts = JSON.parse(inputFile(0)) as Act[];
     for (const [name, value] of input(1) as [string, string][]) process.env[name] = value.replaceAll("<dir>", home());

@@ -86,3 +86,27 @@ test "update: one member of a JSON file changes, and every other byte stays as T
         close_recording(r)?
     }
 }
+
+priv fn dropped_lines(cases: [(str, str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for (text, key, _) in cases {
+        let made = try without_text_member(text, key)
+        out.push(if made is .Ok(left) { "ok ${js_string(left)}" } else { "refused" })
+    }
+    out
+}
+
+test "uninstall: one member of a JSON file goes, and every other byte stays as TypeScript leaves it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-dropped")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("dropped-members")?
+        compare_lines(mut r, t.path(), "cases", "dropped-members", member_cases_json(MEMBER_CASES), dropped_lines(MEMBER_CASES))?
+        let made = thrown_members(173, RECORDED_MEMBERS)?
+        let asked = member_cases_json(made)
+        assert_same_digests(mut r, "thrown", "dropped-members", t.path(), list_json(member_cases_json(made)), asked.map({ one => compact_json(one) }), dropped_lines(made))?
+        let more = thrown_members(174, live_rounds(LIVE_MEMBERS))?
+        compare_lines(mut r, t.path(), LIVE_TITLE, "dropped-members", member_cases_json(more), dropped_lines(more))?
+        close_recording(r)?
+    }
+}

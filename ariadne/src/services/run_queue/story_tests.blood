@@ -19,13 +19,15 @@ priv fn compare_queues(name: str, stories: [(str, str)]) needs { UserPlaces, Fil
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
 }
 
-/// What `story` prints when the ari of its home `home` is this one.
+/// What `story` prints when the ari of its home `home` is this one. That is the program itself, but for `ari
+/// approve`, which would ask the real person at this machine: `person` stands in for it. Both refuse another home.
 priv fn told_queue_story(home: str, story: str) -> str needs { UserPlaces, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let root = package_root()?
     let host = current_place()?.host
-    for (name, words) in [("ari", "ari"), ("person", "ari person")] {
+    let ari = "for word; do case \"$$word\" in approve | --presence*) exit 99 ;; esac; done\nARI_UPDATE_CHECK=0 exec '${released_program(["run"])?}'"
+    for (name, script) in [("ari", ari), ("person", "exec '$root/.build/helper' person")] {
         let program = std.path.join(home, "bin/$name")
-        put(program, "#!/bin/sh\nexec '$root/.build/helper' $words \"$$@\"\n")?
+        put(program, "#!/bin/sh\n[ \"$$HOME\" = '$home' ] || exit 99\n$script \"$$@\"\n")?
         change_mode(program, 0o755)?
     }
     provide { std.sys.Env.Fixed(fixture_env(home, [])?) } {
@@ -44,6 +46,20 @@ priv fn own_story(dir: str, name: str, story: str) -> str needs { UserPlaces, Fi
     let home = std.path.join(dir, name)
     std.sys.Fs.make_dir_all(home)?
     told_queue_story(home, story)?
+}
+
+test "queue: the program of a story starts neither with ari approve nor in another home" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-story-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let told = own_story(real_path(t.path())?, "guard", r#"
+"$HOME/bin/ari" approve a || echo "= $?"
+"$HOME/bin/ari" --json approve a || echo "= $?"
+HOME="$HOME/bin" "$HOME/bin/ari" next || echo "= $?"
+"$HOME/bin/ari" --version | sed 's/ .*//'
+"#)?
+        assert_same("guard", "= 99\n= 99\n= 99\nAriadne\nexit 0", told)
+    }
 }
 
 test "queue: a task whose record only Blood cannot read is no pass, and the others go on" {

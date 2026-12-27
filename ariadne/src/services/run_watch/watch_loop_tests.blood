@@ -38,7 +38,7 @@ priv layer WatchDeps.Scripted(script: std.json.Value, seen: std.sync.Shared<std.
     fn pass() -> PassResult fails { clikit.Fault } {
         let at = std.sync.Shared.with_mutex<SeenWatch, u64>(seen, |mut s: SeenWatch| -> u64 { s.passes += 1; s.passes - 1 })
         let entry = scripted_entry(script, "passes", at)?
-        let now = wall_ms() - began
+        let now = watch_now_ms() - began
         std.sync.Shared.with_mutex<SeenWatch, ()>(seen, |mut s: SeenWatch| {
             s.lines.push("pass at $now")
             change_seen(mut s, entry)
@@ -47,7 +47,7 @@ priv layer WatchDeps.Scripted(script: std.json.Value, seen: std.sync.Shared<std.
     }
     fn has_notifications_due() -> bool fails { clikit.Fault } { std.sync.Shared.with_mutex<SeenWatch, bool>(seen, |mut s: SeenWatch| -> bool { s.due }) }
     fn deliver(_config: AriConfig) -> Option<Delivery> fails { clikit.Fault } {
-        let now = wall_ms() - began
+        let now = watch_now_ms() - began
         std.sync.Shared.with_mutex<SeenWatch, Option<Delivery>>(seen, |mut s: SeenWatch| -> Option<Delivery> {
             s.lines.push("deliver at $now")
             s.delivery.clone()

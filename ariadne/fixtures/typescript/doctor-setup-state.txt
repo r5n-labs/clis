@@ -1,0 +1,517 @@
+=== receipts
+checkReceipts ["project","user"]
+ok {"detail":"no receipts: nothing was installed through ari here","hint":null,"name":"receipts","status":"ok"}
+checkReceipts ["user"]
+ok {"detail":"no receipts: nothing was installed through ari here","hint":null,"name":"receipts","status":"ok"}
+checkReceipts []
+ok {"detail":"no receipts: nothing was installed through ari here","hint":null,"name":"receipts","status":"ok"}
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 1 match their files","hint":null,"name":"receipts","status":"ok"}
+install ["codex"]
+ok {"action":"created","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"3 of 3 match their files","hint":null,"name":"receipts","status":"ok"}
+edit ["files/project/.claude/settings.json","{","{ \"mine\": 1,"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"2 of 3 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+put ["files/project/.codex/hooks.json","{}\n"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .codex/hooks.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent codex --hooks --yes","name":"receipts","status":"warn"}
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .codex/hooks.json (project) names ari entries that are no longer there; the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent codex --hooks --yes; ari uninstall --agent cursor --hooks --yes","name":"receipts","status":"warn"}
+put ["files/project/.codex/hooks.json","{"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes","name":"receipts","status":"warn"}
+remove ["files/project/.codex/hooks.json"]
+ok nothing
+makeDirectory ["files/project/.codex/hooks.json"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes","name":"receipts","status":"warn"}
+put ["files/state/mcp.json","{\".mcp.json\":{\"installed\":\"{\\\"mcpServers\\\":{\\\"ari\\\":{\\\"command\\\":\\\"ari\\\",\\\"args\\\":[\\\"mcp\\\",\\\"serve\\\"]}}}\",\"original\":null},\".codex/config.toml\":{\"installed\":\"model = \\\"o3\\\"\\n\\n# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\\n[mcp_servers.ari]\\ncommand = \\\"ari\\\"\\nargs = [\\\"mcp\\\", \\\"serve\\\"]\\n# ari:end\\n\",\"original\":null},\".cursor/mcp.json\":{\"installed\":\"{\\\"mcpServers\\\":{\\\"ari\\\":{\\\"command\\\":\\\"ari\\\",\\\"args\\\":[\\\"mcp\\\",\\\"serve\\\"]}}}\",\"original\":null},\"other.json\":{\"installed\":\"x\",\"original\":null}}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; the receipt for .mcp.json (project) names ari entries that are no longer there; the receipt for .codex/config.toml (project) names ari entries that are no longer there; the receipt for .cursor/mcp.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; ari uninstall --mcp --agent claude --yes; ari uninstall --mcp --agent codex --yes; ari uninstall --mcp --agent cursor --yes","name":"receipts","status":"warn"}
+put ["files/project/.mcp.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; the receipt for .codex/config.toml (project) names ari entries that are no longer there; the receipt for .cursor/mcp.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; ari uninstall --mcp --agent codex --yes; ari uninstall --mcp --agent cursor --yes","name":"receipts","status":"warn"}
+put ["files/project/.codex/config.toml","model = \"o3\"\n\n# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\n[mcp_servers.ari]\ncommand = \"ari\"\nargs = [\"mcp\", \"serve\"]\n# ari:end\n"]
+ok nothing
+put ["files/project/.cursor/mcp.json","{ // mine\n  \"mcpServers\": { \"ari\": { \"command\": \"ari\", \"args\": [\"mcp\", \"serve\", \"--stdio\"] }, /* kept */ \"docs\": {} },\n  \"theme\": 1.0,\n}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes","name":"receipts","status":"warn"}
+put ["files/project/.cursor/mcp.json","{\"mcpServers\":"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes","name":"receipts","status":"warn"}
+put ["files/state/skills.json","{\".gemini/skills/ariadne/SKILL.md\":{\"installed\":\"<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\",\"original\":null},\".claude/skills/ariadne-setup/SKILL.md\":{\"installed\":\"<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\",\"original\":null},\".claude/skills/none/SKILL.md\":{\"installed\":\"<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\",\"original\":null}}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; the receipt for .gemini/skills/ariadne/SKILL.md (project) names ari entries that are no longer there; the receipt for .claude/skills/ariadne-setup/SKILL.md (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; ari uninstall --skills --agent gemini --yes; ari uninstall --skills --agent claude --yes","name":"receipts","status":"warn"}
+put ["files/project/.gemini/skills/ariadne/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; the receipt for .claude/skills/ariadne-setup/SKILL.md (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; ari uninstall --skills --agent claude --yes","name":"receipts","status":"warn"}
+put ["files/project/.gemini/skills/ariadne/SKILL.md","# mine\n"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; the receipt for .gemini/skills/ariadne/SKILL.md (project) names ari entries that are no longer there; the receipt for .claude/skills/ariadne-setup/SKILL.md (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; ari uninstall --skills --agent gemini --yes; ari uninstall --skills --agent claude --yes","name":"receipts","status":"warn"}
+checkReceipts ["project"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; the receipt for .gemini/skills/ariadne/SKILL.md (project) names ari entries that are no longer there; the receipt for .claude/skills/ariadne-setup/SKILL.md (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; ari uninstall --skills --agent gemini --yes; ari uninstall --skills --agent claude --yes","name":"receipts","status":"warn"}
+put ["files/state/skills.json","{"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'","name":"receipts","status":"warn"}
+put ["files/state/mcp.json","[]"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'","name":"receipts","status":"warn"}
+put ["files/home/.ari/receipts/mcp.json","{\".mcp.json\":{\"installed\":\"{\\\"mcpServers\\\":{\\\"ari\\\":{\\\"command\\\":\\\"ari\\\",\\\"args\\\":[\\\"mcp\\\",\\\"serve\\\"]}}}\",\"original\":null},\".codex/config.toml\":{\"installed\":\"model = \\\"o3\\\"\\n\\n# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\\n[mcp_servers.ari]\\ncommand = \\\"ari\\\"\\nargs = [\\\"mcp\\\", \\\"serve\\\"]\\n# ari:end\\n\",\"original\":null},\".cursor/mcp.json\":{\"installed\":\"{\\\"mcpServers\\\":{\\\"ari\\\":{\\\"command\\\":\\\"ari\\\",\\\"args\\\":[\\\"mcp\\\",\\\"serve\\\"]}}}\",\"original\":null},\"other.json\":{\"installed\":\"x\",\"original\":null}}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; the receipt for .codex/config.toml (user) names ari entries that are no longer there; the receipt for .cursor/mcp.json (user) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'; ari uninstall --mcp --agent codex --scope user --yes; ari uninstall --mcp --agent cursor --scope user --yes","name":"receipts","status":"warn"}
+put ["files/home/.mcp.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; the receipt for .codex/config.toml (user) names ari entries that are no longer there; the receipt for .cursor/mcp.json (user) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'; ari uninstall --mcp --agent codex --scope user --yes; ari uninstall --mcp --agent cursor --scope user --yes","name":"receipts","status":"warn"}
+put ["files/home/.codex/config.toml","model = \"o3\"\n\n# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\n[mcp_servers.ari]\ncommand = \"ari\"\nargs = [\"mcp\", \"serve\"]\n# ari:end\n"]
+ok nothing
+put ["files/home/.cursor/mcp.json","{ // mine\n  \"mcpServers\": { \"ari\": { \"command\": \"ari\", \"args\": [\"mcp\", \"serve\", \"--stdio\"] }, /* kept */ \"docs\": {} },\n  \"theme\": 1.0,\n}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'","name":"receipts","status":"warn"}
+put ["files/home/.cursor/mcp.json","{\"mcpServers\":"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'","name":"receipts","status":"warn"}
+put ["files/home/.ari/receipts/skills.json","{\".gemini/skills/ariadne/SKILL.md\":{\"installed\":\"<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\",\"original\":null},\".claude/skills/ariadne-setup/SKILL.md\":{\"installed\":\"<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\",\"original\":null},\".claude/skills/none/SKILL.md\":{\"installed\":\"<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\",\"original\":null}}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; the receipt for .gemini/skills/ariadne/SKILL.md (user) names ari entries that are no longer there; the receipt for .claude/skills/ariadne-setup/SKILL.md (user) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'; ari uninstall --skills --agent gemini --scope user --yes; ari uninstall --skills --agent claude --scope user --yes","name":"receipts","status":"warn"}
+put ["files/home/.gemini/skills/ariadne/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; the receipt for .claude/skills/ariadne-setup/SKILL.md (user) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'; ari uninstall --skills --agent claude --scope user --yes","name":"receipts","status":"warn"}
+put ["files/home/.gemini/skills/ariadne/SKILL.md","# mine\n"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; the receipt for .gemini/skills/ariadne/SKILL.md (user) names ari entries that are no longer there; the receipt for .claude/skills/ariadne-setup/SKILL.md (user) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'; ari uninstall --skills --agent gemini --scope user --yes; ari uninstall --skills --agent claude --scope user --yes","name":"receipts","status":"warn"}
+checkReceipts ["user"]
+ok {"detail":"the receipt for .gemini/skills/ariadne/SKILL.md (user) names ari entries that are no longer there; the receipt for .claude/skills/ariadne-setup/SKILL.md (user) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --skills --agent gemini --scope user --yes; ari uninstall --skills --agent claude --scope user --yes","name":"receipts","status":"warn"}
+put ["files/home/.ari/receipts/skills.json","{"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; <dir>/files/home/.ari/receipts/skills.json cannot be read; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'; rm '<dir>/files/home/.ari/receipts/skills.json'","name":"receipts","status":"warn"}
+put ["files/home/.ari/receipts/mcp.json","[]"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .cursor/hooks.json (project) names ari entries that are no longer there; <dir>/files/state/skills.json cannot be read; <dir>/files/home/.ari/receipts/skills.json cannot be read; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent cursor --hooks --yes; rm '<dir>/files/state/skills.json'; rm '<dir>/files/home/.ari/receipts/skills.json'","name":"receipts","status":"warn"}
+put ["files/state/hooks.json","{"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"<dir>/files/state/hooks.json cannot be read; <dir>/files/state/skills.json cannot be read; <dir>/files/home/.ari/receipts/skills.json cannot be read; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"rm '<dir>/files/state/hooks.json'; rm '<dir>/files/state/skills.json'; rm '<dir>/files/home/.ari/receipts/skills.json'","name":"receipts","status":"warn"}
+remove ["files/state"]
+ok nothing
+remove ["files/home/.ari"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"no receipts: nothing was installed through ari here","hint":null,"name":"receipts","status":"ok"}
+files/home open directory
+files/home/.codex open directory
+files/home/.codex/config.toml open "model = \"o3\"\n\n# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\n[mcp_servers.ari]\ncommand = \"ari\"\nargs = [\"mcp\", \"serve\"]\n# ari:end\n"
+files/home/.cursor open directory
+files/home/.cursor/mcp.json open "{\"mcpServers\":"
+files/home/.gemini open directory
+files/home/.gemini/skills open directory
+files/home/.gemini/skills/ariadne open directory
+files/home/.gemini/skills/ariadne/SKILL.md open "# mine\n"
+files/home/.mcp.json open "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"
+files/project open directory
+files/project/.claude open directory
+files/project/.claude/settings.json open "{ \"mine\": 1,\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n"
+files/project/.codex open directory
+files/project/.codex/config.toml open "model = \"o3\"\n\n# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\n[mcp_servers.ari]\ncommand = \"ari\"\nargs = [\"mcp\", \"serve\"]\n# ari:end\n"
+files/project/.codex/hooks.json open directory
+files/project/.cursor open directory
+files/project/.cursor/mcp.json open "{\"mcpServers\":"
+files/project/.gemini open directory
+files/project/.gemini/skills open directory
+files/project/.gemini/skills/ariadne open directory
+files/project/.gemini/skills/ariadne/SKILL.md open "# mine\n"
+files/project/.mcp.json open "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"
+=== user
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+writeManifest [["claude","codex"],["claude","agents"],"0.17.1",1767607200000]
+ok ["created","created"]
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"ari's user hooks for Claude Code are missing; ari's user hooks for Codex CLI are missing; ari's user skill for Claude Code is missing; ari's user skill for Codex, Gemini CLI and Copilot CLI is missing","hint":"Run 'ari install --scope user --agent claude,codex'","name":"user setup","status":"warn"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+installUser ["claude"]
+ok "created"
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"ari's user hooks for Codex CLI are missing; ari's user skill for Claude Code is missing; ari's user skill for Codex, Gemini CLI and Copilot CLI is missing","hint":"Run 'ari install --scope user --agent claude,codex'","name":"user setup","status":"warn"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+installUser ["codex"]
+ok "created"
+installSkill ["claude"]
+ok "created"
+installSkill ["agents"]
+ok "created"
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"2026-01-20T09:59:59.999Z\",\"codex\":\"2026-01-20T10:00:00.000Z\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code today; Codex CLI today","hint":null,"name":"user hooks ran","status":"ok"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"2026-01-19T10:00:00.001Z\",\"codex\":\"2026-01-19T10:00:00.000Z\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code today; Codex CLI 1 day ago","hint":null,"name":"user hooks ran","status":"ok"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"2026-01-18T10:00:00.001Z\",\"codex\":\"2026-01-18T10:00:00.000Z\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code 1 day ago; Codex CLI 2 days ago","hint":null,"name":"user hooks ran","status":"ok"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"2026-01-06T10:00:00.000Z\",\"codex\":\"2026-01-06T09:59:59.999Z\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code 14 days ago; Codex CLI 14 days ago","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"2026-01-06T10:00:00.000Z\",\"codex\":\"2026-01-06T10:00:00.000Z\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code 14 days ago; Codex CLI 14 days ago","hint":null,"name":"user hooks ran","status":"ok"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"2027-01-01T00:00:00.000Z\",\"codex\":\"2026-01-20T10:00:00.000Z\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code today; Codex CLI today","hint":null,"name":"user hooks ran","status":"ok"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"2025-01-20T10:00:00.000Z\",\"codex\":\"never\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code 365 days ago; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.ari/seen.json","{\"claude\":\"\",\"codex\":\"2026-01-20T11:00:00+02:00\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI today","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.ari/seen.json","{"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.ari/seen.json","[]"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.ari/seen.json","{\"claude\":7,\"codex\":\"2026-01-20T10:00:00.000Z\"}"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+edit ["files/home/.claude/settings.json","\"timeout\"","\"timeOut\""]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"ari's user hooks for Claude Code are outdated","hint":"Run 'ari install --scope user --agent claude,codex'","name":"user setup","status":"warn"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+remove ["files/home/.agents"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"ari's user hooks for Claude Code are outdated; ari's user skill for Codex, Gemini CLI and Copilot CLI is missing","hint":"Run 'ari install --scope user --agent claude,codex'","name":"user setup","status":"warn"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.codex/hooks.json","{"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"ari's user hooks for Claude Code are outdated; ari's user skill for Codex, Gemini CLI and Copilot CLI is missing; <dir>/files/home/.codex/hooks.json cannot be read","hint":"Run 'ari install --scope user --agent claude,codex'","name":"user setup","status":"warn"},{"detail":"Claude Code never in a repository with .ari/; Codex CLI never in a repository with .ari/","hint":"Start a session of each agent in a repository with .ari/; Codex runs a new or changed hook only after you review it in /hooks","name":"user hooks ran","status":"warn"}]
+put ["files/home/.ari/user-install.json","{"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"<dir>/files/home/.ari/user-install.json cannot be read","hint":"Fix or remove the file, then run 'ari doctor' again","name":"user setup","status":"warn"}]
+remove ["files/home/.ari/user-install.json"]
+ok nothing
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+writeManifest [[],["claude"],"0.17.1",1767607200000]
+ok ["created","created"]
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok [{"detail":"everything ~/.ari/user-install.json lists is in place","hint":null,"name":"user setup","status":"ok"}]
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\"<dir>/files/home/.codex/hooks.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook codex session-start'\\\",\\n            \\\"statusMessage\\\": \\\"ari session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/home/.ari/receipts/user-skills.json private "{\"<dir>/files/home/.claude/skills/ari/SKILL.md\":{\"installed\":\"---\\nname: ari\\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\\n---\\n<!-- ari:user-skill -->\\n\\n# Working with ari\\n\\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\\n\\n1. Run `ari next` and follow the one action it prints.\\n2. Change only the files inside the active task's scope.\\n3. Run `ari check` to evaluate the gates of the current stage.\\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\\n\\n- Reload the context of the active task with `ari context`.\\n- Record what you learn with `ari note \\\"<text>\\\"`. Never record tokens or credentials.\\n- When only a person can decide, run `ari task <id> --block \\\"<question>\\\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\\n- `ari --help --json` describes every command.\\n\\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\\n\",\"original\":null},\"<dir>/files/home/.agents/skills/ari/SKILL.md\":{\"installed\":\"---\\nname: ari\\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\\n---\\n<!-- ari:user-skill -->\\n\\n# Working with ari\\n\\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\\n\\n1. Run `ari next` and follow the one action it prints.\\n2. Change only the files inside the active task's scope.\\n3. Run `ari check` to evaluate the gates of the current stage.\\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\\n\\n- Reload the context of the active task with `ari context`.\\n- Record what you learn with `ari note \\\"<text>\\\"`. Never record tokens or credentials.\\n- When only a person can decide, run `ari task <id> --block \\\"<question>\\\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\\n- `ari --help --json` describes every command.\\n\\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\\n\",\"original\":null}}\n"
+files/home/.ari/seen.json open "{\"claude\":7,\"codex\":\"2026-01-20T10:00:00.000Z\"}"
+files/home/.ari/user-install.json private "{\n  \"agents\": [],\n  \"skills\": [\n    \"claude\"\n  ],\n  \"ariVersion\": \"0.17.1\",\n  \"schema\": 1,\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\"\n}\n"
+files/home/.claude open directory
+files/home/.claude/settings.json open "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\",\n            \"timeOut\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n"
+files/home/.claude/skills open directory
+files/home/.claude/skills/ari open directory
+files/home/.claude/skills/ari/SKILL.md open "---\nname: ari\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\n---\n<!-- ari:user-skill -->\n\n# Working with ari\n\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\n\n1. Run `ari next` and follow the one action it prints.\n2. Change only the files inside the active task's scope.\n3. Run `ari check` to evaluate the gates of the current stage.\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\n\n- Reload the context of the active task with `ari context`.\n- Record what you learn with `ari note \"<text>\"`. Never record tokens or credentials.\n- When only a person can decide, run `ari task <id> --block \"<question>\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\n- `ari --help --json` describes every command.\n\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\n"
+files/home/.codex open directory
+files/home/.codex/hooks.json open "{"
+files/project open directory
+files/state open directory
+=== made
+put ["files/project/.cursor/hooks.json","{\r\n            \"hooks\": {\"BeforeTool\": [{\r\n                                                \"hooks\":[{\"command\":\"ari hook cursor stop\",\"type\": \"command\"}],\r\n                                                \"matcher\": \"Bash\"\r\n                                    },{\r\n                                                \"hooks\": [\r\n                                                            {\r\n                                                                        \"bash\": \"echo // mine\"\r\n                                                            },\r\n                                                            {\r\n                                                                        \"powershell\": \"ari hook cursor session-start\",\r\n                                                                        \"type\": \"command\"\r\n                                                            },\r\n                                                            {\r\n                                                                        \"command\":\"ari hook cursor before-shell\",\r\n                                                                        \"type\": \"command\"\r\n                                                            }\r\n                                                ],\r\n                                                \"matcher\":\"Bash\"\r\n                                    }],\"SessionStart\": []},\r\n            \"model\": \"opus\",\r\n            \"version\": 2\r\n}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"no receipts: nothing was installed through ari here","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 1 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+put ["files/project/.cursor/hooks.json","{\r\n\t\"model\"  :   \"opus\", // d \"e\n\r\n\t\"hooks\"  :{\r\n\t\t\"SessionStart\" // d \"e\n: [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\":  // d \"e\n\"echo // mine\" // d \"e\n\r\n\t\t\t\t\t},\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\" /* f\n g */:  \"ari hooks cursor stop\" /* f\n g */,\t\r\n\t\t\t\t\t\t\"timeout\": 45.0 \r\n\t\t\t\t\t} /* c, */ ,\n\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"note\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\t \r\n\t\t\t\t], /* f\n g */\r\n\t\t\t\t\"matcher\" /* c, */ :   \"Bash\" /* c, */ \r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Mine\":[\r\n\t\t\t{  \r\n\t\t\t\t\"note\":  \"ari hook cursor stop\"  , \r\n\t\t\t\t\"type\": /*}*/\"command\"\r\n\t\t\t}, // d \"e\n\r\n\t\t\t{ \r\n\t\t\t\t\"hooks\" /* f\n g */:[ \r\n\t\t\t\t\t{  \r\n\t\t\t\t\t\t\"command\":  \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start\"\r\n\t\t\t\t\t},\r\n\t\t\t\t\t{\"note\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\"type\": \"command\", \"timeout\": 64/*}*/  },\r\n\t\t\t\t\t{\t\r\n\t\t\t\t\t\t\"bash\"\t: \"ari hook cursor gone-event\" \r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t},  \r\n\t\t\t{\r\n\t\t\t\t\"hooks\":  /* c, */ [{\r\n\t\t\t\t\t\t\"powershell\" /* c, */ :/*}*/\"ari hook cursor gone-event\" /* c, */  /* c, */ \r\n\t\t\t\t\t} /* c, */ ,{\"powershell\": \"./guard.sh\"} /* f\n g */,{\r\n\t\t\t\t\t\t\"bash\": \"ari hook cursor stop\"\r\n\t\t\t\t\t}] /* f\n g */\r\n\t\t\t} /* c, */ \r\n\t\t],\r\n\t\t\"Stop\"\t:  [\r\n\t\t\t{ /* c, */ \r\n\t\t\t\t\"hooks\" // d \"e\n: [ // d \"e\n{  \"bash\" /* c, */ : // d \"e\n\"ari hook cursor gone-event\" }]\r\n\t\t\t} // d \"e\n\r\n\t\t]  // d \"e\n\r\n\t}  \n\r\n}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"0 of 1 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["copilot"]
+ok {"action":"created","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+pending ["copilot"]
+ok false
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+put ["files/home/.copilot/hooks/ari.json","{\n\t\"model\":\t\"opus\", \n\t\"hooks\": {/*}*/\n\t\t\"sessionStart\": [\n\t\t\t{\n\t\t\t\t\"hooks\" // d \"e\n: [{\n\t\t\t\t\t\t\"powershell\": \"ari hooks copilot stop\"\n\t\t\t\t\t}\n]\n\t\t\t}\n\t\t]\n\t}\n /* f\n g */\n}\n"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+uninstall ["copilot"]
+ok {"action":"removed","agent":"copilot","file":".github/hooks/ari.json"}
+checkReceipts ["project","user"]
+ok {"detail":"0 of 1 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+edit ["files/project/.github/hooks/ari.json","{","{\"mine\": 1.0,"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"0 of 1 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["copilot"]
+ok {"action":"created","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+put ["files/home/.copilot/hooks/ari.json","{\"hooks\" :{/*}*/}, // d \"e\n\"model\": \"opus\"}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+installUser ["copilot"]
+ok "updated"
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+put ["files/project/.github/hooks/ari.json","{\"model\": \"opus\",\"hooks\": {}}\n"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"the receipt for .github/hooks/ari.json (project) names ari entries that are no longer there; uninstall would remove only ari's entries instead of restoring files byte for byte","hint":"ari uninstall --agent copilot --hooks --yes","name":"receipts","status":"warn"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["copilot"]
+ok {"action":"updated","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+pending ["copilot"]
+ok false
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+put ["files/home/.copilot/hooks/ari.json","﻿{\n    \"hooks\": {\n        \"preToolUse\": [\n            {\n                \"matcher\": \"Bash\",\n                \"hooks\":[\n                    {\"note\": \"ARI_HOOK_SCOPE=user exec ari hook copilot old\",\"type\": \"command\"}\n                ]\n            },\n            {\n                \"hooks\":[{\n                        \"command\": \"./guard.sh\"\n                    },{\"bash\":\"ari hook copilot before-shell\",\"type\": \"command\"},{\n                        \"command\": \"ari hook copilot gone-event\",\n                        \"type\": \"command\",\n                        \"timeout\":20\n                    }],\n                \"matcher\": \"Bash\"\n            }\n        ],\n        \"PreToolUse\": [\n            {\n                \"command\": \"\"\n            }\n        ]\n    },\n    \"model\": \"opus\"\n}"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+removeUser ["copilot","disk",true]
+refused "<dir>/files/home/.copilot/hooks/ari.json is not valid JSON (<reason>)" | "Fix <dir>/files/home/.copilot/hooks/ari.json, then run the command again"
+checkReceipts ["project","user"]
+ok {"detail":"1 of 2 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 3 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 3 match their files; 1 edited since install, which uninstall keeps","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+removeAgent ["cursor","links",true]
+ok {"removed":{"hooks":{"action":"unchanged","restored":null},"keys":"unchanged"},"text":"{\r\n\t\"model\"  :   \"opus\", // d \"e\n\r\n\t\"hooks\"  :{\r\n\t\t\"SessionStart\" // d \"e\n: [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\":  // d \"e\n\"echo // mine\" // d \"e\n\r\n\t\t\t\t\t},\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\" /* f\n g */:  \"ari hooks cursor stop\" /* f\n g */,\t\r\n\t\t\t\t\t\t\"timeout\": 45.0 \r\n\t\t\t\t\t} /* c, */ ,\n\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"note\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\t \r\n\t\t\t\t], /* f\n g */\r\n\t\t\t\t\"matcher\" /* c, */ :   \"Bash\" /* c, */ \r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Mine\":[ // d \"e\n\r\n\t\t\t{ \r\n\t\t\t\t\"hooks\" /* f\n g */:[ \r\n\t\t\t\t\t{  \r\n\t\t\t\t\t\t\"command\":  \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start\"\r\n\t\t\t\t\t},\r\n\t\t\t\t\t{\"note\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\"type\": \"command\", \"timeout\": 64/*}*/  },\r\n\t\t\t\t\t{\t\r\n\t\t\t\t\t\t\"bash\"\t: \"ari hook cursor gone-event\" \r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t},  \r\n\t\t\t{\r\n\t\t\t\t\"hooks\":  /* c, */ [{\r\n\t\t\t\t\t\t\"powershell\" /* c, */ :/*}*/\"ari hook cursor gone-event\" /* c, */  /* c, */ \r\n\t\t\t\t\t} /* c, */ ,{\"powershell\": \"./guard.sh\"} /* f\n g */,{\r\n\t\t\t\t\t\t\"bash\": \"ari hook cursor stop\"\r\n\t\t\t\t\t}] /* f\n g */\r\n\t\t\t} /* c, */ \r\n\t\t],\r\n\t\t\"Stop\"\t:  [\r\n\t\t\t{ /* c, */ \r\n\t\t\t\t\"hooks\" // d \"e\n: [ // d \"e\n{  \"bash\" /* c, */ : // d \"e\n\"ari hook cursor gone-event\" }]\r\n\t\t\t} // d \"e\n\r\n\t\t]  // d \"e\n\r\n\t},\r\n\t\"version\": 1\r\n}"}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+put ["files/project/.cursor/hooks.json","{\n  \"hooks\": \t{\t},\n  \"model\":\"opus\"\n}\n"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"3 of 3 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+installUser ["cursor"]
+ok "created"
+checkReceipts ["project","user"]
+ok {"detail":"3 of 3 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+removeAgent ["cursor","canonical",true]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  \"hooks\": \t{\t},\n  \"model\":\"opus\"\n}\n"}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+removeUser ["cursor","disk",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["cursor"]
+ok {"action":"unchanged","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+remove ["files/home/.cursor/hooks.json"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+installUser ["cursor"]
+ok "created"
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+removeUser ["cursor","links",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+edit ["files/project/.cursor/hooks.json","\"hooks\"","\"Hooks\""]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+checkReceipts ["project","user"]
+ok {"detail":"3 of 3 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+installUser ["cursor"]
+ok "created"
+checkReceipts ["project","user"]
+ok {"detail":"3 of 3 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+removeAgent ["cursor","overlay",true]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  \"model\":\"opus\",\n  \"version\": 1\n}\n"}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+checkReceipts ["project","user"]
+ok {"detail":"2 of 2 match their files","hint":null,"name":"receipts","status":"ok"}
+checkUserSetup ["2026-01-20T10:00:00.000Z"]
+ok []
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.copilot/hooks/ari.json\":{\"installed\":\"{\\\"hooks\\\" :{/*}*/\\n  \\\"sessionStart\\\": [\\n    {\\n      \\\"bash\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook copilot session-start\\\",\\n      \\\"timeoutSec\\\": 30,\\n      \\\"type\\\": \\\"command\\\"\\n    }\\n  ]\\n}, // d \\\"e\\n\\\"model\\\": \\\"opus\\\",\\n  \\\"version\\\": 1\\n}\",\"original\":\"{\\\"hooks\\\" :{/*}*/}, // d \\\"e\\n\\\"model\\\": \\\"opus\\\"}\"},\"<dir>/files/home/.cursor/hooks.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/home/.copilot open directory
+files/home/.copilot/hooks open directory
+files/home/.copilot/hooks/ari.json open "﻿{\n    \"hooks\": {\n        \"preToolUse\": [\n            {\n                \"matcher\": \"Bash\",\n                \"hooks\":[\n                    {\"note\": \"ARI_HOOK_SCOPE=user exec ari hook copilot old\",\"type\": \"command\"}\n                ]\n            },\n            {\n                \"hooks\":[{\n                        \"command\": \"./guard.sh\"\n                    },{\"bash\":\"ari hook copilot before-shell\",\"type\": \"command\"},{\n                        \"command\": \"ari hook copilot gone-event\",\n                        \"type\": \"command\",\n                        \"timeout\":20\n                    }],\n                \"matcher\": \"Bash\"\n            }\n        ],\n        \"PreToolUse\": [\n            {\n                \"command\": \"\"\n            }\n        ]\n    },\n    \"model\": \"opus\"\n}"
+files/home/.cursor open directory
+files/home/.cursor/hooks.json open "{\n  \"version\": 1,\n  \"hooks\": {\n    \"sessionStart\": [\n      {\n        \"command\": \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }\n}\n"
+files/project open directory
+files/project/.claude open directory
+files/project/.claude/settings.json open "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n"
+files/project/.cursor open directory
+files/project/.github open directory
+files/project/.github/hooks open directory
+files/project/.github/hooks/ari.json open "{\"model\": \"opus\",\"hooks\": {\n  \"preToolUse\": [\n    {\n      \"bash\": \"ari hook copilot before-shell\",\n      \"matcher\": \"bash|powershell\",\n      \"powershell\": \"ari hook copilot before-shell\",\n      \"timeoutSec\": 30,\n      \"type\": \"command\"\n    }\n  ],\n  \"agentStop\": [\n    {\n      \"bash\": \"ari hook copilot stop\",\n      \"powershell\": \"ari hook copilot stop\",\n      \"timeoutSec\": 120,\n      \"type\": \"command\"\n    }\n  ],\n  \"preCompact\": [\n    {\n      \"bash\": \"ari hook copilot pre-compact\",\n      \"powershell\": \"ari hook copilot pre-compact\",\n      \"timeoutSec\": 120,\n      \"type\": \"command\"\n    }\n  ],\n  \"sessionStart\": [\n    {\n      \"bash\": \"ari hook copilot session-start\",\n      \"powershell\": \"ari hook copilot session-start\",\n      \"timeoutSec\": 30,\n      \"type\": \"command\"\n    }\n  ]\n},\n  \"version\": 1\n}\n"
+files/state open directory
+files/state/hooks.json private "{\".github/hooks/ari.json\":{\"installed\":\"{\\\"model\\\": \\\"opus\\\",\\\"hooks\\\": {\\n  \\\"preToolUse\\\": [\\n    {\\n      \\\"bash\\\": \\\"ari hook copilot before-shell\\\",\\n      \\\"matcher\\\": \\\"bash|powershell\\\",\\n      \\\"powershell\\\": \\\"ari hook copilot before-shell\\\",\\n      \\\"timeoutSec\\\": 30,\\n      \\\"type\\\": \\\"command\\\"\\n    }\\n  ],\\n  \\\"agentStop\\\": [\\n    {\\n      \\\"bash\\\": \\\"ari hook copilot stop\\\",\\n      \\\"powershell\\\": \\\"ari hook copilot stop\\\",\\n      \\\"timeoutSec\\\": 120,\\n      \\\"type\\\": \\\"command\\\"\\n    }\\n  ],\\n  \\\"preCompact\\\": [\\n    {\\n      \\\"bash\\\": \\\"ari hook copilot pre-compact\\\",\\n      \\\"powershell\\\": \\\"ari hook copilot pre-compact\\\",\\n      \\\"timeoutSec\\\": 120,\\n      \\\"type\\\": \\\"command\\\"\\n    }\\n  ],\\n  \\\"sessionStart\\\": [\\n    {\\n      \\\"bash\\\": \\\"ari hook copilot session-start\\\",\\n      \\\"powershell\\\": \\\"ari hook copilot session-start\\\",\\n      \\\"timeoutSec\\\": 30,\\n      \\\"type\\\": \\\"command\\\"\\n    }\\n  ]\\n},\\n  \\\"version\\\": 1\\n}\\n\",\"original\":\"{\\\"model\\\": \\\"opus\\\",\\\"hooks\\\": {}}\\n\"},\".claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"PreToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-edit\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-shell\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"PostToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude after-tool\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"Stop\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude stop\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"PreCompact\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude pre-compact\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"manual|auto\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  },\\n  \\\"autoMemoryEnabled\\\": false\\n}\\n\",\"original\":null}}\n"
+files/state/settings-keys.json private "{\".claude/settings.json\":{\"autoMemoryEnabled\":false}}\n"

@@ -105,7 +105,7 @@ priv fn thrown_run_story(seed: u64, count: u64) -> str {
 
 @timeout(ms: 1200000)
 test "run: thrown agents and what people do between their runs, as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("run-thrown")?
         let t = std.r#test.TempDir.with_prefix("ariadne-thrown-run")?
         defer std.r#test.TempDir.close_quiet(move t)

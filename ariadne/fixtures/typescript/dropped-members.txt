@@ -1,0 +1,32 @@
+=== cases
+ok "{}"
+ok "{}\n"
+ok "{ }"
+ok "{\n}\n"
+ok "  {\n  }"
+ok "\r\n{\r\n}\r\n"
+ok "{\n    \n}"
+ok "{}"
+ok "{} \n"
+ok "{\"b\":1.0}"
+ok "{\"a\":1}"
+ok "{\"a\": 1}"
+ok "{ \"a\":1 }"
+ok "{\"a\":1,\"b\": 2}"
+ok "{\n  \"a\": 1\n}\n"
+ok "{\n\t\"a\":1,\n\n\t\"b\"  :  2\n}\n"
+ok "{}"
+ok "{\"a\":1}"
+ok "{\"a\":1, \"a\":2,\"b\":3}"
+ok "{\"10\":1,\"9\":2}"
+ok "{\"a:b\" : \"c: d\"}"
+ok "{\"a\":1}"
+=== thrown
+39c8c4b5276ac71945ff3a3f0291acd0ed5e4252a2995e3968bc41d185d0294a
+7fe561229baa1d90f4ea9987c1a2a2e1f4cc75affb121be4545c3c2c0f31306f
+b8d0eb291e01b38a073d2be256d919fd64575731708f18f1a2402c29f0c5f761
+8e4b35c7689b68204b3ed7c3213d2fccc5a40ec531b0b09bb2fb0b6825866404
+3c312b634f152daf5804f1117e6e9dd9b9b78288b338f9ff2356a0a6fab1a673
+aa69ce69aa75417b26f02f847354e22e3784972f15d7592ce61be5dd0908ad40
+23a2898fd46e43069f8c7c66fdb69158fbc1f7260e399300b49f19fdb92c8cac
+6254e303d088604b59117748244c57429ca445c6440933b565277f5ed4b5709c

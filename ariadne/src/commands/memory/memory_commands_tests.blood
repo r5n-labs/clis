@@ -282,14 +282,16 @@ priv fn thrown_steps(kind: u64, seed: u64, count: u64) -> Vec<std.json.Value> {
     }
 }
 
-/// `doc` in the words of `describeCommand`, but without the defaults, which the functions of the commands hold.
+/// `doc` in the words of `describeCommand`.
 priv fn described(doc: clikit.CommandDoc) -> str {
     let options: Vec<std.json.Value> = []
     for option in doc.options {
         let kind = if option.value.is_empty() { "boolean" } else if option.value == "number" { "number" } else { "string" }
-        let members: Vec<(str, str)> = if option.short.is_empty() { [] } else { [("alias", option.short.clone())] }
-        members.append_move([("description", option.description.clone()), ("flag", option.flag.clone()), ("name", option_member(option.flag)), ("type", kind)])
-        options.push(texts_object(members))
+        let members: Vec<(str, str)> = [("description", option.description.clone()), ("flag", option.flag.clone()), ("name", option_name(option)), ("type", kind.clone())]
+        let shown: Vec<(str, std.json.Value)> = if option.short.is_empty() { [] } else { [("alias", clikit.str_json(option.short))] }
+        if kind == "boolean" && !option.negatable { shown.push(("default", .Bool(false))) }
+        for (name, text) in members { shown.push((name.clone(), clikit.str_json(text))) }
+        options.push(js_object(shown))
     }
     let positionals: Vec<std.json.Value> = []
     for one in doc.positionals { positionals.push(js_object([("description", clikit.str_json(one.description)), ("name", clikit.str_json(one.name)), ("required", .Bool(one.required)), ("variadic", .Bool(one.variadic))])) }
@@ -300,7 +302,7 @@ priv fn described(doc: clikit.CommandDoc) -> str {
 }
 
 test "command: help tells of notes, contexts and memory what it tells in TypeScript" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         let r = recording("memory-documents")?
         let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -405,7 +407,7 @@ test "command: made-up knowledge, plans and memories end through the commands as
 }
 
 test "command: the text of a note comes from the standard input, or from a file beside the caller" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
         defer std.r#test.TempDir.close_quiet(move t)
         let root = real_path(t.path())?

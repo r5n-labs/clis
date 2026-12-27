@@ -9,6 +9,7 @@ import { formatQueries } from "./reference-formats";
 import { gateQueries } from "./reference-gates";
 import { gitQueries } from "./reference-git";
 import { guardQueries } from "./reference-guard";
+import { helpQueries } from "./reference-help";
 import { hookEventQueries } from "./reference-hook-events";
 import { hookQueries } from "./reference-hooks";
 import { importQueries } from "./reference-import";
@@ -29,6 +30,7 @@ import { policyQueries } from "./reference-policy";
 import { presenceQueries } from "./reference-presence";
 import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
+import { programQueries } from "./reference-program";
 import { queueQueries } from "./reference-queue";
 import { recordQueries } from "./reference-records";
 import { refreshQueries } from "./reference-refresh";
@@ -65,6 +67,7 @@ const queries: Record<string, Query> = {
   ...gateQueries,
   ...gitQueries,
   ...guardQueries,
+  ...helpQueries,
   ...hookEventQueries,
   ...hookQueries,
   ...importQueries,
@@ -84,6 +87,7 @@ const queries: Record<string, Query> = {
   ...presenceQueries,
   ...privacyQueries,
   ...processQueries,
+  ...programQueries,
   ...queueQueries,
   ...recordQueries,
   ...reviewQueries,

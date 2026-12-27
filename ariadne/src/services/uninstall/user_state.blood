@@ -1,0 +1,61 @@
+namespace ariadne
+
+/// `UserStateParts`: what ari keeps for the user beside what it installed.
+@derive(std.Eq, std.Show)
+priv struct UserStateParts {
+    /// Their names in the state directory of the user.
+    files: Vec<str>
+    /// Whether the user chose if ari tells of updates.
+    notify_key: bool
+}
+
+priv const USER_STATE_FILES: [str; 4] = [UPDATE_CACHE_FILE, UPDATE_LOCK_FILE, NOTICES_FILE, SEEN_FILE]
+
+/// `userStateParts`: what is there now.
+priv fn user_state_parts() -> UserStateParts needs { UserPlaces, std.sys.Stdio } fails { clikit.Fault } {
+    let base = user_state()?
+    let files: Vec<str> = []
+    for file in USER_STATE_FILES { if exists_at(join_path(base, file)) { files.push(file.clone()) } }
+    let path = join_path(base, CLI_STATE_FILE)
+    let held = try cli_state_text(path)
+    if held is .Err(f) {
+        if is_interruption(f) { fail f.clone() }
+        write_warnings(["Config file corrupted at $path. Using defaults."])
+    }
+    let notify_key = held is .Ok(text) && text is .Some(own) && holds_notify_key(own)
+    UserStateParts { files, notify_key }
+}
+
+/// `userStateDetail`: the same as a row says it, or `.None` when there is nothing.
+priv fn user_state_detail(state: UserStateParts) -> Option<str> {
+    let parts = state.files.map({ file => "~/$USER_STATE/$file" })
+    if state.notify_key { parts.push("the $NOTIFY_KEY key of ~/$USER_STATE/$CLI_STATE_FILE") }
+    if parts.is_empty() { .None } else { .Some("with the user state: ${std.text.join(parts, ", ")}") }
+}
+
+/// `clearUserState`: removes `state`. The other members of the state of the command line stay, and the file goes
+/// when it holds none.
+priv fn clear_user_state(state: UserStateParts) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    let base = user_state()?
+    for file in state.files { remove_file(join_path(base, file))? }
+    if state.notify_key { drop_notify_key(join_path(base, CLI_STATE_FILE))? }
+}
+
+/// `ConfigManager.delete` of cli-core for the member about the notices. Like `set_cli_state` it reads the file again
+/// under the lock, and one that ari cannot read stays as it is.
+priv fn drop_notify_key(path: str) needs { Store } fails { clikit.Fault } {
+    let target = canonical_path(path)
+    let is_empty = with_file_lock(target) { =>
+        let .Some(own) = cli_state_text(path)? else { return false }
+        if !holds_notify_key(own) { return false }
+        let next = without_text_member(own, NOTIFY_KEY) catch { _ => fail unreadable_state(path, "The file is not valid JSON") }
+        let mode: Option<u32> = if target_at(target)? is .Some(s) { .Some(s.mode.to_u32() & MODE_BITS) } else { .None }
+        write_file_atomically(target, std.bytes.of_str(next), AtomicWrite { mode })?
+        json_members(parse_js_loosely(next) ?? .Null).is_empty()
+    }?
+    if is_empty { remove_file(path)? }
+}
+
+priv fn holds_notify_key(text: str) -> bool {
+    parse_js_loosely(text) is .Some(value) && member_of(value, NOTIFY_KEY).is_some()
+}

@@ -81,12 +81,18 @@ priv fn check_auto_memory(root: str) -> DoctorCheck needs { UserPlaces } fails {
 
 /// `autoMemoryDecisionAt` for the working tree `root` of the main checkout `checkout`.
 priv fn auto_memory_decision_at(root: str, checkout: str) -> AutoMemoryDecision needs { UserPlaces } fails { clikit.Fault } {
+    auto_memory_decision_by(root, checkout) { base, file => read_json_object(base, file)? }?
+}
+
+/// `auto_memory_decision_at` with the settings read by `read`, from a directory and a file in it. It gives `.None`
+/// for a file that is not there.
+priv fn auto_memory_decision_by(root: str, checkout: str, read: (str, str) -> Option<std.json.Value> fails E) -> AutoMemoryDecision needs { UserPlaces } fails { clikit.Fault, E } {
     let configured: str = std.sys.Env.var(CLAUDE_CONFIG_VARIABLE) ?? ""
     let label = if configured.is_empty() { "~/$CLAUDE_DIRECTORY/$CLAUDE_SETTINGS_FILE" } else { join_path(configured, CLAUDE_SETTINGS_FILE) }
     let settings: Vec<AutoMemorySettings> = [
-        AutoMemorySettings { scope: .Local, label: LOCAL_SETTINGS.clone(), settings: read_json_object(checkout, LOCAL_SETTINGS)? },
-        AutoMemorySettings { scope: .Project, label: PROJECT_SETTINGS.clone(), settings: read_json_object(root, PROJECT_SETTINGS)? },
-        AutoMemorySettings { scope: .User, label, settings: read_json_object(claude_config_directory()?, CLAUDE_SETTINGS_FILE)? },
+        AutoMemorySettings { scope: .Local, label: LOCAL_SETTINGS.clone(), settings: read(checkout, LOCAL_SETTINGS)? },
+        AutoMemorySettings { scope: .Project, label: PROJECT_SETTINGS.clone(), settings: read(root, PROJECT_SETTINGS)? },
+        AutoMemorySettings { scope: .User, label, settings: read(claude_config_directory()?, CLAUDE_SETTINGS_FILE)? },
     ]
     decide_auto_memory(std.sys.Env.var(AUTO_MEMORY_VARIABLE), settings)
 }

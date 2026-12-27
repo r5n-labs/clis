@@ -198,11 +198,15 @@ END_RUN
   person trust
 }
 
+# INTO, for perl with <out> <err> <program> [<word>..]: becomes the program, with its outputs in these files. A shell
+# must not open them for a program that a story kills, because the sh of Linux then writes "Killed" there.
+INTO='open(STDOUT, q(>), shift) && open(STDERR, q(>), shift) or exit 125; exec { $ARGV[0] } @ARGV; exit 126'
+
 # ari <word>..: runs ari and prints both its outputs and its exit code.
 ari() {
   printf '$ ari %s\n' "$*"
   code=0
-  ("$HOME/bin/ari" "$@" >"$HOME/out" 2>"$HOME/err" || exit $?) 2>/dev/null || code=$?
+  (perl -e "$INTO" "$HOME/out" "$HOME/err" "$HOME/bin/ari" "$@" || exit $?) 2>/dev/null || code=$?
   cat "$HOME/out"
   [ ! -s "$HOME/err" ] || sed 's/^/! /' "$HOME/err"
   echo "= $code"
@@ -217,7 +221,7 @@ begin() {
   rm -f "$HOME/$name.code" "$HOME/$name.pid" "$HOME/$name.err"
   (
     code=0
-    perl -e '$SIG{INT} = $SIG{QUIT} = q(DEFAULT); setpgrp(0, 0) if $ENV{APART}; open(F, q(>), shift); print F $$; close F; exec @ARGV' "$HOME/$name.pid" "$HOME/bin/ari" "$@" >"$HOME/$name.out" 2>"$HOME/$name.err" || code=$?
+    perl -e '$SIG{INT} = $SIG{QUIT} = q(DEFAULT); setpgrp(0, 0) if $ENV{APART}; open(F, q(>), shift); print F $$; close F; '"$INTO" "$HOME/$name.pid" "$HOME/$name.out" "$HOME/$name.err" "$HOME/bin/ari" "$@" || code=$?
     echo "$code" >"$HOME/$name.new"
     mv "$HOME/$name.new" "$HOME/$name.code"
   ) 2>/dev/null &

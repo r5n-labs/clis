@@ -17,7 +17,7 @@ pub layer Interrupts.AtLocks(sealed: Option<str>): Interrupts needs { std.sys.Cl
 /// A person may approve while the gates run, so a stage that waits for them is dated by its start. The end of
 /// a task is written before ari takes the pointer back: a signal there is a signal, and no warning.
 test "gate: a stage that waits is dated by its start, and a signal at the claim lock is no warning" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-waiting")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
@@ -48,7 +48,7 @@ test "gate: a stage that waits is dated by its start, and a signal at the claim 
 }
 
 test "task: a signal at a lock is what a start tells, also when the pointer cannot go back or the draft is ready" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-sealed")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

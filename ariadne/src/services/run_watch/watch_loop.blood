@@ -125,7 +125,7 @@ priv fn settle_pass(mut w: Watch, verdict: PassVerdict, before: str, seconds: u6
             w.failed += 1
             let delay = watch_backoff(seconds, w.failed)
             tell_once(mut w, "$cause; trying again in ${delay}s")
-            w.retry_at = .Some(wall_ms() + (delay * MS_PER_SECOND).to_i64())
+            w.retry_at = .Some(watch_now_ms() + (delay * MS_PER_SECOND).to_i64())
             w.baseline = .Some(watched_signature(w)?)
         },
         .Stopped { report, reason } => {
@@ -135,7 +135,7 @@ priv fn settle_pass(mut w: Watch, verdict: PassVerdict, before: str, seconds: u6
         .Ran(report) => {
             take_in_pass(mut w, report)
             w.baseline = .Some(if did_work(report) { before.clone() } else { watched_signature(w)? })
-            w.unavailable_at = if left_unavailable(report) { .Some(wall_ms()) } else { .None }
+            w.unavailable_at = if left_unavailable(report) { .Some(watch_now_ms()) } else { .None }
         },
     }
     .None
@@ -170,7 +170,7 @@ priv fn watch_backoff(seconds: u64, failed: u64) -> u64 {
 priv fn next_watch_cause(w: Watch) -> Option<str> needs { WatchDeps, std.sys.Clock } fails { clikit.Fault } {
     let seen = watched_signature(w)?
     if !(w.baseline is .Some(known) && known == seen) { return .Some(WATCH_STATE_CHANGED) }
-    let now = wall_ms()
+    let now = watch_now_ms()
     if w.retry_at is .Some(at) && now >= at { return .Some(WATCH_TRYING_AGAIN) }
     if w.unavailable_at is .Some(at) && now - at >= UNAVAILABLE_RETRY_MS { return .Some(WATCH_UNAVAILABLE_DUE) }
     .None
@@ -192,7 +192,7 @@ priv fn deliver_due(mut w: Watch, config: AriConfig) needs { WatchDeps } fails {
 /// `idleStep`: the milliseconds until the next look.
 priv fn idle_step(w: Watch, interval: u64) -> u64 needs { std.sys.Clock } {
     let .Some(at) = w.retry_at else { return interval }
-    let left = at - wall_ms()
+    let left = at - watch_now_ms()
     if left <= 0 { 0 } else { std.num.min(interval, left.to_u64()) }
 }
 
@@ -217,7 +217,7 @@ priv fn tell_once(mut w: Watch, line: str) needs { WatchDeps } {
 }
 
 /// The time of the clock on the wall in milliseconds.
-priv fn wall_ms() -> i64 needs { std.sys.Clock } {
+priv fn watch_now_ms() -> i64 needs { std.sys.Clock } {
     std.sys.Clock.wall().ns / NS_PER_MS.to_i64()
 }
 

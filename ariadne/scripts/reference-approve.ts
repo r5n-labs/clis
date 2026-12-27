@@ -4,7 +4,7 @@ import { requireOwnHome } from "./own-home";
 import { atTerminal, browsed, type Scripted, takeQuestions } from "./reference-browser";
 import type { Act } from "./reference-guard";
 import { checkout, inputFile, inputLines, loadSource, outcome, type Query } from "./reference-kit";
-import { type Described, describedCommand, type Told, told } from "./reference-memory-commands";
+import { described, type Told, told } from "./reference-memory-commands";
 import { standInForPeople } from "./reference-presence";
 
 type Json = Record<string, unknown>;
@@ -141,8 +141,11 @@ export async function approveActs(root: string): Promise<Record<string, Act>> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { approve } = await loadSource("commands/approve.ts");
   const { propose } = await loadSource("commands/propose.ts");
+  const { task } = await loadSource("commands/task.ts");
+  const { check, done, next, scope } = await loadSource("commands/gates.ts");
   const { collectInbox } = await loadSource("services/approvals/inbox.ts");
-  const cli = defineCli({ bin: "ari", commands: [approve, propose], description: "x", name: "x", version: "0" });
+  const commands = [approve, propose, task, next, check, done, scope];
+  const cli = defineCli({ bin: "ari", commands, description: "x", name: "x", version: "0" });
 
   const names = async (): Promise<Names> => {
     try {
@@ -230,13 +233,11 @@ const errorFrom = async ({ hint, message, tag }: Json): Promise<Error> => {
 
 export const approveQueries: Record<string, Query> = {
   "approve-documents": async () => {
-    const { describeCommand } = await import(join(checkout, "packages/core/src/cli/describe.ts"));
     const { approve } = await loadSource("commands/approve.ts");
     const { propose } = await loadSource("commands/propose.ts");
-    const { stableStringify } = await loadSource("domain/json.ts");
-    return [approve, propose]
-      .map((command) => describedCommand(describeCommand(command, command.name) as Described, stableStringify))
-      .join("\n");
+    const { task } = await loadSource("commands/task.ts");
+    const { check, done, next, scope } = await loadSource("commands/gates.ts");
+    return (await Promise.all([approve, propose, task, next, check, done, scope].map(described))).join("\n");
   },
   "approve-items": async () => {
     const { renderInbox, renderRefused } = await loadSource("commands/approve-render.ts");

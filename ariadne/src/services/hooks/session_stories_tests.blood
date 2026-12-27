@@ -202,7 +202,7 @@ priv const STATELESS_STEPS: str = r#"
 "#
 
 test "session: an agent reads the context, the next action and the rules of TypeScript when it starts" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("session-starts")?
         let t = std.r#test.TempDir.with_prefix("ariadne-sessions")?
         defer std.r#test.TempDir.close_quiet(move t)

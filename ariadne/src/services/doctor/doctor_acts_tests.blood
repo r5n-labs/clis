@@ -1,0 +1,83 @@
+namespace ariadne
+
+priv const DOCTOR_LEASE: str = ".git/ari/run/tasks/a.json"
+priv const GROUP_MARK: str = "<group>"
+priv const UNREADABLE_WORDS: str = " cannot be read"
+
+/// What Blood gives for the step `doctor` of the reference in the repository `root`, whose parent is the home of the
+/// user: the first of `args` holds more variables, the second names a check, and the others are its own.
+priv fn doctor_act(root: str, args: [std.json.Value]) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
+    let home = dir_name(root)
+    let more: Vec<(str, str)> = []
+    for key in object_keys(args[0]) { more.push((key.clone(), member_text(args[0], key))) }
+    if more.is_empty() { return named_check(root, home, args)? }
+    let env = fixture_env(home, more) catch { e => fail plain_fault("The check has no environment") }
+    provide { std.sys.Env.Fixed(env) } { named_check(root, home, args)? }
+}
+
+priv fn named_check(root: str, home: str, args: [std.json.Value]) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
+    if (try require_own_home(home)) is .Err(_) { fail plain_fault(HOME_REFUSAL) }
+    match text_at(args, 1) {
+        "memory" => checks_json(check_memory(root)?),
+        "run" => checks_json(run_state_checks(root, read_ari_config(root)?)?),
+        "run led" => agent_group(root, true, false)?,
+        "run left" => agent_group(root, false, false)?,
+        "run held" => agent_group(root, true, true)?,
+        "signing" => doctor_check_json(check_signing(root, read_ari_config(root)?)?),
+        "snapshots" => doctor_check_json(without_unread_words(check_snapshots(root)?)),
+        "tasks" => checks_json(check_tasks(root, read_ari_config(root)?)?),
+        "update" => checks_json(check_update(text_at(args, 2))?),
+        name => fail plain_fault("No check $name"),
+    }
+}
+
+/// `check` without the reason why something cannot be read, which holds the words of a parser.
+priv fn without_unread_words(check: DoctorCheck) -> DoctorCheck {
+    let parts: Vec<str> = []
+    for part in check.detail.split("; ") { parts.push(if (try part.split_once(UNREADABLE_WORDS)) is .Ok(halves) { "${halves.before}$UNREADABLE_WORDS" } else { part.clone() }) }
+    let out = check.clone()
+    out.detail = std.text.join(parts, "; ")
+    out
+}
+
+priv fn checks_json(checks: [DoctorCheck]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for check in checks { out.push(doctor_check_json(check)) }
+    js_list(out)
+}
+
+/// The checks of the runs while the group of an agent runs, whose first process is there or has ended. The run of its
+/// lease has ended, or it is this process.
+priv fn agent_group(root: str, has_leader: bool, runs: bool) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
+    let ready = join_path(dir_name(root), "member")
+    let script = "sleep 60 & echo $$! >'$ready'; ${if has_leader { "wait" } else { "exit 0" }}"
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true }
+    let leader = start_apart(["/bin/sh", "-c", script], root, [("PATH", "/usr/bin:/bin")], options) catch { e => fail clikit.io_fault(ERROR_TAG, "No group started", "", e) }
+    let pid = std.sys.IoChild.pid(leader).to_i64()
+    if !has_leader {
+        let _ = std.sys.IoChild.wait(move leader) ?? .Unknown
+        let told = try told_group(root, pid, has_leader, runs)
+        signal_group(pid, std.sys.SIGKILL)?
+        return told?
+    }
+    let told = try told_group(root, pid, has_leader, runs)
+    let ended = try signal_group(pid, std.sys.SIGKILL)
+    let _ = std.sys.IoChild.wait(move leader) ?? .Unknown
+    ended?
+    told?
+}
+
+priv fn told_group(root: str, pid: i64, has_leader: bool, runs: bool) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
+    let _ = appears(join_path(dir_name(root), "member"), LOOKS_FOR_FILE)
+    let path = join_path(root, DOCTOR_LEASE)
+    let lease = parse_js(read_file(path) ?? "") ?? std.json.Value.Null
+    let start: str = if has_leader { start_token(pid)? ?? "" } else { "gone" }
+    let agent: std.json.Value = js_object(with_members(json_members(member_of(lease, "agent") ?? std.json.Value.Null), [("pgid", count_json(pid.to_u64())), ("pid", count_json(pid.to_u64())), ("start", clikit.str_json(start))]))
+    let here = std.sys.Process.pid().to_i64()
+    let own: std.json.Value = if runs { count_json(here.to_u64()) } else { copied(member_of(lease, "pid") ?? std.json.Value.Null) }
+    let began: std.json.Value = if runs { clikit.opt_json(start_token(here)?) } else { copied(member_of(lease, "start") ?? std.json.Value.Null) }
+    put(path, compact_json(js_object(with_members(json_members(lease), [("agent", agent), ("pid", own), ("start", began)])))) catch { e => fail file_fault("open", path, e) }
+    let told = compact_json(checks_json(run_state_checks(root, read_ari_config(root)?)?))
+    for before in ["group ", "-g ", "-- -"] { told = told.replace("$before$pid", "$before$GROUP_MARK") }
+    parse_js(told) ?? .Null
+}

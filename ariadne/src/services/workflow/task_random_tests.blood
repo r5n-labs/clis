@@ -97,7 +97,7 @@ priv fn thrown_task_story(seed: u64, count: u64) -> Vec<std.json.Value> {
 
 @timeout(ms: 1200000)
 test "task: thrown stories of three tasks go as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         require_own_pack()?
         let r = recording("task-thrown")?
         let t = std.r#test.TempDir.with_prefix("ariadne-thrown")?

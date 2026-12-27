@@ -5,26 +5,37 @@ priv const WORKERS_HINT: str = "Pass --workers <1-$MAX_RUN_WORKERS>, or leave it
 priv const INTERVAL_RANGE: str = "--interval takes a whole number of seconds from $MIN_WATCH_INTERVAL_SECONDS to $MAX_WATCH_INTERVAL_SECONDS"
 priv const INTERVAL_HINT: str = "Pass --interval <$MIN_WATCH_INTERVAL_SECONDS-$MAX_WATCH_INTERVAL_SECONDS>, or leave it out to use run.watchIntervalSeconds (default 60)"
 
-/// What a person asked `ari run` for.
+priv fn ari_run_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "run",
+        description: "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run",
+        tier: ADVANCED_TIER,
+        options: [
+            clikit.OptionDoc { flag: "--agent", value: "value", description: "Agent name from config.agents (default: the routing for each stage)" },
+            clikit.OptionDoc { flag: "--all", description: "Run every ready task, each in its own worktree and branch, and integrate it on run.branch" },
+            clikit.OptionDoc { flag: "--interval", value: "number", description: "With --watch, seconds between checks for new work, $MIN_WATCH_INTERVAL_SECONDS to $MAX_WATCH_INTERVAL_SECONDS (default: run.watchIntervalSeconds, else 60)" },
+            clikit.OptionDoc { flag: "--model", value: "value", description: "Model for the agent, overriding its model and the routing's" },
+            clikit.OptionDoc { flag: "--report", description: "Print the newest report of 'ari run --all' in this clone, live while a run is going" },
+            clikit.OptionDoc { flag: "--task", value: "value", description: "Task id (defaults to the active task, then the next startable one)" },
+            clikit.OptionDoc { flag: "--watch", description: "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there" },
+            clikit.OptionDoc { flag: "--workers", value: "number", description: "With --all, run up to this many tasks at once, 1 to $MAX_RUN_WORKERS; more than 1 runs each task in its own worker process (default: run.workers, else 1)" },
+        ],
+        examples: [
+            "ari run --agent claude", "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json", "ari run --all --agent claude", "ari run --all --workers 2", "ari run --all --watch --interval 30",
+            "ari run --report", "ari run --json",
+        ],
+    }
+}
+
+/// What a person asked `ari run` for; `ari_run_command` says what each option does.
 priv struct RunFlags {
-    /// `--all`: "Run every ready task, each in its own worktree and branch, and integrate it on run.branch".
     all: bool = false
-    /// `--report`: "Print the newest report of 'ari run --all' in this clone, live while a run is going".
     report: bool = false
-    /// `--watch`: "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one
-    /// when new work may be there".
     watch: bool = false
-    /// `--task`: "Task id (defaults to the active task, then the next startable one)".
     task: Option<str> = .None
-    /// `--agent`: "Agent name from config.agents (default: the routing for each stage)".
     agent: Option<str> = .None
-    /// `--model`: "Model for the agent, overriding its model and the routing's".
     model: Option<str> = .None
-    /// `--workers`: "With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own
-    /// worker process (default: run.workers, else 1)".
     workers: Option<f64> = .None
-    /// `--interval`: "With --watch, seconds between checks for new work, 5 to 3600 (default:
-    /// run.watchIntervalSeconds, else 60)".
     interval: Option<f64> = .None
     json: bool = false
 }
@@ -46,9 +57,7 @@ priv enum RunAnswer {
     Watch(WatchResult),
 }
 
-/// `ari run`: "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable;
-/// --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the
-/// last such run".
+/// Does what `flags` ask for.
 priv fn perform_run(flags: RunFlags) -> RunAnswer needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     let mode = run_mode(flags)?
     if mode == .Report {
@@ -77,6 +86,17 @@ priv fn perform_run(flags: RunFlags) -> RunAnswer needs { Workflow, std.sys.Stdi
     .One(run_held_agents(root, held, RunOptions { agent, model, task, output })?)
 }
 
+/// `ari run`, as the program answers it.
+priv fn run_run(flags: RunFlags) -> clikit.Outcome needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let answer = perform_run(flags)?
+    let code: u8 = if is_run_success(answer) { 0 } else { 1 }
+    match answer {
+        .One(report) => clikit.Outcome { doc: run_report_json(report), text: render_run(report), code },
+        .Queue { report, order, ahead } => clikit.Outcome { doc: queue_report_json(report, order), text: render_queue(report, ahead), code },
+        .Watch(result) => clikit.Outcome { doc: watch_result_json(result), text: render_watch(result), code },
+    }
+}
+
 /// `runMode`: what `flags` ask for, or why they do not go together.
 priv fn run_mode(flags: RunFlags) -> RunMode fails { clikit.Fault } {
     if flags.report {
@@ -102,15 +122,6 @@ priv fn run_mode(flags: RunFlags) -> RunMode fails { clikit.Fault } {
 /// Whether `x` is a whole number from `least` to `most`.
 priv fn is_whole_from(x: f64, least: u64, most: u64) -> bool {
     x == x.trunc() && x >= least.to_f64() && x <= most.to_f64()
-}
-
-/// What `answer` prints: a document with `--json`, a text without it.
-priv fn run_answer_text(answer: RunAnswer, json: bool) -> str {
-    match answer {
-        .One(report) => if json { clikit.pretty(run_report_json(report)) } else { "${render_run(report)}\n" },
-        .Queue { report, order, ahead } => if json { clikit.pretty(queue_report_json(report, order)) } else { "${render_queue(report, ahead)}\n" },
-        .Watch(result) => if json { clikit.pretty(watch_result_json(result)) } else { "${render_watch(result)}\n" },
-    }
 }
 
 /// Whether ari ends with 0 after `answer`: the task is done, or all of them are, or it only showed a report. A watch

@@ -1,0 +1,4112 @@
+=== removed
+$ ari ["mcp"]
+exit 2 error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["help","mcp"]
+exit 2 error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["--json","mcp"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari mcp\" was removed",
+    "hint": "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["mcp","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari mcp\" was removed",
+    "hint": "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["skills"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["help","skills"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["--json","skills"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari skills\" was removed",
+    "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["skills","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari skills\" was removed",
+    "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["setup"]
+exit 2 error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["help","setup"]
+exit 2 error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["--json","setup"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari setup\" was removed",
+    "hint": "Run \"ari install\" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's \"Tuning ari to a repository\" section describes. \"ari uninstall --skills\" removes the ariadne-setup skill that ari 0.7 installed.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["setup","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari setup\" was removed",
+    "hint": "Run \"ari install\" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's \"Tuning ari to a repository\" section describes. \"ari uninstall --skills\" removes the ariadne-setup skill that ari 0.7 installed.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["new"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["help","new"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["--json","new"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari new\" was removed",
+    "hint": "Run \"ari task --new <title>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["new","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari new\" was removed",
+    "hint": "Run \"ari task --new <title>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["list"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["help","list"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["--json","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["list","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["show"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["help","show"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["--json","show"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari show\" was removed",
+    "hint": "Run \"ari task <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["show","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari show\" was removed",
+    "hint": "Run \"ari task <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["ready"]
+exit 2 error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["help","ready"]
+exit 2 error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["--json","ready"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari ready\" was removed",
+    "hint": "Run \"ari task <id> --ready\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["ready","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari ready\" was removed",
+    "hint": "Run \"ari task <id> --ready\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["start"]
+exit 2 error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["help","start"]
+exit 2 error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["--json","start"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari start\" was removed",
+    "hint": "Run \"ari task <id> --start\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["start","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari start\" was removed",
+    "hint": "Run \"ari task <id> --start\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["block"]
+exit 2 error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["help","block"]
+exit 2 error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["--json","block"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari block\" was removed",
+    "hint": "Run \"ari task <id> --block <question>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["block","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari block\" was removed",
+    "hint": "Run \"ari task <id> --block <question>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["resolve"]
+exit 2 error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["help","resolve"]
+exit 2 error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["--json","resolve"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari resolve\" was removed",
+    "hint": "A person answers a blocked task with \"ari approve <id> --answer <text>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["resolve","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari resolve\" was removed",
+    "hint": "A person answers a blocked task with \"ari approve <id> --answer <text>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["amend"]
+exit 2 error: "ari amend" was removed
+hint: A person accepts a changed contract with "ari approve <id> --contract --reason <text>".
+
+$ ari ["help","amend"]
+exit 2 error: "ari amend" was removed
+hint: A person accepts a changed contract with "ari approve <id> --contract --reason <text>".
+
+$ ari ["--json","amend"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari amend\" was removed",
+    "hint": "A person accepts a changed contract with \"ari approve <id> --contract --reason <text>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari amend" was removed
+hint: A person accepts a changed contract with "ari approve <id> --contract --reason <text>".
+
+$ ari ["amend","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari amend\" was removed",
+    "hint": "A person accepts a changed contract with \"ari approve <id> --contract --reason <text>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari amend" was removed
+hint: A person accepts a changed contract with "ari approve <id> --contract --reason <text>".
+
+$ ari ["trust"]
+exit 2 error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["help","trust"]
+exit 2 error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["--json","trust"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari trust\" was removed",
+    "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["trust","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari trust\" was removed",
+    "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["init"]
+exit 2 error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["help","init"]
+exit 2 error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["--json","init"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari init\" was removed",
+    "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["init","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari init\" was removed",
+    "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["hooks","install"]
+exit 2 error: "ari hooks install" was removed
+hint: Run "ari install --agent <name> --hooks" instead, or "ari install --git-hooks" for git.
+
+$ ari ["help","hooks","install"]
+exit 2 error: "ari hooks install" was removed
+hint: Run "ari install --agent <name> --hooks" instead, or "ari install --git-hooks" for git.
+
+$ ari ["--json","hooks","install"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks install\" was removed",
+    "hint": "Run \"ari install --agent <name> --hooks\" instead, or \"ari install --git-hooks\" for git.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks install" was removed
+hint: Run "ari install --agent <name> --hooks" instead, or "ari install --git-hooks" for git.
+
+$ ari ["hooks","install","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks install\" was removed",
+    "hint": "Run \"ari install --agent <name> --hooks\" instead, or \"ari install --git-hooks\" for git.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks install" was removed
+hint: Run "ari install --agent <name> --hooks" instead, or "ari install --git-hooks" for git.
+
+$ ari ["hooks","uninstall"]
+exit 2 error: "ari hooks uninstall" was removed
+hint: A person removes hooks with "ari uninstall --agent <name> --hooks", or "--git-hooks" for git.
+
+$ ari ["help","hooks","uninstall"]
+exit 2 error: "ari hooks uninstall" was removed
+hint: A person removes hooks with "ari uninstall --agent <name> --hooks", or "--git-hooks" for git.
+
+$ ari ["--json","hooks","uninstall"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks uninstall\" was removed",
+    "hint": "A person removes hooks with \"ari uninstall --agent <name> --hooks\", or \"--git-hooks\" for git.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks uninstall" was removed
+hint: A person removes hooks with "ari uninstall --agent <name> --hooks", or "--git-hooks" for git.
+
+$ ari ["hooks","uninstall","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks uninstall\" was removed",
+    "hint": "A person removes hooks with \"ari uninstall --agent <name> --hooks\", or \"--git-hooks\" for git.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks uninstall" was removed
+hint: A person removes hooks with "ari uninstall --agent <name> --hooks", or "--git-hooks" for git.
+
+$ ari ["hooks","list"]
+exit 2 error: "ari hooks list" was removed
+hint: Run "ari install --dry-run --json" in the repository instead; its "agents" and "gitHooks" fields list every hook integration and whether it is installed.
+
+$ ari ["help","hooks","list"]
+exit 2 error: "ari hooks list" was removed
+hint: Run "ari install --dry-run --json" in the repository instead; its "agents" and "gitHooks" fields list every hook integration and whether it is installed.
+
+$ ari ["--json","hooks","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks list\" was removed",
+    "hint": "Run \"ari install --dry-run --json\" in the repository instead; its \"agents\" and \"gitHooks\" fields list every hook integration and whether it is installed.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks list" was removed
+hint: Run "ari install --dry-run --json" in the repository instead; its "agents" and "gitHooks" fields list every hook integration and whether it is installed.
+
+$ ari ["hooks","list","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks list\" was removed",
+    "hint": "Run \"ari install --dry-run --json\" in the repository instead; its \"agents\" and \"gitHooks\" fields list every hook integration and whether it is installed.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks list" was removed
+hint: Run "ari install --dry-run --json" in the repository instead; its "agents" and "gitHooks" fields list every hook integration and whether it is installed.
+
+$ ari ["hooks"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["help","hooks"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["--json","hooks"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks\" was removed",
+    "hint": "Run \"ari install\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["hooks","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks\" was removed",
+    "hint": "Run \"ari install\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["agents","detect"]
+exit 2 error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["help","agents","detect"]
+exit 2 error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["--json","agents","detect"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari agents detect\" was removed",
+    "hint": "Run \"ari install --dry-run --json\" in a repository instead; its \"agents\" field lists each agent's binary, version and hooks.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["agents","detect","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari agents detect\" was removed",
+    "hint": "Run \"ari install --dry-run --json\" in a repository instead; its \"agents\" field lists each agent's binary, version and hooks.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["knowledge","list"]
+exit 2 error: "ari knowledge list" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["help","knowledge","list"]
+exit 2 error: "ari knowledge list" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["--json","knowledge","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge list\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge list" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["knowledge","list","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge list\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge list" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["knowledge","search"]
+exit 2 error: "ari knowledge search" was removed
+hint: Run "ari memory --search <words>" instead.
+
+$ ari ["help","knowledge","search"]
+exit 2 error: "ari knowledge search" was removed
+hint: Run "ari memory --search <words>" instead.
+
+$ ari ["--json","knowledge","search"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge search\" was removed",
+    "hint": "Run \"ari memory --search <words>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge search" was removed
+hint: Run "ari memory --search <words>" instead.
+
+$ ari ["knowledge","search","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge search\" was removed",
+    "hint": "Run \"ari memory --search <words>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge search" was removed
+hint: Run "ari memory --search <words>" instead.
+
+$ ari ["knowledge","show"]
+exit 2 error: "ari knowledge show" was removed
+hint: Run "ari memory <id>" instead.
+
+$ ari ["help","knowledge","show"]
+exit 2 error: "ari knowledge show" was removed
+hint: Run "ari memory <id>" instead.
+
+$ ari ["--json","knowledge","show"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge show\" was removed",
+    "hint": "Run \"ari memory <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge show" was removed
+hint: Run "ari memory <id>" instead.
+
+$ ari ["knowledge","show","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge show\" was removed",
+    "hint": "Run \"ari memory <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge show" was removed
+hint: Run "ari memory <id>" instead.
+
+$ ari ["knowledge","archive"]
+exit 2 error: "ari knowledge archive" was removed
+hint: Run "ari memory <id> --archive" instead.
+
+$ ari ["help","knowledge","archive"]
+exit 2 error: "ari knowledge archive" was removed
+hint: Run "ari memory <id> --archive" instead.
+
+$ ari ["--json","knowledge","archive"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge archive\" was removed",
+    "hint": "Run \"ari memory <id> --archive\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge archive" was removed
+hint: Run "ari memory <id> --archive" instead.
+
+$ ari ["knowledge","archive","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge archive\" was removed",
+    "hint": "Run \"ari memory <id> --archive\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge archive" was removed
+hint: Run "ari memory <id> --archive" instead.
+
+$ ari ["knowledge","restore"]
+exit 2 error: "ari knowledge restore" was removed
+hint: Run "ari memory <id> --unarchive" instead.
+
+$ ari ["help","knowledge","restore"]
+exit 2 error: "ari knowledge restore" was removed
+hint: Run "ari memory <id> --unarchive" instead.
+
+$ ari ["--json","knowledge","restore"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge restore\" was removed",
+    "hint": "Run \"ari memory <id> --unarchive\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge restore" was removed
+hint: Run "ari memory <id> --unarchive" instead.
+
+$ ari ["knowledge","restore","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge restore\" was removed",
+    "hint": "Run \"ari memory <id> --unarchive\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge restore" was removed
+hint: Run "ari memory <id> --unarchive" instead.
+
+$ ari ["knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["help","knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["--json","knowledge"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["knowledge","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["snapshot","list"]
+exit 2 error: "ari snapshot list" was removed
+hint: Run "ari memory --snapshots" instead.
+
+$ ari ["help","snapshot","list"]
+exit 2 error: "ari snapshot list" was removed
+hint: Run "ari memory --snapshots" instead.
+
+$ ari ["--json","snapshot","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot list\" was removed",
+    "hint": "Run \"ari memory --snapshots\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot list" was removed
+hint: Run "ari memory --snapshots" instead.
+
+$ ari ["snapshot","list","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot list\" was removed",
+    "hint": "Run \"ari memory --snapshots\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot list" was removed
+hint: Run "ari memory --snapshots" instead.
+
+$ ari ["snapshot","show"]
+exit 2 error: "ari snapshot show" was removed
+hint: Run "ari memory --snapshots <id>" instead.
+
+$ ari ["help","snapshot","show"]
+exit 2 error: "ari snapshot show" was removed
+hint: Run "ari memory --snapshots <id>" instead.
+
+$ ari ["--json","snapshot","show"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot show\" was removed",
+    "hint": "Run \"ari memory --snapshots <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot show" was removed
+hint: Run "ari memory --snapshots <id>" instead.
+
+$ ari ["snapshot","show","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot show\" was removed",
+    "hint": "Run \"ari memory --snapshots <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot show" was removed
+hint: Run "ari memory --snapshots <id>" instead.
+
+$ ari ["snapshot","restore"]
+exit 2 error: "ari snapshot restore" was removed
+hint: A person restores a snapshot with "ari memory --restore <id>".
+
+$ ari ["help","snapshot","restore"]
+exit 2 error: "ari snapshot restore" was removed
+hint: A person restores a snapshot with "ari memory --restore <id>".
+
+$ ari ["--json","snapshot","restore"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot restore\" was removed",
+    "hint": "A person restores a snapshot with \"ari memory --restore <id>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot restore" was removed
+hint: A person restores a snapshot with "ari memory --restore <id>".
+
+$ ari ["snapshot","restore","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot restore\" was removed",
+    "hint": "A person restores a snapshot with \"ari memory --restore <id>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot restore" was removed
+hint: A person restores a snapshot with "ari memory --restore <id>".
+
+$ ari ["snapshot"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["help","snapshot"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["--json","snapshot"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot\" was removed",
+    "hint": "Run \"ari memory --snapshot\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["snapshot","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot\" was removed",
+    "hint": "Run \"ari memory --snapshot\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["sleep"]
+exit 2 error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["help","sleep"]
+exit 2 error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["--json","sleep"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari sleep\" was removed",
+    "hint": "Run \"ari memory --sleep\" with the same options instead, for example \"ari memory --sleep --undo\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["sleep","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari sleep\" was removed",
+    "hint": "Run \"ari memory --sleep\" with the same options instead, for example \"ari memory --sleep --undo\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["replay"]
+exit 2 error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["help","replay"]
+exit 2 error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["--json","replay"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari replay\" was removed",
+    "hint": "Run \"ari verify --replay\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["replay","--json","more","words","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari replay\" was removed",
+    "hint": "Run \"ari verify --replay\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+=== spelt
+$ ari ["hooks","--json","install"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks install\" was removed",
+    "hint": "Run \"ari install --agent <name> --hooks\" instead, or \"ari install --git-hooks\" for git.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks install" was removed
+hint: Run "ari install --agent <name> --hooks" instead, or "ari install --git-hooks" for git.
+
+$ ari ["hooks","-x","install"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["hooks","--help","install","--agent","claude"]
+exit 2 error: "ari hooks install" was removed
+hint: Run "ari install --agent <name> --hooks" instead, or "ari install --git-hooks" for git.
+
+$ ari ["hooks","-h","uninstall"]
+exit 2 error: "ari hooks uninstall" was removed
+hint: A person removes hooks with "ari uninstall --agent <name> --hooks", or "--git-hooks" for git.
+
+$ ari ["hooks","--no-json","list"]
+exit 2 error: "ari hooks list" was removed
+hint: Run "ari install --dry-run --json" in the repository instead; its "agents" and "gitHooks" fields list every hook integration and whether it is installed.
+
+$ ari ["hooks","--json=false","list"]
+exit 2 error: "ari hooks list" was removed
+hint: Run "ari install --dry-run --json" in the repository instead; its "agents" and "gitHooks" fields list every hook integration and whether it is installed.
+
+$ ari ["hooks","--json=maybe","list"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["hooks","nothing"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["hooks","--","install"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["--","hooks","install"]
+exit 2 error: "ari hooks install" was removed
+hint: Run "ari install --agent <name> --hooks" instead, or "ari install --git-hooks" for git.
+
+$ ari ["knowledge","show","an-entry","--json"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge show\" was removed",
+    "hint": "Run \"ari memory <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge show" was removed
+hint: Run "ari memory <id>" instead.
+
+$ ari ["knowledge","-j","search","bun"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge search\" was removed",
+    "hint": "Run \"ari memory --search <words>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge search" was removed
+hint: Run "ari memory --search <words>" instead.
+
+$ ari ["snapshot","restore","20260105T100000000Z"]
+exit 2 error: "ari snapshot restore" was removed
+hint: A person restores a snapshot with "ari memory --restore <id>".
+
+$ ari ["agents","detect"]
+exit 2 error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["agents","--json","detect","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari agents detect\" was removed",
+    "hint": "Run \"ari install --dry-run --json\" in a repository instead; its \"agents\" field lists each agent's binary, version and hooks.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["agents","--","detect"]
+exit 2 error: Unexpected argument: detect
+hint: Run "ari agents --help" for usage.
+
+$ ari ["agents","detect","claude","--model","opus"]
+exit 2 error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["agents","dtect"]
+exit 2 error: Unknown command: dtect
+hint: Run "ari agents --help" for usage.
+
+$ ari ["agents","detect-it"]
+exit 2 error: Unknown command: detect-it
+hint: Run "ari agents --help" for usage.
+
+$ ari ["help","agents","detect"]
+exit 2 error: "ari agents detect" was removed
+hint: Run "ari install --dry-run --json" in a repository instead; its "agents" field lists each agent's binary, version and hooks.
+
+$ ari ["help","--all","new"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["help","new","--all"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["help","new","--all=true"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["help","new","--no-all"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["help","--bogus","new"]
+exit 2 error: Unknown option: --bogus
+hint: Run "ari help [command]" for usage.
+
+$ ari ["help","--","new"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["help","help"]
+exit 2 error: Unknown command: help
+hint: Run "ari --help" for usage.
+
+$ ari ["help","hlep"]
+exit 2 error: Unknown command: hlep
+hint: Run "ari --help" for usage.
+
+$ ari ["help","chekc","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: chekc",
+    "hint": "Did you mean \"check\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: chekc
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["--","x","--json","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["--","x","--json","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: x",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: x
+hint: Run "ari --help" for usage.
+
+$ ari ["--","x","-jj"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["--","x","--json","-j","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: x",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: x
+hint: Run "ari --help" for usage.
+
+$ ari ["--","x","-j","-j","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["--","x","--no-json","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["--","x","--json","--json","--no-json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: x",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: x
+hint: Run "ari --help" for usage.
+
+$ ari ["--","x","--json=true","--json=false"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["-j","--","x","-j","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["-j","--","x","--","-j","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: x",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: x
+hint: Run "ari --help" for usage.
+
+$ ari ["--bogus","--","x","-j","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown option: --bogus",
+    "hint": "Place command options after the command name",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown option: --bogus
+hint: Place command options after the command name
+
+$ ari ["--","x","--json","--help","--help","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["--","mcp","--help","--help"]
+exit 2 error: --help can only be provided once
+
+$ ari ["--","help","new","-j","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["--","agents","--help","--no-help"]
+exit 2 error: --help can only be provided once
+
+$ ari ["--","agents","--no-h","-h"]
+exit 2 error: --help can only be provided once
+
+$ ari ["--","agents","--help","-h"]
+exit 0 [1m[36mari agents[0m[0m
+Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mUsage:[0m[0m
+  [36mari agents[0m [35m<command>[0m [35m[options][0m
+
+[1m[33mCommands:[0m[0m
+  [36mlist[0m    List the configured agents, their roles and the routing; environment values are never shown
+  [36madd[0m     Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+  [36mremove[0m  Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["--","agents","list","--help","--no-help"]
+exit 2 error: --help can only be provided once
+
+$ ari ["New"]
+exit 2 error: Unknown command: New
+hint: Run "ari --help" for usage.
+
+$ ari ["new="]
+exit 2 error: Unknown command: new=
+hint: Did you mean "next"? Run "ari --help" for usage.
+
+$ ari ["new-task"]
+exit 2 error: Unknown command: new-task
+hint: Run "ari --help" for usage.
+
+$ ari ["--bogus","new"]
+exit 2 error: Unknown option: --bogus
+hint: Place command options after the command name
+
+$ ari ["--version","new"]
+exit 2 error: --version cannot be combined with a command
+hint: Run "ari --version" on its own.
+
+$ ari ["-i","new"]
+exit 2 error: --interactive cannot be combined with a command
+hint: Run "ari --interactive" on its own.
+
+$ ari ["chekc"]
+exit 2 error: Unknown command: chekc
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["chekc","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: chekc",
+    "hint": "Did you mean \"check\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: chekc
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["tsk","--new","Title"]
+exit 2 error: Unknown command: tsk
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["don"]
+exit 2 error: Unknown command: don
+hint: Did you mean "done" or "run"? Run "ari --help" for usage.
+
+$ ari ["aprove","some-task"]
+exit 2 error: Unknown command: aprove
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["x"]
+exit 2 error: Unknown command: x
+hint: Run "ari --help" for usage.
+
+$ ari [""]
+exit 2 error: Unknown command: 
+hint: Run "ari --help" for usage.
+
+$ ari ["-"]
+exit 2 error: Unknown command: -
+hint: Run "ari --help" for usage.
+
+$ ari ["hlep"]
+exit 2 error: Unknown command: hlep
+hint: Run "ari --help" for usage.
+
+=== thrown
+$ ari ["show","--help","-h","list"]
+exit 2 error: --help can only be provided once
+
+$ ari ["trust","--","knowledge","snapshot"]
+exit 2 error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["-j","snapshot","--json","knowledge","--no-json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["list","amend"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["updxate"]
+exit 2 error: Unknown command: updxate
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["replay","list","ready"]
+exit 2 error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["hooks"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["knowledge","trust","sleep","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["list","-j","restore","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["snapshot","--"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["skills","show","mcp"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["xcheck"]
+exit 2 error: Unknown command: xcheck
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["snapshot","--json=true","claude","--help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot\" was removed",
+    "hint": "Run \"ari memory --snapshot\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["help","setup","hooks","list"]
+exit 2 error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["-j","un"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: un",
+    "hint": "Did you mean \"uninstall\" or \"run\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: un
+hint: Did you mean "uninstall" or "run"? Run "ari --help" for usage.
+
+$ ari ["help","ntoe","list"]
+exit 2 error: Unknown command: ntoe
+hint: Did you mean "note"? Run "ari --help" for usage.
+
+$ ari ["--json","ready","show","start","help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari ready\" was removed",
+    "hint": "Run \"ari task <id> --ready\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["trust","init","-hj","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari trust\" was removed",
+    "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["--json","replay"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari replay\" was removed",
+    "hint": "Run \"ari verify --replay\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["--","dnoe","claude","-x","--help"]
+exit 2 error: Unknown command: dnoe
+hint: Did you mean "done" or "note"? Run "ari --help" for usage.
+
+$ ari ["knowledge","help","restore","-j"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["odctor","--json","block","sleep"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: odctor",
+    "hint": "Did you mean \"doctor\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: odctor
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["help","skills","--json","show"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari skills\" was removed",
+    "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["hooks","--no-json","-hj","claude"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["help","replay","-j"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari replay\" was removed",
+    "hint": "Run \"ari verify --replay\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["hoxok","-h"]
+exit 2 error: Unknown command: hoxok
+hint: Did you mean "hook"? Run "ari --help" for usage.
+
+$ ari ["snapshot","knowledge","hooks"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["sleep","list","help"]
+exit 2 error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["sleep","list","help"]
+exit 2 error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["amend","-j","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["approev","--json=true","help"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: approev",
+    "hint": "Did you mean \"approve\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: approev
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["agents"]
+exit 0 [1m[36mari agents[0m[0m
+Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mUsage:[0m[0m
+  [36mari agents[0m [35m<command>[0m [35m[options][0m
+
+[1m[33mCommands:[0m[0m
+  [36mlist[0m    List the configured agents, their roles and the routing; environment values are never shown
+  [36madd[0m     Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+  [36mremove[0m  Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["hxook","--","mcp","block"]
+exit 2 error: Unknown command: hxook
+hint: Did you mean "hook"? Run "ari --help" for usage.
+
+$ ari ["erview"]
+exit 2 error: Unknown command: erview
+hint: Did you mean "review"? Run "ari --help" for usage.
+
+$ ari ["archive","trust"]
+exit 2 error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["help","show","-h","list"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["paprove"]
+exit 2 error: Unknown command: paprove
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["search","claude","--","knowledge"]
+exit 2 error: Unknown command: search
+hint: Run "ari --help" for usage.
+
+$ ari ["tsak","--help","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: tsak",
+    "hint": "Did you mean \"task\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: tsak
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["veriyf","-hj","-x"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: veriyf",
+    "hint": "Did you mean \"verify\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: veriyf
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["reviwe","trust","claude","resolve"]
+exit 2 error: Unknown command: reviwe
+hint: Did you mean "review"? Run "ari --help" for usage.
+
+$ ari ["knowledge","list"]
+exit 2 error: "ari knowledge list" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["uninsatll","-j","show"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: uninsatll",
+    "hint": "Did you mean \"uninstall\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: uninsatll
+hint: Did you mean "uninstall"? Run "ari --help" for usage.
+
+$ ari ["help","show","-h","--json"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari show\" was removed",
+    "hint": "Run \"ari task <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["snapshot","search","archive","--help"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["nexxt","new","knowledge","hooks"]
+exit 2 error: Unknown command: nexxt
+hint: Did you mean "next"? Run "ari --help" for usage.
+
+$ ari ["help","show","agents"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["snapshot"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["doctr","knowledge"]
+exit 2 error: Unknown command: doctr
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["-j","xupdate","-hj","start","list"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["trust"]
+exit 2 error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["mcp"]
+exit 2 error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["--","noet","-x"]
+exit 2 error: Unknown command: noet
+hint: Did you mean "next" or "note"? Run "ari --help" for usage.
+
+$ ari ["show","show","claude","some-task"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["nxt","show","-h"]
+exit 2 error: Unknown command: nxt
+hint: Did you mean "next" or "note"? Run "ari --help" for usage.
+
+$ ari ["--","resolve"]
+exit 2 error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["knowledge","--json","hooks","detect"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["show","--json"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari show\" was removed",
+    "hint": "Run \"ari task <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["updtae","claude","knowledge","--agent"]
+exit 2 error: Unknown command: updtae
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["veirfy","show","--all"]
+exit 2 error: Unknown command: veirfy
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["help","mmory","snapshot"]
+exit 2 error: Unknown command: mmory
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["aents","hooks","knowledge"]
+exit 2 error: Unknown command: aents
+hint: Did you mean "agents"? Run "ari --help" for usage.
+
+$ ari ["init","show","restore","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari init\" was removed",
+    "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["reveiw","-hj","list","--no-json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["trust","help","-hj","restore"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari trust\" was removed",
+    "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["memoxry","claude","--all","show"]
+exit 2 error: Unknown command: memoxry
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["--json","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["block","--agent"]
+exit 2 error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["knowledge","knowledge","snapshot","--json"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["list","list"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["-j","restore","--agent","--"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: restore",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["apxprove","help","show"]
+exit 2 error: Unknown command: apxprove
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["archive","knowledge","replay"]
+exit 2 error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["chek","snapshot","mcp"]
+exit 2 error: Unknown command: chek
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["help","amend"]
+exit 2 error: "ari amend" was removed
+hint: A person accepts a changed contract with "ari approve <id> --contract --reason <text>".
+
+$ ari ["doen"]
+exit 2 error: Unknown command: doen
+hint: Did you mean "done"? Run "ari --help" for usage.
+
+$ ari ["start","-j","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["--json","netx","-h","--help"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+$ ari ["--json","archive","--","some-task","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: archive",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["setup","hooks","--help"]
+exit 2 error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["show"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["socpe","sleep","list","help"]
+exit 2 error: Unknown command: socpe
+hint: Did you mean "scope"? Run "ari --help" for usage.
+
+$ ari ["sxcope","--"]
+exit 2 error: Unknown command: sxcope
+hint: Did you mean "scope"? Run "ari --help" for usage.
+
+$ ari ["show","agents"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["agexnts","show","new","claude"]
+exit 2 error: Unknown command: agexnts
+hint: Did you mean "agents"? Run "ari --help" for usage.
+
+$ ari ["help","un","-x","ready","some-task"]
+exit 2 error: Unknown option: -x
+hint: Run "ari help [command]" for usage.
+
+$ ari ["sleep","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari sleep\" was removed",
+    "hint": "Run \"ari memory --sleep\" with the same options instead, for example \"ari memory --sleep --undo\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["--","reiew","hooks"]
+exit 2 error: Unknown command: reiew
+hint: Did you mean "review"? Run "ari --help" for usage.
+
+$ ari ["skills","-x","-j","claude"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari skills\" was removed",
+    "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["help","unintall","--help","-h","claude"]
+exit 2 error: --help can only be provided once
+
+$ ari ["list","trust"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["restore","replay"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["verxify"]
+exit 2 error: Unknown command: verxify
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["dne"]
+exit 2 error: Unknown command: dne
+hint: Did you mean "done"? Run "ari --help" for usage.
+
+$ ari ["-j","reveiw","-h","knowledge"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: reveiw",
+    "hint": "Did you mean \"review\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: reveiw
+hint: Did you mean "review"? Run "ari --help" for usage.
+
+$ ari ["knowledge","setup","hooks","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["sleep"]
+exit 2 error: "ari sleep" was removed
+hint: Run "ari memory --sleep" with the same options instead, for example "ari memory --sleep --undo".
+
+$ ari ["--json","detect"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: detect",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: detect
+hint: Run "ari --help" for usage.
+
+$ ari ["-j","trust","list","--no-json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["restore","-h"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["txask","skills","replay","help"]
+exit 2 error: Unknown command: txask
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["scoe","snapshot","agents","knowledge"]
+exit 2 error: Unknown command: scoe
+hint: Did you mean "scope"? Run "ari --help" for usage.
+
+$ ari ["porpose","agents","-x"]
+exit 2 error: Unknown command: porpose
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["help","apprve"]
+exit 2 error: Unknown command: apprve
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["-j","trust","--","list","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari trust\" was removed",
+    "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["skills","snapshot","--no-json"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["--","mcp","some-task","amend","--no-json"]
+exit 2 error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["verfy","some-task","list"]
+exit 2 error: Unknown command: verfy
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["show","help","some-task"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["pxropose","list"]
+exit 2 error: Unknown command: pxropose
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["snapshot","setup","snapshot","hooks"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["restore","setup"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["contxext","some-task","amend","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: contxext",
+    "hint": "Did you mean \"context\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: contxext
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["archive"]
+exit 2 error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["show","list","restore"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["agents"]
+exit 0 [1m[36mari agents[0m[0m
+Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mUsage:[0m[0m
+  [36mari agents[0m [35m<command>[0m [35m[options][0m
+
+[1m[33mCommands:[0m[0m
+  [36mlist[0m    List the configured agents, their roles and the routing; environment values are never shown
+  [36madd[0m     Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+  [36mremove[0m  Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["snapshot"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["snapshot","--help","-h","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--help can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --help can only be provided once
+
+$ ari ["hooks","trust"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["skills","trust"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["detect","-h","some-task"]
+exit 2 error: Unknown command: detect
+hint: Run "ari --help" for usage.
+
+$ ari ["show"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["help","agents","mcp","knowledge"]
+exit 2 error: Unknown command: mcp
+hint: Run "ari agents --help" for usage.
+
+$ ari ["knowledge","--all"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["snapshot","--agent","archive"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["xcontext","ready","claude","list"]
+exit 2 error: Unknown command: xcontext
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["ready","start","--agent"]
+exit 2 error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["help","instll","--agent","--all"]
+exit 2 error: Unknown option: --agent
+hint: Run "ari help [command]" for usage.
+
+$ ari ["help","xcontext","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: xcontext",
+    "hint": "Did you mean \"context\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: xcontext
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["--json","proose","snapshot","--all"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: proose",
+    "hint": "Did you mean \"propose\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: proose
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["verfiy","-j","sleep","-h"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: verfiy",
+    "hint": "Did you mean \"verify\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: verfiy
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["doctro"]
+exit 2 error: Unknown command: doctro
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["--json","atsk","--"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: atsk",
+    "hint": "Did you mean \"task\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: atsk
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["nexxt","-j","snapshot"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: nexxt",
+    "hint": "Did you mean \"next\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: nexxt
+hint: Did you mean "next"? Run "ari --help" for usage.
+
+$ ari ["init","-h","install"]
+exit 2 error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["insall","restore","knowledge","help"]
+exit 2 error: Unknown command: insall
+hint: Did you mean "install"? Run "ari --help" for usage.
+
+$ ari ["xnext"]
+exit 2 error: Unknown command: xnext
+hint: Did you mean "next"? Run "ari --help" for usage.
+
+$ ari ["search","--help","--no-json","--help"]
+exit 2 error: --help can only be provided once
+
+$ ari ["knowledge","--json=true","knowledge"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["show","hooks","trust","--agent"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["meory","new"]
+exit 2 error: Unknown command: meory
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["hooks","help","claude","sleep"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["restore","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: restore",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["-j","replay","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["help","detect","list","knowledge"]
+exit 2 error: Unknown command: detect
+hint: Run "ari --help" for usage.
+
+$ ari ["knowledge","snapshot"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["knowledge","-j","archive"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge archive\" was removed",
+    "hint": "Run \"ari memory <id> --archive\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge archive" was removed
+hint: Run "ari memory <id> --archive" instead.
+
+$ ari ["propse","--agent","uninstall","some-task"]
+exit 2 error: Unknown command: propse
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["--","apprxove"]
+exit 2 error: Unknown command: apprxove
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["axgents","claude","-j","skills"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: axgents",
+    "hint": "Did you mean \"agents\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: axgents
+hint: Did you mean "agents"? Run "ari --help" for usage.
+
+$ ari ["mcp","resolve","--json=true","-x"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari mcp\" was removed",
+    "hint": "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["knowledge","mcp"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["--","xmemory","list","-hj","some-task"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: xmemory",
+    "hint": "Did you mean \"memory\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: xmemory
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["list","snapshot"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["-j","trust"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari trust\" was removed",
+    "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["appove","knowledge","restore","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: appove",
+    "hint": "Did you mean \"approve\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: appove
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["--json","new","--agent","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["odne","--json","list"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: odne",
+    "hint": "Did you mean \"done\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: odne
+hint: Did you mean "done"? Run "ari --help" for usage.
+
+$ ari ["ready","--no-json","list"]
+exit 2 error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["hooks","help","knowledge"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["proose","ready","hooks"]
+exit 2 error: Unknown command: proose
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["detect"]
+exit 2 error: Unknown command: detect
+hint: Run "ari --help" for usage.
+
+$ ari ["show","list","claude"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["upate","-j","--","snapshot"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: upate",
+    "hint": "Did you mean \"update\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: upate
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["restore","amend"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["-j","show"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari show\" was removed",
+    "hint": "Run \"ari task <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["trust"]
+exit 2 error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["new"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["list","amend","setup","list"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["snapshot"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["restore"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["doe","-hj","--all","-x"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: doe",
+    "hint": "Did you mean \"done\" or \"note\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: doe
+hint: Did you mean "done" or "note"? Run "ari --help" for usage.
+
+$ ari ["hooks","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks\" was removed",
+    "hint": "Run \"ari install\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["chek"]
+exit 2 error: Unknown command: chek
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["scoxpe","ready","amend","-h"]
+exit 2 error: Unknown command: scoxpe
+hint: Did you mean "scope"? Run "ari --help" for usage.
+
+$ ari ["-j","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["propse","hooks"]
+exit 2 error: Unknown command: propse
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["block","restore","-h","help"]
+exit 2 error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["xhook","--json=true","-j","install"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["xtask","ready"]
+exit 2 error: Unknown command: xtask
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["help","replay","restore","--all","--json"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari replay\" was removed",
+    "hint": "Run \"ari verify --replay\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["help","block","--json","claude","--all"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari block\" was removed",
+    "hint": "Run \"ari task <id> --block <question>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["list","uninstall","block"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["help","instlal","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: instlal",
+    "hint": "Did you mean \"install\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: instlal
+hint: Did you mean "install"? Run "ari --help" for usage.
+
+$ ari ["show"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["hooks","-j","hooks","claude"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari hooks\" was removed",
+    "hint": "Run \"ari install\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["help","restore","--no-json","hooks","--help"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["setup","skills","show"]
+exit 2 error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["resolve"]
+exit 2 error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["help","replay","some-task","list","start"]
+exit 2 error: "ari replay" was removed
+hint: Run "ari verify --replay" instead.
+
+$ ari ["list","-x"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["--","search"]
+exit 2 error: Unknown command: search
+hint: Run "ari --help" for usage.
+
+$ ari ["skills","snapshot","-x","show"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["--","hooks"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["ocntext"]
+exit 2 error: Unknown command: ocntext
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["--json","updaxte","knowledge","--all"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: updaxte",
+    "hint": "Did you mean \"update\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: updaxte
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["--","list","agents","ready"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["hoko","--agent","-h","list"]
+exit 2 error: Unknown command: hoko
+hint: Did you mean "hook"? Run "ari --help" for usage.
+
+$ ari ["xscope","hooks","list","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: xscope",
+    "hint": "Did you mean \"scope\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: xscope
+hint: Did you mean "scope"? Run "ari --help" for usage.
+
+$ ari ["nxt"]
+exit 2 error: Unknown command: nxt
+hint: Did you mean "next" or "note"? Run "ari --help" for usage.
+
+$ ari ["start","--help","--json"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari start\" was removed",
+    "hint": "Run \"ari task <id> --start\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["vexrify","--help","--agent"]
+exit 2 error: Unknown command: vexrify
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["knowledge","knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["knowledge","--agent","some-task"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["taxsk","search"]
+exit 2 error: Unknown command: taxsk
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["--","new","--agent","hooks"]
+exit 2 error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["snapshot","some-task"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["restore","resolve","archive"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["hooks","-hj","--json=true","amend"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["proose","knowledge","-x","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: proose",
+    "hint": "Did you mean \"propose\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: proose
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["xhook","help","--","claude"]
+exit 2 error: Unknown command: xhook
+hint: Did you mean "hook"? Run "ari --help" for usage.
+
+$ ari ["-j","updte","show"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: updte",
+    "hint": "Did you mean \"update\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: updte
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["revixew","--json","-x","claude"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: revixew",
+    "hint": "Did you mean \"review\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: revixew
+hint: Did you mean "review"? Run "ari --help" for usage.
+
+$ ari ["propxose","archive"]
+exit 2 error: Unknown command: propxose
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["list","sleep","hooks"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["ready"]
+exit 2 error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["memoyr","uninstall","snapshot"]
+exit 2 error: Unknown command: memoyr
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["help","block"]
+exit 2 error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["snapshot","amend","knowledge"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["knowledge","--json","new","mcp"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["resolve","--json=true","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["upate","sleep"]
+exit 2 error: Unknown command: upate
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["-j","block","restore","--all","some-task"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari block\" was removed",
+    "hint": "Run \"ari task <id> --block <question>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["ocntext"]
+exit 2 error: Unknown command: ocntext
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["list","help","agents"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["knowledge","block"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["list","-x","knowledge"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["help","restore","-x","-x","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "-x can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: -x can only be provided once
+
+$ ari ["--json","mmeory"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: mmeory",
+    "hint": "Did you mean \"memory\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: mmeory
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["intall"]
+exit 2 error: Unknown command: intall
+hint: Did you mean "install"? Run "ari --help" for usage.
+
+$ ari ["list"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["txask","--json","knowledge","-x"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: txask",
+    "hint": "Did you mean \"task\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: txask
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["--json","list","show","show","--"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["xtask","--json=true","--json=true","restore"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["knowledge","block"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["start","--help","agents","--agent"]
+exit 2 error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["urn","search","--agent"]
+exit 2 error: Unknown command: urn
+hint: Did you mean "run"? Run "ari --help" for usage.
+
+$ ari ["apprve","new"]
+exit 2 error: Unknown command: apprve
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["show","list"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["hooks","show","--json=true","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["ask"]
+exit 2 error: Unknown command: ask
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["hooks","snapshot"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["uninstll","claude","list"]
+exit 2 error: Unknown command: uninstll
+hint: Did you mean "uninstall"? Run "ari --help" for usage.
+
+$ ari ["--json","ceck","list"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ceck",
+    "hint": "Did you mean \"check\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: ceck
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["start","list"]
+exit 2 error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["help","meomry","-x","--agent","hooks"]
+exit 2 error: Unknown option: -x
+hint: Run "ari help [command]" for usage.
+
+$ ari ["netx","help","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: netx",
+    "hint": "Did you mean \"next\" or \"note\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: netx
+hint: Did you mean "next" or "note"? Run "ari --help" for usage.
+
+$ ari ["docotr","trust","--"]
+exit 2 error: Unknown command: docotr
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["xnote"]
+exit 2 error: Unknown command: xnote
+hint: Did you mean "note"? Run "ari --help" for usage.
+
+$ ari ["help","snapshot","list","uninstall"]
+exit 2 error: "ari snapshot list" was removed
+hint: Run "ari memory --snapshots" instead.
+
+$ ari ["knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["xverify","show","detect"]
+exit 2 error: Unknown command: xverify
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["hooks","show"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["mcp","uninstall","search","-x"]
+exit 2 error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["--json","show"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari show\" was removed",
+    "hint": "Run \"ari task <id>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["help","show","skills","claude"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["search"]
+exit 2 error: Unknown command: search
+hint: Run "ari --help" for usage.
+
+$ ari ["resolve","-hj","list","amend"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari resolve\" was removed",
+    "hint": "A person answers a blocked task with \"ari approve <id> --answer <text>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["search"]
+exit 2 error: Unknown command: search
+hint: Run "ari --help" for usage.
+
+$ ari ["show"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["resolve","setup","agents"]
+exit 2 error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["start","-x","--json"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari start\" was removed",
+    "hint": "Run \"ari task <id> --start\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["archive","block"]
+exit 2 error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["heck"]
+exit 2 error: Unknown command: heck
+hint: Did you mean "check" or "hook"? Run "ari --help" for usage.
+
+$ ari ["docotr","claude","--help"]
+exit 2 error: Unknown command: docotr
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["hooks"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["--json","insall","init","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["memoyr","setup"]
+exit 2 error: Unknown command: memoyr
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["init"]
+exit 2 error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["-j","mcp","archive","trust"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari mcp\" was removed",
+    "hint": "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["verixfy","mcp","hooks"]
+exit 2 error: Unknown command: verixfy
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["mmory","--help","--"]
+exit 2 error: Unknown command: mmory
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["show","knowledge","knowledge"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["-j","ook","block","--","start"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: ook",
+    "hint": "Did you mean \"hook\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: ook
+hint: Did you mean "hook"? Run "ari --help" for usage.
+
+$ ari ["--","snapshot"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["knowledge","--no-json","knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["help","knowledge","list","--"]
+exit 2 error: "ari knowledge list" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["dotor","--json","--agent","some-task"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: dotor",
+    "hint": "Did you mean \"doctor\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: dotor
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["noxte"]
+exit 2 error: Unknown command: noxte
+hint: Did you mean "note" or "next"? Run "ari --help" for usage.
+
+$ ari ["knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["start","mcp","--all","-h"]
+exit 2 error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["trust","restore","-j","hooks"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari trust\" was removed",
+    "hint": "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["show"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["list","new","claude","--"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["start","new","show","knowledge"]
+exit 2 error: "ari start" was removed
+hint: Run "ari task <id> --start" instead.
+
+$ ari ["snapshot","--no-json","knowledge"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["agents"]
+exit 0 [1m[36mari agents[0m[0m
+Configure the agents that 'ari run' and 'ari review' start
+
+[1m[33mUsage:[0m[0m
+  [36mari agents[0m [35m<command>[0m [35m[options][0m
+
+[1m[33mCommands:[0m[0m
+  [36mlist[0m    List the configured agents, their roles and the routing; environment values are never shown
+  [36madd[0m     Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json
+  [36mremove[0m  Remove an agent from .ari/config.json unless the routing or the review gate still names it
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["apxprove"]
+exit 2 error: Unknown command: apxprove
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["show","snapshot","--no-json","list"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["resolve","--help"]
+exit 2 error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["show","-x"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["skills","--json=true","-h"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari skills\" was removed",
+    "hint": "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["-j","taxsk","snapshot","knowledge","snapshot"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: taxsk",
+    "hint": "Did you mean \"task\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: taxsk
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["help","knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["chexck"]
+exit 2 error: Unknown command: chexck
+hint: Did you mean "check"? Run "ari --help" for usage.
+
+$ ari ["snapshot","-x","--all"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["hooks"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["knowledge","-h","knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["--","hoko","hooks","--agent","claude"]
+exit 2 error: Unknown command: hoko
+hint: Did you mean "hook"? Run "ari --help" for usage.
+
+$ ari ["emory","list"]
+exit 2 error: Unknown command: emory
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["list","sleep","-h","-x"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["new","help","-x","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari new\" was removed",
+    "hint": "Run \"ari task --new <title>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari new" was removed
+hint: Run "ari task --new <title>" instead.
+
+$ ari ["list","list","agents","knowledge"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["knowledge","--","install","--json=true"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["init","install","--help","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari init\" was removed",
+    "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["search","ready","ready","snapshot"]
+exit 2 error: Unknown command: search
+hint: Run "ari --help" for usage.
+
+$ ari ["evrify"]
+exit 2 error: Unknown command: evrify
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["contetx","detect"]
+exit 2 error: Unknown command: contetx
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["xhook","-j","-x","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["help","ready"]
+exit 2 error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["tak"]
+exit 2 error: Unknown command: tak
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["knowledge","-h","snapshot","some-task"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["restore","knowledge","knowledge","--no-json"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["show","-hj","--json=true","--"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["knowledge","--agent"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["tsak","--json","list"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: tsak",
+    "hint": "Did you mean \"task\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: tsak
+hint: Did you mean "task"? Run "ari --help" for usage.
+
+$ ari ["knowledge","new"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["hooks","replay"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["--","sxcope"]
+exit 2 error: Unknown command: sxcope
+hint: Did you mean "scope"? Run "ari --help" for usage.
+
+$ ari ["help","prpose"]
+exit 2 error: Unknown command: prpose
+hint: Did you mean "propose"? Run "ari --help" for usage.
+
+$ ari ["show","hooks"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["mcp"]
+exit 2 error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["urn","snapshot"]
+exit 2 error: Unknown command: urn
+hint: Did you mean "run"? Run "ari --help" for usage.
+
+$ ari ["block","some-task"]
+exit 2 error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["knowledge","--json","--json=true","--"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["-j","resolve","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["-j","list","help","help","uninstall"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["noe","hooks"]
+exit 2 error: Unknown command: noe
+hint: Did you mean "note" or "done"? Run "ari --help" for usage.
+
+$ ari ["--","trust","--all","uninstall","knowledge"]
+exit 2 error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["help","search","--json=true","list","some-task"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: search",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: search
+hint: Run "ari --help" for usage.
+
+$ ari ["ready","snapshot","claude"]
+exit 2 error: "ari ready" was removed
+hint: Run "ari task <id> --ready" instead.
+
+$ ari ["init","replay"]
+exit 2 error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["ote","--all"]
+exit 2 error: Unknown command: ote
+hint: Did you mean "note" or "done"? Run "ari --help" for usage.
+
+$ ari ["uxpdate","knowledge"]
+exit 2 error: Unknown command: uxpdate
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["--","list","some-task","some-task"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["hoxok","help"]
+exit 2 error: Unknown command: hoxok
+hint: Did you mean "hook"? Run "ari --help" for usage.
+
+$ ari ["revew","some-task"]
+exit 2 error: Unknown command: revew
+hint: Did you mean "review"? Run "ari --help" for usage.
+
+$ ari ["help","list"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["mmory","resolve","restore","--json"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: mmory",
+    "hint": "Did you mean \"memory\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: mmory
+hint: Did you mean "memory"? Run "ari --help" for usage.
+
+$ ari ["-j","list","list","knowledge","--all"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["amend","setup"]
+exit 2 error: "ari amend" was removed
+hint: A person accepts a changed contract with "ari approve <id> --contract --reason <text>".
+
+$ ari ["contxet","agents","knowledge"]
+exit 2 error: Unknown command: contxet
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["veriyf","-j","knowledge"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: veriyf",
+    "hint": "Did you mean \"verify\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: veriyf
+hint: Did you mean "verify"? Run "ari --help" for usage.
+
+$ ari ["hooks","knowledge","knowledge"]
+exit 2 error: "ari hooks" was removed
+hint: Run "ari install" instead.
+
+$ ari ["--json","vrify","knowledge","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "--json can only be provided once",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: --json can only be provided once
+
+$ ari ["-j","snapshot"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot\" was removed",
+    "hint": "Run \"ari memory --snapshot\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["setup","-h","setup","help"]
+exit 2 error: "ari setup" was removed
+hint: Run "ari install" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's "Tuning ari to a repository" section describes. "ari uninstall --skills" removes the ariadne-setup skill that ari 0.7 installed.
+
+$ ari ["rxun","restore"]
+exit 2 error: Unknown command: rxun
+hint: Did you mean "run"? Run "ari --help" for usage.
+
+$ ari ["doxctor"]
+exit 2 error: Unknown command: doxctor
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["archive","some-task","amend","block"]
+exit 2 error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["init","help","-j","--all"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari init\" was removed",
+    "hint": "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari init" was removed
+hint: Run "ari install" instead. It creates .ari/ and the AGENTS.md block when they are missing; "--agent <names> --hooks" replaces "--agents <names>".
+
+$ ari ["upate","list","-j"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: upate",
+    "hint": "Did you mean \"update\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: upate
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["rxun","help"]
+exit 2 error: Unknown command: rxun
+hint: Did you mean "run"? Run "ari --help" for usage.
+
+$ ari ["help","doe"]
+exit 2 error: Unknown command: doe
+hint: Did you mean "done" or "note"? Run "ari --help" for usage.
+
+$ ari ["help","list","show"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["resolve"]
+exit 2 error: "ari resolve" was removed
+hint: A person answers a blocked task with "ari approve <id> --answer <text>".
+
+$ ari ["snapshot","-j","help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot\" was removed",
+    "hint": "Run \"ari memory --snapshot\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["restore","snapshot","knowledge"]
+exit 2 error: Unknown command: restore
+hint: Run "ari --help" for usage.
+
+$ ari ["mcp","show","help","show"]
+exit 2 error: "ari mcp" was removed
+hint: The ari CLI now covers every tool of the MCP server. Run "ari uninstall --mcp --skills" to remove what ari 0.7 registered here, and add "--scope user" for your home directory. A server you added to Claude Code yourself goes with "claude mcp remove --scope user ari".
+
+$ ari ["snapshot","restore","-hj"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot restore\" was removed",
+    "hint": "A person restores a snapshot with \"ari memory --restore <id>\".",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot restore" was removed
+hint: A person restores a snapshot with "ari memory --restore <id>".
+
+$ ari ["snapshot"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["knowledge","--all"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["pdate","snapshot","mcp"]
+exit 2 error: Unknown command: pdate
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["-j","un"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: un",
+    "hint": "Did you mean \"uninstall\" or \"run\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: un
+hint: Did you mean "uninstall" or "run"? Run "ari --help" for usage.
+
+$ ari ["enxt","list"]
+exit 2 error: Unknown command: enxt
+hint: Did you mean "next"? Run "ari --help" for usage.
+
+$ ari ["updaet","hooks"]
+exit 2 error: Unknown command: updaet
+hint: Did you mean "update"? Run "ari --help" for usage.
+
+$ ari ["block","-j","setup","list"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari block\" was removed",
+    "hint": "Run \"ari task <id> --block <question>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["erview","--json=true"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: erview",
+    "hint": "Did you mean \"review\"? Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: erview
+hint: Did you mean "review"? Run "ari --help" for usage.
+
+$ ari ["contxet"]
+exit 2 error: Unknown command: contxet
+hint: Did you mean "context"? Run "ari --help" for usage.
+
+$ ari ["docor"]
+exit 2 error: Unknown command: docor
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["knowledge","--json=true","--","help"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari knowledge\" was removed",
+    "hint": "Run \"ari memory\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["help","knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["--","show","-h","install"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["detect"]
+exit 2 error: Unknown command: detect
+hint: Run "ari --help" for usage.
+
+$ ari ["knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["show","--help","mcp"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["nexxt","--","claude","block"]
+exit 2 error: Unknown command: nexxt
+hint: Did you mean "next"? Run "ari --help" for usage.
+
+$ ari ["knowledge"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["show","knowledge","hooks"]
+exit 2 error: "ari show" was removed
+hint: Run "ari task <id>" instead.
+
+$ ari ["help","dotcor"]
+exit 2 error: Unknown command: dotcor
+hint: Did you mean "doctor"? Run "ari --help" for usage.
+
+$ ari ["trust"]
+exit 2 error: "ari trust" was removed
+hint: A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.
+
+$ ari ["help","uninstlal"]
+exit 2 error: Unknown command: uninstlal
+hint: Did you mean "uninstall"? Run "ari --help" for usage.
+
+$ ari ["list","hooks","show","sleep"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["archive","uninstall","--json","--agent"]
+exit 2 {
+  "error": {
+    "_tag": "UsageError",
+    "message": "Unknown command: archive",
+    "hint": "Run \"ari --help\" for usage.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["block","some-task","-hj","snapshot"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari block\" was removed",
+    "hint": "Run \"ari task <id> --block <question>\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari block" was removed
+hint: Run "ari task <id> --block <question>" instead.
+
+$ ari ["skills"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["uninstaxll"]
+exit 2 error: Unknown command: uninstaxll
+hint: Did you mean "uninstall" or "install"? Run "ari --help" for usage.
+
+$ ari ["list","hooks","restore"]
+exit 2 error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["appove"]
+exit 2 error: Unknown command: appove
+hint: Did you mean "approve"? Run "ari --help" for usage.
+
+$ ari ["skills","skills","--help"]
+exit 2 error: "ari skills" was removed
+hint: ari's hooks and its AGENTS.md block now carry what the skills taught. Run "ari uninstall --mcp --skills" to remove what ari 0.7 installed here, and add "--scope user" for your home directory.
+
+$ ari ["amend","hooks","sleep"]
+exit 2 error: "ari amend" was removed
+hint: A person accepts a changed contract with "ari approve <id> --contract --reason <text>".
+
+$ ari ["-j","list","show","knowledge","detect"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari list\" was removed",
+    "hint": "Run \"ari task\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari list" was removed
+hint: Run "ari task" instead.
+
+$ ari ["-j","snapshot","knowledge","--agent"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot\" was removed",
+    "hint": "Run \"ari memory --snapshot\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["snapshot","some-task","--json=true","--"]
+exit 2 {
+  "error": {
+    "_tag": "RetiredCommand",
+    "message": "\"ari snapshot\" was removed",
+    "hint": "Run \"ari memory --snapshot\" instead.",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["knowledge","ready","init","--agent"]
+exit 2 error: "ari knowledge" was removed
+hint: Run "ari memory" instead.
+
+$ ari ["archive","restore","help"]
+exit 2 error: Unknown command: archive
+hint: Run "ari --help" for usage.
+
+$ ari ["snapshot","-h"]
+exit 2 error: "ari snapshot" was removed
+hint: Run "ari memory --snapshot" instead.
+
+$ ari ["csope","hooks","claude","--no-json"]
+exit 2 error: Unknown command: csope
+hint: Did you mean "scope"? Run "ari --help" for usage.
+

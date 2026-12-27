@@ -142,6 +142,8 @@ priv fn masked_text(text: str, s: QueueScene) -> str {
         .replace("\"pid\":${s.pid},", "\"pid\":<pid>,")
         .replace("pid\\\": ${s.pid},", "pid\\\": <pid>,")
         .replace("(pid ${s.pid},", "(pid <pid>,")
+        .replace("(pid ${s.pid})", "(pid <pid>)")
+        .replace("process ${s.pid} is gone", "process <pid> is gone")
 }
 
 /// The acts that ask nothing about the place of the files of the runs.
@@ -151,6 +153,7 @@ priv const PATHLESS_ACTS: [str; 13] = [
 
 priv fn queue_act(root: str, what: str, args: [std.json.Value]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
     match what {
+        "doctor" => doctor_act(root, args)?,
         "files" => {
             let lines: Vec<str> = []
             add_contents_under(std.path.join(root, text_at(args, 0)), "", mut lines)?

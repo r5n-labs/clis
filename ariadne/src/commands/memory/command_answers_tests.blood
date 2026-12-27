@@ -6,76 +6,10 @@ priv bundle Seated = { Guard, Store, UserPlaces, clikit.Console, std.os.Libc }
 priv const COMMAND_PLACES: [str; 9] = [".ari/designs", ".ari/knowledge", ".ari/tasks", "docs", ".git/ari/journal", ".git/ari/local", ".git/ari/locks", ".git/ari/sleep", ".git/ari/snapshots"]
 priv const JSON_FLAG: str = "--json"
 
-/// The name that TypeScript gives the option `flag`: `dryRun` for `--dry-run`.
-priv fn option_member(flag: str) -> str {
-    let parts = flag[2..].clone().split("-")
-    let out = parts[0].clone()
-    for i in 1..parts.len() { out.push("${parts[i][..1].upper()}${parts[i][1..]}") }
-    out
-}
-
-/// The options of `words` as `doc` declares them, with the names of TypeScript, and the operands. The parser
-/// of the program itself comes with another slice.
+/// The options of `words` as the program reads them for `doc`, and the operands.
 priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, Vec<str>) fails { clikit.Fault } {
-    let flags: Vec<(str, std.json.Value)> = []
-    let operands: Vec<str> = []
-    let i: u64 = 0
-    while i < words.len {
-        let word = words[i].clone()
-        i += 1
-        if word == JSON_FLAG { continue }
-        if !word.starts_with("--") {
-            operands.push(word)
-            continue
-        }
-        let known = false
-        for option in doc.options {
-            if option.flag != word { continue }
-            known = true
-            if option.value.is_empty() {
-                flags.push((option_member(word), std.json.Value.Bool(true)))
-                continue
-            }
-            flags.push((option_member(word), clikit.str_json(words[i])))
-            i += 1
-        }
-        if !known { fail plain_fault("${doc.name} has no option $word") }
-    }
-    (js_object(flags), operands)
-}
-
-priv fn asked_note_flags(flags: std.json.Value) -> NoteFlags {
-    NoteFlags {
-        file: flag_text(flags, "file"),
-        force: is_on(flags, "force"),
-        global: is_on(flags, "global"),
-        kind: flag_text(flags, "kind"),
-        local: is_on(flags, "local"),
-        scope: flag_text(flags, "scope"),
-        stdin: is_on(flags, "stdin"),
-        supersedes: flag_text(flags, "supersedes"),
-    }
-}
-
-/// Runs the command line `words`, without the name of the program.
-priv fn run_words(words: [str], json: bool) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
-    let rest = words[1..].to_vec()
-    match words[0] {
-        "note" => {
-            let (flags, operands) = command_words(note_command(), rest)?
-            run_note(asked_note_flags(flags), operands)?
-        },
-        "context" => {
-            let (flags, operands) = command_words(context_command(), rest)?
-            let budget: Option<f64> = if flag_text(flags, "budget") is .Some(text) { .Some(js_number_value(text)) } else { .None }
-            run_context(operand_at(operands, 0), budget)?
-        },
-        "memory" => {
-            let (flags, operands) = command_words(memory_command(), rest)?
-            run_memory(asked_flags(flags), operands, json)?
-        },
-        _ => fail plain_fault("No command ${words[0]}"),
-    }
+    let call = command_call(doc, words, words.any({ word => word == JSON_FLAG }))?
+    (copied(call.options), call.operands.clone())
 }
 
 /// What a caller sees of the command line `args[1..]` in the working tree that `args[0]` names: the exit
@@ -86,8 +20,8 @@ priv fn ari_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { 
     let json = words.contains(JSON_FLAG)
     let is_terminal = args[0].get_view("tty") is .Some(.Bool(true))
     let owners: Map<str, u32> = Map.new()
-    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet } {
-        let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words, json) } } else { provide { JsonConsole } { try run_words(words, json) } }
+    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
+        let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words) } } else { provide { JsonConsole } { try run_words(words) } }
         let seen = clikit.captured(0)
         match ran {
             .Ok(outcome) => {
@@ -110,9 +44,9 @@ priv fn browse_answer(root: str, args: [std.json.Value]) -> std.json.Value needs
     let script: Vec<str> = []
     for answer in items_of(args[1]) { script.push(compact_json(answer)) }
     let owners: Map<str, u32> = Map.new()
-    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet } {
+    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
-            let ran = try run_words(["memory", "--browse"], false)
+            let ran = try run_words(["memory", "--browse"])
             let seen: Vec<std.json.Value> = []
             for line in SeatControl.lines() { seen.push(parse_js(line) ?? .Null) }
             let (code, out): (u8, str) = match ran { .Ok(outcome) => (outcome.code, outcome.text.clone()), .Err(f) => (f.code, "") }
@@ -124,14 +58,20 @@ priv fn browse_answer(root: str, args: [std.json.Value]) -> std.json.Value needs
 /// What Blood gives for the step `name` of the query `memory-commands`: the command line `ari`, the browser, or a step
 /// of the query `import`.
 priv fn command_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Seated } fails { clikit.Fault } {
-    if name != "ari" && name != "browse" { return import_act(root, name, args)? }
+    if name == "doctor" { return .Some(doctor_act(root, args)?) }
+    if !["ari", "browse", "grantTrust", "trustState"].any({ own => own == name }) { return import_act(root, name, args)? }
     let home = dir_name(root)
     let more: Vec<(str, str)> = []
-    if args[0].get_view("env") is .Some(env) { for key in object_keys(env) { more.push((key.clone(), member_text(env, key))) } }
+    if args.len > 0 && args[0].get_view("env") is .Some(env) { for key in object_keys(env) { more.push((key.clone(), member_text(env, key))) } }
     let fixed = fixture_env(home, more) catch { e => fail plain_fault("The command line has no environment") }
     provide { std.sys.Env.Fixed(fixed) } {
         if (try require_own_home(home)) is .Err(_) { fail plain_fault(HOME_REFUSAL) }
-        .Some(if name == "browse" { browse_answer(root, args) } else { ari_answer(root, args)? })
+        .Some(match name {
+            "browse" => browse_answer(root, args),
+            "grantTrust" => clikit.str_json(name_of(TRUST_STATES, grant_trust(root, read_ari_config(root)?, trust_now(root)?)?.state)),
+            "trustState" => clikit.str_json(name_of(TRUST_STATES, trust_now(root)?.state)),
+            _ => ari_answer(root, args)?,
+        })
     }
 }
 
@@ -285,7 +225,11 @@ priv fn as_commands(steps: [std.json.Value]) -> Vec<std.json.Value> {
 
 /// Runs `steps` of the query `memory-commands`, as `assert_same_steps` does.
 priv fn assert_same_commands(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    let query = StepQuery { name: "memory-commands", places: COMMAND_PLACES.to_vec(), sorted: true, named: true }
+    assert_same_command_steps(mut r, title, dir, steps, kept, StepQuery { name: "memory-commands", places: COMMAND_PLACES.to_vec(), sorted: true, named: true })?
+}
+
+/// Runs `steps` of a query that knows the step `ari`, as `assert_same_steps` does.
+priv fn assert_same_command_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     std.sys.Fs.make_dir_all(home)?
     provide { std.sys.Env.Fixed(logged_git(home)?) } {

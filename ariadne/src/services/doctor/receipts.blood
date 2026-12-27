@@ -1,0 +1,107 @@
+namespace ariadne
+
+priv const RECEIPTS_CHECK: str = "receipts"
+
+/// What the receipts belong to: hooks, or what ari 0.7 installed.
+@derive(Copy, std.Eq)
+priv enum ReceiptKind { Hooks, Mcp, Skill }
+
+/// What the receipts say about the files that they are for.
+priv struct ReceiptVerdict {
+    matches: u64 = 0
+    edited: u64 = 0
+    problems: Vec<str> = []
+    fixes: Vec<str> = []
+}
+
+/// `checkReceipts`: whether every receipt in `scopes` is for a file that still holds what ari wrote, so that an
+/// uninstallation can restore it.
+priv fn check_receipts(scopes: [ScopeBase]) -> DoctorCheck needs { std.sys.Fs } {
+    let verdict = ReceiptVerdict {}
+    for scope in scopes {
+        if scope.scope != .User { judge_store(scope, .Hooks, PROJECT_RECEIPTS_STORE, mut verdict) }
+        judge_store(scope, .Mcp, MCP_RECEIPTS, mut verdict)
+        judge_store(scope, .Skill, SKILLS_RECEIPTS, mut verdict)
+    }
+    if !verdict.problems.is_empty() {
+        return doctor_warn(
+            RECEIPTS_CHECK,
+            "${std.text.join(verdict.problems, "; ")}; uninstall would remove only ari's entries instead of restoring files byte for byte",
+            std.text.join(verdict.fixes, "; "),
+        )
+    }
+    let total = verdict.matches + verdict.edited
+    if total == 0 { return doctor_pass(RECEIPTS_CHECK, "no receipts: nothing was installed through ari here") }
+    let edited: str = if verdict.edited == 0 { "" } else { "; ${verdict.edited} edited since install, which uninstall keeps" }
+    doctor_pass(RECEIPTS_CHECK, "${verdict.matches} of $total match their files$edited")
+}
+
+/// `inspectStore`.
+priv fn judge_store(scope: ScopeBase, kind: ReceiptKind, store: str, mut verdict: ReceiptVerdict) needs { std.sys.Fs } {
+    match inspect_receipts(scope.receipts, store) {
+        .Absent => {},
+        .Unreadable { path } => note_problem(mut verdict, "$path cannot be read", "rm ${shell_quoted(path)}"),
+        .Readable { receipts, .. } => for (file, receipt) in receipts { judge_receipt(scope, kind, file, receipt, mut verdict) },
+    }
+}
+
+/// `judge`: counts `receipt`, which is for `file`. One for a file that ari does not know, or cannot read, counts
+/// nowhere.
+priv fn judge_receipt(scope: ScopeBase, kind: ReceiptKind, file: str, receipt: InstallReceipt, mut verdict: ReceiptVerdict) needs { std.sys.Fs } {
+    let .Ok(text) = try settings_text(scope.base, file) else { return }
+    let .Some((agent, holds)) = receipt_owner(scope, kind, file, text) else { return }
+    let .Some(owned) = holds else { return }
+    let .Some(standing) = text else {
+        note_gone(scope, kind, file, agent, mut verdict)
+        return
+    }
+    if !owned { note_gone(scope, kind, file, agent, mut verdict) } else if standing == receipt.installed { verdict.matches += 1 } else { verdict.edited += 1 }
+}
+
+/// `describe` and `ownedBy`: the agent that `file` belongs to, and whether its `text` holds something of ari, when
+/// that can be told. `.None` for a file into which ari never wrote.
+priv fn receipt_owner(scope: ScopeBase, kind: ReceiptKind, file: str, text: Option<str>) -> Option<(HookAgent, Option<bool>)> needs { std.sys.Fs } {
+    match kind {
+        .Hooks => {
+            for adapter in hook_adapters() { if adapter.file == file { return .Some((adapter.agent, holds_ari(agent_hooks_file(scope.base, adapter, scope.receipts), text))) } }
+        },
+        .Mcp => {
+            for target in legacy_mcp_targets() {
+                if legacy_mcp_path(target, scope.scope) != .Some(file.clone()) { continue }
+                let .Some(managed) = legacy_mcp_file(target, scope) else { continue }
+                return .Some((target.agent, holds_ari(managed, text)))
+            }
+        },
+        .Skill => {
+            for target in legacy_skill_targets() {
+                for managed in legacy_skill_files(target, scope) { if managed.at.file == file { return .Some((target.agent, holds_ari(managed, text))) } }
+            }
+        },
+    }
+    .None
+}
+
+priv fn holds_ari<T: RemovableFile>(target: T, text: Option<str>) -> Option<bool> {
+    let answer = try target.is_managed(text)
+    if answer is .Ok(holds) { .Some(holds) } else { .None }
+}
+
+priv fn note_gone(scope: ScopeBase, kind: ReceiptKind, file: str, agent: HookAgent, mut verdict: ReceiptVerdict) {
+    let name = name_of(HOOK_AGENTS, agent)
+    let fix: str = match kind {
+        .Hooks => "${undo_command(.Hooks, .Some(name.clone())) ?? ""} --yes",
+        .Mcp => legacy_undo("--mcp", name, scope.scope),
+        .Skill => legacy_undo("--skills", name, scope.scope),
+    }
+    note_problem(mut verdict, "the receipt for $file (${name_of(INSTALL_SCOPES, scope.scope)}) names ari entries that are no longer there", fix)
+}
+
+/// The command that takes away what ari 0.7 installed for the agent `name`.
+priv fn legacy_undo(flag: str, name: str, scope: InstallScope) -> str {
+    "ari uninstall $flag --agent $name${if scope == .User { " --scope user" } else { "" }} --yes"
+}
+
+priv fn note_problem(mut verdict: ReceiptVerdict, problem: str, fix: str) {
+    verdict.problems.push(problem.clone())
+    if !verdict.fixes.contains(fix) { verdict.fixes.push(fix.clone()) }
+}

@@ -98,7 +98,7 @@ priv fn accepted(candidates: [Candidate], codes: [str]) -> Vec<std.json.Value> f
 }
 
 /// Files a proposal for `task` that names the state in which the task is now.
-priv fn propose_now(root: str, task: str, given: std.json.Value) needs { Workflow } fails { clikit.Fault } {
+priv fn propose_now(root: str, task: str, given: std.json.Value) needs { Storied } fails { clikit.Fault } {
     let known = try read_task_record(root, task)
     let basis = if known is .Ok(record) { proposal_basis(record) } else { ProposalBasis { history_length: 0, last_event_at: .None } }
     let onto: Option<str> = if given.get_view("onto") is .Some(name) { .Some((name.as_str() ?? "").clone()) } else { .None }
@@ -107,7 +107,7 @@ priv fn propose_now(root: str, task: str, given: std.json.Value) needs { Workflo
 }
 
 /// The steps of `inboxActs` in `scripts/reference-inbox.ts`. The step `inbox` also fails when the list that a person reads differs, which it does only with a default branch.
-priv fn inbox_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+priv fn inbox_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     match name {
         "accept" => {
             let candidates = collect_inbox(root)?.candidates
