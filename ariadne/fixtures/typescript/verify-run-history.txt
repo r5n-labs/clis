@@ -1,0 +1,237 @@
+=== finished
+finished base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+finished base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+finished all: {"failed":[],"mode":"all","ref":null}
+finished all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finished local: {"failed":[],"mode":"local","ref":null}
+finished base 326f94edf972: {"failed":[],"mode":"base","ref":"326f94edf972"}
+=== forged after the push
+forged-after-the-push base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+forged-after-the-push base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+forged-after-the-push base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed contractHash after 326f94edf972 without an accepted change","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the record changed after the task finished in 326f94edf972: contractHash, evidence; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+forged-after-the-push all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+forged-after-the-push all: {"failed":["one"],"mode":"all","ref":null}
+forged-after-the-push all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed contractHash after 326f94edf972 without an accepted change","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the record changed after the task finished in 326f94edf972: contractHash, evidence; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+forged-after-the-push local: {"failed":["one"],"mode":"local","ref":null}
+forged-after-the-push local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed contractHash after 326f94edf972 without an accepted change","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the record changed after the task finished in 326f94edf972: contractHash, evidence; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+forged-after-the-push base 326f94edf972 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+forged-after-the-push base 326f94edf972: {"failed":["one"],"mode":"base","ref":"326f94edf972"}
+forged-after-the-push base 326f94edf972 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed contractHash after 326f94edf972 without an accepted change","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the record changed after the task finished in 326f94edf972: contractHash, evidence; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+=== erased
+erased base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+erased base 8c92984ae2fa task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in 52570b90eae7; a done task stays in .ari/tasks"],"stage":null}
+erased all: {"failed":["one"],"mode":"all","ref":null}
+erased all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in 52570b90eae7; a done task stays in .ari/tasks"],"stage":null}
+erased local: {"failed":[],"mode":"local","ref":null}
+erased base 525cf71f6316: {"failed":["one"],"mode":"base","ref":"525cf71f6316"}
+erased base 525cf71f6316 task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in 52570b90eae7; a done task stays in .ari/tasks"],"stage":null}
+=== erased and made again
+erased-and-made-again base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+erased-and-made-again base 8c92984ae2fa task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in e38175e58fb5; a done task stays in .ari/tasks"],"stage":null}
+erased-and-made-again all: {"failed":["one"],"mode":"all","ref":null}
+erased-and-made-again all task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in e38175e58fb5; a done task stays in .ari/tasks"],"stage":null}
+erased-and-made-again local: {"failed":[],"mode":"local","ref":null}
+erased-and-made-again base 326f94edf972: {"failed":["one"],"mode":"base","ref":"326f94edf972"}
+erased-and-made-again base 326f94edf972 task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record rewrote history that 326f94edf972 already held","the record changed base after 326f94edf972 without an accepted change","the record of done task one was deleted in e38175e58fb5; a done task stays in .ari/tasks"],"stage":null}
+=== erased and restored
+erased-and-restored base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+erased-and-restored base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+erased-and-restored base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+erased-and-restored all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+erased-and-restored all: {"failed":[],"mode":"all","ref":null}
+erased-and-restored all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+erased-and-restored local: {"failed":[],"mode":"local","ref":null}
+erased-and-restored base 326f94edf972: {"failed":[],"mode":"base","ref":"326f94edf972"}
+erased-and-restored base e38175e58fb5 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+erased-and-restored base e38175e58fb5: {"failed":[],"mode":"base","ref":"e38175e58fb5"}
+erased-and-restored base e38175e58fb5 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== without ari
+without-ari base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+without-ari base 8c92984ae2fa task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in f8382189c1df; a done task stays in .ari/tasks"],"stage":null}
+without-ari base 8c92984ae2fa configuration: {"details":[],"path":".ari/config.json"}
+without-ari all: {"failed":["one"],"mode":"all","ref":null}
+without-ari all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in f8382189c1df; a done task stays in .ari/tasks"],"stage":null}
+without-ari local: {"failed":[],"mode":"local","ref":null}
+without-ari base 326f94edf972: {"failed":["one"],"mode":"base","ref":"326f94edf972"}
+without-ari base 326f94edf972 task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in f8382189c1df; a done task stays in .ari/tasks"],"stage":null}
+without-ari base 326f94edf972 configuration: {"details":[],"path":".ari/config.json"}
+=== deleted by a merge
+deleted-by-a-merge base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+deleted-by-a-merge base 8c92984ae2fa task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in 641ef4547c76; a done task stays in .ari/tasks"],"stage":null}
+deleted-by-a-merge all: {"failed":["one"],"mode":"all","ref":null}
+deleted-by-a-merge all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in 641ef4547c76; a done task stays in .ari/tasks"],"stage":null}
+deleted-by-a-merge local: {"failed":[],"mode":"local","ref":null}
+=== renamed
+renamed base 8c92984ae2fa: {"failed":["renamed-task","one"],"mode":"base","ref":"8c92984ae2fa"}
+renamed base 8c92984ae2fa task: {"status":"invalid","task":"renamed-task","attested":[],"gates":[],"ok":false,"problems":["Invalid task record \"renamed-task\": id is \"one\" but the file belongs to task \"renamed-task\""],"stage":null}
+renamed base 8c92984ae2fa task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in b4c1dba04b4b; a done task stays in .ari/tasks"],"stage":null}
+renamed all: {"failed":["renamed-task","one"],"mode":"all","ref":null}
+renamed all task: {"status":"invalid","task":"renamed-task","attested":[],"gates":[],"ok":false,"problems":["Invalid task record \"renamed-task\": id is \"one\" but the file belongs to task \"renamed-task\""],"stage":null}
+renamed all task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["the record of done task one was deleted in b4c1dba04b4b; a done task stays in .ari/tasks"],"stage":null}
+renamed local: {"failed":[],"mode":"local","ref":null}
+=== reopened
+reopened base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+reopened base 8c92984ae2fa task: {"status":"active","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record holds evidence for 1 stage, but pack \"basic\" expects 0 at this point","task one was done at 326f94edf972 but is active now; a done task is final"],"stage":"implement"}
+reopened all: {"failed":[],"mode":"all","ref":null}
+reopened local: {"failed":[],"mode":"local","ref":null}
+reopened base 326f94edf972: {"failed":["one"],"mode":"base","ref":"326f94edf972"}
+reopened base 326f94edf972 task: {"status":"active","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record holds evidence for 1 stage, but pack \"basic\" expects 0 at this point","task one was done at 326f94edf972 but is active now; a done task is final"],"stage":"implement"}
+=== reopened in the working tree
+reopened-in-the-working-tree base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+reopened-in-the-working-tree base 8c92984ae2fa task: {"status":"active","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record holds evidence for 1 stage, but pack \"basic\" expects 0 at this point","task one was done at 326f94edf972 but is active now; a done task is final"],"stage":"implement"}
+reopened-in-the-working-tree all: {"failed":[],"mode":"all","ref":null}
+reopened-in-the-working-tree local: {"failed":["one"],"mode":"local","ref":null}
+reopened-in-the-working-tree local task: {"status":"active","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record holds evidence for 1 stage, but pack \"basic\" expects 0 at this point","task one was done at 326f94edf972 but is active now; a done task is final"],"stage":"implement"}
+=== deleted in the working tree
+deleted-in-the-working-tree base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+deleted-in-the-working-tree base 8c92984ae2fa task: {"status":"ready","task":"two","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+deleted-in-the-working-tree base 8c92984ae2fa task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["task one was done at 326f94edf972 but is deleted now; a done task is final"],"stage":null}
+deleted-in-the-working-tree all: {"failed":[],"mode":"all","ref":null}
+deleted-in-the-working-tree local: {"failed":["one"],"mode":"local","ref":null}
+deleted-in-the-working-tree local task: {"status":"invalid","task":"one","attested":[],"gates":[],"ok":false,"problems":["task one was done at 326f94edf972 but is deleted now; a done task is final"],"stage":null}
+=== claimed as new
+claimed-as-new base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+claimed-as-new base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["task one was done at 326f94edf972 but is replaced now; a done task is final"],"stage":"implement"}
+claimed-as-new all: {"failed":["one"],"mode":"all","ref":null}
+claimed-as-new all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["task one was done at 326f94edf972 but is replaced now; a done task is final"],"stage":"implement"}
+claimed-as-new local: {"failed":[],"mode":"local","ref":null}
+claimed-as-new base 326f94edf972: {"failed":["one"],"mode":"base","ref":"326f94edf972"}
+claimed-as-new base 326f94edf972 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record rewrote history that 326f94edf972 already held","task one was done at 326f94edf972 but is replaced now; a done task is final"],"stage":"implement"}
+=== kept active by a merge
+kept-active-by-a-merge base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+kept-active-by-a-merge base 8c92984ae2fa task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["task one was done at 27a96dac80ae but is active now; a done task is final"],"stage":null}
+kept-active-by-a-merge all: {"failed":[],"mode":"all","ref":null}
+kept-active-by-a-merge local: {"failed":[],"mode":"local","ref":null}
+=== rebased
+rebased base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+rebased base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+rebased base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+rebased base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ca61001f7dc1 is not an ancestor of 4cd30533b2db; the locked files are compared with fe5638ff8c9f, the parent of the start commit","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+rebased all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+rebased all told: "one checks: works should pass but exited with 1 after <time>"
+rebased all: {"failed":["one"],"mode":"all","ref":null}
+rebased all task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ca61001f7dc1 is not an ancestor of 4cd30533b2db; the locked files are compared with fe5638ff8c9f, the parent of the start commit","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+rebased local: {"failed":[],"mode":"local","ref":null}
+rebased base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+rebased base main told: "one checks: works should pass but exited with 1 after <time>"
+rebased base main: {"failed":["one"],"mode":"base","ref":"main"}
+rebased base main task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ca61001f7dc1 is not an ancestor of 4cd30533b2db; the locked files are compared with fe5638ff8c9f, the parent of the start commit","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== merged main
+merged-main base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merged-main base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+merged-main base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merged-main base 8c92984ae2fa task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merged-main all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merged-main all: {"failed":[],"mode":"all","ref":null}
+merged-main all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merged-main all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merged-main local: {"failed":[],"mode":"local","ref":null}
+merged-main base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merged-main base main: {"failed":[],"mode":"base","ref":"main"}
+merged-main base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merged-main base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== older base
+older-base base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+older-base base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+older-base base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+older-base base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+older-base all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+older-base all told: "one checks: works should pass but exited with 1 after <time>"
+older-base all: {"failed":["one"],"mode":"all","ref":null}
+older-base all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+older-base local: {"failed":[],"mode":"local","ref":null}
+older-base base 388b62b8bb33 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+older-base base 388b62b8bb33 told: "one checks: works should pass but exited with 1 after <time>"
+older-base base 388b62b8bb33: {"failed":["one"],"mode":"base","ref":"388b62b8bb33"}
+older-base base 388b62b8bb33 task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== made-up base
+made-up-base base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+made-up-base base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+made-up-base base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+made-up-base base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+made-up-base all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+made-up-base all told: "one checks: works should pass but exited with 1 after <time>"
+made-up-base all: {"failed":["one"],"mode":"all","ref":null}
+made-up-base all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+made-up-base local: {"failed":[],"mode":"local","ref":null}
+=== accepted base
+accepted-base base 8c92984ae2fa told: "one checks: works started (timeout 300 s): true"
+accepted-base base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+accepted-base base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+accepted-base all told: "one checks: works started (timeout 300 s): true"
+accepted-base all: {"failed":[],"mode":"all","ref":null}
+accepted-base all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+accepted-base local: {"failed":[],"mode":"local","ref":null}
+accepted-base base ceb70169ebcd told: "one checks: works started (timeout 300 s): true"
+accepted-base base ceb70169ebcd: {"failed":[],"mode":"base","ref":"ceb70169ebcd"}
+accepted-base base ceb70169ebcd task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== accepted base outside the range
+accepted-base-outside-the-range base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+accepted-base-outside-the-range base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+accepted-base-outside-the-range base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+accepted-base-outside-the-range base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+accepted-base-outside-the-range all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+accepted-base-outside-the-range all told: "one checks: works should pass but exited with 1 after <time>"
+accepted-base-outside-the-range all: {"failed":["one"],"mode":"all","ref":null}
+accepted-base-outside-the-range all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+accepted-base-outside-the-range local: {"failed":[],"mode":"local","ref":null}
+accepted-base-outside-the-range base 4dd649697232 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+accepted-base-outside-the-range base 4dd649697232 told: "one checks: works should pass but exited with 1 after <time>"
+accepted-base-outside-the-range base 4dd649697232: {"failed":["one"],"mode":"base","ref":"4dd649697232"}
+accepted-base-outside-the-range base 4dd649697232 task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+accepted-base-outside-the-range base 25a93752b4d7 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+accepted-base-outside-the-range base 25a93752b4d7 told: "one checks: works should pass but exited with 1 after <time>"
+accepted-base-outside-the-range base 25a93752b4d7: {"failed":["one"],"mode":"base","ref":"25a93752b4d7"}
+accepted-base-outside-the-range base 25a93752b4d7 task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== accepted then changed
+accepted-then-changed base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+accepted-then-changed base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+accepted-then-changed base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+accepted-then-changed base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":["deleted src/app.txt"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":["the record's base differs from its newest accepted change","the record's contractHash differs from its newest accepted change","the record's gatesHash differs from its newest accepted change","the record's lockHashes differs from its newest accepted change"],"stage":"implement"}
+accepted-then-changed all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+accepted-then-changed all told: "one checks: works should pass but exited with 1 after <time>"
+accepted-then-changed all: {"failed":["one"],"mode":"all","ref":null}
+accepted-then-changed all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":["deleted src/app.txt"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":["the record's base differs from its newest accepted change","the record's contractHash differs from its newest accepted change","the record's gatesHash differs from its newest accepted change","the record's lockHashes differs from its newest accepted change"],"stage":"implement"}
+accepted-then-changed local: {"failed":[],"mode":"local","ref":null}
+=== accepted after the finish
+accepted-after-the-finish base 8c92984ae2fa told: "one checks: works started (timeout 300 s): false"
+accepted-after-the-finish base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+accepted-after-the-finish base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+accepted-after-the-finish base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+accepted-after-the-finish all told: "one checks: works started (timeout 300 s): false"
+accepted-after-the-finish all told: "one checks: works should pass but exited with 1 after <time>"
+accepted-after-the-finish all: {"failed":["one"],"mode":"all","ref":null}
+accepted-after-the-finish all task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+accepted-after-the-finish local: {"failed":[],"mode":"local","ref":null}
+=== scope accepted after the finish
+scope-accepted-after-the-finish base 8c92984ae2fa told: "one checks: works started (timeout 300 s): false"
+scope-accepted-after-the-finish base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+scope-accepted-after-the-finish base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+scope-accepted-after-the-finish base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the change accepted at 2026-01-05T10:05:00.000Z, after the task finished, also changes scope of its contract; a done task's accepted change alters only its checks, invariants and criteria"],"stage":"implement"}
+scope-accepted-after-the-finish all told: "one checks: works started (timeout 300 s): false"
+scope-accepted-after-the-finish all told: "one checks: works should pass but exited with 1 after <time>"
+scope-accepted-after-the-finish all: {"failed":["one"],"mode":"all","ref":null}
+scope-accepted-after-the-finish all task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the change accepted at 2026-01-05T10:05:00.000Z, after the task finished, also changes scope of its contract; a done task's accepted change alters only its checks, invariants and criteria"],"stage":"implement"}
+scope-accepted-after-the-finish local: {"failed":[],"mode":"local","ref":null}
+=== forged after an accepted finish
+forged-after-an-accepted-finish base 8c92984ae2fa told: "one checks: works started (timeout 300 s): false"
+forged-after-an-accepted-finish base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+forged-after-an-accepted-finish base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+forged-after-an-accepted-finish base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed after the task finished in 8515ba54fc42: evidence; a done record changes only in notes, journalStats and knowledgeUsed","the change accepted at 2026-01-05T10:06:00.000Z, after the task finished, moves the base; a done task's accepted change alters only its checks, invariants and criteria"],"stage":"implement"}
+forged-after-an-accepted-finish all told: "one checks: works started (timeout 300 s): false"
+forged-after-an-accepted-finish all told: "one checks: works should pass but exited with 1 after <time>"
+forged-after-an-accepted-finish all: {"failed":["one"],"mode":"all","ref":null}
+forged-after-an-accepted-finish all task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed after the task finished in 8515ba54fc42: evidence; a done record changes only in notes, journalStats and knowledgeUsed","the change accepted at 2026-01-05T10:06:00.000Z, after the task finished, moves the base; a done task's accepted change alters only its checks, invariants and criteria"],"stage":"implement"}
+forged-after-an-accepted-finish local: {"failed":[],"mode":"local","ref":null}
+=== signature dropped
+signature-dropped base 8c92984ae2fa told: "one checks: works started (timeout 300 s): false"
+signature-dropped base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+signature-dropped base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+signature-dropped base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed after the task finished in d9bb306063ff: contractHash, history, signatures; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+signature-dropped all told: "one checks: works started (timeout 300 s): false"
+signature-dropped all told: "one checks: works should pass but exited with 1 after <time>"
+signature-dropped all: {"failed":["one"],"mode":"all","ref":null}
+signature-dropped all task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"a person accepted a change of the contract at 2026-01-05T10:06:00.000Z, after the task finished; its checks and invariants are judged against the accepted contract, not the commands of the stage evidence","stage":"implement"}],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"false","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed after the task finished in d9bb306063ff: contractHash, history, signatures; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+signature-dropped local: {"failed":[],"mode":"local","ref":null}

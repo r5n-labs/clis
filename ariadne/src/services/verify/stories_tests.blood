@@ -1,0 +1,145 @@
+namespace ariadne
+
+/// The stories whose whole reports are compared, by the function that makes their histories.
+@derive(Copy, std.Eq)
+priv enum StoryGroup {
+    Command,
+    Coverage,
+    History,
+    People,
+    Scope,
+    Signed,
+}
+
+priv fn tell_story(group: StoryGroup, mut w: World, story: str) -> Vec<VerifyMode> needs { TrustStore } fails { clikit.Fault, std.sys.IoError } {
+    match group {
+        .Command => tell_command(mut w, story)?,
+        .Coverage => tell_coverage(mut w, story)?,
+        .History => tell_history(mut w, story)?,
+        .People => tell_people(mut w, story)?,
+        .Scope => tell_scope(mut w, story)?,
+        .Signed => tell_signed(mut w, story)?,
+    }
+}
+
+/// The search path of a story in `dir`, where some programs are stand-ins.
+priv fn story_path(dir: str, group: StoryGroup, story: str) -> str needs { std.sys.Env, std.sys.Fs, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let path = std.sys.Env.var("PATH") ?? ""
+    if story == "program that nobody has" { return only_git(dir)? }
+    if story == "merge on an old git" {
+        old_git(dir)?
+        return "$dir/old-git:$path"
+    }
+    if group != .Signed { return path }
+    let program = std.path.join(dir, "bin/ssh-keygen")
+    put(program, read_file("${package_root()?}/fixtures/stand-ins/ssh-keygen")?)?
+    change_mode(program, 0o755)?
+    "$dir/bin:$path"
+}
+
+/// Compares what both versions report about `stories`, and keeps the answers in the recording `file`. Each
+/// version gets a repository of its own when the commands of a story may change it.
+priv fn assert_same_reports(group: StoryGroup, file: str, stories: [str]) needs { Workflow, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-$file")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = canonical_path(t.path())
+    let r = recording(file)?
+    let differing: Vec<str> = []
+    for story in stories {
+        let path = story_path(dir, group, story)?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", path)])?) } {
+            require_own_home(dir)?
+            let name = story.replace(" ", "-")
+            let root = std.path.join(dir, name)
+            let w = new_world(root)?
+            let place = LookedAt { name, looks: tell_story(group, mut w, story)? }
+            let told = answer(mut r, story, dir, "verify-run", [given_json(dir, looked_at_json([place.clone()]))?])?
+            if group is .Command && is_live(r) {
+                std.sys.Fs.remove_tree(root)?
+                w = new_world(root)?
+                let _looks = tell_story(group, mut w, story)?
+            }
+            if !is_same_report(story, told, run_lines(dir, [place])?) { differing.push(story.clone()) }
+        }
+    }
+    assert differing.is_empty()
+    close_recording(r)?
+}
+
+test "verify: a run reports the same as in TypeScript about tasks and their records" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.History, "verify-run-history", HISTORY_STORIES[..24])?
+    }
+}
+
+test "verify: a run reports the same as in TypeScript about changes after a finish" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.History, "verify-run-changes", HISTORY_STORIES[24..46])?
+    }
+}
+
+test "verify: a run reports the same as in TypeScript about broken rules and records" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.History, "verify-run-broken", HISTORY_STORIES[46..])?
+    }
+}
+
+test "verify: designs and the reviews of people are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.People, "verify-run-people", PEOPLE_STORIES[..27])?
+    }
+}
+
+test "verify: designs and evidence that somebody wrote by hand are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.People, "verify-run-evidence", PEOPLE_STORIES[27..])?
+    }
+}
+
+test "verify: scopes and the first half of the locked files are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Scope, "verify-run-scope", SCOPE_STORIES[..23])?
+    }
+}
+
+test "verify: scopes and the second half of the locked files are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Scope, "verify-run-locks", SCOPE_STORIES[23..])?
+    }
+}
+
+test "verify: commands run again as in TypeScript, and none after one that changed the checkout" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Command, "verify-run-command", COMMAND_STORIES[..28])?
+    }
+}
+
+test "verify: commands of packs and of a regression run again as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Command, "verify-run-gates", COMMAND_STORIES[28..])?
+    }
+}
+
+test "verify: the paths of a range are covered as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Coverage, "verify-run-coverage", COVERAGE_STORIES[..16])?
+    }
+}
+
+test "verify: the paths of a range with odd tasks are covered as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Coverage, "verify-run-covers", COVERAGE_STORIES[16..])?
+    }
+}
+
+test "verify: signed decisions and their signers are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Signed, "verify-run-signed", SIGNED_STORIES[..17])?
+    }
+}
+
+test "verify: signed decisions that somebody changed are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Signed, "verify-run-forged", SIGNED_STORIES[17..])?
+    }
+}

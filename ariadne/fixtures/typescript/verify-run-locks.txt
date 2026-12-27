@@ -1,0 +1,261 @@
+=== lock changed on main and here
+lock-changed-on-main-and-here base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-on-main-and-here base main: {"failed":[],"mode":"base","ref":"main"}
+lock-changed-on-main-and-here base main task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa does not descend from 5ff5462e1a58, the fork of this range; the locked files are compared with 5ff5462e1a58, the fork of this range","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-changed-on-main-and-here base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-on-main-and-here base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-changed-on-main-and-here base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-changed-on-main-and-here all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-on-main-and-here all: {"failed":["one"],"mode":"all","ref":null}
+lock-changed-on-main-and-here all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-changed-on-main-and-here local: {"failed":[],"mode":"local","ref":null}
+=== lock resolved by hand
+lock-resolved-by-hand base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-resolved-by-hand base main: {"failed":[],"mode":"base","ref":"main"}
+lock-resolved-by-hand base main task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa does not descend from 5ff5462e1a58, the fork of this range; the locked files are compared with 5ff5462e1a58, the fork of this range","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-resolved-by-hand base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-resolved-by-hand base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-resolved-by-hand base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-resolved-by-hand all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-resolved-by-hand all: {"failed":["one"],"mode":"all","ref":null}
+lock-resolved-by-hand all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-resolved-by-hand local: {"failed":[],"mode":"local","ref":null}
+=== lock with an octopus
+lock-with-an-octopus base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-an-octopus base main: {"failed":[],"mode":"base","ref":"main"}
+lock-with-an-octopus base main task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa does not descend from 27caa0853170, the fork of this range; the locked files are compared with 27caa0853170, the fork of this range","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-with-an-octopus all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-an-octopus all: {"failed":["one"],"mode":"all","ref":null}
+lock-with-an-octopus all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-with-an-octopus local: {"failed":[],"mode":"local","ref":null}
+=== lock changed on main before the task
+lock-changed-on-main-before-the-task base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-on-main-before-the-task base main: {"failed":[],"mode":"base","ref":"main"}
+lock-changed-on-main-before-the-task base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-changed-on-main-before-the-task base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-on-main-before-the-task base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+lock-changed-on-main-before-the-task base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-changed-on-main-before-the-task all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-on-main-before-the-task all: {"failed":[],"mode":"all","ref":null}
+lock-changed-on-main-before-the-task all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-changed-on-main-before-the-task local: {"failed":[],"mode":"local","ref":null}
+=== lock amended
+lock-amended base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-amended base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-amended base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-amended all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-amended all: {"failed":["one"],"mode":"all","ref":null}
+lock-amended all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-amended local: {"failed":[],"mode":"local","ref":null}
+lock-amended base d45b638bc87e told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-amended base d45b638bc87e: {"failed":["one"],"mode":"base","ref":"d45b638bc87e"}
+lock-amended base d45b638bc87e task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== lock forged
+lock-forged base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-forged base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-forged base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":["the record changed lockHashes after 49afe5ac6788 without an accepted change"],"stage":"implement"}
+lock-forged all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-forged all: {"failed":["one"],"mode":"all","ref":null}
+lock-forged all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":["the record changed lockHashes after 49afe5ac6788 without an accepted change"],"stage":"implement"}
+lock-forged local: {"failed":[],"mode":"local","ref":null}
+lock-forged base d45b638bc87e told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-forged base d45b638bc87e: {"failed":["one"],"mode":"base","ref":"d45b638bc87e"}
+lock-forged base d45b638bc87e task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":["the record changed lockHashes after 49afe5ac6788 without an accepted change"],"stage":"implement"}
+=== lock with line ends
+lock-with-line-ends base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-line-ends base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+lock-with-line-ends base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-with-line-ends all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-line-ends all: {"failed":[],"mode":"all","ref":null}
+lock-with-line-ends all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-with-line-ends local: {"failed":[],"mode":"local","ref":null}
+lock-with-line-ends base 74fcb4fe8eda told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-line-ends base 74fcb4fe8eda: {"failed":[],"mode":"base","ref":"74fcb4fe8eda"}
+lock-with-line-ends base 74fcb4fe8eda task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== lock with a gone base
+lock-with-a-gone-base base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-a-gone-base base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-with-a-gone-base base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ffffffffffff is not in this clone; the locked files are compared with 8c92984ae2fa, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-with-a-gone-base all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-a-gone-base all: {"failed":["one"],"mode":"all","ref":null}
+lock-with-a-gone-base all task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ffffffffffff is not in this clone; the locked files are compared with 8c92984ae2fa, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-with-a-gone-base local: {"failed":[],"mode":"local","ref":null}
+lock-with-a-gone-base base 1242ccf0ff96 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-a-gone-base base 1242ccf0ff96: {"failed":["one"],"mode":"base","ref":"1242ccf0ff96"}
+lock-with-a-gone-base base 1242ccf0ff96 task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ffffffffffff is not in this clone; the locked files are compared with 8c92984ae2fa, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-with-a-gone-base base 62f770cd07f5: {"failed":[],"mode":"base","ref":"62f770cd07f5"}
+=== lock with a base elsewhere
+lock-with-a-base-elsewhere base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-a-base-elsewhere base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-with-a-base-elsewhere base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 1ec9a03775ff is not an ancestor of 0349ab1f8ea6; the locked files are compared with 8c92984ae2fa, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-with-a-base-elsewhere all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-a-base-elsewhere all: {"failed":["one"],"mode":"all","ref":null}
+lock-with-a-base-elsewhere all task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 1ec9a03775ff is not an ancestor of 0349ab1f8ea6; the locked files are compared with 8c92984ae2fa, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-with-a-base-elsewhere local: {"failed":[],"mode":"local","ref":null}
+lock-with-a-base-elsewhere base 0349ab1f8ea6 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-with-a-base-elsewhere base 0349ab1f8ea6: {"failed":["one"],"mode":"base","ref":"0349ab1f8ea6"}
+lock-with-a-base-elsewhere base 0349ab1f8ea6 task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 1ec9a03775ff is not an ancestor of 0349ab1f8ea6; the locked files are compared with 8c92984ae2fa, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-with-a-base-elsewhere base a3239dbff3b5: {"failed":[],"mode":"base","ref":"a3239dbff3b5"}
+=== lock of a squash
+lock-of-a-squash base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-of-a-squash base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-of-a-squash base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa is older than 0c55df6d011a, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-of-a-squash all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-of-a-squash all: {"failed":["one"],"mode":"all","ref":null}
+lock-of-a-squash all task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa is older than 0c55df6d011a, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-of-a-squash local: {"failed":[],"mode":"local","ref":null}
+lock-of-a-squash base 0c55df6d011a told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-of-a-squash base 0c55df6d011a: {"failed":[],"mode":"base","ref":"0c55df6d011a"}
+lock-of-a-squash base 0c55df6d011a task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa does not descend from 0c55df6d011a, the fork of this range; the locked files are compared with 0c55df6d011a, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-of-a-squash base c57d4019c333: {"failed":[],"mode":"base","ref":"c57d4019c333"}
+=== lock changed in the working tree
+lock-changed-in-the-working-tree base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+lock-changed-in-the-working-tree base 8c92984ae2fa task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+lock-changed-in-the-working-tree all: {"failed":[],"mode":"all","ref":null}
+lock-changed-in-the-working-tree local: {"failed":[],"mode":"local","ref":null}
+lock-changed-in-the-working-tree base adb9a06ae94e: {"failed":[],"mode":"base","ref":"adb9a06ae94e"}
+=== lock changed after the finish
+lock-changed-after-the-finish base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-after-the-finish base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+lock-changed-after-the-finish base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-changed-after-the-finish all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-after-the-finish all: {"failed":[],"mode":"all","ref":null}
+lock-changed-after-the-finish all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-changed-after-the-finish local: {"failed":[],"mode":"local","ref":null}
+lock-changed-after-the-finish base d45b638bc87e told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-after-the-finish base d45b638bc87e: {"failed":[],"mode":"base","ref":"d45b638bc87e"}
+lock-changed-after-the-finish base d45b638bc87e task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== lock restored later
+lock-restored-later base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-restored-later base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-restored-later base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-restored-later all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-restored-later all: {"failed":["one"],"mode":"all","ref":null}
+lock-restored-later all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-restored-later local: {"failed":[],"mode":"local","ref":null}
+lock-restored-later base d45b638bc87e told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-restored-later base d45b638bc87e: {"failed":["one"],"mode":"base","ref":"d45b638bc87e"}
+lock-restored-later base d45b638bc87e task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+=== lock pushed in a squash
+lock-pushed-in-a-squash base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-pushed-in-a-squash base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-pushed-in-a-squash base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa is older than 0c55df6d011a, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-pushed-in-a-squash all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-pushed-in-a-squash all: {"failed":["one"],"mode":"all","ref":null}
+lock-pushed-in-a-squash all task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa is older than 0c55df6d011a, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-pushed-in-a-squash local: {"failed":[],"mode":"local","ref":null}
+lock-pushed-in-a-squash local task: {"status":"done","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+lock-pushed-in-a-squash base 0c55df6d011a told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-pushed-in-a-squash base 0c55df6d011a: {"failed":["one"],"mode":"base","ref":"0c55df6d011a"}
+lock-pushed-in-a-squash base 0c55df6d011a task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit 8c92984ae2fa does not descend from 0c55df6d011a, the fork of this range; the locked files are compared with 0c55df6d011a, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-pushed-in-a-squash base 925a0834bdf2: {"failed":[],"mode":"base","ref":"925a0834bdf2"}
+lock-pushed-in-a-squash base 925a0834bdf2 task: {"status":"done","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+=== scope of nothing
+scope-of-nothing base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+scope-of-nothing base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+scope-of-nothing base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+scope-of-nothing base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+scope-of-nothing all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+scope-of-nothing all told: "one checks: works should pass but exited with 1 after <time>"
+scope-of-nothing all: {"failed":["one"],"mode":"all","ref":null}
+scope-of-nothing all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+scope-of-nothing local: {"failed":[],"mode":"local","ref":null}
+=== lock added by an earlier task
+lock-added-by-an-earlier-task base main told: "two checks: works started (timeout 300 s): true"
+lock-added-by-an-earlier-task base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-added-by-an-earlier-task base main: {"failed":["one"],"mode":"base","ref":"main"}
+lock-added-by-an-earlier-task base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task base 8c92984ae2fa told: "two checks: works started (timeout 300 s): true"
+lock-added-by-an-earlier-task base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-added-by-an-earlier-task base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-added-by-an-earlier-task base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task base 8c92984ae2fa task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task all told: "two checks: works started (timeout 300 s): true"
+lock-added-by-an-earlier-task all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-added-by-an-earlier-task all: {"failed":["one"],"mode":"all","ref":null}
+lock-added-by-an-earlier-task all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task local: {"failed":[],"mode":"local","ref":null}
+=== lock added by an earlier task without a base
+lock-added-by-an-earlier-task-without-a-base base main told: "two checks: works started (timeout 300 s): true"
+lock-added-by-an-earlier-task-without-a-base base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-added-by-an-earlier-task-without-a-base base main: {"failed":["one"],"mode":"base","ref":"main"}
+lock-added-by-an-earlier-task-without-a-base base main task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ffffffffffff is not in this clone; the locked files are compared with 425b9806d1df, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/new.json"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task-without-a-base base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task-without-a-base base 8c92984ae2fa told: "two checks: works started (timeout 300 s): true"
+lock-added-by-an-earlier-task-without-a-base base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-added-by-an-earlier-task-without-a-base base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-added-by-an-earlier-task-without-a-base base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ffffffffffff is not in this clone; the locked files are compared with 425b9806d1df, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task-without-a-base base 8c92984ae2fa task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task-without-a-base all told: "two checks: works started (timeout 300 s): true"
+lock-added-by-an-earlier-task-without-a-base all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-added-by-an-earlier-task-without-a-base all: {"failed":["one"],"mode":"all","ref":null}
+lock-added-by-an-earlier-task-without-a-base all task: {"status":"done","task":"one","attested":[{"gate":"locked","reason":"the base commit ffffffffffff is not in this clone; the locked files are compared with 425b9806d1df, the parent of the start commit","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task-without-a-base all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+lock-added-by-an-earlier-task-without-a-base local: {"failed":[],"mode":"local","ref":null}
+=== lock deleted on main
+lock-deleted-on-main base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-deleted-on-main base main: {"failed":["one"],"mode":"base","ref":"main"}
+lock-deleted-on-main base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-deleted-on-main base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-deleted-on-main base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-deleted-on-main base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["deleted config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-deleted-on-main all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-deleted-on-main all: {"failed":["one"],"mode":"all","ref":null}
+lock-deleted-on-main all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["deleted config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-deleted-on-main local: {"failed":[],"mode":"local","ref":null}
+=== lock deleted in a merge
+lock-deleted-in-a-merge base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-deleted-in-a-merge base main: {"failed":["one"],"mode":"base","ref":"main"}
+lock-deleted-in-a-merge base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md","outside the scope: tests/branch.txt"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["deleted tests/branch.txt"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-deleted-in-a-merge base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-deleted-in-a-merge base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-deleted-in-a-merge base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md","outside the scope: tests/branch.txt"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["deleted tests/branch.txt"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-deleted-in-a-merge all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-deleted-in-a-merge all: {"failed":["one"],"mode":"all","ref":null}
+lock-deleted-in-a-merge all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/upstream.md","outside the scope: tests/branch.txt"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["deleted tests/branch.txt"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-deleted-in-a-merge local: {"failed":[],"mode":"local","ref":null}
+=== lock turned back in a merge
+lock-turned-back-in-a-merge base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-turned-back-in-a-merge base main: {"failed":["one"],"mode":"base","ref":"main"}
+lock-turned-back-in-a-merge base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-turned-back-in-a-merge base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-turned-back-in-a-merge base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-turned-back-in-a-merge base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-turned-back-in-a-merge all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-turned-back-in-a-merge all: {"failed":["one"],"mode":"all","ref":null}
+lock-turned-back-in-a-merge all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-turned-back-in-a-merge local: {"failed":[],"mode":"local","ref":null}
+=== lock changed after the merge
+lock-changed-after-the-merge base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-after-the-merge base main: {"failed":["one"],"mode":"base","ref":"main"}
+lock-changed-after-the-merge base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-changed-after-the-merge base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-after-the-merge base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-changed-after-the-merge base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-changed-after-the-merge all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-after-the-merge all: {"failed":["one"],"mode":"all","ref":null}
+lock-changed-after-the-merge all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-changed-after-the-merge local: {"failed":[],"mode":"local","ref":null}
+=== lock resolved by hand and then taken by main
+lock-resolved-by-hand-and-then-taken-by-main base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-resolved-by-hand-and-then-taken-by-main base main: {"failed":["one"],"mode":"base","ref":"main"}
+lock-resolved-by-hand-and-then-taken-by-main base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-resolved-by-hand-and-then-taken-by-main base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-resolved-by-hand-and-then-taken-by-main base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-resolved-by-hand-and-then-taken-by-main base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-resolved-by-hand-and-then-taken-by-main all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-resolved-by-hand-and-then-taken-by-main all: {"failed":["one"],"mode":"all","ref":null}
+lock-resolved-by-hand-and-then-taken-by-main all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json","outside the scope: docs/upstream.md"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+lock-resolved-by-hand-and-then-taken-by-main local: {"failed":[],"mode":"local","ref":null}
+=== lock changed and finished in the working tree
+lock-changed-and-finished-in-the-working-tree base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-and-finished-in-the-working-tree base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+lock-changed-and-finished-in-the-working-tree base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed lockHashes after adb9a06ae94e without an accepted change"],"stage":"implement"}
+lock-changed-and-finished-in-the-working-tree all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+lock-changed-and-finished-in-the-working-tree all: {"failed":["one"],"mode":"all","ref":null}
+lock-changed-and-finished-in-the-working-tree all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed lockHashes after adb9a06ae94e without an accepted change"],"stage":"implement"}
+lock-changed-and-finished-in-the-working-tree local: {"failed":["one"],"mode":"local","ref":null}
+lock-changed-and-finished-in-the-working-tree local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":false,"details":["changed config/prod.json"],"gate":"locked","ok":false,"recorded":true}],"ok":false,"problems":["the record changed lockHashes after adb9a06ae94e without an accepted change"],"stage":"implement"}
+lock-changed-and-finished-in-the-working-tree base adb9a06ae94e: {"failed":[],"mode":"base","ref":"adb9a06ae94e"}

@@ -1,0 +1,277 @@
+=== stray commit
+stray-commit base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-commit base main: {"failed":[],"mode":"base","ref":"main"}
+stray-commit base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit base main uncovered: {"commit":"e0183b728d84","path":"docs/readme.md"}
+stray-commit base main uncovered: {"commit":"4dd87d565380","path":"src/later.txt"}
+stray-commit base main uncovered: {"commit":"0c796bd5e093","path":"other/e4563371a627.txt"}
+stray-commit base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-commit base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+stray-commit base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit base 59d6430ec62d uncovered: {"commit":"e0183b728d84","path":"docs/readme.md"}
+stray-commit base 59d6430ec62d uncovered: {"commit":"4dd87d565380","path":"src/later.txt"}
+stray-commit base 59d6430ec62d uncovered: {"commit":"0c796bd5e093","path":"other/e4563371a627.txt"}
+stray-commit all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-commit all: {"failed":[],"mode":"all","ref":null}
+stray-commit all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit local: {"failed":[],"mode":"local","ref":null}
+stray-commit local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit local uncovered: {"commit":"e0183b728d84","path":"docs/readme.md"}
+stray-commit local uncovered: {"commit":"4dd87d565380","path":"src/later.txt"}
+stray-commit local uncovered: {"commit":"0c796bd5e093","path":"other/e4563371a627.txt"}
+=== stray commit under other rules
+stray-commit-under-other-rules base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-commit-under-other-rules base main: {"failed":[],"mode":"base","ref":"main"}
+stray-commit-under-other-rules base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit-under-other-rules base main configuration: {"details":[],"path":".ari/config.json"}
+stray-commit-under-other-rules base 356406708d5a told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-commit-under-other-rules base 356406708d5a: {"failed":[],"mode":"base","ref":"356406708d5a"}
+stray-commit-under-other-rules base 356406708d5a task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit-under-other-rules base 356406708d5a configuration: {"details":[],"path":".ari/config.json"}
+stray-commit-under-other-rules all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+stray-commit-under-other-rules all: {"failed":[],"mode":"all","ref":null}
+stray-commit-under-other-rules all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit-under-other-rules local: {"failed":[],"mode":"local","ref":null}
+stray-commit-under-other-rules local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+stray-commit-under-other-rules local configuration: {"details":[],"path":".ari/config.json"}
+=== names like those of a log
+names-like-those-of-a-log base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+names-like-those-of-a-log base main: {"failed":[],"mode":"base","ref":"main"}
+names-like-those-of-a-log base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":"\u0001"}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":"\u0001e4563371"}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":" "}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":":100644 100644 a b M"}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":":sneaky"}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":"docs/readme.md"}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":"e4563371a627 "}
+names-like-those-of-a-log base main uncovered: {"commit":"dad954980741","path":"é/ü.txt"}
+names-like-those-of-a-log base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+names-like-those-of-a-log base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+names-like-those-of-a-log base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":"\u0001"}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":"\u0001e4563371"}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":" "}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":":100644 100644 a b M"}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":":sneaky"}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":"docs/readme.md"}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":"e4563371a627 "}
+names-like-those-of-a-log base 59d6430ec62d uncovered: {"commit":"dad954980741","path":"é/ü.txt"}
+names-like-those-of-a-log all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+names-like-those-of-a-log all: {"failed":[],"mode":"all","ref":null}
+names-like-those-of-a-log all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+names-like-those-of-a-log local: {"failed":[],"mode":"local","ref":null}
+names-like-those-of-a-log local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":"\u0001"}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":"\u0001e4563371"}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":" "}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":":100644 100644 a b M"}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":":sneaky"}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":"docs/readme.md"}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":"e4563371a627 "}
+names-like-those-of-a-log local uncovered: {"commit":"dad954980741","path":"é/ü.txt"}
+=== state and configuration alone
+state-and-configuration-alone base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+state-and-configuration-alone base main: {"failed":[],"mode":"base","ref":"main"}
+state-and-configuration-alone base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+state-and-configuration-alone base main configuration: {"details":["added an unreadable line: A note"],"path":".ari/allowed_signers"}
+state-and-configuration-alone base main configuration: {"details":[],"path":".ari/packs/gated.yaml"}
+state-and-configuration-alone base main uncovered: {"commit":"08f75784b651","path":".ari/other.txt"}
+state-and-configuration-alone base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+state-and-configuration-alone base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+state-and-configuration-alone base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+state-and-configuration-alone base 59d6430ec62d configuration: {"details":["added an unreadable line: A note"],"path":".ari/allowed_signers"}
+state-and-configuration-alone base 59d6430ec62d configuration: {"details":[],"path":".ari/packs/gated.yaml"}
+state-and-configuration-alone base 59d6430ec62d uncovered: {"commit":"08f75784b651","path":".ari/other.txt"}
+state-and-configuration-alone all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+state-and-configuration-alone all: {"failed":[],"mode":"all","ref":null}
+state-and-configuration-alone all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+state-and-configuration-alone local: {"failed":[],"mode":"local","ref":null}
+state-and-configuration-alone local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+state-and-configuration-alone local configuration: {"details":["added an unreadable line: A note"],"path":".ari/allowed_signers"}
+state-and-configuration-alone local configuration: {"details":[],"path":".ari/packs/gated.yaml"}
+state-and-configuration-alone local uncovered: {"commit":"08f75784b651","path":".ari/other.txt"}
+=== work under way
+work-under-way base main: {"failed":["one"],"mode":"base","ref":"main"}
+work-under-way base main task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/wip.md"],"stage":null}
+work-under-way base main uncovered: {"commit":"f802a16443fe","path":"docs/wip.md"}
+work-under-way base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+work-under-way base 59d6430ec62d task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/wip.md"],"stage":null}
+work-under-way base 59d6430ec62d uncovered: {"commit":"f802a16443fe","path":"docs/wip.md"}
+work-under-way all: {"failed":[],"mode":"all","ref":null}
+work-under-way local: {"failed":["one"],"mode":"local","ref":null}
+work-under-way local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/wip.md"],"stage":null}
+work-under-way local uncovered: {"commit":"f802a16443fe","path":"docs/wip.md"}
+=== work that the base knows
+work-that-the-base-knows base main: {"failed":[],"mode":"base","ref":"main"}
+work-that-the-base-knows base main task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+work-that-the-base-knows base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+work-that-the-base-knows base 59d6430ec62d task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+work-that-the-base-knows all: {"failed":[],"mode":"all","ref":null}
+work-that-the-base-knows local: {"failed":[],"mode":"local","ref":null}
+work-that-the-base-knows local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+=== work outside the window
+work-outside-the-window base main: {"failed":["one"],"mode":"base","ref":"main"}
+work-outside-the-window base main task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/wip.md"],"stage":null}
+work-outside-the-window base main uncovered: {"commit":"a2c5a8985a3c","path":"src/before.txt"}
+work-outside-the-window base main uncovered: {"commit":"0b69d2a45f2f","path":"docs/wip.md"}
+work-outside-the-window base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+work-outside-the-window base 59d6430ec62d task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/wip.md"],"stage":null}
+work-outside-the-window base 59d6430ec62d uncovered: {"commit":"a2c5a8985a3c","path":"src/before.txt"}
+work-outside-the-window base 59d6430ec62d uncovered: {"commit":"0b69d2a45f2f","path":"docs/wip.md"}
+work-outside-the-window all: {"failed":[],"mode":"all","ref":null}
+work-outside-the-window local: {"failed":["one"],"mode":"local","ref":null}
+work-outside-the-window local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/wip.md"],"stage":null}
+work-outside-the-window local uncovered: {"commit":"a2c5a8985a3c","path":"src/before.txt"}
+work-outside-the-window local uncovered: {"commit":"0b69d2a45f2f","path":"docs/wip.md"}
+=== squash merged
+squash-merged base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+squash-merged base main told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+squash-merged base main: {"failed":[],"mode":"base","ref":"main"}
+squash-merged base main task: {"status":"done","task":"one","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged base main task: {"status":"done","task":"two","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+squash-merged base 59d6430ec62d told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+squash-merged base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+squash-merged base 59d6430ec62d task: {"status":"done","task":"one","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged base 59d6430ec62d task: {"status":"done","task":"two","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+squash-merged all told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+squash-merged all: {"failed":[],"mode":"all","ref":null}
+squash-merged all task: {"status":"done","task":"one","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged all task: {"status":"done","task":"two","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged local: {"failed":[],"mode":"local","ref":null}
+squash-merged local task: {"status":"done","task":"one","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"},{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged local task: {"status":"done","task":"two","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"},{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== squash merged back
+squash-merged-back base main: {"failed":[],"mode":"base","ref":"main"}
+squash-merged-back base main task: {"status":"done","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back base main task: {"status":"done","task":"two","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+squash-merged-back base 59d6430ec62d told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+squash-merged-back base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+squash-merged-back base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back base 59d6430ec62d task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back base 59d6430ec62d uncovered: {"commit":"106a52f12a65","path":"docs/done.md"}
+squash-merged-back base 59d6430ec62d uncovered: {"commit":"106a52f12a65","path":"src/done.txt"}
+squash-merged-back all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+squash-merged-back all told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+squash-merged-back all: {"failed":[],"mode":"all","ref":null}
+squash-merged-back all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back local: {"failed":[],"mode":"local","ref":null}
+squash-merged-back local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back local task: {"status":"done","task":"two","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-back local uncovered: {"commit":"106a52f12a65","path":"docs/done.md"}
+squash-merged-back local uncovered: {"commit":"106a52f12a65","path":"src/done.txt"}
+=== squash merged and pulled
+squash-merged-and-pulled base main told: "three checks: works started (timeout 300 s): test -d src"
+squash-merged-and-pulled base main: {"failed":[],"mode":"base","ref":"main"}
+squash-merged-and-pulled base main task: {"status":"done","task":"three","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled base main task: {"status":"done","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled base main task: {"status":"done","task":"two","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+squash-merged-and-pulled base 59d6430ec62d told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+squash-merged-and-pulled base 59d6430ec62d told: "three checks: works started (timeout 300 s): test -d src"
+squash-merged-and-pulled base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+squash-merged-and-pulled base 59d6430ec62d task: {"status":"done","task":"one","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled base 59d6430ec62d task: {"status":"done","task":"three","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled base 59d6430ec62d task: {"status":"done","task":"two","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled base 59d6430ec62d uncovered: {"commit":"e4563371a627","path":"src/done.txt"}
+squash-merged-and-pulled base 59d6430ec62d uncovered: {"commit":"9fcd494ed811","path":"docs/done.md"}
+squash-merged-and-pulled all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+squash-merged-and-pulled all told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+squash-merged-and-pulled all told: "three checks: works started (timeout 300 s): test -d src"
+squash-merged-and-pulled all: {"failed":[],"mode":"all","ref":null}
+squash-merged-and-pulled all task: {"status":"done","task":"one","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled all task: {"status":"done","task":"three","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled all task: {"status":"done","task":"two","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled local: {"failed":[],"mode":"local","ref":null}
+squash-merged-and-pulled local task: {"status":"done","task":"one","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"},{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled local task: {"status":"done","task":"three","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled local task: {"status":"done","task":"two","attested":[{"gate":"scope","reason":"106a52f12a65 starts and finishes 2 tasks; its paths are checked against the union of their scopes","stage":"implement"},{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+squash-merged-and-pulled local uncovered: {"commit":"e4563371a627","path":"src/done.txt"}
+squash-merged-and-pulled local uncovered: {"commit":"9fcd494ed811","path":"docs/done.md"}
+=== note on an old task
+note-on-an-old-task base main: {"failed":[],"mode":"base","ref":"main"}
+note-on-an-old-task base main task: {"status":"done","task":"two","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+note-on-an-old-task base main uncovered: {"commit":"725c8518a3ca","path":"docs/readme.md"}
+note-on-an-old-task base 59d6430ec62d told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+note-on-an-old-task base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+note-on-an-old-task base 59d6430ec62d task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+note-on-an-old-task base 59d6430ec62d uncovered: {"commit":"725c8518a3ca","path":"docs/readme.md"}
+note-on-an-old-task all told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+note-on-an-old-task all: {"failed":[],"mode":"all","ref":null}
+note-on-an-old-task all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+note-on-an-old-task local: {"failed":[],"mode":"local","ref":null}
+note-on-an-old-task local task: {"status":"done","task":"two","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+note-on-an-old-task local uncovered: {"commit":"725c8518a3ca","path":"docs/readme.md"}
+=== rebased onto main
+rebased-onto-main base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+rebased-onto-main base main: {"failed":[],"mode":"base","ref":"main"}
+rebased-onto-main base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+rebased-onto-main base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+rebased-onto-main base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+rebased-onto-main base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+rebased-onto-main base 59d6430ec62d uncovered: {"commit":"d0ba2134c3ad","path":"config/prod.json"}
+rebased-onto-main all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+rebased-onto-main all: {"failed":[],"mode":"all","ref":null}
+rebased-onto-main all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+rebased-onto-main local: {"failed":["one"],"mode":"local","ref":null}
+rebased-onto-main local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":false,"details":["outside the scope: config/prod.json"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+rebased-onto-main local uncovered: {"commit":"d0ba2134c3ad","path":"config/prod.json"}
+=== clean merge
+clean-merge base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+clean-merge base main: {"failed":[],"mode":"base","ref":"main"}
+clean-merge base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+clean-merge base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+clean-merge base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+clean-merge base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+clean-merge base 59d6430ec62d uncovered: {"commit":"b9592f8ccdfe","path":"config/prod.json"}
+clean-merge base 59d6430ec62d uncovered: {"commit":"b9592f8ccdfe","path":"docs/upstream.md"}
+clean-merge all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+clean-merge all: {"failed":[],"mode":"all","ref":null}
+clean-merge all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+clean-merge local: {"failed":[],"mode":"local","ref":null}
+clean-merge local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+clean-merge local uncovered: {"commit":"b9592f8ccdfe","path":"config/prod.json"}
+clean-merge local uncovered: {"commit":"b9592f8ccdfe","path":"docs/upstream.md"}
+=== merge with more
+merge-with-more base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merge-with-more base main: {"failed":[],"mode":"base","ref":"main"}
+merge-with-more base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merge-with-more base main uncovered: {"commit":"0387c13503ad","path":"docs/evil.md"}
+merge-with-more base main uncovered: {"commit":"0387c13503ad","path":"docs/upstream.md"}
+merge-with-more base main uncovered: {"commit":"0387c13503ad","path":"src/evil.txt"}
+merge-with-more base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merge-with-more base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+merge-with-more base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merge-with-more base 59d6430ec62d uncovered: {"commit":"b9592f8ccdfe","path":"config/prod.json"}
+merge-with-more base 59d6430ec62d uncovered: {"commit":"b9592f8ccdfe","path":"docs/upstream.md"}
+merge-with-more base 59d6430ec62d uncovered: {"commit":"0387c13503ad","path":"docs/evil.md"}
+merge-with-more base 59d6430ec62d uncovered: {"commit":"0387c13503ad","path":"docs/upstream.md"}
+merge-with-more base 59d6430ec62d uncovered: {"commit":"0387c13503ad","path":"src/evil.txt"}
+merge-with-more all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merge-with-more all: {"failed":[],"mode":"all","ref":null}
+merge-with-more all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merge-with-more local: {"failed":[],"mode":"local","ref":null}
+merge-with-more local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merge-with-more local uncovered: {"commit":"b9592f8ccdfe","path":"config/prod.json"}
+merge-with-more local uncovered: {"commit":"b9592f8ccdfe","path":"docs/upstream.md"}
+merge-with-more local uncovered: {"commit":"0387c13503ad","path":"docs/evil.md"}
+merge-with-more local uncovered: {"commit":"0387c13503ad","path":"docs/upstream.md"}
+merge-with-more local uncovered: {"commit":"0387c13503ad","path":"src/evil.txt"}
+=== merge of three
+merge-of-three base main: refused VerifyOctopusMerge "merge 5a14b5c01167 joins 3 parents; git shows what a merge changed beyond the automatic merge only for two, so verify cannot tell which task covers it" | "Merge the branches one at a time, then run 'ari verify --base main' again"
+merge-of-three base 59d6430ec62d: refused VerifyOctopusMerge "merge 5a14b5c01167 joins 3 parents; git shows what a merge changed beyond the automatic merge only for two, so verify cannot tell which task covers it" | "Merge the branches one at a time, then run 'ari verify --base 59d6430ec62d' again"
+merge-of-three all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merge-of-three all: {"failed":[],"mode":"all","ref":null}
+merge-of-three all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merge-of-three local: refused VerifyOctopusMerge "merge 5a14b5c01167 joins 3 parents; git shows what a merge changed beyond the automatic merge only for two, so verify cannot tell which task covers it" | "Merge the branches one at a time, then run 'ari verify' again"
+=== merge on an old git
+merge-on-an-old-git base main: refused VerifyGitTooOld "git 2.35.1 cannot show what merge 6ecb2e9e514c changed beyond the automatic merge; ari verify needs git 2.36 or later while requireTask is true at main" | "Install git 2.36 or later, then run 'ari verify --base main' again"
+merge-on-an-old-git base 59d6430ec62d: refused VerifyGitTooOld "git 2.35.1 cannot show what merge 6ecb2e9e514c changed beyond the automatic merge; ari verify needs git 2.36 or later while requireTask is true at 59d6430ec62d" | "Install git 2.36 or later, then run 'ari verify --base 59d6430ec62d' again"
+merge-on-an-old-git all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+merge-on-an-old-git all: {"failed":[],"mode":"all","ref":null}
+merge-on-an-old-git all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+merge-on-an-old-git local: refused VerifyGitTooOld "git 2.35.1 cannot show what merge 6ecb2e9e514c changed beyond the automatic merge; ari verify needs git 2.36 or later while requireTask is true at 59d6430ec62d" | "Install git 2.36 or later, then run 'ari verify' again"

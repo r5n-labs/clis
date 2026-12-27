@@ -1,0 +1,174 @@
+namespace ariadne
+
+/// The stories of `tell_command`: what the commands of a contract, of a pack and of a regression gate give
+/// now. Many of them change the checkout, so each side of the comparison gets a repository of its own.
+priv const COMMAND_STORIES: [str; 52] = [
+    "check that fails now", "check with output", "check with private output", "check with hidden private output", "check with a long output", "check with one long line", "check with output that is no text",
+    "check that runs out of time", "check that killed itself", "invariant that fails now", "check recorded as failing", "check that fails as expected", "check that no longer fails",
+    "check that adds a file", "check that adds many files", "check that changes a file", "check that removes a file", "check that stages", "check that commits", "check that switches the branch",
+    "check that configures git", "check that hides files", "check that hides files for the user", "check that hides nothing more", "tool cache that git ignores", "tool cache below a directory that git ignores", "tool cache that git sees",
+    "check that repairs a contract", "check that commits a locked file", "check of an earlier stage", "check that restores what it changed", "two tasks with one check", "two tasks after a change", "two tasks in the order of their start", "one failing check of two tasks",
+    "command gate that nobody trusts", "command gate", "command gate that fails", "command gate that changes a file", "command gate after a change", "command gate that is gone", "review as a command gate", "command gate before the push", "command gates that changed",
+    "regression", "regression that fails nowhere", "regression with an older base", "regression with a base that is gone", "regression with a setup that nobody trusts", "regression with a setup", "regression without a check",
+    "regression without a base",
+]
+
+priv const PROBE_FILE: str = "tests/probe.sh"
+priv const PROBE: str = "test \"$$(cat src/app.txt)\" = v2\n"
+priv const SELF_IGNORING: str = "printf '# Made by a tool.\\n*\\n'"
+
+/// A pack whose only stage runs `commands` besides the checks.
+priv fn commanding_pack(commands: [str], expect: str) -> str {
+    let gates: Vec<str> = ["name: commanding", "description: Run commands", "stages:", "  - name: implement", "    instruction: Pass the commands.", "    gates:", "      - { kind: checks, select: all, expect: $expect }"]
+    for command in commands { gates.push("      - { kind: command, run: ${yaml_string(command)} }") }
+    gates.push("      - { kind: scope }\n")
+    std.text.join(gates, "\n")
+}
+
+/// The commands of the check `works` in the stories that need nothing but a check.
+priv fn told_command(name: str) -> Option<str> {
+    let commands: Vec<(str, str)> = [
+        ("check that fails now", "test -f src/gone.txt"),
+        ("check with output", "echo out; echo err >&2; exit 3"),
+        ("check with private output", "echo 'ask ada@internal-host.corp at 10.20.30.40'; printf 'token %s_%s\\n' ghp ${repeated("a1B2", 9)}; echo \"home $$HOME/x\"; echo local:0123456789ab; exit 1"),
+        ("check with hidden private output", "printf 'ghp_\\033[31m${repeated("a1B2", 9)}\\033[0m\\nplain \\033[1mtext\\033[0m\\n\\033]0;title\\007 local:01\\033(B23456789ab\\n\\033]8;;x\\033\\\\end\\n'; exit 1"),
+        ("check with a long output", "i=0; while [ $$i -lt 900 ]; do echo \"line $$i of a long output\"; i=$$((i+1)); done; exit 1"),
+        ("check with one long line", "head -c 9000 /dev/zero | tr '\\0' x; echo; echo end; exit 1"),
+        ("check with output that is no text", "printf 'a\\377\\376b\\000c\\r\\nd\\n'; exit 1"),
+        ("check that runs out of time", "echo begun; sleep 20"),
+        ("check that killed itself", "kill -KILL $$$$"),
+        ("check that adds a file", "echo new >src/new.txt"),
+        ("check that adds many files", "for n in e d c b a; do echo $$n >src/$$n.txt; done"),
+        ("check that changes a file", "echo more >>src/app.txt; echo more >>docs/readme.md; exit 1"),
+        ("check that removes a file", "rm src/app.txt"),
+        ("check that stages", "echo new >src/new.txt; git add src/new.txt"),
+        ("check that commits", "GIT_COMMITTER_DATE='2026-01-05T10:00:00Z' git -c user.name=Ari -c user.email=ari@example.test commit -q --allow-empty --date 2026-01-05T10:00:00Z -m check"),
+        ("check that switches the branch", "git checkout -q -b elsewhere"),
+        ("check that configures git", "git config ari.test yes"),
+        ("check that hides files", "echo src/hidden.txt >>.git/info/exclude; echo x >src/hidden.txt"),
+        ("check that hides files for the user", "echo '*.tmp' >>.git/own-ignore"),
+        ("check that hides nothing more", "mkdir -p .git/other; echo x >.git/other/file"),
+        ("tool cache that git ignores", "mkdir -p .cache; $SELF_IGNORING >.cache/.gitignore"),
+        ("tool cache below a directory that git ignores", "mkdir -p build/cache/v1; $SELF_IGNORING >build/cache/v1/.gitignore"),
+        ("tool cache that git sees", "mkdir -p .tool; $SELF_IGNORING >.tool/.gitignore"),
+        ("check that restores what it changed", "cp src/app.txt .git/kept; echo x >src/app.txt; cat .git/kept >src/app.txt; rm .git/kept"),
+    ]
+    for (story, command) in commands { if story == name { return .Some(command.clone()) } }
+    .None
+}
+
+/// Makes the history `name` in `w`, as `tell_history` does.
+priv fn tell_command(mut w: World, name: str) -> Vec<VerifyMode> needs { TrustStore } fails { clikit.Fault, std.sys.IoError } {
+    let seed = world_tip(w, "main")?.commit
+    let looks: Vec<VerifyMode> = [.Base("main~1")]
+    if told_command(name) is .Some(run) {
+        if name == "check that runs out of time" { write_in(mut w, CONFIG_PATH, "{\"checkTimeoutSeconds\":1}\n") }
+        if name.starts_with("tool cache") { write_in(mut w, ".gitignore", ".cache/\nbuild/\n") }
+        save_world(mut w, "prepare", [])?
+        finished_one(mut w, WorldContract { run })?
+        check_out_world(w)?
+        if name == "check that hides files for the user" { run_git(w.root, ["config", "core.excludesFile", ".git/own-ignore"], GitOptions {})? }
+        return looks
+    }
+    match name {
+        "invariant that fails now" => finished_one(mut w, WorldContract { invariants: ["test -f src/app.txt", "test -f src/gone.txt", "true"] })?,
+        "check recorded as failing" => {
+            finished_one(mut w, WorldContract { run: "test -d src" })?
+            let record = world_record(w, "one")?
+            for i in 0..record.evidence[0].gates.len() { for j in 0..record.evidence[0].gates[i].checks.len() { record.evidence[0].gates[i].checks[j].ok = false } }
+            keep_record(mut w, record)?
+            commit_world(mut w, "forge the record", [])?
+        },
+        "check that fails as expected" | "check that no longer fails" => {
+            write_in(mut w, ".ari/packs/commanding.yaml", commanding_pack([], "fail"))
+            save_world(mut w, "add a pack", [])?
+            finished_one(mut w, WorldContract { pack: "commanding", run: if name == "check that no longer fails" { WORLD_CHECK } else { "test -f src/gone.txt" } })?
+        },
+        "check that repairs a contract" | "check that commits a locked file" => {
+            let finish = work_on(mut w, "one", WorldContract { lock: [LOCKED_BY_WORLD] }, [("src/done.txt", "done\n"), (LOCKED_BY_WORLD, "{\"moved\":true}\n")])?
+            let path = contract_file("one")?
+            let commit = "GIT_COMMITTER_DATE='2026-01-05T10:00:00Z' git -c user.name=Ari -c user.email=ari@example.test commit -q --date 2026-01-05T10:00:00Z -m tidy -- $LOCKED_BY_WORLD"
+            let run = if name == "check that repairs a contract" { "git show $finish:$path >$path" } else { "git checkout -q $seed -- $LOCKED_BY_WORLD && $commit" }
+            work_on(mut w, "a-helper", WorldContract { title: "Add the tidy script", run }, [("src/tidy.txt", "tidy\n")])?
+            if name == "check that repairs a contract" { write_in(mut w, path, world_contract_text(WorldContract {})) }
+            looks = [.Base(seed), .All]
+            commit_world(mut w, "afterwards", [])?
+        },
+        "check of an earlier stage" => {
+            write_in(mut w, ".ari/packs/settle.yaml", "${commanding_pack([], "pass").replace("name: commanding", "name: settle")}  - name: settle\n    instruction: Settle it.\n    gates:\n      - { kind: invariants }\n      - { kind: scope }\n")
+            save_world(mut w, "add a pack", [])?
+            finished_one(mut w, WorldContract { pack: "settle", invariants: ["true"] })?
+            let _gone = w.files.remove("src/done.txt")
+            commit_world(mut w, "remove what the check needs", [])?
+        },
+        "two tasks with one check" | "two tasks after a change" | "two tasks in the order of their start" | "one failing check of two tasks" => {
+            let run = match name {
+                "two tasks with one check" => "test -d src",
+                "one failing check of two tasks" => "echo no; exit 1",
+                _ => "echo new >src/new.txt",
+            }
+            looks = [.Base(seed)]
+            let (first, second): (str, str) = if name == "two tasks in the order of their start" { ("two", "one") } else { ("one", "two") }
+            let _first = work_on(mut w, first, WorldContract { run: run.clone() }, [("src/done.txt", "done\n")])?
+            let other = if name == "two tasks with one check" || name == "one failing check of two tasks" { WorldContract { title: "Finish the rest", run } } else { WorldContract { title: "Finish the rest", invariants: ["true"] } }
+            work_on(mut w, second, other, [("src/rest.txt", "rest\n")])?
+        },
+        "command gate that nobody trusts" | "command gate" | "command gate that fails" | "command gate that changes a file" | "command gate after a change" | "command gate that is gone" | "review as a command gate" | "command gate before the push"
+        | "command gates that changed" => {
+            let commands: Vec<str> = match name {
+                "command gate that fails" => ["echo no >&2; exit 4", "true"],
+                "command gate that changes a file" => ["echo new >src/new.txt", "true"],
+                "review as a command gate" => ["ariadne review --strict", "env ARI_PROBE=1 bun ./node_modules/.bin/ari review", "bun run x --silent ari review", "ari reviewed", "sh ari review", "A-B=1 ari review", "env"],
+                _ => ["test -f src/app.txt", "test -d src"],
+            }
+            write_in(mut w, ".ari/packs/commanding.yaml", commanding_pack(commands, "pass"))
+            save_world(mut w, "add a pack", [])?
+            finished_one(mut w, WorldContract { pack: "commanding", run: if name == "command gate after a change" { "echo new >src/new.txt" } else { WORLD_CHECK } })?
+            if name == "command gate before the push" { looks = [.Local] }
+            if name == "command gate that is gone" {
+                let record = world_record(w, "one")?
+                record.gates_hash = .Some(repeated("e", DIGEST_DIGITS))
+                record.evidence[0].gates.push(record.evidence[0].gates[1].clone())
+                keep_record(mut w, record)?
+                commit_world(mut w, "forge the record", [])?
+            }
+            check_out_world(w)?
+            if name != "command gate that nobody trusts" && name != "review as a command gate" { trust_world(w)? }
+            if name == "command gates that changed" { put(join_path(w.root, ".ari/packs/commanding.yaml"), commanding_pack(["true"], "pass"))? }
+            return looks
+        },
+        _ => return tell_regression(mut w, name)?,
+    }
+    check_out_world(w)?
+    looks
+}
+
+/// Lets the user of the fixture trust the commands of the working tree.
+priv fn trust_world(w: World) needs { TrustStore } fails { clikit.Fault } {
+    let config = read_ari_config(w.root)?
+    let _granted = grant_trust(w.root, config, trust_status(w.root, config)?)?
+}
+
+/// The stories about the pack `bugfix`.
+priv fn tell_regression(mut w: World, name: str) -> Vec<VerifyMode> needs { TrustStore } fails { clikit.Fault, std.sys.IoError } {
+    let old = world_tip(w, "main")?.commit
+    if name.contains("setup") { write_in(mut w, CONFIG_PATH, "{\"regression\":{\"setup\":[\"echo ready >ready.txt\"]}}\n") }
+    write_in(mut w, "src/legacy.txt", "legacy\n")
+    let base = commit_world(mut w, "prepare", [])?
+    let own = WorldContract { pack: "bugfix", scope: ["src/**", "tests/**"], run: "sh $PROBE_FILE", expect: if name == "regression without a check" { "" } else { "regression" } }
+    plan_in(mut w, "one", own)?
+    start_in(mut w, "one")?
+    let record = world_record(w, "one")?
+    if name == "regression with an older base" { record.base = .Some(old) }
+    if name == "regression with a base that is gone" { record.base = .Some(repeated("f", 40)) }
+    if name == "regression without a base" { record.base = .None }
+    keep_record(mut w, record)?
+    save_world(mut w, "start one", [])?
+    write_in(mut w, PROBE_FILE, if name == "regression that fails nowhere" { "echo weak\n" } else { PROBE })
+    write_in(mut w, "src/app.txt", "v2\n")
+    finish_in(mut w, "one")?
+    save_world(mut w, "finish one", [])?
+    check_out_world(w)?
+    if name == "regression with a setup" { trust_world(w)? }
+    if name == "regression without a check" { [.Base(base), .Local] } else { [.Base(base)] }
+}
