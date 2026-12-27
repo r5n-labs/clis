@@ -28,6 +28,16 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A directory without the right to write, which a check left in the worktree of the base commit, makes its removal fail: the gate ends with `ENOTEMPTY`, and the directory stays | ari gives itself the right and removes it | the worktree has to go on every path, and the directory is ari's own |
 | When git is stopped while it makes that worktree, `.git/worktrees` keeps an entry for it | ari looks for the entry that names its directory and removes it | nothing of a gate should stay after a signal |
 
+## Reviews
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A file of the change whose name is not UTF-8 stays in the review copy, or the review fails in the middle with `ENOENT` | the review is refused before it starts, with the tag `ReviewCopyUnreadableName`: `the name of <path> is not UTF-8, so ari cannot tell whether it configures the reviewer` | the name could be one of an environment or a settings file, and ari can neither judge nor rename it |
+| A `package.json` with half a surrogate pair or more than 128 levels is compared like any other | it counts as changed, so the reviewer gets the version of the base | the limits of Blood's reader, see [Values](#values); the stricter answer |
+| What argus or a reviewer prints may hold half a surrogate pair or more than 128 levels | it is read as no JSON: argus gives no evidence, and the review has no verdict | the same limits; neither is ever a pass |
+| A text of a candidate of argus that is too long can be cut inside a character above U+FFFF, and half of it stays | the character is left out | texts are UTF-8 in Blood and cannot be cut there |
+| A finding of a reviewer may name a line from 2^64 on | the answer is refused | see [Values](#values) |
+
 ## Files
 
 | TypeScript | Blood | Reason |
