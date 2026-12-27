@@ -158,19 +158,35 @@ priv const REVIEW_ARGUS_STORY: str = r#"
 ["ari",{},"review","--argus","--json"]
 "#
 
-@timeout(ms: 1200000)
-test "ari review: its command lines say, end with and leave behind what they do in TypeScript" {
+/// Compares the command lines of `story` with the recording `name`.
+priv fn assert_same_review_commands(name: str, story: str) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let steps = batch_steps([], [])?
+    steps.append_move(review_steps_of(story)?)
+    assert_same_tasks(mut r, "commands", real_path(t.path())?, steps, .Kept)?
+    close_recording(r)?
+}
+
+@timeout(ms: 600000)
+test "ari review: every answer of a reviewer is said and ends as in TypeScript" {
     provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        let r = recording("review-commands")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-review")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        for (title, story) in [("answers", REVIEW_ANSWERS_STORY), ("refusals", REVIEW_REFUSALS_STORY), ("argus", REVIEW_ARGUS_STORY)] {
-            let steps = batch_steps([], [])?
-            steps.append_move(review_steps_of(story)?)
-            assert_same_tasks(mut r, title, dir, steps, .Kept)?
-        }
-        close_recording(r)?
+        assert_same_review_commands("review-answers", REVIEW_ANSWERS_STORY)?
+    }
+}
+
+@timeout(ms: 600000)
+test "ari review: what stops a review stops it before a reviewer starts, as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_review_commands("review-refusals", REVIEW_REFUSALS_STORY)?
+    }
+}
+
+@timeout(ms: 600000)
+test "ari review: argus is asked, left out and told of as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_review_commands("review-asks-argus", REVIEW_ARGUS_STORY)?
     }
 }
 

@@ -1,0 +1,123 @@
+=== commands
+["vars",{"ARI_TEST_PRESENCE":"accept","ARI_TEST_PRESENCE_REASONS":"<root>/../reasons.log"}]
+ok nothing
+["sh","rm -f ../.ari/agent-approvals.json ../.ari/confirm.json ../mode ../touch-* ../meddle*; git config --global --unset-all user.signingkey || true"]
+ok nothing
+["put",".ari/packs/judged.yaml","name: judged\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: review }\n  - name: close\n    instruction: Close {id}.\n    gates:\n      - { kind: review }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/judged.yaml open "name: judged\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: review }\n  - name: close\n    instruction: Close {id}.\n    gates:\n      - { kind: review }\n"
+["put",".git/asked",""]
+ok nothing
+["put",".git/critic.sh","echo asked >>\"$main/asked\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+ok nothing
+["ari",{},"review"]
+ok {"code":1,"out":""}
+["ari",{},"review","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"NoAgentChosen","causes":[],"exitCode":1,"hint":"Pass --agent <name>, or set routing.review or review.agent in .ari/config.json","message":"No review agent is chosen"}}
+["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"
+["sh","git add -A; git commit -qm 'judged pack'"]
+ok nothing
+["ari",{},"review"]
+ok {"code":1,"out":""}
+["ari",{},"review","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"NoActiveTask","causes":[],"exitCode":1,"hint":"Pass --task <id>, or run 'ari next' to see what to do","message":"No task is active in this worktree"}}
+["ari",{},"review","--task","missing"]
+ok {"code":1,"out":""}
+["ari",{},"review","--task","missing","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari task' to see the tasks of this repository","message":"Task \"missing\" does not exist"}}
+["put",".ari/tasks/not-begun.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task not-begun\"\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks open directory
+.ari/tasks/not-begun.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task not-begun\"\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"
+["ari",{},"review","--task","not-begun"]
+ok {"code":1,"out":""}
+["sh","git add -A; git commit -qm 'a contract'"]
+ok nothing
+["createTask","Judge it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"judge-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Judge it"},"contractPath":".ari/tasks/judge-it.md","designs":[],"id":"judge-it","task":["judge-it","draft","0f0b7b72ed61"]}
+.ari/tasks/judge-it.json open 0f0b7b72ed61 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"judge-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/judge-it.md open "---\ntitle: \"Judge it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/judge-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Judge it\"\nbudget: {\"attempts\":9}\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/judge-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Judge it\"\nbudget: {\"attempts\":9}\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","judge-it"]
+ok ["judge-it","ready","ee57a60079f8"]
+.ari/tasks/judge-it.json open ee57a60079f8 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","judge-it"]
+ok nothing
+.ari/tasks/judge-it.json open 8ad1431e9357 {"base":"c4bc234461acdebe628d2a49c35f7d69851bcda9","contractHash":"1fff2f19dc81fb6a2947bf7ec35ef79fcd1d1e82e1a648ba70e82594e1c5d289","gatesHash":"50016119272b4b9bafe77fc674e4e26f208731e0675f572c8c95858adbe4914a","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c4bc234461acdebe628d2a49c35f7d69851bcda9","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"judge-it\"\n}\n"
+["ari",{},"review"]
+ok {"code":1,"out":""}
+["ari",{},"review","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ConfigNotTrusted","causes":[],"exitCode":1,"hint":"A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI","message":"Cannot start the agent \"critic\": nobody has trusted the commands in .ari on this machine"}}
+["trust"]
+ok nothing
+["ari",{},"review","--agent","nobody"]
+ok {"code":1,"out":""}
+["ari",{},"review","--agent","nobody","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"AgentNotConfigured","causes":[],"exitCode":1,"hint":"Run 'ari agents add <preset> --name nobody', or add \"agents\": { \"nobody\": { \"command\": [\"<binary>\", \"<non-interactive flag>\", \"{prompt}\"] } } to .ari/config.json","message":"No agent \"nobody\" is configured"}}
+["ari",{},"review","--agent",""]
+ok {"code":2,"out":""}
+["ari",{},"review","--agent"," ","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --agent out, or give it a value","message":"--agent must not be empty"}}
+["ari",{},"review","--model",""]
+ok {"code":2,"out":""}
+["ari",{},"review","--model","--yolo"]
+ok {"code":2,"out":""}
+["ari",{},"review","--model=--yolo","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4","message":"--model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"}}
+["ari",{},"review","--model","two words"]
+ok {"code":2,"out":""}
+["ari",{},"review","--task",""]
+ok {"code":2,"out":""}
+["ari",{},"review","--task","../judge-it"]
+ok {"code":1,"out":""}
+["ari",{},"review","--agent","","--model","","--task",""]
+ok {"code":2,"out":""}
+["ari",{},"review","--model","","--task",""]
+ok {"code":2,"out":""}
+["ari",{},"review","--no-argus","--argus-verdicts"]
+ok {"code":2,"out":""}
+["ari",{},"review","--no-argus","--argus-verdicts","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass only one of them","message":"--argus-verdicts needs argus evidence, and --no-argus leaves it out"}}
+["ari",{},"review","--argus"]
+ok {"code":1,"out":""}
+["ari",{},"review","--argus","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ArgusNotConfigured","causes":[],"exitCode":1,"hint":"Add \"review\": { \"argus\": { \"config\": \"<path of the argus config>\" } } to .ari/config.json, or leave out --argus","message":"--argus needs review.argus in .ari/config.json"}}
+["ari",{},"review","--argus-verdicts"]
+ok {"code":1,"out":""}
+["ari",{},"review","--argus","--argus-verdicts"]
+ok {"code":1,"out":""}
+["put",".ari/config.json","{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}},\"review\":{\"agent\":\"worker\"}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}},\"review\":{\"agent\":\"worker\"}}"
+["ari",{},"review"]
+ok {"code":1,"out":""}
+["ari",{},"review","--agent","worker","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the reported value in .ari/config.json","message":"Invalid config: review.agent names agent \"worker\", whose roles do not include \"review\"; add it to agents.worker.roles"}}
+["put",".ari/config.json","{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}}}"
+["ari",{},"review"]
+ok {"code":1,"out":""}
+["ari",{},"review","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"NoAgentChosen","causes":[],"exitCode":1,"hint":"Pass --agent <name>, or set routing.review or review.agent in .ari/config.json","message":"No review agent is chosen"}}
+["put",".ari/config.json","{\"review\":"]
+ok nothing
+.ari/config.json open "{\"review\":"
+["ari",{},"review"]
+ok {"code":1,"out":""}
+["read",".git/asked"]
+ok ""
+["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"
+["ari",{},"review","--no-argus","--no-argus-verdicts"]
+ok {"code":0,"err":"","out":"Review of \"judge-it\" by critic (judge-1): pass\n"}
+["read",".git/asked"]
+ok "asked\n"
