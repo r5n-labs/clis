@@ -1,0 +1,105 @@
+namespace ariadne
+
+/// What git has said about commits that a full hash names. The files and the message of such a commit never
+/// change, and a run of `verify` asks about the same few again and again.
+pub service CommitAnswers {
+    /// From now on answers count, those about the repository in the state `place`. The ones about another
+    /// repository or another state are gone.
+    fn begin(place: str);
+    /// No answer counts until the next `begin`.
+    fn end();
+    fn known(question: str) -> Option<str>;
+    fn keep(question: str, answer: str);
+}
+
+priv struct KnownAnswers {
+    place: str = ""
+    counts: bool = false
+    answers: Map<str, str> = Map.new()
+}
+
+pub layer CommitAnswers.Kept: CommitAnswers {
+    let state: std.sync.Mutex<KnownAnswers> = std.sync.Mutex.new(KnownAnswers {})
+    fn begin(place: str) {
+        state.with({ mut s => {
+            if s.place != place { s.answers = Map.new() }
+            s.place = place.clone()
+            s.counts = true
+        } })
+    }
+    fn end() { state.with({ mut s => { s.counts = false } }) }
+    fn known(question: str) -> Option<str> { state.with({ mut s => if s.counts { s.answers.lookup(question) } else { .None } }) }
+    fn keep(question: str, answer: str) { state.with({ mut s => { if s.counts { let _old = s.answers.insert(question.clone(), answer.clone()) } } }) }
+}
+
+/// What reading a history takes, and what judging it takes.
+pub bundle Reading = { Programs, CommitAnswers }
+pub bundle Judging = { Workflow, CommitAnswers }
+
+priv const YES: str = "yes"
+priv const NO: str = "no"
+/// The files that give commits other parents than they have, as `rev-parse` asks for them.
+priv const PARENT_FILES: [str; 4] = ["--git-path", "shallow", "--git-path", "info/grafts"]
+
+/// Lets the answers about the repository of `root` count while nothing but `verify` runs. `CommitAnswers.end`
+/// has to come before the first command of a task. Objects never change, and every git of ari ignores what
+/// `refs/replace` puts in their place; a fetch or a file of grafts can still give a commit other parents, so
+/// the state of the repository holds those files. When they cannot be read, git is asked every time.
+priv fn begin_reading(root: str) needs { Reading } {
+    CommitAnswers.end()
+    let args: Vec<str> = ["rev-parse", "--absolute-git-dir"]
+    args.append_move(PARENT_FILES.to_vec())
+    let .Ok(told) = try run_git(root, args, GitOptions {}) else { return }
+    let lines = told.stdout.split("\n")
+    if lines.len() != 4 { return }
+    let place: Vec<str> = [root.clone(), lines[0].clone()]
+    for path in lines[1..3] {
+        let .Ok(text) = try read_file_if_there(resolve_path(root, path)) else { return }
+        place.push(text ?? "")
+    }
+    CommitAnswers.begin(std.text.join(place, "\0"))
+}
+
+/// `file_at`, which asks git once.
+priv fn known_file_at(root: str, commit: str, path: str) -> Option<str> needs { Reading } fails { clikit.Fault } {
+    let question = "file\0$root\0$commit\0$path"
+    if CommitAnswers.known(question) is .Some(text) { return .Some(text) }
+    kept_answer(question, [commit.clone()], file_at(root, commit, path)?)
+}
+
+/// `has_commit`, which asks git once.
+priv fn is_known_commit(root: str, commit: str) -> bool needs { Reading } fails { clikit.Fault } {
+    let question = "commit\0$root\0$commit"
+    if CommitAnswers.known(question).is_some() { return true }
+    kept_answer(question, [commit.clone()], commit_of(root, commit)?).is_some()
+}
+
+/// `parent_of`, which asks git once.
+priv fn known_parent_of(root: str, commit: str) -> Option<str> needs { Reading } fails { clikit.Fault } {
+    let question = "parent\0$root\0$commit"
+    if CommitAnswers.known(question) is .Some(parent) { return .Some(parent) }
+    kept_answer(question, [commit.clone()], parent_of(root, commit)?)
+}
+
+/// `common_ancestor`, which asks git once.
+priv fn known_common_ancestor(root: str, left: str, right: str) -> Option<str> needs { Reading } fails { clikit.Fault } {
+    let question = "fork\0$root\0$left\0$right"
+    if CommitAnswers.known(question) is .Some(fork) { return .Some(fork) }
+    kept_answer(question, [left.clone(), right.clone()], common_ancestor(root, left, right)?)
+}
+
+/// `is_ancestor`, which asks git once.
+priv fn is_known_ancestor(root: str, ancestor: str, commit: str) -> bool needs { Reading } fails { clikit.Fault } {
+    let question = "ancestor\0$root\0$ancestor\0$commit"
+    if CommitAnswers.known(question) is .Some(answer) { return answer == YES }
+    let answer = is_ancestor(root, ancestor, commit)?
+    let _kept = kept_answer(question, [ancestor.clone(), commit.clone()], .Some(if answer { YES.clone() } else { NO.clone() }))
+    answer
+}
+
+/// `answer`, kept when it cannot change: a name that moves may lead to another commit next time, and what git
+/// lacks now it may have later.
+priv fn kept_answer(question: str, commits: [str], move answer: Option<str>) -> Option<str> needs { CommitAnswers } {
+    if answer is .Some(text) && commits.all({ commit => is_commit_hash(commit) }) { CommitAnswers.keep(question, text) }
+    answer
+}

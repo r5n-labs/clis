@@ -16,7 +16,7 @@ priv struct TaskPlan {
 
 /// `planTask`: judges everything about a task but its commands. `finishes` are the commits in which the
 /// other tasks of the run finished.
-priv fn plan_task(mut context: VerifyContext, stored: StoredTask, history: TaskHistory, finishes: [str]) -> TaskPlan needs { Workflow } fails { clikit.Fault } {
+priv fn plan_task(mut context: VerifyContext, stored: StoredTask, history: TaskHistory, finishes: [str]) -> TaskPlan needs { Judging } fails { clikit.Fault } {
     let (contract, record) = (stored.task.contract.clone(), stored.task.record.clone())
     let count = record.evidence.len()
     let plan = TaskPlan { task: contract.id.clone(), status: name_of(TASK_STATUSES, record.status), start: commit_in(history.authority) }
@@ -71,7 +71,7 @@ priv fn all_evidence_problems(task: Task, references: [GateReference]) -> Vec<st
 
 /// `referencesOf`: the packs that the evidence has to fit: with `--all` the one that the record froze, else
 /// the present one and, when that is another one, the frozen one too.
-priv fn references_of(mut context: VerifyContext, history: TaskHistory, task: Task) -> Vec<GateReference> needs { Programs } fails { clikit.Fault } {
+priv fn references_of(mut context: VerifyContext, history: TaskHistory, task: Task) -> Vec<GateReference> needs { Reading } fails { clikit.Fault } {
     let commits = [commit_in(history.authority), commit_in(history.started), commit_in(history.finish)]
     let name = task.contract.pack
     if context.window.mode is .All {
@@ -111,7 +111,7 @@ priv fn current_stage_name(references: References, record: TaskRecord) -> str {
 }
 
 /// `unfinishedFindings`: the scope and the locked files of a task under way, unless `gates` judge them.
-priv fn unfinished_findings(mut context: VerifyContext, history: TaskHistory, task: Task, gates: [PlannedGate], basis: ScopeBasis, stage: str) -> VerifyFindings needs { Programs, std.sys.Random } fails { clikit.Fault } {
+priv fn unfinished_findings(mut context: VerifyContext, history: TaskHistory, task: Task, gates: [PlannedGate], basis: ScopeBasis, stage: str) -> VerifyFindings needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let out = VerifyFindings {}
     if !gates.any({ gate => gate.recorded.gate is .Scope }) { add_outcome(mut out, .Scope, scope_outcome(mut context, history, task, basis)?, stage) }
     if !gates.any({ gate => gate.recorded.gate is .Locked }) && !task.contract.lock.is_empty() { add_outcome(mut out, .Locked, locked_outcome(mut context, history, task)?, stage) }

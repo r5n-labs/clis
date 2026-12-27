@@ -5,7 +5,7 @@ priv const LIMIT_REACHED: str = "timed out after "
 
 /// The lines of the query `verify-run` for `places` below `dir`: what `ari verify` reports in each of the
 /// modes, and what it tells meanwhile.
-priv fn run_lines(dir: str, places: [LookedAt]) -> Vec<str> needs { Workflow, UserPlaces } fails { clikit.Fault, std.sys.IoError } {
+priv fn run_lines(dir: str, places: [LookedAt]) -> Vec<str> needs { Judging, UserPlaces } fails { clikit.Fault, std.sys.IoError } {
     require_own_home(dir)?
     let out: Vec<str> = []
     let heard = std.path.join(dir, "heard")

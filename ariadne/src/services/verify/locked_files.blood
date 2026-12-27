@@ -23,7 +23,7 @@ priv struct BlobComparison {
 priv const ATTESTED_SEPARATOR: str = "; "
 
 /// `lockedOutcome`: whether `task` left its locked files alone.
-priv fn locked_outcome(mut context: VerifyContext, history: TaskHistory, task: Task) -> GateOutcome needs { Programs, std.sys.Random } fails { clikit.Fault } {
+priv fn locked_outcome(mut context: VerifyContext, history: TaskHistory, task: Task) -> GateOutcome needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let globs = task.contract.lock.clone()
     let finish: Option<str> = if history.commits is .Some(own) { .Some(own.finished.clone()) } else { .None }
     let squash = finish.is_some() && is_pushed_squash(context.root, context.window, history.commits)?
@@ -62,17 +62,17 @@ priv fn blob_base(context: VerifyContext, history: TaskHistory) -> BlobBase {
 }
 
 /// `comparedFrom`: `base`, or the merge base when the finish did not grow from it.
-priv fn compared_from(context: VerifyContext, base: Option<str>, finish: Option<str>) -> BlobBase needs { Programs } fails { clikit.Fault } {
+priv fn compared_from(context: VerifyContext, base: Option<str>, finish: Option<str>) -> BlobBase needs { Reading } fails { clikit.Fault } {
     let (.Some(start), .Some(end)) = (base.clone(), finish.clone()) else { return BlobBase { commit: base.clone() } }
-    if is_ancestor(context.root, start, end)? { return BlobBase { commit: base.clone() } }
-    let .Some(merged) = common_ancestor(context.root, start, end)? else { return BlobBase { commit: base.clone() } }
+    if is_known_ancestor(context.root, start, end)? { return BlobBase { commit: base.clone() } }
+    let .Some(merged) = known_common_ancestor(context.root, start, end)? else { return BlobBase { commit: base.clone() } }
     let attested = "${short_commit(start)} is not an ancestor of the finishing commit ${short_commit(end)}; the locked files are compared from their merge base ${short_commit(merged)}"
     BlobBase { commit: .Some(merged), attested: .Some(attested) }
 }
 
 /// `squashPair`: what a pushed squash changed, against the hashes of the record.
-priv fn squash_pair(mut context: VerifyContext, task: Task, finish: str, globs: [str]) -> LockedPair needs { Programs, std.sys.Random } fails { clikit.Fault } {
-    let before: Map<str, str> = if parent_of(context.root, finish)? is .Some(parent) { blobs_at(mut context, parent, globs)? } else { Map.new() }
+priv fn squash_pair(mut context: VerifyContext, task: Task, finish: str, globs: [str]) -> LockedPair needs { Reading, std.sys.Random } fails { clikit.Fault } {
+    let before: Map<str, str> = if known_parent_of(context.root, finish)? is .Some(parent) { blobs_at(mut context, parent, globs)? } else { Map.new() }
     let after = blobs_at(mut context, finish, globs)?
     let own = differing_paths(before, after)
     let changed = only_paths(after) { path => own.contains(path) }
@@ -104,7 +104,7 @@ priv fn checked_out_hashes(context: VerifyContext, finish: str, blobs: Map<str, 
 
 /// `blobPair`: the files at `base` and at `after_commit`. With `--base`, what the branch only took from that
 /// reference does not count.
-priv fn blob_pair(mut context: VerifyContext, base: str, after_commit: str, globs: [str]) -> LockedPair needs { Programs } fails { clikit.Fault } {
+priv fn blob_pair(mut context: VerifyContext, base: str, after_commit: str, globs: [str]) -> LockedPair needs { Reading } fails { clikit.Fault } {
     let pair = LockedPair { before: blobs_at(mut context, base, globs)?, after: blobs_at(mut context, after_commit, globs)? }
     let .Some(target) = context.window.target.clone() else { return pair }
     if context.window.mode != .Base { return pair }
@@ -115,9 +115,9 @@ priv fn blob_pair(mut context: VerifyContext, base: str, after_commit: str, glob
 
 /// `takenFromRef`: the paths that changed on `target` since the branch left it, that the branch has as they are
 /// there, and that no commit of its own touched.
-priv fn taken_from_ref(mut context: VerifyContext, target: str, compared: BlobComparison, globs: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+priv fn taken_from_ref(mut context: VerifyContext, target: str, compared: BlobComparison, globs: [str]) -> Vec<str> needs { Reading } fails { clikit.Fault } {
     let root = context.root.clone()
-    let .Some(merged) = common_ancestor(root, compared.after_commit, target)? else { return [] }
+    let .Some(merged) = known_common_ancestor(root, compared.after_commit, target)? else { return [] }
     let upstream = blobs_at(mut context, merged, globs)?
     let same = differing_paths(compared.pair.before, compared.pair.after).filter({ path => compared.pair.after.lookup(path) == upstream.lookup(path) })
     if same.is_empty() { return [] }

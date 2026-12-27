@@ -39,7 +39,7 @@ priv enum WindowResult {
 }
 
 /// `taskChanges`.
-priv fn changes_of_task(input: ChangesInput) -> TaskChanges needs { Programs, std.sys.Random } fails { clikit.Fault } {
+priv fn changes_of_task(input: ChangesInput) -> TaskChanges needs { Reading, std.sys.Random } fails { clikit.Fault } {
     match task_window(input)? {
         .Known(window) => TaskChanges { files: window_files(input.root, window)? },
         .Unknown(problem) => TaskChanges { problem: .Some(problem) },
@@ -47,14 +47,14 @@ priv fn changes_of_task(input: ChangesInput) -> TaskChanges needs { Programs, st
 }
 
 /// `taskWindow`.
-priv fn task_window(input: ChangesInput) -> WindowResult needs { Programs } fails { clikit.Fault } {
+priv fn task_window(input: ChangesInput) -> WindowResult needs { Reading } fails { clikit.Fault } {
     let root = input.root
     let .Some(base) = input.base else { return .Unknown("the record has no base commit") }
-    let present = has_commit(root, base)?
+    let present = is_known_commit(root, base)?
     let .Some(commits) = input.commits else { return unfinished_window(input, base, present)? }
     let finished = commits.finished
-    let reachable = present && is_ancestor(root, base, finished)?
-    let branch: Option<str> = if input.target is .Some(target) { common_ancestor(root, target, finished)? } else { .None }
+    let reachable = present && is_known_ancestor(root, base, finished)?
+    let branch: Option<str> = if input.target is .Some(target) { known_common_ancestor(root, target, finished)? } else { .None }
     let .Some(shared) = branch else { return merged_window(input, commits, base, reachable)? }
     if shared == finished { return merged_window(input, commits, base, reachable)? }
     let from = if reachable {
@@ -73,29 +73,29 @@ priv fn window_files(root: str, window: TaskWindow) -> Vec<str> needs { Programs
 }
 
 /// `unfinishedWindow`: the work of a task that no commit finished yet.
-priv fn unfinished_window(input: ChangesInput, base: str, present: bool) -> WindowResult needs { Programs } fails { clikit.Fault } {
+priv fn unfinished_window(input: ChangesInput, base: str, present: bool) -> WindowResult needs { Reading } fails { clikit.Fault } {
     let root = input.root
-    let reachable = present && is_ancestor(root, base, input.head)?
+    let reachable = present && is_known_ancestor(root, base, input.head)?
     let before: Option<str> = .None
-    if !reachable && input.started is .Some(started) { before = parent_of(root, started)? }
+    if !reachable && input.started is .Some(started) { before = known_parent_of(root, started)? }
     if before.is_none() && !present { return missing_base(base) }
     let from = if before is .Some(parent) { parent.clone() } else { integrated_base(root, base, input.target, input.head)? }
     .Known(TaskWindow { from, to: input.head.clone(), working_tree: input.working_tree })
 }
 
 /// `integratedBase`: the newest commit of the target that `tip` has, when that grew from `base`.
-priv fn integrated_base(root: str, base: str, target: Option<str>, tip: str) -> str needs { Programs } fails { clikit.Fault } {
+priv fn integrated_base(root: str, base: str, target: Option<str>, tip: str) -> str needs { Reading } fails { clikit.Fault } {
     let .Some(own) = target else { return base.clone() }
-    let .Some(branch) = common_ancestor(root, own, tip)? else { return base.clone() }
-    if is_ancestor(root, base, branch)? { branch } else { base.clone() }
+    let .Some(branch) = known_common_ancestor(root, own, tip)? else { return base.clone() }
+    if is_known_ancestor(root, base, branch)? { branch } else { base.clone() }
 }
 
 /// `nearest`: among `branch` and the finishes that grew from it, the one closest to `tip`.
-priv fn nearest_finish(root: str, branch: str, finishes: [str], tip: str) -> str needs { Programs } fails { clikit.Fault } {
+priv fn nearest_finish(root: str, branch: str, finishes: [str], tip: str) -> str needs { Reading } fails { clikit.Fault } {
     let best = branch.clone()
     let distance = commits_between(root, branch, tip)?
     for commit in finishes {
-        if commit == tip || !is_ancestor(root, branch, commit)? || !is_ancestor(root, commit, tip)? { continue }
+        if commit == tip || !is_known_ancestor(root, branch, commit)? || !is_known_ancestor(root, commit, tip)? { continue }
         let own = commits_between(root, commit, tip)?
         if own < distance {
             best = commit.clone()
@@ -106,9 +106,9 @@ priv fn nearest_finish(root: str, branch: str, finishes: [str], tip: str) -> str
 }
 
 /// `mergedWindow`: the work of a task whose finish the target already has.
-priv fn merged_window(input: ChangesInput, commits: TaskCommits, base: str, reachable: bool) -> WindowResult needs { Programs } fails { clikit.Fault } {
+priv fn merged_window(input: ChangesInput, commits: TaskCommits, base: str, reachable: bool) -> WindowResult needs { Reading } fails { clikit.Fault } {
     if !reachable && is_shallow(input.root)? { return missing_base(base) }
-    let before = parent_of(input.root, commits.started)?
+    let before = known_parent_of(input.root, commits.started)?
     if reachable { return .Known(TaskWindow { from: base.clone(), to: commits.finished.clone(), within: before }) }
     let .Some(parent) = before else { return missing_base(base) }
     .Known(TaskWindow { from: parent, to: commits.finished.clone() })
