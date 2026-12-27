@@ -23,7 +23,6 @@ import {
 type SetupAction = { runs: { steps: WorkflowStep[] } };
 
 const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
-const SMOKE_TESTED_CLIS = ["ariadne"];
 const FILE_SIZE_COMMAND = "bun run lint:size";
 const BINARY_UNITS = ["atlas", "sisyphus", "hydra", "argus", "ariadne"];
 const OVER_BUDGET = "is 9 bytes, over the 8-byte budget";
@@ -433,22 +432,6 @@ describe("repository CI workflow", () => {
     expect(checkout?.repository).toMatch(
       /^\$\{\{ github\.event\.pull_request\.head\.repo\.full_name \|\| github\.repository \}\}$/,
     );
-  });
-
-  test.each([
-    { described: SMOKE_TESTED_CLIS, exitCode: 0 },
-    { described: SMOKE_TESTED_CLIS.slice(1), exitCode: 1 },
-  ])("requires every CLI to describe its commands as JSON (%j)", async ({ described, exitCode }) => {
-    const step = findStep(ciWorkflow.jobs.integration?.steps ?? [], "Check CLI self-descriptions");
-    if (!step?.run) throw new Error("Missing CLI self-description step");
-    for (const cli of SMOKE_TESTED_CLIS) {
-      const executable = join(fixture, "packages", cli, "dist/cli.js");
-      mkdirSync(join(executable, ".."), { recursive: true });
-      const document = described.includes(cli) ? '{"commands":[]}' : '{"name":"legacy"}';
-      writeFileSync(executable, `#!/bin/sh\ntest "$*" = "--help --json" && printf '%s\\n' '${document}'\n`);
-      chmodSync(executable, EXECUTABLE_MODE);
-    }
-    expect((await runShell(step.run)).exitCode).toBe(exitCode);
   });
 
   test.each(BINARY_UNITS)("fails when the release binary of %s cannot be built or is too large", async (unit) => {

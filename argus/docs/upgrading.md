@@ -54,7 +54,7 @@ Nothing in `.argus/` has to be converted. Both versions read what the other wrot
 
 Each removed command exits with code 2, the `_tag` `RetiredCommand` and a hint that names its replacement; `argus --help --json` lists them under `retired`.
 
-Upgrade Argus and [Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md) together. An older Ariadne starts `argus check`, which Argus rejects since 0.7 with exit 2 and `RetiredCommand`, and the Ariadne release published with Argus 0.7 fails against Argus 0.6 on the unknown `run --dry-run` option.
+Upgrade Argus and [Ariadne](https://github.com/r5n-labs/clis/blob/develop/ariadne/README.md) together. An older Ariadne starts `argus check`, which Argus rejects since 0.7 with exit 2 and `RetiredCommand`, and the Ariadne release published with Argus 0.7 fails against Argus 0.6 on the unknown `run --dry-run` option.
 
 | 0.6 command | Now |
 | --- | --- |

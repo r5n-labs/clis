@@ -1,13 +1,12 @@
 # R5N CLI Monorepo - Agent Guidelines
 
-Monorepo of zero-dependency, single-file CLIs: Bun + TypeScript on one private framework, and native binaries written in Blood: atlas, sisyphus, hydra, argus and the unreleased port of ariadne.
+Monorepo of zero-dependency CLIs, each one native binary per platform, written in Blood: atlas, sisyphus, hydra, argus and ariadne. TypeScript on Bun is left for the release tooling in `tools/`, the HTML viewer of argus and the private framework `packages/core`, which no CLI uses any more.
 
 This file holds what every change needs. **Before changing a directory listed here, read its own guide:**
 
 | Directory | Guide covers |
 |-----------|--------------|
-| [`packages/ariadne`](packages/ariadne/AGENTS.md) | contracts, gates, memory |
-| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md), [`argus`](argus/AGENTS.md), [`ariadne`](ariadne/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers, for hydra the runner lifecycle and supervisor, for argus the review state, syntax engine, model calls and recordings, for ariadne, the port of `packages/ariadne`, its shared state files and recordings |
+| [`atlas`](atlas/AGENTS.md), [`sisyphus`](sisyphus/AGENTS.md), [`hydra`](hydra/AGENTS.md), [`argus`](argus/AGENTS.md), [`ariadne`](ariadne/AGENTS.md) | the Blood CLIs: toolchain, layout, tests, packaging; for sisyphus also the release path, ledger and providers, for hydra the runner lifecycle and supervisor, for argus the review state, syntax engine, model calls and recordings, for ariadne the contracts, gates, memory, hooks and recordings |
 | [`packages/core`](packages/core/README.md) | the cli-core v1 contract |
 | [`tools`](tools/AGENTS.md) | builder, publish scripts, shared config |
 | [`.github`](.github/AGENTS.md) | CI, releases, npm publishing |
@@ -18,19 +17,16 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 
 | Task | Command |
 |------|---------|
-| Build all CLIs (startup timed after every package has built) | `bun run build` |
-| Build one package | `bun --filter @r5n/ariadne build` |
 | Lint and format (writes), or read-only | `bun lint`, `bun biome check` |
 | Check file sizes | `bun run lint:size` |
 | Preview a diff's argus checks (no model call) | `bun argus run --dry-run --base <rev>` |
 | Type check every workspace | `bun check` |
 | Run all tests (parallel worker processes) | `bun run test` |
-| Run some tests, or tests by name | `bun test packages/ariadne/tests --timeout 30000`, `bun test -t "pattern"` |
+| Run some tests, or tests by name | `bun test tools/scripts --timeout 30000`, `bun test -t "pattern"` |
 | Test the Blood CLIs and `clikit` | `sh clikit/scripts/test.sh`; `sh atlas/scripts/test.sh` (builds `atlas/.build/atlas`, then `blood test atlas`; `-k export:` for one area); `sh sisyphus/scripts/test.sh`; `sh hydra/scripts/test.sh`; `sh argus/scripts/test.sh`; `sh ariadne/scripts/test.sh`. Run `blood pkg fetch` once per checkout, and one `blood` command at a time |
 | Lint workflows | `actionlint` |
 | Clean and reinstall | `bun clean` |
-| Run or debug ariadne from source | `bun ari <command>`, `bun ari:dbg <command>` |
-| Run the sisyphus that releases this repository, or the argus that reviews it | `bun sis <command>`, `bun argus <command>`: the published versions that the catalog pins, not the sources in `sisyphus/` and `argus/` |
+| Run the sisyphus that releases this repository, the argus that reviews it or the ari that tracks its tasks | `bun sis <command>`, `bun argus <command>`, `bun ari <command>`: the published versions that the catalog pins, not the sources in `sisyphus/`, `argus/` and `ariadne/` |
 | Describe a CLI for tools | `bun ari --help --json` (`<command> --help --json` for one command) |
 
 ## Core Mandates
@@ -49,12 +45,11 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 ```
 packages/
   core/      @r5n/cli-core  private framework v1: defineCli, defineCommand, strict args, JSON output contract, prompts, ConfigManager, Exit
-  ariadne/   @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents (bins: ari, ariadne)
 atlas/       @r5n/atlas     published: profile-based env composition, one native Blood binary per platform (see atlas/AGENTS.md)
 sisyphus/    @r5n/sisyphus  published: monorepo versioning and releases via "stones", one native Blood binary per platform (bins: sis, sisyphus)
 hydra/       @r5n/hydra     published: self-hosted GitHub Actions runner fleet manager, one native Blood binary per platform
 argus/       @r5n/argus     published: incremental syntax-aware reviews with decision models, one native Blood binary per platform; argus/viewer is its HTML viewer in TypeScript
-ariadne/     the Blood port of @r5n/ariadne, unpublished until it replaces packages/ariadne
+ariadne/     @r5n/ariadne   published: task contracts, CLI-evaluated gates and tiered memory for coding agents, one native Blood binary per platform (bins: ari, ariadne)
 clikit/      Blood library: the CLI shell every Blood CLI shares; workspace.blood lists the members (docs/blood-layout.md)
 tools/       @r5n/tools     private: bunPackageBuilder, publish scripts, packaging of the Blood CLIs, shared tsconfig/biome, CI composite actions (Bun setup, Blood install)
 ```
@@ -112,7 +107,7 @@ throw new UsageError("--from and --to conflict", "Pass one of them");           
 - Commands return a number or throw: `Exit` (1), `UsageError` (2), `Cancel` (0). They never call `process.exit` or set `process.exitCode`; `cli.main()` is the only exit point, and startup code uses `renderFailure`. The entry module calls `void cli.main()` and never awaits it: awaiting keeps a command alive that can no longer finish.
 - Give each command a `tier`: `primary` (default), `advanced`, or `internal` for machine-called commands, which help and the menu hide while `--help --json` still lists them. `defineCli({ suggest })` takes a hook for global help that reads local files only (no network, subprocess or prompt) and returns at most three `{ command, reason }` entries; `retired` lists removed or merged paths (`{ path, replacement, hint? }`), which fail with exit 2 and `_tag` `RetiredCommand`. No aliases, no argv forwarding.
 - `ConfigManager` holds `<path>.lock` while it saves, so a config directory must be writable.
-- Prompts need a terminal: guard them with `canPrompt()` and offer a flag for every prompt, except the presence confirmation of `ari approve` and the plan confirmation of `ari install --signing`, which deliberately have none (see `packages/ariadne/AGENTS.md`). `ctx.interactive` needs `prompts: true`, no positionals, stdin and stdout on a terminal and JSON mode off.
+- Prompts need a terminal: guard them with `canPrompt()` and offer a flag for every prompt, except the presence confirmation of `ari approve` and the plan confirmation of `ari install --signing`, which deliberately have none (see `ariadne/AGENTS.md`). `ctx.interactive` needs `prompts: true`, no positionals, stdin and stdout on a terminal and JSON mode off.
 - Wrap subprocess failures with context so messages carry operation, input and cause. Never swallow `.nothrow()` results: inspect `exitCode` and surface stderr.
 
 ## Testing

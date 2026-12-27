@@ -59,7 +59,6 @@
     }
   },
   "release": {
-    "build": { "command": ["bun", "run", "build"], "outputs": ["packages/*/dist/**"], "root": [] },
     "createRelease": false,
     "npm": true,
     "npmVisibilityTimeout": 300,
@@ -88,6 +87,24 @@
         "command": ["sh", "-c", "sh argus/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
         "tarballs": "argus/.build/npm/tarballs",
         "outputs": ["argus/.build/**"]
+      }
+    },
+    "ariadne": {
+      "root": "ariadne",
+      "members": [
+        "ariadne/npm/ariadne-darwin-arm64/package.json",
+        "ariadne/npm/ariadne-linux-x64/package.json",
+        "ariadne/npm/ariadne-linux-arm64/package.json",
+        "ariadne/npm/ariadne/package.json"
+      ],
+      "versionFiles": [
+        { "path": "ariadne/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "ariadne/src/cli/info.blood", "pattern": "^priv const VERSION: str = \"([^\"]+)\"$" }
+      ],
+      "prebuilt": {
+        "command": ["sh", "-c", "sh ariadne/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "ariadne/.build/npm/tarballs",
+        "outputs": ["ariadne/.build/**"]
       }
     },
     "atlas": {

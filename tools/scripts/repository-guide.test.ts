@@ -150,13 +150,6 @@ describe("the CI and release AGENTS.md", () => {
     expect(ci).not.toContain("It runs only on pull requests");
   });
 
-  test("lets a contract check the build, which measures each CLI from a fresh process on Linux", () => {
-    const ci = section(githubGuide, "## CI");
-    expect(ci).toContain("a contract may check `bun run build`");
-    expect(ci).not.toContain("no contract may check");
-    expect(ci).not.toContain("counts the build process on Linux");
-  });
-
   test("says that latest names the placeholder until the first release, and how an interrupted reservation is repaired", () => {
     const releases = section(githubGuide, "## Releases");
     for (const statement of [
