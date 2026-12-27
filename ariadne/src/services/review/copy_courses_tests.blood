@@ -149,7 +149,7 @@ priv fn copy_courses() -> Vec<CopyCourse> {
         },
         CopyCourse {
             name: "nothing-to-restore",
-            before: "w guides/CLAUDE.md base; w guides/mise.toml base; w plain/AGENTS.md base; w src/app.txt v1; w .claude/.gitattributes '* -text'; w .claude/notes.txt base\n",
+            before: "w CLAUDE.md 'See @guides/ and @.git\\n'; w guides/CLAUDE.md base; w guides/mise.toml base; w plain/AGENTS.md base; w src/app.txt v1; w .claude/.gitattributes '* -text'; w .claude/notes.txt base\n",
             change: "rm -r guides plain; l guides src; w plain text; w src/app.txt v2; w .claude/notes.txt changed\n",
         },
         CopyCourse {
