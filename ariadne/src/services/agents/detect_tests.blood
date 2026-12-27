@@ -127,6 +127,20 @@ test "agents: several programs are asked at the same time, and none waits for an
     }
 }
 
+test "agents: programs that never answer share one time limit" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-detect")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let paths = put_answering(dir, [LONG_SLEEP.clone(), LONG_SLEEP.clone(), LONG_SLEEP.clone(), LONG_SLEEP.clone()])?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let started_ns = std.sys.Clock.now()
+            assert told_versions(paths, SHORT_LIMIT_MS)? == [.None, .None, .None, .None]
+            assert (std.sys.Clock.now() - started_ns) / NS_PER_MS < 3 * SHORT_LIMIT_MS
+        }
+    }
+}
+
 test "agents: an interruption ends every program that was asked" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-detect")?

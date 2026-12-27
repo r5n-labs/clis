@@ -1,0 +1,35 @@
+=== sealed
+["put",".ari/tasks/design-it.md","---\ntitle: \"Design it\"\npack: \"sdlc\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The change is done\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/design-it.md open "---\ntitle: \"Design it\"\npack: \"sdlc\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"The change is done\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/design-it.json","{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"]
+ok nothing
+.ari/tasks/design-it.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [],\n  \"id\": \"design-it\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"active\"\n}\n"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"design-it\"}"]
+ok nothing
+["put",".ari/designs/design-it.md","# Design\n\nv1\n\nThe design says what the change does and why.\n"]
+ok nothing
+.ari/designs/design-it.md open "# Design\n\nv1\n\nThe design says what the change does and why.\n"
+["saveSnapshot",{}]
+ok {"artifacts":[".ari/designs/design-it.md"],"context":{"estimatedTokens":92,"knowledge":[],"sha256":"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf"},"id":"20260105T100000000Z","pack":"sdlc","pruned":[],"saved":true,"stage":"design","status":"active","task":"design-it","warnings":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/snapshots/20260105T100000000Z.json private "{\n  \"artifacts\": [\n    {\n      \"file\": {\n        \"content\": \"# Design\\n\\nv1\\n\\nThe design says what the change does and why.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1c5145aed161ef17f12acd49e7a0507a048bae53f4c2e2c8cc4c8ce27b07b5b8\"\n      },\n      \"path\": \".ari/designs/design-it.md\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"context\": {\n    \"budget\": 6000,\n    \"estimatedTokens\": 92,\n    \"knowledge\": [],\n    \"sha256\": \"20d75ba84cf4e1c248da578e0ff917bd0bcf6e5933220ae7b5b31f4f1a616daf\",\n    \"text\": \"# design-it: Design it\\n\\n- Status: active\\n- Pack: sdlc\\n- Stage: design (1 of 3)\\n- Instruction: Write the design to .ari/designs/design-it.md, then ask a human to approve it.\\n\\n## Contract\\n\\nScope: `src/**`\\nLock: none\\nCriteria:\\n- AC-1: The change is done (checks: works)\\nChecks:\\n- works (expect pass, timeout 300s): `echo missing done file; exit 1`\\nInvariants: none\\n\\nGoal.\"\n  },\n  \"contract\": {\n    \"sha256\": \"ec2e0768ffd8c775a8a99a9fc2721521700aa4ae16749d1a16b0fd1a4e0cfb8c\",\n    \"text\": \"---\\ntitle: \\\"Design it\\\"\\npack: \\\"sdlc\\\"\\nscope: [\\\"src/**\\\"]\\nchecks: {\\\"works\\\":{\\\"run\\\":\\\"echo missing done file; exit 1\\\"}}\\ncriteria: [{\\\"id\\\":\\\"AC-1\\\",\\\"text\\\":\\\"The change is done\\\",\\\"checks\\\":[\\\"works\\\"]}]\\n---\\nGoal.\\n\"\n  },\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"save\",\n  \"notes\": [],\n  \"pruned\": [],\n  \"reason\": null,\n  \"record\": {\n    \"pack\": \"sdlc\",\n    \"stage\": 0,\n    \"stageName\": \"design\",\n    \"status\": \"active\"\n  },\n  \"task\": \"design-it\",\n  \"trigger\": \"manual\",\n  \"version\": 1\n}\n"
+["sh","chmod 500 .git/ari/snapshots"]
+ok nothing
+["doctor",{},"snapshots"]
+ok {"detail":"<root>/.git/ari/snapshots is not writable, so automatic snapshots can only warn","hint":"chmod u+w '<root>/.git/ari/snapshots'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","chmod 700 .git/ari/snapshots; rm -r .git/ari/snapshots; chmod 500 .git/ari"]
+ok nothing
+gone .git/ari/snapshots/20260105T100000000Z.json
+["doctor",{},"snapshots"]
+ok {"detail":"<root>/.git/ari is not writable, so automatic snapshots can only warn","hint":"chmod u+w '<root>/.git/ari'","name":"snapshots","status":"warn"}
+git <rev-parse> <--git-path> <ari> |
+["sh","chmod 700 .git/ari"]
+ok nothing
+["doctor",{},"snapshots"]
+ok {"detail":"no snapshots yet; the directory can be written","hint":null,"name":"snapshots","status":"ok"}
+git <rev-parse> <--git-path> <ari> |

@@ -32,10 +32,11 @@ function ran(args: string[]): string {
 async function words(): Promise<string> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { context, memory, note, verify } = (await loadSource("commands/memory/index.ts")).memoryCommands;
-  const { approve, check, done, hook, next, propose, run, scope, task, update } = await loadSource("commands/index.ts");
+  const { approve, check, done, hook, install, next, propose, run, scope, task, update } =
+    await loadSource("commands/index.ts");
   const known = [
     ...[next, task, check, done, approve, propose, note],
-    ...[context, memory, update, verify, run, hook, scope],
+    ...[context, memory, install, update, verify, run, hook, scope],
   ];
   const commands = known.map((command) => ({ ...command, run: answerWithWords }));
   const cli = defineCli({ bin: "ari", commands, description: "x", name: "Ariadne", version: "0" });

@@ -56,7 +56,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A line of the journal, a record in an earlier commit or a state file such as the receipts of an installation may hold half a surrogate pair | it is read with U+FFFD in its place | such a file is no JSON for a strict reader, and ari would count or undo less without a word |
 | On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given, and also for a file with two names in one directory that differ only in letters such as `I` and `ı` | Blood has no call that names an open file |
 | On macOS, `/.vol/<device>/<inode>` becomes the path of the file | it stays as it is | no call tells ari the path of an inode |
-| A settings file, `AGENTS.md` or the configuration may hold bytes that are not UTF-8; an installation or a removal writes U+FFFD over them | the file is refused and stays as it is: `<file> is not UTF-8 text` | the file belongs to the user, and what stood there would be lost |
+| A settings file, `AGENTS.md` or the configuration may hold bytes that are not UTF-8; an installation or a removal writes U+FFFD over them, and a removal of named hooks that finds nothing of ari there answers `unchanged` | the file is refused and stays as it is: `<file> is not UTF-8 text`. A removal of everything passes over such a file when it holds nothing of ari | the file belongs to the user, and what stood there would be lost |
 
 ## Agents and runs
 
@@ -99,8 +99,17 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | A manifest of the user install that cannot be understood is told with the words of Bun or of its schema: `cannot be read: JSON Parse error: Expected '}'` | with words of ari: `cannot be read: The file is not valid JSON`, `cannot be read: schema must be a number` | the words belong to the engine and to a library |
+| `ari doctor` names worktrees without a lease in the order in which the system lists the directory | in the order of their names | the first one stands in the command of the hint, so the same state gives the same hint |
 | Colours have as many shades as the variables of the terminal promise | they are those of its own palette, with the codes that TypeScript uses when it cannot tell | a person has set that palette, and it is there in every terminal |
 | A name with a lone flag letter, a soft hyphen, half of a Korean syllable or a selector that has nothing to select takes the cells that Bun counts | it takes those that Blood counts, so its column may be moved by one or two cells | both follow the tables of Unicode, which leave these cases open |
+
+## The questions of an installation
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `ari install` in a terminal draws a line in front of everything, frames around the state, the plan and the result, and coloured signs in front of messages, all on stdout | each part stands below its title on plain lines, and messages are plain lines, with `warning:` and `hint:` in front of those about a problem; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| A moving sign says `Looking at this repository`, `Writing <file>` and `Checking the installation` | only what was done is said, a line for each target after it was written | each of these takes less than a second, and lines that stay are what a person needs when a run stops |
+| The question for the name of a model does not take a name that starts with `-`, and says so below the field | it says so and asks again | `clikit` checks an answer after it was given |
 
 ## Patterns
 
@@ -140,7 +149,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The payload of an event may be in UTF-16 behind its byte order mark | it is no JSON, so an edit and a command are denied and any other event goes on with a warning | ari reads UTF-8; no agent writes anything else |
 | The journal keeps the first 500 UTF-16 units of a command, and the brief of a session the first 59 of the reason for a snapshot, also when the last one is half a character | such a character is left out as a whole | texts are UTF-8 in Blood |
 | Lists and tables in the `config.toml` of Codex may lie in each other as deep as memory allows | with more than 64 levels ari says that it cannot tell whether Codex trusts the project | the limit of Blood's reader; ari never takes a project as trusted in settings that it cannot read |
-| A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew | only a file that somebody edited is concerned |
+| A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew, and `ari doctor` says until then that this agent never ran its hook | only a file that somebody edited is concerned |
 | A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
 
 ## Knowledge and context
@@ -172,6 +181,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | When ari may list the memory directory but not look at its files, it finds no files and says that there is nothing to import | refused: `ari cannot read Claude Code's memory directory <path> (EACCES: permission denied, lstat '<file>')` | the files are there, and nobody would hear of them |
+
+## The menu
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `ari --interactive` puts its name into a coloured box, the suggestions into a frame, and draws a line in front of everything, all on stdout | the name, the suggestions as the help shows them, and the good-bye are plain lines on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what the commands answer |
+
+Its lists look like those of the browser below.
 
 ## Browsing the memory
 

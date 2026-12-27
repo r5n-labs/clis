@@ -176,12 +176,18 @@ priv fn spelling_of(option: GivenOption) -> str {
     if option.typed.starts_with("--") { option.typed[2..].clone() } else { option.typed[1..].clone() }
 }
 
+/// How the option that TypeScript calls `name` is spelled where it stands first in `given`.
+priv fn first_spelling(given: [GivenOption], name: str) -> str {
+    for option in given { if option.known && option.name == name { return spelling_of(option) } }
+    ""
+}
+
 /// What `words` give for the option that TypeScript calls `name`. The spelling that came first decides, with the last
 /// of its values, as with `-=h --no-help`.
 priv fn given_for(words: Words, name: str) -> Option<Given> {
     let own = words.given.filter({ option => option.known && option.name == name })
     if own.is_empty() { return .None }
-    let first = spelling_of(own[0])
+    let first = first_spelling(own, name)
     let out = own[0].value.clone()
     for option in own { if spelling_of(option) == first { out = option.value.clone() } }
     .Some(out)
@@ -224,12 +230,14 @@ priv fn option_shown(options: [clikit.OptionDoc], name: str) -> str {
 }
 
 /// Fails when reading gave a spelling twice that `refuse_repeated` does not count, as with `-=x -x` or `---x ---x`.
-/// The first is the one that JavaScript lists first. `--no-x` takes the place of what stood before it.
+/// The first is the one that JavaScript lists first. `--no-x` takes the place of what stood before it, and the spelling
+/// of an option that came first that of all its others, as with `--json -=j -=j`.
 priv fn refuse_read_twice(given: [GivenOption], options: [clikit.OptionDoc]) fails { clikit.Fault } {
     let names: Vec<str> = []
     let counts: Vec<u64> = []
     for option in given {
         let name = spelling_of(option)
+        if option.known && first_spelling(given, option.name) != name { continue }
         let at: u64 = 0
         while at < names.len() && names[at] != name { at += 1 }
         if at == names.len() {

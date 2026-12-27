@@ -1,0 +1,60 @@
+namespace ariadne
+
+priv const KNOWLEDGE_SIZE_CHECK: str = "knowledge size"
+priv const SLEEP_CHECK: str = "sleep"
+/// The check that stands for both when the memory cannot be read.
+priv const KNOWLEDGE_CHECK: str = "knowledge"
+priv const SLEEP_PASS_COMMAND: str = "ari memory --sleep"
+priv const OVER_BUDGET_HINT: str = "A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json"
+priv const RENAME_ENTRY_HINT: str = "A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json"
+
+/// `checkMemory`: whether the knowledge of the project `root` fits into its budget, and whether a sleep pass is due.
+priv fn check_memory(root: str) -> Vec<DoctorCheck> needs { Programs } fails { clikit.Fault } {
+    match (try memory_checks(root)) {
+        .Ok(checks) => checks,
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            [doctor_fail(KNOWLEDGE_CHECK, f.message, then_doctor_again(f.hint))]
+        },
+    }
+}
+
+priv fn memory_checks(root: str) -> Vec<DoctorCheck> needs { Programs } fails { clikit.Fault } {
+    let facts = read_sleep_facts(root, true)?
+    [knowledge_size_check(root, facts)?, sleep_check(facts)]
+}
+
+/// `sizeCheck`.
+priv fn knowledge_size_check(root: str, facts: SleepFacts) -> DoctorCheck needs { std.sys.Fs } fails { clikit.Fault } {
+    let used = "${facts.active_bytes} of ${facts.max_bytes} bytes of active knowledge"
+    if facts.active_bytes <= facts.max_bytes { return doctor_pass(KNOWLEDGE_SIZE_CHECK, used) }
+    let entries = list_knowledge(root)?
+    let held = protected_bytes(entries)
+    if held > facts.max_bytes {
+        return doctor_warn(KNOWLEDGE_SIZE_CHECK, "$used: over the budget, and constraints and decisions alone hold $held bytes, so the sleep pass archives nothing for it", OVER_BUDGET_HINT)
+    }
+    let kept = kept_bytes(entries)
+    if kept <= facts.max_bytes { return doctor_warn(KNOWLEDGE_SIZE_CHECK, "$used: over the budget", SLEEP_PASS_COMMAND) }
+    doctor_warn(
+        KNOWLEDGE_SIZE_CHECK,
+        "$used: over the budget, and constraints, decisions and entries named agents, claude or gemini hold $kept bytes, so the sleep pass archives nothing for it",
+        RENAME_ENTRY_HINT,
+    )
+}
+
+/// `dueCheck`.
+priv fn sleep_check(facts: SleepFacts) -> DoctorCheck {
+    let reasons: Vec<str> = []
+    for reason in sleep_due(facts) { reasons.push(due_text(reason, facts)) }
+    if reasons.is_empty() { return doctor_pass(SLEEP_CHECK, "nothing to consolidate") }
+    doctor_warn(SLEEP_CHECK, "sleep is due: ${std.text.join(reasons, "; ")}", SLEEP_PASS_COMMAND)
+}
+
+priv fn due_text(reason: SleepDueReason, facts: SleepFacts) -> str {
+    match reason {
+        .Journals => "journals of done tasks remain (${std.text.join(facts.journaled, ", ")})",
+        .Budget => "active knowledge exceeds ${facts.max_bytes} bytes",
+        .Stale => "${facts.stale} entr${if facts.stale == 1 { "y waits" } else { "ies wait" }} to be archived as exact duplicates or by decay",
+        .Candidates => "${facts.clusters} cluster(s), ${facts.notes} note(s) and ${facts.decisions} decision(s) are waiting for a proposal",
+    }
+}

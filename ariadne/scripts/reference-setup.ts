@@ -2,6 +2,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
+import { setupChecks } from "./reference-doctor";
+import { installationGuard } from "./reference-installation";
 import { inputLines, loadSource, outcome, type Query } from "./reference-kit";
 
 type Act = (...args: never[]) => unknown;
@@ -25,7 +27,7 @@ const withoutWords = ({ file, reason }: Unreadable): Unreadable => ({
   reason: file.endsWith("/user-install.json") && reason.startsWith(UNREADABLE) ? `${UNREADABLE}<words>` : reason,
 });
 
-const variable = (name: string, value: string | null): void => {
+export const variable = (name: string, value: string | null): void => {
   const { [name]: _before, ...rest } = process.env;
   process.env = value === null ? rest : { ...rest, [name]: value };
 };
@@ -62,10 +64,10 @@ export async function setupActs(places: Places, viewOf: (name: string) => View):
   const { version } = await loadSource("../package.json");
   variable("HOME", home);
   let env: Record<string, string> = { HOME: home };
+  const guard = await installationGuard();
   const requireUserFiles = (): void => {
     requireOwnHome(root);
-    for (const name of skill.USER_SKILLS) requireInside(root, skill.userSkillPath(name, env));
-    requireInside(root, manifest.userManifestPath(env));
+    guard(root, { TMPDIR: root, ...env });
   };
   requireUserFiles();
   const scopeOf = (scope: Scope) =>
@@ -92,6 +94,7 @@ export async function setupActs(places: Places, viewOf: (name: string) => View):
     task: null,
   });
   const acts: Record<string, Act> = {
+    ...(await setupChecks({ home, project, state })),
     chmod: (path, mode: string) => chmodSync(join(root, path), Number.parseInt(mode, OCTAL)),
     claudeState: () => {
       const servers = claude.claudeStateServers(env);
