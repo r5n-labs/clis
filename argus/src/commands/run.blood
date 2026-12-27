@@ -31,16 +31,22 @@ priv fn run_review(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env
     let only = only_globs(call)
     let base = asked_base(call, loaded, call.interactive)?
     let store = evaluation_store(loaded)
-    if has_flag(call, "dryRun") { return preview_review(loaded, FreshReview { store, base, only, counts_requests: true })? }
+    if has_flag(call, "dryRun") { return preview_review(loaded, store, base, only, config_option(call, loaded.path))? }
     let lock = lock_cache(mut store)?
     let ran = try evaluate_review(loaded, store, base, only, limits)
     given_back(lock, move ran, call.json)?
 }
 
-/// What `--dry-run` says: the plan and how many requests it needs.
-priv fn preview_review(loaded: LoadedConfig, move r: FreshReview) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
-    let report = fresh_report(loaded, r)?
-    clikit.Outcome { doc: report_index_json(report), text: dry_run_text(report), code: blocked_code(report) }
+/// What `--dry-run` says: the plan and how many requests it needs. A person also hears, with the
+/// `--config` in `option`, when the project has Blood code and no question asks about it.
+priv fn preview_review(loaded: LoadedConfig, move store: EvaluationStore, base: Option<str>, only: Option<Vec<str>>, option: str) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
+    let PreparedReview { planner, plan } = prepare_review(loaded, store, base, only)?
+    let is_unasked = missing_blood_presets(loaded.config).len() == BLOOD_PRESETS.len() && reads_blood_code(planner.project.current, loaded.config)
+    let requests = request_batches(plan, loaded.config)?.len()
+    let report = report_data(plan, requests, iso_time(std.sys.Clock.wall()))
+    let text = dry_run_text(report)
+    if is_unasked { text = "$text\n${blood_unasked_text(option)}" }
+    clikit.Outcome { doc: report_index_json(report), text, code: blocked_code(report) }
 }
 
 /// Asks the model what the cache does not answer and saves the report on it.

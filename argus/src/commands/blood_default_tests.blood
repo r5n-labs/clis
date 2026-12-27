@@ -1,0 +1,147 @@
+namespace argus
+
+priv const TWICE_SOURCE: str = "namespace demo\n\nfn twice(n: u64) -> u64 {\n    n * 2\n}\n"
+priv const PLAIN_SOURCE: str = "export const twice = (n: number): number => n * 2;\n"
+priv const UNDONE_SOURCE: str = "namespace demo\n\nfn twice(n: u64 -> {\n"
+priv const CAME_ALONG: str = "about it came along"
+priv const UNASKED: str = "none of the questions about it"
+
+/// What `argus init` is run on: files with Blood code or without, its words, where the configuration
+/// is written, how that names the project, and the questions about Blood that it has to hold.
+priv struct InitCase {
+    title: str
+    files: Vec<str>
+    words: Vec<str> = []
+    config: str = ".argus/config.json"
+    way: str = ".."
+    presets: Vec<str>
+}
+
+/// Writes `files` below `root`, each with the source that suits its name.
+priv fn put_sources(root: str, files: [str]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for file in files { put(std.path.join(root, file), if file.ends_with(BLOOD_EXTENSION) { TWICE_SOURCE } else { PLAIN_SOURCE })? }
+}
+
+/// All that `argus <words>` says in `root`.
+priv fn said_there(root: str, words: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    joined(shell_run(root, words, "", true)?, "\n")
+}
+
+/// The number of questions about Blood in the configuration at `path`.
+priv fn blood_question_count(path: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.read_text(path)?.split("\"id\": \"blood-").len() - 1
+}
+
+test "preset: argus init asks about Blood when the project has Blood code that a review covers, and writes what it always wrote when not" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let cases: Vec<InitCase> = [
+            InitCase { title: "no-blood", files: ["src/a.ts", "blood/notes.md", "src/a.blood.ts"], presets: ["naming"] },
+            InitCase { title: "no-blood-all", files: ["src/a.ts"], words: ["--preset", "all"], presets: ["all"] },
+            InitCase { title: "excluded", files: ["src/a.ts", "node_modules/x/a.blood", "app/dist/a.blood", "addons/y/a.blood"], presets: ["naming"] },
+            InitCase { title: "excluded-all", files: ["node_modules/x/a.blood"], words: ["--preset", "all"], presets: ["all"] },
+            InitCase { title: "outside", files: ["a.blood", "game/a.ts"], words: ["--root", "game"], way: "../game", presets: ["naming"] },
+            InitCase { title: "covered", files: ["src/a.ts", "z/deep/a.blood"], presets: ["naming", "blood"] },
+            InitCase { title: "covered-all", files: ["a.blood"], words: ["--preset", "all"], presets: ["all", "blood"] },
+            InitCase { title: "elsewhere", files: ["game/a.blood"], words: ["--root", "game", "--config", "a review/config.json"], config: "a review/config.json", way: "../game", presets: ["naming", "blood"] },
+        ]
+        for one in cases {
+            let root = std.path.join(home, one.title)
+            put_sources(root, one.files)?
+            let said = said_there(root, with_more(["init"], one.words))?
+            let written = std.sys.Fs.read_text(std.path.join(root, one.config))?
+            assert_same(one.title, pretty_json(config_json(default_config(one.way, one.presets)?)), written)
+            let option: str = if one.config.starts_with(ARGUS_DIR) { "" } else { " --config '<dir>/${one.config}'" }
+            let line: str = if one.presets.len() > 1 { "${blood_added_text(BLOOD_PRESETS.len(), option)}\n" } else { "" }
+            assert said.starts_with("exit 0\nout:\nCreated <dir>/${one.config}\n${line}Preview the requests:\nargus run --dry-run --config ")
+
+            std.sys.Fs.remove(std.path.join(root, one.config))?
+            let doc = said_there(root, with_more(["init", "--json"], one.words))?
+            assert doc.contains("\"note\": \"The project has Blood code, so 11 questions $CAME_ALONG;") == !line.is_empty()
+            assert doc.contains("\"note\"") == !line.is_empty()
+            assert_same(one.title, written, std.sys.Fs.read_text(std.path.join(root, one.config))?)
+        }
+    }
+}
+
+test "preset: argus init writes the configuration and says so when it cannot look for Blood code" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        put_sources(root, ["closed/a.blood"])?
+        let closed = std.path.join(root, "closed")
+        change_mode(closed, mode_of("0"))?
+        let said: Option<str> = try said_there(root, ["init"])
+        assert run_command(child_command("chmod", ["700", closed.clone()], "", .None))?.code == 0
+        assert (said ?? "").contains("\nArgus could not look for Blood code (Cannot read project directory: closed); if the project has some, add the questions about it with: argus config preset blood\n")
+        assert_same("unread", pretty_json(config_json(default_config("..", ["naming"])?)), std.sys.Fs.read_text(std.path.join(root, ".argus/config.json"))?)
+    }
+}
+
+test "preset: argus config preset all brings the questions about Blood that are missing when a review covers Blood code" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        put_sources(root, ["src/a.ts", "old/a.blood"])?
+        let config = std.path.join(root, ".argus/config.json")
+        let all = ["config", "preset", "all"]
+        for filter in ["\"include\":[\"**/*.ts\"]", "\"exclude\":[\"old/**\"]", "\"exclude\":[\"**/*.blood\"]"] {
+            put(config, "{\"version\":1,\"root\":\"..\",$filter,\"questions\":{}}")?
+            let said = said_there(root, all)?
+            assert said.starts_with("exit 0\nout:\nSaved <dir>/.argus/config.json\nChange checks require")
+            assert blood_question_count(config)? == 0
+        }
+
+        put(config, "{\"version\":1,\"root\":\"..\",\"questions\":{}}")?
+        assert !said_there(root, ["config", "preset", "naming", "architecture"])?.contains(CAME_ALONG)
+        assert blood_question_count(config)? == 0
+        assert said_there(root, all)?.starts_with("exit 0\nout:\nSaved <dir>/.argus/config.json\n${blood_added_text(BLOOD_PRESETS.len(), "")}\nChange checks require")
+        assert blood_question_count(config)? == BLOOD_PRESETS.len()
+        assert said_there(root, all)?.starts_with("exit 0\nout:\nSelected presets are already configured\nChange checks require")
+
+        assert said_there(root, ["config", "question", "methods", "blood-hidden-failure", "--remove"])?.starts_with("exit 0")
+        put("$root/patch.json", "{\"include\":[\"src/**/*.blood\"]}")?
+        assert said_there(root, ["config", "question", "tests", "blood-test-isolation", "--file", "patch.json"])?.starts_with("exit 0")
+        assert said_there(root, with_more(all, ["--config", ".argus/config.json"]))?.contains("\n${blood_added_text(1, " --config <dir>/.argus/config.json")}\n")
+        assert blood_question_count(config)? == BLOOD_PRESETS.len()
+        assert std.sys.Fs.read_text(config)?.contains("src/**/*.blood")
+    }
+}
+
+test "preset: argus run --dry-run names the preset for Blood code that nothing asks about, and only to a person" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let b = Bundled {}
+        let own = "{\"version\":1,\"root\":\"..\",\"questions\":{}}"
+        let one_of_them = "{\"version\":1,\"root\":\"..\",\"questions\":{\"methods\":[${compact_json(question_json(preset_questions(mut b, ["blood-hidden-failure"])?[0].question))}]}}"
+        let as_context = "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"methods\":[{\"id\":\"q\",\"type\":\"choice\",\"context\":\"class\",\"contextFiles\":[\"**/*.blood\"],\"instructions\":\"I\",\"criteria\":{\"a\":\"A\",\"b\":\"B\"},\"flag\":[\"b\"]}]}}"
+        let cases: Vec<(str, str, str, bool)> = [
+            ("unasked", "a.blood", own.clone(), true), ("asked", "a.blood", one_of_them, false), ("without", "a.ts", own.clone(), false),
+            ("excluded", "node_modules/a.blood", own.clone(), false), ("context", "a.blood", as_context, false),
+        ]
+        for (title, file, config, hinted) in cases {
+            let root = std.path.join(home, title)
+            put_sources(root, [file.clone()])?
+            put(std.path.join(root, ".argus/config.json"), config)?
+            let said = said_there(root, ["run", "--dry-run"])?
+            assert said.starts_with("exit 0\nout:\n")
+            assert said.ends_with("\n${blood_unasked_text("")}\n") == hinted
+            assert said.contains(UNASKED) == hinted
+            let doc = said_there(root, ["run", "--dry-run", "--json"])?
+            assert doc.starts_with("exit 0\nout:\n{") && !doc.contains(UNASKED) && !doc.contains(ADD_BLOOD_COMMAND)
+        }
+
+        let root = std.path.join(home, "unparsed")
+        put(std.path.join(root, "a.blood"), UNDONE_SOURCE)?
+        put(std.path.join(root, "own.json"), "{\"version\":1,\"root\":\".\",\"questions\":{}}")?
+        let said = said_there(root, ["run", "--dry-run", "--config", "own.json"])?
+        assert said.contains("Skipped 1 file that Argus cannot parse")
+        assert said.contains("\n${blood_unasked_text(" --config <dir>/own.json")}\n")
+    }
+}

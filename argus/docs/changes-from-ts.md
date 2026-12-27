@@ -110,7 +110,9 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | Change | Reason |
 | --- | --- |
 | `.blood` files are read as a language of their own, with targets for functions, types, capabilities and tests. The default `include` lists `**/*.blood`, which also holds for a configuration that names no `include`. | The TypeScript Argus read them as plain text when a configuration selected them. The CLIs of this repository are written in Blood. |
-| `argus config preset` knows `blood` and the names of its eleven questions, and lists `blood` in its help, its menu and the hint after an unknown preset. `all` is unchanged. | The questions are about Blood code only. |
+| `argus config preset` knows `blood` and the names of its eleven questions, and lists `blood` in its help, its menu and the hint after an unknown preset. | The questions are about Blood code only. |
+| `argus init` and `argus config preset all` add the questions about Blood when a review covers a `.blood` file, and say so in one line and in `note` of `init --json`. The help of `init --preset` names it. | A project with Blood code has its questions without a second command. A project without Blood code gets the configuration of the TypeScript Argus. |
+| `argus run --dry-run` ends with a line that names `argus config preset blood` when the project has Blood code and the configuration none of these questions. Its JSON document is unchanged. | A configuration from before never asks anything new by itself, so somebody has to hear that there is more to ask. |
 
 ## Formats
 

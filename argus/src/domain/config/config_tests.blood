@@ -96,7 +96,7 @@ test "config: presets and review models are those of TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("config-presets")?
         let asked: [str; 6] = [r#"["all"]"#, r#"["naming","naming"]"#, r#"[]"#, r#"["comments"]"#, r#"["tests","nope"]"#, r#"["naming","nope"]"#]
-        let lines: Vec<str> = [compact_json(config_json(default_config("proj", "naming")?)), compact_json(config_json(default_config("proj", "all")?))]
+        let lines: Vec<str> = [compact_json(config_json(default_config("proj", ["naming"])?)), compact_json(config_json(default_config("proj", ["all"])?))]
         let b = Bundled {}
         for names in asked {
             let given: Vec<str> = strings_value(.Some(parse_js(names)?))?

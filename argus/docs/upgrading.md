@@ -2,6 +2,12 @@
 
 [Argus](../README.md) / Upgrading
 
+## From 0.9 to 0.10
+
+Nothing changes for a configuration that you have: it asks what it asked, and saved answers keep counting. If it reviews Blood code and has none of the [questions about Blood](configuration.md#blood-questions), `argus run --dry-run` names the command that adds them.
+
+A script that creates a configuration with `argus init`, or extends one with `argus config preset all`, gets the eleven questions about Blood as well when the project has Blood code, and a run asks them. To do without them, remove them with `argus config question <group> <id> --remove`, or leave Blood out of the review as [below](#from-08-to-09).
+
 ## From 0.8 to 0.9
 
 Argus 0.9 reads [Blood](source-and-context.md#blood). Nothing in `.argus/` has to be converted, and saved answers keep counting: a project without `.blood` files plans no more than before.

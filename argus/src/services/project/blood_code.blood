@@ -1,0 +1,22 @@
+namespace argus
+
+/// Whether a review of the project at `root` with `config` covers Blood code. It walks as a run does and
+/// stops at the first `.blood` file that `include` names and `exclude` does not.
+priv fn finds_blood_code(root: str, config: Config) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let selection = selection_of(config)
+    let walk = project_walk(root, selection.exclude)
+    while next_project_path(mut walk)? is .Some(path) {
+        if path.ends_with(BLOOD_EXTENSION) && any_glob_matches(selection.include, path) { return true }
+    }
+    false
+}
+
+/// Whether the reviewed files of `project`, which was read with `config`, have Blood code. A file that
+/// Argus cannot parse counts as well.
+priv fn reads_blood_code(project: Project, config: Config) -> bool {
+    for i in 0..project.files.files.len() {
+        if project.included[i] && project.files.files[i].path.ends_with(BLOOD_EXTENSION) { return true }
+    }
+    let selection = selection_of(config)
+    project.skipped.any({ file => file.path.ends_with(BLOOD_EXTENSION) && is_reviewed(selection, file.path) })
+}

@@ -28,7 +28,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | Path | Holds |
 |------|-------|
 | `main.blood`, `cli/` | the entry point, the version and the command line: `cli/commands.blood` is the table of every command, option and removed path |
-| `commands/` | what the commands do (`commands/`): `init.blood`, `config/` with its menu and questions, `review.blood` with the arguments, the plan and the end of every command that reviews, `run.blood`, `report/` with a file for each `argus report` command |
+| `commands/` | what the commands do (`commands/`): `init.blood`, `blood_default.blood` with what a person hears about the questions on Blood, `config/` with its menu and questions, `review.blood` with the arguments, the plan and the end of every command that reviews, `run.blood`, `report/` with a file for each `argus report` command |
 | `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members, the size of a text as JSON (`analysis/json-bytes.ts`) |
 | `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` and `blood_questions.blood` hold the texts of the bundled questions as JSON, and a changed text asks its question again everywhere |
 | `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
@@ -51,7 +51,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/text.blood`, `domain/code_units.blood`, `domain/iso_time.blood`, `domain/invalid.blood` | JavaScript white space, text put together from UTF-16 code units, ISO times, the failure of a value that breaks a rule |
 | `services/config/` | finding and loading the configuration (`config/loader.ts`), the editor (`ConfigEditor.ts`) |
 | `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock` (all `EvaluationStore.ts`), run reports (`RunReports.ts`), the state that the help looks at (`help/state.ts`) |
-| `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources, the scan of a project with its changes (`ProjectScanner.ts`) |
+| `services/project/` | the walk of a project, reading and hashing one file (`project-files.ts`), the selected sources, whether a review covers Blood code (`blood_code.blood`), the scan of a project with its changes (`ProjectScanner.ts`) |
 | `services/git/` | git commands, the snapshot and the base commit's files (`git-snapshot.ts`), diffs (`change-diff.ts`), the change set (`ChangeContextBuilder.ts`) |
 | `services/models/` | the client that the environment gives (`create-evaluator.ts`), the loop over running requests, the curl child of a request |
 | `services/reports/` | saving and reading review snapshots, resolving submissions (`ReviewSnapshotStore.ts`), writing the HTML page (`commands/report/shared.ts`) |
@@ -72,7 +72,8 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 
 - `cli/commands.blood` holds every text that help shows. Help, the menu of `argus -i`, `--help --json` and the parser all read that table, so a new option needs one line there and nothing else.
 - `run_command_line` in `cli/exec.blood` finds and parses a command, and `dispatch` calls its function, which gets a `Call` and returns a `clikit.Outcome` or fails. Text and document are written in one place, `write_result`, and failures in `report_failure`.
-- `prepare_review` in `commands/review.blood` makes the plan of every command that reviews. `argus run`, in `commands/run.blood`, goes on with its planner; `fresh_report` makes a report of it for the commands that ask no model: `run --dry-run`, `report create` and `report verify`.
+- `prepare_review` in `commands/review.blood` makes the plan of every command that reviews. `argus run`, in `commands/run.blood`, goes on with its planner, and its `--dry-run` tells what the plan needs; `fresh_report` makes a report of it for `report create` and `report verify`, which ask no model.
+- Whether a project gets the questions about Blood is decided when a configuration is written, by `argus init` and `argus config preset all`, and never when one is read: an update must not make a run cost more. `finds_blood_code` walks as a run does, so what `exclude` takes away does not count.
 - `argus run` and `report verify` ask for the base, take the cache lock, and only then refuse a missing base, plan and save: `asked_base` asks, `lock_cache` locks, `prepare_review` refuses. `given_back` ends a command that holds the lock, whatever happened. A dry run and `report create` neither take nor look at the lock.
 - `list`, `show` and `export` read what `create` saved and plan nothing: `list` reads the index of a snapshot, the others the snapshot. Only `create` and `export --html` make a verdict template, and one that is there is never written again.
 - `save_review` and `import_review` hold what comes after the plan of `report create` and `report verify`.

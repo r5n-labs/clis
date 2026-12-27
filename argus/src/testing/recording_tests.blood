@@ -53,10 +53,13 @@ priv fn recorded_entries(file: str) -> Vec<(str, str)> {
 
 /// `text` of TypeScript with what docs/changes-from-ts.md adds to it for Blood: `**/*.blood` at the end
 /// of the default `include`, in a document on one line or several and in the menu of `argus config`,
-/// and the preset `blood` after the last of the presets.
+/// the preset `blood` after the last of the presets, and what `argus init` does for a project with
+/// Blood code.
 priv fn with_blood(text: str) -> str {
     let out = text.replace("**/*.mts\n**/*.cts\n", "**/*.mts\n**/*.cts\n**/*.blood\n")
     out = out.replace("test-promises or all", "test-promises, blood or all").replace("[ ] test-promises\n", "[ ] test-promises\n[ ] blood\n")
+    let along = "naming or all; a project with Blood code gets the questions about it as well"
+    out = out.replace("\"naming or all\"", "\"$along\"").replace("naming or all (default", "$along (default")
     for between in ["", "\n", "\n    "] {
         let listed = "\"**/*.mts\",$between\"**/*.cts\""
         out = out.replace(listed, "$listed,$between\"**/*.blood\"")
