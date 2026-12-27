@@ -283,15 +283,18 @@ export const runQueries: Record<string, Query> = {
       truncated: false,
     };
     const end = { ...nothing, durationMs: 4, outputBytes: 9, usage: null };
-    const task = taskRecorder(ledger, fields, null, (n: number) => {
-      ledger.turn = n;
-    }).launch();
+    const work = () =>
+      taskRecorder(ledger, fields, null, (n: number) => {
+        ledger.turn = n;
+      }).launch();
+    const task = work();
     const first = reviewRecorder(ledger, fields).launch();
     first.exit(end);
     reviewRecorder(ledger, { ...fields, agent: "judge", model: "m-1" }).launch();
     closeOpenReviews(ledger, ledger.turn);
     task.exit({ ...end, exitCode: 143, signal: "SIGTERM", timedOut: true });
     for (const item of settled) recordSettled(ledger, item);
+    work();
     return plain(
       [
         JSON.stringify([ledger.turn, ledger.reviews]),

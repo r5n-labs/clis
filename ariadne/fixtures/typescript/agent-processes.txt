@@ -250,20 +250,30 @@ start a stand-in
 [null,[]]
 no log
 -- 28
-[0,false,"",false]
+[0,false,"other\n",false]
 start a stand-in
 [null,[]]
 no log
 -- 29
+[0,false,"other\n",false]
+start a stand-in held true true
+[null,[]]
+no log
+-- 30
+[0,false,"",false]
+start a stand-in
+[null,[]]
+no log
+-- 31
 Refused It did not start: cat | Look at it | Executable not found in $PATH: "cat"
 start a stand-in
 [null,[]]
 no log
--- 30
+-- 32
 Refused It did not start: /bin/sh | Look at it | ENOENT: no such file or directory, posix_spawn '/bin/sh'
 start a stand-in
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-30","log":"<dir>/case-30/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-32","log":"<dir>/case-32/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
 {"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
@@ -274,16 +284,16 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 31
+-- 33
 [0,false,"tool held\n",false]
 start a stand-in held true true
 [null,[]]
 no log
--- 32
+-- 34
 [0,false,"",false]
 start a stand-in held true true
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-32","log":"<dir>/case-32/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-34","log":"<dir>/case-34/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
 {"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":15,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 "<a b><sh><y z>\n"
 ari/ 700
@@ -294,16 +304,16 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 33
+-- 35
 [0,false,"dash held\n",false]
 start a stand-in held true true
 [null,[]]
 no log
--- 34
+-- 36
  the lease could not be written |  | 
 start a stand-in held true true
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-34","log":"<dir>/case-34/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-36","log":"<dir>/case-36/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
 {"at":"a string","durationMs":0,"error":"the lease could not be written","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
@@ -314,16 +324,16 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 35
+-- 37
  the lease could not be written |  | 
 start a stand-in held true true
 [null,[]]
 no log
--- 36
+-- 38
 Refused It did not start: missing-program | Look at it | missing-program was not found
 start a stand-in
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-36","log":"<dir>/case-36/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-38","log":"<dir>/case-38/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
 {"at":"a string","durationMs":0,"error":"It did not start: missing-program","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
@@ -334,16 +344,16 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 37
+-- 39
 Refused It did not start: cat | Look at it | cat was not found
 start a stand-in
 [null,[]]
 no log
--- 38
+-- 40
 Refused It did not start: <dir>/programs/text | Look at it | <dir>/programs/text is text without a #! line
 start a stand-in
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-38","log":"<dir>/case-38/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-40","log":"<dir>/case-40/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
 {"at":"a string","durationMs":0,"error":"It did not start: <dir>/programs/text","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
@@ -354,11 +364,11 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 39
+-- 41
 Refused It did not start: <dir>/programs/gone/x | Look at it | <dir>/programs/gone/x was not found
 start a stand-in
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-39","log":"<dir>/case-39/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-41","log":"<dir>/case-41/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
 {"at":"a string","durationMs":0,"error":"It did not start: <dir>/programs/gone/x","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
@@ -369,42 +379,12 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 40
+-- 42
 Refused It did not start: /bin/sh | Look at it | ENOENT: no such file or directory, posix_spawn '/bin/sh'
 start a stand-in
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-40","log":"<dir>/case-40/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
-{"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
-""
-ari/ 700
-ari/run/ 700
-ari/run/locks/ 755
-ari/run/logs/ 700
-ari/run/logs/2026-01-05-120000/ 700
-ari/run/logs/2026-01-05-120000/task-a-1.log 600
-ari/run/turns/ 700
-ari/run/turns/2026-01-05-120000.jsonl 600
--- 41
-Refused It did not start: /bin/sh | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
-start a stand-in
-[1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-41","log":"<dir>/case-41/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
-{"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
-""
-ari/ 700
-ari/run/ 700
-ari/run/locks/ 755
-ari/run/logs/ 700
-ari/run/logs/2026-01-05-120000/ 700
-ari/run/logs/2026-01-05-120000/task-a-1.log 600
-ari/run/turns/ 700
-ari/run/turns/2026-01-05-120000.jsonl 600
--- 42
-Refused It is too long | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
-start a stand-in
-[1,[]]
 {"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-42","log":"<dir>/case-42/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
-{"at":"a string","durationMs":0,"error":"It is too long","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+{"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
 ari/run/ 700
@@ -415,16 +395,26 @@ ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
 -- 43
-Refused It is too long | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
+Refused It did not start: /bin/sh | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
 start a stand-in
-[null,[]]
-no log
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-43","log":"<dir>/case-43/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+""
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
 -- 44
-Refused It did not start: /bin/sh | Look at it | ENOENT: no such file or directory, posix_spawn '/bin/sh'
+Refused It is too long | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
 start a stand-in
 [1,[]]
 {"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-44","log":"<dir>/case-44/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
-{"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+{"at":"a string","durationMs":0,"error":"It is too long","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
 ari/run/ 700
@@ -435,10 +425,15 @@ ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
 -- 45
-Refused It did not start: /bin/sh | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
+Refused It is too long | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
+start a stand-in
+[null,[]]
+no log
+-- 46
+Refused It did not start: /bin/sh | Look at it | ENOENT: no such file or directory, posix_spawn '/bin/sh'
 start a stand-in
 [1,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-45","log":"<dir>/case-45/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-46","log":"<dir>/case-46/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
 {"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
@@ -449,17 +444,32 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 46
+-- 47
+Refused It did not start: /bin/sh | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-47","log":"<dir>/case-47/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":0,"error":"It did not start: /bin/sh","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+""
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 48
 Refused It is too long | Look at it | E2BIG: argument list too long, posix_spawn '/bin/sh'
 start a stand-in
 [null,[]]
 no log
--- 47
-AgentStartFailed Agent "stand-in" could not start: its log <dir>/case-47/ari/run/logs/2026-01-05-120000/task-a-1.log could not be opened for task task-a | Check that the run's log directory is writable and has free space, then run again | EEXIST: file already exists, open '<dir>/case-47/ari/run/logs/2026-01-05-120000/task-a-1.log'
+-- 49
+AgentStartFailed Agent "stand-in" could not start: its log <dir>/case-49/ari/run/logs/2026-01-05-120000/task-a-1.log could not be opened for task task-a | Check that the run's log directory is writable and has free space, then run again | EEXIST: file already exists, open '<dir>/case-49/ari/run/logs/2026-01-05-120000/task-a-1.log'
 start a stand-in
 [null,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-47","log":"<dir>/case-47/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
-{"at":"a string","durationMs":0,"error":"EEXIST: file already exists, open '<dir>/case-47/ari/run/logs/2026-01-05-120000/task-a-1.log'","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-49","log":"<dir>/case-49/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":0,"error":"EEXIST: file already exists, open '<dir>/case-49/ari/run/logs/2026-01-05-120000/task-a-1.log'","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 "taken"
 ari/ 755
 ari/run/ 755
@@ -469,12 +479,12 @@ ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1.log 644
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
--- 48
-AgentStartFailed Agent "stand-in" could not start: its log <dir>/case-48/ari/run/logs/2026-01-05-120000/task-a-1-review.log could not be opened for task task-a | Check that the run's log directory is writable and has free space, then run again | EEXIST: file already exists, open '<dir>/case-48/ari/run/logs/2026-01-05-120000/task-a-1-review.log'
+-- 50
+AgentStartFailed Agent "stand-in" could not start: its log <dir>/case-50/ari/run/logs/2026-01-05-120000/task-a-1-review.log could not be opened for task task-a | Check that the run's log directory is writable and has free space, then run again | EEXIST: file already exists, open '<dir>/case-50/ari/run/logs/2026-01-05-120000/task-a-1-review.log'
 start a stand-in
 [null,[]]
-{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-48","log":"<dir>/case-48/ari/run/logs/2026-01-05-120000/task-a-1-review.log","model":null,"n":1,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
-{"at":"a string","durationMs":0,"error":"EEXIST: file already exists, open '<dir>/case-48/ari/run/logs/2026-01-05-120000/task-a-1-review.log'","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"review","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-50","log":"<dir>/case-50/ari/run/logs/2026-01-05-120000/task-a-1-review.log","model":null,"n":1,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":0,"error":"EEXIST: file already exists, open '<dir>/case-50/ari/run/logs/2026-01-05-120000/task-a-1-review.log'","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"review","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 "taken"
 ari/ 755
 ari/run/ 755

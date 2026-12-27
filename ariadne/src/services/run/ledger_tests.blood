@@ -86,6 +86,9 @@ priv fn with_one_time(text: str, time: str) -> str {
     out
 }
 
+/// A review of an earlier turn that never ended.
+priv const EARLIER_REVIEW: str = r#"{"v":1,"type":"launch","run":"2026-01-05-120000","task":"task-a","n":1,"role":"review","turn":1,"stage":"implement","agent":"judge","model":null,"command":["x"],"attempts":0,"cwd":"/w","log":"/l","at":"then"}"#
+
 test "ledger: what a run writes about its turns and reviews is what TypeScript writes" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let r = recording("ledger-writes")?
@@ -93,7 +96,7 @@ test "ledger: what a run writes about its turns and reviews is what TypeScript w
         defer std.r#test.TempDir.close_quiet(move t)
         let root = std.path.join(real_path(t.path())?, "blood")
         let paths = run_paths_under(root, root)
-        let before = "${LEDGER_LINES[0].replace("\"task\":\"a\"", "\"task\":\"$CASE_TASK\"")}\n${LEDGER_LINES[3]}\n{\"v\":1,\"broken"
+        let before = "${LEDGER_LINES[0].replace("\"task\":\"a\"", "\"task\":\"$CASE_TASK\"")}\n${LEDGER_LINES[3]}\n$EARLIER_REVIEW\n{\"v\":1,\"broken"
         let settled = [
             SettledFields { turn: .Some(2), stage: "implement", outcome: .Failed, attempts: 1, tree: .Some("t"), failing: ["a \"b\"", "é"], fault: .Some(3) },
             SettledFields { turn: .None, stage: "", outcome: .Unavailable, attempts: 0, tree: .None, failing: [], fault: .None },
@@ -141,6 +144,9 @@ test "ledger: what a run writes about its turns and reviews is what TypeScript w
         stopped.timed_out = true
         record_exit(task, stopped)?
         for s in settled { record_settled(ledger, s)? }
+        let next = task_recorder(ledger, fields, .None)
+        close_log(record_launch(mut next)?)
+        note_recorded(mut ledger, next)
         let lines: Vec<str> = [compact_json(js_list([optional_count_json(ledger.turn), js_list(ledger.reviews.map({ n => count_json(n) }))]))]
         lines.push(read_file(turns_file(paths, CASE_RUN))?)
         add_files_under(root, "", mut lines)?
@@ -158,6 +164,7 @@ test "ledger: ari finds the ledger of the run and the turn that started it" {
         let run = "20261209T120000000Z"
         let paths = run_paths_under("$root/.git", root)
         let missing = "20261209T120000001Z"
+        put(turns_file(paths, "nothing"), LEDGER_LINES[0])?
         for v in [("", 0u64), ("nothing", 0), (missing, 0), (run.clone(), 3)] {
             provide { std.sys.Env.Fixed(fixture_env(t.path(), [(RUN_VARIABLE, v.0.clone())])?) } {
                 if v.1 > 0 {
