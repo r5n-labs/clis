@@ -1,0 +1,76 @@
+namespace ariadne
+
+/// The volume of the user's files on macOS. Most of it also stands under `/`, by links that are no
+/// symbolic links.
+priv const DATA_VOLUME: str = "/System/Volumes/Data"
+/// Where macOS opens a file by the numbers of its device and its inode.
+priv const NUMBERED_FILES: str = "/.vol/"
+priv const ASCII_CASE_BIT: u8 = 0x20
+
+/// The absolute `path`, which stands and has no links, as the file system spells it. macOS finds a file by
+/// a name in another case or another normal form too, and `realpathSync` gives the stored name.
+priv fn stored_path(path: str) -> str needs { std.sys.Fs } {
+    let out = ""
+    for name in path.split(SEPARATOR) {
+        if !name.is_empty() { out = "$out/${stored_name(out, name)}" }
+    }
+    if out.is_empty() { return SEPARATOR.clone() }
+    without_data_volume(out)
+}
+
+/// Whether `path` names a file by numbers. No call that ari has tells which path that is.
+priv fn is_numbered_file(path: str) -> bool {
+    path.starts_with(NUMBERED_FILES)
+}
+
+/// The name in the directory `parent` that `name` finds. The one that is spelled the same wins, since two
+/// names can be one file; otherwise it is the only one that differs in case or normal form alone and is the
+/// same file. `name` stays when there is no such name, or when `parent` cannot be listed.
+priv fn stored_name(parent: str, name: str) -> str needs { std.sys.Fs } {
+    if !has_other_spelling(parent, name) { return name.clone() }
+    let listed = try std.sys.Fs.list(if parent.is_empty() { SEPARATOR } else { parent })
+    let .Ok(entries) = listed else { return name.clone() }
+    if entries.any({ e => e.name == name }) { return name.clone() }
+    let folded = folded_name(name)
+    let found: Option<str> = .None
+    for e in entries {
+        if folded_name(e.name) != folded || !is_same_file("$parent/$name", "$parent/${e.name}") { continue }
+        if found.is_some() { return name.clone() }
+        found = .Some(e.name.clone())
+    }
+    found ?? name.clone()
+}
+
+/// Whether `parent` may hold the file `name` under another spelling: always with characters beyond ASCII,
+/// and otherwise when the name in the other case is the same file.
+priv fn has_other_spelling(parent: str, name: str) -> bool needs { std.sys.Fs } {
+    let other = std.bytes.of_str(name)
+    let letters = false
+    for i in 0..other.len() {
+        if other[i] >= 0x80 { return true }
+        let lower = other[i] | ASCII_CASE_BIT
+        if lower < 'a' || lower > 'z' { continue }
+        other[i] = other[i] ^ ASCII_CASE_BIT
+        letters = true
+    }
+    letters && is_same_file("$parent/$name", "$parent/${decoded(other)}")
+}
+
+/// `name` without the differences that a file system may overlook.
+priv fn folded_name(name: str) -> str {
+    normalised(js_lower(js_upper(normalised(name, .Nfd))), .Nfd)
+}
+
+/// `path` as it stands under `/` when it goes through the data volume of macOS.
+priv fn without_data_volume(path: str) -> str needs { std.sys.Fs } {
+    if !path.starts_with("$DATA_VOLUME/") { return path.clone() }
+    let short = path[DATA_VOLUME.len()..].clone()
+    if is_same_file(path, short) { short } else { path.clone() }
+}
+
+/// Whether two paths lead to one file; `false` also when one of them cannot be read.
+priv fn is_same_file(a: str, b: str) -> bool needs { std.sys.Fs } {
+    let first = try std.sys.Fs.stat_os(std.path.OsPath.from_str(a))
+    let second = try std.sys.Fs.stat_os(std.path.OsPath.from_str(b))
+    first is .Ok(x) && second is .Ok(y) && x.file_id() == y.file_id()
+}

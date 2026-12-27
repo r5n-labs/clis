@@ -17,6 +17,7 @@ import { processQueries } from "./reference-processes";
 import { recordQueries } from "./reference-records";
 import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
+import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
 import { trustQueries } from "./reference-trust";
@@ -43,6 +44,7 @@ const queries: Record<string, Query> = {
   ...recordQueries,
   ...settingsQueries,
   ...shellQueries,
+  ...spellingQueries,
   ...storeQueries,
   ...textQueries,
   ...trustQueries,

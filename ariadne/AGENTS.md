@@ -271,6 +271,7 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 
 - **Never write or remove with `std.sys.Fs` directly.** Its `write` gives a new file to the user alone, where Node leaves that to the umask, and its `remove` deletes an empty directory, where Node refuses. `scripts/waits.test.ts` holds this rule too.
 - Take the functions of `domain/files/paths.blood` and never `std.path`, whose `join` lets an absolute second path win.
+- Compare two paths, or look one up, only after `real_path` or `canonical_path`. They give the spelling of the file system (`platform/spelling.blood`): macOS finds a file by a name in another case, too, and a guard that compares the text would let it pass. They list every directory on the way, about 1 ms for a path of 18 names, so keep the answer instead of asking again. Their tests probe the file system and have a recording for each kind.
 - A failure of a file reads as Node writes it (`ENOENT: no such file or directory, open '<path>'`), because some of these texts end up in records and messages.
 - `GitOptions.allowed` without an entry means only exit code 0. The working directory of git is always given.
 - The tests of git ask both versions the same questions about small repositories that shell scripts build, and a `git` in front of the search path writes down each command, so both must also run the same ones. Add a repository to `git_scenarios()` for a new question.
