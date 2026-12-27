@@ -1,0 +1,119 @@
+namespace argus
+
+priv const BLOOD_CALL_BYTES: u64 = 120
+
+/// The groups of nodes that a Blood file is searched for.
+priv fn blood_groups(mut t: SyntaxTree) -> NodeGroups {
+    find_groups(mut t, [
+        ("comments", ["doc_comment", "line_comment"]),
+        ("lists", ["needs_clause", "fails_clause"]),
+        ("uses", [
+            "path", "member_expr", "applied_member_expr", "call_expr", "generic_call_expr", "call_block_expr", "construct_expr", "type_path",
+            "parameter", "let_statement", "let_member", "loop_state", "block_params", "closure_parameter", "for_expr", "comprehension", "match_arm", "catch_arm", "binary_expr",
+        ]),
+    ])
+}
+
+priv fn is_blood_comment(t: SyntaxTree, n: SyntaxNode) -> bool {
+    match node_kind(t, n) {
+        "doc_comment" | "line_comment" => true,
+        _ => false,
+    }
+}
+
+priv fn is_blood_call(kind: str) -> bool {
+    match kind {
+        "call_expr" | "generic_call_expr" | "call_block_expr" => true,
+        _ => false,
+    }
+}
+
+/// The comments that touch the declaration `n` from above, the first one first. A blank line parts a
+/// comment from what follows it, and one behind other code belongs to that code.
+priv fn leading_blood_comments(t: SyntaxTree, n: SyntaxNode) -> Vec<SyntaxNode> {
+    let out: Vec<SyntaxNode> = []
+    let row = node_start_row(t, n)
+    let at = node_previous_sibling(t, n)
+    while at is .Some(comment) {
+        if !is_blood_comment(t, comment) || node_start_row(t, comment) + 1 != row { break }
+        let before = node_previous_sibling(t, comment)
+        if before is .Some(code) {
+            if node_end_row(t, code) == node_start_row(t, comment) { break }
+        }
+        out.push(comment)
+        row = node_start_row(t, comment)
+        at = before
+    }
+    out.reverse()
+    out
+}
+
+/// `at`, or the start of its line when only white space stands before it there.
+priv fn blood_line_start(source: str, at: u64) -> u64 {
+    loop (start: u64 = at) {
+        if start == 0 || source.byte(start - 1) == '\n' { break start }
+        match source.byte(start - 1) {
+            ' ' | '\t' => continue(start - 1),
+            _ => break at,
+        }
+    }
+}
+
+/// The text of the children of `n` in the field `name`: a dotted name is several.
+priv fn blood_name(t: SyntaxTree, n: SyntaxNode) -> str {
+    let out = ""
+    for child in child_nodes(t, n) {
+        if node_field(t, child) == "name" { out.push(node_text(t, child)) }
+    }
+    out
+}
+
+/// The dotted names in the list `n` of capabilities or faults, `{ a.B, C }`, or the single one in `n`.
+priv fn blood_listed_names(t: SyntaxTree, n: SyntaxNode) -> Vec<str> {
+    let out: Vec<str> = []
+    let list = child_of_kind(t, named_child_nodes(t, n), "brace_list") ?? n
+    let name = ""
+    for child in child_nodes(t, list) {
+        match node_kind(t, child) {
+            "path" => out.push(blood_path_name(t, child)),
+            "." => name.push("."),
+            "identifier" | "raw_identifier" => {
+                if !name.is_empty() && !name.ends_with(".") { out.push(std.mem.take(mut name)) }
+                name.push(node_text(t, child))
+            },
+            _ => {
+                if !name.is_empty() { out.push(std.mem.take(mut name)) }
+            },
+        }
+    }
+    if !name.is_empty() { out.push(name) }
+    out
+}
+
+/// The dotted name that a `path` or a `type_path` is, without type arguments.
+priv fn blood_path_name(t: SyntaxTree, n: SyntaxNode) -> str {
+    let out = ""
+    for segment in named_child_nodes(t, n) {
+        if is_blood_comment(t, segment) { continue }
+        if !out.is_empty() { out.push(".") }
+        out.push(node_text(t, node_first_child(t, segment) ?? segment))
+    }
+    out
+}
+
+/// The name of the type `n` when that is a plain name, also behind `view`; `""` for a list, an option
+/// or a function.
+priv fn plain_blood_type(t: SyntaxTree, n: Option<SyntaxNode>) -> str {
+    loop (at: Option<SyntaxNode> = n) {
+        let .Some(node) = at else { break "" }
+        match node_kind(t, node) {
+            "type_path" => break blood_path_name(t, node),
+            "self_type" => break "Self",
+            "view_type" => {
+                let named = named_child_nodes(t, node)
+                continue(if named.is_empty() { .None } else { .Some(named[0]) })
+            },
+            _ => break "",
+        }
+    }
+}

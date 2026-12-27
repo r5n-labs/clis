@@ -1,0 +1,7 @@
+namespace ownership_verbs.good
+
+pub fn to_words(line: str) -> Vec<str> { line.split(" ") }
+
+namespace ownership_verbs.bad
+
+pub fn as_words(line: str) -> Vec<str> { line.split(" ") }

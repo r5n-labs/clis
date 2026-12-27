@@ -2,6 +2,22 @@
 
 [Argus](../README.md) / Upgrading
 
+## From 0.8 to 0.9
+
+Argus 0.9 reads [Blood](source-and-context.md#blood). Nothing in `.argus/` has to be converted, and saved answers keep counting: a project without `.blood` files plans no more than before.
+
+| Your configuration | What happens to `.blood` files |
+| --- | --- |
+| names no `include` | they are reviewed from now on, with every question of the groups `methods`, `classes`, `tests` and `files`; that costs requests |
+| has an `include`, as `argus init` writes it | nothing, unless a pattern matches them |
+| has an `include` that matches them | the questions of `files` and `changes` are asked again, because Argus read these files as plain text before, and those of `methods`, `classes` and `tests` are asked for the first time |
+
+Run `argus run --dry-run` to see how much a run would ask. To leave Blood out, add the pattern to `exclude`. `argus config set` replaces the whole list, so name the patterns that you have as well; these are the ones that hold without an `exclude`:
+
+```sh
+argus config set exclude '["**/.git/**", "**/.godot/**", "**/.argus/**", "**/addons/**", "**/node_modules/**", "**/dist/**", "**/*.blood"]'
+```
+
 ## From 0.7 to 0.8
 
 Argus 0.8 is a native program instead of a script that Bun runs. Commands, options, `_tag`s, JSON documents, exit codes and the files in `.argus/` are the same, and [changes from the TypeScript Argus](changes-from-ts.md) lists every exception.

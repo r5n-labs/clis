@@ -15,6 +15,7 @@ It replaced a TypeScript package of the same name (up to 0.7.6), whose sources a
 | Record what TypeScript gives | `sh argus/scripts/record.sh <checkout>` |
 | Build the release binary, and pack the npm packages | `sh argus/scripts/build-release.sh <output>`, `sh argus/scripts/pack.sh --dry-run` |
 | Test the npm launcher, and the update from the TypeScript Argus | `sh argus/scripts/launcher-test.sh`, `sh argus/scripts/upgrade-test.sh` |
+| Test that an update keeps every saved answer | `bun argus/scripts/answers-test.ts <release binary> [<older argus>]` |
 
 - The workspace pins the toolchain in `workspace.blood`. `package.blood` depends on `clikit` by path, with `allow_ffi`, and compiles the C sources of `native/` into every program of the package, so a build needs clang.
 - `scripts/test.sh` builds `.build/argus`, `.build/lock-racer` and `.build/signal-runner`, and runs the tests with `ARGUS_BIN` naming the first, so always run tests through the script. Set `BLOOD` to use another compiler path.
@@ -29,13 +30,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `main.blood`, `cli/` | the entry point, the version and the command line: `cli/commands.blood` is the table of every command, option and removed path |
 | `commands/` | what the commands do (`commands/`): `init.blood`, `config/` with its menu and questions, `review.blood` with the arguments, the plan and the end of every command that reviews, `run.blood`, `report/` with a file for each `argus report` command |
 | `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members, the size of a text as JSON (`analysis/json-bytes.ts`) |
-| `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` holds the texts of the bundled questions as JSON, and a changed text asks its question again everywhere |
+| `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` and `blood_questions.blood` hold the texts of the bundled questions as JSON, and a changed text asks its question again everywhere |
 | `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
 | `domain/source/` | targets and parsed files (`domain/source-target.ts`), the files of a project by path, the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
 | `domain/languages/literals.blood` | the methods whose strings hold a literal, for every language (`analysis/literal-index.ts`) |
 | `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them (`languages/typescript/`) |
 | `domain/languages/gdscript/` | targets, symbols and references of GDScript files (`languages/gdscript/`) |
+| `domain/languages/blood/` | targets, symbols and references of Blood files; the TypeScript Argus has nothing like it |
 | `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest (`frameworks/test-runners/`) |
 | `domain/frameworks/godot/` | what a Godot project says about its scripts: autoloads, scripts on scenes and nodes, scene wiring (`frameworks/godot/`) |
 | `domain/formats/` | files that are no programs (`formats/`): plain text, `gettext/` catalogues, `godot_resource/` for scenes, resources and `project.godot` |
@@ -170,6 +172,24 @@ A script is followed without running it: what a method calls, what its class inh
 - `SCRIPT_NESTING_LIMIT` bounds the recursion of the resolver. Every other walk is a loop.
 - `memo.resolved` and `measured` count work. The scaling tests pin them; never pin a time.
 
+## Blood sources
+
+There is no TypeScript to compare with, so the tests say what is expected.
+
+| For | Call |
+|-----|------|
+| `*.blood` | `parse_blood_file(path, move source)`: the `SourceFile` with its targets, and the `BloodSymbols` |
+| Every Blood file of a project | `blood_index(files, move symbols)`, where `symbols` holds the symbols by path. It keeps what selections share, so it is `mut` from then on |
+| A target with what it rests on | `select_blood(mut index, files, target, options)`, `.None` for a target that is no Blood file's |
+| The callers of a declaration | `blood_usages(mut index, target)`: functions, then tests; the first call follows every declaration once |
+
+- `BloodSymbols` is compact because a project keeps it for every file: an expression is a tag with two numbers, a name is a place in `names`, and each expression comes after those it is made of. So one pass from the first to the last gives each its meaning, without recursion, however long a chain is.
+- `expressions[0]` stands for every name that a pattern binds. `starts` and the `start` of the bindings never go back; the searches in them rest on that.
+- A name is looked up when a declaration is followed for the first time (`followed_blood_unit`), never while a file is read: any file may declare it.
+- `blood_questions.blood` names rules of `blood check` and `blood lint`. When the toolchain moves, look whether they still say what the questions claim. `fixtures/blood` is a package of its own with a good and a bad example for each question; both have to pass `blood check` and `blood lint` there, or the question asks for something that a program decides.
+- Nothing is guessed. A name that stays unknown is noted when the project does not declare it, and silent when it belongs to the standard library.
+- The scaling tests pin the searches of a tree, the declarations that were followed and the texts that were measured.
+
 ## Project files and git
 
 A review reads the project once, and everything later works on what was read. The order of the calls is the order of `ProjectScanner.scan` and `collectChanges`:
@@ -269,7 +289,7 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for help, words, the menu and what the program refuses before a command runs, `command:` for what the commands do, `report-command:` for what `argus report` does with a saved review, `suggest:` for what the help suggests, `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `source:` for the files of a project by path, `text:`, `gettext:` and `resource:` for the formats, `gdscript:` for scripts and their selections, `godot:` for what a Godot project says about them, `translation:` for the evidence of translations, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `scan:` for a project in its versions, `contexts:` for what a model sees of a target, `planner:` for review plans and their follow-up questions, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `runner:` for batches, receipts, runs, sessions and progress, `signals:` for what ends Argus, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `blood:` for the language Blood, `preset:` for the bundled questions, `cli:` for help, words, the menu and what the program refuses before a command runs, `command:` for what the commands do, `report-command:` for what `argus report` does with a saved review, `suggest:` for what the help suggests, `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `source:` for the files of a project by path, `text:`, `gettext:` and `resource:` for the formats, `gdscript:` for scripts and their selections, `godot:` for what a Godot project says about them, `translation:` for the evidence of translations, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `scan:` for a project in its versions, `contexts:` for what a model sees of a target, `planner:` for review plans and their follow-up questions, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `runner:` for batches, receipts, runs, sessions and progress, `signals:` for what ends Argus, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
 - A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
@@ -282,6 +302,7 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 - The release binary has a budget of 7 MiB (7,340,032 bytes). The grammars alone take 3.3 MB. CI measured 6,021,584 bytes on Linux x64, 5,679,976 on Linux arm64 and 5,571,823 on macOS.
 - `sh scripts/smoke-test.sh <program> [<argument>...]` plans, saves and exports the review of a small project with a file of every language and format. CI runs it with each release binary, on Linux x64 under `qemu-x86_64 -cpu qemu64`, so an instruction that an old CPU lacks shows up in the parsers and not only in `--version`.
 - `notices` in `release.conf` names `THIRD_PARTY_NOTICES.md`, and every package ships it, because the licences of tree-sitter and of the grammars ask for their notice in each copy. Whoever compiles in other people's code adds its licence there.
+- `bun scripts/answers-test.ts <release binary> [<older argus>]` lets an older Argus review a project against a stand-in for the model on the loopback address, and then runs the binary on the same state. The plan and the answers must be the same and no request may follow. Without a second program the published Argus that the catalog pins is the older one. Run it after a change to a context, a question, a default or a fingerprint: an answer that no longer counts is paid for twice.
 - `sh scripts/upgrade-test.sh [<release binary> [<npm tarball of the TypeScript Argus>]]` packs the packages, serves them from a registry on the loopback address, and updates a global install of the TypeScript Argus to them with `bun add -g` and with `npm install -g`. Then it runs the program, without Bun on `PATH`, in a project that the TypeScript Argus set up. Without a tarball a stand-in that writes the recorded configuration takes the place of the TypeScript Argus, so the test needs no network.
 - The version is in `package.blood`, `src/cli/version.blood` and every manifest under `npm/`. Sisyphus writes it on release; never change it by hand. When another file starts to record it, add the file to `versionFiles` in the same change: `tools/scripts/repository-units.test.ts` fails until you do.
 - `CHANGELOG.md` is Argus's changelog for `@r5n/argus`; the entries up to 0.7.6 describe the TypeScript package. Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.

@@ -1,13 +1,15 @@
 namespace argus
 
-/// The files of a project while they are read, the fields of ProjectAssembler.ts. `scripts` and
-/// `sections` hold what a script and a resource have beside their targets, by path.
+/// The files of a project while they are read, the fields of ProjectAssembler.ts. `scripts`,
+/// `blood` and `sections` hold what a script, a Blood file and a resource have beside their targets, by
+/// path.
 priv struct ProjectParts {
     files: Vec<SourceFile> = []
     kinds: Vec<SourceKind> = []
     included: Vec<bool> = []
     modules: Vec<Option<u64>> = []
     scripts: Map<str, ScriptSymbols> = Map.new()
+    blood: Map<str, BloodSymbols> = Map.new()
     sections: Map<str, Vec<ResourceSection>> = Map.new()
     notes: Vec<str> = []
     skipped: Vec<SkippedFile> = []
@@ -74,6 +76,10 @@ priv fn add_parsed_source(mut parts: ProjectParts, mut modules: Vec<TsModule>, s
             parts.scripts.insert(file.path.clone(), move symbols)
             .None
         },
+        .Declarations(symbols) => {
+            parts.blood.insert(file.path.clone(), move symbols)
+            .None
+        },
         .Sections(sections) => {
             parts.sections.insert(file.path.clone(), move sections)
             .None
@@ -88,6 +94,7 @@ priv fn add_known_source(mut parts: ProjectParts, selection: Selection, current:
     let file = current.files.files[known].clone()
     match current.kinds[known] {
         .Script => parts.scripts.insert(file.path.clone(), current.indexes.scripts.symbols[known].clone()),
+        .Blood => parts.blood.insert(file.path.clone(), current.indexes.blood.symbols[known].clone()),
         .Resource => parts.sections.insert(file.path.clone(), current.indexes.resources.sections[known].clone()),
         .TypeScript | .Catalogue | .Text => {},
     }
@@ -104,7 +111,7 @@ priv fn add_source(mut parts: ProjectParts, selection: Selection, kind: SourceKi
 /// The project of `parts` with its indexes, `build` in ProjectAssembler.ts. Two targets with one id
 /// could not be told apart in the cache, so they are refused.
 priv fn built_project(move parts: ProjectParts, modules: [TsModule], move settings: GodotSettings) -> Project fails { clikit.Fault } {
-    let ProjectParts { files, kinds, included, modules: places, scripts, sections, notes, skipped } = move parts
+    let ProjectParts { files, kinds, included, modules: places, scripts, blood, sections, notes, skipped } = move parts
     let ids: Set<str> = Set.new()
     for file in 0..files.len() {
         if !included[file] { continue }
@@ -120,7 +127,7 @@ priv fn built_project(move parts: ProjectParts, modules: [TsModule], move settin
     let resources = resource_index(sources, move sections, { file => is_included(sources, included, file) })
     let runtime = godot_runtime(sources, resources, settings)
     Project {
-        indexes: ProjectIndexes { typescript: typescript_project(modules, held, sources), resources, scripts: script_index(sources, move scripts, move runtime), settings },
+        indexes: ProjectIndexes { typescript: typescript_project(modules, held, sources), blood: blood_index(sources, move blood), resources, scripts: script_index(sources, move scripts, move runtime), settings },
         files: sources,
         kinds,
         included,

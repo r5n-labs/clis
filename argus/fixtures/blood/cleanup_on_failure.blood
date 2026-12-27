@@ -1,0 +1,17 @@
+namespace cleanup_on_failure.good
+
+/// Writes `text` to `path` while the file `lock` keeps others out.
+pub fn guarded(lock: str, path: str, text: Vec<u8>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write(lock, [])?
+    defer { let _ = try std.sys.Fs.remove(lock) }
+    std.sys.Fs.write(path, text)?
+}
+
+namespace cleanup_on_failure.bad
+
+/// Writes `text` to `path` while the file `lock` keeps others out.
+pub fn guarded(lock: str, path: str, text: Vec<u8>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write(lock, [])?
+    std.sys.Fs.write(path, text)?
+    std.sys.Fs.remove(lock)?
+}

@@ -6,44 +6,63 @@ priv const PRESET_GROUPS: [str; 8] = ["methods", "classes", "translations", "cha
 priv const REPLACED_PRESETS: [str; 2] = ["comments", "tests"]
 priv const FOCUSED_PRESETS: str = "comment-contradictions, contract-explanations, test-meaningfulness and test-promises"
 
+/// The preset that adds every question about Blood. Each is also a preset of its own, named after the
+/// question; `all` has none of them.
+priv const BLOOD_PRESET: str = "blood"
+priv const BLOOD_PRESETS: [BundledText; 11] = [.BloodHiddenFailure, .BloodSwallowedVariant, .BloodTrapOnInput, .BloodClosureServices, .BloodCleanupOnFailure, .BloodErrorContext, .BloodOwnershipVerbs, .BloodRepeatedWork, .BloodIllegalStates, .BloodEffectBoundary, .BloodTestIsolation]
+priv const BLOOD_PRESET_NAMES: [str; 11] = ["blood-hidden-failure", "blood-swallowed-variant", "blood-trap-on-input", "blood-closure-services", "blood-cleanup-on-failure", "blood-error-context", "blood-ownership-verbs", "blood-repeated-work", "blood-illegal-states", "blood-effect-boundary", "blood-test-isolation"]
+priv const BLOOD_PRESET_GROUPS: [str; 11] = ["methods", "methods", "methods", "methods", "methods", "methods", "methods", "methods", "classes", "classes", "tests"]
+
 /// A bundled question and the group it belongs to.
 priv struct PresetQuestion {
     group: str
     question: Question
 }
 
-/// The index of the preset `name` in `PRESET_NAMES`.
-priv fn preset_index(name: str) -> Option<u64> {
+/// The bundled text of the preset `name` and the group of its question.
+priv fn preset_text(name: str) -> Option<(BundledText, str)> {
     for i in 0..PRESET_NAMES.len() {
-        if PRESET_NAMES[i] == name { return .Some(i) }
+        if PRESET_NAMES[i] == name { return .Some((PRESETS[i], PRESET_GROUPS[i].clone())) }
+    }
+    for i in 0..BLOOD_PRESET_NAMES.len() {
+        if BLOOD_PRESET_NAMES[i] == name { return .Some((BLOOD_PRESETS[i], BLOOD_PRESET_GROUPS[i].clone())) }
     }
     .None
+}
+
+/// The presets that a person chooses from, in words. The single questions about Blood are left out.
+priv fn preset_choices() -> str {
+    "${joined(PRESET_NAMES, ", ")}, $BLOOD_PRESET or all"
 }
 
 priv fn unknown_preset(name: str) -> Invalid {
     let hint: str = if has_text(REPLACED_PRESETS, name) {
         "The broad comments and tests presets were replaced by $FOCUSED_PRESETS"
+    } else if name.starts_with(BLOOD_PRESET) {
+        "Choose $BLOOD_PRESET for every question about Blood, or one of ${joined(BLOOD_PRESET_NAMES, ", ")}"
     } else {
-        "Choose ${joined(PRESET_NAMES, ", ")} or all"
+        "Choose ${preset_choices()}"
     }
     Invalid { message: "Unknown preset: $name", hint }
 }
 
-/// The questions of the presets `names`, `all` standing for every preset, `presetQuestions` in
-/// presets/index.ts.
+/// The questions of the presets `names`, `presetQuestions` in presets/index.ts. `all` stands for every
+/// preset that suits any language, `blood` for every question about Blood.
 priv fn preset_questions(mut b: Bundled, names: [str]) -> Vec<PresetQuestion> fails { Invalid } {
     let expanded: Vec<str> = []
     for name in names {
         if name == "all" {
             for preset in PRESET_NAMES { expanded.push(preset.clone()) }
+        } else if name == BLOOD_PRESET {
+            for preset in BLOOD_PRESET_NAMES { expanded.push(preset.clone()) }
         } else {
             expanded.push(name.clone())
         }
     }
     let out: Vec<PresetQuestion> = []
     for name in expanded {
-        let .Some(i) = preset_index(name) else { fail unknown_preset(name) }
-        out.push(PresetQuestion { group: PRESET_GROUPS[i], question: bundled_question(mut b, PRESETS[i])? })
+        let .Some((text, group)) = preset_text(name) else { fail unknown_preset(name) }
+        out.push(PresetQuestion { group, question: bundled_question(mut b, text)? })
     }
     out
 }

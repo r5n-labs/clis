@@ -1,0 +1,42 @@
+namespace repeated_work.good
+
+/// The labels, each filled with spaces to the width of the longest.
+pub fn padded(labels: [str]) -> Vec<str> {
+    let width = widest(labels)
+    let out: Vec<str> = Vec.with_capacity(labels.len())
+    for label in labels { out.push("$label${spaces(width - label.len())}") }
+    out
+}
+
+priv fn widest(labels: [str]) -> u64 {
+    let most: u64 = 0
+    for label in labels { most = std.num.max(most, label.len()) }
+    most
+}
+
+priv fn spaces(count: u64) -> str {
+    let out = ""
+    for _ in 0..count { out.push(" ") }
+    out
+}
+
+namespace repeated_work.bad
+
+/// The labels, each filled with spaces to the width of the longest.
+pub fn padded(labels: [str]) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(labels.len())
+    for label in labels { out.push("$label${spaces(widest(labels) - label.len())}") }
+    out
+}
+
+priv fn widest(labels: [str]) -> u64 {
+    let most: u64 = 0
+    for label in labels { most = std.num.max(most, label.len()) }
+    most
+}
+
+priv fn spaces(count: u64) -> str {
+    let out = ""
+    for _ in 0..count { out.push(" ") }
+    out
+}
