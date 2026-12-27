@@ -76,30 +76,52 @@ priv fn thrown_manifest(mut g: std.rand.Rng) -> str {
     "{${std.text.join(members, ",")}}"
 }
 
+/// One side of a changed manifest: the mode of the file and its text.
+priv const MANIFEST_SIDES: [(str, str); 16] = [
+    ("100644", "{}"), ("100644", "{\"packageManager\":\"a\"}"), ("100644", "{\"devEngines\":\"a\"}"), ("100644", "{\"volta\":null}"), ("100644", "{\"volta\":null,\"scripts\":1}"), ("100644", "{\"scripts\":1}"), ("100755", "{\"packageManager\":\"a\"}"), ("120000", "{}"), ("160000", ""), ("000000", ""),
+    ("100644", ""), ("100644", "[]"), ("100644", "null"), ("100644", "{"), ("100644", "\u{FEFF}{}"), ("100644", "{\"volta\":1,}"),
+]
+
 test "review: a manifest counts as changed when another program may start, as in TypeScript" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-manifests")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("review-manifests")?
-        let pairs: Vec<(str, str)> = []
+        let values: Vec<((str, str), (str, str))> = []
         for left in MANIFEST_VALUES {
-            for right in MANIFEST_VALUES { pairs.push(("{\"volta\":$left}", "{\"volta\":$right}")) }
+            for right in MANIFEST_VALUES { values.push((("100644", "{\"volta\":$left}"), ("100755", "{\"volta\":$right}"))) }
+        }
+        let sides: Vec<((str, str), (str, str))> = []
+        for left in MANIFEST_SIDES {
+            for right in MANIFEST_SIDES { sides.push((left.clone(), right.clone())) }
         }
         let g = std.rand.seeded(205)
-        for _ in 0..if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 } { pairs.push((thrown_manifest(mut g), thrown_manifest(mut g))) }
-        let kept = MANIFEST_VALUES.len * MANIFEST_VALUES.len
-        for (title, first, last) in [("values", 0u64, kept), (LIVE_TITLE, kept, pairs.len())] {
+        let thrown: Vec<((str, str), (str, str))> = []
+        for _ in 0..if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 } { thrown.push((thrown_side(mut g), thrown_side(mut g))) }
+        for (title, pairs) in [("values", values), ("sides", sides), (LIVE_TITLE, thrown)] {
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
-            for i in first..last {
-                let modes = if title == LIVE_TITLE { [SIDE_MODES[g.below(SIDE_MODES.len)], SIDE_MODES[g.below(SIDE_MODES.len)]] } else { ["100644", "100755"] }
-                asked.push(list_json([side_json(modes[0], pairs[i].0), side_json(modes[1], pairs[i].1)]))
-                own.push(if manifest_launches(manifest_of(modes[0], pairs[i].0), manifest_of(modes[1], pairs[i].1)) { "1" } else { "0" })
+            for (base, snapshot) in pairs {
+                asked.push(list_json([side_json(base.0, base.1), side_json(snapshot.0, snapshot.1)]))
+                own.push(if manifest_launches(manifest_of(base.0, base.1), manifest_of(snapshot.0, snapshot.1)) { "1" } else { "0" })
             }
             compare_lines(mut r, t.path(), title, "review-manifests", asked, own)?
         }
         close_recording(r)?
     }
+}
+
+priv fn thrown_side(mut g: std.rand.Rng) -> (str, str) {
+    (SIDE_MODES[g.below(SIDE_MODES.len)].clone(), thrown_manifest(mut g))
+}
+
+test "review: a manifest that Blood cannot hold counts as changed" {
+    let halved = "{\"name\":\"\\ud800\"}"
+    let deep = "{\"name\":${"[".repeat(200)}${"]".repeat(200)}}"
+    let whole = "{\"name\":\"\\ud83e\\udd8a\"}"
+    assert manifest_launches(manifest_in(halved), manifest_in(halved))
+    assert manifest_launches(manifest_in(deep), manifest_in(deep))
+    assert !manifest_launches(manifest_in(whole), manifest_in(whole))
 }
 
 priv fn side_json(mode: str, text: str) -> std.json.Value {
