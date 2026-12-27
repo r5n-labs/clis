@@ -1,0 +1,18 @@
+namespace ariadne
+
+priv fn context_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "context",
+        description: "Print the context pack of a task within a token budget",
+        tier: ADVANCED_TIER,
+        options: [clikit.OptionDoc { flag: "--budget", value: "number", description: "Token budget (default: context.budget from .ari/config.json)" }],
+        positionals: [clikit.PositionalDoc { name: "id", description: "Task id (default: the active task of this worktree)" }],
+        examples: ["ari context", "ari context add-profile-inheritance --budget 2000", "ari context --json"],
+    }
+}
+
+/// `ari context`: the context pack of the task `id`, or of the active one, in at most `budget` tokens.
+priv fn run_context(id: Option<str>, budget: Option<f64>) -> clikit.Outcome needs { UserPlaces, FileMode } fails { clikit.Fault } {
+    let pack = context_document(project_root()?, id, budget)?
+    clikit.Outcome { doc: context_pack_json(pack), text: escape_hidden(pack.text) }
+}
