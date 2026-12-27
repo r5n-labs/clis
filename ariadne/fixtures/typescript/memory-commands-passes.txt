@@ -902,3 +902,462 @@ gone .ari/knowledge/the-first-task-taught-something-else.md
 ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest 200; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed","message":"The sleep ledger has no entry that changed knowledge and is not undone yet"}}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["put","q.json","{\"archive\":[\"rule\"]}"]
+ok nothing
+["ari",{},"memory","--sleep","--apply","q.json","--dry-run"]
+ok {"code":1,"out":""}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--apply","q.json","--dry-run","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the proposal file, then run 'ari memory --sleep --apply <file>' again","message":"The sleep proposal has 1 problem(s):\n  - archive[0] retires the constraint \"rule\"; pass --force to retire constraint entries"}}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--apply","q.json","--dry-run","--force"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nCreated: none\nArchived: rule\nPromoted notes: none\narchived rule (proposal)\n  -status: \"active\"\n  +status: \"archived\"\n"}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--apply","q.json","--dry-run","--force","--json"]
+ok {"code":0,"err":"","out":"{\n  \"archived\": [\n    {\n      \"id\": \"rule\",\n      \"supersededBy\": null\n    }\n  ],\n  \"created\": [],\n  \"promoted\": [],\n  \"changes\": [\n    {\n      \"change\": \"archived\",\n      \"diff\": [\n        \"-status: \\\"active\\\"\",\n        \"+status: \\\"archived\\\"\"\n      ],\n      \"id\": \"rule\",\n      \"reason\": \"proposal\",\n      \"supersededBy\": null\n    }\n  ],\n  \"dryRun\": true\n}\n"}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["sh","mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$i.json; done"]
+ok nothing
+.git/ari/sleep/20190101T000000000Z.json open directory
+.git/ari/sleep/20190101T000000000Z.json/x open directory
+.git/ari/sleep/20200101T000000000Z-1.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-10.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-100.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-101.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-102.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-103.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-104.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-105.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-106.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-107.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-108.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-109.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-11.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-110.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-111.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-112.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-113.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-114.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-115.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-116.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-117.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-118.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-119.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-12.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-120.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-121.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-122.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-123.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-124.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-125.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-126.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-127.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-128.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-129.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-13.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-130.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-131.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-132.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-133.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-134.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-135.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-136.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-137.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-138.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-139.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-14.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-140.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-141.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-142.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-143.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-144.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-145.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-146.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-147.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-148.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-149.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-15.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-150.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-151.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-152.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-153.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-154.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-155.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-156.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-157.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-158.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-159.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-16.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-160.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-161.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-162.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-163.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-164.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-165.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-166.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-167.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-168.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-169.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-17.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-170.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-171.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-172.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-173.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-174.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-175.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-176.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-177.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-178.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-179.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-18.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-180.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-181.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-182.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-183.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-184.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-185.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-186.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-187.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-188.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-189.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-19.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-190.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-191.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-192.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-193.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-194.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-195.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-196.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-197.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-198.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-199.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-2.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-20.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-200.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-21.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-22.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-23.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-24.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-25.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-26.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-27.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-28.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-29.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-3.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-30.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-31.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-32.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-33.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-34.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-35.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-36.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-37.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-38.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-39.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-4.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-40.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-41.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-42.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-43.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-44.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-45.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-46.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-47.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-48.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-49.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-5.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-50.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-51.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-52.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-53.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-54.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-55.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-56.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-57.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-58.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-59.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-6.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-60.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-61.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-62.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-63.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-64.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-65.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-66.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-67.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-68.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-69.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-7.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-70.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-71.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-72.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-73.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-74.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-75.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-76.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-77.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-78.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-79.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-8.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-80.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-81.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-82.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-83.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-84.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-85.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-86.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-87.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-88.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-89.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-9.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-90.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-91.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-92.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-93.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-94.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-95.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-96.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-97.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-98.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-99.json open "x\n"
+["ari",{},"memory","--sleep","--apply","p.json"]
+ok {"code":0,"err":"ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)\n","out":"Created: shipping-needs-two-notes-to-be, the-first-task-taught-something-else\nArchived: none\nPromoted notes: ship 0, 1; a-first 1\nLedger entry: 20260105T100000000Z-5\n"}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+gone .git/ari/sleep/20200101T000000000Z-1.json
+gone .git/ari/sleep/20200101T000000000Z-2.json
+gone .git/ari/sleep/20200101T000000000Z-3.json
+gone .git/ari/sleep/20200101T000000000Z-4.json
+gone .git/ari/sleep/20200101T000000000Z-5.json
+.ari/knowledge/shipping-needs-two-notes-to-be.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"ship\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nShipping needs two notes to be told.\n"
+.ari/knowledge/the-first-task-taught-something-else.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"a-first\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe first task taught something else.\n"
+.ari/tasks/a-first.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"a-first\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 229264710605752,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Learned while doing a-first\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"More of a-first\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.ari/tasks/ship.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"ship\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 171047193824506,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"Learned while doing ship\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"More of ship\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-5.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"shipping-needs-two-notes-to-be\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        0,\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"3048142ff21154984c724d7df4c2eb953c2fc2a1768baed14738ca0dde728d56\",\n      \"task\": \"ship\"\n    },\n    {\n      \"id\": \"the-first-task-taught-something-else\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"f70c9fe655f4b7a44145af8a00f835e8cb15a5d7651e480a6461b68abd12b0c1\",\n      \"task\": \"a-first\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-5\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        0,\n        1\n      ],\n      \"task\": \"ship\"\n    },\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"a-first\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"8ea68c5951cdb9011b6bb2f7a8cadeba46d6a1ead183d661b011fde719a1f5f2\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["remove",".git/ari/sleep"]
+ok nothing
+gone .git/ari/sleep/20190101T000000000Z.json
+gone .git/ari/sleep/20190101T000000000Z.json/x
+gone .git/ari/sleep/20200101T000000000Z-10.json
+gone .git/ari/sleep/20200101T000000000Z-100.json
+gone .git/ari/sleep/20200101T000000000Z-101.json
+gone .git/ari/sleep/20200101T000000000Z-102.json
+gone .git/ari/sleep/20200101T000000000Z-103.json
+gone .git/ari/sleep/20200101T000000000Z-104.json
+gone .git/ari/sleep/20200101T000000000Z-105.json
+gone .git/ari/sleep/20200101T000000000Z-106.json
+gone .git/ari/sleep/20200101T000000000Z-107.json
+gone .git/ari/sleep/20200101T000000000Z-108.json
+gone .git/ari/sleep/20200101T000000000Z-109.json
+gone .git/ari/sleep/20200101T000000000Z-11.json
+gone .git/ari/sleep/20200101T000000000Z-110.json
+gone .git/ari/sleep/20200101T000000000Z-111.json
+gone .git/ari/sleep/20200101T000000000Z-112.json
+gone .git/ari/sleep/20200101T000000000Z-113.json
+gone .git/ari/sleep/20200101T000000000Z-114.json
+gone .git/ari/sleep/20200101T000000000Z-115.json
+gone .git/ari/sleep/20200101T000000000Z-116.json
+gone .git/ari/sleep/20200101T000000000Z-117.json
+gone .git/ari/sleep/20200101T000000000Z-118.json
+gone .git/ari/sleep/20200101T000000000Z-119.json
+gone .git/ari/sleep/20200101T000000000Z-12.json
+gone .git/ari/sleep/20200101T000000000Z-120.json
+gone .git/ari/sleep/20200101T000000000Z-121.json
+gone .git/ari/sleep/20200101T000000000Z-122.json
+gone .git/ari/sleep/20200101T000000000Z-123.json
+gone .git/ari/sleep/20200101T000000000Z-124.json
+gone .git/ari/sleep/20200101T000000000Z-125.json
+gone .git/ari/sleep/20200101T000000000Z-126.json
+gone .git/ari/sleep/20200101T000000000Z-127.json
+gone .git/ari/sleep/20200101T000000000Z-128.json
+gone .git/ari/sleep/20200101T000000000Z-129.json
+gone .git/ari/sleep/20200101T000000000Z-13.json
+gone .git/ari/sleep/20200101T000000000Z-130.json
+gone .git/ari/sleep/20200101T000000000Z-131.json
+gone .git/ari/sleep/20200101T000000000Z-132.json
+gone .git/ari/sleep/20200101T000000000Z-133.json
+gone .git/ari/sleep/20200101T000000000Z-134.json
+gone .git/ari/sleep/20200101T000000000Z-135.json
+gone .git/ari/sleep/20200101T000000000Z-136.json
+gone .git/ari/sleep/20200101T000000000Z-137.json
+gone .git/ari/sleep/20200101T000000000Z-138.json
+gone .git/ari/sleep/20200101T000000000Z-139.json
+gone .git/ari/sleep/20200101T000000000Z-14.json
+gone .git/ari/sleep/20200101T000000000Z-140.json
+gone .git/ari/sleep/20200101T000000000Z-141.json
+gone .git/ari/sleep/20200101T000000000Z-142.json
+gone .git/ari/sleep/20200101T000000000Z-143.json
+gone .git/ari/sleep/20200101T000000000Z-144.json
+gone .git/ari/sleep/20200101T000000000Z-145.json
+gone .git/ari/sleep/20200101T000000000Z-146.json
+gone .git/ari/sleep/20200101T000000000Z-147.json
+gone .git/ari/sleep/20200101T000000000Z-148.json
+gone .git/ari/sleep/20200101T000000000Z-149.json
+gone .git/ari/sleep/20200101T000000000Z-15.json
+gone .git/ari/sleep/20200101T000000000Z-150.json
+gone .git/ari/sleep/20200101T000000000Z-151.json
+gone .git/ari/sleep/20200101T000000000Z-152.json
+gone .git/ari/sleep/20200101T000000000Z-153.json
+gone .git/ari/sleep/20200101T000000000Z-154.json
+gone .git/ari/sleep/20200101T000000000Z-155.json
+gone .git/ari/sleep/20200101T000000000Z-156.json
+gone .git/ari/sleep/20200101T000000000Z-157.json
+gone .git/ari/sleep/20200101T000000000Z-158.json
+gone .git/ari/sleep/20200101T000000000Z-159.json
+gone .git/ari/sleep/20200101T000000000Z-16.json
+gone .git/ari/sleep/20200101T000000000Z-160.json
+gone .git/ari/sleep/20200101T000000000Z-161.json
+gone .git/ari/sleep/20200101T000000000Z-162.json
+gone .git/ari/sleep/20200101T000000000Z-163.json
+gone .git/ari/sleep/20200101T000000000Z-164.json
+gone .git/ari/sleep/20200101T000000000Z-165.json
+gone .git/ari/sleep/20200101T000000000Z-166.json
+gone .git/ari/sleep/20200101T000000000Z-167.json
+gone .git/ari/sleep/20200101T000000000Z-168.json
+gone .git/ari/sleep/20200101T000000000Z-169.json
+gone .git/ari/sleep/20200101T000000000Z-17.json
+gone .git/ari/sleep/20200101T000000000Z-170.json
+gone .git/ari/sleep/20200101T000000000Z-171.json
+gone .git/ari/sleep/20200101T000000000Z-172.json
+gone .git/ari/sleep/20200101T000000000Z-173.json
+gone .git/ari/sleep/20200101T000000000Z-174.json
+gone .git/ari/sleep/20200101T000000000Z-175.json
+gone .git/ari/sleep/20200101T000000000Z-176.json
+gone .git/ari/sleep/20200101T000000000Z-177.json
+gone .git/ari/sleep/20200101T000000000Z-178.json
+gone .git/ari/sleep/20200101T000000000Z-179.json
+gone .git/ari/sleep/20200101T000000000Z-18.json
+gone .git/ari/sleep/20200101T000000000Z-180.json
+gone .git/ari/sleep/20200101T000000000Z-181.json
+gone .git/ari/sleep/20200101T000000000Z-182.json
+gone .git/ari/sleep/20200101T000000000Z-183.json
+gone .git/ari/sleep/20200101T000000000Z-184.json
+gone .git/ari/sleep/20200101T000000000Z-185.json
+gone .git/ari/sleep/20200101T000000000Z-186.json
+gone .git/ari/sleep/20200101T000000000Z-187.json
+gone .git/ari/sleep/20200101T000000000Z-188.json
+gone .git/ari/sleep/20200101T000000000Z-189.json
+gone .git/ari/sleep/20200101T000000000Z-19.json
+gone .git/ari/sleep/20200101T000000000Z-190.json
+gone .git/ari/sleep/20200101T000000000Z-191.json
+gone .git/ari/sleep/20200101T000000000Z-192.json
+gone .git/ari/sleep/20200101T000000000Z-193.json
+gone .git/ari/sleep/20200101T000000000Z-194.json
+gone .git/ari/sleep/20200101T000000000Z-195.json
+gone .git/ari/sleep/20200101T000000000Z-196.json
+gone .git/ari/sleep/20200101T000000000Z-197.json
+gone .git/ari/sleep/20200101T000000000Z-198.json
+gone .git/ari/sleep/20200101T000000000Z-199.json
+gone .git/ari/sleep/20200101T000000000Z-20.json
+gone .git/ari/sleep/20200101T000000000Z-200.json
+gone .git/ari/sleep/20200101T000000000Z-21.json
+gone .git/ari/sleep/20200101T000000000Z-22.json
+gone .git/ari/sleep/20200101T000000000Z-23.json
+gone .git/ari/sleep/20200101T000000000Z-24.json
+gone .git/ari/sleep/20200101T000000000Z-25.json
+gone .git/ari/sleep/20200101T000000000Z-26.json
+gone .git/ari/sleep/20200101T000000000Z-27.json
+gone .git/ari/sleep/20200101T000000000Z-28.json
+gone .git/ari/sleep/20200101T000000000Z-29.json
+gone .git/ari/sleep/20200101T000000000Z-30.json
+gone .git/ari/sleep/20200101T000000000Z-31.json
+gone .git/ari/sleep/20200101T000000000Z-32.json
+gone .git/ari/sleep/20200101T000000000Z-33.json
+gone .git/ari/sleep/20200101T000000000Z-34.json
+gone .git/ari/sleep/20200101T000000000Z-35.json
+gone .git/ari/sleep/20200101T000000000Z-36.json
+gone .git/ari/sleep/20200101T000000000Z-37.json
+gone .git/ari/sleep/20200101T000000000Z-38.json
+gone .git/ari/sleep/20200101T000000000Z-39.json
+gone .git/ari/sleep/20200101T000000000Z-40.json
+gone .git/ari/sleep/20200101T000000000Z-41.json
+gone .git/ari/sleep/20200101T000000000Z-42.json
+gone .git/ari/sleep/20200101T000000000Z-43.json
+gone .git/ari/sleep/20200101T000000000Z-44.json
+gone .git/ari/sleep/20200101T000000000Z-45.json
+gone .git/ari/sleep/20200101T000000000Z-46.json
+gone .git/ari/sleep/20200101T000000000Z-47.json
+gone .git/ari/sleep/20200101T000000000Z-48.json
+gone .git/ari/sleep/20200101T000000000Z-49.json
+gone .git/ari/sleep/20200101T000000000Z-50.json
+gone .git/ari/sleep/20200101T000000000Z-51.json
+gone .git/ari/sleep/20200101T000000000Z-52.json
+gone .git/ari/sleep/20200101T000000000Z-53.json
+gone .git/ari/sleep/20200101T000000000Z-54.json
+gone .git/ari/sleep/20200101T000000000Z-55.json
+gone .git/ari/sleep/20200101T000000000Z-56.json
+gone .git/ari/sleep/20200101T000000000Z-57.json
+gone .git/ari/sleep/20200101T000000000Z-58.json
+gone .git/ari/sleep/20200101T000000000Z-59.json
+gone .git/ari/sleep/20200101T000000000Z-6.json
+gone .git/ari/sleep/20200101T000000000Z-60.json
+gone .git/ari/sleep/20200101T000000000Z-61.json
+gone .git/ari/sleep/20200101T000000000Z-62.json
+gone .git/ari/sleep/20200101T000000000Z-63.json
+gone .git/ari/sleep/20200101T000000000Z-64.json
+gone .git/ari/sleep/20200101T000000000Z-65.json
+gone .git/ari/sleep/20200101T000000000Z-66.json
+gone .git/ari/sleep/20200101T000000000Z-67.json
+gone .git/ari/sleep/20200101T000000000Z-68.json
+gone .git/ari/sleep/20200101T000000000Z-69.json
+gone .git/ari/sleep/20200101T000000000Z-7.json
+gone .git/ari/sleep/20200101T000000000Z-70.json
+gone .git/ari/sleep/20200101T000000000Z-71.json
+gone .git/ari/sleep/20200101T000000000Z-72.json
+gone .git/ari/sleep/20200101T000000000Z-73.json
+gone .git/ari/sleep/20200101T000000000Z-74.json
+gone .git/ari/sleep/20200101T000000000Z-75.json
+gone .git/ari/sleep/20200101T000000000Z-76.json
+gone .git/ari/sleep/20200101T000000000Z-77.json
+gone .git/ari/sleep/20200101T000000000Z-78.json
+gone .git/ari/sleep/20200101T000000000Z-79.json
+gone .git/ari/sleep/20200101T000000000Z-8.json
+gone .git/ari/sleep/20200101T000000000Z-80.json
+gone .git/ari/sleep/20200101T000000000Z-81.json
+gone .git/ari/sleep/20200101T000000000Z-82.json
+gone .git/ari/sleep/20200101T000000000Z-83.json
+gone .git/ari/sleep/20200101T000000000Z-84.json
+gone .git/ari/sleep/20200101T000000000Z-85.json
+gone .git/ari/sleep/20200101T000000000Z-86.json
+gone .git/ari/sleep/20200101T000000000Z-87.json
+gone .git/ari/sleep/20200101T000000000Z-88.json
+gone .git/ari/sleep/20200101T000000000Z-89.json
+gone .git/ari/sleep/20200101T000000000Z-9.json
+gone .git/ari/sleep/20200101T000000000Z-90.json
+gone .git/ari/sleep/20200101T000000000Z-91.json
+gone .git/ari/sleep/20200101T000000000Z-92.json
+gone .git/ari/sleep/20200101T000000000Z-93.json
+gone .git/ari/sleep/20200101T000000000Z-94.json
+gone .git/ari/sleep/20200101T000000000Z-95.json
+gone .git/ari/sleep/20200101T000000000Z-96.json
+gone .git/ari/sleep/20200101T000000000Z-97.json
+gone .git/ari/sleep/20200101T000000000Z-98.json
+gone .git/ari/sleep/20200101T000000000Z-99.json
+gone .git/ari/sleep/20260105T100000000Z-2.json
+gone .git/ari/sleep/20260105T100000000Z-3.json
+gone .git/ari/sleep/20260105T100000000Z-4.json
+gone .git/ari/sleep/20260105T100000000Z-5.json
+gone .git/ari/sleep/20260105T100000000Z.json
