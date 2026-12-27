@@ -66,7 +66,7 @@ The three scripts below are one-line calls of `tools/blood/`, which every Blood 
 | Script | Does |
 | --- | --- |
 | `sh scripts/build-release.sh <out>` | builds the release binary for the host with the pinned Blood (`--release --opt z --lto full`; on Linux x64 with `BLOOD_CPU=generic`, for every x86-64 CPU) and fails above the `budget` of `release.conf`, 1.5 MB (1,572,864 bytes) |
-| `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its errors for unsupported systems and a missing glibc loader or package |
+| `sh scripts/launcher-test.sh` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its errors for unsupported systems, a missing glibc loader or package, and a program file that is empty or may not be started |
 | `sh scripts/pack.sh --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship |
 | `sh scripts/pack.sh --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all three |
 

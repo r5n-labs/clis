@@ -40,7 +40,7 @@ locate() (
   directory=$root
   while :; do
     binary=$directory/node_modules/@r5n/hydra-$platform/bin/hydra
-    if [ -f "$binary" ] && [ -x "$binary" ]; then
+    if [ -f "$binary" ] && [ -s "$binary" ] && [ -x "$binary" ]; then
       printf '%s' "$binary"
       exit 0
     fi
