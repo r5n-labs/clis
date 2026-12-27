@@ -15,7 +15,7 @@ priv fn store_act(root: str, name: str, args: [std.json.Value]) -> Option<std.js
         "failUpdate" => {
             let _ = update_record(root, state, a) { _ => fail plain_fault(b) }?
         },
-        "link" => std.sys.Fs.symlink(a, join_path(root, b)) ?? (),
+        "link" => std.sys.Fs.symlink(a, join_path(root, b)) catch { e => fail file_fault("symlink '$a' ->", join_path(root, b), e) },
         "makeDirectory" => {
             make_dirs(join_path(root, a), DIRECTORY_MODE)?
             change_mode(join_path(root, a), (args[1].as_u64() ?? 0).to_u32()) ?? ()

@@ -585,6 +585,24 @@ ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","local:490b8e0057fe","--archive"]
+ok {"code":0,"err":"","out":"Archived fact local:490b8e0057fe (local: never copy into a committed file)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/490b8e0057fe.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN gateway is db.example.internal.\n"
+["ari",{},"memory","local:490b8e0057fe","--archive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory' to see the active entries","message":"Knowledge entry \"local:490b8e0057fe\" is already archived"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","local:490b8e0057fe","--unarchive"]
+ok {"code":0,"err":"","out":"Restored fact local:490b8e0057fe (local: never copy into a committed file)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/490b8e0057fe.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN gateway is db.example.internal.\n"
+["ari",{},"memory","local:490b8e0057fe","--unarchive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see archived entries","message":"Knowledge entry \"local:490b8e0057fe\" is already active"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
 ["ari",{"env":{"ARI_RUN":"run-1"}},"memory","--restore","20260105T100000000Z"]
 ok {"code":1,"out":""}
 ["ari",{"env":{"ARI_RUN":"run-1"}},"memory","--restore","20260105T100000000Z","--json"]

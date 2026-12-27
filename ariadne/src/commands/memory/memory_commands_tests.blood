@@ -99,7 +99,7 @@ priv fn entry_lines_story() -> Vec<std.json.Value> {
     story.append_move(line_steps(["note --local The~VPN~gateway~is~db.example.internal.", "note --local --kind constraint Ask~before~the~gateway~restarts."], []))
     story.append_move(line_steps(ENTRY_LINES, []))
     story.push(hidden_entry())
-    story.append_move(line_steps(["memory", "memory --search reversed", "memory --search \u{1b}[31m", "memory hidden", "note --global --supersedes store --force The~store~is~a~file.", "memory the-store-is-a-file", "memory store"], []))
+    story.append_move(line_steps(["memory", "memory --search reversed", "memory --search \u{1b}[31m", "memory hidden", "note --global --supersedes store --force The~store~is~a~file.", "memory the-store-is-a-file", "memory store", "memory local:490b8e0057fe --archive", "memory local:490b8e0057fe --unarchive"], []))
     story.append_move(line_steps(RUN_LINES, [RUN_NAME]))
     for name in ["memory", "context"] { story.push(step("ari", [texts_object([("in", "..")]), clikit.str_json(name), clikit.str_json(JSON_FLAG)])) }
     for line in ["memory", "memory --json", "memory --browse --json", "memory --browse --all", "memory --search bun", "memory --browse old-fact", "memory --snapshots"] {
