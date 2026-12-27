@@ -102,6 +102,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
+| `ari context --budget` takes any whole number, `1e21` too | at most 9,007,199,254,740,991 tokens; more is refused with exit code 2 | the number is printed in the answer and in the text, and above this limit it could not be kept exactly |
 
 ## Configuration
 
