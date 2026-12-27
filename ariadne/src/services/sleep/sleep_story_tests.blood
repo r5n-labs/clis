@@ -17,11 +17,13 @@ priv struct PastTask {
     started: str = "2025-12-01T10:00:00.000Z"
     done: str = "2025-12-02T10:00:00.000Z"
     status: str = "done"
+    /// When it was changed after that, or empty for the same moment.
+    amended: str = ""
 }
 
 /// Steps that write `task`.
 priv fn past_steps(task: PastTask) -> Vec<std.json.Value> {
-    let events: [HistoryEvent; 3] = [HistoryEvent { at: task.started.clone(), type_: .Created }, HistoryEvent { at: task.done.clone(), type_: .Done }, HistoryEvent { at: task.done.clone(), type_: .Amended }]
+    let events: [HistoryEvent; 3] = [HistoryEvent { at: task.started.clone(), type_: .Created }, HistoryEvent { at: task.done.clone(), type_: .Done }, HistoryEvent { at: if task.amended.is_empty() { task.done.clone() } else { task.amended.clone() }, type_: .Amended }]
     let history: Vec<std.json.Value> = []
     for event in events { history.push(history_event_json(event)) }
     let notes: Vec<std.json.Value> = []
@@ -100,6 +102,7 @@ priv fn duplicate_story() -> Vec<std.json.Value> {
         told(["sh", DROP_MEMORY]), knowledge_step("\"duplicateSimilarity\":0.5,\"mergeSimilarity\":0.5"), dated_entry("bun-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("bun-b", .Fact, "2025-02-01", "The build uses Bun 1.4"), dated_entry("bun-c", .Fact, "2025-03-01", "the build uses bun 1.4."), told(["sleep"]),
         told(["sh", DROP_MEMORY]), knowledge_step("\"mergeSimilarity\":0.6"), plain_entry("a", .Fact, "abcdefgh"), plain_entry("b", .Fact, "\u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600}"), plain_entry("c", .Fact, "\u{1F600}\u{1F600}\u{1F600}"), plain_entry("d", .Fact, "abcdexyz"), plain_entry("e", .Fact, "qrcdexyz"), plain_entry("f", .Fact, "qrcdexy"), plain_entry("g", .Fact, "abcdefgi"), plain_entry("gemini", .Fact, "abcdefgj"), told(["sleep"]),
         knowledge_step("\"mergeSimilarity\":1,\"duplicateSimilarity\":1"), told(["sleep"]), knowledge_step("\"mergeSimilarity\":0.01"), told(["sleep"]),
+        told(["sh", DROP_MEMORY]), knowledge_step("\"mergeSimilarity\":0.5,\"duplicateSimilarity\":1"), plain_entry("a", .Fact, "aaaaabbbbb"), plain_entry("b", .Fact, "dddddccccc"), plain_entry("c", .Fact, "dddddccccd"), plain_entry("d", .Fact, "aaaaaccccc"), told(["sleep"]),
     ])
     story
 }
@@ -128,6 +131,13 @@ priv fn decay_story() -> Vec<std.json.Value> {
     story.append_move(past_steps(PastTask { id: "later", used: ["step-3"], started: "2025-10-01T10:00:00.000Z", done: "2025-12-09T10:00:00.000Z" }))
     story.push(told(["sleep"]))
     story.append_move(past_steps(PastTask { id: "later-still", used: ["step-3"], started: "2025-11-20T10:00:00.000Z", done: "2025-12-10T10:00:00.000Z" }))
+    story.append_move([told(["sleep"]), told(["sh", DROP_MEMORY]), dated_entry("read-fact", .Fact, OLD_DAY, "Only the journal knows who reads this."), dated_entry("stale-fact", .Fact, OLD_DAY, "Old trivia nobody reads.")])
+    story.append_move(past_steps(PastTask { id: "reader", contexts: .Some(1) }))
+    story.append_move([journal_step("reader", context_line("reader", ["read-fact"])), told(["previewSleep"]), told(["sleep"]), told(["sh", DROP_MEMORY]), dated_entry("read-early", .Fact, OLD_DAY, "Used by the task that was done first."), dated_entry("read-late", .Fact, OLD_DAY, "Used by the task that was done last.")])
+    story.append_move(past_steps(PastTask { id: "amended-late", used: ["read-early"], amended: "2025-12-20T10:00:00.000Z" }))
+    story.append_move(past_steps(PastTask { id: "done-late", used: ["read-late"], done: "2025-12-05T10:00:00.000Z" }))
+    story.append_move([told(["sleep"]), told(["sh", DROP_MEMORY]), stored("held", .Fact, "Active, though it names a successor.") { entry => KnowledgeEntry { created: OLD_DAY, superseded_by: .Some("nowhere"), ..entry.clone() } }])
+    story.append_move(past_steps(PastTask { id: "holder", used: ["held"] }))
     story.push(told(["sleep"]))
     story
 }
@@ -151,6 +161,9 @@ priv fn budget_pass_story() -> Vec<std.json.Value> {
         told(["sh", DROP_MEMORY]), budget_step(300, 300), plain_entry("claude", .Constraint, repeated("Never deploy on a Friday. ", 11)), plain_entry("use-bun-for-scripts", .Fact, "Use bun for every script."), told(["previewSleep"]), told(["sleep"]),
         told(["sh", DROP_MEMORY]), plain_entry("claude", .Fact, repeated("Never deploy on a Friday. ", 11)), plain_entry("ship-on-tuesdays", .Decision, "Releases go out on Tuesdays only."), plain_entry("use-bun-for-scripts", .Fact, "Use bun for every script."), told(["previewSleep"]), told(["sleep"]),
     ])
+    story.append_move([told(["sh", DROP_MEMORY]), budget_step(38, 38), plain_entry("rule", .Constraint, "Every package keeps its own changelog."), plain_entry("fact", .Fact, "Bun runs every script here."), told(["previewSleep"]), told(["sleep"]), budget_step(37, 30), plain_entry("other-fact", .Fact, "Bun runs each script."), told(["sleep"]), told(["sh", DROP_MEMORY]), budget_step(12, 10), dated_entry("double", .Fact, "2025-01-01", "0123456789"), dated_entry("single", .Fact, "2025-01-02", "9876543210"), old_entry("was-double", "double", "x")])
+    story.append_move(past_steps(PastTask { id: "one", used: ["double", "was-double", "single"] }))
+    story.push(told(["sleep"]))
     story
 }
 

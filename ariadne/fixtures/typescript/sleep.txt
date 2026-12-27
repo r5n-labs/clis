@@ -461,6 +461,34 @@ ok nothing
 ok {"activeBytes":79,"archived":[],"candidates":{"clusters":[{"ids":["a","d","e","f","g"],"similarity":0.875},{"ids":["b","c"],"similarity":0.6}],"decisions":[],"notes":[]},"ledger":null,"maxBytes":60000,"pruned":[]}
 git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
 git <rev-parse> <--git-path> <ari> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/a.md
+gone .ari/knowledge/b.md
+gone .ari/knowledge/c.md
+gone .ari/knowledge/d.md
+gone .ari/knowledge/e.md
+gone .ari/knowledge/f.md
+gone .ari/knowledge/g.md
+gone .ari/knowledge/gemini.md
+["put",".ari/config.json","{\"knowledge\":{\"mergeSimilarity\":0.5,\"duplicateSimilarity\":1}}"]
+ok nothing
+["put",".ari/knowledge/a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\naaaaabbbbb\n"]
+ok nothing
+.ari/knowledge/a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\naaaaabbbbb\n"
+["put",".ari/knowledge/b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\ndddddccccc\n"]
+ok nothing
+.ari/knowledge/b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\ndddddccccc\n"
+["put",".ari/knowledge/c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\ndddddccccd\n"]
+ok nothing
+.ari/knowledge/c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\ndddddccccd\n"
+["put",".ari/knowledge/d.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\naaaaaccccc\n"]
+ok nothing
+.ari/knowledge/d.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\naaaaaccccc\n"
+["sleep"]
+ok {"activeBytes":40,"archived":[],"candidates":{"clusters":[{"ids":["a","b","c","d"],"similarity":0.9}],"decisions":[],"notes":[]},"ledger":null,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
 === decay
 ["put",".ari/config.json","{\"knowledge\":{\"decayAfterTasks\":2}}"]
 ok nothing
@@ -705,6 +733,105 @@ git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
 git <rev-parse> <--git-path> <ari> |
 .ari/knowledge/build-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nThe build uses Bun 1.4.\n"
 .git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"build-a\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-11-01\\\"\\n---\\nThe build uses Bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"8ae7c3e4332a1e57543467eaf47af13936b13ff079fd89f6bae6183e343197d9\"\n      },\n      \"reason\": \"decay\",\n      \"sha256\": \"278eeb455a88fad764cd4fb8b2c286eda771648941af9e912740cc426d055723\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/build-a.md
+gone .ari/knowledge/build-b.md
+gone .ari/knowledge/loop-1.md
+gone .ari/knowledge/loop-2.md
+gone .ari/knowledge/lost.md
+gone .ari/knowledge/quiet.md
+gone .ari/knowledge/step-1.md
+gone .ari/knowledge/step-2.md
+gone .ari/knowledge/step-3.md
+gone .ari/tasks/copy.json
+gone .ari/tasks/copy.md
+gone .ari/tasks/later-still.json
+gone .ari/tasks/later-still.md
+gone .ari/tasks/later.json
+gone .ari/tasks/later.md
+gone .git/ari/sleep/20260105T100000000Z-2.json
+gone .git/ari/sleep/20260105T100000000Z.json
+["put",".ari/knowledge/read-fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nOnly the journal knows who reads this.\n"]
+ok nothing
+.ari/knowledge/read-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nOnly the journal knows who reads this.\n"
+["put",".ari/knowledge/stale-fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nOld trivia nobody reads.\n"]
+ok nothing
+.ari/knowledge/stale-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nOld trivia nobody reads.\n"
+["put",".ari/tasks/reader.md","---\ntitle: \"Task reader\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/reader.md open "---\ntitle: \"Task reader\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/reader.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"reader\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/reader.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"reader\",\"journalStats\":{\"context\":1,\"done\":1,\"failedAttempts\":0},\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/journal/reader.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"read-fact\"]},\"task\":\"reader\",\"type\":\"context\"}\n"]
+ok nothing
+.git/ari/journal/reader.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"read-fact\"]},\"task\":\"reader\",\"type\":\"context\"}\n"
+["previewSleep"]
+ok {"activeBytes":38,"archived":[{"id":"stale-fact","reason":"decay","supersededBy":null}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"changes":[{"change":"archived","diff":["-status: \"active\"","+status: \"archived\""],"id":"stale-fact","reason":"decay","supersededBy":null}],"dryRun":true,"maxBytes":60000,"pruned":[{"events":1,"task":"reader"}]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["sleep"]
+ok {"activeBytes":38,"archived":[{"id":"stale-fact","reason":"decay","supersededBy":null}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z","maxBytes":60000,"pruned":[{"events":1,"task":"reader"}]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+gone .git/ari/journal/reader.jsonl
+.ari/knowledge/stale-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nOld trivia nobody reads.\n"
+.ari/tasks/reader.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"reader\",\n  \"journalStats\": {\n    \"context\": 2,\n    \"done\": 1,\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 72353744494741\n  },\n  \"knowledgeUsed\": [\n    \"read-fact\"\n  ],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"stale-fact\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-11-01\\\"\\n---\\nOld trivia nobody reads.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"044b71c48c72d1e1f587330d7bde932ca7c1ec62c65587212279aebc6c857cd9\"\n      },\n      \"reason\": \"decay\",\n      \"sha256\": \"08d7824b14b1be9416ad77b1df4b437d3757bda3826f64186b888de03cedca0b\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [\n    {\n      \"events\": 1,\n      \"task\": \"reader\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/read-fact.md
+gone .ari/knowledge/stale-fact.md
+gone .ari/tasks/reader.json
+gone .ari/tasks/reader.md
+gone .git/ari/sleep/20260105T100000000Z.json
+["put",".ari/knowledge/read-early.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nUsed by the task that was done first.\n"]
+ok nothing
+.ari/knowledge/read-early.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nUsed by the task that was done first.\n"
+["put",".ari/knowledge/read-late.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nUsed by the task that was done last.\n"]
+ok nothing
+.ari/knowledge/read-late.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nUsed by the task that was done last.\n"
+["put",".ari/tasks/amended-late.md","---\ntitle: \"Task amended-late\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/amended-late.md open "---\ntitle: \"Task amended-late\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/amended-late.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-20T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"amended-late\",\"journalStats\":null,\"knowledgeUsed\":[\"read-early\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/amended-late.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-20T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"amended-late\",\"journalStats\":null,\"knowledgeUsed\":[\"read-early\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/tasks/done-late.md","---\ntitle: \"Task done-late\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/done-late.md open "---\ntitle: \"Task done-late\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/done-late.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"done-late\",\"journalStats\":null,\"knowledgeUsed\":[\"read-late\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/done-late.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-05T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"done-late\",\"journalStats\":null,\"knowledgeUsed\":[\"read-late\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["sleep"]
+ok {"activeBytes":36,"archived":[{"id":"read-early","reason":"decay","supersededBy":null}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z","maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/read-early.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-11-01\"\n---\nUsed by the task that was done first.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"read-early\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-11-01\\\"\\n---\\nUsed by the task that was done first.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"c88cce71426b32a110ae177239fd64d83b406fe124f80411e1cbe517f4281d1c\"\n      },\n      \"reason\": \"decay\",\n      \"sha256\": \"eb3a34747b39470c620d8882c0d6488baaa94a94132067d350979e77c31fc624\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/read-early.md
+gone .ari/knowledge/read-late.md
+gone .ari/tasks/amended-late.json
+gone .ari/tasks/amended-late.md
+gone .ari/tasks/done-late.json
+gone .ari/tasks/done-late.md
+gone .git/ari/sleep/20260105T100000000Z.json
+["put",".ari/knowledge/held.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: \"nowhere\"\ncreated: \"2025-11-01\"\n---\nActive, though it names a successor.\n"]
+ok nothing
+.ari/knowledge/held.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: \"nowhere\"\ncreated: \"2025-11-01\"\n---\nActive, though it names a successor.\n"
+["put",".ari/tasks/holder.md","---\ntitle: \"Task holder\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/holder.md open "---\ntitle: \"Task holder\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/holder.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"holder\",\"journalStats\":null,\"knowledgeUsed\":[\"held\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/holder.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"holder\",\"journalStats\":null,\"knowledgeUsed\":[\"held\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["sleep"]
+ok {"activeBytes":36,"archived":[],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":null,"maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
 === budget
 ["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
 ok nothing
@@ -917,6 +1044,67 @@ git <rev-parse> <--git-path> <ari> |
 ok {"activeBytes":343,"archived":[],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":null,"maxBytes":300,"pruned":[]}
 git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
 git <rev-parse> <--git-path> <ari> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/claude.md
+gone .ari/knowledge/ship-on-tuesdays.md
+gone .ari/knowledge/use-bun-for-scripts.md
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":38,\"maxEntryBytes\":38}}"]
+ok nothing
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog.\n"
+["put",".ari/knowledge/fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs every script here.\n"]
+ok nothing
+.ari/knowledge/fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs every script here.\n"
+["previewSleep"]
+ok {"activeBytes":38,"archived":[{"id":"fact","reason":"budget","supersededBy":null}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"changes":[{"change":"archived","diff":["-status: \"active\"","+status: \"archived\""],"id":"fact","reason":"budget","supersededBy":null}],"dryRun":true,"maxBytes":38,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["sleep"]
+ok {"activeBytes":38,"archived":[{"id":"fact","reason":"budget","supersededBy":null}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z","maxBytes":38,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs every script here.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"fact\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBun runs every script here.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"07f7a9e8adc7323269c0f4a1c162df8144e28fc027e23cdb9489fe0f68c4796f\"\n      },\n      \"reason\": \"budget\",\n      \"sha256\": \"d4e46c3d3e50cb2674ed473a6675c589556ae0a88fd31deaf0e19a61ebf36f63\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":37,\"maxEntryBytes\":30}}"]
+ok nothing
+["put",".ari/knowledge/other-fact.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs each script.\n"]
+ok nothing
+.ari/knowledge/other-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBun runs each script.\n"
+["sleep"]
+ok {"activeBytes":59,"archived":[],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":null,"maxBytes":37,"protectedBytes":38,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/fact.md
+gone .ari/knowledge/other-fact.md
+gone .ari/knowledge/rule.md
+gone .git/ari/sleep/20260105T100000000Z.json
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":12,\"maxEntryBytes\":10}}"]
+ok nothing
+["put",".ari/knowledge/double.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-01\"\n---\n0123456789\n"]
+ok nothing
+.ari/knowledge/double.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-01\"\n---\n0123456789\n"
+["put",".ari/knowledge/single.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-02\"\n---\n9876543210\n"]
+ok nothing
+.ari/knowledge/single.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-02\"\n---\n9876543210\n"
+["put",".ari/knowledge/was-double.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"double\"\ncreated: \"2026-01-01\"\n---\nx\n"]
+ok nothing
+.ari/knowledge/was-double.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"double\"\ncreated: \"2026-01-01\"\n---\nx\n"
+["put",".ari/tasks/one.md","---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/one.md open "---\ntitle: \"Task one\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/one.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[\"double\",\"was-double\",\"single\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/one.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"one\",\"journalStats\":null,\"knowledgeUsed\":[\"double\",\"was-double\",\"single\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["sleep"]
+ok {"activeBytes":10,"archived":[{"id":"double","reason":"budget","supersededBy":null}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z","maxBytes":12,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/double.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-01\"\n---\n0123456789\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"double\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-01-01\\\"\\n---\\n0123456789\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"fc6e9ea932653f9a29e8d8bdd7c651005d3edf1389ca5b22a202cea3b8f7defb\"\n      },\n      \"reason\": \"budget\",\n      \"sha256\": \"cb428e57f0fd5a699e2ade524548c3a9a1be6dbcc2a7fceebbeeb20f5ec60d01\",\n      \"supersededBy\": null\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
 === candidates
 ["put",".ari/knowledge/app-decision.md","---\nkind: \"decision\"\nscope: [\"src/app/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe app keeps one entry point.\n"]
 ok nothing

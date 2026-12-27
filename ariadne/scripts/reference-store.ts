@@ -10,7 +10,7 @@ const STATE = ".git/ari";
 const OTHERS_BITS = 0o077;
 export const TEMPORARY_NAME = /\/\.[\w-]+(\.[\w-]+)?\.tmp/g;
 const ACCOUNT_HOME_FIELD = 8;
-const REASON = /is not valid (JSON|YAML) \(.*?\)(?=\\?"|, so )/g;
+const REASON = /is not valid (JSON|YAML) \((?!E[A-Z]+: ).*?\)(?=\\?"|, so )/g;
 const UNREAD = /cannot be read \(JSON Parse error: .*?\)(?=\\?"|, so )/g;
 
 const messageOf = (error: unknown): string => {

@@ -169,12 +169,14 @@ test "memory: a change that stops half way says how to take it back, and a write
     }
 }
 
-test "memory: a signal during the work of a ledger entry stays a signal" {
+test "memory: a signal during the work of a ledger entry stays a signal, and a failure keeps its causes" {
     provide { std.sys.Host, Interrupts.Live } {
         signal_self(std.os.SIGTERM)
         let heard = refused(try pause(60_000))
         let entry = LedgerEntry { id: "20260105T100000000Z", at: FIRST_TIME, work: LedgerWork { kind: .Apply } }
         let ended = refused(try carry_out_logged(entry, .Err(heard.clone())))
         assert is_interruption(ended) && ended.code == heard.code
+        let deep = refused(try carry_out_logged(entry, .Err(clikit.Fault { causes: ["the second", "the third"], ..plain_fault("the first") })))
+        assert deep.tag == SLEEP_INTERRUPTED && deep.causes == ["the first", "the second", "the third"]
     }
 }
