@@ -47,7 +47,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
 | `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`); the gates of a stage (`gates.blood`) and those that a review or a person decides (`review_gates.blood`); the life of a task: what each step reads first (`workspace.blood`), its contract (`create_task.blood`), its start (`start.blood`), what comes next in a worktree (`next_task.blood`), the end of a stage (`complete.blood`), what a person decides (`decide.blood`) also about a finished task (`done_amendment.blood`), lists and views (`task_lists.blood`) and what the commands print (`documents.blood`) |
-| `services/review/` | the copy for a reviewer (`review_copy.blood`, `copy.blood`), the git that works in it (`copy_git.blood`) and its repository (`isolated_repository.blood`); where argus keeps its state (`argus_state.blood`) and which candidates a reviewer may answer (`argus_offer.blood`) |
+| `services/review/` | the copy for a reviewer (`review_copy.blood`, `copy.blood`), the git that works in it (`copy_git.blood`) and its repository (`isolated_repository.blood`); what `ari review` and the gate do with it (`command.blood`, `run.blood`, `stored.blood`); how argus is started (`argus_process.blood`), asked (`argus_evidence.blood`) and answered (`argus_verdicts.blood`), where it keeps its state (`argus_state.blood`) and which candidates a reviewer may answer (`argus_offer.blood`) |
 | `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
 | `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`), new entries before they are written (`drafts.blood`), notes, lists, searches and archives (`entries.blood`), and an entry that replaces another (`supersede.blood`) |
 | `services/sleep/` | the ledger of changes to the knowledge that can be undone (`ledger.blood`) and what an entry of it says about them (`changes.blood`) |
@@ -365,10 +365,16 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 
 ## Reviews
 
-A reviewer is an agent that reads a change which may be hostile. It works in a copy of the change that brings no settings, instructions or programs of the change with it. What starts the reviewer and argus comes later; these parts exist:
+A reviewer is an agent that reads a change which may be hostile. It works in a copy of the change that brings no settings, instructions or programs of the change with it.
 
 | TypeScript | Here |
 |------------|------|
+| `reviewTask(root, options)` | `review_task(root, ReviewOptions { .. })` gives `ReviewReport { task, stage, outcome }`; what `notify` hears goes to `Progress` |
+| `runReview(target, agent, ledger)`, `agentReviewGate` | `run_review(ReviewTarget { .. }, agent, mut ledger)`, `agent_review_gate(input, stage, mut ledger)` |
+| `storedReview` | `stored_review(root, task, stage, reviewer)` |
+| `commands/review.ts` | `review_report_json(report)` gives the document, `render_review(report)` the text; exit code 1 unless `report.outcome.ok` |
+| `collectArgusEvidence`, `summarise`, `argusLines` | `collect_argus_evidence(ArgusQuestion { .. })`, `argus_summary(found, section, sending)`, `argus_lines(summary)` |
+| `sendVerdicts`, `startArgus` | `send_verdicts(VerdictsRequest { .. })`, `start_argus(context, step, argv, seconds)` |
 | `importedPaths(text)` | `imported_paths(text)` |
 | `requireCopyOutside(root)` | `require_copy_outside(root)` |
 | `snapshotCommit(root, tree, base, id)` | `review_snapshot(root, ReviewedTree { tree, base, id })` |
@@ -387,6 +393,11 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 - **The copy leaves out more rather than less.** A manifest that ari cannot read counts as changed, and a name that is not UTF-8 stops the review, because ari could neither judge nor rename it. A new name of a settings file, of an instruction or of a launcher goes into the tables of `domain/review/copy_names.blood` and `launchers.blood`, folded by `fold_name`.
 - `with_review_copy` takes the copy, its worktree and its entry in the repository away on every path, as `with_base_worktree` does. The reviewer sees a repository of its own that reads the objects of the real one, so nothing that it does with git reaches a ref or a setting of the user.
 - After a signal `with_review_copy` fails, also when the reviewer had finished: its caller has nothing to record.
+- **Argus never decides.** Without its evidence the review goes on with a warning, and it fails with `ArgusUnavailable` only when a person asked for argus by a flag. Candidates and answers change neither the verdict nor the findings. An argus that touches the working tree ends the review.
+- The answers go to argus in a file of the user alone, in a temporary directory that is gone afterwards, and only when the review ended cleanly. `send_verdicts` gives `.None` when argus was not to hear of any.
+- A verdict of `fail` stands for the gate until the tree, the command of the reviewer, the stage or the history of the task changes. `review_task` always asks the reviewer.
+- `run_review` hands the ledger to `note_recorded` after the reviewer, also when the reviewer failed to start or ran out of time.
+- The stories in `review_runs_tests.blood` and `review_argus_runs_tests.blood` start a stand-in reviewer and a stand-in argus. Both are shell scripts that do what files below `.git` say, so a step changes their answer without changing the configuration and its trust. `review_steps_of` explains the short forms of the steps.
 - A course in `copy_courses()` is a repository and a change of it; both versions make the copy, and the recording holds its files, its tree, every git command and what is left. `thrown_copies` makes more of them. Those that are recorded have no names that differ in case or normal form only, because a file system may know the difference or not; `ARIADNE_ROUNDS=<count>` compares more, with such names.
 
 ## Workflow
