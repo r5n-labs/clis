@@ -1,0 +1,32 @@
+{
+  "commits": [
+    {
+      "body": "The current Blood refuses to work in a checkout that pins an older release,\nso everyone with an updated toolchain had to override the pin.\n\nThe ownership check is stricter since 0.0.24: a text that is taken out of a\nborrowed value has to be cloned. That affects one function of hydra, one of\nargus and five tests of argus.\n\nBlood also tells EPERM from EACCES since 0.0.24. The tables of hydra and\nsisyphus that turn an error into the words of Node have a default arm, so the\ncompiler did not point at them: sisyphus would have called a refused\noperation EIO. Both say EPERM now; before, they said EACCES.",
+      "hash": "8510068",
+      "message": "build with Blood 0.0.25 (#262)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "scope": "blood",
+      "subject": "build(blood): build with Blood 0.0.25 (#262)",
+      "type": "build"
+    }
+  ],
+  "dependency": [
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ],
+  "id": "0004-486b5f95",
+  "message": "Build",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus",
+    "@r5n/tools"
+  ]
+}
