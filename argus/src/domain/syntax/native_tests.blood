@@ -74,7 +74,7 @@ test "syntax: a tree that cannot be read whole is refused, and closed" {
             (TreeFault.BadNames, "A name of grammar number 0 is not UTF-8"),
         ] {
             let (failure, made, closed) = faulty_parse("const a = 1;", c.0)
-            assert failure.tag == EXIT_TAG && failure.message == "Cannot parse a.ts" && failure.causes == [c.1]
+            assert failure.tag == EXIT_TAG && failure.message == "Cannot parse a.ts" && failure.causes == [c.1.clone()]
             assert made == 1 && closed == 1
         }
     }
@@ -90,7 +90,7 @@ test "syntax: a source that gives no tree is refused, and nothing is closed" {
             (4095, "tree-sitter gave no tree"),
         ] {
             let (failure, _, closed) = faulty_parse("const a = 1;", .NoTree, c.0)
-            assert failure.message == "Cannot parse a.ts" && failure.causes == [c.1] && closed == 0
+            assert failure.message == "Cannot parse a.ts" && failure.causes == [c.1.clone()] && closed == 0
         }
     }
 }
