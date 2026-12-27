@@ -34,7 +34,7 @@ priv fn current_tip(mut q: Queue) -> Option<TipState> needs { Programs } fails {
 priv fn queue_candidates(mut q: Queue, tip: TipState) -> Vec<QueueCandidate> needs { TrustStore } fails { clikit.Fault } {
     let leases: Vec<Lease> = []
     for lease in list_leases(q.paths)? {
-        if !is_kept_worktree(q, lease)? && !q.adopted.any({ pair => pair.0 == lease.task }) { leases.push(lease.clone()) }
+        if !is_kept_worktree(q, lease)? && !is_driven(q, lease.task) { leases.push(lease.clone()) }
     }
     let out: Vec<QueueCandidate> = []
     for (id, mark) in q.marks.clone() {
@@ -67,11 +67,46 @@ priv fn queue_candidates(mut q: Queue, tip: TipState) -> Vec<QueueCandidate> nee
     out
 }
 
-/// `startWithinTask`: goes on with `candidate`. A signal leaves it among the tasks that are being driven.
+/// `candidate.footprint`: the files of a task on which an agent is to work, by its contract on the branch of the run
+/// `tip`, or else by the one in its worktree.
+priv fn candidate_footprint(tip: TipState, candidate: QueueCandidate) -> Footprint needs { Programs } fails { clikit.Fault } {
+    match candidate.work {
+        .Start(task) => contract_footprint(task),
+        .Refuse { .. } => unreadable_footprint(),
+        .Drive { lease, .. } => {
+            let at_tip: Option<Task> = tip.tasks.find({ task => task.contract.id == lease.task })
+            if at_tip is .Some(task) { contract_footprint(task) } else { worktree_footprint(lease.worktree, lease.task)? }
+        },
+    }
+}
+
+/// `worktreeFootprint`: the files of the task `id` by its contract in `worktree`.
+priv fn worktree_footprint(worktree: str, id: str) -> Footprint needs { Programs } fails { clikit.Fault } {
+    match (try task_view(worktree, id)) {
+        .Ok(view) => contract_footprint(view.task),
+        .Err(f) => if is_exit(f) { unreadable_footprint() } else { fail f },
+    }
+}
+
+priv fn contract_footprint(task: Task) -> Footprint {
+    Footprint { scope: task.contract.scope.clone(), lock: task.contract.lock.clone() }
+}
+
+/// `UNREADABLE`: a task whose files nobody can tell may change every one.
+priv fn unreadable_footprint() -> Footprint {
+    Footprint { scope: ["**"] }
+}
+
+/// `startWithinTask`: goes on with `candidate`.
 priv fn start_candidate(mut q: Queue, candidate: QueueCandidate) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
-    let id = candidate.id.clone()
-    q.driving.insert(id.clone())
+    q.driving.insert(candidate.id.clone())
     let worked = try work_on_candidate(mut q, candidate)
+    leave_candidate(mut q, candidate.id, move worked)?
+}
+
+/// Ends the step for the task `id`, which went as `worked` tells. A signal leaves it among the tasks that are being
+/// driven.
+priv fn leave_candidate(mut q: Queue, id: str, move worked: Result<(), clikit.Fault>) needs { Store } fails { clikit.Fault } {
     let settled = try within_task(mut q, id, move worked)
     if settled is .Err(f) && is_interruption(f) { fail f.clone() }
     let _ = q.driving.remove(id)

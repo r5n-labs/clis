@@ -69,8 +69,6 @@ test "queue: what this version leaves out is refused before anything runs" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         for (name, members, words) in [
-            ("workers", "", "--workers 2"),
-            ("configured", ",\"run\":{\"workers\":2}", ""),
             ("notify", ",\"run\":{\"notify\":{\"command\":[\"true\"]}}", ""),
             ("watch", "", "--watch"),
         ] {

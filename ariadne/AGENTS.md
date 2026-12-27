@@ -884,10 +884,11 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 | `runQueue(launch, options)` | `run_queue(launch, QueueOptions { agent, model, output, workers })` gives a `QueueReport`; `queue_report_json(report, order)` |
 | `holdRun(root, id, clock)` | `hold_run(root, id)`, then `run_held_agents(root, held, options)`; the command is `perform_run(RunFlags)` and `run_answer_text(answer, json)` |
 | `Queue`, `patch`, `record`, `recordWithStage`, `entryOf` | `Queue` (`queue_state.blood`), handed on as `mut q`; `patch_lease`, `enter_task`, `enter_task_with_stage`, `report_entry` |
-| `recoverOne`, `recoverLeftovers`, `adoptLive`, `awaitAdopted`, `endedAdoptions` | the same names in snake case, `end_adoptions` for the last; they take no `busy`, which only workers need |
+| `recoverOne`, `recoverLeftovers`, `adoptLive`, `awaitAdopted`, `endedAdoptions` | the same names in snake case, `end_adoptions` for the last; `busy` is `q.busy`, the tasks that a worker of this run has |
 | `candidates(queue, tip, busy)`, `goesOn` | `queue_candidates(mut q, tip)`, `goes_on(lease)` |
 | `startNew`, `driveLease`, `settleRun`, `integrateLease`, `withinTask` | `start_new_task`, `drive_lease`, `settle_run`, `integrate_lease`, `within_task` |
-| `worktreeFootprint`, `workerFailure` | not here: only workers need them |
+| `runPool`, `nextEvent`, `childExited`, `takeBack`, `crashed` | `run_pool(mut q, mut pool)`, `await_worker`, `settle_worker`, `take_back`, `settle_crash` (`pool.blood`) |
+| `worktreeFootprint`, `candidateFootprint`, `workerFailure` | `worktree_footprint(worktree, id)`, `candidate_footprint(tip, candidate)`, `fail_worker(mut q, lease, f)` |
 | `tasksConflict(left, right)` | `tasks_conflict(left, right)` in `domain/run/overlap.blood` |
 | `newestReport(paths)`, `parseReportText(text, path)` | `newest_report(paths)`, `parse_report_text(text, path)`; a text without JSON is an expected failure in both here, where `parseReportText` throws what `JSON.parse` says |
 
@@ -900,13 +901,17 @@ priv fn note_interrupted_queue(mut q: Queue) needs { Store, std.sys.Stdio } fail
 ```
 
 - **Where a task stands is in its lease, not in `q`.** Each step writes the lease first and the report after it, so the next run finds the step at which this one died. Never keep something only in `q` that a later run needs.
-- `work_on_queue` is the loop of one worker. Workers and notifications come in there, in `enter_task`, `start_running`, `recover_one`, `finish_queue` and `note_interrupted_queue`, where TypeScript has `pool` and `queue.notify`; until they exist `run_queue` refuses them with `not_yet_in_blood`. Remove a refusal together with its test in `story_tests.blood`.
+- `work_on_queue` is the loop of one worker, which works on each task in this process; with more it calls `run_pool`, where each task has an ari of its own. There `run_task_loop` only sets `q.awaits_worker`, and `start_awaited_worker` starts the ari once the step that asked for it is over.
+- **No worker outlives the run.** `pool` holds the children as linear values, and whoever owns it ends in `stop_pool`, after a signal and after a failure of the run too. A worker gets fifteen seconds to stop its agent before it is killed.
+- **Tasks whose files meet never run at once.** A task counts from the moment it is passed over, so none behind it can overtake it for ever, and one that an earlier run left alive counts too.
+- A worker that ends without a result leaves its task as the lease says; only a result makes `take_back` believe that the agent has ended.
+- Notifications come in in `work_on_queue`, `enter_task`, `start_running`, `recover_one`, `finish_queue` and `note_interrupted_queue`, where TypeScript has `queue.notify`; until they exist `run_queue` refuses them with `not_yet_in_blood`. Remove a refusal together with its test in `story_tests.blood`.
 - **An expected failure of one task ends that task, not the run.** `within_task` turns it into the skipped state of its lease; a failure of ari itself goes on and ends the run. An interruption is neither: it goes through everything, and `run_queue` notes it in the leases and the report inside `provide { Interrupts.Unheard }`.
 - `Interrupts.Marking(paths, id)` writes the interruption into the lease as soon as a wait hears the signal, before the agent gets its seconds to end, because whoever sent the signal may kill ari meanwhile.
 - **A worktree goes only when git agrees.** Nothing here passes `--force`; `keep_refused` keeps what git refuses to remove and tells the person why. A directory is removed file by file, and only what the snapshot before `run.setup` did not have.
 - **No failure of `verify` is a pass.** `verify_again` gives the reason of a failed step for a refusal that belongs to the range, also for one that only this version has; any other failure ends the run.
 - **A story is a shell script** behind the words of `scripts/queue-story.sh`, run in an empty home by both versions; `scripts/queue-story.pl` takes out what differs from run to run. `compare_queues(recording, [(title, script)])` in `run_queue/story_tests.blood` compares the whole output. `settings` refuses a place for the worktrees outside the home, and `one` and `group` signal only numbers that the story wrote down itself, never one below 2.
-- A story waits for events (`there`, `meets`, `recorded`, `one_gone`), never for a time. An agent that waits does so with `hold <name>`, two minutes at most, so that it does not outlive a story that failed. A program that writes to both outputs at once has no order: let it use one of them.
+- A story waits for events (`there`, `meets`, `recorded`, `one_gone`), never for a time. An agent that waits does so with `hold <name>`, two minutes at most, so that it does not outlive a story that failed. Agents that work at once wait for each other with `heard`, `landed` and `stands`, so that their order is the same in every run. A program that writes to both outputs at once has no order: let it use one of them.
 
 ## Recordings
 

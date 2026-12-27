@@ -11,9 +11,9 @@ priv enum LeaseOwnership {
     Gone,
 }
 
-/// `ownLease`: takes the lease of the task `id` over, unless the ari that wrote it still runs. After the end of the
-/// ari `ended`, the agent that it noted is forgotten when its worker left a report.
-priv fn own_lease(q: Queue, id: str, ended: Option<AdoptedTask>) -> LeaseOwnership needs { Store } fails { clikit.Fault } {
+/// `ownLease`: takes the lease of the task `id` over, unless the ari that wrote it still runs. `reported` tells whether
+/// that ari left a report, so that the agent which the lease names has ended and is forgotten.
+priv fn own_lease(q: Queue, id: str, reported: Lease -> bool) -> LeaseOwnership needs { Store } fails { clikit.Fault } {
     with_lease_lock(q.paths, id) { =>
         let out: LeaseOwnership = .Gone
         if read_lease(q.paths, id)? is .Some(lease) {
@@ -21,10 +21,10 @@ priv fn own_lease(q: Queue, id: str, ended: Option<AdoptedTask>) -> LeaseOwnersh
             if !mine && owner_alive(lease_owner(lease))? {
                 out = .Adopted(lease.clone())
             } else {
-                let reported = ended is .Some(before) && lease_owner(lease) == before.owner && left_report(q, lease)
+                let forgets = reported(lease)
                 let next = lease.clone()
-                if reported { next.agent = .None }
-                if !mine || reported {
+                if forgets { next.agent = .None }
+                if !mine || forgets {
                     next.pid = q.me.pid.to_u64()
                     next.start = q.me.start.clone()
                     next.updated = iso_now()
@@ -52,7 +52,7 @@ priv fn recover_one(mut q: Queue, lease: Lease) needs { TrustStore } fails { cli
 }
 
 priv fn recover_owned(mut q: Queue, lease: Lease) needs { TrustStore } fails { clikit.Fault } {
-    match own_lease(q, lease.task, .None)? {
+    match own_lease(q, lease.task, { _ => false })? {
         .Gone => {},
         .Adopted(own) => adopt_lease(mut q, own, true)?,
         .Mine(own) => {
@@ -94,10 +94,15 @@ priv fn integrated_entry(q: Queue, before: Lease) -> ReportTask needs { std.sys.
     entry
 }
 
+/// Whether another process works on the task `id`: a worker of this run, or what an earlier run left.
+priv fn is_driven(q: Queue, id: str) -> bool {
+    q.busy.contains(id) || q.adopted.any({ pair => pair.0 == id })
+}
+
 /// `adoptLive`: waits for every task on which another ari still works.
 priv fn adopt_live(mut q: Queue) needs { Store } fails { clikit.Fault } {
     for lease in list_leases(q.paths)? {
-        if q.adopted.any({ pair => pair.0 == lease.task }) || lease_owner(lease) == q.me { continue }
+        if is_driven(q, lease.task) || lease_owner(lease) == q.me { continue }
         if owner_alive(lease_owner(lease))? { adopt_lease(mut q, lease, true)? }
     }
 }
@@ -131,7 +136,7 @@ priv fn adopt_lease(mut q: Queue, lease: Lease, announce: bool) needs { Store } 
 
 priv fn end_adoption(mut q: Queue, id: str, adopted: AdoptedTask) needs { TrustStore } fails { clikit.Fault } {
     unpair(mut q.adopted, id)
-    match own_lease(q, id, .Some(adopted.clone()))? {
+    match own_lease(q, id, { lease => lease_owner(lease) == adopted.owner && left_report(q, lease) })? {
         .Gone => {},
         .Adopted(lease) => adopt_lease(mut q, lease, false)?,
         .Mine(lease) => {
@@ -145,7 +150,7 @@ priv fn end_adoption(mut q: Queue, id: str, adopted: AdoptedTask) needs { TrustS
 /// left alone.
 priv fn recover_leftovers(mut q: Queue) needs { TrustStore } fails { clikit.Fault } {
     for lease in list_leases(q.paths)? {
-        if q.picked.contains(lease.task) || q.adopted.any({ pair => pair.0 == lease.task }) { continue }
+        if q.picked.contains(lease.task) || is_driven(q, lease.task) { continue }
         if !(lease.state is .Leftover) && !is_kept_worktree(q, lease)? { continue }
         drop_kept(mut q, lease.worktree)?
         recover_one(mut q, lease)?

@@ -115,13 +115,14 @@ priv fn prepare_and_run(mut q: Queue, lease: Lease) needs { Workflow, std.sys.St
 }
 
 /// `startRunning`: notes that agents work on the task of `lease`. `false` when its contract is no longer the one that
-/// was frozen, and a person has to look at it.
-priv fn start_running(mut q: Queue, lease: Lease) -> bool needs { Store } fails { clikit.Fault } {
+/// was frozen, and a person has to look at it. A worker finds out itself what became of the agent that the lease names,
+/// so `forget_agent` is only for a run that has done so.
+priv fn start_running(mut q: Queue, lease: Lease, forget_agent: bool) -> bool needs { Store } fails { clikit.Fault } {
     let id = lease.task.clone()
     let _ = q.drivers.remove(id)
     let running = patch_lease(q, id, |mut own: Lease| {
         own.action = .None
-        own.agent = .None
+        if forget_agent { own.agent = .None }
         own.interrupted = false
         own.reason = .None
         own.state = .Running
@@ -133,12 +134,17 @@ priv fn start_running(mut q: Queue, lease: Lease) -> bool needs { Store } fails 
     false
 }
 
-/// `runLoop`: lets agents work on the task of `lease` in this process.
+/// `queue.loop`: lets agents work on the task of `lease` in this process, or leaves it to the worker that the pool
+/// starts next.
 priv fn run_task_loop(mut q: Queue, lease: Lease, resume: Option<RunResume>) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    if q.workers > 1 {
+        q.awaits_worker = .Some(lease.clone())
+        return
+    }
     let id = lease.task.clone()
     q.current = .Some(id.clone())
     let _ = q.worker.remove(id)
-    if !start_running(mut q, lease)? {
+    if !start_running(mut q, lease, true)? {
         q.current = .None
         return
     }

@@ -42,6 +42,9 @@ priv struct Queue {
     /// The tasks that it works on now, and the one whose agent runs in this process.
     driving: Set<str> = Set.new()
     current: Option<str> = .None
+    /// Those on which a worker of this run works, and the lease of the one that waits for a worker to start.
+    busy: Set<str> = Set.new()
+    awaits_worker: Option<Lease> = .None
     marks: Vec<(str, LeftMark)> = []
     /// Why no agent gave a result, for each task that ended so.
     unavailable: Vec<(str, str)> = []

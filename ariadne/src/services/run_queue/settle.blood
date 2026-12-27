@@ -80,6 +80,22 @@ priv fn person_need(waits: Option<WaitsFor>) -> PersonNeed {
     if waits == .Some(.Contract) { .Contract } else { .Approval }
 }
 
+/// `workerFailure`: the worker of the task of `lease` failed with `f`.
+priv fn fail_worker(mut q: Queue, lease: Lease, f: clikit.Fault) needs { Workflow } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    if f.tag == CONFIG_NOT_TRUSTED || f.tag == AGENT_START_FAILED { return fail_loop(mut q, lease.task, f)? }
+    if are_inputs_changed(lease)? { return settle_state(mut q, lease.task, .Waiting, .Some(reason_of(f)), .Contract)? }
+    skip_or_block(mut q, held_lease(q, lease.task)?, SkippedRun { bound: .Ended, cause: reason_of(f) })?
+}
+
+/// `inputsChanged`: whether the contract or the gates of the task of `lease` are no longer the frozen ones.
+priv fn are_inputs_changed(lease: Lease) -> bool needs { Programs } fails { clikit.Fault } {
+    match (try task_inputs_changed(lease.worktree, lease.task)) {
+        .Ok(changed) => changed,
+        .Err(f) => if is_exit(f) { false } else { fail f },
+    }
+}
+
 /// `loopFailure`: the failure `f` ended the work on the task `id`.
 priv fn fail_loop(mut q: Queue, id: str, f: clikit.Fault) needs { Workflow } fails { clikit.Fault } {
     stop_if_interrupted()?
