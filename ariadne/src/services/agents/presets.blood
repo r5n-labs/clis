@@ -1,0 +1,110 @@
+namespace ariadne
+
+/// What a person can ask a preset for: one of the roles of an agent, or both.
+@derive(Copy, std.Eq, std.Show)
+priv enum PresetRole { Task, Review, Both }
+
+priv const PRESET_ROLES: [(str, PresetRole); 3] = [("task", .Task), ("review", .Review), ("both", .Both)]
+priv const PRESET_MODEL_FLAG: str = "--model"
+
+/// An agent that ari knows how to start, with the least that it needs and without a question to a person.
+@derive(std.Eq, std.Show)
+priv struct AgentPreset {
+    name: str
+    label: str
+    binary: str
+    command: Vec<str>
+    /// None for an agent that has no read-only mode.
+    review_command: Option<Vec<str>> = .None
+}
+
+/// `AGENT_PRESETS`. No command holds a flag that lets an agent work without permission.
+priv fn agent_presets() -> Vec<AgentPreset> {
+    [
+        AgentPreset {
+            name: "claude", label: "Claude Code", binary: "claude",
+            command: ["claude", "-p", PROMPT_PLACEHOLDER, "--permission-mode", "acceptEdits"],
+            review_command: .Some(["claude", "-p", PROMPT_PLACEHOLDER, "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--strict-mcp-config"]),
+        },
+        AgentPreset {
+            name: "codex", label: "Codex CLI", binary: "codex",
+            command: ["codex", "exec", "--sandbox", "workspace-write", PROMPT_PLACEHOLDER],
+            review_command: .Some(["codex", "exec", "--sandbox", "read-only", PROMPT_PLACEHOLDER]),
+        },
+        AgentPreset {
+            name: "gemini", label: "Gemini CLI", binary: "gemini",
+            command: ["gemini", "--approval-mode", "auto_edit", "-p", PROMPT_PLACEHOLDER],
+            review_command: .Some(["gemini", "--approval-mode", "plan", "-p", PROMPT_PLACEHOLDER]),
+        },
+        AgentPreset { name: "opencode", label: "OpenCode", binary: "opencode", command: ["opencode", "run", "--standalone", "--agent", "build", PROMPT_PLACEHOLDER] },
+    ]
+}
+
+/// The preset `name`, or `.None` when ari has none.
+priv fn preset_named(name: str) -> Option<AgentPreset> {
+    for preset in agent_presets() { if preset.name == name { return .Some(preset.clone()) } }
+    .None
+}
+
+/// The names of all presets, as a message lists them.
+priv fn preset_names() -> str {
+    let names: Vec<str> = []
+    for preset in agent_presets() { names.push(preset.name.clone()) }
+    std.text.join(names, ", ")
+}
+
+/// The names of the roles that a person can ask for, as a message lists them.
+priv fn preset_role_names() -> str {
+    let names: Vec<str> = []
+    for (name, _) in PRESET_ROLES { names.push(name.clone()) }
+    std.text.join(names, ", ")
+}
+
+/// `requirePreset`.
+priv fn require_preset(name: str) -> AgentPreset fails { clikit.Fault } {
+    let .Some(preset) = preset_named(name) else { fail clikit.usage_error("ari has no agent preset \"$name\"", "Choose one of: ${preset_names()}, or add the agent to .ari/config.json yourself") }
+    preset
+}
+
+/// `requirePresetRole`: the role `value`, or the one for tasks.
+priv fn require_preset_role(value: Option<str>) -> PresetRole fails { clikit.Fault } {
+    let .Some(asked) = value else { return .Task }
+    for (name, role) in PRESET_ROLES { if name == asked { return role } }
+    fail clikit.usage_error("Unknown role \"$asked\"", "Choose one of: ${preset_role_names()}")
+}
+
+/// `presetRoles`: what a person can ask `preset` for.
+priv fn preset_roles(preset: AgentPreset) -> Vec<PresetRole> {
+    if preset.review_command.is_none() { [.Task] } else { [.Task, .Review, .Both] }
+}
+
+/// `isTaskOnlyPreset`.
+priv fn is_task_only_preset(name: str) -> bool {
+    preset_named(name) is .Some(preset) && preset.review_command.is_none()
+}
+
+/// `taskOnlyPresetError`: why the preset `name` does not review; `subject` is what asked for it.
+priv fn task_only_preset_fault(name: str, subject: str) -> clikit.Fault {
+    let label: str = if preset_named(name) is .Some(preset) { preset.label.clone() } else { name.clone() }
+    let reviewers: Vec<str> = []
+    for preset in agent_presets() { if preset.review_command.is_some() { reviewers.push(preset.name.clone()) } }
+    clikit.usage_error(
+        "$subject: the $name preset offers the task role only, because $label has no read-only mode, so ari does not offer it as a reviewer",
+        "Use $name for tasks and review with one of: ${std.text.join(reviewers, ", ")}, or write a reviewer entry for $name in .ari/config.json yourself",
+    )
+}
+
+/// `presetEntry`: what `preset` puts into the configuration for `role`.
+priv fn preset_entry(preset: AgentPreset, role: PresetRole, model: Option<str>) -> AgentConfig fails { clikit.Fault } {
+    let entry = AgentConfig { command: preset.command.clone(), model: model.clone(), model_flag: .Some(PRESET_MODEL_FLAG.clone()), roles: .Some([.Task]) }
+    if role == .Task { return entry }
+    let .Some(review) = preset.review_command else { fail task_only_preset_fault(preset.name, "--role ${name_of(PRESET_ROLES, role)}") }
+    if role == .Review {
+        entry.command = review.clone()
+        entry.roles = .Some([.Review])
+        return entry
+    }
+    entry.review_command = .Some(review.clone())
+    entry.roles = .Some([.Task, .Review])
+    entry
+}
