@@ -47,7 +47,7 @@ priv const LIMIT_STORY: str = r#"
 /// come of it: the record has its result.
 priv const OWN_RESULT_STORY: str = r#"
 ["put",".ari/packs/twice.yaml","name: twice\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
-["agents",{"fake":"if [ ! -f .git/first ]; then touch .git/first; \"$HOME/bin/ari\" 2026-01-05T10:01:00.000Z done; sleep 60; fi; \"$HOME/bin/ari\" 2026-01-05T10:02:00.000Z block own-result 'Which API?'; exit 9"},{"run":{"retries":0,"turnTimeoutSeconds":8}}]
+["agents",{"fake":"if [ ! -f .git/first ]; then touch .git/first; \"$HOME/bin/ari\" 2026-01-05T10:01:00.000Z done; sleep 60; fi; \"$HOME/bin/ari\" 2026-01-05T10:02:00.000Z block own-result 'Which API?'; exit 9"},{"run":{"retries":0,"turnTimeoutSeconds":12}}]
 ["trust"]
 ["readied","Own result","own-result",{"pack":"twice"}]
 ["runAgent",{"agent":"fake"}]

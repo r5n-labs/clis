@@ -1,0 +1,64 @@
+namespace ariadne
+
+/// `that prints nothing is asked again without an agent turn, then the run ends unavailable`. Turns without a
+/// result and reviews without a verdict count together, and any result begins the count again.
+priv const UNHEARD_STORY: str = r#"
+["put",".ari/packs/judged.yaml","name: judged\nstages:\n  - name: build\n    instruction: Build it.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: review }]\n"]
+["put",".git/critic.sh","true"]
+["agents",{"fake":"echo done >src/done.txt","critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"},"run":{"retries":1,"retryDelaySeconds":0}}]
+["trust"]
+["readied","Judge it","judge-it",{"pack":"judged","budget":{"attempts":3},"checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
+["runAgent",{"agent":"fake","task":"judge-it"}]
+["agents",{"fake":"n=$(cat .git/turns 2>/dev/null || echo 0); echo $((n+1)) >.git/turns; case $n in 0) exit 2 ;; *) echo $n >>src/tries.txt ;; esac","critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"},"run":{"retries":2,"retryDelaySeconds":0}}]
+["trust"]
+["runAgent",{"agent":"fake"}]
+["put",".git/critic.sh","n=$(cat \"$main/seen\" 2>/dev/null || echo 0); echo $((n+1)) >\"$main/seen\"; case $n in 0) true ;; 1) echo '{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\"src/done.txt\",\"line\":1,\"summary\":\"Say more\"}]}' ;; 2|3) true ;; *) echo '{\"verdict\":\"pass\",\"findings\":[]}' ;; esac"]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// `that escalates after the agent outlived its limit ends the run blocked with the question`.
+priv const ESCALATED_STORY: str = r#"
+["put",".ari/packs/judged.yaml","name: judged\nstages:\n  - name: build\n    instruction: Build it.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: review }]\n"]
+["put",".git/critic.sh","echo '{\"verdict\":\"escalate\",\"question\":\"Which API?\",\"findings\":[]}'"]
+["agents",{"fake":"echo done >src/done.txt; sleep 60","critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"},"run":{"retries":1,"retryDelaySeconds":0,"turnTimeoutSeconds":2}}]
+["trust"]
+["readied","Ask about it","ask-about-it",{"pack":"judged","checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// `started by the agent's own ari done is stopped with its copy when the turn is cut off`: the turns file has
+/// the end of the review that was cut off, and the next review belongs to the run.
+priv const CUT_OFF_STORY: str = r#"
+["put",".ari/packs/judged.yaml","name: judged\nstages:\n  - name: build\n    instruction: Build it.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: review }]\n"]
+["put",".git/critic.sh","if [ ! -e \"$main/hung\" ]; then touch \"$main/hung\"; trap '' TERM; echo $$ >\"$main/reviewer\"; sleep 60; fi; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["agents",{"fake":"echo done >src/done.txt; \"$HOME/bin/ari\" 2026-01-05T10:01:00.000Z done; sleep 60","critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"},"run":{"retries":1,"retryDelaySeconds":0,"turnTimeoutSeconds":12}}]
+["trust"]
+["readied","Cut it off","cut-it-off",{"pack":"judged","checks":{"works":{"run":"test -f src/done.txt || { echo not there; exit 1; }"}}}]
+["runAgent",{"agent":"fake"}]
+["sh","if kill -0 \"$(cat .git/reviewer)\" 2>/dev/null; then echo runs; else echo gone; fi >.ari/reviewer; git worktree list --porcelain | grep -c ari- >>.ari/reviewer || true"]
+"#
+
+/// A review that an agent gives is no gate of a person, so an approval of its stage saves no turn.
+priv const AGENT_REVIEW_STORY: str = r#"
+["put",".ari/packs/looked.yaml","name: looked\nstages:\n  - name: look\n    instruction: Have it looked at.\n    gates: [{ kind: review }]\n"]
+["put",".git/critic.sh","if [ -f \"$main/fine\" ]; then echo '{\"verdict\":\"pass\",\"findings\":[]}'; else echo '{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\"src/tries.txt\",\"line\":1,\"summary\":\"Say more\"}]}'; fi"]
+["agents",{"fake":"echo x >>src/tries.txt; if [ -f .git/once ]; then touch .git/fine; fi; touch .git/once","critic":{"command":["sh","-c","main=$(sed 's,/objects$,,' .git/objects/info/alternates); . \"$main/critic.sh\"","critic","{prompt}"],"roles":["review"]}},{"review":{"agent":"critic"},"run":{"retries":0}}]
+["trust"]
+["readied","Look at it","look-at-it",{"pack":"looked","budget":{"attempts":3}}]
+["begin","look-at-it"]
+["at","2026-01-05T10:01:00.000Z"]
+["approveStage","look-at-it","Ada",false]
+["runAgent",{"agent":"fake"}]
+"#
+
+test "run: a reviewer that gives no verdict, asks a person or is cut off, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("run-reviews")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-reviewed-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let stories: [(str, str); 4] = [("unheard", UNHEARD_STORY), ("escalated", ESCALATED_STORY), ("cut-off", CUT_OFF_STORY), ("agent-review", AGENT_REVIEW_STORY)]
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
+        close_recording(r)?
+    }
+}
