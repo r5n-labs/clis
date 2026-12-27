@@ -147,7 +147,7 @@ test "queue: worktrees go where they are in nobody's way, as in TypeScript" {
         let acts: Vec<str> = []
         for setting in [
             ".ari-worktrees", "ignored", "ignored/", "./ignored/../ignored", "~/outside", "~/", "~", "~x", "<dir>/outside", ".", "..", "", "../outside", "inside-link/x", ".git", ".git/x", ".ari", ".ari/worktrees",
-            "<dir>/link/deep", "<dir>/work", "<dir>/workshop", "missing/a/b", "held", "held/deep", "plain", "ignored/é", "<dir>/linked", "<dir>/linked/x", "<dir>/linked/.ari/x", "ignored/inner/x", "/nonexistent-ari/place",
+            "<dir>/link/deep", "<dir>/work", "<dir>/workshop", "missing/a/b", "held", "held/deep", "plain", "ignored/é", "<dir>/linked", "<dir>/linked/x", "<dir>/linked/.ari/x", "ignored/inner/x", "/nonexistent-ari/place", "later", "later/x",
         ] {
             acts.push("[\"work\",\"resolveLocation\",\"$setting\"]")
             acts.push("[\"work\",\"requireUsableLocation\",\"$setting\"]")
@@ -181,7 +181,7 @@ test "queue: worktrees go where they are in nobody's way, as in TypeScript" {
         ] { acts.push(line.clone()) }
         assert_same_queue_story("queue-location", QueueStory {
             script: r#"git init -q -b main work; cd work
-mkdir held plain; echo y >held/y.txt; printf '/ignored/\n/held/\n' >.gitignore; git add -A; git add -f held; git commit -qm one; rm -rf .git/info
+mkdir held plain; echo y >held/y.txt; printf '/ignored/\n/held/\n/later/\n' >.gitignore; git add -A; git add -f held; git commit -qm one; rm -rf .git/info
 git worktree add -q -b side ../linked; git worktree add -q -b inner ignored/inner
 cd ..; mkdir -p outside/deep real; ln -s real link; ln -s nowhere/else dangling; ln -s loop2 loop; ln -s loop loop2; echo x >file
 ln -s ../real work/inside-link; ln -s ignored work/through"#,

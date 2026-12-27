@@ -123,6 +123,14 @@ work resolveLocation ["/nonexistent-ari/place"]
 ok {"isDefault":false,"path":"/nonexistent-ari/place","relative":null}
 work requireUsableLocation ["/nonexistent-ari/place"]
 ok null
+work resolveLocation ["later"]
+ok {"isDefault":false,"path":"<dir>/work/later","relative":"later"}
+work requireUsableLocation ["later"]
+ok null
+work resolveLocation ["later/x"]
+ok {"isDefault":false,"path":"<dir>/work/later/x","relative":"later/x"}
+work requireUsableLocation ["later/x"]
+ok null
 work insideLocation ["ignored","<dir>/work/ignored/a"]
 ok true
 work insideLocation ["ignored","<dir>/work/ignored"]
