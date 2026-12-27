@@ -39,7 +39,7 @@ test "decide: a signal at any git command leaves whole decisions in their order,
                     let _ = seen.insert(left.len())
                     assert ended is .Err(f) && is_interruption(f)
                     assert left == TASKS_OF_SEAT.to_vec() || left == ["second-part", "third-part"].to_vec() || left == ["second-part"].to_vec()
-                    for (id, entry) in [("first-part", "plain-text"), ("third-part", "markdown")] { assert left.contains(id) != exists_at(std.path.join(root, ".ari/knowledge/$entry.md")) }
+                    for (id, entry) in [("first-part", "which-format-answer-plain-text"), ("third-part", "which-markup-answer-markdown")] { assert left.contains(id) != exists_at(std.path.join(root, ".ari/knowledge/$entry.md")) }
                     assert temporary_leftovers(home)?.is_empty()
                 }
                 assert seen.contains(3) && seen.contains(2)

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { join } from "node:path";
 import { requireOwnHome } from "./own-home";
+import { answersKeepTheirQuestion } from "./reference-answers";
 import { approvalActs } from "./reference-approvals";
 import { approveActs, prepareApprovals } from "./reference-approve";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
@@ -236,6 +237,7 @@ export const taskQueries: Record<string, Query> = {
       place = name === null ? root : join(`${root}${OTHER_WORKTREES}`, name);
     };
     const lines: string[] = [];
+    await answersKeepTheirQuestion();
     let before = watched(root);
     const steps = JSON.parse(inputFile(0)) as Step[];
     if (steps.some(([name]) => COMMAND_STEPS.includes(String(name)))) await prepareApprovals();
