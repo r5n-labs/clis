@@ -82,6 +82,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | Bytes in `cli-state.json` that are not UTF-8 become U+FFFD and are written back | refused, and the file stays as it is | a file of the user must not change behind their back |
 | An ari below `node_modules/@r5n/ariadne` counts as installed by a package manager | one below `node_modules/@r5n/ariadne-<machine>` as well, for bun and npm | the program lies in the package of its platform |
 
+## Setup
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A manifest of the user install that cannot be understood is told with the words of Bun or of its schema: `cannot be read: JSON Parse error: Expected '}'` | with words of ari: `cannot be read: The file is not valid JSON`, `cannot be read: schema must be a number` | the words belong to the engine and to a library |
+| Colours have as many shades as the variables of the terminal promise | they are those of its own palette, with the codes that TypeScript uses when it cannot tell | a person has set that palette, and it is there in every terminal |
+| A name with a lone flag letter, a soft hyphen, half of a Korean syllable or a selector that has nothing to select takes the cells that Bun counts | it takes those that Blood counts, so its column may be moved by one or two cells | both follow the tables of Unicode, which leave these cases open |
+
 ## Patterns
 
 | TypeScript | Blood | Reason |

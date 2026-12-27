@@ -22,7 +22,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 
 | Path | Holds |
 |------|-------|
-| `main.blood`, `cli/` | the entry point, the version, the help of the program itself, and the refusal of every command that is not ported |
+| `main.blood`, `cli/` | the entry point, the version, the help of the program itself, the refusal of every command that is not ported, and whether an answer may hold colours (`colour.blood`) |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
 | `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`) and to one member as cli-core makes them (`member.blood`), SHA-256 (`hash.blood`) |
@@ -55,8 +55,11 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`), the hooks of ari in a settings file (`hook_set.blood`), in those of a project (`install.blood`) and of a user (`user_hooks.blood`), and the hooks of git (`git_hooks.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
-| `services/doctor/` | what `ari doctor` finds (`result.blood`) |
-| `commands/` | a file for each command, and what they share (`shared.blood`) |
+| `services/doctor/` | what `ari doctor` finds (`result.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
+| `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`) |
+| `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
+| `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
+| `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
 | `services/verify/` | the records and contracts of earlier commits (`record_history.blood`) |
@@ -705,6 +708,24 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
 - The receipts and the settings have the same bytes in both versions, because one installs what the other removes. `assert_same_turns` lets both take turns on the same files.
 - `with_file_lock` judges a lock by its age, as cli-core does, and `with_lock` by the process that holds it. A file that the TypeScript CLIs lock with `withFileLock` needs the first one.
 - **A test that installs at user scope calls `require_user_files_inside(root)` first.** It calls `require_own_home(root)` and also looks at the settings file of each agent and at the receipts; `acts` in `scripts/reference-managed.ts` does the same. One run without such a check has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
+
+## The setup of a user and of a project
+
+| TypeScript | Here |
+|------------|------|
+| `userSkillFile(skill)`, `userSkillPath`, `isUserSkill`; `USER_SKILL_READERS`, `USER_SKILL_LABELS` | `user_skill_file(skill)`, a target for `install_managed_file` and `remove_managed_file`; `user_skill_path(skill)`, `is_user_skill(text)`, `user_skill_readers(skill)`, `user_skill_label(skill)` |
+| `readUserManifest()`, `manifestAction(current)`, `writeUserManifest(current, now)`, `rewriteUserManifest(manifest)`, `removeUserManifest()` | the same names in snake case; `UserManifest` has the current `schema` unless one is given |
+| `missingDirectories(files)`, `recordCreatedDirectories`, `takeCreatedDirectories`, `removeEmptyCreated` | the same names in snake case |
+| `LEGACY_MCP_TARGETS`, `legacyMcpTarget(agent)`, `legacyMcpFile(target, scope)`; `LEGACY_SKILL_TARGETS`, `legacySkillTarget(agent)`, `legacySkillFiles(target, scope)`, `skillPlace(file, agent)`, `removeEmptyDirectories` | `legacy_mcp_targets()`, `legacy_skill_targets()`, and the other names in snake case; the files are targets for `remove_managed_file` |
+| `detectLegacy(base, scope)`, `hasLegacy`, `legacyUninstallCommand`, `legacyReason`; `claudeStateServers()`, `claudeStateFixes(servers)` | the same names in snake case |
+| `runSetupProbes({ agent, workspace, env, userCopy }, scopes)`; `USER_SETUP`, `HELP_SETUP`, `ALL_SETUP`; `setupLine(findings)`, `setupNotice(findings, root)` | `run_setup_probes(SetupInput { .. }, scopes)`; the same constants; `setup_line(findings)`, `setup_notice(findings, root)` |
+| `hiddenInstructions(root)`, `hiddenText`, `hiddenFix` of `doctor/instructions.ts` | the same names in snake case; `HiddenInstructions` |
+| `renderChecks(checks)`, `renderDoctor(report)`, `pad(text, width)`; `supportsColour(process.stdout)` and `color` of cli-core | `render_checks(checks, colours)`, `render_doctor(checks, skipped, colours)`, `in_column(text, width)`; `colour_supported()` and `coloured(colour, text)` |
+
+- **The setup check runs before every session.** It starts no process, reads at most 16 files, and none of more than 256 KiB. What it cannot read it names in `unreadable`; a failure of one check does not stop the others, and only the end of an interrupted wait leaves `run_setup_probes`.
+- The text of the skill, the manifest and the list of directories have the same bytes in both versions. Change `USER_SKILL_TEXT` here and in TypeScript together, as long as both are published: ari takes any other text for an old skill.
+- A skill of ari 0.7 may stand behind a link. `skill_place` tells whether it belongs to this agent alone. A caller skips a `Foreign` one that has a receipt and names it in its report, and removes the directory only when the skill is `InPlace`.
+- The tests are stories for `assert_same_managed`, whose steps `setupActs` in `scripts/reference-setup.ts` and `setup_step` know. The step `with` runs another one with one more variable. Stories that need `homedir()` run once more in a process whose `HOME` is the home of the story, because Bun reads it only at its start.
 
 ## Updates
 
