@@ -48,8 +48,9 @@ test "presence: the real ssh-keygen refuses a signature of another key, for anot
     }
 }
 
-/// Holds the dialog of the stand-in open until the file `go` of the directory `$0` exists.
-priv const HOLDER: str = "cd \"$$0\"; { while [ ! -e go ]; do sleep 0.05; done; echo accept; } | \"$$@\""
+/// Holds the dialog of the stand-in open until the file `go` of the directory `$0` exists, or for some
+/// minutes when a test that failed never makes it.
+priv const HOLDER: str = "cd \"$$0\"; { left=3000; while [ ! -e go ] && [ $$left -gt 0 ]; do left=$$((left - 1)); sleep 0.05; done; echo accept; } | \"$$@\""
 
 @timeout(ms: 600000)
 test "presence: only one request for a touch is open at a time, whichever version asks" {

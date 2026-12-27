@@ -26,11 +26,11 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
 /// - `presence <act> <word>` asks for the presence of a person; `help_with_presence` has the acts.
-pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } {
+pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc } {
     finished(try help(args), false)
 }
 
-priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { clikit.Fault } {
+priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc } fails { clikit.Fault } {
     match args[0] {
         "lock-hold" => hold_lock(args[1..])?,
         "lock-race" => race_for_lock(args[1], args[2], std.num.parse_u64(args[3]) ?? 0)?,

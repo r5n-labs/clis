@@ -40,9 +40,14 @@ priv fn seated_json(people: [SeatedPerson]) -> std.json.Value {
 
 /// The helper asks `p` on a terminal in `dir`, where they make `moves`.
 priv fn probe_at_terminal(dir: str, p: SeatedPerson, seat: clikit.Seat, moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    seated_at(dir, p, seat, ["${package_root()?}/.build/helper", "presence", "probe", dir.clone(), PROBE_SCREEN], moves)?
+}
+
+/// Runs `words` on a terminal in `dir`, where `p` makes `moves`.
+priv fn seated_at(dir: str, p: SeatedPerson, seat: clikit.Seat, words: [str], moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let vars: Vec<str> = ["HOME=$dir", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$dir", "TERM=xterm", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$dir", "$STAND_IN_VARIABLE=${p.presence}"]
     for v in p.vars { vars.push("${v.0}=${v.1}") }
-    clikit.run_on_terminal(seat, dir, .Some(vars), ["${package_root()?}/.build/helper", "presence", "probe", dir.clone(), PROBE_SCREEN], moves)?
+    clikit.run_on_terminal(seat, dir, .Some(vars), words, moves)?
 }
 
 @timeout(ms: 1200000)
@@ -77,6 +82,8 @@ test "presence: a key that was typed too early does not answer, and a signal giv
         let early = [clikit.typed("[waiting]", "y"), clikit.Move { wait: "", starts: true }, clikit.typed(PROBE_QUESTION, "n")]
         let ended = probe_at_terminal(dir, person, clikit.Seat { gated: true }, early)?
         assert ended.code == 0 && ended.restored && ended.screen.contains("refused Cancel") && ended.screen.contains("Not confirmed, so the test kept everything")
+        let typing = seated_at(dir, person, clikit.Seat {}, ["${package_root()?}/.build/helper", "presence", "early", dir.clone(), PROBE_SCREEN], [clikit.typed(EARLY_MARK, "y"), clikit.typed(PROBE_QUESTION, "n")])?
+        assert typing.code == 0 && typing.restored && typing.screen.contains("refused Cancel")
         let left = probe_at_terminal(dir, person, clikit.Seat {}, [clikit.Move { wait: PROBE_QUESTION, leaves: true }])?
         assert left.code == 0 && !left.screen.contains("confirmed")
         for (name, code) in [("TERM", 143u64), ("HUP", 129), ("INT", 130)] {
@@ -90,5 +97,27 @@ test "presence: a key that was typed too early does not answer, and a signal giv
         assert accepted.code == 0 && accepted.screen.contains("confirmed touch-id")
         let refused_ = probe_at_terminal(dir, SeatedPerson { title: "held", presence: "hold" }, clikit.Seat {}, [clikit.typed(STAND_IN_HOLDS, "no\r")])?
         assert refused_.code == 1 && refused_.screen.contains("refused ApproveNotConfirmed")
+    }
+}
+
+/// Runs the words after it with one side of the terminal led elsewhere, and shows what they said.
+priv const ONE_SIDED: [str; 2] = ["\"$$@\" >said; code=$$?; cat said; exit $$code", "\"$$@\" </dev/null"]
+
+@timeout(ms: 600000)
+test "presence: a key press needs a terminal to read from and one to write to" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-sides")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let r = recording("presence-terminal")?
+        for script in ONE_SIDED {
+            for version in [LockVersion.Blood, LockVersion.TypeScript] {
+                if version == .TypeScript && !is_live(r) { continue }
+                let words: Vec<str> = ["sh", "-c", script.clone(), "sh"]
+                for w in (if version == .Blood { ["${package_root()?}/.build/helper", "presence", "probe", dir.clone(), "?"].to_vec() } else { [r.reference.clone(), "presence-probe", "?"].to_vec() }) { words.push(w.clone()) }
+                let ended = seated_at(dir, SeatedPerson { title: "one-sided" }, clikit.Seat {}, words, [])?
+                assert ended.code == 1 && ended.screen == "refused ApproveNeedsTerminal\r\n"
+            }
+        }
     }
 }
