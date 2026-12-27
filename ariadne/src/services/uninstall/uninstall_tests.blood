@@ -17,10 +17,23 @@ priv const USER_REMOVAL_STORY: str = r##"
 ["edit","files/home/.claude/settings.json","{\n","{\n  \"theme\": \"dark\",\n"]
 ["edit","files/home/.claude/skills/ari/SKILL.md","\n","\nMy own line.\n"]
 ["put","files/home/.agents/skills/ari/SKILL.md","# mine\n"]
+["uninstallFrom","user","-","-","preview"]
+["show","files/home/.ari/receipts/user-skills.json"]
 ["uninstallFrom","user","-","-","both"]
 ["manifest"]
 ["show","files/home/.ari/receipts/user-skills.json"]
 ["uninstallFrom","user","-","user-skill","both"]
+["remove","files/home"]
+["makeDirectory","files/home"]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["put","files/home/.claude/skills/ari/my-notes.md","mine\n"]
+["remove","files/home/.ari/receipts/user-skills.json"]
+["uninstallFrom","user","-","-","both"]
+["show","files/home/.claude/skills/ari/my-notes.md"]
+["put","files/home/.claude/skills/ari/SKILL.md","# ari of last year\n<!-- ari:user-skill -->\n"]
+["uninstallFrom","user","-","-","both"]
+["putHere","files/home/.ari/receipts/user-skills.json","{\"<root>/files/home/.claude/skills/ari/SKILL.md\":{\"installed\":\"# ari of last year\\n<!-- ari:user-skill -->\\n\",\"original\":null}}"]
+["uninstallFrom","user","-","-","both"]
 ["remove","files/home"]
 ["makeDirectory","files/home"]
 ["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":true,"others":[]}]
@@ -86,6 +99,15 @@ priv const USER_LINK_REMOVAL_STORY: str = r##"
 ["uninstallFrom","user","claude","skill,user-skill","both"]
 ["manifest"]
 ["uninstallFrom","user","-","-","both"]
+["remove","files/home"]
+["makeDirectory","files/home"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["writeManifest",["claude","codex"],["claude","agents"],"0.18.1",1000]
+["remove","files/home/.claude/skills/ari/SKILL.md"]
+["link","files/home/.claude/skills/ari/SKILL.md","../../../.agents/skills/ari/SKILL.md"]
+["uninstallFrom","user","claude","skill,user-skill","both"]
+["manifest"]
+["remove","files/home"]
 ["makeDirectory","files/home/.claude/skills"]
 ["makeDirectory","files/home/.agents"]
 ["link","files/home/.agents/skills","../.claude/skills"]
@@ -100,6 +122,7 @@ priv const USER_LINK_REMOVAL_STORY: str = r##"
 ["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
 ["put","files/home/dot/skill/notes.md","mine"]
 ["uninstallFrom","user","-","-","both"]
+["show","files/home/dot/skill/notes.md"]
 ["remove","files/home"]
 ["put","files/away/SKILL.md","# theirs\n<!-- ari:user-skill -->\n"]
 ["makeDirectory","files/home/.claude/skills/ari"]
@@ -319,6 +342,8 @@ priv const OLD_SKILL_REMOVAL_STORY: str = r##"
 ["remove","files/project/.claude/skills/ariadne/SKILL.md"]
 ["link","files/project/.claude/skills/ariadne/SKILL.md","../../../.agents/skills/ariadne/SKILL.md"]
 ["uninstallFrom","project","codex,claude","skill","both"]
+["remove","files/project/.cursor"]
+["remove","files/project/.gemini"]
 ["makeDirectory","files/away/cursor"]
 ["makeDirectory","files/project/.cursor"]
 ["link","files/project/.cursor/skills","<root>/files/away/cursor"]
@@ -328,6 +353,9 @@ priv const OLD_SKILL_REMOVAL_STORY: str = r##"
 ["old","project","skills"]
 ["uninstallFrom","project","cursor","skill","both"]
 ["uninstallFrom","project","gemini","skill","both"]
+["remove","files/project/.git/ari/skills.json"]
+["put","files/away/cursor/ariadne/SKILL.md","# theirs\n"]
+["uninstallFrom","project","cursor","skill","both"]
 ["put","files/away/shared/SKILL.md","# ariadne\n<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->\n"]
 ["remove","files/project/.claude/skills/ariadne/SKILL.md"]
 ["link","files/project/.claude/skills/ariadne/SKILL.md","<root>/files/away/shared/SKILL.md"]
@@ -339,6 +367,9 @@ priv const OLD_SKILL_REMOVAL_STORY: str = r##"
 ["put","files/project/.claude/skills/ariadne-memory/SKILL.md","<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"]
 ["uninstallFrom","project","claude","skill","both"]
 ["uninstallFrom","project","-","skill","both"]
+["remove","files/project/.claude"]
+["makeDirectory","files/project/.claude/skills/ariadne"]
+["uninstallFrom","project","claude","skill","both"]
 ["makeDirectory","files/away/home-cursor"]
 ["makeDirectory","files/home/.cursor"]
 ["link","files/home/.cursor/skills","<root>/files/away/home-cursor"]
@@ -407,8 +438,11 @@ priv fn thrown_project_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json
             5 => plain_step("remove", place),
             6 => {
                 let (from, to) = PROJECT_LINKS[g.below(PROJECT_LINKS.len)].clone()
-                if g.below(2) == 0 { out.push(plain_step("remove", from)) }
-                text_step("link", from, to)
+                if g.below(2) == 0 {
+                    out.push(plain_step("remove", from))
+                    out.push(plain_step("makeDirectory", dir_name(from)))
+                }
+                text_step("tryLink", from, to)
             },
             7 => {
                 out.append_move(removal_steps("[\"old\",\"project\",\"${["mcp", "skills", "mcp,skills"][g.below(3)]}\"]")?)
