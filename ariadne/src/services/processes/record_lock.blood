@@ -57,8 +57,10 @@ priv fn with_lock_now<T>(path: str, held: clikit.Fault, unusable: str -> clikit.
 }
 
 /// Takes the lock file `path` and gives what this process wrote into it, or `.None` when another one
-/// still holds it after `timeout_ms`.
+/// still holds it after `timeout_ms`. An interrupted ari takes no lock, a free one neither: whether the
+/// steps below wait for anything differs from system to system.
 priv fn take_lock(path: str, timeout_ms: u64) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    stop_if_interrupted()?
     make_dirs(dir_name(path), DIRECTORY_MODE)?
     let owner = lock_owner()?
     let judge = HolderJudge {}
