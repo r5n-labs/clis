@@ -3,9 +3,9 @@
 ok nothing
 ["remove","CLAUDE.md"]
 ok nothing
-["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
 ok nothing
-["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
 ok nothing
 ["changedAriFileProblems","base",[".ari/knowledge/a.md",".ari/knowledge/b.md",".ari/knowledge/deep/a.md",".ari/knowledge/a.txt",".ari/designs/a/b.svg",".ari/tasks/a.md"],["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md"]]
 ok {"local":0,"private":0,"problems":[]}
@@ -230,7 +230,7 @@ ok nothing
 ok nothing
 ["put",".git/ari/local/knowledge/0123456789ab-2.md"," local:0123456789abAbCdEf12·34567890GhIjKlRun the whole test suite before you push any change to the main branch.LOCAL:0123456789AC"]
 ok nothing
-["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
 ok nothing
 ["remove",".git/ari/local/knowledge"]
 ok nothing

@@ -1,0 +1,60 @@
+namespace ariadne
+
+/// A number as the sum of two, of which `low` is too small to change `high`.
+@derive(Copy)
+priv struct TwoPart {
+    high: f64
+    low: f64 = 0.0
+}
+
+priv const LN_2: TwoPart = TwoPart { high: 0.693_147_180_559_945_3, low: 2.319_046_813_846_299_6e-17 }
+priv const SQRT_2: f64 = 1.414_213_562_373_095_1
+/// The highest power of the series that still changes the second part.
+priv const LAST_POWER: f64 = 45.0
+
+/// The natural logarithm of `x`, rounded correctly. The `Math.log` of JavaScript is that of the C library,
+/// whose last bit is wrong for one number in two thousand and not for the same ones on every system.
+priv fn natural_log(x: f64) -> f64 requires x >= 1.0 && x <= std.f64.MAX {
+    let m = x
+    let halvings: f64 = 0.0
+    while m > SQRT_2 {
+        m = m / 2.0
+        halvings += 1.0
+    }
+    let s = two_quotient(TwoPart { high: m - 1.0 }, two_sum(TwoPart { high: m }, TwoPart { high: 1.0 }))
+    let square = two_product(s, s)
+    let series = TwoPart { high: 0.0 }
+    let power = LAST_POWER
+    while power >= 1.0 {
+        series = two_sum(two_product(series, square), two_quotient(TwoPart { high: 1.0 }, TwoPart { high: power }))
+        power -= 2.0
+    }
+    let out = two_sum(two_product(TwoPart { high: halvings }, LN_2), two_product(two_product(series, s), TwoPart { high: 2.0 }))
+    out.high + out.low
+}
+
+/// `a + b` for an `a` that is not smaller than `b`.
+priv fn two_part(a: f64, b: f64) -> TwoPart {
+    let sum = a + b
+    TwoPart { high: sum, low: b - (sum - a) }
+}
+
+priv fn two_sum(a: TwoPart, b: TwoPart) -> TwoPart {
+    let sum = a.high + b.high
+    let part = sum - a.high
+    let lost = (a.high - (sum - part)) + (b.high - part)
+    two_part(sum, lost + a.low + b.low)
+}
+
+priv fn two_product(a: TwoPart, b: TwoPart) -> TwoPart {
+    let high = a.high * b.high
+    two_part(high, std.f64.fma(a.high, b.high, -high) + a.high * b.low + a.low * b.high)
+}
+
+priv fn two_quotient(a: TwoPart, b: TwoPart) -> TwoPart {
+    let first = a.high / b.high
+    let rest = two_sum(a, two_product(TwoPart { high: -first }, b))
+    let second = rest.high / b.high
+    let last = two_sum(rest, two_product(TwoPart { high: -second }, b))
+    two_sum(two_part(first, second), TwoPart { high: last.high / b.high })
+}

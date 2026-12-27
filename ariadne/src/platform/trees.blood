@@ -1,0 +1,28 @@
+namespace ariadne
+
+/// `rmSync(path, { force: true, recursive: true })`: removes whatever stands at `path`, and a link without
+/// what it names. Directories that the user may not write to go as well, where Node gives up.
+priv fn remove_all(path: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    if (try std.sys.Fs.remove_tree(path)).is_ok() { return }
+    unlock_directories(path)
+    std.sys.Fs.remove_tree(path) catch { e => fail file_fault("rm", path, e) }
+}
+
+/// Lets the user write to the directory `path` and to those in it. A link is not followed.
+priv fn unlock_directories(path: str) needs { std.sys.Fs, FileMode } {
+    let here: Option<std.sys.Stat> = entry_at(path) ?? .None
+    if !(here is .Some(found) && found.kind is .Dir) { return }
+    change_mode(path, PRIVATE_DIRECTORY_MODE) ?? ()
+    for name in names_in(path) ?? [] { unlock_directories(join_path(path, name)) }
+}
+
+/// `copyFileSync(from, to)`: the bytes and the permission bits of a file.
+priv fn copy_whole_file(from: str, to: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let _ = std.sys.Fs.copy_file(from, to) catch { e => fail plain_fault("${system_words(e.kind)}, copyfile '$from' -> '$to'") }
+}
+
+/// `symlinkSync(readlinkSync(from), to)`.
+priv fn copy_link(from: str, to: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let target = std.sys.Fs.read_link(from) catch { e => fail file_fault("readlink", from, e) }
+    std.sys.Fs.symlink(target, to) catch { e => fail plain_fault("${system_words(e.kind)}, symlink '$target' -> '$to'") }
+}

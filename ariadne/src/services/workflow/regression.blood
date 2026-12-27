@@ -1,0 +1,88 @@
+namespace ariadne
+
+/// What the regression gate looks at.
+priv struct RegressionInput {
+    root: str
+    contract: Contract
+    config: AriConfig
+    /// The commit on which the checks have to fail.
+    base: str
+    changed_files: Vec<str>
+    /// Names the task to `Progress`; see `run_specs`.
+    label: Option<str> = .None
+}
+
+/// What ran in the worktree of the base commit.
+priv struct BaseRun {
+    setup: Vec<CheckEvidence>
+    checks: Vec<CheckEvidence> = []
+}
+
+priv const BASE_SUFFIX: str = "@base"
+priv const SHORT_HASH_LENGTH: u64 = 12
+/// What `trusted` is asked for before the commands of `regression.setup` run.
+priv const REGRESSION_SETUP_ACTION: str = "run regression.setup"
+
+/// `evaluateRegression`: whether each regression check fails on the base commit, with the present test
+/// files, and passes on the working tree. `trusted` fails when nobody trusts the commands of the
+/// configuration (`requireTrustedConfig`); it is asked only when there are some.
+priv fn evaluate_regression(input: RegressionInput, trusted: str -> () fails E) -> GateResult needs { Gates } fails { clikit.Fault, E } {
+    let specs = command_specs(input.contract.checks.clone().filter({ check => check.expect is .Regression }))
+    if specs.is_empty() { return GateResult { gate: .Regression, ok: false, summary: "the contract has no check with expect: regression" } }
+    let short = utf16_prefix(input.base, SHORT_HASH_LENGTH)
+    let tests = globs_of(input.config.test_globs)
+    let test_files = outside_ari(input.changed_files).filter({ path => any_glob_matches(tests, path) })
+    let on_base = with_base_worktree(input.root, input.base, []) { directory => run_on_base(input, specs, test_files, directory, trusted)? }?
+    let unprepared = on_base.setup.any({ one => !one.ok })
+    let evidence = on_base.setup.clone()
+    evidence.append_move(on_base.checks.clone())
+    evidence.append_move(run_specs(specs, .Pass, input.root, input.label)?)
+    let details = failing_checks(evidence)
+    if unprepared { details.push("regression checks did not run on $short because its setup failed") }
+    let count = details.len()
+    let summary = if count == 0 { "every regression check fails on $short and passes on the working tree" } else { "${counted_as(count, "regression problem", "regression problems")} against $short" }
+    GateResult { gate: .Regression, ok: count == 0, summary, details, checks: evidence }
+}
+
+/// Runs the set-up and the checks `specs` in `directory`, the worktree of the base commit.
+priv fn run_on_base(input: RegressionInput, specs: [CommandSpec], test_files: [str], directory: str, trusted: str -> () fails E) -> BaseRun needs { Gates } fails { clikit.Fault, E } {
+    for path in test_files { apply_file(input.root, directory, path)? }
+    let setup: Vec<CommandSpec> = []
+    for i in 0..input.config.regression_setup.len() { setup.push(CommandSpec { name: "setup[$i]", run: input.config.regression_setup[i].clone(), timeout_seconds: input.config.check_timeout_seconds }) }
+    if !setup.is_empty() { trusted(REGRESSION_SETUP_ACTION)? }
+    let prepared = run_specs(setup, .Pass, directory, input.label)?
+    if prepared.any({ one => !one.ok }) { return BaseRun { setup: prepared } }
+    let renamed: Vec<CommandSpec> = []
+    for spec in specs { renamed.push(CommandSpec { name: "${spec.name}$BASE_SUFFIX", run: spec.run.clone(), timeout_seconds: spec.timeout_seconds }) }
+    BaseRun { setup: prepared, checks: run_specs(renamed, .Fail, directory, input.label)? }
+}
+
+/// Makes `path` in the worktree `directory` what it is in `root`: a file, a link or nothing. A link on the
+/// way there is replaced by a directory, so nothing outside the worktree changes.
+priv fn apply_file(root: str, directory: str, path: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let source = join_path(root, path)
+    let target = join_path(directory, path)
+    let here: Option<std.sys.Stat> = if through_link(root, path, mut Map.new())? { .None } else { entry_at(source)? }
+    let .Some(found) = here else {
+        if through_link(directory, path, mut Map.new())? { return }
+        if entry_at(target)? is .Some(old) && !(old.kind is .Dir) { remove_file(target)? }
+        return
+    }
+    if !(found.kind is .File) && !(found.kind is .Symlink) { return }
+    make_parent(directory, path)?
+    remove_all(target)?
+    if found.kind is .File { copy_whole_file(source, target)? } else { copy_link(source, target)? }
+}
+
+/// Makes the directories on the way to `path` in `directory`, also where something else stands.
+priv fn make_parent(directory: str, path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let parent = dir_name(path)
+    if parent == "." { return }
+    make_parent(directory, parent)?
+    let target = join_path(directory, parent)
+    if entry_at(target)? is .Some(found) {
+        if found.kind is .Dir { return }
+        remove_file(target)?
+    }
+    make_dirs(target, DIRECTORY_MODE)?
+}

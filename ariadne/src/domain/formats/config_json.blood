@@ -28,8 +28,6 @@ priv fn routing_json(routing: Routing) -> std.json.Value {
 }
 
 priv fn run_settings_json(run: RunSettings) -> std.json.Value {
-    let setup: Vec<std.json.Value> = []
-    for argv in run.setup { setup.push(texts_json(argv)) }
     let usage: Vec<(str, std.json.Value)> = []
     for i in 0..run.usage.len() { usage.push((run.usage.keys_view()[i].clone(), clikit.str_json(name_of(USAGE_PARSERS, run.usage.values_view()[i])))) }
     let out: Vec<(str, std.json.Value)> = [
@@ -37,17 +35,25 @@ priv fn run_settings_json(run: RunSettings) -> std.json.Value {
         ("copy", texts_json(run.copy)),
         ("retries", count_json(run.retries)),
         ("retryDelaySeconds", count_json(run.retry_delay_seconds)),
-        ("setup", js_list(move setup)),
+        ("setup", run_setup_json(run.setup)),
         ("turnTimeoutSeconds", count_json(run.turn_timeout_seconds)),
         ("usage", js_object(move usage)),
         ("watchIntervalSeconds", count_json(run.watch_interval_seconds)),
         ("workers", count_json(run.workers)),
         ("worktrees", clikit.str_json(run.worktrees)),
     ]
-    if run.notify is .Some(notify) {
-        out.push(("notify", js_object([("command", texts_json(notify.command)), ("env", texts_json(notify.env)), ("timeoutSeconds", count_json(notify.timeout_seconds))])))
-    }
+    if run.notify is .Some(notify) { out.push(("notify", run_notify_json(notify))) }
     js_object(move out)
+}
+
+priv fn run_setup_json(setup: [Vec<str>]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for argv in setup { out.push(texts_json(argv)) }
+    js_list(move out)
+}
+
+priv fn run_notify_json(notify: RunNotify) -> std.json.Value {
+    js_object([("command", texts_json(notify.command)), ("env", texts_json(notify.env)), ("timeoutSeconds", count_json(notify.timeout_seconds))])
 }
 
 priv fn review_argus_json(argus: ReviewArgus) -> std.json.Value {
@@ -92,12 +98,16 @@ priv fn knowledge_settings_json(knowledge: KnowledgeSettings) -> std.json.Value 
     ])
 }
 
+priv fn agents_json(agents: Map<str, AgentConfig>) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for i in 0..agents.len() { out.push((agents.keys_view()[i].clone(), agent_config_json(agents.values_view()[i]))) }
+    js_object(move out)
+}
+
 /// `config` with the members in the order of `parseConfig`.
 priv fn config_json(config: AriConfig) -> std.json.Value {
-    let agents: Vec<(str, std.json.Value)> = []
-    for i in 0..config.agents.len() { agents.push((config.agents.keys_view()[i].clone(), agent_config_json(config.agents.values_view()[i]))) }
     let out: Vec<(str, std.json.Value)> = [
-        ("agents", js_object(move agents)),
+        ("agents", agents_json(config.agents)),
         ("checkTimeoutSeconds", number_json(config.check_timeout_seconds)),
         ("context", context_settings_json(config.context)),
         ("hooks", js_object([("brief", std.json.Value.Bool(config.hooks_brief))])),

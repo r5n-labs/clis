@@ -1,0 +1,97 @@
+namespace ariadne
+
+/// What Blood gives for the step `step` of the query `search`: the name of a function and its arguments.
+priv fn search_answer(step: std.json.Value) -> std.json.Value {
+    let args = items_of(step)
+    match args[0].as_str() ?? "" {
+        "contentTerms" => texts_json(content_terms(text_at(args, 1))),
+        "entryDifferences" => {
+            let entries: Vec<KnowledgeEntry> = []
+            for pair in items_of(args[1]) {
+                let parts = items_of(pair)
+                entries.push(KnowledgeEntry { id: "x", kind: .Fact, created: "", text: text_at(parts, 0), scope: texts_of(parts[1]) })
+            }
+            let out: Vec<str> = []
+            for difference in entry_differences(entries) { out.push(name_of(ENTRY_DIFFERENCES, difference)) }
+            texts_json(out)
+        },
+        "filterEntries" => {
+            let out: Vec<str> = []
+            for entry in filter_entries(filtered_entries(args[1]), entry_filter_of(args[2]), texts_of(args[3])) { out.push(entry.id.clone()) }
+            texts_json(out)
+        },
+        "globsMayOverlap" => .Bool(globs_may_overlap(text_at(args, 1), text_at(args, 2))),
+        "rankBm25" => {
+            let documents: Vec<RankDocument> = []
+            for pair in items_of(args[2]) {
+                let parts = texts_of(pair)
+                documents.push(RankDocument { id: parts[0].clone(), text: parts[1].clone() })
+            }
+            let out: Vec<std.json.Value> = []
+            for one in rank_bm25(text_at(args, 1), documents) { out.push(js_list([clikit.str_json(one.id), number_json(one.score)])) }
+            js_list(out)
+        },
+        "sameScope" => .Bool(same_scope(texts_of(args[1]), texts_of(args[2]))),
+        "scopeSpecificity" => {
+            let rank = scope_specificity(texts_of(args[1]), scope_globs(texts_of(args[2])))
+            js_object([("prefix", count_json(rank.prefix)), ("tier", count_json(rank.tier))])
+        },
+        "scopesOverlap" => .Bool(area_meets(scope_area(texts_of(args[2]), texts_of(args[3])), texts_of(args[1]))),
+        "similarity" => number_json(similarity(text_at(args, 1), text_at(args, 2))),
+        "tokenize" => texts_json(rank_tokens(text_at(args, 1))),
+        _ => clikit.str_json("no such step"),
+    }
+}
+
+/// The entries of a step of `filterEntries`, as TypeScript holds them.
+priv fn filtered_entries(v: std.json.Value) -> Vec<KnowledgeEntry> {
+    let out: Vec<KnowledgeEntry> = []
+    for one in items_of(v) {
+        out.push(KnowledgeEntry {
+            id: member_text(one, "id"),
+            kind: kind_named(member_text(one, "kind")),
+            created: "",
+            text: "",
+            scope: member_texts(one, "scope"),
+            sources: member_texts(one, "sources"),
+        })
+    }
+    out
+}
+
+priv fn entry_filter_of(v: std.json.Value) -> EntryFilter {
+    let kinds: Vec<KnowledgeKind> = []
+    for name in member_texts(v, "kinds") { kinds.push(kind_named(name)) }
+    let task = member_text(v, "task")
+    let tier: Option<Tier> = match member_text(v, "tier") { "local" => .Some(.Local), "committed" => .Some(.Committed), _ => .None }
+    EntryFilter { kinds, task: if task.is_empty() { .None } else { .Some(task) }, paths: member_texts(v, "paths"), tier }
+}
+
+priv fn kind_named(name: str) -> KnowledgeKind {
+    for (known, kind) in KNOWLEDGE_KINDS { if known == name { return kind } }
+    .Fact
+}
+
+/// The text of the member `key`, empty when there is none.
+priv fn member_text(v: std.json.Value, key: str) -> str {
+    let .Some(value) = v.get_view(key) else { return "" }
+    (value.as_str() ?? "").clone()
+}
+
+priv fn member_texts(v: std.json.Value, key: str) -> Vec<str> {
+    if v.get_view(key) is .Some(value) { texts_of(value) } else { [] }
+}
+
+/// Asks both versions every one of `steps` and compares what they give. `kept` says whether the answers belong
+/// to the recording.
+priv fn assert_same_search(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let asked: Vec<str> = []
+    let given: Vec<str> = []
+    for step in steps {
+        asked.push(compact_json(step))
+        given.push(compact_json(search_answer(step)))
+    }
+    let file = given_json(dir, js_list(steps.to_vec()))?
+    let theirs = if kept { answer(mut r, title, dir, "search", [file])? } else { reference_text(r, dir, "search", [file])? }
+    assert_same_lines(title, asked, theirs, given)
+}

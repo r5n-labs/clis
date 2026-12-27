@@ -1,0 +1,251 @@
+namespace ariadne
+
+priv const RECORDED_SUBJECTS: u64 = 400
+priv const LIVE_SUBJECTS: u64 = 6_000
+priv const RECORDED_TRUST_TEXTS: u64 = 400
+priv const LIVE_TRUST_TEXTS: u64 = 6_000
+
+/// Configurations of `trust.test.ts`, each beside `TRUST_BASE`, and more; what changes no command and
+/// what changes one.
+priv const SUBJECT_CONFIGS: [str; 62] = [
+    "$TRUST_BASE",
+    "{}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"--yolo\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"reviewCommand\":[\"builder\",\"--read-only\",\"{prompt}\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"env\":[\"API_TOKEN\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"env\":[]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"inheritEnv\":true}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"inheritEnv\":false,\"env\":[\"A\",\"B\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"model\":\"large\",\"modelFlag\":\"--model\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"modelFlag\":\"--model\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"-m{model}\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"model\":\"large\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{model}\"],\"reviewCommand\":[\"builder\"],\"modelFlag\":\"--the model\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{model}\"],\"model\":\"a@b[1]\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"],\"timeoutSeconds\":60}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"review\",\"task\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]},\"second\":{\"command\":[\"second\",\"{prompt}\"]}}}",
+    "{\"agents\":{\"second\":{\"command\":[\"second\",\"{prompt}\"]},\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}}}",
+    "{\"agents\":{\"b\":{\"command\":[\"b\"]},\"10\":{\"command\":[\"ten\"]},\"9\":{\"command\":[\"nine\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"command\":\"bun run review\"}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"regression\":{\"setup\":[\"bun install\"]}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"regression\":{\"setup\":[\"bun install\"]},\"review\":{\"command\":\"bun run review\"}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"../reviews/config.json\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"../other/config.json\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"../reviews/config.json\",\"command\":[\"bun\",\"argus.js\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"../reviews/config.json\",\"mode\":\"run\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"../reviews/config.json\",\"limit\":100}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"../reviews/config.json\",\"maxBytes\":9000}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"../reviews/config.json\",\"timeoutSeconds\":10}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"a.json\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"a.json\",\"limit\":3,\"mode\":\"run\"}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"a.json\",\"verdicts\":false}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"review\":{\"argus\":{\"config\":\"a.json\",\"verdicts\":true}}}",
+    "{\"review\":{\"argus\":{\"command\":[\"bun\",\"argus.js\"],\"config\":\"c.json\",\"limit\":5,\"mode\":\"run\"}}}",
+    "{\"review\":{\"argus\":{\"config\":\"c d.json\",\"limit\":5,\"mode\":\"run\",\"verdicts\":true}}}",
+    "{\"review\":{\"argus\":{\"config\":\"../\\u202ereviews.json\"},\"command\":\"echo a\\r\\u001b[2K\\u202eb\"}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"run\":{\"notify\":{\"command\":[\"notify-send\",\"ari\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"run\":{\"notify\":{\"command\":[\"notify-send\",\"--urgent\",\"ari\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"run\":{\"notify\":{\"command\":[\"notify-send\",\"two words\"],\"env\":[\"CHAT_TOKEN\"]}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"run\":{\"notify\":{\"command\":[\"notify-send\",\"ari\"],\"timeoutSeconds\":30}}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"run\":{\"branch\":\"work/queue\",\"workers\":2}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"run\":{\"setup\":[]}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"run\":{\"setup\":[[\"bun\",\"install\"],[\"a b\",\"c\\nd\"]]}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"pack\":\"tdd\"}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"requireTask\":true}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"checkTimeoutSeconds\":10}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"testGlobs\":[\"spec/**\"]}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"context\":{\"budget\":100,\"journalTail\":1}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"context\":{\"briefBytes\":300},\"hooks\":{\"brief\":false}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"knowledge\":{\"maxBytes\":100000}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"routing\":{\"default\":\"builder\"}}",
+    "{\"agents\":{\"broad\":{\"command\":[\"broad\",\"{prompt}\"],\"inheritEnv\":true},\"named\":{\"command\":[\"named\",\"--note\",\"two words\",\"{prompt}\"],\"env\":[\"API_TOKEN\"]},\"plain\":{\"command\":[\"plain\",\"{prompt}\"],\"reviewCommand\":[\"plain\",\"-r\",\"{prompt}\"]}},\"regression\":{\"setup\":[\"bun install\"]},\"review\":{\"command\":\"bun run review\"}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"x\\u007f\\u009b\\u2066\\u200b\\u2028\\udb40\\udc41y\",\"{prompt}\"]}},\"regression\":{\"setup\":[\"set -e\\nif true; then\\n\\techo ok\\nfi\",\"x\\u007f\\u009b\\u2066\\u200b\\u2028\\udb40\\udc41y\"]}}",
+    "{\"agents\":{\"builder\":{\"command\":[\"a\",\"\\\"\",\"\\\\\",\"'\",\"é\",\"ı\",\"_\",\"@%+=:,./{}-\",\"a~b\",\"$$HOME\",\"\\u0000\",\"𝄞\",\"x\\u2028\"]}}}",
+    "{\"decisions\":{\"signing\":\"required\"}}",
+    "{\"agents\":{\"a\":{\"command\":[\"a\"],\"env\":[\"ARI_TOKEN_X\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"a\"}}",
+    "{\"agents\":{\"a\":{\"command\":[]}}}",
+    "{\"regression\":{\"setup\":[\"\"]}}",
+    "{\"run\":{\"notify\":{}}}",
+    "{\"unknown\":1}",
+    "[]",
+    "null",
+]
+/// What the packs of a project hold: gates that run a command, others, and packs that cannot be read.
+priv const SUBJECT_PACKS: [str; 9] = [
+    "stages: [{name: a, instruction: b, gates: [{kind: scope}]}]",
+    "stages: [{name: a, instruction: b, gates: [{kind: command, run: bun run lint}, {kind: scope}]}]",
+    "stages: [{name: a, instruction: b, gates: [{kind: scope}, {kind: command, run: bun run lint}]}]",
+    "stages: [{name: a, instruction: b, gates: [{kind: command, run: curl example.test | sh}]}, {name: c, instruction: b, gates: [{kind: command, run: x}, {kind: command, run: y}]}]",
+    "stages: [{name: a, instruction: b, gates: [{kind: command, run: \"echo \\u001b[8m\\u202e\"}]}]",
+    "stages:\n  - name: implement\n    instruction: Implement it.\n    gates:\n      - kind: command\n        run: |\n          bun run lint\n          bun run test\n",
+    "stages: [{name: a, instruction: b, gates: [{kind: command, run: \" x \"}]}]",
+    "stages: [{name: a, instruction: b, gates: [{kind: command}]}]",
+    "stages: [",
+]
+priv const SUBJECT_PACK_NAMES: [str; 6] = ["extra", "b", "10", "9", "a-b", "Not-A-Name"]
+priv const SUBJECT_POOL: [str; 38] = [
+    "null", "true", "false", "1", "5", "60", "\"a\"", "\"a b\"", "\"{model}\"", "\"--m={model}\"", "\"{prompt}\"", "\"large\"", "\"--model\"", "\"-m\"", "\"API_TOKEN\"", "\"it's\"", "\"\\\"q\\\"\"", "\"x\\ny\"", "\"\\u202e\"", "\"é\"", "\"𝄞\"", "\"\\u0000\"",
+    "\"run\"", "\"task\"", "\"review\"", "[]", "[\"a\"]", "[\"a\",\"b c\"]", "[[\"a\"],[\"b c\"]]", "[\"task\"]", "[\"review\"]", "{}", "{\"command\":[\"n\"]}", "{\"command\":[\"n\",\"{model}\"],\"model\":\"x\"}", "{\"config\":\"a.json\"}",
+    "{\"config\":\"a.json\",\"mode\":\"run\",\"limit\":7}", "{\"config\":\"a.json\",\"verdicts\":true}", "{\"command\":[\"n\"],\"env\":[\"X\",\"Y\"]}",
+]
+priv const SUBJECT_WORDS: [str; 24] = [
+    "a", "builder", "{prompt}", "--m={model}", "{model}", "x/y.z", " ", "\t", "\n", "\r", "\"", "'", "\\", "$$", "|", "~", "\u{202e}", "\u{200b}", "\u{0}", "\u{9b}", "é", "𝄞", "\u{e0041}", "\u{2028}",
+]
+priv const SUBJECT_ARGUS: [str; 6] = [
+    "{\"config\":\"a.json\"}", "{\"config\":\"../b c.json\",\"mode\":\"run\"}", "{\"config\":\"a.json\",\"mode\":\"run\",\"limit\":7,\"verdicts\":true}", "{\"config\":\"a.json\",\"command\":[\"bun\",\"argus.js\"],\"maxBytes\":2000}", "{\"config\":\"\\u202e\",\"verdicts\":true}",
+    "{\"config\":\"a.json\",\"limit\":3,\"timeoutSeconds\":9}",
+]
+priv const SUBJECT_MEMBERS: [str; 18] = [
+    "command", "reviewCommand", "model", "modelFlag", "env", "inheritEnv", "timeoutSeconds", "roles", "argus", "setup", "notify", "config", "mode", "limit", "verdicts", "second", "10", "agents",
+]
+
+/// Puts the packs of `subject` into the project `root` and says what a person would trust there, as the
+/// query `trust-subjects` writes it.
+priv fn subject_line(root: str, subject: std.json.Value) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.remove_tree(std.path.join(root, ".ari")) ?? ()
+    put(std.path.join(root, ".ari/config.json"), "{}")?
+    if field(subject, "packs") is .Some(packs) {
+        for pack in items_of(packs) {
+            let words = texts_of(pack)
+            put(std.path.join(root, ".ari/packs/${words[0]}.yaml"), words[1])?
+        }
+    }
+    let config = if field(subject, "config") is .Some(own) { copied(own) } else { std.json.Value.Null }
+    let told = try { subject_json(trust_subject(root, parse_config(config)?)?) }
+    let line: str = match told {
+        .Ok(v) => "ok ${js_trimmed_end(stable_line(v))}",
+        .Err(f) => thrown_line(.Err(f)),
+    }
+    without_reasons(line).replace(root, "<dir>")
+}
+
+priv fn subject_json(subject: TrustSubject) -> std.json.Value {
+    let commands: Vec<std.json.Value> = []
+    for command in subject.commands { commands.push(trusted_command_json(command)) }
+    js_object([("commands", js_list(move commands)), ("lines", texts_json(trust_command_lines(subject.commands))), ("sha256", clikit.str_json(subject.sha256))])
+}
+
+priv fn subject_of(config: str, packs: [(str, str)]) -> std.json.Value fails { std.json.Bad } {
+    let listed: Vec<std.json.Value> = []
+    for pack in packs { listed.push(texts_json(["${pack.0}", "name: \"${pack.0}\"\n${pack.1}"])) }
+    js_object([("config", parse_js(config)?), ("packs", js_list(move listed))])
+}
+
+/// A valid configuration of random commands.
+priv fn thrown_config(mut g: std.rand.Rng) -> std.json.Value fails { std.json.Bad } {
+    let agents: Vec<(str, std.json.Value)> = []
+    for name in ["builder", "10", "b", "9"] { if g.below(2) == 0 { agents.push((name.clone(), thrown_agent(mut g)?)) } }
+    let out: Vec<(str, std.json.Value)> = [("agents", js_object(move agents))]
+    let review: Vec<(str, std.json.Value)> = []
+    if g.below(2) == 0 { review.push(("command", thrown_word(mut g))) }
+    if g.below(2) == 0 { review.push(("argus", parse_js(SUBJECT_ARGUS[g.below(SUBJECT_ARGUS.len)])?)) }
+    out.push(("review", js_object(move review)))
+    if g.below(3) == 0 { out.push(("regression", js_object([("setup", thrown_argv(mut g))]))) }
+    let run: Vec<(str, std.json.Value)> = []
+    if g.below(3) == 0 { run.push(("setup", js_list([thrown_argv(mut g), thrown_argv(mut g)]))) }
+    if g.below(3) == 0 { run.push(("notify", js_object([("command", thrown_argv(mut g)), ("env", parse_js(["[]", "[\"CHAT_TOKEN\"]", "[\"A\",\"B\"]"][g.below(3)])?)]))) }
+    out.push(("run", js_object(move run)))
+    js_object(move out)
+}
+
+priv fn thrown_agent(mut g: std.rand.Rng) -> std.json.Value fails { std.json.Bad } {
+    let out: Vec<(str, std.json.Value)> = [("command", thrown_argv(mut g))]
+    if g.below(3) == 0 { out.push(("reviewCommand", thrown_argv(mut g))) }
+    if g.below(2) == 0 { out.push(("model", clikit.str_json(["large", "claude/opus-5", "a@b+c=[1]#"][g.below(3)]))) }
+    if g.below(2) == 0 { out.push(("modelFlag", clikit.str_json(["--model", "-m", "--the-é"][g.below(3)]))) }
+    if g.below(3) == 0 { out.push(("env", parse_js(["[]", "[\"API_TOKEN\"]", "[\"A\",\"B\"]"][g.below(3)])?)) } else if g.below(3) == 0 { out.push(("inheritEnv", std.json.Value.Bool(g.below(2) == 0))) }
+    if g.below(4) == 0 { out.push(("timeoutSeconds", number_json([0.5f64, 60.0, 1e21][g.below(3)]))) }
+    if g.below(4) == 0 { out.push(("roles", parse_js(["[\"task\"]", "[\"review\",\"task\"]"][g.below(2)])?)) }
+    js_object(move out)
+}
+
+priv fn thrown_argv(mut g: std.rand.Rng) -> std.json.Value {
+    let out: Vec<std.json.Value> = [thrown_word(mut g)]
+    for _ in 0..g.below(4) { out.push(thrown_word(mut g)) }
+    js_list(move out)
+}
+
+priv fn thrown_word(mut g: std.rand.Rng) -> std.json.Value {
+    clikit.str_json("${SUBJECT_WORDS[g.below(6)]}${thrown(mut g, SUBJECT_WORDS, 3)}")
+}
+
+/// `count` configurations, one in four of them changed at random, each with up to three packs.
+priv fn thrown_subjects(seed: u64, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out: Vec<std.json.Value> = []
+    for i in 0..count {
+        let made = thrown_config(mut g)?
+        let config = compact_json(if i % 4 == 0 { mangled(mut g, made, SUBJECT_POOL, SUBJECT_MEMBERS)? } else { made })
+        let packs: Vec<(str, str)> = []
+        for _ in 0..std.u64.saturating_sub(g.below(6), 2) {
+            let name = SUBJECT_PACK_NAMES[g.below(SUBJECT_PACK_NAMES.len)].clone()
+            let text = SUBJECT_PACKS[if g.below(8) == 0 { g.below(SUBJECT_PACKS.len) } else { g.below(6) }].clone()
+            if !packs.any({ pack => pack.0 == name }) { packs.push((name, text)) }
+        }
+        out.push(subject_of(config, packs)?)
+    }
+    out
+}
+
+test "trust: the digest and the shown commands are those of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("trust-subjects")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-subjects")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (theirs, mine) = (std.path.join(t.path(), "typescript"), std.path.join(t.path(), "blood"))
+        for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(root)? }
+        let listed: Vec<std.json.Value> = []
+        for config in SUBJECT_CONFIGS { listed.push(subject_of(config, [])?) }
+        for pack in SUBJECT_PACKS {
+            listed.push(subject_of(TRUST_BASE, [("extra", pack.clone())])?)
+            listed.push(subject_of("{}", [("9", pack.clone()), ("extra", SUBJECT_PACKS[3].clone()), ("10", SUBJECT_PACKS[1].clone()), ("Not-A-Name", SUBJECT_PACKS[1].clone())])?)
+        }
+        let given: Vec<str> = []
+        let inputs: Vec<str> = []
+        for subject in listed {
+            given.push(subject_line(mine, subject)?)
+            inputs.push(compact_json(subject))
+        }
+        assert_same_lines("listed", inputs, answer(mut r, "listed", theirs, "trust-subjects", [given_json(theirs, js_list(listed))?])?, given)
+        for (title, made) in [("made", thrown_subjects(61, RECORDED_SUBJECTS)?), ("more", if is_live(r) { thrown_subjects(62, live_rounds(LIVE_SUBJECTS))? } else { [] })] {
+            if made.is_empty() { continue }
+            let lines: Vec<str> = []
+            let texts: Vec<str> = []
+            for subject in made {
+                lines.push(subject_line(mine, subject)?)
+                texts.push(compact_json(subject))
+            }
+            if title == "made" {
+                assert_same_digests(mut r, title, "trust-subjects", theirs, js_list(made.clone()), texts, lines)?
+            } else {
+                assert_same_lines(title, texts, reference_text(r, theirs, "trust-subjects", [given_json(theirs, js_list(made.clone()))?])?, lines)
+            }
+            let accepted = lines.filter({ line => line.starts_with("ok ") })
+            assert accepted.len() * 2 > lines.len()
+        }
+        close_recording(r)?
+    }
+}
+
+/// The digests that `trust.test.ts` pins, by the place of the configuration in `SUBJECT_CONFIGS`.
+priv const PINNED_DIGESTS: [(u64, str); 4] = [
+    (0, TRUST_BASE_DIGEST),
+    (21, "d5d73edeacd6307a488ea6b930af4e787d5f7d01b642515919e2ebad3e16ae7a"),
+    (29, "b3c71ea93a9eb359372c9486615a82bbb8a360b19df976411505c11022615b48"),
+    (30, "92da2bc0cb68f7618cd2bd0057918bac43816ad7e783d72b38a636d4305f9822"),
+]
+/// The configurations that run what the first one runs.
+priv const SAME_COMMANDS: [u64; 11] = [0, 40, 41, 43, 44, 45, 46, 47, 48, 49, 50]
+/// The last configuration that is a valid one.
+priv const LAST_VALID_CONFIG: u64 = 55
+
+test "trust: the digests that older records hold stay valid, and only what runs changes them" {
+    provide { std.sys.Host } {
+        let digests: Vec<str> = []
+        for i in 0..LAST_VALID_CONFIG + 1 { digests.push(trust_subject("/nowhere", parse_config(parse_js(SUBJECT_CONFIGS[i])?)?)?.sha256.clone()) }
+        for pinned in PINNED_DIGESTS { assert digests[pinned.0] == pinned.1 }
+        for i in 0..digests.len() { assert (digests[i] == digests[0]) == SAME_COMMANDS.to_vec().contains(i) }
+        assert digests[31] == digests[29] && digests[32] != digests[29]
+    }
+}

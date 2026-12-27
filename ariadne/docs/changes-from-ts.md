@@ -20,6 +20,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
 | A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
 
+## Gates
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A pack may ask for a section named `constructor` or another property that every JavaScript object has; writing the template of a design then fails with a `TypeError` | the template says `Fill this section.` there, as for every other section without words of its own | TypeScript finds the property of the object instead of an instruction |
+| A directory without the right to write, which a check left in the worktree of the base commit, makes its removal fail: the gate ends with `ENOTEMPTY`, and the directory stays | ari gives itself the right and removes it | the worktree has to go on every path, and the directory is ari's own |
+| When git is stopped while it makes that worktree, `.git/worktrees` keeps an entry for it | ari looks for the entry that names its directory and removes it | nothing of a gate should stay after a signal |
+
 ## Files
 
 | TypeScript | Blood | Reason |
@@ -29,6 +37,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | Without `HOME`, the home comes from the account by a call of the system | from the program that knows the accounts (`id -P` or `getent`), and a failure `Ari cannot tell the home directory of this user` when it is missing | Blood has no such call; the directory is the same |
 | `Cannot edit JSON`: a text that is not JSON gives the words of the parser alone, and one with something behind its value is changed | `Cannot edit JSON: <words of the parser>` for both | ari reads the text before it changes it, so neither happens in a command; a file that is no JSON must not be written |
 | A line of the journal, a record in an earlier commit or a state file such as the receipts of an installation may hold half a surrogate pair | it is read with U+FFFD in its place | such a file is no JSON for a strict reader, and ari would count or undo less without a word |
+| On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given | Blood has no call that names an open file |
+| On macOS, `/.vol/<device>/<inode>` becomes the path of the file | it stays as it is | no call tells ari the path of an inode |
 
 ## Agents and runs
 
@@ -69,11 +79,45 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A symbolic link whose target is not UTF-8 is searched with U+FFFD in its place | a failure that names the link | what is committed is not what was searched |
 | A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
 
+## Hooks
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `ari hook constructor <event>` answers `function Object() { [native code] } hooks run only as in-process plugins` with exit 1, and so does every property that a JavaScript object has | `Unknown agent "constructor"` with exit 2 | TypeScript finds the property of the object instead of an agent |
+| `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
+| An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
+
+## Knowledge and context
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
+
 ## Configuration
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | `routing` and `review.agent` may name an agent `constructor` or another property that every JavaScript object has, although `agents` does not define it | refused: `<path> names agent "constructor", which agents does not define` | TypeScript finds the property of the object instead of an agent; the task would only fail when the agent starts |
+
+## Trust
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The commands that a person is asked about stand in a frame | on plain lines on stdout, below `Commands that ari would run for this repository` | the house style of the CLIs written in Blood; the lines are the same |
+| A trust record may hold half a surrogate pair in its texts | such a record counts as none, so ari asks again | texts are UTF-8 in Blood; a digest or a path that only resembles another one must not count as trust |
+
+## Signatures
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A signature whose key has the type `constructor`, or the name of another property that every JavaScript object has, ends in an internal error (`TypeError`) | refused: `a constructor key cannot make a ssh-ed25519 signature` | TypeScript finds the property of the object instead of the kinds of signatures; no such key exists, and ari refuses in both versions |
+
+## Shell commands
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`), which the hook answers with `ari could not check this before-shell event: Maximum call stack size exceeded.` | above 1,000 commands inside each other the same answer names the reason: `More than 1,000 commands stand inside each other` | the hook must answer, and each level is read again for the one above it, so many levels take long |
+| A string of about 20 MB between double quotes that holds more than a million here-documents is split at its first quote | read to its closing quote | the pattern of TypeScript gives up at a limit of its engine |
 
 ## Front matter
 

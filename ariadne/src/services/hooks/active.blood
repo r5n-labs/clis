@@ -1,0 +1,59 @@
+namespace ariadne
+
+/// `GitLocation`: ari's state directory of a working tree, and the git directory that all worktrees share.
+@derive(std.Eq, std.Show)
+priv struct GitPlace {
+    state: str
+    common: str
+}
+
+/// `ActiveWorkspace`: a working tree and the task that it works on.
+priv struct ActiveWorkspace {
+    root: str
+    config: AriConfig
+    state: str
+    main_checkout: str
+    /// None when no task is active, or the one that was is done or gone.
+    task: Option<Task> = .None
+    /// Why the contract of the task is not the one that was frozen.
+    drift: Option<str> = .None
+}
+
+/// `openActiveWorkspace`.
+priv fn open_active_workspace(root: str) -> ActiveWorkspace needs { Programs } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    active_workspace_of(root, config, GitPlace { state: state_directory(root)?, common: common_directory(root)? })?
+}
+
+/// `openActiveWorkspace` for a caller that knows the places of git, which runs no program.
+priv fn open_active_workspace_at(root: str, place: GitPlace) -> ActiveWorkspace needs { std.sys.Fs } fails { clikit.Fault } {
+    active_workspace_of(root, read_ari_config(root)?, place)?
+}
+
+priv fn active_workspace_of(root: str, move config: AriConfig, place: GitPlace) -> ActiveWorkspace needs { std.sys.Fs } fails { clikit.Fault } {
+    let out = ActiveWorkspace { root: root.clone(), config, state: place.state.clone(), main_checkout: main_checkout(place.common, root) }
+    let .Some(pointer) = read_active(place.state)? else { return out }
+    let id = pointer.task
+    if !task_ids(root)?.contains(id) {
+        if record_ids(root)?.contains(id) && holds_worktree(read_task_record(root, id)?) { fail exit_fault("the contract of the active task \"$id\" is missing", "Restore ${contract_file(id)?}") }
+        return out
+    }
+    let stored = read_task(root, id, out.config)?
+    if !holds_worktree(stored.task.record) { return out }
+    out.drift = contract_drift(stored.task, stored.contract_text)?
+    out.task = .Some(stored.task)
+    out
+}
+
+/// Whether the task of `record` still needs its working tree.
+priv fn holds_worktree(record: TaskRecord) -> bool {
+    record.status == .Active || record.status == .Blocked
+}
+
+/// `contractDrift`: what is wrong when the contract is not the one that was frozen.
+priv fn contract_drift(task: Task, contract_text: str) -> Option<str> fails { clikit.Fault } {
+    let .Some(frozen) = task.record.contract_hash else { return .None }
+    if hash_contract(contract_text) == frozen { return .None }
+    let id = task.contract.id
+    .Some("the contract of task \"$id\" changed after it was frozen; ask a person to accept the change ('${accept_command(id)}') or restore ${contract_file(id)?}")
+}

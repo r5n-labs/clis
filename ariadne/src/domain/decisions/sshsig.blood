@@ -1,0 +1,128 @@
+namespace ariadne
+
+priv const SK_ED25519_KEY: str = "sk-ssh-ed25519@openssh.com"
+priv const SK_ECDSA_KEY: str = "sk-ecdsa-sha2-nistp256@openssh.com"
+priv const WEBAUTHN_ECDSA_SIGNATURE: str = "webauthn-sk-ecdsa-sha2-nistp256@openssh.com"
+priv const SK_PREFIX: str = "sk-"
+priv const WEBAUTHN_PREFIX: str = "webauthn-sk-"
+priv const USER_PRESENT_FLAG: u8 = 0x01
+priv const USER_VERIFIED_FLAG: u8 = 0x04
+priv const SIGNATURE_BEGIN: str = "-----BEGIN SSH SIGNATURE-----"
+priv const SIGNATURE_END: str = "-----END SSH SIGNATURE-----"
+priv const SIGNATURE_MAGIC: str = "SSHSIG"
+priv const SIGNATURE_VERSION: u64 = 1
+priv const UINT32_BYTES: u64 = 4
+priv const BASE64_BLOCK: u64 = 4
+
+/// What a security key says about the touch that made a signature, `SkEvidence` of sshsig.ts.
+@derive(Copy, std.Eq, std.Show)
+priv struct SignerTouch {
+    user_present: bool
+    user_verified: bool
+    counter: u64
+}
+
+/// What an SSH signature says about itself, `SshsigEvidence` of sshsig.ts. Nothing here is proved:
+/// only `ssh-keygen` checks the signature. `touch` is none for a key that is no security key.
+@derive(std.Eq, std.Show)
+priv struct SignerEvidence {
+    key_type: str
+    namespace_name: str
+    hash_algorithm: str
+    touch: Option<SignerTouch>
+}
+
+/// Why a signature cannot be read.
+@derive(std.Eq, std.Show)
+priv struct SignerRefused {
+    why: str
+}
+
+priv fn signer_refused(why: str) -> SignerRefused {
+    SignerRefused { why: why.clone() }
+}
+
+/// `sshsigEvidence`: reads the armoured signature `armoured`, which anybody may have written.
+priv fn signer_evidence(armoured: str) -> SignerEvidence fails { SignerRefused } {
+    let blob = signer_blob(armoured)?
+    let data: [u8] = blob.view_of()
+    let at = SIGNATURE_MAGIC.len()
+    if data.len < at { fail signer_cut("the magic preamble") }
+    if !std.slice.eq(data[..at], SIGNATURE_MAGIC) { fail signer_refused("the blob does not start with $SIGNATURE_MAGIC") }
+    let .Some(version) = signer_count(data, mut at) else { fail signer_cut("the version") }
+    if version != SIGNATURE_VERSION { fail signer_refused("the signature version is $version, not $SIGNATURE_VERSION") }
+    let public_key = signer_field(data, mut at, "the public key")?
+    let in_key: u64 = 0
+    let key_type = signer_field_text(public_key, mut in_key, "the public key's type")?
+    let namespace_name = signer_field_text(data, mut at, "the namespace")?
+    let _ = signer_field(data, mut at, "the reserved field")?
+    let hash_algorithm = signer_field_text(data, mut at, "the hash algorithm")?
+    let signature = signer_field(data, mut at, "the signature")?
+    if at != data.len { fail signer_refused("the blob has bytes after the signature") }
+    let touch = signer_touch(key_type, signature)?
+    SignerEvidence { key_type, namespace_name, hash_algorithm, touch }
+}
+
+/// The bytes between the first and the last line of `armoured`.
+priv fn signer_blob(armoured: str) -> Vec<u8> fails { SignerRefused } {
+    let trimmed = js_trimmed(armoured)
+    let lines: Vec<str> = []
+    for line in trimmed.split("\n") { lines.push(js_trimmed(line)) }
+    if lines[0] != SIGNATURE_BEGIN { fail signer_refused("the signature does not start with $SIGNATURE_BEGIN") }
+    let last = lines.len() - 1
+    if lines[last] != SIGNATURE_END { fail signer_refused("the signature does not end with $SIGNATURE_END") }
+    let body = std.text.with_capacity(armoured.len())
+    for line in lines[1..last] { body.push(line) }
+    if body.is_empty() || body.len() % BASE64_BLOCK != 0 || !is_signer_base64(body) { fail signer_refused("the signature body is not base64") }
+    signer_base64_bytes(body)
+}
+
+/// What the signature `signature` of a key of the type `key_type` says about a touch.
+priv fn signer_touch(key_type: str, signature: [u8]) -> Option<SignerTouch> fails { SignerRefused } {
+    let at: u64 = 0
+    let made = signer_field_text(signature, mut at, "the signature's type")?
+    let known = key_type == SK_ED25519_KEY || key_type == SK_ECDSA_KEY
+    let fits = if known {
+        made == key_type || (key_type == SK_ECDSA_KEY && made == WEBAUTHN_ECDSA_SIGNATURE)
+    } else {
+        !key_type.starts_with(SK_PREFIX) && !made.starts_with(SK_PREFIX) && !made.starts_with(WEBAUTHN_PREFIX) && !RESERVED_NAMES.any({ name => name == key_type })
+    }
+    if !fits { fail signer_refused("a $key_type key cannot make a $made signature") }
+    if !known { return .None }
+    let _ = signer_field(signature, mut at, "the signature bytes")?
+    if at == signature.len { fail signer_cut("the flags") }
+    let flags = signature[at]
+    at += 1
+    let .Some(counter) = signer_count(signature, mut at) else { fail signer_cut("the counter") }
+    if made != WEBAUTHN_ECDSA_SIGNATURE && at != signature.len { fail signer_refused("the signature has bytes after its counter") }
+    .Some(SignerTouch { user_present: flags & USER_PRESENT_FLAG != 0, user_verified: flags & USER_VERIFIED_FLAG != 0, counter })
+}
+
+priv fn signer_cut(name: str) -> SignerRefused {
+    signer_refused("the signature ends inside $name")
+}
+
+/// The number in the four bytes of `data` from `at` on, and moves `at` behind them.
+priv fn signer_count(data: [u8], mut at: u64) -> Option<u64> {
+    if data.len - at < UINT32_BYTES { return .None }
+    let value: u64 = 0
+    for i in at..at + UINT32_BYTES { value = value << 8 | data[i].to_u64() }
+    at += UINT32_BYTES
+    .Some(value)
+}
+
+/// The bytes of the field `name` of `data`, whose length stands at `at`, and moves `at` behind them.
+priv fn signer_field(data: [u8], mut at: u64, name: str) -> [u8] from { data } fails { SignerRefused } {
+    let .Some(length) = signer_count(data, mut at) else { fail signer_cut(name) }
+    if length > data.len - at { fail signer_cut(name) }
+    let start = at
+    at += length
+    data[start..at]
+}
+
+/// The same as text. A byte order mark at its start is dropped, as `TextDecoder` does.
+priv fn signer_field_text(data: [u8], mut at: u64, name: str) -> str fails { SignerRefused } {
+    let bytes = signer_field(data, mut at, name)?
+    let text = std.text.from_utf8_slice(bytes) catch { std.Malformed { .. } => fail signer_refused("$name is not UTF-8 text") }
+    if text.starts_with(BYTE_ORDER_MARK) { text[BYTE_ORDER_MARK.len()..].clone() } else { text }
+}

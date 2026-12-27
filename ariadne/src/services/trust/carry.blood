@@ -1,0 +1,39 @@
+namespace ariadne
+
+/// `carryTrust`: runs `edit`, by which ari itself changes the configuration of `root`, and trusts the
+/// result when the user trusted what stood there before, or when nothing there ran a command. It never
+/// trusts new commands of `run.setup`, which no edit of ari writes.
+priv fn carry_trust<T>(root: str, edit: () -> T fails E) -> T needs { TrustStore } fails { clikit.Fault, E } {
+    let standing = trusted_setup(root)?
+    let made = edit()?
+    if standing is .Some(setup) { trust_after_edit(root, setup)? }
+    made
+}
+
+/// The commands of `run.setup` in `root`, or `.None` when the user has to trust something there first or
+/// the configuration cannot be read.
+priv fn trusted_setup(root: str) -> Option<Vec<Vec<str>>> needs { UserPlaces } fails { clikit.Fault } {
+    if !exists_at(join_path(root, ARI_DIRECTORY)) { return .Some([]) }
+    let read = try standing_setup(root)
+    match read {
+        .Ok(setup) => setup,
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+priv fn standing_setup(root: str) -> Option<Vec<Vec<str>>> needs { UserPlaces } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    if needs_trust(trust_status(root, config)?) { .None } else { .Some(config.run.setup) }
+}
+
+priv fn trust_after_edit(root: str, setup: Vec<Vec<str>>) needs { TrustStore } fails { clikit.Fault } {
+    let done = try trust_same_setup(root, setup)
+    if done is .Err(f) { if !is_exit(f) { fail f } }
+}
+
+priv fn trust_same_setup(root: str, setup: Vec<Vec<str>>) needs { TrustStore } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    if config.run.setup != setup { return }
+    let status = trust_status(root, config)?
+    if needs_trust(status) { let _ = grant_trust(root, config, status)? }
+}

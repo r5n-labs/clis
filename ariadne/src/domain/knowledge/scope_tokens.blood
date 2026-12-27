@@ -1,0 +1,192 @@
+namespace ariadne
+
+/// What a class of a glob does with the separator of a path.
+@derive(Copy, std.Eq, std.Show)
+priv enum ClassSlash {
+    /// It holds one, which a glob cannot match.
+    Holds,
+    /// It matches one all the same, through a range or a negation.
+    Matches,
+    Never,
+}
+
+/// A character or a class of a glob.
+@derive(std.Eq, std.Show)
+priv enum ScopeToken {
+    Char { c: u32, escaped: bool },
+    Class { slash: ClassSlash, text: str },
+}
+
+priv const MAX_BRACE_ALTERNATIVES: u64 = 16
+priv const PATH_SLASH: u32 = '/'
+
+priv fn scope_tokens(glob: str) -> Vec<ScopeToken> {
+    let points: Vec<std.text.Char> = []
+    for c in glob.chars() { points.push(c) }
+    let out: Vec<ScopeToken> = []
+    let at: u64 = 0
+    while at < points.len() {
+        let c = points[at]
+        if c == '\\' && at + 1 < points.len() {
+            out.push(.Char { c: points[at + 1], escaped: true })
+            at += 2
+            continue
+        }
+        if c == '[' && scope_class_end(points, at) is .Some(end) {
+            out.push(.Class { slash: class_slash(points[at + 1..end]), text: text_of_points(points[at..end + 1]) })
+            at = end + 1
+            continue
+        }
+        out.push(.Char { c, escaped: false })
+        at += 1
+    }
+    out
+}
+
+priv fn text_of_points(points: [std.text.Char]) -> str {
+    let out = ""
+    for c in points { out.push_scalar(c) }
+    out
+}
+
+priv fn is_class_negation(c: u32) -> bool {
+    c == '!' || c == '^'
+}
+
+/// Where the class that starts at `open` ends.
+priv fn scope_class_end(points: [std.text.Char], open: u64) -> Option<u64> {
+    let at = open + 1
+    if at < points.len && is_class_negation(points[at]) { at += 1 }
+    if at < points.len && points[at] == ']' { at += 1 }
+    while at < points.len {
+        if points[at] == '\\' { at += 1 } else if points[at] == ']' { return .Some(at) }
+        at += 1
+    }
+    .None
+}
+
+priv fn class_slash(members: [std.text.Char]) -> ClassSlash {
+    if members.any({ c => c == PATH_SLASH }) { return .Holds }
+    if members.len > 0 && is_class_negation(members[0]) { return .Matches }
+    let atoms: Vec<(std.text.Char, bool)> = []
+    let at: u64 = 0
+    while at < members.len {
+        let escaped = members[at] == '\\' && at + 1 < members.len
+        if escaped { at += 1 }
+        atoms.push((members[at], escaped))
+        at += 1
+    }
+    for i in 1..std.num.max(atoms.len(), 1) {
+        let (c, escaped) = atoms[i]
+        if escaped || c != '-' || i + 1 == atoms.len() { continue }
+        if atoms[i - 1].0 <= PATH_SLASH && PATH_SLASH <= atoms[i + 1].0 { return .Matches }
+    }
+    .Never
+}
+
+/// The character `token` when it stands for itself or for what globs make of it, and not for a class.
+priv fn plain_char(token: ScopeToken) -> Option<u32> {
+    if token is .Char { c, escaped } && !escaped { .Some(c) } else { .None }
+}
+
+/// Whether `token` is a class or one of `special` without a backslash.
+priv fn is_class_or_in(token: ScopeToken, special: str) -> bool {
+    match token {
+        .Class { .. } => true,
+        .Char { c, escaped } => !escaped && holds_scalar(special, c),
+    }
+}
+
+priv fn holds_scalar(text: str, wanted: u32) -> bool {
+    for c in text.chars() { if c == wanted { return true } }
+    false
+}
+
+/// `tokens` as the glob writes them.
+priv fn written_tokens(tokens: [ScopeToken]) -> str {
+    let out = ""
+    for token in tokens {
+        match token {
+            .Class { text, .. } => out.push(text),
+            .Char { c, escaped } => {
+                if escaped { out.push("\\") }
+                out.push_scalar(c)
+            },
+        }
+    }
+    out
+}
+
+/// `tokens` as a path holds them.
+priv fn meant_tokens(tokens: [ScopeToken]) -> str {
+    let out = ""
+    for token in tokens {
+        match token {
+            .Class { text, .. } => out.push(text),
+            .Char { c, .. } => out.push_scalar(c),
+        }
+    }
+    out
+}
+
+/// What the first braces of a glob do with it.
+priv enum BraceGroup {
+    None,
+    Unbalanced,
+    /// The braces stand at `start` and `end`, with `options` between them.
+    Found { start: u64, end: u64, options: Vec<Vec<ScopeToken>> },
+}
+
+/// `expandBraces`: `tokens` once for each way through their braces, or none when these do not close or give
+/// more than `MAX_BRACE_ALTERNATIVES`.
+priv fn expanded_braces(tokens: [ScopeToken]) -> Option<Vec<Vec<ScopeToken>>> {
+    let done: Vec<Vec<ScopeToken>> = []
+    let pending: Vec<Vec<ScopeToken>> = [tokens.to_vec()]
+    while !pending.is_empty() {
+        let next: Vec<Vec<ScopeToken>> = []
+        for alternative in pending {
+            match brace_group(alternative) {
+                .Unbalanced => return .None,
+                .None => done.push(alternative.clone()),
+                .Found { start, end, options } => {
+                    if options.len() > MAX_BRACE_ALTERNATIVES { return .None }
+                    for option in options {
+                        let one = alternative[..start].to_vec()
+                        one.append_move(option.clone())
+                        one.append_move(alternative[end + 1..].to_vec())
+                        next.push(one)
+                    }
+                },
+            }
+        }
+        if done.len() + next.len() > MAX_BRACE_ALTERNATIVES { return .None }
+        pending = next
+    }
+    .Some(done)
+}
+
+priv fn brace_group(tokens: [ScopeToken]) -> BraceGroup {
+    let options: Vec<Vec<ScopeToken>> = []
+    let (start, option_start, depth): (u64, u64, u64) = (0, 0, 0)
+    for i in 0..tokens.len {
+        let c = plain_char(tokens[i]) ?? 0
+        if c == '{' {
+            if depth == 0 {
+                start = i
+                option_start = i + 1
+            }
+            depth += 1
+        }
+        if c == ',' && depth == 1 {
+            options.push(tokens[option_start..i].to_vec())
+            option_start = i + 1
+        }
+        if c != '}' { continue }
+        if depth == 0 { return .Unbalanced }
+        depth -= 1
+        if depth > 0 { continue }
+        options.push(tokens[option_start..i].to_vec())
+        return .Found { start, end: i, options }
+    }
+    if depth == 0 { .None } else { .Unbalanced }
+}

@@ -1,0 +1,201 @@
+namespace ariadne
+
+priv const RECORDED_NEXT: u64 = 300
+priv const LIVE_NEXT: u64 = 40_000
+priv const NEXT_AT: str = "2026-11-29T10:00:00.000Z"
+priv const NEXT_IDS: [str; 9] = ["alpha", "beta", "gamma", "delta", "a-b", "a1", "9", "10", "zulu"]
+priv const NEXT_PACKS: [str; 9] = ["basic", "basic", "basic", "tdd", "sdlc", "bugfix", "feature", "spike", "gone"]
+priv const NEXT_STATUSES: [TaskStatus; 9] = [.Ready, .Ready, .Ready, .Ready, .Draft, .Active, .Blocked, .Done, .Done]
+
+/// A case and the tasks it is about, as the query `next-actions` takes them.
+priv struct NextCase {
+    active: Option<str> = .None
+    tasks: Vec<Task>
+    claimed: Vec<str> = []
+    invalid: Vec<InvalidTask> = []
+    uncovered: Vec<(str, str)> = []
+}
+
+priv fn made_task(id: str, status: TaskStatus) -> Task {
+    let record = new_record(id, NEXT_AT)
+    record.status = status
+    let contract = Contract {
+        id: id.clone(),
+        title: "Title of $id",
+        pack: "basic",
+        scope: ["src/**"],
+        criteria: [Criterion { id: "AC-1", text: "It works", checks: ["works"] }],
+        checks: [CheckSpec { name: "works", run: "true", expect: .Pass, timeout_seconds: 300.0 }],
+    }
+    Task { contract, record }
+}
+
+priv fn task_in(id: str, status: TaskStatus, pack: str, stage: u64) -> Task {
+    let task = made_task(id, status)
+    task.contract.pack = pack.clone()
+    task.record.stage = stage
+    task
+}
+
+priv fn task_after(id: str, status: TaskStatus, depends: [str]) -> Task {
+    let task = made_task(id, status)
+    task.contract.depends = depends.to_vec()
+    task
+}
+
+priv fn task_of(id: str, status: TaskStatus, priority: Priority) -> Task {
+    let task = made_task(id, status)
+    task.contract.priority = .Some(priority)
+    task
+}
+
+/// The cases that the tests of TypeScript pin.
+priv fn pinned_next() -> Vec<NextCase> {
+    let blocked = task_in("login", .Blocked, "tdd", 1)
+    blocked.record.question = .Some("Which API?")
+    let no_criteria = made_task("alpha", .Ready)
+    no_criteria.contract.criteria = []
+    let broken = InvalidTask { id: "broken", problem: "Invalid contract", hint: "Fix the front matter of .ari/tasks/broken.md" }
+    let deadlock: Vec<Task> = [task_after("xray", .Ready, ["yankee"]), task_after("yankee", .Ready, ["xray"]), task_after("zulu", .Ready, ["gone"]), made_task("draft", .Draft)]
+    let orphans: Vec<Task> = [task_in("lost", .Active, "gone", 0), task_in("past", .Blocked, "basic", 4)]
+    let faulty: Vec<Task> = [no_criteria, task_in("beta", .Ready, "gone", 0), made_task("draft", .Draft)]
+    let waves: Vec<Task> = [
+        made_task("api", .Done), task_after("alpha", .Ready, ["api"]), task_after("waiting", .Ready, ["schema"]), made_task("schema", .Draft), task_after("missing-dependency", .Ready, ["nowhere"]),
+    ]
+    let ranked: Vec<Task> = [
+        made_task("done-base", .Done), made_task("a-normal", .Ready), task_of("b-low", .Ready, .Low), task_of("d-high", .Ready, .High), task_of("z-critical", .Ready, .Critical), task_after("c-high-deep", .Ready, ["done-base"]),
+    ]
+    ranked[5].contract.priority = .Some(.High)
+    let prerequisite: Vec<Task> = [made_task("a-normal", .Ready), task_of("m-high", .Ready, .High), task_of("z-prerequisite", .Ready, .Low), task_after("zz-critical", .Ready, ["z-prerequisite"])]
+    prerequisite[3].contract.priority = .Some(.Critical)
+    let drafts: Vec<Task> = [made_task("a-draft", .Draft), task_of("b-draft", .Draft, .Low), task_of("c-draft", .Draft, .High)]
+    let inherited = task_after("d-draft", .Draft, ["b-draft"])
+    inherited.contract.priority = .Some(.Critical)
+    let shuffled: Vec<Task> = [task_after("c", .Ready, ["a"]), made_task("a", .Done), task_after("d", .Ready, ["c"]), task_after("b", .Ready, ["a"])]
+    let waiting = task_in("login", .Active, "sdlc", 0)
+    waiting.record.last_failure = .Some(FailedAttempt { stage: "design", at: "b", tree_hash: "", gates: [GateResult { gate: .Approval, ok: false, summary: "stage design has no approval" }] })
+    [
+        NextCase { active: .Some("login"), tasks: [task_in("login", .Active, "sdlc", 0), made_task("aaa", .Ready)] },
+        NextCase { active: .Some("login"), tasks: [waiting] },
+        NextCase { active: .Some("login"), tasks: [blocked.clone()] },
+        NextCase { active: .Some("login"), tasks: [task_in("login", .Blocked, "tdd", 1)] },
+        NextCase { tasks: [made_task("aaa", .Blocked), made_task("bbb", .Active), made_task("ccc", .Ready)], claimed: ["aaa", "bbb"] },
+        NextCase { tasks: [made_task("aaa", .Ready), blocked] },
+        NextCase { tasks: [made_task("alpha", .Ready), made_task("beta", .Ready)], claimed: ["alpha"] },
+        NextCase { tasks: [made_task("alpha", .Ready), made_task("beta", .Ready)], claimed: ["alpha", "beta"] },
+        NextCase { tasks: deadlock.clone(), invalid: [broken] },
+        NextCase { tasks: deadlock.clone() },
+        NextCase { tasks: deadlock[2..].to_vec() },
+        NextCase { tasks: faulty.clone() },
+        NextCase { tasks: with_task(faulty, made_task("zulu", .Ready)) },
+        NextCase { tasks: with_task(orphans, made_task("tidy", .Active)) },
+        NextCase { tasks: with_task(orphans, made_task("zulu", .Ready)) },
+        NextCase { tasks: orphans.clone() },
+        NextCase { tasks: orphans[1..].to_vec() },
+        NextCase { tasks: with_task(waves, made_task("zulu", .Ready)) },
+        NextCase { tasks: waves.clone() },
+        NextCase { tasks: [made_task("zeta", .Draft), made_task("beta", .Draft), made_task("done", .Done)] },
+        NextCase { tasks: [made_task("done", .Done)] },
+        NextCase { active: .Some("old"), tasks: [made_task("old", .Done), made_task("next", .Ready)] },
+        NextCase { active: .Some("deleted"), tasks: [made_task("old", .Done), made_task("next", .Ready)] },
+        NextCase { tasks: shuffled },
+        NextCase { active: .Some("login"), tasks: [task_in("login", .Active, "gone", 0)] },
+        NextCase { active: .Some("login"), tasks: [task_in("login", .Blocked, "basic", 1)] },
+        NextCase { tasks: [made_task("a", .Ready)], uncovered: [("a", "docs/\"x\"/**")] },
+        NextCase { tasks: ranked },
+        NextCase { tasks: prerequisite },
+        NextCase { tasks: [task_of("aaa", .Active, .Low), task_of("zzz", .Blocked, .Critical), task_of("ready", .Ready, .Critical)] },
+        NextCase { tasks: drafts.clone() },
+        NextCase { tasks: with_task(drafts, inherited) },
+        NextCase { tasks: [made_task("base", .Done), task_after("a-deep", .Ready, ["base"]), made_task("b-shallow", .Ready)] },
+    ]
+}
+
+priv fn with_task(tasks: [Task], task: Task) -> Vec<Task> {
+    let out = tasks.to_vec()
+    out.push(task.clone())
+    out
+}
+
+priv fn thrown_next(seed: u64, count: u64) -> Vec<NextCase> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<NextCase> = []
+    for _ in 0..count {
+        let one = NextCase { tasks: [] }
+        for id in NEXT_IDS {
+            let kind = g.below(15)
+            if kind == 0 { one.invalid.push(InvalidTask { id: id.clone(), problem: "Cannot read $id", hint: "Fix it" }) } else if kind < 9 { one.tasks.push(thrown_task(mut g, id)) }
+            if g.below(6) == 0 { one.claimed.push(id.clone()) }
+            if g.below(12) == 0 { one.uncovered.push((id.clone(), "$id/**")) }
+        }
+        for i in 1..one.tasks.len() {
+            let other = g.below(i + 1)
+            let kept = one.tasks[i].clone()
+            one.tasks[i] = one.tasks[other].clone()
+            one.tasks[other] = kept
+        }
+        if g.below(3) == 0 { one.active = .Some(NEXT_IDS[g.below(NEXT_IDS.len)].clone()) }
+        out.push(one)
+    }
+    out
+}
+
+priv fn thrown_task(mut g: std.rand.Rng, id: str) -> Task {
+    let task = task_in(id, NEXT_STATUSES[g.below(NEXT_STATUSES.len)], NEXT_PACKS[g.below(NEXT_PACKS.len)], g.below(3))
+    for _ in 0..g.below(3) { task.contract.depends.push(NEXT_IDS[g.below(NEXT_IDS.len)].clone()) }
+    if g.below(2) == 0 { task.contract.priority = .Some(PRIORITIES[g.below(PRIORITIES.len)].1) }
+    if g.below(8) == 0 { task.contract.criteria = [] }
+    if g.below(3) == 0 { task.record.question = .Some("Which \"API\"?") }
+    if g.below(2) == 0 {
+        let stages = ["implement", "red", "green", "design", "review"]
+        task.record.last_failure = .Some(FailedAttempt { stage: stages[g.below(stages.len)].clone(), at: "m", tree_hash: "", gates: thrown_gates(mut g) })
+        if g.below(4) == 0 { task.record.approvals.push(Approval { stage: "design", at: ["a", "m", "z"][g.below(3)].clone(), by: "Ada", state: ReviewedState { tree_hash: .None, artifact_hashes: Map.new() } }) }
+        if g.below(4) == 0 { task.record.notes.push(Note { at: ["a", "m", "z"][g.below(3)].clone(), text: "x", promoted: false, by: if g.below(2) == 0 { .Some(.Run) } else { .None } }) }
+    }
+    task
+}
+
+priv fn next_case_json(one: NextCase) -> std.json.Value {
+    let tasks: Vec<std.json.Value> = []
+    for task in one.tasks { tasks.push(members_json([("contract", contract_json(task.contract)), ("record", record_json(task.record))])) }
+    let invalid: Vec<std.json.Value> = []
+    for own in one.invalid { invalid.push(members_json([("id", clikit.str_json(own.id)), ("problem", clikit.str_json(own.problem)), ("hint", clikit.str_json(own.hint))])) }
+    let uncovered: Vec<std.json.Value> = []
+    for own in one.uncovered { uncovered.push(texts_json([own.0.clone(), own.1.clone()])) }
+    members_json([("active", clikit.opt_json(one.active)), ("tasks", js_list(tasks)), ("claimed", texts_json(one.claimed)), ("invalid", js_list(invalid)), ("uncovered", js_list(uncovered))])
+}
+
+/// The next action and the tasks that can start.
+priv fn next_line(one: NextCase, packs: [Pack]) -> str {
+    let input = NextInput { tasks: one.tasks.clone(), invalid: one.invalid.clone(), packs: packs.to_vec() }
+    if one.active is .Some(id) { input.active = .Some(ActivePointer { task: id.clone(), since: NEXT_AT.clone() }) }
+    for id in one.claimed { input.claimed.insert(id.clone()) }
+    for own in one.uncovered { input.uncovered_locks.insert(own.0.clone(), own.1.clone()) }
+    let candidates = one.tasks.clone().filter({ task => !one.claimed.contains(task.contract.id) })
+    let ids: Vec<str> = []
+    for task in startable_tasks(one.tasks, candidates) { ids.push(task.contract.id.clone()) }
+    "${compact_json(next_action_json(next_action(input)))} ${std.text.join(ids, " ")}"
+}
+
+priv fn compare_next(mut r: Recording, dir: str, title: str, cases: [NextCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let packs = builtin_packs()
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    for one in cases {
+        asked.push(next_case_json(one))
+        own.push(next_line(one, packs))
+    }
+    compare_lines(mut r, dir, title, "next-actions", asked, own)?
+}
+
+test "next: the next action and the tasks that can start are those of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-next")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("next-actions")?
+        compare_next(mut r, t.path(), "pinned", pinned_next())?
+        compare_next(mut r, t.path(), "thrown", thrown_next(91, RECORDED_NEXT))?
+        compare_next(mut r, t.path(), LIVE_TITLE, thrown_next(92, if is_live(r) { live_rounds(LIVE_NEXT) } else { 0 }))?
+        close_recording(r)?
+    }
+}

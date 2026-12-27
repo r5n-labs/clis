@@ -41,7 +41,7 @@ priv fn thrown_guard_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Valu
             10 | 11 => told(["sh", COMMIT_ALL]),
             12 => told(["sh", "git tag -f base"]),
             13 => told(["put", ".git/ari/active.json", "{\"since\":\"x\",\"task\":\"guarded\"}"]),
-            14 => if g.below(2) == 0 { told(["put", ".ari/tasks/guarded.json", GUARDED_RECORD]) } else { told(["remove", [".ari/tasks/guarded.json", ".git/ari/active.json"][g.below(2)].clone()]) },
+            14 => if g.below(2) == 0 { guarded_at_base() } else { told(["remove", [".ari/tasks/guarded.json", ".git/ari/active.json"][g.below(2)].clone()]) },
             15 | 16 | 17 => changed_since(["base", "HEAD"][g.below(2)], some_of(mut g, GUARD_FILES), some_of(mut g, GUARD_FILES[..3])),
             18 => told(["withheldText", text]),
             19 => told([["fileCopyMessages", "committableFileMessages"][g.below(2)].clone(), file, text]),

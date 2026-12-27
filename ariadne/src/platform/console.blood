@@ -1,0 +1,14 @@
+namespace ariadne
+
+/// The terminal of a command that prints a JSON document: nobody is asked there, wherever in the program
+/// a question would come up. It stands for the `jsonMode` of the TypeScript framework, so the command
+/// line provides it for `--json`.
+pub layer JsonConsole: clikit.Console needs { clikit.Console } {
+    fn attended() -> bool { false }
+    fn colour() -> bool { clikit.Console.colour() }
+    fn size() -> (u64, u64) { clikit.Console.size() }
+    fn open() -> clikit.RawConsole fails { std.sys.IoError } { clikit.Console.open()? }
+    fn draw(text: str) fails { std.sys.IoError } { clikit.Console.draw(text)? }
+    fn hear(mut raw: clikit.RawConsole, limit: Option<u64>) -> clikit.Heard fails { std.sys.IoError } { clikit.Console.hear(mut raw, limit)? }
+    fn close(move raw: clikit.RawConsole) fails { std.sys.IoError } { clikit.Console.close(move raw)? }
+}

@@ -1,0 +1,201 @@
+namespace ariadne
+
+priv const TASK_SINCE: str = "2026-01-05T10:00:00.000Z"
+/// The start of most scenarios: a repository with a few committed files and the tag `base`.
+priv const SEEDED: str = "git init -q; mkdir -p src docs .ari; echo a >src/a.txt; echo b >src/b.txt; echo d >docs/d.md; echo i >.gitignore; echo ignored >>.gitignore; echo '{}' >.ari/config.json; git add -A; git commit -qm base; git tag base\n"
+/// The commit of the tag `base` as the shell puts it into a record.
+priv const RECORDED_BASE: str = "\"$$(git rev-parse base)\""
+/// Asks for the workspace and for both reports.
+priv const SCOPE_QUESTIONS: str = "[[\"openActiveWorkspace\"],[\"checkScope\",false],[\"checkScope\",true]]"
+
+/// The shell script that writes the contract and the record of the task `id` with `status`. The contract
+/// is frozen as it is written.
+priv fn task_script(id: str, status: str, base: str, scope: str, pack: str) -> str {
+    let contract = "---\ntitle: \"Task $id\"\npack: \"$pack\"\nscope: $scope\n---\nA task of the tests.\n"
+    task_script_with(id, status, base, contract, hash_contract(contract))
+}
+
+priv fn task_script_with(id: str, status: str, base: str, contract: str, frozen: str) -> str {
+    let record = record_text(id, status, base, "\"$frozen\"")
+    "mkdir -p .ari/tasks; cat >.ari/tasks/$id.md <<'END'\n${contract}END\ncat >.ari/tasks/$id.json <<END\n$record\nEND\n"
+}
+
+/// The JSON of a record; `base` and `frozen` are JSON as well.
+priv fn record_text(id: str, status: str, base: str, frozen: str) -> str {
+    "{\"approvals\":[],\"attempts\":0,\"base\":$base,\"contractHash\":$frozen,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"$id\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"$status\"}"
+}
+
+/// The shell script that makes `id` the task of the working tree in the current directory.
+priv fn pointer_script(id: str) -> str {
+    "s=$$(git rev-parse --git-path ari); mkdir -p \"$$s\"; echo '{\"since\":\"$TASK_SINCE\",\"task\":\"$id\"}' >\"$$s/active.json\"\n"
+}
+
+/// A seeded repository with the active task `work`, whose scope is `scope`, and then `script`.
+priv fn working(name: str, scope: str, script: str) -> GitScenario {
+    GitScenario { name: name.clone(), script: "$SEEDED${task_script("work", "active", RECORDED_BASE, scope, "basic")}${pointer_script("work")}$script", questions: SCOPE_QUESTIONS.clone() }
+}
+
+/// A seeded repository without an active task that requires one, and then `script`.
+priv fn requiring(name: str, script: str) -> GitScenario {
+    GitScenario { name: name.clone(), script: "${SEEDED}echo '{\"requireTask\":true}' >.ari/config.json; git commit -qam require\n$script", questions: SCOPE_QUESTIONS.clone() }
+}
+
+/// The script of a commit that finishes the task `work` with `more` staged beside it.
+priv fn finishing(more: str) -> str {
+    "${task_script("work", "active", RECORDED_BASE, "[\"src/**\"]", "basic")}git add -A; git commit -qm work\n${task_script("work", "done", RECORDED_BASE, "[\"src/**\"]", "basic")}echo 2 >src/a.txt; git add -A\n$more"
+}
+
+/// The cases of the TypeScript tests of the scope check, and more.
+priv fn scope_scenarios() -> Vec<GitScenario> {
+    let out: Vec<GitScenario> = [
+        GitScenario { name: "no-ari", script: "git init -q; echo a >a.txt", questions: "[[\"checkScope\",false],[\"checkScope\",true]]" },
+        GitScenario { name: "idle", script: "${SEEDED}echo 2 >docs/d.md; git add -A", questions: SCOPE_QUESTIONS.clone() },
+        GitScenario { name: "broken-config", script: "${SEEDED}echo '{\"pack\":7}' >.ari/config.json", questions: SCOPE_QUESTIONS.clone() },
+        working("inside", "[\"src/**\"]", "echo 2 >src/a.txt; echo n >src/new.txt; echo x >ignored; git add src/a.txt"),
+        working("outside", "[\"src/**\"]", "echo 2 >src/a.txt; echo 2 >docs/d.md; echo n >new.txt; git add docs/d.md"),
+        working("staged-differs", "[\"src/**\"]", "echo 2 >docs/d.md; git add docs/d.md; echo d >docs/d.md; echo 2 >src/a.txt"),
+        working("moved-in", "[\"src/**\"]", "git mv docs/d.md src/d.md"),
+        working("moved-out", "[\"src/**\"]", "git mv src/a.txt docs/a.txt"),
+        working("moved-and-committed", "[\"src/**\"]", "git mv docs/d.md src/d.md; git commit -qm move; echo 3 >src/d.md"),
+        working("deleted", "[\"src/**\"]", "git rm -q docs/d.md; rm src/a.txt"),
+        working("deleted-and-back", "[\"src/**\"]", "git rm -q --cached docs/d.md; git rm -q src/a.txt; echo again >src/a.txt"),
+        working("intent-to-add", "[\"src/**\"]", "echo n >docs/n.md; git add -N docs/n.md"),
+        working("case", "[\"Src/**\",\"docs/D.md\"]", "echo 2 >src/a.txt; echo 2 >docs/d.md; git add -A"),
+        working("links", "[\"src/**\"]", "mkdir ../links-elsewhere; echo s >../links-elsewhere/s.txt; ln -s ../../links-elsewhere src/out; ln -s ../docs src/docs; ln -s src/a.txt top; echo 2 >src/docs/d.md; git add -A"),
+        working("file-becomes-link", "[\"src/**\"]", "rm docs/d.md src/a.txt; ln -s ../src/b.txt docs/d.md; ln -s b.txt src/a.txt; git add -A"),
+        working("directory-becomes-link", "[\"src/**\"]", "rm -r docs; ln -s src docs; git add -A"),
+        working("names", "[\"src/**\",\"..notes/*\"]", "mkdir -p ..notes 'docs/a b'; for f in 'docs/a b/ü.md' 'docs/\"q\".md' 'docs/-n' ..notes/x src/... 'docs/[x].md' 'docs/a\\b' \"docs/new\nline\"; do echo x >\"$$f\"; done; git add -A"),
+        working("negated-scope", "[\"src/**\",\"!src/b.txt\"]", "echo 2 >src/a.txt; echo 2 >src/b.txt; echo 2 >docs/d.md; git add -A"),
+        working("everything", "[\"**\"]", "echo 2 >docs/d.md; echo n >.hidden; mkdir .dot; echo n >.dot/x; git add -A"),
+        working("shallow", "[\"src/*\",\"*.md\"]", "mkdir src/deep; echo n >src/deep/x; echo n >x.md; echo n >docs/x.md; git add -A"),
+        working("ari-files", "[\"src/**\"]", "mkdir -p .ari/designs/sub .ari/knowledge .ari/packs .ari/snapshots; for f in designs/work.md designs/other.md designs/sneaky.test.ts designs/sub/CLAUDE.md knowledge/x.md knowledge/CLAUDE.md packs/own.yaml sneaky.ts tasks/other.md tasks/x.txt snapshots/s.json; do echo x >.ari/$$f; done; git add -A"),
+        working("submodule", "[\"src/**\"]", "git init -q ../submodule-source; (cd ../submodule-source; echo s >s.txt; git add -A; git commit -qm s); git submodule --quiet add ../submodule-source docs/module; git submodule --quiet add ../submodule-source src/module; git commit -qm modules; (cd docs/module; echo 2 >s.txt; git commit -qam 2); (cd src/module; echo untracked >u.txt)"),
+        GitScenario {
+            name: "ignored-submodule",
+            script: "${SEEDED}git init -q ../ignored-source; (cd ../ignored-source; echo s >s.txt; git add -A; git commit -qm s); git submodule --quiet add ../ignored-source docs/module; git config -f .gitmodules submodule.docs/module.ignore all; git add -A; git commit -qm module; git tag -f base >/dev/null\n${task_script("work", "active", RECORDED_BASE, "[\"src/**\"]", "basic")}${pointer_script("work")}(cd docs/module; echo 2 >s.txt; git commit -qam 2); git add -f docs/module",
+            questions: SCOPE_QUESTIONS.clone(),
+        },
+        working("changed-contract", "[\"src/**\"]", "echo more >>.ari/tasks/work.md; echo 2 >src/a.txt"),
+        working("changed-contract-outside", "[\"src/**\"]", "echo more >>.ari/tasks/work.md; echo 2 >docs/d.md; git add -A"),
+        working("changed-contract-only", "[\"src/**\"]", "git add -A; git commit -qm work; echo more >>.ari/tasks/work.md"),
+        working("contract-with-other-line-ends", "[\"src/**\"]", "awk '{printf \"%s\\r\\n\", $$0}' .ari/tasks/work.md >c; mv c .ari/tasks/work.md; echo 2 >src/a.txt"),
+        working("contract-gone", "[\"src/**\"]", "rm .ari/tasks/work.md"),
+        working("record-gone", "[\"src/**\"]", "rm .ari/tasks/work.json; echo 2 >docs/d.md"),
+        working("both-gone", "[\"src/**\"]", "rm .ari/tasks/work.md .ari/tasks/work.json; echo 2 >docs/d.md"),
+        working("broken-contract", "[\"src/**\"]", "echo x >.ari/tasks/work.md"),
+        working("broken-record", "[\"src/**\"]", "echo '{}' >.ari/tasks/work.json"),
+        working("broken-pointer", "[\"src/**\"]", "echo '{\"task\":7}' >.git/ari/active.json"),
+        working("empty-scope", "[]", "echo 2 >docs/d.md"),
+        working("worktree", "[\"src/**\"]", "git add -A; git commit -qm work; git worktree add -q ../worktree-linked -b linked; echo 2 >docs/d.md"),
+        GitScenario { name: "worktree-linked", script: "test -f .git\n${pointer_script("work")}echo 2 >src/a.txt; echo 3 >docs/d.md; git add src", questions: SCOPE_QUESTIONS.clone() },
+    ]
+    for status in ["draft", "ready", "blocked", "done"] {
+        out.push(GitScenario { name: "status-$status", script: "$SEEDED${task_script("work", status, RECORDED_BASE, "[\"src/**\"]", "basic")}${pointer_script("work")}echo 2 >docs/d.md; git add docs", questions: SCOPE_QUESTIONS.clone() })
+        out.push(GitScenario { name: "gone-$status", script: "$SEEDED${task_script("work", status, RECORDED_BASE, "[\"src/**\"]", "basic")}${pointer_script("work")}rm .ari/tasks/work.md", questions: SCOPE_QUESTIONS.clone() })
+    }
+    out.push(GitScenario { name: "no-base", script: "$SEEDED${task_script("work", "active", "null", "[\"src/**\"]", "basic")}${pointer_script("work")}echo 2 >docs/d.md; git commit -qam later; echo 2 >src/a.txt", questions: SCOPE_QUESTIONS.clone() })
+    out.push(GitScenario { name: "wrong-base", script: "$SEEDED${task_script("work", "active", "\"${"0".repeat(40)}\"","[\"src/**\"]", "basic")}${pointer_script("work")}echo 2 >docs/d.md; git add docs", questions: "[[\"checkScope\",true]]", live: "[[\"checkScope\",false]]" })
+    for (name, pack, more) in [
+        ("sdlc", "sdlc", ""), ("unknown-pack", "nope", ""), ("own-pack", "drawn", "printf 'name: drawn\\ndescription: d\\nstages:\\n  - name: build\\n    instruction: Draw {id}.\\n    gates: [{ kind: artifact, path: \".ari/designs/{id}.svg\", minBytes: 1 }, { kind: artifact, path: \"docs/{id}.md\", minBytes: 1 }]\\n' >.ari/packs/drawn.yaml\n"),
+        ("broken-pack", "sdlc", "echo 'name: [' >.ari/packs/bad.yaml\n"),
+    ] {
+        out.push(GitScenario {
+            name: "pack-$name",
+            script: "${SEEDED}mkdir -p .ari/packs .ari/designs docs\n$more${task_script("work", "active", RECORDED_BASE, "[\"src/**\"]", pack)}${pointer_script("work")}for f in .ari/designs/work.md .ari/designs/work.svg .ari/designs/other.md docs/work.md; do echo x >$$f; done; git add -A",
+            questions: SCOPE_QUESTIONS.clone(),
+        })
+    }
+    for s in requiring_scenarios() { out.push(s.clone()) }
+    out
+}
+
+/// Repositories that require a task and have none that is active: commits that finish one, and others.
+priv fn requiring_scenarios() -> Vec<GitScenario> {
+    let done = task_script("work", "done", RECORDED_BASE, "[\"src/**\"]", "basic")
+    let other = task_script("other", "done", RECORDED_BASE, "[\"docs/**\"]", "basic")
+    [
+        requiring("required-clean", "true"), requiring("required-unstaged", "echo 2 >src/a.txt"), requiring("required-staged", "echo 2 >src/a.txt; git add -A"),
+        requiring("required-ari-only", "mkdir .ari/designs; echo x >.ari/designs/w.md; git add -A"), requiring("required-draft", "${task_script("work", "ready", "null", "[\"src/**\"]", "basic")}git add -A"),
+        requiring("finishing", finishing("true")), requiring("finishing-stray", finishing("echo 2 >docs/d.md; echo x >.ari/sneaky.ts; git add -A")), requiring("finishing-unstaged-stray", finishing("echo 2 >docs/d.md")),
+        requiring("finishing-new-task", "${done}echo 2 >src/a.txt; git add -A"), requiring("finishing-two", "$done${other}echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-again", "${done}git add -A; git commit -qm finished; echo ' ' >>.ari/tasks/work.json; echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-without-contract", "${done}echo 2 >src/a.txt; git add .ari/tasks/work.json src"),
+        requiring("finishing-broken-contract", "${done}echo x >.ari/tasks/work.md; git add -A"),
+        requiring("finishing-broken-record", "${done}echo '{' >.ari/tasks/work.json; echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-other-record", "${done}echo '[\"done\"]' >.ari/tasks/work.json; echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-null-record", "${done}echo '{\"status\":null}' >.ari/tasks/work.json; echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-minimal-record", "${done}echo '{\"status\":\"done\"}' >.ari/tasks/work.json; echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-odd-name", "${done}mv .ari/tasks/work.json .ari/tasks/Work_1.json; mv .ari/tasks/work.md .ari/tasks/Work_1.md; echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-deleted-record", "${done}git add -A; git commit -qm finished; git rm -q .ari/tasks/work.json; echo 2 >src/a.txt; git add -A"),
+        requiring("finishing-first-commit", "$done"),
+        GitScenario { name: "finishing-unborn", script: "git init -q; mkdir -p src .ari; echo a >src/a.txt; echo d >d.md; echo '{\"requireTask\":true}' >.ari/config.json\n${task_script("work", "done", "null", "[\"src/**\"]", "basic")}git add -A", questions: SCOPE_QUESTIONS.clone() },
+    ]
+}
+
+/// What Blood gives for the question `name` of the query `hook-answers`.
+priv fn hook_answer(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let text = match name {
+        "checkScope" => compact_json(scope_report_json(check_scope(root, args[0].as_bool() ?? false)?)),
+        "governing" => governing_text(root, args)?,
+        "holdsProject" => return .Bool(holds_project(join_path(root, text_at(args, 0)))?),
+        "openActiveWorkspace" => compact_json(shown_workspace(open_active_workspace(root)?)),
+        _ => fail plain_fault("No question $name"),
+    }
+    clikit.str_json(text)
+}
+
+priv fn shown_workspace(w: ActiveWorkspace) -> std.json.Value {
+    let task: std.json.Value = .Null
+    if w.task is .Some(t) { task = js_object([("id", clikit.str_json(t.contract.id)), ("scope", texts_json(t.contract.scope)), ("status", clikit.str_json(name_of(TASK_STATUSES, t.record.status)))]) }
+    js_object([
+        ("drift", clikit.opt_json(w.drift)), ("mainCheckout", clikit.str_json(w.main_checkout)), ("requireTask", .Bool(w.config.require_task)), ("root", clikit.str_json(w.root)),
+        ("state", clikit.str_json(w.state)), ("task", task),
+    ])
+}
+
+priv fn hook_answer_lines(dir: str, scenarios: [GitScenario], live: bool) -> Vec<str> needs { Store, clikit.Sys } fails { std.json.Bad } {
+    answer_lines(dir, scenarios, live) { root, name, args => thrown_line(try hook_answer(root, name, args)) }?
+}
+
+/// The git commands of each answer in one order: TypeScript starts some of them at the same time.
+priv fn with_sorted_commands(lines: [str]) -> str {
+    let out: Vec<str> = []
+    for line in lines {
+        if !line.contains(" git <") {
+            out.push(line.clone())
+            continue
+        }
+        let commands = line.split("\n")
+        commands.sort_by { a, b => utf16_cmp(a, b) }
+        out.push(std.text.join(commands, "\n"))
+    }
+    std.text.join(out, "\n")
+}
+
+/// Builds `scenarios` in the home directory `dir`, asks TypeScript and Blood the same questions about
+/// them, and compares the answers and the git commands that each ran.
+priv fn assert_same_hook_answers(mut r: Recording, dir: str, scenarios: [GitScenario]) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
+    }
+    provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+        let expected = answer(mut r, "answers", dir, "hook-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
+        assert expected.contains(" git <")
+        assert_same("answers", expected, with_sorted_commands(hook_answer_lines(dir, scenarios, false)?).replace(dir, "<dir>"))
+        if is_live(r) {
+            let more = reference_text(r, dir, "hook-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
+            assert_same("answers of git", more, with_sorted_commands(hook_answer_lines(dir, scenarios, true)?).replace(dir, "<dir>"))
+        }
+    }
+}
+
+test "scope: every report and every active task is that of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("scope-answers")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-scope")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_hook_answers(mut r, real_path(t.path())?, scope_scenarios())?
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,87 @@
+namespace ariadne
+
+priv const OPENSSH_SUFFIX: str = "@openssh.com"
+priv const CERTIFICATE_SUFFIX: str = "-cert-v01@openssh.com"
+/// What the types of plain keys start with.
+priv const PLAIN_KEY_PREFIXES: [str; 2] = ["ssh-", "ecdsa-sha2-"]
+priv const FINGERPRINT_PREFIX: str = "SHA256:"
+priv const MAX_BASE64_PADDING: u64 = 2
+
+/// The type of a public SSH key and the key in base64, `PublicKey` of public-key.ts.
+@derive(std.Eq, std.Show)
+priv struct SignerKey {
+    key_type: str
+    key: str
+}
+
+/// `parsePublicKey`: the key at the start of `text`, or none. What follows it is a comment.
+priv fn signer_key(text: str) -> Option<SignerKey> {
+    let end = signer_blank_from(text, 0)
+    let start = signer_after_blanks(text, end)
+    let key_type = text[..end]
+    let key = text[start..signer_blank_from(text, start)]
+    if !is_signer_key_type(key_type) || signer_base64_digits(key) == 0 || !is_signer_base64(key) { return .None }
+    .Some(SignerKey { key_type: key_type.clone(), key: key.clone() })
+}
+
+/// `keyFingerprint`: the fingerprint of a public key as `ssh-keygen -l` shows it.
+priv fn signer_fingerprint(public_key: str) -> str {
+    let key: str = if signer_key(public_key) is .Some(own) { own.key.clone() } else { "" }
+    "$FINGERPRINT_PREFIX${std.enc.base64_str(std.crypto.sha256(signer_base64_bytes(key)), .StandardNoPad)}"
+}
+
+/// Where the first space or tab of `text` from `from` on stands, or the end of `text`.
+priv fn signer_blank_from(text: str, from: u64) -> u64 {
+    let at = from
+    while at < text.len() && !is_blank_byte(text.byte(at)) { at += 1 }
+    at
+}
+
+/// The first place of `text` from `from` on that is no space or tab.
+priv fn signer_after_blanks(text: str, from: u64) -> u64 {
+    let at = from
+    while at < text.len() && is_blank_byte(text.byte(at)) { at += 1 }
+    at
+}
+
+/// Whether `text` is the name of a kind of key that ari knows: `ssh-…`, `ecdsa-sha2-…`,
+/// `sk-…@openssh.com` or `…-cert-v01@openssh.com`.
+priv fn is_signer_key_type(text: str) -> bool {
+    for prefix in PLAIN_KEY_PREFIXES {
+        if text.starts_with(prefix) && is_signer_key_name(text[prefix.len()..]) { return true }
+    }
+    if text.ends_with(CERTIFICATE_SUFFIX) && is_signer_key_name(text[..text.len() - CERTIFICATE_SUFFIX.len()]) { return true }
+    let long = text.len() > SK_PREFIX.len() + OPENSSH_SUFFIX.len()
+    long && text.starts_with(SK_PREFIX) && text.ends_with(OPENSSH_SUFFIX) && is_signer_key_name(text[SK_PREFIX.len()..text.len() - OPENSSH_SUFFIX.len()])
+}
+
+/// `/^[a-z0-9-]+$/`.
+priv fn is_signer_key_name(text: str) -> bool {
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if !is_lower_letter(b) && !is_digit(b) && b != '-' { return false }
+    }
+    !text.is_empty()
+}
+
+/// Whether `text` is digits of base64 and at most two `=` behind them, whatever its length.
+priv fn is_signer_base64(text: str) -> bool {
+    let digits = signer_base64_digits(text)
+    if text.len() - digits > MAX_BASE64_PADDING { return false }
+    for i in digits..text.len() { if text.byte(i) != '=' { return false } }
+    true
+}
+
+/// How many digits of base64 `text` starts with.
+priv fn signer_base64_digits(text: str) -> u64 {
+    let at: u64 = 0
+    while at < text.len() && (is_letter(text.byte(at)) || is_digit(text.byte(at)) || text.byte(at) == '+' || text.byte(at) == '/') { at += 1 }
+    at
+}
+
+/// `Buffer.from(text, "base64")` for a text that `is_signer_base64` takes: bits that fill no byte are dropped.
+priv fn signer_base64_bytes(text: str) -> Vec<u8> {
+    let digits = signer_base64_digits(text)
+    let whole = if digits % BASE64_BLOCK == 1 { digits - 1 } else { digits }
+    std.enc.base64_decode_vec_with(text[..whole], .Standard, .Lenient) ?? []
+}

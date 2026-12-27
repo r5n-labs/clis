@@ -1,0 +1,125 @@
+namespace ariadne
+
+/// A command that ari runs, and what it is called in the evidence.
+@derive(std.Eq, std.Show)
+priv struct CommandSpec {
+    name: str
+    run: str
+    timeout_seconds: f64
+}
+
+/// `CheckRun`: evidence as `ari verify` reports it, without what differs from run to run.
+@derive(std.Eq, std.Show)
+priv struct CheckRun {
+    name: str
+    command: str
+    expect: StageExpectation
+    ok: bool
+    exit_code: Option<u64>
+    timed_out: bool
+    output_tail: str
+}
+
+priv const MS_PER_TENTH: u64 = 100
+priv const TENTHS_PER_SECOND: u64 = 10
+priv const EXACT_MS_PER_SECOND: f64 = 1000.0
+
+/// The checks of a contract as commands.
+priv fn command_specs(checks: [CheckSpec]) -> Vec<CommandSpec> {
+    let out: Vec<CommandSpec> = []
+    for check in checks { out.push(CommandSpec { name: check.name.clone(), run: check.run.clone(), timeout_seconds: check.timeout_seconds }) }
+    out
+}
+
+/// `runSpecs`: runs `specs` one after the other in the directory `cwd`. With a `label`, `Progress` hears of
+/// each start and of each command that did not do what was expected. Whoever runs commands from the
+/// configuration asks for trust in it first.
+priv fn run_specs(specs: [CommandSpec], expect: StageExpectation, cwd: str, label: Option<str>) -> Vec<CheckEvidence> needs { Programs, Progress } fails { clikit.Fault } {
+    let out: Vec<CheckEvidence> = []
+    for spec in specs {
+        if label is .Some(text) { Progress.tell(start_message(text, spec)) }
+        let evidence = check_evidence(spec.name, expect, run_command(spec.run, cwd, spec.timeout_seconds)?)
+        if label is .Some(text) && !evidence.ok { Progress.tell(end_message(text, evidence)) }
+        out.push(evidence)
+    }
+    out
+}
+
+/// `checkEvidence`: whether `outcome` is what the stage expects. A command that was killed, ran out of time
+/// or could not run is neither a pass nor a failure.
+priv fn check_evidence(name: str, expect: StageExpectation, move outcome: CommandOutcome) -> CheckEvidence {
+    let ok = match expect {
+        .Pass => command_passed(outcome),
+        .Fail => command_failed(outcome),
+    }
+    CheckEvidence { name: name.clone(), expect, ok, outcome }
+}
+
+/// `checkRun`.
+priv fn check_run(evidence: CheckEvidence) -> CheckRun {
+    CheckRun {
+        name: evidence.name.clone(),
+        command: evidence.outcome.command.clone(),
+        expect: evidence.expect,
+        ok: evidence.ok,
+        exit_code: evidence.outcome.exit_code,
+        timed_out: evidence.outcome.timed_out,
+        output_tail: evidence.outcome.output_tail.clone(),
+    }
+}
+
+/// `run` with the members in the order in which TypeScript makes them.
+priv fn check_run_json(run: CheckRun) -> std.json.Value {
+    let code: std.json.Value = if run.exit_code is .Some(n) { count_json(n) } else { .Null }
+    js_object([
+        ("command", clikit.str_json(run.command)),
+        ("exitCode", code),
+        ("expect", clikit.str_json(name_of(STAGE_EXPECTATIONS, run.expect))),
+        ("name", clikit.str_json(run.name)),
+        ("ok", std.json.Value.Bool(run.ok)),
+        ("outputTail", clikit.str_json(run.output_tail)),
+        ("timedOut", std.json.Value.Bool(run.timed_out)),
+    ])
+}
+
+/// `describeCheck`: what a command should have done and what it did.
+priv fn describe_check(evidence: CheckEvidence) -> str {
+    "${evidence.name} should ${name_of(STAGE_EXPECTATIONS, evidence.expect)} but ${outcome_text(evidence.outcome)}"
+}
+
+/// `failingChecks`: what is wrong with each of `evidence` that is not as expected.
+priv fn failing_checks(evidence: [CheckEvidence]) -> Vec<str> {
+    let out: Vec<str> = []
+    for one in evidence {
+        if !one.ok { out.push(describe_check(one)) }
+    }
+    out
+}
+
+priv fn outcome_text(outcome: CommandOutcome) -> str {
+    if outcome.timed_out { return "timed out after ${outcome.duration_ms} ms" }
+    let .Some(code) = outcome.exit_code else { return "was killed by a signal" }
+    if command_unrunnable(outcome) { return "could not run (exit code $code)" }
+    if command_killed(outcome) { "was killed by a signal (exit code $code)" } else { "exited with $code" }
+}
+
+/// What `announcedProgress` says when `spec` starts.
+priv fn start_message(label: str, spec: CommandSpec) -> str {
+    "$label: ${spec.name} started (timeout ${js_number(spec.timeout_seconds)} s): ${spec.run}"
+}
+
+/// What `announcedProgress` says when a command ends in another way than expected.
+priv fn end_message(label: str, evidence: CheckEvidence) -> str {
+    let duration = if evidence.outcome.timed_out { "" } else { " after ${seconds_text(evidence.outcome.duration_ms)} s" }
+    "$label: ${describe_check(evidence)}$duration"
+}
+
+/// `(ms / 1000).toFixed(1)`. A half goes up or down by the double that stands for it, which `fma` tells.
+priv fn seconds_text(ms: u64) -> str {
+    let down = ms / MS_PER_TENTH
+    let rest = ms % MS_PER_TENTH
+    let exact = ms.to_f64()
+    let up = rest * 2 > MS_PER_TENTH || rest * 2 == MS_PER_TENTH && std.f64.fma(exact / EXACT_MS_PER_SECOND, EXACT_MS_PER_SECOND, -exact) >= 0.0
+    let tenths: u64 = if up { down + 1 } else { down }
+    "${tenths / TENTHS_PER_SECOND}.${tenths % TENTHS_PER_SECOND}"
+}

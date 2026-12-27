@@ -25,6 +25,17 @@ priv struct NextAction {
     commands: Vec<str>
 }
 
+/// `action` with the members in the order in which TypeScript makes them.
+priv fn next_action_json(action: NextAction) -> std.json.Value {
+    js_object([
+        ("action", clikit.str_json(name_of(NEXT_ACTION_KINDS, action.action))),
+        ("commands", texts_json(action.commands)),
+        ("instruction", clikit.str_json(action.instruction)),
+        ("stage", clikit.opt_json(action.stage)),
+        ("task", clikit.opt_json(action.task)),
+    ])
+}
+
 priv const NEW_TASK_COMMAND: str = "ari task --new \"<title>\""
 
 priv fn start_command(id: str) -> str {
