@@ -4,6 +4,7 @@ import { approveQueries } from "./reference-approve";
 import { cliQueries } from "./reference-cli";
 import { commandQueries } from "./reference-commands";
 import { decisionQueries } from "./reference-decisions";
+import { doctorSetupQueries } from "./reference-doctor-setup";
 import { echoQueries } from "./reference-echo";
 import { formatQueries } from "./reference-formats";
 import { gateQueries } from "./reference-gates";
@@ -67,6 +68,7 @@ const queries: Record<string, Query> = {
   ...hookEventQueries,
   ...hookQueries,
   ...importQueries,
+  ...doctorSetupQueries,
   ...installQueries,
   ...installationQueries,
   ...journalQueries,

@@ -189,6 +189,7 @@ priv fn install_step(root: str, name: str, args: [std.json.Value]) -> Option<std
     let project = join_path(root, TEST_PROJECT)
     match name {
         "commands" => .Some(target_commands_json()),
+        "doctorSetup" => doctor_setup_step(root, text_at(args, 0), args)?,
         "known" => .Some(install_state_json(install_state_with(project, if args[0].as_bool() ?? false { .Some(read_ari_config(project)?) } else { .None })?)),
         "legacyState" => .Some(legacy_state_json(detect_legacy_state(if args[0].as_bool() ?? false { .Some(project) } else { .None })?)),
         "selfCheck" => {

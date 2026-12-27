@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
+import { doctorSetupActs } from "./reference-doctor-setup";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { managedActs } from "./reference-managed";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
@@ -56,6 +57,7 @@ async function installActs(root: string): Promise<Record<string, Act>> {
   const { readConfig } = await loadSource("services/store.ts");
   return {
     ...(await managedActs(root)),
+    ...(await doctorSetupActs(root)),
     commands: () =>
       TARGET_KINDS.flatMap((kind) =>
         [null, "codex"].map((agent) => [installCommand({ agent, kind }), undoCommand({ agent, kind })]),
