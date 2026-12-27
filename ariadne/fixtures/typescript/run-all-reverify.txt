@@ -700,7 +700,7 @@ $ ari run --all --json
 = 1
 -- gates
 -- counts
-   1 c
+1 c
 $ ari run --all --json
 {
   "branch": "ari/integration",
@@ -838,9 +838,9 @@ branch refs/heads/ari/task/b
 !! .ari-worktrees/
 -- gates
 -- counts
-   2 a
-   3 b
-   1 c
+2 a
+3 b
+1 c
 $ ari run --all --json
 {
   "branch": "ari/integration",
@@ -958,7 +958,7 @@ branch refs/heads/ari/task/b
 !! .ari-worktrees/
 -- gates
 -- counts
-   2 a
-   3 b
-   1 c
+2 a
+3 b
+1 c
 exit 0

@@ -49,8 +49,12 @@ kill_ari first
 worker_of a
 begin second run --all --workers 2 --json
 meets newest_says '"kind": "adopted"'
+one STOP second.pid
 one KILL a.worker
+one_gone a.worker
 : >"$HOME/release"
+group_gone a.leader
+one CONT second.pid
 end second
 lives a
 state
