@@ -28,7 +28,7 @@ const attempt = (run: () => void): void => {
   }
 };
 
-async function acts(root: string): Promise<Record<string, Act>> {
+export async function managedActs(root: string): Promise<Record<string, Act>> {
   const install = await loadSource("services/hooks/install.ts");
   const user = await loadSource("services/hooks/user-hooks.ts");
   const receipts = await loadSource("services/hooks/install-receipt.ts");
@@ -158,7 +158,7 @@ export const managedQueries: Record<string, Query> = {
     const steps = JSON.parse(inputFile(0)) as Step[];
     const told = answeredAtHome(root, join(root, HOME), steps);
     if (told !== null) return told;
-    const known = await acts(root);
+    const known = await managedActs(root);
     const lines: string[] = [];
     for (const [name, ...args] of steps) {
       const act = known[name];

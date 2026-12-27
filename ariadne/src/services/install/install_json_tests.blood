@@ -1,0 +1,164 @@
+namespace ariadne
+
+priv fn opt_agent_json(agent: Option<HookAgent>) -> std.json.Value {
+    if agent is .Some(a) { clikit.str_json(name_of(HOOK_AGENTS, a)) } else { .Null }
+}
+
+priv fn hook_agents_json(agents: [HookAgent]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for agent in agents { out.push(opt_agent_json(.Some(agent))) }
+    js_list(out)
+}
+
+priv fn roles_json(roles: [AgentRole]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for role in roles { out.push(clikit.str_json(name_of(AGENT_ROLES, role))) }
+    js_list(out)
+}
+
+priv fn problem_json(problem: Option<TargetProblem>) -> std.json.Value {
+    let .Some(p) = problem else { return .Null }
+    js_object([("hint", clikit.str_json(p.hint)), ("message", clikit.str_json(p.message))])
+}
+
+priv fn agent_info_json(info: AgentInfo) -> std.json.Value {
+    js_object([
+        ("agent", opt_agent_json(.Some(info.agent))), ("binaries", texts_json(info.binaries)), ("binary", clikit.opt_json(info.binary)), ("kinds", texts_json([HOOKS_LABEL])),
+        ("label", clikit.str_json(info.label)), ("path", clikit.opt_json(info.path)), ("preset", .Bool(info.preset)), ("support", clikit.str_json(name_of(AGENT_SUPPORTS, info.support))),
+        ("version", clikit.opt_json(info.version)),
+    ])
+}
+
+priv fn target_state_json(t: TargetState) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("agent", opt_agent_json(t.agent)), ("file", clikit.str_json(t.file)), ("id", clikit.str_json(t.id)), ("kind", clikit.str_json(name_of(TARGET_KINDS, t.kind))),
+        ("problem", problem_json(t.problem)), ("scope", clikit.str_json("project")), ("status", clikit.str_json(name_of(TARGET_STATUSES, t.status))),
+    ]
+    if t.settings_pending { members.push(("settingsPending", .Bool(true))) }
+    if t.untracked { members.push(("untracked", .Bool(true))) }
+    js_object(members)
+}
+
+priv fn hook_manager_json(manager: Option<GitHookManager>) -> std.json.Value {
+    let .Some(m) = manager else { return .Null }
+    js_object([("hint", clikit.str_json(m.hint)), ("lines", texts_json(m.lines)), ("name", clikit.str_json(m.name)), ("runsAri", .Bool(m.runs_ari))])
+}
+
+priv fn legacy_findings_json(findings: LegacyFindings) -> std.json.Value {
+    js_object([("mcp", texts_json(findings.mcp)), ("scope", clikit.str_json(name_of(INSTALL_SCOPES, findings.scope))), ("skills", texts_json(findings.skills))])
+}
+
+priv fn legacy_state_json(legacy: LegacyState) -> std.json.Value {
+    let servers: Vec<std.json.Value> = []
+    for s in legacy.claude { servers.push(js_object([("file", clikit.str_json(s.file)), ("fix", clikit.str_json(s.fix)), ("project", clikit.opt_json(s.project))])) }
+    js_object([("claude", js_list(servers)), ("project", legacy_findings_json(legacy.project)), ("user", legacy_findings_json(legacy.user))])
+}
+
+priv fn configured_json(name: str, roles: [AgentRole], model: Option<str>) -> Vec<(str, std.json.Value)> {
+    [("model", clikit.opt_json(model)), ("name", clikit.str_json(name)), ("roles", roles_json(roles))]
+}
+
+priv fn commands_json(commands: [Vec<str>]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for argv in commands { out.push(texts_json(argv)) }
+    js_list(out)
+}
+
+/// `state` as TypeScript holds it.
+priv fn install_state_json(state: InstallState) -> std.json.Value {
+    let agents: Vec<std.json.Value> = []
+    for info in state.agents { agents.push(agent_info_json(info)) }
+    let configured: Vec<std.json.Value> = []
+    for a in state.configured { configured.push(js_object(configured_json(a.name, a.roles, a.model))) }
+    let instructions: Vec<std.json.Value> = []
+    for hidden in state.instructions { instructions.push(js_object([("file", clikit.str_json(hidden.file)), ("line", clikit.str_json(hidden.line))])) }
+    let packs: Vec<std.json.Value> = []
+    for p in state.packs { packs.push(js_object([("description", clikit.str_json(p.description)), ("name", clikit.str_json(p.name))])) }
+    let targets: Vec<std.json.Value> = []
+    for t in state.targets { targets.push(target_state_json(t)) }
+    js_object([
+        ("agents", js_list(agents)), ("configInvalid", .Bool(state.config_invalid)), ("configured", js_list(configured)), ("gitHooksDirectory", clikit.str_json(state.git_hooks_directory)),
+        ("hookManager", hook_manager_json(state.hook_manager)), ("initialised", .Bool(state.initialised)), ("instructions", js_list(instructions)), ("legacy", legacy_state_json(state.legacy)),
+        ("pack", clikit.opt_json(state.pack)), ("packs", js_list(packs)), ("root", clikit.str_json(state.root)),
+        ("routing", js_object([("review", agent_ref_json(state.routing.review)), ("reviewCommand", clikit.opt_json(state.routing.review_command)), ("task", agent_ref_json(state.routing.task))])),
+        ("runSetup", commands_json(state.run_setup)), ("signingRequired", .Bool(state.signing_required)), ("targets", js_list(targets)),
+    ])
+}
+
+priv fn routing_choice_json(routing: Option<RoutingChoice>) -> std.json.Value {
+    let .Some(choice) = routing else { return .Null }
+    js_object([("review", agent_ref_json(.Some(choice.review.clone()))), ("task", agent_ref_json(.Some(choice.task.clone())))])
+}
+
+/// `answers` as TypeScript holds them. The setup of the signatures only passes through a plan, so it is a mark.
+priv fn install_answers_json(answers: InstallAnswers) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("agents", hook_agents_json(answers.agents)), ("init", .Bool(answers.init)), ("pack", clikit.opt_json(answers.pack)), ("recommended", .Bool(answers.recommended)),
+        ("routing", routing_choice_json(answers.routing)), ("targets", texts_json(answers.targets)),
+    ]
+    if answers.signing.is_some() { members.push(("signing", .Bool(true))) }
+    if answers.run_setup is .Some(argv) { members.push(("runSetup", texts_json(argv))) }
+    js_object(members)
+}
+
+priv fn install_warnings_json(warnings: [InstallWarning]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for w in warnings {
+        out.push(js_object([("code", clikit.str_json(name_of(WARNING_CODES, w.code))), ("drop", texts_json(w.drop)), ("fix", clikit.str_json(w.fix)), ("message", clikit.str_json(w.message))]))
+    }
+    js_list(out)
+}
+
+priv fn install_plan_json(plan: InstallPlan) -> std.json.Value {
+    let targets: Vec<std.json.Value> = []
+    for t in plan.targets {
+        targets.push(js_object([
+            ("agent", opt_agent_json(t.agent)), ("file", clikit.str_json(t.file)), ("id", clikit.str_json(t.id)), ("kind", clikit.str_json(name_of(TARGET_KINDS, t.kind))),
+            ("scope", clikit.str_json("project")), ("skip", clikit.opt_json(t.skip)),
+        ]))
+    }
+    let members: Vec<(str, std.json.Value)> = [
+        ("init", .Bool(plan.init)), ("pack", clikit.opt_json(plan.pack)), ("routing", routing_choice_json(plan.routing)), ("targets", js_list(targets)), ("warnings", install_warnings_json(plan.warnings)),
+    ]
+    if plan.signing.is_some() { members.push(("signing", .Bool(true))) }
+    if plan.run_setup is .Some(argv) { members.push(("runSetup", texts_json(argv))) }
+    js_object(members)
+}
+
+priv fn target_options_json(options: [TargetOption]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for o in options {
+        let status: std.json.Value = if o.status is .Some(s) { clikit.str_json(name_of(TARGET_STATUSES, s)) } else { .Null }
+        out.push(js_object([
+            ("agent", opt_agent_json(o.agent)), ("file", clikit.str_json(o.file)), ("id", clikit.str_json(o.id)), ("kind", clikit.str_json(name_of(TARGET_KINDS, o.kind))), ("pending", .Bool(o.pending)),
+            ("problem", problem_json(o.problem)), ("scope", clikit.str_json("project")), ("skip", clikit.opt_json(o.skip)), ("status", status),
+        ]))
+    }
+    js_list(out)
+}
+
+/// What a plan and its questions read from `state` for `answers`.
+priv fn planned_json(state: InstallState, answers: InstallAnswers) -> std.json.Value {
+    let candidates: Vec<std.json.Value> = []
+    for c in routing_candidates(state, answers.agents) {
+        let members = configured_json(c.name, c.roles, c.model)
+        members.push(("configured", .Bool(c.configured)))
+        candidates.push(js_object(members))
+    }
+    let drops: Vec<std.json.Value> = []
+    for d in duplicate_drops(state, answers.targets) { drops.push(js_object([("id", clikit.str_json(d.id)), ("reason", clikit.str_json(d.reason))])) }
+    js_object([
+        ("candidates", texts_json(candidate_targets(state, answers.agents, answers.init))), ("drops", js_list(drops)), ("options", target_options_json(target_options(state, answers.agents, answers.init))),
+        ("preselected", texts_json(preselected_targets(state, answers.agents, answers.init))), ("relevant", hook_agents_json(relevant_agents(state))), ("routing", js_list(candidates)),
+        ("warnings", install_warnings_json(install_warnings(state, answers))),
+    ])
+}
+
+/// The two lines of the query `installation-plans` for one plan.
+priv fn planned_lines(state: InstallState, answers: InstallAnswers) -> Vec<str> {
+    let plan: Result<std.json.Value, clikit.Fault> = match (try plan_install(state, answers)) {
+        .Ok(made) => .Ok(install_plan_json(made)),
+        .Err(f) => .Err(f.clone()),
+    }
+    ["ok ${js_trimmed_end(stable_line(planned_json(state, answers)))}", if plan is .Ok(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { thrown_line(plan) }]
+}
