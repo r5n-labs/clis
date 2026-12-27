@@ -66,30 +66,14 @@ priv fn fitted_text(lines: [str]) -> str {
     std.text.join(out, "\n")
 }
 
-/// `wrap`: `text` in lines of at most `width` cells. A longer word has a line of its own.
-priv fn wrapped(text: str, width: u64) -> Vec<str> {
-    let lines: Vec<str> = []
-    for paragraph in text.split("\n") {
-        let line = ""
-        for word in paragraph.split(" ") {
-            let next = if line.is_empty() { word.clone() } else { "$line $word" }
-            if !line.is_empty() && std.text.str_width(clikit.strip_vt(next)) > width {
-                lines.push(line)
-                line = word.clone()
-            } else {
-                line = next
-            }
-        }
-        if !line.is_empty() { lines.push(line) }
-    }
-    lines
-}
-
-/// `warningText`: a warning, and what to do about it.
-priv fn warning_text(message: str, fix: str, colours: bool) -> str {
-    let lines = wrapped(message, INSTALL_WIDTH)
-    for line in wrapped(fix, INSTALL_WIDTH) { lines.push(tinted(colours, .Dim, line)) }
-    std.text.join(lines, "\n")
+/// `warningText` behind `label`: what is wrong, and below it what to do about it, every line beside the label.
+priv fn say_problem(label: str, colour: Colour, message: str, fix: str, colours: bool) needs { clikit.Console } {
+    let (_, columns) = clikit.Console.size()
+    let margin = std.text.repeat(" ", label.len() + 1)
+    let width = std.num.min(INSTALL_WIDTH, columns - std.num.min(columns, margin.len()))
+    let lines = wrapped(message, width)
+    for line in wrapped(fix, width) { lines.push(tinted(colours, .Dim, line)) }
+    say("${tinted(colours, colour, label)} ${std.text.join(lines, "\n$margin")}")
 }
 
 /// `versionOf`: the number of the version that the program of `info` printed.

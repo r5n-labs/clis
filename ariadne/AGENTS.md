@@ -23,7 +23,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 
 | Path | Holds |
 |------|-------|
-| `main.blood`, `cli/` | the entry point, the commands of the program (`commands.blood`), what a command line asks for (`exec.blood`, `words.blood`, `did_you_mean.blood`), the help (`help.blood`), the menu (`menu.blood`), the commands that were removed (`retired.blood`), the version (`info.blood`), and whether an answer may hold colours (`colour.blood`) |
+| `main.blood`, `cli/` | the entry point, the commands of the program (`commands.blood`), what a command line asks for (`exec.blood`, `words.blood`, `did_you_mean.blood`), the help (`help.blood`), the menu (`menu.blood`), the commands that were removed (`retired.blood`), the version (`info.blood`), whether an answer may hold colours (`colour.blood`), and how a text fits the terminal (`fitted.blood`) |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
 | `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`) and to one member as cli-core makes them (`member.blood`), SHA-256 (`hash.blood`) |

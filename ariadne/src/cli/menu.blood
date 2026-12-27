@@ -48,7 +48,8 @@ priv fn menu_entries(commands: [clikit.CommandDoc], level: MenuLevel) -> Vec<(cl
 priv fn open_menu(commands: [clikit.CommandDoc], json: bool) -> u8 needs { Deciding, std.os.Libc } fails { clikit.Fault } {
     if json { fail clikit.usage_error("Interactive mode cannot be combined with --json", "Pass a command and its arguments instead") }
     if !clikit.can_ask(false) { fail clikit.usage_error("Interactive mode requires a terminal", "Pass a command and its arguments to run non-interactively") }
-    let suggested = suggested_section(help_suggestions())
+    let (_, columns) = clikit.Console.size()
+    let suggested = help_section("Suggested:", fitted_columns(suggested_columns(help_suggestions()), columns))
     let start = "${shown_name(NAME)} ${shown_hint("v$VERSION")}\n${if suggested.is_empty() { "" } else { "\n$suggested\n" }}\n"
     show_menu_text("$CLEAR_SCREEN${if colour_supported() { start } else { clikit.strip_vt(start) }}")
     let pointers: Map<str, u64> = Map.new()
@@ -62,7 +63,10 @@ priv fn open_menu(commands: [clikit.CommandDoc], json: bool) -> u8 needs { Decid
         }
         pointers.insert(level_key(level), picked)
         match entries[picked].1 {
-            .Run { command } => if run_from_menu(command) is .Some(code) { return code },
+            .Run { command } => {
+                if run_from_menu(command) is .Some(code) { return code }
+                show_menu_text("\n")
+            },
             .Open { command } => { levels.push(MenuLevel { message: "${name_below(command)}:", path: command.name.clone() }) },
             .More => { levels.push(MenuLevel { message: "$MORE_LABEL:", path: level.path.clone(), is_advanced: true }) },
             .Leave => { let _ = levels.pop() ?? level },

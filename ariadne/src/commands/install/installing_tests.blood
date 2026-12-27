@@ -391,11 +391,17 @@ priv fn installing_step(root: str, name: str, args: [std.json.Value]) -> std.jso
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
             let told = install_answer(try { provide { AtTerminal } { run_install_words(words, json, !json)? } }, json)
             let seen: Vec<std.json.Value> = []
-            for line in SeatControl.lines() { seen.push(parse_js(line) ?? .Null) }
+            for line in SeatControl.lines() { seen.push(parse_js(beside_no_label(line)) ?? .Null) }
             told.push(("seen", js_list(seen)))
             js_object(told)
         }
     }
+}
+
+/// `line` of a seat without the margin that keeps the lines of a problem beside its label.
+priv fn beside_no_label(line: str) -> str {
+    for label in ["warning: ", "error: "] { if line.starts_with("{\"say\":\"$label") { return line.replace("\\n${std.text.repeat(" ", label.len())}", "\\n") } }
+    line.clone()
 }
 
 /// What people pass to `--run-setup`, parted by empty lines: the cases of the TypeScript tests.
