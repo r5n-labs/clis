@@ -57,6 +57,18 @@ priv const OVERTAKEN_STORY: str = r#"
 ["done"]
 "#
 
+/// Git fails once the record says that the task is done, when ari asks where the claim lock is: the task stays
+/// done, and the pointer that is left is a warning.
+priv const RELEASED_STORY: str = r#"
+["begun","Let go","let-go",{"budget":{"attempts":9}}]
+["sh","echo done >src/done.txt"]
+["put",".git/meddle.when","rev-parse --git-common-dir"]
+["put",".git/meddle","grep -q '\"status\": \"done\"' .ari/tasks/let-go.json && exit 3; mv .git/meddled .git/meddle"]
+["done"]
+["showTask","let-go"]
+["sh","test ! -f .git/meddle && test -f .git/meddled"]
+"#
+
 test "task: what others change while ari works is seen under the lock, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("task-meddled")?
@@ -65,6 +77,7 @@ test "task: what others change while ari works is seen under the lock, as in Typ
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "meddled", dir, task_steps_of(MEDDLED_STORY)?, .Kept)?
         assert_same_tasks(mut r, "overtaken", dir, task_steps_of(OVERTAKEN_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "released", dir, task_steps_of(RELEASED_STORY)?, .Kept)?
         close_recording(r)?
     }
 }

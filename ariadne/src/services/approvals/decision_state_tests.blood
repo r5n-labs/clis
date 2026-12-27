@@ -1,0 +1,383 @@
+namespace ariadne
+
+priv const RECORDED_SHOWN: u64 = 24
+priv const LIVE_SHOWN: u64 = 20
+priv const SECONDS_OF_A_DECISION: u64 = 11
+priv const LIVE_SHOWN_STORIES: u64 = 4
+/// How many steps of `SIGNED_STORY` make a project that asks for signatures.
+priv const SIGNING_STEPS: u64 = 4
+priv const NO_SUCH_HASH: str = "0000000000000000000000000000000000000000000000000000000000000000"
+/// What a person may say about the task `<id>`, also what ari refuses.
+priv const EVERY_DECISION: [str; 9] = [
+    r#"{"by":"Ada","id":"<id>","kind":"stage"}"#, r#"{"by":" ","id":"<id>","kind":"stage"}"#, r#"{"answer":" The shared one ","id":"<id>","kind":"answer"}"#, r#"{"answer":" ","id":"<id>","kind":"answer"}"#,
+    r#"{"id":"<id>","kind":"contract","reason":"Wider"}"#, r#"{"id":"<id>","kind":"contract","reason":"\n"}"#, r#"{"id":"<id>","kind":"contract","onto":"base","reason":"Moved"}"#,
+    r#"{"id":"<id>","kind":"contract","onto":"gone","reason":"Moved"}"#, r#"{"id":"<id>","kind":"contract","onto":"lonely","reason":"Moved"}"#,
+]
+priv const RECORD_CHANGES: [(str, str); 3] = [("record.contractHash", NO_SUCH_HASH), ("record.gatesHash", NO_SUCH_HASH), ("record.base", NO_SUCH_HASH)]
+
+/// A task in each status. The step `every` stands for all that a person may say about it.
+priv const STATES_STORY: str = r#"
+["every","decide-it"]
+["sh","git tag lonely \"$(git commit-tree -m alone \"$(git hash-object -t tree /dev/null)\")\""]
+["put","src/app.test.ts","first\n"]
+["createTask","Decide it",{}]
+["contract","decide-it",{"lock":["src/app.txt"],"pack":"spec-driven"}]
+["every","decide-it"]
+["readyTask","decide-it"]
+["every","decide-it"]
+["begin","decide-it"]
+["every","decide-it"]
+["put",".ari/designs/decide-it.md","A design.\n"]
+["every","decide-it"]
+["put","src/app.txt","v2\n"]
+["put","src/app.test.ts","second\n"]
+["contract","decide-it",{"lock":["src/app.txt"],"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["every","decide-it"]
+["contract","decide-it",{"pack":"nowhere"}]
+["every","decide-it"]
+["put",".ari/config.json","{"]
+["every","decide-it"]
+["put",".ari/config.json","{}"]
+["contract","decide-it",{"lock":["src/app.txt"],"pack":"spec-driven"}]
+["put","src/app.txt","v1\n"]
+["at","2026-01-05T10:01:00.000Z"]
+["blockTask","decide-it","Which cache?",false]
+["every","decide-it"]
+["resolveTask","decide-it","The shared one",false]
+["blockTask","decide-it","Which one now?",true]
+["every","decide-it"]
+["resolveTask","decide-it","The other one",false]
+["begun","Finish it","finish-it",{}]
+["put","src/done.txt","done\n"]
+["done"]
+["every","finish-it"]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["every","finish-it"]
+["contract","finish-it",{"title":"Finish it"}]
+["sh","git add src .ari/tasks/finish-it.md; git commit -qm finished"]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["every","finish-it"]
+["contract","finish-it",{"scope":["docs/**"],"title":"Finish it"}]
+["every","finish-it"]
+["remove",".ari/tasks/finish-it.json"]
+["every","finish-it"]
+["every","../finish-it"]
+"#
+
+/// The cases of approve-displayed.test.ts in one task that a person signs for.
+priv const GUARD_STORY: str = r#"
+["begun","Guard it","guard-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"spec-driven"}]
+["put",".ari/designs/guard-it.md","A design.\n"]
+["show",{"by":"Ada","id":"guard-it","kind":"stage"}]
+["put","src/late.txt","late\n"]
+["decide",null,"shown"]
+["decide",null,"shown","this decision was not recorded"]
+["remove","src/late.txt"]
+["decide",{"by":"Someone Else","id":"guard-it","kind":"stage"},"shown"]
+["decide",{"id":"guard-it","kind":"contract","reason":"Another kind"},"shown"]
+["changes",{"by":"Ada","id":"guard-it","kind":"stage"}]
+["alter","stage","review"]
+["decide",null,"shown"]
+["show",{"by":"Ada","id":"guard-it","kind":"stage"}]
+["alter","stage",null]
+["decide",null,"shown"]
+["show",{"by":"Ada","id":"guard-it","kind":"stage"}]
+["alter","frozen.artifacts","{}"]
+["decide",null,"shown"]
+["alter","frozen.artifacts"]
+["decide",null,"shown"]
+["alter","frozen.tree",null]
+["decide",null,"shown"]
+["alter","frozen.tree"]
+["decide",null,"shown"]
+["show",{"by":"Ada","id":"guard-it","kind":"stage"}]
+["put",".ari/designs/guard-it.md","Another design.\n"]
+["decide",null,"shown"]
+["put",".ari/designs/guard-it.md","A design.\n"]
+["contract","guard-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["decide",{"id":"guard-it","kind":"contract","reason":"Another process widened it"},"signed"]
+["decide",null,"shown"]
+["show",{"by":"Ada","id":"guard-it","kind":"stage"}]
+["alter","frozen.contract",null]
+["decide",null,"alone"]
+["decide",null,"shown"]
+["done"]
+["at","2026-01-05T10:01:00.000Z"]
+["blockTask","guard-it","First question?",false]
+["show",{"answer":" Yes ","id":"guard-it","kind":"answer"}]
+["decide",{"answer":"No","id":"guard-it","kind":"answer"},"shown"]
+["changes",{"answer":" Yes ","id":"guard-it","kind":"answer"}]
+["alter","record.question","Another question?"]
+["decide",null,"shown"]
+["show",{"answer":" Yes ","id":"guard-it","kind":"answer"}]
+["alter","frozen.contract"]
+["decide",null,"shown"]
+["at","2026-01-05T10:02:00.000Z"]
+["blockTask","guard-it","First question?",false]
+["decide",null,"shown"]
+["decide",{"answer":"Another answer","id":"guard-it","kind":"answer"},"signed"]
+["contract","guard-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"spec-driven","scope":["src/**","docs/**","lib/**"]}]
+["show",{"id":"guard-it","kind":"contract","reason":"Widen the scope"}]
+["contract","guard-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"spec-driven","scope":["src/**","docs/**","other/**"]}]
+["decide",null,"shown"]
+["changes",{"id":"guard-it","kind":"contract","reason":"Widen the scope"}]
+["alter","frozen.gates",null]
+["decide",null,"shown"]
+["alter","frozen.gates"]
+["decide",null,"shown"]
+["show",{"id":"guard-it","kind":"contract","reason":"Widen the scope"}]
+["alter","frozen.base","0000000000000000000000000000000000000000"]
+["decide",null,"shown"]
+["alter","frozen.base"]
+["decide",null,"shown"]
+["show",{"id":"guard-it","kind":"contract","reason":"Widen the scope"}]
+["alter","frozen.contract"]
+["decide",null,"shown"]
+["show",{"id":"guard-it","kind":"contract","reason":"Widen the scope"}]
+["alter","frozen.locks",null]
+["decide",null,"shown"]
+["show",{"id":"guard-it","kind":"contract","reason":"Widen the scope"}]
+["alter","frozen.tests"]
+["decide",null,"shown"]
+["show",{"id":"guard-it","kind":"contract","reason":"Widen the scope"}]
+["put","src/late.test.ts","late\n"]
+["decide",null,"shown"]
+["remove","src/late.test.ts"]
+["put","src/app.txt","changed\n"]
+["decide",null,"shown"]
+["put","src/app.txt","v1\n"]
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"},\"testGlobs\":[\"none/**\"]}"]
+["decide",null,"shown"]
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+["show",{"id":"guard-it","kind":"contract","onto":"base","reason":"Moved"}]
+["decide",{"id":"guard-it","kind":"contract","onto":"signed-start","reason":"Moved"},"shown"]
+["alter","frozen.tests",null]
+["decide",null,"shown"]
+["alter","record.status","ready"]
+["decide",null,"shown"]
+["show",{"by":"Ada","id":"guard-it","kind":"stage"}]
+["put",".ari/config.json","{}"]
+["put","src/late.txt","late\n"]
+["decide",null,"shown"]
+"#
+
+/// `still signs an accepted change of a done task whose gates and locked file changed since it finished`.
+priv const SIGNED_END_STORY: str = r#"
+["begun","Finish it","finish-it",{"lock":["src/app.txt"]}]
+["put","src/done.txt","done\n"]
+["done"]
+["sh","git add src .ari/tasks/finish-it.md; git commit -qm finished"]
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"},\"testGlobs\":[\"**/*.check.ts\"]}"]
+["put","src/app.txt","changed later\n"]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"lock":["src/app.txt"],"title":"Finish it"}]
+["show",{"id":"finish-it","kind":"contract","reason":"Widen it"}]
+["alter","record.lockHashes",{}]
+["decide",null,"shown"]
+["changes",{"id":"finish-it","kind":"contract","reason":"Widen it"}]
+["alter","frozen.gates"]
+["alter","frozen.locks"]
+["decide",null,"shown"]
+"#
+
+/// What may happen between the question and the touch, and the last case of approve-together.test.ts.
+priv const WAITED_STORY: str = r#"
+["sameState",null]
+["begun","Wait for it","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven"}]
+["put","src/app.test.ts","first\n"]
+["put",".ari/designs/wait-for-it.md","A design.\n"]
+["show",{"by":"Ada","id":"wait-for-it","kind":"stage"}]
+["sameState",null]
+["put","src/app.txt","v2\n"]
+["sameState",null]
+["put",".ari/designs/wait-for-it.md","Another design.\n"]
+["sameState","this decision was not recorded"]
+["put","src/app.txt","v1\n"]
+["put",".ari/designs/wait-for-it.md","A design.\n"]
+["sameState",null]
+["contract","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven","scope":["docs/**"]}]
+["sameState",null]
+["contract","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven"}]
+["show",{"id":"wait-for-it","kind":"contract","onto":"base","reason":"Moved"}]
+["sameState",null]
+["put","src/app.txt","v2\n"]
+["put","src/app.test.ts","second\n"]
+["put",".ari/config.json","{\"testGlobs\":[\"src/*.test.ts\"]}"]
+["sameState",null]
+["put",".ari/config.json","{}"]
+["sameState",null]
+["put","src/app.txt","v1\n"]
+["sameState",null]
+["put","src/app.test.ts","first\n"]
+["sameState",null]
+["sh","git tag -f base HEAD >/dev/null; git commit -q --allow-empty -m next; git tag -f base HEAD >/dev/null"]
+["sameState",null]
+["contract","wait-for-it",{"lock":["src/app.txt"],"pack":"gone"}]
+["sameState",null]
+["contract","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven"}]
+["at","2026-01-05T10:01:00.000Z"]
+["blockTask","wait-for-it","Which cache?",false]
+["sameState",null]
+["show",{"answer":"The shared one","id":"wait-for-it","kind":"answer"}]
+["sameState",null]
+["contract","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["decide",{"id":"wait-for-it","kind":"contract","reason":"Wider"},"alone"]
+["sameState",null]
+["show",{"answer":"The shared one","id":"wait-for-it","kind":"answer"}]
+["sameState",null]
+["contract","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven","scope":["src/**","elsewhere/**"]}]
+["sameState","this decision was not recorded"]
+["contract","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["at","2026-01-05T10:02:00.000Z"]
+["decide",{"answer":"Another one","id":"wait-for-it","kind":"answer"},"alone"]
+["sameState",null]
+["blockTask","wait-for-it","Which cache?",false]
+["sameState",null]
+["alter","record.question","Another one?"]
+["sameState",null]
+["decide",null,"alone"]
+["show",{"by":"Ada","id":"wait-for-it","kind":"stage"}]
+["decide",null,"alone"]
+["done"]
+["sameState",null]
+["remove",".ari/tasks/wait-for-it.md"]
+["sameState",null]
+"#
+
+/// The steps for which a line of the stories of this file stands:
+/// - `["every", id]` asks for each of `EVERY_DECISION` whether it can be recorded, also with a base that would move,
+///   shows it and rehearses it,
+/// - `["changes", decision]` shows the decision with one other hash of the record after the other, tries to record it
+///   each time, and shows it once more.
+priv fn decision_steps_of(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for own in task_steps_of(text)? {
+        let words = items_of(own)
+        match words[0].as_str() ?? "" {
+            "every" => {
+                let id = words[1].as_str() ?? ""
+                for asked in EVERY_DECISION {
+                    let decision = parse_js(asked.replace("<id>", id))?
+                    out.push(step("decidable", [copied(decision), .Null]))
+                    if asked.contains("onto") { out.push(step("decidable", [copied(decision), clikit.str_json("pending")])) }
+                    out.push(step("show", [copied(decision)]))
+                    out.push(step("rehearse", [decision]))
+                }
+            },
+            "changes" => {
+                for (path, value) in RECORD_CHANGES {
+                    out.push(step("show", [copied(words[1])]))
+                    out.push(told(["alter", path.clone(), value.clone()]))
+                    out.push(step("decide", [.Null, clikit.str_json("shown")]))
+                }
+                out.push(step("show", [copied(words[1])]))
+            },
+            _ => out.push(js_list(words)),
+        }
+    }
+    out
+}
+
+/// The steps that make a project which asks for signatures, with a tag at its last commit.
+priv fn signed_project_steps() -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out = task_steps_of(SIGNED_STORY)?[..SIGNING_STEPS].to_vec()
+    out.push(told(["sh", "git tag signed-start"]))
+    out
+}
+
+priv fn thrown_decision(mut g: std.rand.Rng, task: str) -> std.json.Value {
+    let id = clikit.str_json(task)
+    match g.below(5) {
+        0 | 1 => js_object([("by", clikit.str_json(one_of(mut g, ["Ada", "Ada", "Grace"]))), ("id", id), ("kind", clikit.str_json("stage"))]),
+        2 => js_object([("answer", clikit.str_json(one_of(mut g, ["The shared one", " The other one\n"]))), ("id", id), ("kind", clikit.str_json("answer"))]),
+        3 => js_object([("id", id), ("kind", clikit.str_json("contract")), ("reason", clikit.str_json("Change ${g.below(3)}"))]),
+        _ => js_object([("id", id), ("kind", clikit.str_json("contract")), ("onto", clikit.str_json(one_of(mut g, ["base", "HEAD", "gone"]))), ("reason", clikit.str_json("Moved"))]),
+    }
+}
+
+/// What other people and programs do to a task between the question and the answer.
+priv fn thrown_meanwhile(mut g: std.rand.Rng, id: str) -> std.json.Value {
+    match g.below(8) {
+        0 | 1 => thrown_task_contract(mut g, id),
+        2 => told(["put", "src/app.txt", "version ${g.below(3)}\n"]),
+        3 => told(["put", "src/app.test.ts", "case ${g.below(3)}\n"]),
+        4 => step("blockTask", [clikit.str_json(id), clikit.str_json("Which one ${g.below(2)}?"), .Bool(false)]),
+        5 => told(["sh", "mkdir -p .ari/designs; echo 'Design ${g.below(3)}.' >.ari/designs/$id.md"]),
+        _ => thrown_task_step(mut g),
+    }
+}
+
+/// A decision about a task that mostly waits for one: it is shown, up to two things happen, then it is compared and recorded.
+priv fn thrown_shown_steps(mut g: std.rand.Rng) -> Vec<std.json.Value> {
+    let id = one_of(mut g, THROWN_TASKS)
+    let decision = thrown_decision(mut g, id)
+    let kind = member_text(decision, "kind")
+    let out: Vec<std.json.Value> = [told(["readyTask", id.clone()]), told(["begin", id.clone()])]
+    if kind == "answer" && g.below(4) > 0 { out.push(step("blockTask", [clikit.str_json(id), clikit.str_json("Which one?"), .Bool(false)])) }
+    if kind == "contract" && g.below(4) > 0 { out.push(thrown_task_contract(mut g, id)) }
+    out.push(step("decidable", [copied(decision), .Null]))
+    out.push(step("show", [copied(decision)]))
+    for _ in 0..g.below(3) { out.push(thrown_meanwhile(mut g, id)) }
+    if g.below(3) == 0 { out.push(step("rehearse", [copied(decision)])) }
+    out.push(step("sameState", [.Null]))
+    let own: std.json.Value = if g.below(6) == 0 { thrown_decision(mut g, id) } else { .Null }
+    out.push(step("decide", [own, clikit.str_json(one_of(mut g, ["shown", "shown", "shown", "shown", "signed", "alone"]))]))
+    out
+}
+
+/// A story of `count` decisions about three tasks in a project that asks for signatures.
+priv fn thrown_shown_story(seed: u64, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out = signed_project_steps()?
+    out.append_move(thrown_task_story(seed, 0))
+    for i in 0..count {
+        let now = i * SECONDS_OF_A_DECISION
+        out.push(told(["at", "2026-01-05T12:${signer_padded(now / 60 % 60, 2)}:${signer_padded(now % 60, 2)}.000Z"]))
+        out.append_move(thrown_shown_steps(mut g))
+    }
+    out
+}
+
+@timeout(ms: 1200000)
+test "approvals-decisions: what a person can decide, and what the decision is frozen to, is that of TypeScript in every status" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("approvals-decisions")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-decidable")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "states", dir, decision_steps_of(STATES_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "waited", dir, decision_steps_of(WAITED_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "approvals-decisions: only the decision that was shown is signed, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("approvals-guard")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-guarded")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (guarded, ended) = (signed_project_steps()?, signed_project_steps()?)
+        guarded.append_move(decision_steps_of(GUARD_STORY)?)
+        ended.append_move(decision_steps_of(SIGNED_END_STORY)?)
+        assert_same_tasks(mut r, "guard", dir, guarded, .Kept)?
+        assert_same_tasks(mut r, "end", dir, ended, .Kept)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "approvals-decisions: thrown decisions about three tasks go as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        require_own_pack()?
+        let r = recording("approvals-thrown")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-shown")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "thrown", dir, thrown_shown_story(141, RECORDED_SHOWN)?, .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_SHOWN_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_shown_story(2_000 + i, LIVE_SHOWN)?, .Live)? }
+        }
+        close_recording(r)?
+    }
+}

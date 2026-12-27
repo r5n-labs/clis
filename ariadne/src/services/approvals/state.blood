@@ -1,0 +1,119 @@
+namespace ariadne
+
+priv const WHILE_WAITING: str = "while the confirmation waited"
+
+/// `TaskState`: a task as it is in the working tree `root`, with the packs of the project.
+priv struct TaskState {
+    root: str
+    config: AriConfig
+    project_packs: Vec<Pack>
+    stored: StoredTask
+}
+
+/// `Expected`: what a decision was shown with, which has to be so still when it is recorded.
+priv struct ExpectedState {
+    decision: PendingDecision
+    frozen: FrozenState
+    record: TaskRecord
+}
+
+/// `readTaskState`.
+priv fn read_task_state(root: str, id: str) -> TaskState needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let project_packs = list_project_packs(root)?
+    let stored = read_task(root, id, config)?
+    TaskState { root: root.clone(), config, project_packs, stored }
+}
+
+/// `stageToDecide`: the stage that a person would approve now, none for another kind of decision and for a task
+/// that is not active.
+priv fn stage_to_decide(state: TaskState, kind: DecisionKind) -> Option<Stage> fails { clikit.Fault } {
+    let task = state.stored.task
+    if !(kind is .Stage) || !(task.record.status is .Active) { return .None }
+    .Some(current_stage(task, resolve_pack(task.contract.pack, state.project_packs)?)?)
+}
+
+/// `requireDecidable`: fails when `decision` could not be recorded, whatever the person says. `moved_base` stands
+/// for the commit that the base would move to.
+priv fn require_decidable(state: TaskState, decision: PendingDecision, stage: Option<Stage>, moved_base: Option<str>) needs { Programs } fails { clikit.Fault } {
+    let task = state.stored.task
+    let record = task.record
+    let at = iso_now()
+    match decision.verdict {
+        .Stage { by } => {
+            let name = if stage is .Some(own) { own.name.clone() } else { "" }
+            let approved = ApprovedStage { stage: name, by: by.clone(), state: ReviewedState { tree_hash: .Some(""), artifact_hashes: Map.new() } }
+            let _ = approve_record(record, approved, at)?
+        },
+        .Answer { text } => {
+            let _ = resolve_record(record, text, at)?
+        },
+        .Contract { reason, onto } => {
+            let unfrozen = FrozenHashes { contract_hash: "", gates_hash: .None, lock_hashes: Map.new(), stage_test_hashes: Map.new() }
+            let _ = amend_record(record, Amendment { frozen: unfrozen, reason: reason.clone(), stage: .None, base: moved_base.clone() }, at)?
+            if record.status is .Done && onto.is_none() { require_done_change(state.root, state.config, task, state.stored.contract_text)? }
+        },
+    }
+}
+
+/// `frozenState`: the parts of the task that `decision` is about, as they are now.
+priv fn frozen_state(state: TaskState, decision: PendingDecision, stage: Option<Stage>) -> FrozenState needs { Store } fails { clikit.Fault } {
+    let root = state.root
+    let written = state.stored.task.contract
+    let contract: (FrozenPart, Option<str>) = (.Contract, .Some(hash_contract(state.stored.contract_text)))
+    match decision.verdict {
+        .Answer { .. } => FrozenState { parts: [contract] },
+        .Stage { .. } => {
+            let .Some(own) = stage else { return FrozenState { parts: [contract] } }
+            let reviewed = reviewed_state(root, own, decision.id)?
+            FrozenState { parts: [(.Artifacts, .Some(frozen_hashes_text(reviewed.artifact_hashes))), contract, (.Tree, reviewed.tree_hash.clone())] }
+        },
+        .Contract { onto, .. } => {
+            let started = is_occupying(state.stored.task)
+            let base: Option<str> = .None
+            if started && onto is .Some(name) { base = .Some(merge_base(root, "HEAD", resolve_commit(root, name)?)?) }
+            let gates = present_gates_hash(state)
+            let locks = frozen_hashes_text(file_hashes(root, written.lock)?)
+            let tests: Option<str> = if started { .Some(frozen_hashes_text(scoped_test_hashes(root, state.config, written)?)) } else { .None }
+            FrozenState { parts: [(.Base, base), contract, (.Gates, gates), (.Locks, .Some(locks)), (.Tests, tests)] }
+        },
+    }
+}
+
+/// `currentGates`: the hash of the gates of the task as they are now, none without its pack.
+priv fn present_gates_hash(state: TaskState) -> Option<str> {
+    for pack in available_packs(state.project_packs) {
+        if pack.name == state.stored.task.contract.pack { return .Some(gates_hash(pack, state.config)) }
+    }
+    .None
+}
+
+/// `requireSameState`: fails when the task is no longer as `expected`, with `kept` for what did not happen.
+priv fn require_same_state(root: str, expected: ExpectedState, kept: str) needs { Store } fails { clikit.Fault } {
+    let decision = expected.decision
+    let present = read_task_state(root, decision.id)?
+    require_same_basis(expected.record, present.stored.task.record, kept)?
+    let now = frozen_state(present, decision, stage_to_decide(present, verdict_kind(decision.verdict))?)?
+    require_unchanged(decision.id, frozen_change(expected.frozen, now), kept, WHILE_WAITING)?
+}
+
+/// `requireSameBasis`: fails when a person or ari moved the task on between `shown` and `present`.
+priv fn require_same_basis(shown: TaskRecord, present: TaskRecord, kept: str) fails { clikit.Fault } {
+    require_unchanged(shown.id, basis_change(shown, present), kept, WHILE_WAITING)?
+}
+
+/// `basisChange`.
+priv fn basis_change(before: TaskRecord, after: TaskRecord) -> Option<str> {
+    if before.status != after.status { return .Some("its status is now ${name_of(TASK_STATUSES, after.status)}") }
+    if before.stage != after.stage { return .Some(OTHER_STAGE.clone()) }
+    if before.question != after.question || last_asked(before) != last_asked(after) { return .Some(OTHER_QUESTION.clone()) }
+    .None
+}
+
+/// `frozenChange`: the first part that differs.
+priv fn frozen_change(before: FrozenState, after: FrozenState) -> Option<str> {
+    for (_, part) in FROZEN_PARTS {
+        if frozen_part(before, part) != frozen_part(after, part) { return .Some(frozen_change_words(part)) }
+    }
+    .None
+}

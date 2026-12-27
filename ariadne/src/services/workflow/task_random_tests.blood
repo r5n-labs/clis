@@ -6,7 +6,8 @@ priv const LIVE_TASK_STORIES: u64 = 3
 priv const SECONDS_OF_A_STEP: u64 = 7
 priv const THROWN_TASKS: [str; 3] = ["one", "two", "three"]
 priv const THROWN_PACKS: [str; 5] = ["basic", "sdlc", "spec-driven", "own", "own"]
-/// A pack with every gate that needs no review command and no base worktree.
+/// A pack with every gate that needs no review command and no base worktree. A pack that ari refuses would make every
+/// step of the stories the same refusal, so `require_own_pack` stands before them.
 priv const OWN_PACK: str = r#"name: own
 stages:
   - name: first
@@ -20,8 +21,8 @@ stages:
     gates:
       - { kind: checks, select: all, expect: pass }
       - { kind: invariants }
-      - { kind: lock }
-      - { kind: approval, by: human }
+      - { kind: locked }
+      - { kind: approval }
 "#
 priv const THROWN_CHECKS: [str; 5] = ["test -f src/done.txt", "test -f src/done.txt", "true", "false", "test -s docs/guide.md"]
 priv const THROWN_FILES: [(str, str); 6] = [
@@ -34,6 +35,8 @@ priv const THROWN_COMMANDS: [str; 12] = [
     "echo '{\"testGlobs\":[\"src/**\"]}' >.ari/config.json", "rm -f .git/ari/active.json", "mkdir -p docs other src", "git config user.name 'Grace Example'",
     "sed 's/do the second half/do it/; s/Do the first half/Begin/' .ari/packs/own.yaml >own.new && mv own.new .ari/packs/own.yaml",
 ]
+
+priv fn require_own_pack() -> () fails { clikit.Fault } { let _ = parse_pack(OWN_PACK, "own.yaml")? }
 
 /// The contract of a thrown task, which asks for things that its pack or the project may refuse.
 priv fn thrown_task_contract(mut g: std.rand.Rng, id: str) -> std.json.Value {
@@ -95,6 +98,7 @@ priv fn thrown_task_story(seed: u64, count: u64) -> Vec<std.json.Value> {
 @timeout(ms: 1200000)
 test "task: thrown stories of three tasks go as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        require_own_pack()?
         let r = recording("task-thrown")?
         let t = std.r#test.TempDir.with_prefix("ariadne-thrown")?
         defer std.r#test.TempDir.close_quiet(move t)

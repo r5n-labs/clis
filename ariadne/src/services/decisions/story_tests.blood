@@ -133,7 +133,7 @@ priv fn decide_in(place: str, kind: DecisionKind, words: [str], apply: TaskRecor
     let fresh = local.record.clone()
     if how == "moved" { fresh.base = .Some(repeated("b", 40)) }
     if how == "noted" { fresh = add_note(fresh, "meanwhile", DECISION_FIXTURE_TIME, .None)? }
-    let input = SigningInput { root: place.clone(), config: local.config.clone(), record: local.record.clone(), kind, signer }
+    let input = SigningInput { root: place.clone(), config: local.config.clone(), record: local.record.clone(), kind, signing: signing_by(signer) }
     let signed = signed_decision(input) { record => apply(record)? }?
     let sealed = seal_decision(fresh, signed, kind) { record => apply(record)? }?
     write_record(place, sealed)?
