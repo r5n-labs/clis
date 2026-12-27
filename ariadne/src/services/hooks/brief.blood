@@ -38,7 +38,6 @@ priv fn session_brief(workspace: ActiveWorkspace) -> SessionBrief needs { std.sy
     let all: Vec<Task> = if listing is .Some(known) { known.tasks.clone() } else { [] }
     let active: Vec<Task> = []
     for task in all { if task.record.status is .Active { active.push(task.clone()) } }
-    active.sort_by { a, b => utf16_cmp(a.contract.id, b.contract.id) }
     let items: Vec<BriefItem> = []
     for task in active { items.push(BriefItem { part: .Tasks, text: task_line(task) }) }
     for task in startable_tasks(all, all) { items.push(BriefItem { part: .Tasks, text: task_line(task) }) }

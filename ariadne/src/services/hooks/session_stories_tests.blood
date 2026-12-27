@@ -111,6 +111,8 @@ priv const BRIEF_STEPS: str = r#"
 ["contract","critical-waits",{"depends":["yyy-prerequisite"],"priority":"critical"}]
 ["readyTask","critical-waits"]
 ["createTask","Beta draft",{}]
+["begun","Mmm","mmm",{"checks":{"works":{"run":"test -f src/next.txt"}}}]
+["sh","rm .git/ari/active.json"]
 ["put",".ari/knowledge/use-bun.md","---\nkind: constraint\ncreated: \"2026-01-01\"\n---\nUse Bun for every script\n"]
 ["put",".ari/knowledge/ship-small.md","---\nkind: decision\ncreated: \"2026-01-01\"\n---\nShip small changes\nwith a clear reason\n"]
 ["put",".ari/knowledge/scoped-rule.md","---\nkind: constraint\ncreated: \"2026-01-01\"\nscope: [\"src/**\"]\n---\nOnly for src\n"]
