@@ -39,7 +39,7 @@ const queuePaths = () => loadSource("services/run-queue/paths.ts");
 
 type Shown = (line: Record<string, unknown>) => string;
 
-async function lineShown(): Promise<Shown> {
+export async function lineShown(): Promise<Shown> {
   const { stableLine } = await loadSource("domain/json.ts");
   return (line) => stableLine(steady(line)).trimEnd();
 }

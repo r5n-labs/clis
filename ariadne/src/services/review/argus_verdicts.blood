@@ -1,0 +1,125 @@
+namespace ariadne
+
+priv const VERDICTS_FILE: str = "verdicts.json"
+priv const VERDICTS_VERSION: u64 = 2
+priv const REJECTION_LIMIT: u64 = 300
+priv const UNCLEAN_REVIEW: str = "the review did not finish cleanly, so no answer was sent"
+
+/// `VerdictsRequest`: what the reviewer answered to the candidates of argus, and how its review ended.
+priv struct VerdictsRequest {
+    context: ArgusContext
+    base: str
+    /// The tree of the repository before the review.
+    before: str
+    offer: Option<ArgusOffer>
+    /// The candidates that stood in the prompt: the ids of argus by the short ones.
+    offered: Map<str, str>
+    written: Option<std.json.Value>
+    clean: bool
+    model: Option<str>
+}
+
+/// What became of the answers, and what the person should know about it.
+@derive(std.Eq, std.Show)
+priv struct SentVerdicts {
+    summary: ArgusVerdictSummary
+    warnings: Vec<str>
+}
+
+/// What argus made of the answers that it got.
+priv struct ImportedAnswers {
+    sent: u64 = 0
+    saved: f64 = 0.0
+    warnings: Vec<str> = []
+}
+
+/// The answers for argus, and the offer that they belong to.
+priv struct AnswersToImport {
+    offer: ArgusOffer
+    answers: Vec<CandidateAnswer>
+    base: str
+    model: Option<str>
+}
+
+/// `sendVerdicts`: hands the answers of the reviewer to argus, when argus asked for some and the review
+/// ended cleanly. `.None` when it did not ask.
+priv fn send_verdicts(request: VerdictsRequest) -> Option<SentVerdicts> needs { TrustPrompt, std.sys.Random } fails { clikit.Fault } {
+    let .Some(offer) = request.offer else { return .None }
+    let read = if request.written is .Some(value) { read_answers(.Some(value), request.offered) } else { read_answers(.None, request.offered) }
+    let summary = ArgusVerdictSummary { snapshot_id: offer.snapshot_id.clone(), offered: request.offered.len(), answered: read.answers.len() }
+    let warnings = read.warnings.clone()
+    if !request.clean {
+        if !read.answers.is_empty() { warnings.push("$ARGUS_WARNING_PREFIX$UNCLEAN_REVIEW") }
+        return .Some(SentVerdicts { summary, warnings })
+    }
+    let given = AnswersToImport { offer: offer.clone(), answers: read.answers.clone(), base: request.base.clone(), model: request.model.clone() }
+    let imported = import_answers(request.context, given)?
+    if imported.sent > 0 { require_unchanged_tree(request.context.root, request.before, "imported the verdicts")? }
+    summary.sent = imported.sent
+    summary.saved = imported.saved
+    warnings.append_move(imported.warnings.clone())
+    .Some(SentVerdicts { summary, warnings })
+}
+
+/// `importAnswers`: gives argus the answers in a file that only the user can read and that is gone after it.
+priv fn import_answers(context: ArgusContext, given: AnswersToImport) -> ImportedAnswers needs { TrustPrompt, std.sys.Random } fails { clikit.Fault } {
+    let sent = given.answers.len()
+    if sent == 0 { return ImportedAnswers {} }
+    let directory = make_temporary(VERDICTS_DIRECTORY_PREFIX)?
+    defer remove_temporary(directory)
+    let file = join_path(directory, VERDICTS_FILE)
+    write_masked(file, std.bytes.of_str("${laid_out(submission_json(given), JSON_INDENT, "\n")}\n"), PRIVATE_FILE_MODE)?
+    let call = ArgusInvocation { config_path: given.offer.config_path.clone(), base: given.base.clone(), only: .None, file: .Some(file) }
+    let seconds = argus_seconds(context)
+    let ran = match start_argus(context, .Import, argus_argv(context.argus, .Import, call), seconds)? {
+        .Ok(own) => own.clone(),
+        .Err(e) => return nothing_saved(sent, e.why),
+    }
+    if ran.timed_out { return nothing_saved(sent, "argus did not finish importing within ${js_number(seconds)} seconds") }
+    match read_import_result(ran.stdout) {
+        .Unread => nothing_saved(sent, "argus exited with ${ran.exit_code} and did not print its JSON result"),
+        .Rejected(message) => nothing_saved(sent, "argus rejected the verdicts: ${single_line(message, REJECTION_LIMIT)}"),
+        .Imported(count) => {
+            let out = ImportedAnswers { sent, saved: count }
+            if count < sent.to_f64() { out.warnings.push("${ARGUS_WARNING_PREFIX}argus saved ${js_number(count)} of $sent verdicts") }
+            out
+        },
+    }
+}
+
+/// `submission`: an entry for every candidate of the snapshot, empty for those without an answer.
+priv fn submission_json(given: AnswersToImport) -> std.json.Value {
+    let verdicts: Vec<std.json.Value> = []
+    for id in given.offer.review_ids {
+        let (rationale, verdict) = ("", "")
+        for answer in given.answers {
+            if answer.review_id != id { continue }
+            rationale = answer.rationale.clone()
+            verdict = name_of(ARGUS_VERDICTS, answer.verdict)
+        }
+        verdicts.push(js_object([("evidence", js_list([])), ("rationale", clikit.str_json(rationale)), ("reviewId", clikit.str_json(id)), ("verdict", clikit.str_json(verdict))]))
+    }
+    let members: Vec<(str, std.json.Value)> = [("snapshotId", clikit.str_json(given.offer.snapshot_id)), ("verdicts", js_list(verdicts)), ("version", count_json(VERDICTS_VERSION))]
+    if given.model is .Some(model) {
+        members.push(("reviewer", js_object([("model", clikit.str_json(model)), ("promptVersion", clikit.str_json(given.offer.prompt_version))])))
+    }
+    js_object(members)
+}
+
+/// What argus printed after an import.
+priv enum ImportResult {
+    Imported(f64),
+    Rejected(str),
+    Unread,
+}
+
+priv fn read_import_result(stdout: str) -> ImportResult {
+    let .Ok(value) = try parse_js(stdout) else { return .Unread }
+    if (try given_number(field(value, "imported"), "imported", "must be a number")) is .Ok(count) { return .Imported(count) }
+    let .Some(error) = field(value, "error") else { return .Unread }
+    if (try read_string(field(error, "message"), "message")) is .Ok(message) { .Rejected(message) } else { .Unread }
+}
+
+priv fn nothing_saved(sent: u64, problem: str) -> ImportedAnswers {
+    ImportedAnswers { sent, warnings: ["$ARGUS_WARNING_PREFIX$problem; nothing was saved, and the review is not affected"] }
+}

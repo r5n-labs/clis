@@ -4,6 +4,7 @@ import { requireOwnHome } from "./own-home";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { memoryActs, StandingDate, standAt } from "./reference-memory";
+import { reviewActs } from "./reference-review-runs";
 import { filesUnder, withoutReasons } from "./reference-store";
 
 type Json = Record<string, unknown>;
@@ -196,7 +197,7 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
 }
 
 async function actsIn(root: string): Promise<Record<string, Act>> {
-  const groups = [guardActs, memoryActs, taskActs, documentActs];
+  const groups = [guardActs, memoryActs, taskActs, documentActs, reviewActs];
   return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
 

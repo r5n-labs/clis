@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// A task whose change is ready for a review that asks argus and sends the answers back.
+priv const REVIEWED_CHANGE: str = r#"
+["put","../argus/config.json","{}"]
+["sh","mkdir -p .git/argus"]
+["configured",{"argus":{"config":"../argus/config.json","verdicts":true}}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["trust"]
+["begun","Shoot it","shoot-it",{"budget":{"attempts":9},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["argus","snapshot",[["src/done.txt",1,"a",0.5]],{"snapshotId":"s1","verdictFile":"<main>/../argus/reviews/s1.json"}]
+["template","s1",["a"],"s1"]
+["put",".git/argus/import.json","{\"imported\":1}"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"}]}'"]
+"#
+priv const REVIEWING_STEPS: [str; 3] = ["reviewTask", "checkActive", "completeStage"]
+/// Programs that a review starts, by the files that say what they do. Each sends ari a signal.
+priv const SHOOTERS: [str; 3] = ["critic.sh", "argus/snapshot.sh", "argus/import.sh"]
+priv const SHOTS: [str; 3] = ["kill -TERM $$PPID", "kill -INT $$PPID; exec sleep 30", "kill -TERM $$PPID; exit 1"]
+
+priv fn reviewing_arguments(name: str) -> Vec<std.json.Value> {
+    if name == "reviewTask" { [js_object([])] } else { [.Null, .Bool(false)] }
+}
+
+/// Asserts that `end` is the interruption, and that nothing of the review is left: no temporary directory
+/// and no file of ari but what `before` had. With `gates`, the journal may tell of gates that ran.
+priv fn assert_review_interrupted(home: str, root: str, before: Vec<(str, str)>, end: clikit.Fault, place: str, gates: bool) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let left = temporary_leftovers(home)?
+    let changed = task_changes(before, task_files(root)?).filter({ line => !gates || !line.starts_with(".git/ari/journal") })
+    if !is_interruption(end) || !left.is_empty() || !changed.is_empty() {
+        std.sys.Stdio.eprintln("$place: ${end.tag} ${end.message}\n${std.text.join(left, "\n")}\n${std.text.join(changed, "\n")}")
+    }
+    assert is_interruption(end) && left.is_empty() && changed.is_empty()
+}
+
+@timeout(ms: 1200000)
+test "review: a signal at any moment of a review is no verdict and leaves no copy and no answers" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-review-signals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        let signal = std.path.join(root, ".git/signal")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            let program = std.path.join(home, "bin/git")
+            put(program, read_file(program)?.replace(MEDDLE, SIGNAL_AT_COMMAND))?
+            build_fixture(root, TASK_FIXTURE)?
+            for step in review_steps_of(REVIEWED_CHANGE)? {
+                let words = items_of(step)
+                let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+            }
+            for shooter in SHOOTERS {
+                let path = std.path.join(root, ".git/$shooter")
+                let kept: str = if exists_at(path) { read_file(path)? } else { "" }
+                for shot in SHOTS {
+                    put(path, "$shot\n$kept")?
+                    for name in REVIEWING_STEPS {
+                        let before = task_files(root)?
+                        let outcome = provide { Interrupts.Live } { try task_act(root, name, reviewing_arguments(name)) }
+                        assert_review_interrupted(home, root, before, refused(outcome), "$name, $shooter: $shot", false)?
+                    }
+                }
+                put(path, kept)?
+            }
+            let ended = false
+            for at in 1..MOST_COMMANDS {
+                let before = task_files(root)?
+                put(signal, "$at")?
+                let outcome = provide { Interrupts.Live } { try task_act(root, "completeStage", reviewing_arguments("completeStage")) }
+                if exists_at(signal) {
+                    std.sys.Fs.remove(signal)?
+                    let _ = outcome?
+                    ended = true
+                    break
+                }
+                assert_review_interrupted(home, root, before, refused(outcome), "completeStage, git command $at", true)?
+            }
+            assert ended && temporary_leftovers(home)?.is_empty()
+            assert read_task_record(root, "shoot-it")?.stage == 1
+        }
+    }
+}

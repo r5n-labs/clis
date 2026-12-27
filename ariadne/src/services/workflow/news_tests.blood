@@ -5,7 +5,7 @@ namespace ariadne
 /// after its gates and its locked file changed: the hashes of what it passed stay.
 priv const NEWS_STORY: str = r#"
 ["begun","Hear late","hear-late",{"budget":{"attempts":9},"checks":{"works":{"run":"sed 's/\"history\": \\[/\"history\": [{\"at\":\"2026-01-05T09:00:00.000Z\",\"by\":null,\"detail\":\"earlier\",\"stage\":null,\"type\":\"amended\"},/' .ari/tasks/hear-late.json >.git/next.json; cp .git/next.json .ari/tasks/hear-late.json; test -f src/done.txt"}}}]
-["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"contextIds":["zeta-fact","some-fact"]},"task":"hear-late","type":"context"}]
+["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"ids":["zeta-fact","some-fact"]},"task":"hear-late","type":"context"}]
 ["done"]
 ["showTask","hear-late"]
 ["createTask","Go second",{}]

@@ -1,0 +1,28 @@
+namespace ariadne
+
+priv const STANDS_HEAD: str = "the tree has not changed since the review at "
+priv const STANDS_TAIL: str = "; that verdict stands"
+
+/// `storedReview`: the verdict of the last failed attempt at `stage`, when the same reviewer would judge the
+/// same tree again and nobody has decided anything since. A verdict that no reviewer gave never stands.
+priv fn stored_review(root: str, task: Task, stage: str, reviewer: AgentInvocation) -> Option<GateResult> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let .Some(last) = task.record.last_failure else { return .None }
+    if last.stage != stage { return .None }
+    let failed = last.gates.clone().filter({ gate => gate.gate is .Review && !gate.ok })
+    if failed.is_empty() || failed[0].checks.len() != 1 { return .None }
+    let stored = failed[0].clone()
+    let done = stored.checks[0].outcome.clone()
+    if stored.summary != review_summary(reviewer.name, .Failed) || done.timed_out || done.exit_code != .Some(0) { return .None }
+    if done.command != std.text.join(agent_argv(reviewer, PROMPT_PLACEHOLDER)?, " ") { return .None }
+    if task.record.history.any({ event => utf16_cmp(event.at, last.at) is .Greater }) { return .None }
+    if tree_hash(root, [RECORD_GLOB])? != last.tree_hash { return .None }
+    let earlier = stored.details.clone().filter({ detail => is_standing_note(detail) })
+    let reviewed_at: str = if earlier.is_empty() { last.at.clone() } else { earlier[0][STANDS_HEAD.len()..earlier[0].len() - STANDS_TAIL.len()].clone() }
+    stored.details = stored.details.clone().filter({ detail => !is_standing_note(detail) })
+    stored.details.push("$STANDS_HEAD$reviewed_at$STANDS_TAIL")
+    .Some(stored)
+}
+
+priv fn is_standing_note(detail: str) -> bool {
+    detail.starts_with(STANDS_HEAD) && detail.ends_with(STANDS_TAIL)
+}

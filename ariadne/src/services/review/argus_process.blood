@@ -1,0 +1,39 @@
+namespace ariadne
+
+/// How much argus may print.
+priv const MOST_ARGUS_OUTPUT: u64 = 16_777_216
+pub const ARGUS_START_FAILED: str = "ArgusStartFailed"
+
+/// `ArgusContext`: the checkout that argus looks at, and how argus is started there.
+priv struct ArgusContext {
+    root: str
+    config: AriConfig
+    argus: ReviewArgus
+}
+
+/// `startArgus`: runs argus with `argv` for `step` once a person trusts the repository. An argus that does
+/// not start is no failure of ari: the answer says why.
+priv fn start_argus(context: ArgusContext, step: ArgusStep, argv: Vec<str>, seconds: f64) -> Result<AgentRan, ArgusUnusable> needs { TrustPrompt } fails { clikit.Fault } {
+    let process = TrustedProcess {
+        argv: argv.clone(),
+        cwd: context.root.clone(),
+        vars: with_absolute_path(minimal_environment(argus_step_variables(step))),
+        stdout: .Capture,
+        seconds: .Some(seconds),
+        max_capture: MOST_ARGUS_OUTPUT,
+        action: if step is .Import { "start argus to import review verdicts" } else { "start argus to collect review evidence" },
+        start_fault: clikit.fault(ARGUS_START_FAILED, "argus could not start", "Install argus or fix review.argus.command"),
+    }
+    let trust = TrustContext { root: context.root.clone(), config: context.config.clone() }
+    let recorder = no_recorder()
+    let ran = try run_trusted_process(process, mut recorder) { action => require_trusted_config(trust, action)? }
+    match ran {
+        .Ok(own) => .Ok(own.clone()),
+        .Err(f) => if f.tag == ARGUS_START_FAILED { .Err(ArgusUnusable { why: f.message.clone() }) } else { fail f.clone() },
+    }
+}
+
+/// How long argus may take, in seconds.
+priv fn argus_seconds(context: ArgusContext) -> f64 {
+    context.argus.timeout_seconds ?? context.config.check_timeout_seconds
+}
