@@ -1,0 +1,133 @@
+namespace ariadne
+
+priv const LONG_QUESTION: str = "The frozen contract's 'build' check (bun run build) cannot pass in CI's verify job,\\nbecause its budgets fail on Linux. Should the task drop it?"
+/// Two blocked tasks: an agent proposed an answer for the first one, and the person has to type the other one.
+priv const SEATED_STORY: str = r#"
+["begun","First part","first-part",{}]
+["blockTask","first-part","Which format?",false]
+["begun","Second part","second-part",{}]
+["blockTask","second-part","<question>",false]
+["begun","Third part","third-part",{}]
+["blockTask","third-part","Which markup?",false]
+"#
+priv const ANSWER_QUESTION: str = "Record this answer? [y/N]"
+priv const TASKS_OF_SEAT: [str; 3] = ["first-part", "second-part", "third-part"]
+/// The keys that say nothing at the question of the terminal: Enter, no, Escape, Ctrl-C, Ctrl-D and a space.
+priv const DECLINING_KEYS: [str; 6] = ["\r", "n", "\u{1b}", "\u{3}", "\u{4}", " "]
+/// What stands in front of a question that waits, one that was answered and one that was left.
+priv const FORM_MARKS: [str; 3] = ["? ", "✓ ", "✗ "]
+/// The end of the line about the keys where it is cut.
+priv const CUT_KEYS: str = "·…"
+/// The question of the form as far as it fits into the first line of a narrow terminal.
+priv const FORM_START: str = "Which decisions"
+/// What the screen of several decisions starts with.
+priv const SCREEN_START: str = "1 of 2: "
+priv const SEAT_WIDTHS: [u64; 2] = [80, 40]
+
+/// A project with the three blocked tasks and proposals for the first and the third one, in `<home>/root`.
+priv fn seated_project(home: str) -> str needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let root = std.path.join(home, "root")
+    build_fixture(root, TASK_FIXTURE)?
+    for line in task_lines(root, task_steps_of(SEATED_STORY.replace("<question>", LONG_QUESTION))?)? { assert !line.starts_with("refused") }
+    let owners: Map<str, u32> = Map.new()
+    provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners) } {
+        let _ = run_propose(ProposeFlags { answer: .Some("Plain text") }, .Some("first-part"))?
+        let _ = run_propose(ProposeFlags { answer: .Some("Markdown") }, .Some("third-part"))?
+    }
+    root
+}
+
+/// Runs the program `helper` with `words` for a person without a dialog, who makes `moves` at a terminal of `columns`.
+priv fn decide_at_terminal(helper: str, home: str, columns: u64, words: [str], moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let vars: Vec<str> = ["TERM=xterm", "$STAND_IN_VARIABLE=unavailable"]
+    for name in ["HOME", "PATH", "TMPDIR", "GIT_CONFIG_NOSYSTEM", "GIT_CEILING_DIRECTORIES"] { vars.push("$name=${std.sys.Env.var(name) ?? ""}") }
+    let argv: Vec<str> = [helper.clone(), "approve", "$home/root"]
+    for word in words { argv.push(word.clone()) }
+    clikit.run_on_terminal(clikit.Seat { rows: 50, columns }, home, .Some(vars), argv, moves)?
+}
+
+/// Which of the three tasks wait for an answer.
+priv fn still_blocked(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for id in TASKS_OF_SEAT { if read_task_record(root, id)?.status is .Blocked { out.push(id.clone()) } }
+    out
+}
+
+/// Asserts that every line of the form in `session` fits into `columns` and stands behind its mark or below it. The next
+/// drawing of a question starts in the last line of the one before, which names its keys.
+priv fn assert_framed(session: clikit.Session, columns: u64) needs { std.sys.Stdio } {
+    let form: str = session.screen.split(SCREEN_START)[0].clone()
+    let lines = form.replace("Esc cancel", "Esc cancel\n").replace(CUT_KEYS, "$CUT_KEYS\n").replace("\r", "\n").split("\n")
+    let marked: u64 = 0
+    for line in lines {
+        let has_mark = FORM_MARKS.any({ mark => line.starts_with(mark) })
+        if has_mark { marked += 1 }
+        let fits = std.text.str_width(line) <= columns && (has_mark || line.is_empty() || line.starts_with("  "))
+        if !fits { std.sys.Stdio.eprintln("${std.text.str_width(line)} columns: $line") }
+        assert fits
+    }
+    assert marked > 0
+}
+
+@timeout(ms: 600000)
+test "decide: at a terminal one key confirms, and every other key or a signal records nothing" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, Presence.StandIn } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-seated")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (home, helper) = (real_path(t.path())?, "${package_root()?}/.build/helper")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            let root = seated_project(home)?
+            let before = task_files(root)?
+            for keys in DECLINING_KEYS {
+                let left = decide_at_terminal(helper, home, 80, ["first-part", "--answer", "Typed"], [clikit.typed(ANSWER_QUESTION, keys)])?
+                assert left.code == 0 && left.restored && left.screen.contains("Not confirmed, so nothing was recorded") && !left.screen.contains("✓")
+            }
+            let asked: [(Vec<str>, str); 2] = [(["first-part", "--answer", "Typed"], ANSWER_QUESTION.clone()), ([], FORM_START.clone())]
+            for (signal, code) in [("HUP", 129u64), ("INT", 130), ("TERM", 143)] {
+                for (words, wait) in asked {
+                    let ended = decide_at_terminal(helper, home, 80, words, [clikit.Move { wait: wait.clone(), signal: signal.clone() }])?
+                    assert ended.code == code && ended.restored && !ended.screen.contains("✓")
+                }
+            }
+            assert task_files(root)? == before
+            for (id, key) in [("first-part", "y"), ("third-part", "Y")] {
+                let said = decide_at_terminal(helper, home, 80, [id.clone(), "--answer", "Typed"], [clikit.typed(ANSWER_QUESTION, key)])?
+                assert said.code == 0 && said.restored && said.screen.contains("$ANSWER_QUESTION $key\r\n✓ Answer recorded; the task is active again\r\n")
+            }
+            assert still_blocked(root)? == ["second-part"].to_vec()
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "decide: the form at a terminal keeps every line in its frame, takes no empty answer and records what was picked" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, Presence.StandIn } {
+        for columns in SEAT_WIDTHS {
+            let t = std.r#test.TempDir.with_prefix("ariadne-picked")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let (home, helper) = (real_path(t.path())?, "${package_root()?}/.build/helper")
+            provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+                require_own_home(home)?
+                let root = seated_project(home)?
+                let before = task_files(root)?
+                for keys in ["${clikit.ENTER}${clikit.ESCAPE}", "\u{3}", clikit.ESCAPE] {
+                    let left = decide_at_terminal(helper, home, columns, [], [clikit.typed(FORM_START, keys)])?
+                    assert left.code == 0 && left.restored && !left.screen.contains("[y/N]")
+                    assert_framed(left, columns)
+                }
+                assert task_files(root)? == before
+                let second = decide_at_terminal(helper, home, columns, [], [clikit.typed(FORM_START, "${clikit.DOWN} ${clikit.ENTER}"), clikit.typed("[y/N]", "y")])?
+                assert second.code == 0 && second.restored && still_blocked(root)? == ["first-part", "second-part"].to_vec()
+                let moves: Vec<clikit.Move> = [
+                    clikit.typed(FORM_START, clikit.ENTER), clikit.typed("Pick at least one", "a${clikit.ENTER}"), clikit.typed("Your answer to second-part", " ${clikit.ENTER}"), clikit.typed("Type a text", "Drop it${clikit.ENTER}"),
+                    clikit.typed("[y/N]", "y"),
+                ]
+                let all = decide_at_terminal(helper, home, columns, [], moves)?
+                for line in LONG_QUESTION.split("\\n") { for word in line.split(" ") { assert all.screen.split(SCREEN_START)[0].contains(word) } }
+                assert all.code == 0 && all.restored && still_blocked(root)?.is_empty()
+                assert_framed(all, columns)
+            }
+        }
+    }
+}

@@ -6,10 +6,10 @@ import { checkout, inputFile, loadSource, type Query } from "./reference-kit";
 import { stepsQuery } from "./reference-memory";
 
 type Asked = { flags: Record<string, unknown>; json: boolean; operands: string[] };
-type Described = { commands: unknown[]; options: { default?: unknown }[]; passthrough: boolean; path: string };
+export type Described = { commands: unknown[]; options: { default?: unknown }[]; passthrough: boolean; path: string };
 type Failure = Error & { _tag?: string; exitCode?: number; hint?: string };
 type Surroundings = { env?: Record<string, string>; in?: string; tty?: boolean };
-type Told = { code: number; err: string; out: string };
+export type Told = { code: number; err: string; out: string };
 
 const STATE = ".git/ari";
 const KEPT = ["journal", "local", "locks", "sleep", "snapshots"].map((place) => `${STATE}/${place}`);
@@ -38,17 +38,29 @@ function refusal(error: unknown): string {
   return `exit ${exitCode ?? "none"} ${_tag ?? error.name} ${JSON.stringify(error.message)} | ${JSON.stringify(hint ?? "")}`;
 }
 
-async function told(run: () => Promise<number>): Promise<Told> {
+export async function told(run: () => Promise<number>): Promise<Told> {
   const [out, err]: [string[], string[]] = [[], []];
   const { stderr, stdout } = process;
   const [writeOut, writeErr] = [stdout.write, stderr.write];
-  stdout.write = (text: string | Uint8Array) => out.push(String(text)) > 0;
-  stderr.write = (text: string | Uint8Array) => err.push(String(text)) > 0;
+  const words = (text: string | Uint8Array): string => (typeof text === "string" ? text : Buffer.from(text).toString());
+  stdout.write = (text: string | Uint8Array) => out.push(words(text)) > 0;
+  stderr.write = (text: string | Uint8Array) => err.push(words(text)) > 0;
   try {
     return { code: await run(), err: err.join(""), out: out.join("") };
   } finally {
     [stdout.write, stderr.write] = [writeOut, writeErr];
   }
+}
+
+/** The document of a command without the defaults of its options, which are all off. */
+export function describedCommand(
+  { commands, options, passthrough, path, ...shown }: Described,
+  stableStringify: (value: unknown) => string,
+): string {
+  const isPlain = options.every((option) => option.default === undefined || option.default === false);
+  if (passthrough || commands.length > 0 || !isPlain) throw new Error(`${path} has parts that the query leaves out`);
+  const flags = options.map(({ default: _, ...option }) => option);
+  return JSON.stringify(JSON.parse(stableStringify({ ...shown, options: flags })));
 }
 
 async function memoryCommandActs(root: string): Promise<Record<string, Act>> {
@@ -105,14 +117,9 @@ export const memoryCommandQueries: Record<string, Query> = {
     const { describeCommand } = await import(join(checkout, "packages/core/src/cli/describe.ts"));
     const { stableStringify } = await loadSource("domain/json.ts");
     const { context, memory, note } = (await loadSource("commands/memory/index.ts")).memoryCommands;
-    const described = ({ commands, options, passthrough, path, ...shown }: Described): string => {
-      const isPlain = options.every((option) => option.default === undefined || option.default === false);
-      if (passthrough || commands.length > 0 || !isPlain)
-        throw new Error(`${path} has parts that the query leaves out`);
-      const flags = options.map(({ default: _, ...option }) => option);
-      return JSON.stringify(JSON.parse(stableStringify({ ...shown, options: flags })));
-    };
-    return [note, context, memory].map((command) => described(describeCommand(command, command.name))).join("\n");
+    return [note, context, memory]
+      .map((command) => describedCommand(describeCommand(command, command.name), stableStringify))
+      .join("\n");
   },
   "memory-requests": async () => {
     const { memoryRequest } = await loadSource("commands/memory/memory-modes.ts");

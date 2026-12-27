@@ -1,0 +1,323 @@
+namespace ariadne
+
+/// A decision that nobody has to make, with everything that its screen, its report and the dialog show.
+priv struct MadeChoice {
+    kind: ItemKind
+    id: str = "a-task"
+    title: str = "A task"
+    /// The approver, the answer or the reason.
+    text: str = ""
+    onto: Option<str> = .None
+    question: Option<str> = .None
+    stage: Option<str> = .None
+    root: str = "/work/shop"
+    author: Option<ProposalAuthor> = .None
+    code: Option<str> = .None
+    signer: Option<str> = .None
+    commands: Vec<TrustedCommand> = []
+    worktrees: Vec<str> = []
+    is_changed: bool = false
+}
+
+priv const MADE_ROOTS: [str; 4] = ["/work/shop", "/work/shop.d/other", "/work/a place with blanks/and-a-directory-whose-name-is-longer-than-most-terminals-are-wide-so-that-it-breaks/shop", "/w"]
+priv const MADE_IDS_SHOWN: [str; 4] = ["plan-it", "add-profile-inheritance", "a", "a-task-whose-name-somebody-made-longer-than-the-dialog-has-room-for-and-then-longer"]
+priv const MADE_PIECES: [str; 34] = [
+    "Plain", "text", " ", " ", " ", "  ", "\n", "\n\n", "\t", "and", "a-word-that-is-longer-than-a-narrow-terminal-is-wide", "\u{65e5}\u{672c}\u{8a9e}", "e\u{301}", "\u{1f600}", "\u{1f468}\u{200d}\u{1f4bb}", "\u{202e}", "\u{200b}", "\u{7f}",
+    "\u{1b}[31m", "\\n", "\"", "\u{201c}", "\u{201d}", "\u{ff02}", "'", "`", "$$", "Question", "Answer    Yes", "[y/N]", "\u{a0}", "\u{2028}", "\u{feff}", ", then",
+]
+priv const MADE_COLUMNS: [u64; 12] = [20, 24, 30, 40, 41, 60, 79, 80, 99, 100, 101, 240]
+priv const MADE_COMMANDS: [str; 6] = ["true {prompt}", "bun run build --filter 'a b'", "sh -c \"echo \u{201c}hi\u{201d}\"", "claude -p {prompt} --model small --dangerously-long-option with many words after it", "a\nb", "\u{202e}eurt"]
+priv const MADE_STAGES: [str; 3] = ["specify", "implement", "review the design"]
+priv const SHOWN_SCREENS: u64 = 40
+priv const DIGESTED_SCREENS: u64 = 400
+priv const SHOWN_REASONS: u64 = 60
+priv const DIGESTED_REASONS: u64 = 400
+priv const LIVE_MADE_SHOWN: u64 = 6_000
+priv const LONGEST_MADE_TEXT: u64 = 14
+priv const MOST_MADE_TOGETHER: u64 = 6
+
+priv fn made_choice_json(m: MadeChoice) -> std.json.Value {
+    if m.kind is .Config {
+        let commands: Vec<std.json.Value> = []
+        for own in m.commands {
+            let members: Vec<(str, std.json.Value)> = [("command", clikit.str_json(own.command)), ("environment", clikit.opt_json(own.environment)), ("source", clikit.str_json(own.source))]
+            if own.model is .Some(model) { members.push(("model", clikit.str_json(model))) }
+            commands.push(js_object(members))
+        }
+        return js_object([
+            ("code", clikit.opt_json(m.code)), ("commands", js_list(commands)), ("root", clikit.str_json(m.root)), ("state", clikit.str_json(if m.is_changed { "changed" } else { "untrusted" })), ("worktrees", texts_json(m.worktrees)),
+        ])
+    }
+    let author: Option<str> = if m.author is .Some(own) { .Some(name_of(PROPOSAL_AUTHORS, own)) } else { .None }
+    let members: Vec<(str, std.json.Value)> = [
+        ("author", clikit.opt_json(author)), ("code", clikit.opt_json(m.code)), ("id", clikit.str_json(m.id)), ("kind", clikit.str_json(name_of(ITEM_KINDS, m.kind))), ("question", clikit.opt_json(m.question)),
+        ("root", clikit.str_json(m.root)), ("signer", clikit.opt_json(m.signer)), ("stage", clikit.opt_json(m.stage)), ("text", clikit.str_json(m.text)), ("title", clikit.str_json(m.title)),
+    ]
+    if m.onto is .Some(onto) { members.push(("onto", clikit.str_json(onto))) }
+    js_object(members)
+}
+
+priv fn choice_of_made(m: MadeChoice) -> Choice {
+    let verdict: Verdict = match m.kind {
+        .Config => {
+            let status = TrustStatus { root: m.root.clone(), repository: .None, state: if m.is_changed { .Changed } else { .Untrusted }, sha256: "", trusted_sha256: .None, trusted_at: .None, commands: m.commands.clone() }
+            return .Trust(TrustChoice { code: m.code.clone(), status, worktrees: m.worktrees.clone() })
+        },
+        .Stage => .Stage { by: m.text.clone() },
+        .Answer => .Answer { text: m.text.clone() },
+        .Contract => .Contract { reason: m.text.clone(), onto: m.onto.clone() },
+    }
+    let record = new_record(m.id, FIRST_TIME)
+    record.question = m.question.clone()
+    let task = Task { contract: Contract { id: m.id.clone(), title: m.title.clone(), pack: "basic", scope: [] }, record }
+    let state = TaskState { root: m.root.clone(), config: AriConfig {}, project_packs: [], stored: StoredTask { task, contract_text: "" } }
+    .Task(TaskChoice { code: m.code.clone(), decision: PendingDecision { id: m.id.clone(), verdict }, frozen: FrozenState {}, stage: m.stage.clone(), state, author: m.author })
+}
+
+priv fn shown_of_made(m: MadeChoice) -> ShownChoice {
+    let signer: Option<DecisionSigner> = if m.kind is .Config || m.signer.is_none() { .None } else {
+        .Some(DecisionSigner {
+            summary: m.signer.clone() ?? "",
+            policy: DecisionPolicy { required: true, label: "", signers: .None },
+            setup: SigningSetup { program: "", program_scope: .None, principal: "", key_file: "", key_scope: "", literal: false, public_key: "", key_type: "", fingerprint: "" },
+        })
+    }
+    ShownChoice { choice: choice_of_made(m), signer }
+}
+
+priv fn made_words(mut g: std.rand.Rng) -> str {
+    if g.below(3) == 0 { return ["Plain", "Yes", "Widen the scope to the docs"][g.below(3)].clone() }
+    thrown(mut g, MADE_PIECES, LONGEST_MADE_TEXT)
+}
+
+priv fn made_choice(mut g: std.rand.Rng) -> MadeChoice {
+    let kind = ITEM_KINDS[g.below(ITEM_KINDS.len)].1
+    let code: Option<str> = if g.below(4) == 0 { .None } else { .Some(["7K2M9QXA", "3FW8R1TB"][g.below(2)].clone()) }
+    let root = one_of(mut g, MADE_ROOTS)
+    if kind is .Config {
+        let commands: Vec<TrustedCommand> = []
+        for i in 0..1 + g.below(4) {
+            let command = TrustedCommand {
+                source: "agents.agent-$i.command",
+                command: one_of(mut g, MADE_COMMANDS),
+                model: if g.below(3) == 0 { .Some("small") } else { .None },
+                environment: if g.below(2) == 0 { .Some("the base set of variables only") } else { .None },
+            }
+            commands.push(command)
+        }
+        let worktrees: Vec<str> = [root.clone()]
+        for _ in 0..g.below(3) { worktrees.push(one_of(mut g, MADE_ROOTS)) }
+        return MadeChoice { kind, code, root, commands, worktrees, is_changed: g.below(2) == 0 }
+    }
+    MadeChoice {
+        kind,
+        code,
+        root,
+        id: one_of(mut g, MADE_IDS_SHOWN),
+        title: made_words(mut g),
+        text: made_words(mut g),
+        onto: if kind is .Contract && g.below(2) == 0 { .Some(one_of(mut g, ["main", "origin/main", "a \"branch\" with\u{200b}more"])) } else { .None },
+        question: if kind is .Answer { .Some(made_words(mut g)) } else { .None },
+        stage: if kind is .Stage { .Some(one_of(mut g, MADE_STAGES)) } else { .None },
+        author: match g.below(3) { 0 => .Some(.Agent), 1 => .Some(.Run), _ => .None },
+        signer: if g.below(3) == 0 { .Some("Sign it with ssh-keygen and the key ssh-ed25519 SHA256:abc as ari@example.test.") } else { .None },
+    }
+}
+
+priv fn made_choices(mut g: std.rand.Rng, least: u64) -> Vec<MadeChoice> {
+    let count: u64 = if g.below(2) == 0 { 1 } else { least + g.below(MOST_MADE_TOGETHER + 1 - least) }
+    let out: Vec<MadeChoice> = []
+    for _ in 0..count { out.push(made_choice(mut g)) }
+    out
+}
+
+priv fn all_made_json(all: [MadeChoice]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for m in all { out.push(made_choice_json(m)) }
+    js_list(out)
+}
+
+/// `count` made screens: what TypeScript is asked, and what Blood shows.
+priv fn made_screens(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+    let methods: [(str, PresenceMethod); 3] = [("terminal", .Terminal), ("touch-id", .TouchId), ("key", .Key)]
+    for i in 0..count {
+        let all: Vec<MadeChoice> = if i % 16 == 15 { [] } else { made_choices(mut g, 1) }
+        let (name, method) = methods[g.below(3)].clone()
+        let (here, agents) = (one_of(mut g, MADE_ROOTS), g.below(2) == 0)
+        let (columns, signatures, challenge) = (MADE_COLUMNS[g.below(MADE_COLUMNS.len)], g.below(all.len() + 1), g.below(3) > 0)
+        asked.push(js_object([
+            ("agents", .Bool(agents)), ("challenge", .Bool(challenge)), ("choices", all_made_json(all)), ("columns", count_json(columns)), ("decisions", count_json(all.len())), ("here", clikit.str_json(here)),
+            ("method", clikit.str_json(name)), ("signatures", count_json(signatures)),
+        ]))
+        let shown: Vec<ShownChoice> = []
+        for m in all { shown.push(shown_of_made(m)) }
+        let screen = if all.is_empty() { revoke_screen(here) } else { decision_screen(here, shown, agents) }
+        own.push(js_string(screen_text(screen, ScreenEnding { method, decisions: all.len(), signatures, challenge }, ScreenLook { columns, colours: true })))
+    }
+    (asked, own)
+}
+
+priv fn made_reasons(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+    for _ in 0..count {
+        let (all, quoted) = (made_choices(mut g, 1), g.below(4) > 0)
+        asked.push(js_object([("choices", all_made_json(all)), ("quoted", .Bool(quoted))]))
+        let choices: Vec<Choice> = []
+        for m in all { choices.push(choice_of_made(m)) }
+        own.push(match (try dialog_reason(choices, quoted)) {
+            .Ok(reason) => "ok ${js_string(reason)}",
+            .Err(f) => "refused ${js_string(f.message)} | ${js_string(f.hint)}",
+        })
+    }
+    (asked, own)
+}
+
+/// Compares the made answers of `make`: some that the recording shows, more by their digests, and many while recording.
+priv fn compare_made(mut r: Recording, dir: str, query: str, counts: (u64, u64), make: fn(u64, u64) -> (Vec<std.json.Value>, Vec<str>)) needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let (asked, own) = make(1, counts.0)
+    compare_lines(mut r, dir, query, query, asked, own)?
+    let (more, digested) = make(2, counts.1)
+    let inputs: Vec<str> = []
+    for one in more { inputs.push(compact_json(one)) }
+    assert_same_digests(mut r, "$query digests", query, dir, js_list(more), inputs, digested)?
+    let (many, live) = make(3, live_rounds(LIVE_MADE_SHOWN))
+    compare_lines(mut r, dir, LIVE_TITLE, query, many, live)?
+}
+
+@timeout(ms: 600000)
+test "decide: what a person reads before they confirm, and what the dialog says, are the texts of TypeScript" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("decide-screens")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-screens")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_TEST_PRESENCE", "accept")])?) } {
+            require_own_home(dir)?
+            compare_made(mut r, dir, "approve-screens", (SHOWN_SCREENS, DIGESTED_SCREENS), made_screens)?
+            compare_made(mut r, dir, "approve-reasons", (SHOWN_REASONS, DIGESTED_REASONS), made_reasons)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "decide: the two commands describe themselves as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("decide-documents")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-described")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same("documents", answer(mut r, "documents", t.path(), "approve-documents", [])?, "${described(approve_command())}\n${described(propose_command())}")
+        close_recording(r)?
+    }
+}
+
+/// How the recording of a made decision ended, for both versions.
+priv fn made_outcome(mut g: std.rand.Rng, m: MadeChoice) -> (std.json.Value, DecidedOutcome) {
+    let named = ("status", clikit.str_json("recorded"))
+    match g.below(4) {
+        0 => {
+            let (message, hint) = (made_words(mut g), made_words(mut g))
+            let is_plain = g.below(3) == 0 || hint.is_empty()
+            let error = js_object([("hint", if is_plain { .Null } else { clikit.str_json(hint) }), ("message", clikit.str_json(message)), ("tag", if is_plain { .Null } else { clikit.str_json("ApproveTaskChanged") })])
+            let f = if is_plain { plain_fault(message) } else { clikit.fault("ApproveTaskChanged", message, hint) }
+            return (js_object([("status", clikit.str_json("failed")), ("error", error)]), .Failed(f))
+        },
+        1 => return (js_object([("status", clikit.str_json("not-reached"))]), .NotReached),
+        _ => {},
+    }
+    if m.kind is .Config {
+        let .Trust(own) = choice_of_made(m) else { return (.Null, .NotReached) }
+        return (js_object([named, ("recorded", js_object([("kind", clikit.str_json("config"))]))]), .Recorded(.Trust(own.status)))
+    }
+    let status: TaskStatus = if g.below(3) == 0 { .Done } else { .Active }
+    let record = new_record(m.id, FIRST_TIME)
+    record.status = status
+    let told: Vec<(str, std.json.Value)> = [
+        ("kind", clikit.str_json(name_of(ITEM_KINDS, m.kind))), ("record", js_object([("id", clikit.str_json(m.id)), ("status", clikit.str_json(name_of(TASK_STATUSES, status)))])),
+    ]
+    let outcome: RecordedOutcome = match m.kind {
+        .Stage => {
+            let snapshot: Option<str> = if g.below(2) == 0 { .Some("20260105T100000000Z") } else { .None }
+            let stage: Option<str> = if g.below(4) == 0 { .None } else { m.stage.clone() }
+            told.append_move([("by", clikit.str_json(m.text)), ("snapshot", clikit.opt_json(snapshot)), ("stage", clikit.opt_json(stage)), ("warning", .Null)])
+            .Stage { by: m.text.clone(), stage, snapshot, warning: .None }
+        },
+        .Answer => {
+            let knowledge_id: Option<str> = if g.below(2) == 0 { .Some("plain-text") } else { .None }
+            told.push(("knowledgeId", clikit.opt_json(knowledge_id)))
+            .Answer { knowledge_id }
+        },
+        _ => {
+            told.push(("reason", clikit.str_json(m.text)))
+            .Contract { reason: m.text.clone() }
+        },
+    }
+    (js_object([named, ("recorded", js_object(told))]), .Recorded(.Task(RecordedDecision { record, outcome })))
+}
+
+priv fn made_reports(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+    for _ in 0..count {
+        let given: Vec<std.json.Value> = []
+        let decided: Vec<Decided> = []
+        for m in made_choices(mut g, 1) {
+            let (told, outcome) = made_outcome(mut g, m)
+            given.push(js_object([("made", made_choice_json(m)), ("outcome", told)]))
+            decided.push(Decided { choice: choice_of_made(m), outcome })
+        }
+        asked.push(js_list(given))
+        own.push(compact_json(texts_json([render_decided(decided, true), compact_json(decision_report_json(decided))])))
+    }
+    (asked, own)
+}
+
+priv fn made_item(mut g: std.rand.Rng) -> InboxItem {
+    let m = made_choice(mut g)
+    let acceptable = g.below(3) > 0
+    let needs: Option<ItemNeed> = if g.below(3) > 0 { .None } else if m.kind is .Answer { .Some(.Answer) } else if m.kind is .Contract { .Some(.Reason) } else { .None }
+    let lines: Vec<str> = []
+    for _ in 0..g.below(4) { lines.push(made_words(mut g)) }
+    InboxItem {
+        kind: m.kind,
+        worktree: m.root.clone(),
+        code: if acceptable { m.code.clone() } else { .None },
+        command: if acceptable && needs.is_none() && g.below(4) > 0 { .Some("ari approve --accept 7K2M9QXA") } else { .None },
+        task: if m.kind is .Config { .None } else { .Some(m.id.clone()) },
+        stage: m.stage.clone(),
+        acceptable,
+        needs,
+        reason: if acceptable { .None } else { .Some(made_words(mut g)) },
+        lines,
+        proposal: if m.author is .Some(author) { .Some(ItemProposal { author, proposed_at: FIRST_TIME.clone() }) } else { .None },
+    }
+}
+
+priv fn made_lists(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+    for _ in 0..count {
+        let items: Vec<InboxItem> = []
+        for _ in 0..g.below(MOST_MADE_TOGETHER) { items.push(made_item(mut g)) }
+        let command: Option<str> = if g.below(2) == 0 { .Some("ari approve --accept 7K2M9QXA,3FW8R1TB") } else { .None }
+        let document = inbox_json(items, command)
+        own.push(compact_json(texts_json([render_inbox(items, command), render_refused_items(items), compact_json(document)])))
+        asked.push(document)
+    }
+    (asked, own)
+}
+
+@timeout(ms: 600000)
+test "decide: the list of what waits and the report of what was recorded are the texts of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("decide-lists")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-lists")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        compare_made(mut r, dir, "approve-items", (SHOWN_SCREENS, DIGESTED_SCREENS), made_lists)?
+        compare_made(mut r, dir, "approve-outcomes", (SHOWN_SCREENS, DIGESTED_SCREENS), made_reports)?
+        close_recording(r)?
+    }
+}
