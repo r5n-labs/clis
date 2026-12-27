@@ -8,7 +8,7 @@ priv const TOLD_PARSER: str = "JSON Parse error: "
 priv const NONCE_BYTE: u8 = 7
 
 /// Random bytes as usual, but the same ones for every challenge, so that a signature can be made before.
-priv layer Random.OneNonce: std.sys.Random needs { std.sys.Random } {
+priv layer OneNonce: std.sys.Random needs { std.sys.Random } {
     fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
         if n != NONCE_BYTES { return std.sys.Random.bytes(n)? }
         let out: Vec<u8> = []
@@ -32,8 +32,8 @@ priv fn told_fault(f: clikit.Fault) -> std.json.Value {
 }
 
 /// Runs the operation `name` for the story `s`. What `ask` and `confirm` show the person goes to the file `said`.
-priv fn presence_answer(s: DecisionStory, name: str, words: [str]) -> std.json.Value needs { PresencePrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    provide { std.sys.Stdio.Capture, Random.OneNonce } {
+priv fn presence_answer(s: DecisionStory, name: str, words: [str]) -> std.json.Value needs { PresencePrompt } fails { clikit.Fault, std.sys.IoError } {
+    provide { std.sys.Stdio.Capture, OneNonce } {
         std.sys.Stdio.Capture.set_tty(s.seated)
         let told = try presence_told(s, name, words)
         if name == "ask" || name == "confirm" { std.sys.Fs.write(std.path.join(s.dir, PRESENCE_SAID), std.sys.Stdio.Capture.stderr_bytes())? }

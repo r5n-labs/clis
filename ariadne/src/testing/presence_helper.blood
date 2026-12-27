@@ -6,6 +6,7 @@ priv const PROBE_KEPT: str = "the test kept everything"
 /// directory `args[1]`, or does another of these acts:
 /// - `probe <root> <screen>` prints how the question ended;
 /// - `dialog <program>` runs `program` in place of the one that opens the dialog, and prints its answer.
+///   The script that opens it is not in this program.
 priv fn help_with_presence(args: [str]) -> u8 needs { TrustPrompt } fails { clikit.Fault } {
     let line = match args[0] {
         "probe" => {
@@ -19,11 +20,7 @@ priv fn help_with_presence(args: [str]) -> u8 needs { TrustPrompt } fails { clik
                 },
             }
         },
-        "dialog" => {
-            let command = touch_id_command(.Check, "a reason")?
-            command.argv[0] = args[1].clone()
-            shown_outcome(ask_touch_id(command)?)
-        },
+        "dialog" => shown_outcome(ask_touch_id(TouchIdCommand { argv: [args[1].clone()], vars: [(PATH_VARIABLE, "/usr/bin:/bin")] })?),
         _ => fail plain_fault("No act ${args[0]}"),
     }
     print_line(line)
@@ -32,7 +29,8 @@ priv fn help_with_presence(args: [str]) -> u8 needs { TrustPrompt } fails { clik
 
 priv fn probe_presence(root: str, screen: str) -> PresenceMethod needs { PresencePrompt } fails { clikit.Fault } {
     let request = PresenceRequest { digest: "probe", reason: "approve a probe", screen: screen.clone(), kept: PROBE_KEPT }
-    confirm_presence(resolve_presence(root)?, request)?
+    let choice = resolve_presence(root)?
+    one_touch_at_a_time(method_of(choice), PROBE_KEPT) { => confirm_presence(choice, request)? }?
 }
 
 /// An outcome as the query `presence-outcomes` writes it.

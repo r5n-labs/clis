@@ -207,11 +207,13 @@ async function session({ keys, presence, screen, vars }: Session): Promise<strin
 async function probe(screen: string): Promise<void> {
   const { resolvePresence } = await loadSource("services/presence/method.ts");
   const { confirmPresence } = await loadSource("services/presence/confirm.ts");
+  const { oneTouchAtATime } = await loadSource("services/presence/turn.ts");
   requireOwnHome(root);
   await standInForPeople();
   try {
     const request = { digest: "probe", kept: KEPT, reason: "approve a probe", screen };
-    const { method } = await confirmPresence(await resolvePresence(root), request);
+    const choice = await resolvePresence(root);
+    const { method } = await oneTouchAtATime(choice.method, () => confirmPresence(choice, request), KEPT);
     process.stdout.write(`confirmed ${method}\n`);
   } catch (error) {
     const { _tag, exitCode = 0 } = error as Error & { _tag?: string; exitCode?: number };
@@ -267,7 +269,7 @@ export const presenceQueries: Record<string, Query> = {
   },
   "presence-reasons": async () => {
     const { presenceReason } = await loadSource("services/presence/confirm.ts");
-    return inputLines((reason: string) => JSON.stringify(presenceReason(reason)));
+    return inputLines((reason: string) => JSON.stringify(Buffer.from(presenceReason(reason)).toString()));
   },
   "presence-sessions": async () => {
     requireOwnHome(root);

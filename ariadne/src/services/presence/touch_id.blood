@@ -74,6 +74,8 @@ pub enum TouchIdOutcome {
 priv struct TouchIdCommand {
     argv: Vec<str>
     vars: Vec<(str, str)>
+    /// How long the person has to answer.
+    limit_ms: u64 = TOUCH_ID_TIMEOUT_MS
 }
 
 /// `touchIdCommand`. The reason is an argument and never a part of the script.
@@ -91,7 +93,7 @@ priv fn touch_id_command(mode: TouchIdMode, reason: str) -> TouchIdCommand needs
 priv fn ask_touch_id(command: TouchIdCommand) -> TouchIdOutcome needs { Programs } fails { clikit.Fault } {
     let vars: Vec<(str, Option<str>)> = []
     for v in command.vars { vars.push((v.0.clone(), .Some(v.1.clone()))) }
-    let ran = run_program(Program { argv: command.argv.clone(), vars, bare: true, limit_ms: TOUCH_ID_TIMEOUT_MS + TOUCH_ID_GRACE_MS })?
+    let ran = run_program(Program { argv: command.argv.clone(), vars, bare: true, limit_ms: command.limit_ms + TOUCH_ID_GRACE_MS })?
     let code = if ran.timed_out { TERMINATED_CODE } else { exit_number(ran.exit) }
     touch_id_outcome(decoded(ran.stdout.view_of()), decoded(ran.stderr.view_of()), code)
 }

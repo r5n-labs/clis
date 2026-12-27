@@ -1,0 +1,92 @@
+namespace ariadne
+
+priv const PROBE_SCREEN: str = "Approve the design stage of one?\nIts scope is src/** [y/N] "
+priv const PROBE_QUESTION: str = "[y/N] "
+
+/// A person at a terminal whom the stand-in and the variables `vars` describe, and the keys that they
+/// type in one piece once the question stands there.
+@derive(std.Show)
+priv struct SeatedPerson {
+    title: str
+    keys: str = ""
+    presence: str = "unavailable"
+    vars: Vec<(str, str)> = []
+}
+
+priv fn seated_people() -> Vec<SeatedPerson> {
+    let out: Vec<SeatedPerson> = []
+    for (title, keys) in [
+        ("y", "y"), ("Y", "Y"), ("n", "n"), ("Enter", "\r"), ("a line end", "\n"), ("a blank", " "), ("Tab", "\t"), ("Ctrl-C", "\u{3}"), ("Ctrl-D", "\u{4}"), ("Ctrl-Z", "\u{1a}"),
+        ("Esc", "\u{1b}"), ("an arrow", "\u{1b}[A"), ("Backspace", "\u{7f}"), ("a letter of two bytes", "ý"), ("an emoji", "😀"), ("a character nobody sees", "\u{200b}"),
+        ("a paste that starts with y", "y\rari next\r"), ("y twice", "yy"), ("y after a blank", " y"), ("y and a mark", "y\u{301}"), ("the word", "yes"),
+    ] { out.push(SeatedPerson { title: title.clone(), keys: keys.clone() }) }
+    for name in AGENT_VARIABLES { out.push(SeatedPerson { title: name.clone(), vars: [(name.clone(), "1")] }) }
+    out.push(SeatedPerson { title: "Touch ID confirms", presence: "accept" })
+    out.push(SeatedPerson { title: "Touch ID is cancelled", presence: "cancel" })
+    out.push(SeatedPerson { title: "Touch ID at the terminal of an agent", presence: "accept", vars: [("CLAUDECODE", "1")] })
+    out
+}
+
+priv fn seated_json(people: [SeatedPerson]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for p in people {
+        let vars: Vec<(str, std.json.Value)> = []
+        for v in p.vars { vars.push((v.0.clone(), clikit.str_json(v.1))) }
+        let keys: Vec<str> = if p.keys.is_empty() { [] } else { [p.keys.clone()] }
+        out.push(js_object([("keys", texts_json(keys)), ("presence", clikit.str_json(p.presence)), ("screen", clikit.str_json(PROBE_SCREEN)), ("vars", js_object(move vars))]))
+    }
+    js_list(move out)
+}
+
+/// The helper asks `p` on a terminal in `dir`, where they make `moves`.
+priv fn probe_at_terminal(dir: str, p: SeatedPerson, seat: clikit.Seat, moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let vars: Vec<str> = ["HOME=$dir", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$dir", "TERM=xterm", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$dir", "$STAND_IN_VARIABLE=${p.presence}"]
+    for v in p.vars { vars.push("${v.0}=${v.1}") }
+    clikit.run_on_terminal(seat, dir, .Some(vars), ["${package_root()?}/.build/helper", "presence", "probe", dir.clone(), PROBE_SCREEN], moves)?
+}
+
+@timeout(ms: 1200000)
+test "presence: a person at a terminal is asked for one key, as in TypeScript, and gets the terminal back" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-seat")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (ours, theirs) = (std.path.join(real_path(t.path())?, "ours"), std.path.join(real_path(t.path())?, "theirs"))
+        for dir in [ours.clone(), theirs.clone()] { std.sys.Fs.make_dir_all(dir)? }
+        let r = recording("presence-terminal")?
+        let people = seated_people()
+        let (given, titles): (Vec<str>, Vec<str>) = ([], [])
+        for p in people {
+            let moves: Vec<clikit.Move> = if p.keys.is_empty() { [] } else { [clikit.typed(PROBE_QUESTION, p.keys)] }
+            let ended = probe_at_terminal(ours, p, clikit.Seat {}, moves)?
+            assert ended.restored
+            given.push(compact_json(js_list([count_json(ended.code), clikit.str_json(ended.screen)])))
+            titles.push(p.title.clone())
+        }
+        assert_same_lines("sessions", titles, answer(mut r, "sessions", theirs, "presence-sessions", [compact_json(seated_json(people))])?, given)
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 600000)
+test "presence: a key that was typed too early does not answer, and a signal gives everything back" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-early")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let person = SeatedPerson { title: "early" }
+        let early = [clikit.typed("[waiting]", "y"), clikit.Move { wait: "", starts: true }, clikit.typed(PROBE_QUESTION, "n")]
+        let ended = probe_at_terminal(dir, person, clikit.Seat { gated: true }, early)?
+        assert ended.code == 0 && ended.restored && ended.screen.contains("refused Cancel") && ended.screen.contains("Not confirmed, so the test kept everything")
+        for (name, code) in [("TERM", 143u64), ("HUP", 129), ("INT", 130)] {
+            let asked = probe_at_terminal(dir, person, clikit.Seat {}, [clikit.Move { wait: PROBE_QUESTION, signal: name.clone() }])?
+            assert asked.code == code && asked.restored && !asked.screen.contains("refused") && !asked.screen.contains("confirmed")
+            let held = probe_at_terminal(dir, SeatedPerson { title: "held", presence: "hold" }, clikit.Seat {}, [clikit.Move { wait: STAND_IN_HOLDS, signal: name.clone() }])?
+            assert held.code == code && held.restored && !held.screen.contains("refused") && !held.screen.contains("confirmed")
+            assert names_in("$dir/.ari")?.is_empty()
+        }
+        let accepted = probe_at_terminal(dir, SeatedPerson { title: "held", presence: "hold" }, clikit.Seat {}, [clikit.typed(STAND_IN_HOLDS, "accept\r")])?
+        assert accepted.code == 0 && accepted.screen.contains("confirmed touch-id")
+        let refused_ = probe_at_terminal(dir, SeatedPerson { title: "held", presence: "hold" }, clikit.Seat {}, [clikit.typed(STAND_IN_HOLDS, "no\r")])?
+        assert refused_.code == 1 && refused_.screen.contains("refused ApproveNotConfirmed")
+    }
+}
