@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// The stories of `tell_scope`: what tasks changed, by their scopes and their locks.
-priv const SCOPE_STORIES: [str; 55] = [
+priv const SCOPE_STORIES: [str; 61] = [
     "outside the scope", "two tasks in one squash", "squash that finishes one of two", "squash with a companion outside", "squash with a design", "squash with a broken companion", "squash that changes a lock of the other",
     "squash without a parent", "base that is gone", "base that is gone in one commit", "base on another branch", "no base", "finish inside another task", "branch that took main", "branch that took main before the start",
     "active outside the scope", "active in the range", "blocked outside the scope", "accepted wider scope",
@@ -12,7 +12,11 @@ priv const SCOPE_STORIES: [str; 55] = [
     "lock resolved by hand and then taken by main", "lock changed and finished in the working tree",
     "outside the scope and then forged", "base before another finish", "two tasks whose bases are gone",
     "active with an older base", "active with a gone base in the working tree", "active branch that took main", "finish on a longer side branch", "two finishes at the same distance", "gone base in a shallow clone",
+    "squash pushed behind other work", "squash with a design elsewhere", "two tasks that finish in one commit", "pushed squash that finishes another task", "pushed squash that starts another task", "pushed squash whose base is gone",
 ]
+
+/// A pack that asks for a design in a directory of the task.
+priv const WRITTEN_PACK: str = "name: written\ndescription: Write a text\nstages:\n  - name: write\n    instruction: Write it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}/plan.txt\" }\n      - { kind: checks, select: all, expect: pass }\n      - { kind: scope }\n"
 
 /// Works on the task `id` in the branch of `w` until it is done, in a commit of its own for each step.
 priv fn work_on(mut w: World, id: str, own: WorldContract, files: [(str, str)]) -> str needs { Programs } fails { clikit.Fault } {
@@ -204,6 +208,78 @@ priv fn tell_scope(mut w: World, name: str) -> Vec<VerifyMode> needs { Store } f
             save_world(mut w, "finish one", [])?
             put(join_path(w.root, ".git/shallow"), "$more\n")?
             looks = [.All, .Local]
+        },
+        "squash pushed behind other work" => {
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            write_in(mut w, "docs/before.md", "before\n")
+            save_world(mut w, "work before", [])?
+            let before = world_tip(w, "feature")?
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            let record = world_record(w, "one")?
+            record.base = .Some(seed.commit.clone())
+            keep_record(mut w, record)?
+            save_world(mut w, "squash", [])?
+            let _squash = squash_onto(mut w, "feature", before)?
+            push_world(w, "feature")?
+            note_in(mut w, "one", "Learnt later")?
+            save_world(mut w, "a note", [])?
+            looks = [.Local, .All, .Base("main")]
+        },
+        "pushed squash that finishes another task" | "pushed squash that starts another task" | "pushed squash whose base is gone" => {
+            let finishes = name.contains("finishes")
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            if finishes {
+                plan_in(mut w, "two", docs_contract())?
+                start_in(mut w, "two")?
+                save_world(mut w, "start two", [])?
+            }
+            let before = world_tip(w, "feature")?
+            let _one = work_on(mut w, "one", WorldContract { lock: ["config/**", DOCS_SCOPE] }, [done])?
+            if name.contains("starts") {
+                plan_in(mut w, "two", docs_contract())?
+                start_in(mut w, "two")?
+            }
+            if name.contains("gone") {
+                let record = world_record(w, "one")?
+                record.base = .Some(repeated("f", 40))
+                keep_record(mut w, record)?
+            }
+            write_in(mut w, docs_done.0, docs_done.1)
+            write_in(mut w, "docs/readme.md", "# Docs, done\n")
+            if finishes { finish_in(mut w, "two")? }
+            save_world(mut w, "work on two", [])?
+            let _squash = squash_onto(mut w, "feature", before)?
+            push_world(w, "feature")?
+            note_in(mut w, "one", "Learnt later")?
+            save_world(mut w, "a note", [])?
+            looks = [.Local, .All, .Base("main")]
+        },
+        "squash with a design elsewhere" => {
+            write_in(mut w, ".ari/packs/written.yaml", WRITTEN_PACK)
+            looks.push(.Base(commit_world(mut w, "add a pack", [])?))
+            let from = world_tip(w, "main")?
+            switch_world(mut w, "feature", .Some(from.clone()))?
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            let other = docs_contract()
+            other.pack = "written"
+            let _two = work_on(mut w, "two", other, [docs_done, (".ari/designs/two/plan.txt", traced_design()), (".ari/designs/three/plan.txt", "nobody asked for it\n")])?
+            looks.push(.Base(squash_onto(mut w, "main", from)?))
+        },
+        "two tasks that finish in one commit" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            plan_in(mut w, "two", docs_contract())?
+            start_in(mut w, "two")?
+            write_in(mut w, done.0, done.1)
+            write_in(mut w, docs_done.0, docs_done.1)
+            finish_in(mut w, "one")?
+            finish_in(mut w, "two")?
+            save_world(mut w, "finish both", [])?
+            looks = [.Base("main"), .All, .Local]
         },
         "squash without a parent" => {
             let _one = work_on(mut w, "one", WorldContract { lock: ["config/**"] }, [done])?
