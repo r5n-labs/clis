@@ -2,6 +2,8 @@ namespace clikit
 
 priv const ELLIPSIS: str = "…"
 priv const INDENT: str = "  "
+/// The hint of a disabled choice that has none of its own, so that it can be told without colour.
+priv const DISABLED_HINT: str = "not available"
 priv const CSI: str = "\u{1b}["
 priv const SHOW_CURSOR: str = "\u{1b}[?25h"
 priv const HIDE_CURSOR: str = "\u{1b}[?25l"
@@ -155,15 +157,17 @@ priv fn choice_row(a: Asked, i: u64, look: Look) -> Row {
     let here = i == a.list.at
     let row = Row {}
     add(mut row, look, .Accent, if here { "$INDENT› " } else { "$INDENT$INDENT" })
-    if a.list.many { add(mut row, look, if a.list.ticked[i] { .Good } else { .Plain }, if a.list.ticked[i] { "[x] " } else { "[ ] " }) }
     let choice = a.choices[i]
-    add(mut row, look, if here { .Accent } else { .Plain }, choice.label)
-    if choice.hint.is_empty() { return row }
+    let paint: Paint = if choice.disabled { .Dim } else if here { .Accent } else { .Plain }
+    if a.list.many { add(mut row, look, if choice.disabled { .Dim } else if a.list.ticked[i] { .Good } else { .Plain }, if a.list.ticked[i] { "[x] " } else { "[ ] " }) }
+    add(mut row, look, paint, choice.label)
+    let hint: str = if choice.disabled && choice.hint.is_empty() { DISABLED_HINT } else { choice.hint.clone() }
+    if hint.is_empty() { return row }
     let widest: u64 = 0
     for c in a.choices { widest = std.num.max(widest, std.text.str_width(sanitise(c.label, false))) }
     let gap = INDENT.clone()
     for _ in std.text.str_width(sanitise(choice.label, false))..widest { gap.push(" ") }
-    add(mut row, look, .Dim, "$gap${choice.hint}")
+    add(mut row, look, .Dim, "$gap$hint")
     row
 }
 

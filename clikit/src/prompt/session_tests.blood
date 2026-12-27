@@ -84,6 +84,23 @@ test "clikit: prompt questions return the answer and leave one line that records
     }
 }
 
+test "clikit: prompt questions start on a choice that can be picked, and refuse when none can" {
+    let choices: Vec<Choice> = [Choice { label: "a", disabled: true }, Choice { label: "b" }, Choice { label: "c", disabled: true }, Choice { label: "d" }]
+    let starts: Vec<(u64, u64)> = [(0, 1), (1, 1), (2, 3), (3, 3), (9, 1)]
+    for (initial, expected) in starts {
+        provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true) } {
+            assert ask_select(Select { message: "Which?", choices: choices.clone(), initial })? == expected
+        }
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: " \r" }], true) } {
+        assert ask_many(SelectMany { message: "Which?", choices: choices.clone() })? == [1]
+    }
+    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], true) } {
+        assert ending(try ask_select(Select { message: "Which?", choices: [Choice { label: "a", disabled: true }] })) == "Error 1 false"
+        assert ConsoleControl.seen().opened == 0
+    }
+}
+
 test "clikit: a prompt for several choices starts with the ticked ones" {
     let q = SelectMany { message: "Which?", choices: [Choice { label: "a" }, Choice { label: "b" }, Choice { label: "c" }], ticked: [0, 2, 3], needed: "Pick one" }
     provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true) } {

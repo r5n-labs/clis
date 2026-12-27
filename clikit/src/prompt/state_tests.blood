@@ -25,6 +25,28 @@ test "clikit: prompt lists move with arrows, k, j, Home and End and wrap around"
     assert on_list(mut s, "\r") == .Answered
 }
 
+test "clikit: prompt lists pass over what is disabled, in both directions and around the ends" {
+    let s = ListState { count: 5, at: 1, off: [true, false, true, true, false] }
+    assert on_list(mut s, "j") == .Stay && s.at == 4
+    assert on_list(mut s, "j") == .Stay && s.at == 1
+    assert on_list(mut s, "k") == .Stay && s.at == 4
+    assert on_list(mut s, "k") == .Stay && s.at == 1
+    assert on_list(mut s, "\u{1b}[F") == .Stay && s.at == 4
+    assert on_list(mut s, "\u{1b}[H") == .Stay && s.at == 1
+    let ends = ListState { count: 3, at: 1, off: [true, false, true] }
+    for key in ["j", "k", "\u{1b}[H", "\u{1b}[F"] { assert on_list(mut ends, key) == .Stay && ends.at == 1 }
+    assert enabled_from([true, true], 1, true) == 1 && enabled_from([true, true], 1, false) == 1
+}
+
+test "clikit: prompt lists of several choices never tick what is disabled" {
+    let s = ListState { count: 3, at: 1, many: true, ticked: [true, false, false], off: [true, false, false] }
+    assert on_list(mut s, "a") == .Stay && s.ticked == [true, true, true]
+    assert on_list(mut s, "a") == .Stay && s.ticked == [true, false, false]
+    let bare = ListState { count: 3, at: 1, many: true, ticked: [false, false, false], off: [true, false, false] }
+    assert on_list(mut bare, "a") == .Stay && bare.ticked == [false, true, true]
+    assert on_list(mut bare, "a") == .Stay && bare.ticked == [false, false, false]
+}
+
 test "clikit: prompt questions are cancelled by Esc, Ctrl-C and Ctrl-D" {
     for key in ["\u{1b}", "\u{3}", "\u{4}"] {
         let list = ListState { count: 2 }
