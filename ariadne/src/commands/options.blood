@@ -11,6 +11,15 @@ priv fn flag_text(flags: std.json.Value, name: str) -> Option<str> {
     if value.as_str() is .Some(typed) { .Some(typed.clone()) } else { .None }
 }
 
+/// Whether the switch `name` is given as itself or as `--no-<name>`, or not at all.
+priv fn switch_asked(flags: std.json.Value, name: str) -> Option<bool> {
+    if field(flags, name) is .Some(.Bool(asked)) { .Some(asked) } else { .None }
+}
+
+priv fn asked_review_options(flags: std.json.Value) -> ReviewOptions {
+    ReviewOptions { agent: flag_text(flags, "agent"), model: flag_text(flags, "model"), task: flag_text(flags, "task"), argus: switch_asked(flags, "argus"), argus_verdicts: switch_asked(flags, "argusVerdicts") }
+}
+
 priv fn asked_approve_flags(flags: std.json.Value) -> ApproveFlags {
     ApproveFlags {
         accept: flag_text(flags, "accept"),

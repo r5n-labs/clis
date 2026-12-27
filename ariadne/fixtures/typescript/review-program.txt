@@ -1,0 +1,102 @@
+=== scripts
+exit 0
+Review of "judge-it" by critic (judge-1): pass
+  ~ argus (run): 1 candidates in the changed files, 1 added to the prompt; 1 checks answered, 0 without an answer, 0 blocked
+  ~ argus (run) was allowed to send the source of the changed files to its model endpoint
+--- stderr
+argus (mode run) may send the source of the changed files to its model endpoint, in at most 7 requests
+
+exit 0
+{
+  "agent": "critic",
+  "argus": {
+    "blocked": 0,
+    "candidates": 1,
+    "checked": 1,
+    "included": 1,
+    "mode": "run",
+    "modelRequestsAllowed": true,
+    "omitted": 0,
+    "pending": 0,
+    "used": true,
+    "warnings": []
+  },
+  "durationMs":0,
+  "exitCode": 0,
+  "findings": [],
+  "model": "judge-1",
+  "ok": true,
+  "problems": [],
+  "question": null,
+  "timedOut": false,
+  "verdict": "pass",
+  "stage": "build",
+  "task": "judge-it"
+}
+--- stderr
+argus (mode run) may send the source of the changed files to its model endpoint, in at most 7 requests
+
+exit 0
+Review of "judge-it" by critic (judge-1): pass
+--- stderr
+
+exit 2
+--- stderr
+error: Unknown option: --argus-verdict
+hint: Did you mean "--argus-verdicts"? Run "ari review --help" for usage.
+
+exit 2
+--- stderr
+error: Unexpected argument: judge-it
+hint: Run "ari review --help" for usage.
+
+exit 1
+--- stderr
+error: <beside> is not inside a git working tree
+hint: Run ari from inside a git repository
+
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "<beside> is not inside a git working tree",
+    "hint": "Run ari from inside a git repository",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+--- stderr
+error: <beside> is not inside a git working tree
+hint: Run ari from inside a git repository
+
+exit 0
+{
+  "agent": "critic",
+  "durationMs":0,
+  "exitCode": 0,
+  "findings": [],
+  "model": "judge-1",
+  "ok": true,
+  "problems": [],
+  "question": null,
+  "timedOut": false,
+  "verdict": "pass",
+  "stage": "build",
+  "task": "judge-it"
+}
+--- stderr
+
+exit 0
+ended with 143
+1
+?? .ari/tasks/
+?? src/done.txt
+--- stderr
+
+exit 0
+ended with 130
+1
+?? .ari/tasks/
+?? src/done.txt
+--- stderr
+

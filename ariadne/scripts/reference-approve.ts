@@ -6,6 +6,7 @@ import type { Act } from "./reference-guard";
 import { checkout, inputFile, inputLines, loadSource, outcome, type Query } from "./reference-kit";
 import { described, type Told, told } from "./reference-memory-commands";
 import { standInForPeople } from "./reference-presence";
+import { besideTheAnswer } from "./reference-review-runs";
 
 type Json = Record<string, unknown>;
 type Surroundings = { answers?: Scripted[]; columns?: number; tty?: boolean };
@@ -143,8 +144,9 @@ export async function approveActs(root: string): Promise<Record<string, Act>> {
   const { propose } = await loadSource("commands/propose.ts");
   const { task } = await loadSource("commands/task.ts");
   const { check, done, next, scope } = await loadSource("commands/gates.ts");
+  const { review } = await loadSource("commands/review.ts");
   const { collectInbox } = await loadSource("services/approvals/inbox.ts");
-  const commands = [approve, propose, task, next, check, done, scope];
+  const commands = [approve, propose, task, next, check, done, scope, review];
   const cli = defineCli({ bin: "ari", commands, description: "x", name: "x", version: "0" });
 
   const names = async (): Promise<Names> => {
@@ -181,7 +183,8 @@ export async function approveActs(root: string): Promise<Record<string, Act>> {
       const before = await names();
       pictures = [];
       const words = withCodes(argv, before, root);
-      const { code, err, out, ...more } = await ran(asked, words);
+      const { code, ...streams } = await ran(asked, words);
+      const { err, out, ...more } = { ...streams, ...besideTheAnswer(streams) };
       const said = reasonsSaid();
       const document = argv.includes(JSON_FLAG) && out !== "" ? JSON.parse(out) : null;
       const failure = document?.error;

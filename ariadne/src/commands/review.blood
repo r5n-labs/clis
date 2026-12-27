@@ -1,5 +1,36 @@
 namespace ariadne
 
+priv fn review_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "review",
+        description: "Have a review agent judge a task's change in a temporary copy; any doubt fails the review",
+        tier: ADVANCED_TIER,
+        options: [
+            clikit.OptionDoc { flag: "--agent", value: "value", description: "Review agent from config.agents (default: routing.review, then review.agent)" },
+            clikit.OptionDoc { flag: "--argus", negatable: true, description: "Add (--argus, fails when argus cannot answer) or leave out (--no-argus) argus candidates; see review.argus" },
+            clikit.OptionDoc { flag: "--argus-verdicts", negatable: true, description: "Send the review agent's answers about argus candidates back to argus (--argus-verdicts, fails when argus cannot answer) or not (--no-argus-verdicts); see review.argus.verdicts" },
+            clikit.OptionDoc { flag: "--model", value: "value", description: "Model for the review agent" },
+            clikit.OptionDoc { flag: "--task", value: "value", description: "Task id (default: the active task)" },
+        ],
+        examples: ["ari review", "ari review --agent codex --model gpt-5.5 --json", "ari review --argus", "ari review --argus-verdicts"],
+    }
+}
+
+/// Tells on standard error what happens while a review runs, a line for each message.
+pub layer Progress.Reviewing: Progress needs { std.sys.Stdio } {
+    fn tell(message: str) { clikit.write_stderr(message) }
+}
+
+/// `ari review`, with the options as they were typed.
+priv fn run_review_command(asked: ReviewOptions) -> clikit.Outcome needs { Workflow } fails { clikit.Fault } {
+    let root = project_root()?
+    let agent = optional_text(asked.agent, "--agent")?
+    let model = model_option(asked.model, "--model")?
+    let task = optional_text(asked.task, "--task")?
+    let report = review_task(root, ReviewOptions { agent, model, task, argus: asked.argus, argus_verdicts: asked.argus_verdicts })?
+    clikit.Outcome { doc: review_report_json(report), text: render_review(report), code: if report.outcome.ok { 0 } else { 1 } }
+}
+
 /// The document of `ari review`.
 priv fn review_report_json(report: ReviewReport) -> std.json.Value {
     let own = report.outcome

@@ -1,0 +1,259 @@
+namespace ariadne
+
+/// Every answer of a reviewer, as text and as a document. No answer but a clean `pass` ends with 0.
+priv const REVIEW_ANSWERS_STORY: str = r#"
+["configured",{}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["trust"]
+["begun","Judge it","judge-it",{"budget":{"attempts":9},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["ari",{},"--json","review","--task=judge-it","--agent=critic"]
+["ari",{},"review","--task","judge-it","--agent","critic","--model","other-2"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"Short\"}]}'"]
+["ari",{},"review"]
+["critic","echo '{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\"src/done.txt\",\"line\":1,\"summary\":\"Say more\"},{\"severity\":\"minor\",\"file\":\"src/app.txt\",\"line\":null,\"summary\":\"Say less\"}]}'"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"critical\",\"file\":null,\"line\":null,\"summary\":\"It loses data\"}]}'"]
+["ari",{},"review"]
+["critic","echo '{\"verdict\":\"escalate\",\"question\":\"Which cache?\",\"findings\":[]}'"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["ari",{},"next"]
+["critic","echo 'It looks fine'"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["critic","echo '{\"verdict\":\"maybe\",\"findings\":[]}'"]
+["ari",{},"review"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'; echo 'out of credit' >&2; exit 3"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["critic","echo x >src/app.txt; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["critic","echo x >\"$main/../src/new.txt\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["ari",{},"review"]
+["remove","src/new.txt"]
+["ari",{},"review","--json"]
+["remove","src/new.txt"]
+["critic","exec sleep 20"]
+["configured",{},{"timeoutSeconds":0.5}]
+["trust"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"no-such-reviewer\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"]
+["trust"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+"#
+
+/// What stops a review before a reviewer starts: `.git/asked` stays empty until the last step but one.
+priv const REVIEW_REFUSALS_STORY: str = r#"
+["put",".git/asked",""]
+["critic","echo asked >>\"$main/asked\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["configured",{}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["ari",{},"review","--task","missing"]
+["ari",{},"review","--task","missing","--json"]
+["contract","not-begun",{"pack":"judged"}]
+["ari",{},"review","--task","not-begun"]
+["sh","git add -A; git commit -qm 'a contract'"]
+["begun","Judge it","judge-it",{"budget":{"attempts":9},"pack":"judged"}]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["trust"]
+["ari",{},"review","--agent","nobody"]
+["ari",{},"review","--agent","nobody","--json"]
+["ari",{},"review","--agent",""]
+["ari",{},"review","--agent"," ","--json"]
+["ari",{},"review","--model",""]
+["ari",{},"review","--model","--yolo"]
+["ari",{},"review","--model=--yolo","--json"]
+["ari",{},"review","--model","two words"]
+["ari",{},"review","--task",""]
+["ari",{},"review","--task","../judge-it"]
+["ari",{},"review","--agent","","--model","","--task",""]
+["ari",{},"review","--model","","--task",""]
+["ari",{},"review","--no-argus","--argus-verdicts"]
+["ari",{},"review","--no-argus","--argus-verdicts","--json"]
+["ari",{},"review","--argus"]
+["ari",{},"review","--argus","--json"]
+["ari",{},"review","--argus-verdicts"]
+["ari",{},"review","--argus","--argus-verdicts"]
+["put",".ari/config.json","{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}},\"review\":{\"agent\":\"worker\"}}"]
+["ari",{},"review"]
+["ari",{},"review","--agent","worker","--json"]
+["put",".ari/config.json","{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}}}"]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["put",".ari/config.json","{\"review\":"]
+["ari",{},"review"]
+["read",".git/asked"]
+["configured",{}]
+["ari",{},"review","--no-argus","--no-argus-verdicts"]
+["read",".git/asked"]
+"#
+
+/// Argus as the configuration has it, asked for and left out, with and without an answer, and what ari tells
+/// before argus may send the change to a model.
+priv const REVIEW_ARGUS_STORY: str = r#"
+["put","../argus/config.json","{}"]
+["sh","mkdir -p .git/argus; touch .git/argus/calls"]
+["configured",{"argus":{"config":"../argus/config.json"}}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["trust"]
+["begun","Ask argus","ask-argus",{"budget":{"attempts":9},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["argus","check",[["src/done.txt",1,"a",0.5]],{}]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["ari",{},"review","--argus"]
+["put",".git/argus/calls",""]
+["ari",{},"review","--no-argus"]
+["ari",{},"review","--no-argus","--json"]
+["read",".git/argus/calls"]
+["argus","snapshot",[["src/done.txt",1,"a",0.5]],{"snapshotId":"s1","verdictFile":"<main>/../argus/reviews/s1.json"}]
+["template","s1",["a"],"s1"]
+["put",".git/argus/import.json","{\"imported\":1}"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[],\"candidates\":[{\"id\":\"aaaaaaaa\",\"verdict\":\"confirmed\",\"rationale\":\"It is so\"}]}'"]
+["ari",{},"review","--argus-verdicts"]
+["ari",{},"review","--argus-verdicts","--json"]
+["put",".git/argus/import.json","{\"error\":{\"message\":\"the snapshot is old\"}}"]
+["put",".git/argus/import.code","2"]
+["ari",{},"review","--argus-verdicts"]
+["ari",{},"review","--argus-verdicts","--json"]
+["put",".git/argus/import.code","0"]
+["put",".git/argus/import.json","{\"imported\":1}"]
+["configured",{"argus":{"config":"../argus/config.json","verdicts":true}}]
+["trust"]
+["ari",{},"review"]
+["put",".git/argus/calls",""]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["ari",{},"review","--no-argus-verdicts"]
+["read",".git/argus/calls"]
+["put",".git/argus/check.code","2"]
+["put",".git/argus/snapshot.code","2"]
+["ari",{},"review"]
+["ari",{},"review","--argus"]
+["ari",{},"review","--argus","--json"]
+["put",".git/argus/calls",""]
+["configured",{"argus":{"config":"../argus/config.json","mode":"run","limit":7}}]
+["ari",{},"review"]
+["read",".git/argus/calls"]
+["trust"]
+["argus","run",[["src/done.txt",1,"a",0.5]],{}]
+["ari",{},"review"]
+["ari",{},"review","--json"]
+["ari",{},"review","--no-argus"]
+["put",".git/argus/run.code","2"]
+["ari",{},"review","--argus"]
+["ari",{},"review","--argus","--json"]
+"#
+
+@timeout(ms: 1200000)
+test "ari review: its command lines say, end with and leave behind what they do in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("review-commands")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-review")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for (title, story) in [("answers", REVIEW_ANSWERS_STORY), ("refusals", REVIEW_REFUSALS_STORY), ("argus", REVIEW_ARGUS_STORY)] {
+            let steps = batch_steps([], [])?
+            steps.append_move(review_steps_of(story)?)
+            assert_same_tasks(mut r, title, dir, steps, .Kept)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// What the two programs start with: a task with a change, a reviewer and an argus that a person trusts. The steps
+/// have the directory beside the project as their home, and keep the trust there, so the programs get that home too.
+priv const REVIEW_PROGRAM_START: str = r#"
+["put","../argus/config.json","{}"]
+["configured",{"argus":{"config":"../argus/config.json","mode":"run","limit":7}}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["trust"]
+["begun","Judge it","judge-it",{"budget":{"attempts":9},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["argus","run",[["src/done.txt",1,"a",0.5]],{}]
+"#
+
+/// Shell scripts about the program `$0 "$@"`. `signalled` sends a signal to a review whose reviewer works, and tells how
+/// ari ended, whether the reviewer still lives and what is left of its copy.
+priv const REVIEW_SCRIPTS: [str; 10] = [
+    "\"$$0\" \"$$@\" review",
+    "\"$$0\" \"$$@\" review --json",
+    "\"$$0\" \"$$@\" review --no-argus",
+    "\"$$0\" \"$$@\" review --argus-verdict",
+    "\"$$0\" \"$$@\" review judge-it",
+    "cd ..; \"$$0\" \"$$@\" review",
+    "cd ..; \"$$0\" \"$$@\" review --json",
+    "cd src; \"$$0\" \"$$@\" review --no-argus --json",
+    "$REVIEW_SIGNALLED signalled TERM \"$$0\" \"$$@\" review --no-argus",
+    "$REVIEW_SIGNALLED signalled INT \"$$0\" \"$$@\" review --no-argus --json",
+]
+priv const REVIEW_SIGNALLED: str = r#"meets() {
+  tries=0
+  until "$@"; do tries=$((tries + 1)); [ $tries -lt 1200 ] || { echo "this does not happen: $*"; return 1; }; sleep 0.05; done
+}
+signalled() {
+  signal=$1; shift
+  rm -f .git/reviewer .git/code
+  echo 'echo $$ >"$main/begun"; mv "$main/begun" "$main/reviewer"; exec sleep 600' >.git/critic.sh
+  (
+    perl -e '$SIG{INT} = q(DEFAULT); open(F, q(>), shift); print F $$; close F; open(STDOUT, q(>), shift); open(STDERR, q(>), shift); exec { $ARGV[0] } @ARGV' .git/pid .git/out .git/err "$@" </dev/null
+    echo $? >.git/code.new; mv .git/code.new .git/code
+  ) 2>/dev/null &
+  meets test -e .git/reviewer && kill -"$signal" "$(cat .git/pid)"
+  meets test -e .git/code || kill -KILL "$(cat .git/pid)"
+  echo "ended with $(cat .git/code)"
+  if kill -0 "$(cat .git/reviewer)" 2>/dev/null; then echo 'the reviewer lives'; kill -KILL "$(cat .git/reviewer)"; fi
+  git worktree list | grep -c .
+  git status --short
+  cat .git/out
+  cat .git/err >&2
+}
+"#
+
+@timeout(ms: 600000)
+test "ari review: the program keeps its answer apart from what it tells, and a signal ends the reviewer" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("review-program")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-reviews")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let program = released_program(["review"])?
+        let vars = story_user(dir, .Kept)?
+        std.sys.Fs.remove(std.path.join(dir, "bin/git"))?
+        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+            require_own_home(dir)?
+            let roots: Vec<str> = []
+            for side in ["blood", "typescript"] {
+                let root = std.path.join(dir, "$side/work")
+                put("$dir/$side/.gitconfig", FIXTURE_CONFIG)?
+                build_fixture(root, TASK_FIXTURE)?
+                for line in task_lines(root, review_steps_of(REVIEW_PROGRAM_START)?)? { assert !line.starts_with("refused") }
+                roots.push(root)
+            }
+            let expected = answer(mut r, "scripts", dir, "review-program", [given_json(dir, texts_json(REVIEW_SCRIPTS))?, roots[1].clone()])?
+            assert !expected.contains("this does not happen") && !expected.contains("nobody has trusted")
+            let own: Vec<str> = []
+            let vars: Vec<(str, Option<str>)> = [("HOME", .Some(dir_name(roots[0]))), ("ARI_UPDATE_CHECK", .Some("0"))]
+            for script in REVIEW_SCRIPTS {
+                let ran = run_program(Program { argv: ["sh", "-c", script.clone(), program.clone()], cwd: roots[0].clone(), vars: vars.clone() })?
+                own.push("exit ${exit_number(ran.exit)}\n${decoded(ran.stdout.view_of()).replace(NO_HINT, "")}--- stderr\n${decoded(ran.stderr.view_of())}")
+            }
+            assert_same("scripts", expected, timeless(std.text.join(own, "\n").replace(roots[0], "<root>").replace(dir_name(roots[0]), "<beside>").replace(dir, "<home>")))
+        }
+        close_recording(r)?
+    }
+}
