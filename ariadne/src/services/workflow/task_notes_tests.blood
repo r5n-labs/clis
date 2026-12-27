@@ -1,0 +1,136 @@
+namespace ariadne
+
+priv const RECORDED_NOTE_STEPS: u64 = 40
+priv const LIVE_NOTE_STEPS: u64 = 200
+priv const NOTED_TASKS: [str; 4] = ["guarded", "second", "third", "a-fourth"]
+priv const ENTRY_IDS: [str; 5] = ["app-rule", "builds-use-bun", "app", "z", "releases"]
+priv const EVENT_TYPES: [HistoryType; 8] = [.Blocked, .Blocked, .Blocked, .Resolved, .Resolved, .Resolved, .Amended, .Failed]
+
+/// A task of each status with what it left behind: notes, questions, entries of the knowledge and snapshots. The
+/// numbers of the snapshots hold only while no gate has run, because its evidence holds how long it took.
+priv const NOTES_STORY: str = r#"
+["notesListing"]
+["notesDocument","nothing-yet"]
+["begun","Active work","active-work",{"scope":["src/**","docs/**"]}]
+["at","2026-01-05T10:01:00.000Z"]
+["saveSnapshot",{"task":"active-work","trigger":"manual","reason":"Before the parser"}]
+["addNote","The parser reads twice",false]
+["at","2026-01-05T10:02:00.000Z"]
+["saveSnapshot",{"trigger":"manual"}]
+["addLocalNote",{"kind":"gotcha","scope":[],"text":"The cache of this machine lies"}]
+["notesDocument","active-work"]
+["at","2026-01-05T10:03:00.000Z"]
+["begun","Done work","done-work",{}]
+["addNote","First \u001b[2Kwiped \rover \u202ereversed",false]
+["addNote","Second note\nwith a further line",false]
+["put",".ari/knowledge/archived-from-done.md","---\nkind: fact\ncreated: \"2026-01-01\"\nsources: [\"done-work\"]\nstatus: archived\n---\nOld finding.\n"]
+["put",".ari/knowledge/shared-rule.md","---\nkind: constraint\ncreated: \"2026-01-02\"\nsources: [\"done-work\",\"blocked-work\"]\nscope: [\"src/**\"]\n---\nNever publish by hand.\n"]
+["put",".ari/knowledge/nobody.md","---\nkind: fact\ncreated: \"2026-01-02\"\n---\nNobody wrote this.\n"]
+["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"ids":["shared-rule","nobody"]},"task":"done-work","type":"context"}]
+["put","src/done.txt","done\n"]
+["done"]
+["notesDocument","done-work"]
+["at","2026-01-05T10:04:00.000Z"]
+["begun","Blocked work","blocked-work",{}]
+["blockTask","blocked-work","Which cache?",false]
+["notesDocument","blocked-work"]
+["resolveTask","blocked-work","The one on disk\nand no other",false]
+["at","2026-01-05T10:05:00.000Z"]
+["blockTask","blocked-work","Which one now?",false]
+["createTask","Draft work",{}]
+["createTask","Ready work",{}]
+["contract","ready-work",{}]
+["readyTask","ready-work"]
+["put",".ari/tasks/broken-task.md","not a contract\n"]
+["contract","no-record",{}]
+["notesListing"]
+["notesDocument","active-work"]
+["notesDocument","blocked-work"]
+["notesDocument","draft-work"]
+["notesDocument","ready-work"]
+["notesDocument","broken-task"]
+["notesDocument","no-record"]
+["notesDocument","no-such-task"]
+["notesDocument","../tasks/done-work"]
+["notesDocument",""]
+["sh","echo '{' >.git/ari/snapshots/20260105T100100000Z.json"]
+["notesDocument","active-work"]
+["put",".ari/knowledge/broken.md","no entry\n"]
+["notesDocument","active-work"]
+["notesDocument","no-such-task"]
+["notesListing"]
+["remove",".ari/knowledge/broken.md"]
+["put",".ari/config.json","{"]
+["notesDocument","active-work"]
+["notesListing"]
+"#
+
+/// A record of the task `id` whose events come in an order that ari itself would not write.
+priv fn thrown_noted_record(mut g: std.rand.Rng, id: str) -> str {
+    let (history, notes): (Vec<HistoryEvent>, Vec<Note>) = ([], [])
+    for i in 0..g.below(8) {
+        history.push(HistoryEvent { at: thrown_time(mut g), type_: EVENT_TYPES[g.below(EVENT_TYPES.len)], detail: if g.below(5) == 0 { .None } else { .Some("$i ${thrown(mut g, CONTEXT_WORDS, 3)}") } })
+    }
+    for _ in 0..g.below(4) { notes.push(Note { at: thrown_time(mut g), text: thrown(mut g, CONTEXT_WORDS, 4), promoted: g.below(2) == 0 }) }
+    let status = TASK_STATUSES[g.below(TASK_STATUSES.len)].1
+    let used: Vec<str> = []
+    for own in ENTRY_IDS { if g.below(4) == 0 { used.push(own.clone()) } }
+    record_with(id) { record =>
+        let out = record.clone()
+        out.history = history.clone()
+        out.notes = notes.clone()
+        out.status = status
+        out.question = if status is .Blocked { .Some("Which one?") } else { .None }
+        out.knowledge_used = used.clone()
+        out
+    }
+}
+
+priv fn thrown_source_entry(mut g: std.rand.Rng, id: str) -> KnowledgeEntry {
+    let entry = thrown_context_entry(mut g, id)
+    entry.sources = []
+    for task in NOTED_TASKS { if g.below(3) == 0 { entry.sources.push(task.clone()) } }
+    entry
+}
+
+/// `count` steps that change tasks and knowledge, each with a question about the notes.
+priv fn thrown_note_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for id in NOTED_TASKS {
+        out.push(told(["put", ".ari/tasks/$id.md", thrown_contract(mut g)]))
+        out.push(told(["put", ".ari/tasks/$id.json", thrown_noted_record(mut g, id)]))
+    }
+    for _ in 0..count {
+        let task = NOTED_TASKS[g.below(NOTED_TASKS.len)].clone()
+        let id = ENTRY_IDS[g.below(ENTRY_IDS.len)].clone()
+        out.push(match g.below(12) {
+            0 | 1 | 2 => told(["put", ".ari/knowledge/$id.md", serialise_entry(thrown_source_entry(mut g, id))]),
+            3 => told(["put", "$LOCAL_PLACE/knowledge/0123456789a${g.below(3)}.md", serialise_entry(thrown_source_entry(mut g, id))]),
+            4 => told(["remove", if g.below(3) == 0 { ".ari/tasks/$task.md" } else { ".ari/knowledge/$id.md" }]),
+            5 => told(["put", ".ari/tasks/$task.md", if g.below(4) == 0 { "no contract\n" } else { thrown_contract(mut g) }]),
+            _ => told(["put", ".ari/tasks/$task.json", if g.below(12) == 0 { "{}" } else { thrown_noted_record(mut g, task) }]),
+        })
+        out.push(if g.below(2) == 0 { told(["notesListing"]) } else { told(["notesDocument", task]) })
+    }
+    out
+}
+
+@timeout(ms: 900000)
+test "task-notes: what tasks left behind is listed and shown as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("task-notes")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-task-notes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "notes", dir, task_steps_of(NOTES_STORY)?, .Kept)?
+        let g = std.rand.seeded(57)
+        assert_same_tasks(mut r, "made", dir, thrown_note_steps(mut g, RECORDED_NOTE_STEPS), .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(2) {
+                let more = std.rand.seeded(1_000 + i)
+                assert_same_tasks(mut r, "live$i", dir, thrown_note_steps(mut more, LIVE_NOTE_STEPS), .Live)?
+            }
+        }
+        close_recording(r)?
+    }
+}
