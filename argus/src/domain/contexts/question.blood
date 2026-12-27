@@ -1,0 +1,41 @@
+namespace argus
+
+/// What a context takes from the question that it is made for: how far it reaches, the files that the
+/// question names, and the bytes that the question takes of a request. `missing` is the first pattern
+/// that matches no file.
+priv struct ContextQuestion {
+    id: str
+    context: str
+    files: Vec<u64>
+    missing: Option<str>
+    bytes: u64
+    reference_bytes: u64
+}
+
+/// `q` as contexts in `p` need it. Made once for a run, so nothing is measured or matched again for
+/// each target.
+priv fn context_question(q: Question, p: Project) -> ContextQuestion {
+    let files: Vec<u64> = []
+    let missing: Option<str> = .None
+    for pattern in q.context_files {
+        let glob = globs_of([pattern.clone()])
+        let found = false
+        for i in 0..p.files.files.len() {
+            if !any_glob_matches(glob, p.files.files[i].path) { continue }
+            found = true
+            files.push(i)
+        }
+        if !found && missing.is_none() { missing = .Some(pattern.clone()) }
+    }
+    let inner = q.clone()
+    inner.context = "references"
+    inner.context_files = []
+    ContextQuestion { id: q.id.clone(), context: q.context.clone(), files, missing, bytes: context_question_bytes(q), reference_bytes: context_question_bytes(inner) }
+}
+
+/// The bytes of `q` as JSON without its review queues, `questionBytes` in ContextBuilder.ts.
+priv fn context_question_bytes(q: Question) -> u64 {
+    let asked = q.clone()
+    asked.review_queues = .None
+    compact_json(question_json(asked)).len()
+}

@@ -1,0 +1,90 @@
+namespace argus
+
+/// The gettext catalogue at `path`, `GettextAdapter.ts`: each message that it translates is a
+/// target.
+priv fn parse_catalogue_file(path: str, move source: str) -> SourceFile fails { clikit.Fault } {
+    let targets = translation_targets(path, source)?
+    SourceFile { adapter_id: "gettext", language: "GNU gettext catalogue", path: path.clone(), source, targets }
+}
+
+/// The messages of the catalogue `source`, each with its own comments and the headers that decide
+/// how it is translated, `translationTargets` in formats/gettext/parser.ts.
+priv fn translation_targets(path: str, source: str) -> Vec<SourceTarget> fails { clikit.Fault } {
+    let text = source.replace("\r\n", "\n")
+    let ranges = po_ranges(path, text)?
+    let catalogue = valid_catalogue(path, source, text, ranges)?
+    let headers: Vec<str> = []
+    if catalogue.language is .Some(language) { headers.push("Language: $language\n") }
+    if catalogue.plural_forms is .Some(forms) { headers.push("Plural-Forms: $forms\n") }
+    let metadata = std.text.join(headers, "")
+    let targets: Vec<SourceTarget> = []
+    for range in ranges {
+        let messages = range_messages(path, text, range)?
+        messages.retain { m => !m.id.is_empty() }
+        if messages.is_empty() { continue }
+        if messages.len() != 1 { fail syntax_not_understood("Cannot locate gettext entry", path, SourcePosition { line: range.line }) }
+        targets.push(translation_target(path, metadata, text, range, messages[0]))
+    }
+    targets
+}
+
+priv fn translation_target(path: str, metadata: str, text: str, range: PoRange, m: PoMessage) -> SourceTarget {
+    let own = js_trimmed(text[range.start..range.end])
+    SourceTarget {
+        id: "translations:${compact_json(texts_json([path.clone(), m.context.clone(), m.id.clone()]))}",
+        group: "translations",
+        path: path.clone(),
+        owner: path.clone(),
+        name: "${m.context}:${m.id}",
+        line: range.line,
+        end_line: range.end_line,
+        source: if metadata.is_empty() { own } else { "$metadata\n$own" },
+        translation: .Some(Translation { id: m.id.clone(), context: m.context.clone() }),
+    }
+}
+
+/// The messages of one entry alone, by the lines of the whole file.
+priv fn range_messages(path: str, text: str, range: PoRange) -> Vec<PoMessage> fails { clikit.Fault } {
+    let catalogue = parse_po(text[range.start..range.end], false) catch {
+        PoError { reason, line } => fail invalid_catalogue(path, reason, if line is .Some(own) { range.line + own - 1 } else { range.line }),
+    }
+    catalogue.messages
+}
+
+/// The catalogue `source` with every rule of gettext-parser applied. `text` is `source` with its line
+/// ends made `\n`, which `ranges` point into.
+priv fn valid_catalogue(path: str, source: str, text: str, ranges: [PoRange]) -> PoCatalogue fails { clikit.Fault } {
+    parse_po(source, true) catch {
+        PoError { reason, line } => {
+            if line is .Some(own) { fail invalid_catalogue(path, reason, own) }
+            fail invalid_catalogue(path, reason, failing_line(path, text, ranges)? ?? 1)
+        },
+    }
+}
+
+/// The line of the entry that breaks a rule for which gettext-parser names none, `failingLine` in
+/// formats/gettext/parser.ts: one that is there twice, or that fails beside the header alone.
+priv fn failing_line(path: str, text: str, ranges: [PoRange]) -> Option<u64> fails { clikit.Fault } {
+    let header: Option<PoRange> = .None
+    for range in ranges {
+        if range_messages(path, text, range)?.find_index({ m => m.id.is_empty() }).is_some() {
+            header = .Some(range)
+            break
+        }
+    }
+    let seen: Set<(str, str)> = Set.new()
+    for range in ranges {
+        if header == .Some(range) { continue }
+        for m in range_messages(path, text, range)? {
+            if !seen.insert((m.context.clone(), m.id.clone())) { return .Some(range.line) }
+        }
+        let own: view str = text[range.start..range.end]
+        let alone: str = if header is .Some(h) { "${text[h.start..h.end]}\n\n$own" } else { own.to_owned() }
+        if (try parse_po(alone, true)).is_err() { return .Some(range.line) }
+    }
+    .None
+}
+
+priv fn invalid_catalogue(path: str, reason: str, line: u64) -> clikit.Fault {
+    syntax_not_understood("Unsupported or invalid gettext syntax", path, SourcePosition { line }, .Some(reason.clone()))
+}

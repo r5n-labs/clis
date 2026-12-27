@@ -4,7 +4,7 @@ priv const KEEP_THE_PACK: str = "Keep the pack that the passed stages belong to,
 
 priv struct AmendOptions {
     onto: Option<str> = .None
-    signer: Option<DecisionSigner> = .None
+    signing: Signing = .Nobody
 }
 
 priv struct BlockedTask {
@@ -52,7 +52,7 @@ priv fn amend_task(root: str, id: str, reason: str, options: AmendOptions) -> Ta
     let gates_hash = if done { record.gates_hash.clone() } else { current_gates_hash(workspace, contract) }
     let amendment = Amendment { frozen: FrozenHashes { contract_hash: hash_contract(stored.contract_text), gates_hash, lock_hashes, stage_test_hashes }, reason: reason.clone(), stage, base }
     let at = iso_now()
-    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: record.clone(), kind: .Contract, signer: options.signer.clone() }) { current => amend_record(current, amendment, at)? }?
+    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: record.clone(), kind: .Contract, signing: options.signing.clone() }) { current => amend_record(current, amendment, at)? }?
     let amended = update_record(root, workspace.state, id) { fresh => seal_decision(fresh, signed, .Contract) { current => amend_record(current, amendment, at)? }? }?
     Task { contract: contract.clone(), record: amended }
 }
@@ -98,7 +98,7 @@ priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask
 
 /// `resolveTask`: a person answers a blocked task. The answer becomes a decision of the project, unless
 /// `ari run` asked.
-priv fn resolve_task(root: str, id: str, answer: str, signer: Option<DecisionSigner>) -> ResolvedTask needs { Workflow } fails { clikit.Fault } {
+priv fn resolve_task(root: str, id: str, answer: str, signing: Signing) -> ResolvedTask needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let task = read_task(root, id, workspace.config)?.task
     let scope = task.contract.scope.clone()
@@ -112,7 +112,7 @@ priv fn resolve_task(root: str, id: str, answer: str, signer: Option<DecisionSig
     let limit = workspace.config.knowledge.max_entry_bytes
     if !by_run { require_entry_room(text, limit)? }
     let guard = entry_guard(root, answered, task.record.base)?
-    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: task.record.clone(), kind: .Answer, signer: signer.clone() }) { current => resolve_record(current, answer, at)? }?
+    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: task.record.clone(), kind: .Answer, signing: signing.clone() }) { current => resolve_record(current, answer, at)? }?
     let created: Option<str> = .None
     let written = try update_record(root, workspace.state, id) { fresh =>
         let resolved = seal_decision(fresh, signed, .Answer) { current => resolve_record(current, answer, at)? }?
@@ -152,7 +152,7 @@ priv fn require_writable_scope(id: str, scope: [str]) fails { clikit.Fault } {
 }
 
 /// `approveStage`: `by` approves the present stage of the task as the working tree is now.
-priv fn approve_stage(root: str, id: str, by: str, signer: Option<DecisionSigner>) -> Task needs { Workflow } fails { clikit.Fault } {
+priv fn approve_stage(root: str, id: str, by: str, signing: Signing) -> Task needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = read_task(root, id, workspace.config)?
     let task = stored.task
@@ -162,7 +162,7 @@ priv fn approve_stage(root: str, id: str, by: str, signer: Option<DecisionSigner
     let stage = current_stage(task, pack)?
     let approved = ApprovedStage { stage: stage.name.clone(), by: by.clone(), state: reviewed_state(root, stage, id)? }
     let at = iso_now()
-    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: current.clone(), kind: .Stage, signer: signer.clone() }) { own => approve_record(own, approved, at)? }?
+    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: current.clone(), kind: .Stage, signing: signing.clone() }) { own => approve_record(own, approved, at)? }?
     let record = update_record(root, workspace.state, id) { fresh =>
         if current.stage != fresh.stage {
             fail exit_fault("Task \"${fresh.id}\" moved to another stage while its approval was recorded", "Review the current stage, then run 'ari approve ${fresh.id}' again")

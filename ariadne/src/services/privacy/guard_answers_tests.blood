@@ -40,7 +40,7 @@ priv fn guard_act(root: str, name: str, args: [std.json.Value]) -> Option<std.js
     let local = join_path(root, LOCAL_PLACE)
     let (a, b) = (text_at(args, 0), text_at(args, 1))
     match name {
-        "link" => std.sys.Fs.symlink(a, join_path(root, b)) ?? (),
+        "link" => std.sys.Fs.symlink(a, join_path(root, b)) catch { e => fail file_fault("symlink '$a' ->", join_path(root, b), e) },
         "put" => {
             make_dirs(dir_name(join_path(root, a)), DIRECTORY_MODE)?
             write_in_place(join_path(root, a), b) catch { e => fail file_fault("open", a, e) }
@@ -85,7 +85,7 @@ priv fn guard_answer(root: str, local: str, name: str, args: [std.json.Value]) -
         "committedTexts" => committed_json(committed_texts(root, a)?),
         "entryTexts" => {
             let out: Vec<std.json.Value> = []
-            for given in entry_texts(a, texts_of(args[1]), text_at(args, 2), text_at(args, 3)) { out.push(texts_json([given.text, given.place])) }
+            for given in entry_texts(a, texts_of(args[1]), text_at(args, 2), text_at(args, 3)) { out.push(texts_json([given.text.clone(), given.place.clone()])) }
             js_list(out)
         },
         "exemptionRevision" => clikit.str_json(exemption_revision(root)?),

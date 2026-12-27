@@ -28,7 +28,7 @@ priv const CURL_SCRIPT: str = """
     """
 
 /// Every request is a `curl` child process of its own.
-pub layer ModelWire.Live: ModelWire needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } {
+pub layer ModelWire.Live: ModelWire needs { EndSignals, std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } {
     fn send(request: ModelRequest) -> WireCall { send_with_curl(request) }
     fn look(mut call: WireCall) -> Option<WireResult> { look_at_curl(mut call) }
     fn hang_up(move call: WireCall) { hang_up_curl(move call) }
@@ -37,24 +37,28 @@ pub layer ModelWire.Live: ModelWire needs { std.sys.Fs, std.sys.Env, std.sys.Pro
     }
 }
 
-priv fn send_with_curl(request: ModelRequest) -> WireCall needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } {
+/// Starts curl. Signals are held until they know the child, so none can leave it behind.
+priv fn send_with_curl(request: ModelRequest) -> WireCall needs { EndSignals, std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } {
     let vars: Vec<str> = Child.env() ?? inherited_env()
     let settings = curl_settings(request, vars) catch { Invalid { message, .. } => return refused_call(message) }
     let args: Vec<str> = ["-c", CURL_SCRIPT.clone(), "sh", "${settings.len()}", program_path("curl")]
     let cmd = child_command("/bin/sh", args, "", .Some(kept_vars(vars, CURL_VARIABLES)))
     cmd.timeout_ns = REQUEST_TIMEOUT_S * NANOS_PER_SECOND
     let options = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true }
+    EndSignals.hold()
+    defer EndSignals.release()
     let spawned = try std.sys.spawn_io(cmd, options)
     let child = match move spawned {
         .Ok(c) => c,
         .Err(e) => return refused_call("curl could not be started: ${e.kind.message()}"),
     }
+    EndSignals.child(child.pid(), true)
     let input = std.bytes.Bytes.new()
     for line in settings { input.push_str("$line\n") }
     input.push_str(request.body)
     let written = try child.write_all(input)
     if written is .Err(e) && !(e.kind is .BrokenPipe) {
-        std.sys.IoChild.abort(move child)
+        end_curl(move child)
         return refused_call("curl did not take the request: ${e.kind.message()}")
     }
     child.close_stdin()
@@ -120,7 +124,7 @@ priv fn curl_quoted(text: str) -> str {
     "\"${text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")}\""
 }
 
-priv fn look_at_curl(mut call: WireCall) -> Option<WireResult> needs { std.sys.Process, std.sys.Clock } {
+priv fn look_at_curl(mut call: WireCall) -> Option<WireResult> needs { EndSignals, std.sys.Process, std.sys.Clock } {
     if call.children.is_empty_linear() { return .Some(.Unanswered { cause: call.refusal.clone() }) }
     let ended = read_from_curl(mut call)
     if call.head is .None { call.head = http_head(call.received) }
@@ -133,7 +137,7 @@ priv fn look_at_curl(mut call: WireCall) -> Option<WireResult> needs { std.sys.P
 
 /// Takes in what has arrived. `.None` while curl runs, and at its end what went wrong, `""` when
 /// nothing did.
-priv fn read_from_curl(mut call: WireCall) -> Option<str> needs { std.sys.Process } {
+priv fn read_from_curl(mut call: WireCall) -> Option<str> needs { EndSignals, std.sys.Process } {
     let broken = ""
     while broken.is_empty() {
         if call.received.len() > MAX_ANSWER_BYTES { return .None }
@@ -149,9 +153,10 @@ priv fn read_from_curl(mut call: WireCall) -> Option<str> needs { std.sys.Proces
     let taken = try call.children.pop_linear()
     let .Ok(child) = move taken else { return .Some(broken) }
     if !broken.is_empty() {
-        std.sys.IoChild.abort(move child)
+        end_curl(move child)
         return .Some(broken)
     }
+    EndSignals.child(child.pid(), false)
     let ended = try std.sys.IoChild.close_exit(move child)
     match ended {
         .Ok(status) => .Some(curl_cause(exit_code(status))),
@@ -194,7 +199,13 @@ priv fn curl_cause(code: i64) -> str {
     }
 }
 
-priv fn hang_up_curl(move call: WireCall) needs { std.sys.Process } {
+/// Ends a curl that may still run, with everything that it started.
+priv fn end_curl(move child: std.sys.IoChild) needs { EndSignals, std.sys.Process } {
+    EndSignals.child(child.pid(), false)
+    std.sys.IoChild.abort(move child)
+}
+
+priv fn hang_up_curl(move call: WireCall) needs { EndSignals, std.sys.Process } {
     let WireCall { children, number: _, refusal: _, received: _, head: _, since: _ } = move call
-    children.drain_with { move running => std.sys.IoChild.abort(move running) }
+    children.drain_with { move running => end_curl(move running) }
 }

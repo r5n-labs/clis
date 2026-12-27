@@ -65,8 +65,8 @@ priv fn told_completion(c: StageCompletion) -> std.json.Value {
 }
 
 /// The signer for a decision about the task `id`, when the step asks for one.
-priv fn story_signer(root: str, id: str, asked: std.json.Value) -> Option<DecisionSigner> needs { UserPlaces } fails { clikit.Fault } {
-    if asked.as_bool() ?? false { decision_signer(root, id)? } else { .None }
+priv fn story_signer(root: str, id: str, asked: std.json.Value) -> Signing needs { UserPlaces } fails { clikit.Fault } {
+    if asked.as_bool() ?? false { signing_by(decision_signer(root, id)?) } else { .Nobody }
 }
 
 priv fn create_options_of(v: std.json.Value) -> CreateOptions {
@@ -103,7 +103,7 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
     let (state, a, b) = (join_path(root, STATE_PLACE), text_at(args, 0), text_at(args, 1))
     .Some(match name {
         "addNote" => told_task(note_on_task(root, a, args[1].as_bool() ?? false)?),
-        "amendTask" => told_task(amend_task(root, a, b, AmendOptions { onto: given_text(args, 2), signer: story_signer(root, a, args[3])? })?),
+        "amendTask" => told_task(amend_task(root, a, b, AmendOptions { onto: given_text(args, 2), signing: story_signer(root, a, args[3])? })?),
         "appendJournal" => {
             append_journal(state, with_validation("event", "", try parse_journal_event(.Some(args[0])))?)?
             return .None
@@ -160,6 +160,7 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             return .None
         },
         "read" | "review" | "reviewTask" | "turns" => review_act(root, name, args)?,
+        "alter" | "decidable" | "decide" | "proposals" | "rehearse" | "sameState" | "settleProposal" | "show" | "withdrawProposals" | "writeProposal" => return approval_act(root, name, args)?,
         _ => return document_act(root, name, args)?,
     })
 }

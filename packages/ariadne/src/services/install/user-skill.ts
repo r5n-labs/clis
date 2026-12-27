@@ -41,10 +41,10 @@ export const USER_SKILL_TEXT = [
   "",
   "- Reload the context of the active task with `ari context`.",
   '- Record what you learn with `ari note "<text>"`. Never record tokens or credentials.',
-  '- When only a person can decide, run `ari task <id> --block "<question>"` and stop.',
+  '- When only a person can decide, run `ari task <id> --block "<question>"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.',
   "- `ari --help --json` describes every command.",
   "",
-  "Never run `ari approve`, `ari memory --restore` or `ari install --signing`: only people take those actions.",
+  "Only people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.",
   "",
 ].join("\n");
 

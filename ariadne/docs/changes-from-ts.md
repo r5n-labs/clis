@@ -6,7 +6,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same |
+| A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same but for the next row |
+| The JSON document of a failure without a hint has no `hint` | `"hint": null` | `clikit` writes the same members for every CLI written in Blood; a reader that asks for the hint finds none in both |
 | A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
 | Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
@@ -111,8 +112,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| The scan and the redaction answer for a line of any length | A line of more than 65,536 bytes whose search takes too many steps is refused: `The search for secrets and private data gave up on line 2, which has 65538 characters` | the budget of Blood's engine, see above; "nothing found" would be a guess. Prose, minified code, source maps and base64 of several times that length are searched to the end. Refused are a line that repeats the first letters of a token, and more than 300,000 letters and digits without another sign between them |
-| A local entry of any shape is compared with a text | An entry with such a line is refused: `The search for hosts, addresses and keys gave up on the local entry <id>` | a copy of it could not be found, and the text would look clean. More than 65,536 letters and digits without another sign are enough; an entry has at most 1,200 bytes unless the configuration allows more |
+| The scan and the redaction answer for a line of any length | A line of more than 65,536 bytes whose search takes too many steps is refused: `The search for secrets and private data gave up on line 2, which has 65538 characters` | the budget of Blood's engine, see above; "nothing found" would be a guess. Prose, minified code, source maps and base64 of several times that length are searched to the end. Refused are a line that repeats the first letters of a token, and more than about 400,000 letters and digits without another sign between them |
+| A local entry of any shape is compared with a text | An entry with such a line is refused: `The search for hosts, addresses and keys gave up on the local entry <id>` | a copy of it could not be found, and the text would look clean. More than 65,536 letters and digits in front of `://` are enough; an entry has at most 1,200 bytes unless the configuration allows more |
 | The place of an id can end inside a character above U+FFFF, and half of it stays | The whole character is hidden | texts are UTF-8 in Blood and cannot be cut there; it happens only behind an id with less than twelve digits |
 | When ari may not look into the directory of the local entries, or into that of the active task and its record, there are none | a failure: `EACCES: permission denied, stat '<path>'` | the guard would take every text for clean, or excuse a copy that was committed during the task |
 | A changed design, contract or knowledge entry whose name is not UTF-8 is not searched | refused: `<path> cannot be searched for private data, because its name is not UTF-8` | ari cannot open it by the name that git gives, and would commit it unread |
@@ -154,6 +155,13 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | When ari may list the memory directory but not look at its files, it finds no files and says that there is nothing to import | refused: `ari cannot read Claude Code's memory directory <path> (EACCES: permission denied, lstat '<file>')` | the files are there, and nobody would hear of them |
+
+## Browsing the memory
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones the terminal breaks, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| A list shows the hint of the choice under the pointer | the hint of every choice stands beside its label, and a label with a hint is cut to half of the terminal | `clikit` draws every list like this; without the cut a long entry would leave no room for its hint |
 
 ## Configuration
 
@@ -206,6 +214,13 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A base commit whose configuration requires signatures and holds a value that only Blood refuses (see [Values](#values) and [Configuration](#configuration)) requires them | every command that asks for the rule fails with the refusal | the answer "nothing has to be signed" would let the working tree turn the rule off |
 | The time of a decision may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another one gives `the decision's time <time> cannot be read`, as a time that is none does in TypeScript | a person signs only times that ari wrote, and the same record must not be good on one machine and bad on another |
 | The payload of a signature may hold half a surrogate pair | it does not match: `payload` | texts are UTF-8 in Blood; ari never signs such a text |
+
+## Approvals
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `Skipped the proposal file <name>: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
+| A signal while the proposal of a recorded decision is put away ends ari at once | ari says that it was interrupted and ends with the code of the signal; the decision stands, and its proposal shows as stale | a failed clean-up is only a warning, but an interruption must not be taken for one |
 
 ## Presence
 

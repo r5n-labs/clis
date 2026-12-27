@@ -1,0 +1,120 @@
+namespace ariadne
+
+/// The largest proposal that ari reads.
+pub const PROPOSAL_MAX_BYTES: u64 = 65_536
+priv const PROPOSALS_PLACE: str = "ari/proposals"
+priv const PROPOSALS_LOCK: str = "ari/locks/proposals.lock"
+priv const PROPOSALS_SUBJECT: str = "the proposals"
+priv const PROPOSAL_EXTENSION: str = ".json"
+
+/// The proposals of a repository, and why some of their files were left out.
+priv struct ProposalListing {
+    proposals: Vec<DecisionProposal> = []
+    warnings: Vec<str> = []
+}
+
+/// `TaskProposals`: what is proposed about one task.
+priv struct TaskProposals {
+    answer: Option<DecisionProposal> = .None
+    contract: Option<DecisionProposal> = .None
+}
+
+/// `proposalsDirectory`: all worktrees of a repository share it.
+priv fn proposals_directory(root: str) -> str needs { Programs } fails { clikit.Fault } {
+    common_git_path(root, PROPOSALS_PLACE)?
+}
+
+/// `proposalFile`.
+priv fn proposal_file(task: str, kind: ProposalKind) -> str fails { clikit.Fault } {
+    "${require_task_id(task)?}.${name_of(PROPOSAL_KINDS, kind)}$PROPOSAL_EXTENSION"
+}
+
+/// `writeProposal`: only the user can read the file, and an earlier proposal of the same kind gives way to it.
+priv fn write_proposal(root: str, proposal: DecisionProposal) -> str needs { Store } fails { clikit.Fault } {
+    let directory = proposals_directory(root)?
+    let path = join_path(directory, proposal_file(proposal.task, suggestion_kind(proposal.suggestion))?)
+    let lock = common_git_path(root, PROPOSALS_LOCK)?
+    restrict_directory(directory)?
+    with_lock(lock, PROPOSALS_SUBJECT) { => write_file_atomically(path, std.bytes.of_str(serialise_proposal(proposal)), AtomicWrite { mode: .Some(PRIVATE_FILE_MODE) })? }?
+    path
+}
+
+/// `withdrawProposals`: removes what is proposed about `task` and gives the kinds of it.
+priv fn withdraw_proposals(root: str, task: str) -> Vec<ProposalKind> needs { Programs } fails { clikit.Fault } {
+    let directory = proposals_directory(root)?
+    let lock = common_git_path(root, PROPOSALS_LOCK)?
+    let paths: Vec<(ProposalKind, str)> = []
+    for (_, kind) in PROPOSAL_KINDS { paths.push((kind, join_path(directory, proposal_file(task, kind)?))) }
+    if !paths.any({ own => exists_at(own.1) }) { return [] }
+    with_lock(lock, PROPOSALS_SUBJECT) { =>
+        let out: Vec<ProposalKind> = []
+        for (kind, path) in paths {
+            if !exists_at(path) { continue }
+            remove_file(path)?
+            out.push(kind)
+        }
+        out
+    }?
+}
+
+/// `settleProposal`: removes the proposal of the kind `kind` that a decision about the task of `record` has
+/// overtaken. The decision stands already, so a failure is only told, except for an interruption.
+priv fn settle_proposal(root: str, record: TaskRecord, kind: ProposalKind) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let name = proposal_file(record.id, kind)?
+    let settled = try remove_overtaken(root, record, name)
+    let .Err(f) = settled else { return .None }
+    if is_interruption(f) { fail f }
+    .Some("The decision was recorded, but its proposal $name could not be removed: ${f.message}")
+}
+
+priv fn remove_overtaken(root: str, record: TaskRecord, name: str) needs { Programs } fails { clikit.Fault } {
+    let path = join_path(proposals_directory(root)?, name)
+    if !exists_at(path) { return }
+    let lock = common_git_path(root, PROPOSALS_LOCK)?
+    with_lock(lock, PROPOSALS_SUBJECT) { => if exists_at(path) && is_stale_proposal(read_proposal_at(path, name)?, record) { remove_file(path)? } }?
+}
+
+/// `readProposals`: a file that cannot be read, or that is none of a proposal, is left out with a warning.
+priv fn read_proposals(root: str) -> ProposalListing needs { Programs } fails { clikit.Fault } {
+    let directory = proposals_directory(root)?
+    let out = ProposalListing {}
+    let listed = try names_in(directory)
+    if listed is .Err(f) { return ProposalListing { warnings: ["Skipped the proposals in $directory: ${f.message}"] } }
+    let names = (move listed)?
+    names.sort_by { a, b => utf16_cmp(a, b) }
+    for name in names {
+        if !name.ends_with(PROPOSAL_EXTENSION) { continue }
+        let path = join_path(directory, name)
+        match (try read_proposal_at(path, name)) {
+            .Ok(proposal) => out.proposals.push(proposal),
+            .Err(f) => out.warnings.push("Skipped the proposal file $path: ${f.message}"),
+        }
+    }
+    out
+}
+
+/// `proposalsOf`.
+priv fn proposals_of(proposals: [DecisionProposal], task: str) -> TaskProposals {
+    let out = TaskProposals {}
+    for proposal in proposals {
+        if proposal.task != task { continue }
+        match suggestion_kind(proposal.suggestion) {
+            .Answer => { out.answer = .Some(proposal.clone()) },
+            .Contract => { out.contract = .Some(proposal.clone()) },
+        }
+    }
+    out
+}
+
+/// `readProposal`: the proposal in the file `path`, whose name `name` says what it is about. It waits for nothing.
+priv fn read_proposal_at(path: str, name: str) -> DecisionProposal needs { std.sys.Fs } fails { clikit.Fault } {
+    let found = std.sys.Fs.lstat(path) catch { e => fail file_fault("lstat", path, e) }
+    if !(found.kind is .File) { fail plain_fault("it is not a regular file") }
+    if found.len > PROPOSAL_MAX_BYTES { fail plain_fault("it is larger than $PROPOSAL_MAX_BYTES bytes") }
+    let text = read_file(path)?
+    let value = parse_js(text) catch { e => fail plain_fault("JSON Parse error: ${e.format_in(std.bytes.of_str(text))}") }
+    let proposal = parse_decision_proposal(value) catch { ValidationError { message } => fail plain_fault(message) }
+    let kind = suggestion_kind(proposal.suggestion)
+    if name == proposal_file(proposal.task, kind)? { return proposal }
+    fail plain_fault("its name does not match its task \"${proposal.task}\" and kind ${name_of(PROPOSAL_KINDS, kind)}")
+}

@@ -90,7 +90,8 @@ priv struct PlanIds {
     hashed: u64 = 0
 }
 
-/// Fingerprints each context that an item of `plan` uses, and each question, once.
+/// The ids of the contexts that the items of `plan` use, and of their questions, each of which is
+/// fingerprinted once.
 priv fn plan_ids(plan: ReviewPlan) -> PlanIds {
     let ids = PlanIds {}
     let context_places: Map<u64, u64> = Map.new()
@@ -101,8 +102,7 @@ priv fn plan_ids(plan: ReviewPlan) -> PlanIds {
         if context_places.lookup(place) is .Some(at) {
             ids.context_of.push(at)
         } else {
-            ids.hashed += 1
-            let id = fingerprint(report_context_json(plan.contexts[place]))
+            let id = plan.contexts[place].0.clone()
             let at: u64 = known_contexts.lookup(id) ?? ids.contexts.len()
             if at == ids.contexts.len() {
                 known_contexts.insert(id.clone(), at)
@@ -154,7 +154,7 @@ priv fn report_data(move plan: ReviewPlan, requests: u64, generated_at: str) -> 
     let contexts: Vec<(str, ReviewContext)> = []
     for entry in ids.contexts {
         let gone = ReviewContext { language: "", path: "", source: "" }
-        contexts.push((entry.0.clone(), std.mem.replace(mut plan.contexts[entry.1], gone)))
+        contexts.push((entry.0.clone(), std.mem.replace(mut plan.contexts[entry.1].1, gone)))
     }
     Report {
         root: plan.root.clone(), model: plan.model.clone(), generated_at: generated_at.clone(), summary,

@@ -118,19 +118,25 @@ priv fn json_items(items: [std.json.Value]) -> std.json.Value {
 
 /// A plan with one question about each of `sources`, whose paths are their numbers.
 priv fn numbered_plan(model: str, sources: [str]) -> ReviewPlan {
-    let contexts: Vec<ReviewContext> = []
+    let contexts: Vec<(str, ReviewContext)> = []
     let items: Vec<ReviewItem> = []
+    let targets: Vec<SourceTarget> = []
     for i in 0..sources.len() {
-        contexts.push(ReviewContext { language: "TypeScript", path: "$i", source: sources[i].clone() })
+        contexts.push(identified(ReviewContext { language: "TypeScript", path: "$i", source: sources[i].clone() }))
         items.push(numbered_item(i, i, "Is it?"))
+        targets.push(numbered_target(i))
     }
-    ReviewPlan { root: "/project", model: model.clone(), contexts, items }
+    ReviewPlan { root: "/project", model: model.clone(), targets, contexts, items }
+}
+
+priv fn numbered_target(number: u64) -> SourceTarget {
+    SourceTarget { id: "methods:src/$number.ts:value", group: "methods", path: "src/$number.ts", owner: "", name: "value", line: 1, end_line: 2, source: "" }
 }
 
 /// The question `instructions` about the context at `context`, for the input number `number`.
 priv fn numbered_item(number: u64, context: u64, instructions: str) -> ReviewItem {
     ReviewItem {
-        target: 0,
+        target: context,
         question: Question { id: "question-$number", instructions: instructions.clone(), criteria: sample_criteria() },
         instructions: instructions.clone(),
         context,
@@ -142,15 +148,16 @@ priv fn numbered_item(number: u64, context: u64, instructions: str) -> ReviewIte
 /// A request for every item of `plan`.
 priv fn single_batches(plan: ReviewPlan) -> Vec<RequestBatch> {
     let out: Vec<RequestBatch> = []
-    for i in 0..plan.items.len() { out.push(RequestBatch { id: "", model: plan.model.clone(), context: plan.items[i].context, items: [i] }) }
+    for i in 0..plan.items.len() { out.push(RequestBatch { model: plan.model.clone(), context: plan.items[i].context, items: [i] }) }
     out
 }
 
-/// The body of an answer that chooses the first of the criteria of each of `count` questions, as
+/// The body of an answer that chooses `choice`, `a` or `b`, for each of `count` questions, as
 /// `response` in tests/helpers.ts does.
-priv fn chosen_body(count: u64) -> str {
+priv fn chosen_body(count: u64, choice: str = "a") -> str {
+    let first: f64 = if choice == "a" { 1.0 } else { 0.0 }
     let answers = std.json.object()
-    for i in 0..count { answers.push(payload_question_key(i), answer_json(Answer { choice: "a", confidence: 1.0, probabilities: [("a", 1.0), ("b", 0.0)] })) }
+    for i in 0..count { answers.push(payload_question_key(i), answer_json(Answer { choice: choice.clone(), confidence: 1.0, probabilities: [("a", first), ("b", 1.0 - first)] })) }
     compact_json(object_of([("model", clikit.str_json("jev-1.13.0")), ("answers", answers.finish()), ("usage", object_of([("input_tokens", count_json(100)), ("output_tokens", count_json(10))]))]))
 }
 

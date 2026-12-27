@@ -1,0 +1,32 @@
+namespace argus
+
+@timeout(ms: 600000)
+test "command: verdicts on the answers of argus run count in the next run and review, as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let r = recording("run-reports")?
+        let steps = run_sources()
+        let answers = [ModelRule { has: "\"owner.ts\"", choice: "wrong" }, ModelRule { has: "\"other.ts\"", choice: "wrong" }]
+        steps.push(asked_config("", [run_question("naming")]))
+        steps.append_cloned([
+            asks("report create", []), asks("run --only o*.ts --json", answers), asks("report create", []), states(".argus/reviews"), asks("report list", []), asks("report list --json", []),
+            judges("verdicts.json", "confirmed"), asks("report verify verdicts.json", []), asks("report verify verdicts.json --json", []), states(".argus/verifications"), states(".argus/cache"),
+            asks("run --only o*.ts", []), asks("run --only o*.ts --json", []), asks("run --dry-run", []), asks("report create --json", []), asks("report create --include-verified", []), asks("report create --include-verified --only owner.ts --json", []),
+            puts_file("other.ts", "export function other() {\n  return \"another\";\n}\n"), asks("report verify verdicts.json", []), asks("report create --include-verified --json", []), asks("run --json", answers), asks("report create", []),
+            judges("verdicts.json", "false_positive"), asks("report verify verdicts.json --json", []), asks("run", []), states(".argus/verifications"),
+        ])
+        let text = assert_review_course(mut r, "verdicts", steps)?
+        assert text.contains("Saved 2 verification verdicts · 0 candidates remaining · 0 uncertain") && !text.contains("run.lock")
+        assert requests_of(text)[..3] == [0, 2, 0]
+
+        let changes = run_sources()
+        changes.push(puts_file(RUN_CONFIG, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{\"changes\":[${run_question("safe").replace("\"class\"", "\"references\"")}]}}"))
+        changes.append_cloned([
+            commits(), puts_file("counter.ts", "export const STEP = 3;\nexport function value() {\n  return STEP;\n}\n"), drops("other.ts"),
+            asks("report create", []), asks("report create --base missing", []), asks("run --base HEAD", [ModelRule { has: "", choice: "wrong" }]), asks("report create --base HEAD", []), judges("verdicts.json", "uncertain"),
+            asks("report verify verdicts.json", []), asks("report verify verdicts.json --base missing --json", []), asks("report verify verdicts.json --base HEAD", []), asks("report create --base HEAD --json", []), asks("run --base HEAD", []), states(".argus"),
+        ])
+        let changed = assert_review_course(mut r, "verdicts on changes", changes)?
+        assert !changed.contains("run.lock") && changed.contains(" uncertain\n")
+        close_recording(r)?
+    }
+}

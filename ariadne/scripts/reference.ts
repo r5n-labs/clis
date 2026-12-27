@@ -1,3 +1,4 @@
+import { approvalQueries } from "./reference-approvals";
 import { cliQueries } from "./reference-cli";
 import { commandQueries } from "./reference-commands";
 import { decisionQueries } from "./reference-decisions";
@@ -14,6 +15,7 @@ import { lockQueries } from "./reference-locks";
 import { managedQueries } from "./reference-managed";
 import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
+import { memoryCommandQueries } from "./reference-memory-commands";
 import { noteQueries } from "./reference-note";
 import { patternQueries } from "./reference-patterns";
 import { policyQueries } from "./reference-policy";
@@ -44,6 +46,7 @@ import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
 const queries: Record<string, Query> = {
+  ...approvalQueries,
   ...cliQueries,
   ...commandQueries,
   ...decisionQueries,
@@ -59,6 +62,7 @@ const queries: Record<string, Query> = {
   ...managedQueries,
   ...markdownQueries,
   ...memoryQueries,
+  ...memoryCommandQueries,
   ...noteQueries,
   ...patternQueries,
   ...policyQueries,

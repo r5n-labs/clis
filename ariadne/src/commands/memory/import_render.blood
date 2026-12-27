@@ -1,0 +1,68 @@
+namespace ariadne
+
+priv const SHORT_HASH: u64 = 12
+
+/// `renderCandidates`: the files of Claude Code's memory that somebody has to judge, with their texts.
+priv fn render_import_candidates(found: ImportCandidates) -> str {
+    let location = found.state.location
+    let notes: Vec<str> = []
+    for note in found.notes { notes.push("note: $note") }
+    let .Some(directory) = location.directory else {
+        let lines: Vec<str> = ["ari found no Claude Code memory directory; it looked in ${std.text.join(location.looked, ", ")}"]
+        lines.append_move(notes)
+        return escape_hidden(std.text.join(lines, "\n"))
+    }
+    let via = if location.via is .Some(known) { name_of(MEMORY_VIAS, known) } else { NOTHING_LISTED.clone() }
+    let shared = if location.shared { ", shared with other projects" } else { "" }
+    let head: Vec<str> = ["Claude Code's auto memory: $directory (via $via$shared; auto memory ${if found.memory_off { "off" } else { "on" }})"]
+    head.append_move(notes)
+    head.push(IMPORT_NOTICE.clone())
+    let blocks: Vec<str> = [std.text.join(head, "\n")]
+    let shown: u64 = 0
+    for one in found.state.files {
+        if !one.pending { continue }
+        let .Some(body) = one.file.body else { continue }
+        blocks.push(candidate_block(one, body))
+        shown += 1
+    }
+    let total = found.state.files.len()
+    blocks.push("${found.state.pending} of $total file(s) pending, ${total - shown} decided or skipped. $IMPORT_NEXT")
+    escape_hidden(std.text.join(blocks, "\n\n"))
+}
+
+priv fn candidate_block(one: DecidedMemory, body: str) -> str {
+    let file = one.file
+    let hash = if file.sha256 is .Some(sha256) { ", ${sha256[..std.num.min(SHORT_HASH, sha256.len())]}" } else { "" }
+    let flags: Vec<str> = []
+    for found in file.privacy { flags.push("${describe_flag(found.flag)} on line ${found.line}") }
+    let privacy = if flags.is_empty() { "no privacy flags" } else { "privacy: ${std.text.join(flags, ", ")}" }
+    let index = if !file.index { "" } else if file.links.is_empty() { "; index linking no file" } else { "; index linking ${std.text.join(file.links, ", ")}" }
+    let gone = if one.worktree is .Some(worktree) { "; imported in $worktree, which no longer exists" } else { "" }
+    let tier = if file.suggested.local { "local" } else { "committed" }
+    "${file.name} (${name_of(MEMORY_STATUSES, one.status)}$hash): suggested ${name_of(KNOWLEDGE_KINDS, file.suggested.kind)}, $tier; $privacy$index$gone\n${fenced(body)}"
+}
+
+/// `renderImportApplied`: what an import wrote, or would write when it has no entry in the ledger.
+priv fn render_import(applied: AppliedImport) -> str {
+    let committed: u64 = 0
+    for one in applied.created { if one.tier is .Committed { committed += 1 } }
+    let entries = counted_as(applied.created.len(), "entry", "entries")
+    let tally = "($committed committed, ${applied.created.len() - committed} local) and recorded ${applied.imported.len()} file(s) as imported and ${applied.rejected.len()} as rejected"
+    let .Some(ledger) = applied.ledger else {
+        let lines: Vec<str> = ["Would import $entries from Claude Code's auto memory $tally; nothing was written."]
+        for one in applied.created { lines.push("  ${one.id} (${name_of(KNOWLEDGE_KINDS, one.kind)}, ${name_of(IMPORT_TIERS, one.tier)})") }
+        return std.text.join(lines, "\n")
+    }
+    let done = "Imported $entries from Claude Code's auto memory $tally. Undo with 'ari memory --import --undo $ledger'."
+    if committed == 0 { return done }
+    "$done\nCommit the $committed new file(s) under .ari/knowledge/ on this branch; until a branch that holds them is merged, other branches see these files as imported elsewhere."
+}
+
+/// `renderImportUndone`: what an undo of an import removed, or would remove when it has no entry in the
+/// ledger.
+priv fn render_import_undo(done: UndoneImport) -> str {
+    let removed = counted_as(done.undo.removed.len(), "entry", "entries")
+    let reopened = "${done.undo.reopened.len()} file(s)"
+    if done.ledger.is_none() { return "Would undo import ${done.undo.undoes}: remove $removed; $reopened would be pending again. Nothing was changed." }
+    "Undid import ${done.undo.undoes}: removed $removed; $reopened are pending again."
+}

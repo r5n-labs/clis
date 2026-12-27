@@ -9,7 +9,7 @@ const NOTE_END = /^├─+╯$/;
 const FRAME_END = /^└(?: {2}(.*))?$/;
 const FRAMED = /^│ {2}(.*)$/;
 const LOGGED = /^[●▲■] {2}(.*)$/;
-const KEYS = /^● {2}.* · Esc cancel$/;
+const KEYS = /^[●│] {2}.* · Esc cancel$/;
 const SIDE_BY_SIDE = " / ";
 const CHOICE = /^([●○◼◻]) (.*)$/;
 const EMPTY = /^│?\s*$/;
@@ -74,7 +74,7 @@ export function transcript(screen: string): string {
         rejected = false;
       }
       if (end) drawing = false;
-      else if (drawing) lines.push(framed(row));
+      else if (drawing && !KEYS.test(row)) lines.push(framed(row));
       continue;
     }
     if (cancelled && FRAMED.test(row)) continue;

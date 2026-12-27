@@ -100,12 +100,17 @@ priv fn read_json(root: str, file: str) -> std.json.Value needs { std.sys.Fs } f
     doc
 }
 
-/// The workspace patterns of the root `package.json`: `workspaces`, or its `packages`.
+/// The workspace patterns of the root `package.json`: `workspaces`, or its `packages`. An entry that is
+/// not text fails, because it could be an exclusion.
 priv fn workspace_patterns(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let doc = read_json(root, PACKAGE_JSON)?
     let .Some(ws) = field(doc, "workspaces") else { return [] }
-    if ws is .List { .. } { return strs_of(ws) }
-    strs_field(ws, "packages")
+    let list: std.json.Value = if ws is .List { .. } { ws } else { field(ws, "packages") ?? std.json.Value.Null }
+    let patterns = strs_of(list)
+    if list is .List { items } && items.len() != patterns.len() {
+        fail clikit.fault("InvalidWorkspaces", "workspaces in $PACKAGE_JSON has an entry that is not a string", "List every pattern as a string, such as \"packages/*\" or \"!packages/old\"")
+    }
+    patterns
 }
 
 /// `pattern` without `./` prefixes, `.` segments and empty segments, as Bun reads a path: `./a/`
@@ -126,26 +131,22 @@ priv fn manifest_pattern(pattern: str) -> str {
 }
 
 /// The `package.json` files the patterns name, sorted by path: `<pattern>/package.json` for each
-/// pattern, minus every file whose directory or path a `!pattern` matches.
+/// pattern, minus every file whose directory or path a `!pattern` matches. Every pattern that starts
+/// with `!` leaves packages out, `!(..)` too, as in the TypeScript scanner.
 priv fn workspace_files(root: str, patterns: [str]) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
-    let exclusions: Vec<str> = []
+    let exclusions: Vec<Glob> = []
     for p in patterns {
         if p.starts_with("!") {
             let rest: str = p[1..].clone()
             let clean = clean_pattern(rest)
-            exclusions.push(if clean.is_empty() { "." } else { clean })
+            exclusions.push(glob_of(if clean.is_empty() { "." } else { clean }))
         }
     }
     let files: Vec<str> = []
     for p in patterns {
         if p.starts_with("!") { continue }
         for file in glob_files(root, manifest_pattern(p))? {
-            let dir = dir_of(file)
-            let excluded = loop (i: u64 = 0) {
-                if i >= exclusions.len() { break false }
-                if glob_match(exclusions[i], dir, true) || glob_match(exclusions[i], file, true) { break true }
-                continue(i + 1)
-            }
+            let excluded = any_glob_matches(exclusions, dir_of(file)) || any_glob_matches(exclusions, file)
             if !excluded && !files.contains(file) { files.push(file.clone()) }
         }
     }

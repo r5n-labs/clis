@@ -25,15 +25,6 @@ priv fn push_context_notes(mut members: Vec<(str, std.json.Value)>, c: ReviewCon
     if c.notes is .Some(notes) { members.push(("notes", texts_json(notes))) }
 }
 
-/// `c` as `JSON.stringify` writes the TypeScript context.
-priv fn report_context_json(c: ReviewContext) -> std.json.Value {
-    let related: Vec<std.json.Value> = []
-    for r in c.related { related.push(moved_object([("path", clikit.str_json(r.path)), ("source", clikit.str_json(r.source))])) }
-    let members: Vec<(str, std.json.Value)> = [("language", clikit.str_json(c.language)), ("path", clikit.str_json(c.path)), ("source", clikit.str_json(c.source)), ("related", moved_list(related))]
-    push_context_notes(mut members, c)
-    moved_object(members)
-}
-
 /// How much of a result a document shows of its context: all of it, nothing because the document
 /// keeps it with the contexts (`compactContextReviews`), or the notes and how many expressions are
 /// unresolved (`reportIndex`).

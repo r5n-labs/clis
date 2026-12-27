@@ -41,7 +41,7 @@ test "viewer: the page is that of TypeScript, and foreign text in it stays data"
             let style = case.1.replace("script", "style")
             let page = ""
             emit_viewer_page(report, "a-nonce", case.1, style) { piece => page.push(piece) }
-            assert_same(case.0, answer(mut r, case.0, dir, "viewer-page", ["plan", verdicts_text(report), "a-nonce", case.1, style])?, page)
+            assert_same(case.0, answer(mut r, case.0, dir, "viewer-page", ["plan", verdicts_text(report), "a-nonce", case.1.clone(), style])?, page)
             assert page.split("</script>").len() == 3 && page.split("</style>").len() == 2 && !page.contains("<img") && !page.contains("\u{2028}")
         }
         close_recording(r)?
@@ -113,7 +113,7 @@ test "viewer: a long page reaches its file whole and in pieces" {
         let t = std.r#test.TempDir.with_prefix("argus-long")?
         defer std.r#test.TempDir.close_quiet(move t)
         let plan = varied_plan()
-        for i in 0..4 { plan.contexts[i].source = "<$i żółć>\n".repeat(80000) }
+        for i in 0..4 { plan.contexts[i] = identified(ReviewContext { source: "<$i żółć>\n".repeat(80000), ..plan.contexts[i].1.clone() }) }
         let r = report_data(plan, 7, REPORT_TIME)
         let path = std.path.join(t.path(), "long.html")
         let count = provide { std.sys.Random.Fixed } { write_html_report(r, path)? }

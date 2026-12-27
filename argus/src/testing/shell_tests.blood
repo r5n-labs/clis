@@ -46,6 +46,11 @@ priv fn links(path: str, target: str) -> ShellStep {
     ShellStep { action: "link", subject: path.clone(), text: target.clone() }
 }
 
+/// Makes the project a git repository with all of its files in one commit.
+priv fn commits_all() -> ShellStep {
+    ShellStep { action: "commit", subject: "" }
+}
+
 /// Gives `path` the permission bits `mode`, in octal digits.
 priv fn sets_mode(path: str, mode: str) -> ShellStep {
     ShellStep { action: "mode", subject: path.clone(), text: mode.clone() }
@@ -142,6 +147,7 @@ priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { 
                 put(path, located(step.text, root))?
                 if is_new { change_mode(path, 0o644)? }
             },
+            "commit" => provide { Child.Fixed(git_test_vars(root)) } { commit_all(root)? },
             "dir" => std.sys.Fs.make_dir_all(path)?,
             "link" => std.sys.Fs.symlink(located(step.text, root), path)?,
             "remove" => if std.sys.Fs.stat(path)?.kind is .Dir { std.sys.Fs.remove_tree(path)? } else { std.sys.Fs.remove(path)? },

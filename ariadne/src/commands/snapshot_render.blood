@@ -1,0 +1,82 @@
+namespace ariadne
+
+/// `renderSave`: what a snapshot keeps, or that nothing has changed since the last one.
+priv fn render_saved_snapshot(result: SavedSnapshot) -> str {
+    let record = result.plan.record
+    let lines: Vec<str> = []
+    if result.saved {
+        let stage = if record.stage_name is .Some(name) { "stage $name" } else { name_of(TASK_STATUSES, record.status) }
+        lines.push("Saved snapshot ${result.id} of task \"${result.task}\" ($stage, ${counted(result.plan.artifacts.len(), "artifact")}, context of about ${result.plan.context.estimated_tokens} tokens)")
+        if !result.pruned.is_empty() { lines.push("Pruned the oldest: ${std.text.join(result.pruned, ", ")}") }
+    } else {
+        lines.push("Nothing changed since snapshot ${result.id} of task \"${result.task}\"; no new snapshot was written")
+    }
+    for warning in result.warnings { lines.push("warning: $warning") }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderListing`: a line for each snapshot and restore, then for each that cannot be read.
+priv fn render_snapshots(listing: SnapshotListing) -> str {
+    let lines: Vec<str> = []
+    for entry in listing.entries { lines.push(snapshot_line(entry)) }
+    for broken in listing.unreadable { lines.push("${broken.id}  unreadable  ${broken.problem}") }
+    if lines.is_empty() { return "No snapshots yet. Run 'ari memory --snapshot' to save one" }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+priv fn snapshot_line(entry: SnapshotEntry) -> str {
+    match entry.work {
+        .Restore { restores, written } => "${entry.id}  restore of $restores  ${entry.task}  ${counted(written.len(), "file")}",
+        .Save { trigger, reason, plan } => {
+            let stage = plan.record.stage_name ?? NOTHING_LISTED
+            let why = if reason is .Some(given) { "  $given" } else { "" }
+            "${entry.id}  save ${name_of(SNAPSHOT_TRIGGERS, trigger)}  ${entry.task}  $stage (${name_of(TASK_STATUSES, plan.record.status)})  ${counted(plan.artifacts.len(), "artifact")}$why"
+        },
+    }
+}
+
+/// `renderView`: everything that an entry of the history holds, but the bytes of its files.
+priv fn render_snapshot(view: SnapshotView) -> str {
+    let entry = view.entry
+    let problems: Vec<str> = if view.problems.is_empty() { [] } else { ["Integrity: ${std.text.join(view.problems, "; ")}"] }
+    let pruned: Vec<str> = if entry.pruned.is_empty() { [] } else { ["Pruned: ${std.text.join(entry.pruned, ", ")}"] }
+    let lines: Vec<str> = []
+    match entry.work {
+        .Restore { restores, written } => {
+            lines.append_move(["Snapshot ${entry.id} (restore of $restores) of task \"${entry.task}\"", "Taken: ${entry.at}", "Wrote ${counted(written.len(), "file")}:"])
+            for one in written {
+                let before = if one.before is .Some(file) { file.sha256.clone() } else { "absent" }
+                lines.push("  ${one.path}  now ${one.sha256}; before $before")
+            }
+            lines.append_move(pruned)
+            lines.append_move(problems)
+        },
+        .Save { trigger, reason, plan } => {
+            let (context, record) = (plan.context.clone(), plan.record.clone())
+            lines.append_move([
+                "Snapshot ${entry.id} (save, ${name_of(SNAPSHOT_TRIGGERS, trigger)}) of task \"${entry.task}\"", "Taken: ${entry.at}", "Reason: ${reason ?? NOTHING_LISTED}",
+                "Pack: ${record.pack}; stage ${record.stage_name ?? NOTHING_LISTED} (${record.stage + 1}); status ${name_of(TASK_STATUSES, record.status)}", "Contract: ${plan.contract_sha256}",
+                if plan.artifacts.is_empty() { "Artifacts: $NOTHING_LISTED" } else { "Artifacts:" },
+            ])
+            for one in plan.artifacts { lines.push("  ${one.path}  ${one.file.sha256}") }
+            lines.append_move(["Notes: ${plan.notes.len()}", "Context pack: about ${context.estimated_tokens} tokens of ${context.budget}; knowledge ${listed_or_none(context.knowledge)}"])
+            lines.append_move(pruned)
+            lines.append_move(problems)
+            lines.append_move(["", context.text.clone()])
+        },
+    }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderRestore`: which files a restore wrote, or would write, and the context of the plan.
+priv fn render_restore(report: RestoreReport) -> str {
+    let files = counted(report.written.len(), "file")
+    let lines: Vec<str> = [if report.dry_run { "Dry run: restoring snapshot ${report.snapshot} would write $files" } else { "Restored snapshot ${report.snapshot} of task \"${report.task}\": $files written" }]
+    for one in report.written { lines.push("  ${if report.dry_run { "would write" } else { "wrote" }} ${one.path}") }
+    for path in report.unchanged { lines.push("  unchanged $path") }
+    for path in report.not_restored { lines.push("  not restored $path: $OUTSIDE_DESIGNS") }
+    if restore_notice(report) is .Some(notice) { lines.push(notice.clone()) }
+    if report.ledger is .Some(id) { lines.push("Logged as $id") }
+    lines.append_move(["", report.context.text.clone()])
+    escape_hidden(std.text.join(lines, "\n"))
+}

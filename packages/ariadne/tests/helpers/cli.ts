@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runProcess } from "@r5n/cli-core/testing";
+import { AGENT_VARIABLES } from "../../src/services/agent-marker";
 import type { TestRepo } from "./git-repo";
 import { TEST_PRESENCE_VARIABLE, type TestPresence } from "./presence";
 import { type ContractFields, contractText } from "./tasks";
@@ -13,6 +14,8 @@ const EXECUTABLE_MODE = 0o755;
 const RUN_VARIABLE = "ARI_RUN";
 const YES = "y";
 const APPROVE = "approve";
+const INSTALL = "install";
+const PRESENCE_FLAG = "--presence";
 
 export const CLI_ENTRY = join(import.meta.dir, "..", "..", "src", "cli.ts");
 export const TERMINAL_ENTRY = join(import.meta.dir, "terminal-entry.ts");
@@ -45,7 +48,7 @@ export async function ariWithoutTerminal(
 }
 
 export function entryOf(args: readonly string[]): string {
-  return args.includes(APPROVE) ? PRESENCE_ENTRY : CLI_ENTRY;
+  return args.includes(APPROVE) || args.includes(PRESENCE_FLAG) ? PRESENCE_ENTRY : CLI_ENTRY;
 }
 
 export function testPresence(presence: TestPresence): Record<string, string> {
@@ -53,6 +56,7 @@ export function testPresence(presence: TestPresence): Record<string, string> {
 }
 
 function confirms(args: readonly string[]): boolean {
+  if (args[0] === INSTALL) return args.includes(PRESENCE_FLAG);
   if (args[0] !== APPROVE) return false;
   const yes = args.includes("--yes") || args.includes("-y");
   return !args.includes("--config") || (args.includes("--revoke") && !yes);
@@ -87,6 +91,7 @@ const STRIPPED_VARIABLES = [
   "COPILOT_HOME",
   "GEMINI_CLI_HOME",
   "ARI_HOOK_SCOPE",
+  ...AGENT_VARIABLES,
 ];
 const UPDATE_CHECK_OFF = { ARI_UPDATE_CHECK: "0" };
 

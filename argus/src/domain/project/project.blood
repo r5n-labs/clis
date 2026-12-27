@@ -1,0 +1,69 @@
+namespace argus
+
+/// One version of the files of a project with an index for each language, `Project` in
+/// domain/source-target.ts with the contexts that AnalysisRegistry.ts keeps for it.
+///
+/// Everything beside the indexes has an entry for each file: what reads it, whether the configuration
+/// includes it, and its place in the list of modules, which the versions of a project share. `tests` holds the owners and names of the tests of a file once
+/// they are asked for.
+priv struct Project {
+    files: SourceFiles
+    kinds: Vec<SourceKind>
+    included: Vec<bool>
+    modules: Vec<Option<u64>>
+    notes: Vec<str>
+    skipped: Vec<SkippedFile>
+    indexes: ProjectIndexes
+    tests: Map<u64, Set<(str, str)>>
+}
+
+/// What a review reads: the project as it is and, for a review of changes, the files of the base
+/// commit and a target for each file that differs. `modules` holds the TypeScript files of both.
+priv struct ProjectVersions {
+    root: str
+    modules: Vec<TsModule>
+    current: Project
+    baseline: Option<Project> = .None
+    changes: Vec<SourceTarget> = []
+}
+
+/// A target by its place: one of a file of the current version, or one of `changes`.
+@derive(Copy, Eq)
+priv enum ReviewTarget {
+    Source(TargetPlace)
+    Change(u64)
+}
+
+/// The targets of the included files in the order of the project, then the changes, `targets` of
+/// `Project`.
+priv fn review_targets(v: ProjectVersions) -> Vec<ReviewTarget> {
+    let out: Vec<ReviewTarget> = []
+    for file in 0..v.current.files.files.len() {
+        if !v.current.included[file] { continue }
+        for target in 0..v.current.files.files[file].targets.len() { out.push(.Source(TargetPlace { file, target })) }
+    }
+    for change in 0..v.changes.len() { out.push(.Change(change)) }
+    out
+}
+
+priv fn review_target(v: ProjectVersions, at: ReviewTarget) -> view SourceTarget from { v } {
+    match at {
+        .Source(place) => v.current.files.files[place.file].targets[place.target],
+        .Change(change) => v.changes[change],
+    }
+}
+
+/// Whether the target at `at` is a test, also under another group, `isTest` in ContextBuilder.ts.
+priv fn is_test_target(mut p: Project, at: TargetPlace) -> bool {
+    if p.files.files[at.file].targets[at.target].group == "tests" { return true }
+    if !p.tests.contains(at.file) {
+        let names: Set<(str, str)> = Set.new()
+        for t in p.files.files[at.file].targets {
+            if t.group == "tests" { names.insert((t.owner.clone(), t.name.clone())) }
+        }
+        p.tests.insert(at.file, names)
+    }
+    let .Some(names) = p.tests.get_view(at.file) else { return false }
+    let target = p.files.files[at.file].targets[at.target]
+    names.contains((target.owner.clone(), target.name.clone()))
+}

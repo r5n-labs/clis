@@ -1,0 +1,87 @@
+namespace argus
+
+priv struct SignalState {
+    watches: u32 = 0
+    watching: u64 = 0
+    held: u64 = 0
+    children: Vec<u32> = []
+    lines: Vec<str> = []
+    /// How many more times signals are asked about before one waits, and how long argus stands still
+    /// just before that.
+    asked: Option<(u64, std.time.Duration)> = .None
+}
+
+/// Lets a test see what signals were told, and send one.
+priv service SignalNotes {
+    fn lines() -> Vec<str>;
+    /// How many watches, holds and children there are now.
+    fn left() -> (u64, u64, u64);
+    /// Stops argus for `pause` when it asks about signals after `after` more times, or lets one in, and
+    /// has a signal wait when it goes on: whatever arrives in that time was there before the signal.
+    fn send(after: u64, pause: std.time.Duration);
+}
+
+/// Signals that never end the test: they write down what they were told and what they would have
+/// ended. `files` are looked for when a watch begins and when a signal would end argus. The test goes on
+/// after such an end, a nanosecond later, so that it can tell what would not have happened any more.
+pub layer EndSignals.Noted(files: Vec<str>): EndSignals, SignalNotes needs { std.sys.Fs, std.sys.Clock } {
+    let state: std.sync.Shared<std.sync.Mutex<SignalState>> = std.sync.Shared.new_mutex<SignalState>(SignalState {})
+    fn watch(path: str, owner: str) -> u32 {
+        let there: Vec<str> = []
+        for f in files {
+            if std.sys.Fs.exists(f) ?? true { there.push(f.clone()) }
+        }
+        let line = if path.is_empty() { "watch requests" } else { "watch a lock of ${owner.len() > 0}, there: ${there.len()}" }
+        std.sync.Shared.with_mutex<SignalState, u32>(state, |mut s: SignalState| -> u32 {
+            s.lines.push(line)
+            s.watching += 1
+            s.watches += 1
+            s.watches
+        })
+    }
+    fn unwatch(number: u32) {
+        std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| {
+            assert number > 0 && number <= s.watches
+            s.watching -= 1
+            s.lines.push("unwatch $number")
+        })
+    }
+    fn hold() { std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| { s.held += 1 }) }
+    fn release() { std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| { s.held -= 1 }) }
+    fn is_waiting() -> bool { signal_arrived(state) }
+    fn let_in() {
+        if !signal_arrived(state) { return }
+        let there: Vec<str> = []
+        for i in 0..files.len() {
+            if std.sys.Fs.exists(files[i]) ?? true { there.push("$i") }
+        }
+        let line = "${js_number(request_clock_ms())} ended, there: ${std.text.join(there, " ")}"
+        std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| {
+            s.lines.push(line)
+            s.asked = .None
+        })
+        std.sys.Clock.sleep(std.time.Duration { ns: 1 })
+    }
+    fn child(group: u32, runs: bool) {
+        std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| {
+            if runs { return s.children.push(group) }
+            assert s.children.contains(group)
+            s.children = s.children.filter { c => c != group }
+        })
+    }
+    fn lines() -> Vec<str> { std.sync.Shared.with_mutex<SignalState, Vec<str>>(state, |mut s: SignalState| -> Vec<str> { s.lines.clone() }) }
+    fn left() -> (u64, u64, u64) { std.sync.Shared.with_mutex<SignalState, (u64, u64, u64)>(state, |mut s: SignalState| -> (u64, u64, u64) { (s.watching, s.held, s.children.len()) }) }
+    fn send(after: u64, pause: std.time.Duration) { std.sync.Shared.with_mutex<SignalState, ()>(state, |mut s: SignalState| { s.asked = .Some((after, pause)) }) }
+}
+
+/// Whether a signal waits now that argus asks for it once more.
+priv fn signal_arrived(state: std.sync.Shared<std.sync.Mutex<SignalState>>) -> bool needs { std.sys.Clock } {
+    let pause = std.sync.Shared.with_mutex<SignalState, Option<std.time.Duration>>(state, |mut s: SignalState| -> Option<std.time.Duration> {
+        let .Some((left, pause)) = s.asked else { return .None }
+        s.asked = .Some((if left > 0 { left - 1 } else { 0 }, if left > 0 { pause } else { std.time.Duration { ns: 0 } }))
+        if left > 0 { .None } else { .Some(pause) }
+    })
+    let .Some(d) = pause else { return false }
+    if d.ns > 0 { std.sys.Clock.sleep(d) }
+    true
+}

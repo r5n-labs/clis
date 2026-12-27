@@ -11,6 +11,7 @@ export type TestPresence = (typeof TEST_PRESENCES)[number];
 
 export const TEST_PRESENCE_VARIABLE = "ARI_TEST_PRESENCE";
 export const TEST_REASONS_VARIABLE = "ARI_TEST_PRESENCE_REASONS";
+export const TEST_ACCOUNT_HOME_VARIABLE = "ARI_TEST_ACCOUNT_HOME";
 export const TEST_UNAVAILABLE = "the test has no Touch ID";
 export const TEST_CANCELLED = "the test cancelled the dialog";
 export const HOLD_MARKER = "[the test holds the Touch ID dialog open]";
@@ -50,10 +51,18 @@ export function applyTestPresence(): void {
   if (presence === undefined) {
     throw new Error(`${TEST_PRESENCE_VARIABLE} must be one of ${TEST_PRESENCES.join(", ")}, not ${named}`);
   }
+  setTestAccountHome();
   const log = process.env[TEST_REASONS_VARIABLE];
   PRESENCE_PROVIDERS.touchId = fakeTouchId(presence, (reason) => {
     if (log !== undefined) appendFileSync(log, `${JSON.stringify(reason)}\n`);
   });
+}
+
+export function setTestAccountHome(): void {
+  PRESENCE_PROVIDERS.accountHome = () => {
+    const home = process.env[TEST_ACCOUNT_HOME_VARIABLE] ?? process.env.HOME ?? "";
+    return home === "" ? null : home;
+  };
 }
 
 async function heldOutcome(): Promise<TouchIdOutcome> {

@@ -1,8 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { acquireLockFile, Exit, type LockHolder, releaseLockFile } from "@r5n/cli-core";
+import { acquireLockFile, Exit, errorMessage, type LockHolder, releaseLockFile } from "@r5n/cli-core";
 import { processAlive, stableStartToken } from "./process-identity";
 
+export type LockRefusals = { held: () => Exit; unusable: (cause: string) => Exit };
+
+const NOW_MS = 0;
 const POLL_MS = 20;
 const TIMEOUT_MS = 10_000;
 const UNWRITTEN_GRACE_MS = 1000;
@@ -32,6 +35,30 @@ export async function withLockWhile<T>(path: string, subject: string, use: () =>
     return await use();
   } finally {
     releaseLockFile(path, owner);
+  }
+}
+
+export async function withLockNow<T>(path: string, use: () => Promise<T>, refusals: LockRefusals): Promise<T> {
+  const owner = acquireNow(path, refusals);
+  try {
+    return await use();
+  } finally {
+    releaseLockFile(path, owner);
+  }
+}
+
+function acquireNow(path: string, { held, unusable }: LockRefusals): string {
+  const owner = currentOwner();
+  if (tookNow(path, owner, unusable)) return owner;
+  throw held();
+}
+
+function tookNow(path: string, owner: string, unusable: LockRefusals["unusable"]): boolean {
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+    return acquireLockFile(path, { isStale: stale, owner, pollMs: POLL_MS, timeoutMs: NOW_MS });
+  } catch (error) {
+    throw unusable(errorMessage(error));
   }
 }
 

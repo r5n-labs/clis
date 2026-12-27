@@ -19,10 +19,12 @@ priv enum Claim {
     Blocked
 }
 
-/// A held cache lock: the lock file and the owner text this process wrote into it.
+/// A held cache lock: the lock file, the owner text this process wrote into it, and the number
+/// under which signals know it.
 priv struct CacheLock {
     path: str
     owner: str
+    watch: u32
 }
 
 priv fn reclaim_path(lock_path: str) -> str {
@@ -192,17 +194,23 @@ priv fn lock_owner() -> str needs { std.sys.Env, std.sys.Process, std.sys.Clock,
 }
 
 /// Takes the cache lock of `store` and restores its pending journals, `lock` in
-/// EvaluationStore.ts. A lock this process took is released again when restoring fails.
-priv fn lock_cache(mut store: EvaluationStore) -> CacheLock needs { std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+/// EvaluationStore.ts. A lock this process took is released again when restoring fails, or when a
+/// signal ends the process; one that arrives meanwhile waits until the lock is whole.
+priv fn lock_cache(mut store: EvaluationStore) -> CacheLock needs { EndSignals, std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
     make_state_dirs(store.directory) catch { e => fail io_fault("Cannot create Argus cache lock: ${std.path.join(store.directory, LOCK_FILE)}", LOCK_IO_HINT, e) }
     let path = std.path.join(store.directory, LOCK_FILE)
-    let lock = CacheLock { path, owner: lock_owner()? }
+    let owner = lock_owner()?
+    EndSignals.hold()
+    defer EndSignals.release()
+    let watch = EndSignals.watch(path, owner)
+    let lock = CacheLock { path, owner, watch }
     let outcome = try claim_lock(lock.path, lock.owner, 0)
     let claimed = match outcome {
         .Ok(c) => c,
         .Err(e) => fail released_after(lock, e),
     }
     if claimed != .Held {
+        EndSignals.unwatch(lock.watch)
         let hint = if claimed == .Kept { LOCKED_HINT } else { RECLAIMING_HINT }
         fail fault("Argus cache is locked: ${lock.path}", hint)
     }
@@ -212,8 +220,8 @@ priv fn lock_cache(mut store: EvaluationStore) -> CacheLock needs { std.sys.Fs, 
 }
 
 /// `failure` once `lock` is released, with the release's own failure added to its causes.
-priv fn released_after(lock: CacheLock, failure: clikit.Fault) -> clikit.Fault needs { std.sys.Fs } {
-    let released = try release_owned(lock.path, lock.owner)
+priv fn released_after(lock: CacheLock, failure: clikit.Fault) -> clikit.Fault needs { EndSignals, std.sys.Fs } {
+    let released = try unlock_cache(lock)
     let .Err(e) = released else { return failure.clone() }
     let out = failure.clone()
     out.causes.push(e.message.clone())
@@ -221,6 +229,9 @@ priv fn released_after(lock: CacheLock, failure: clikit.Fault) -> clikit.Fault n
 }
 
 /// Releases `lock` when this process still holds it.
-priv fn unlock_cache(lock: CacheLock) needs { std.sys.Fs } fails { clikit.Fault } {
+priv fn unlock_cache(lock: CacheLock) needs { EndSignals, std.sys.Fs } fails { clikit.Fault } {
+    EndSignals.hold()
+    defer EndSignals.release()
+    defer EndSignals.unwatch(lock.watch)
     release_owned(lock.path, lock.owner)?
 }

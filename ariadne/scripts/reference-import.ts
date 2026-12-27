@@ -12,7 +12,7 @@ const STATE = ".git/ari";
 const PLACES = [".ari/knowledge", "docs", `${STATE}/local`, `${STATE}/locks`, `${STATE}/sleep`];
 const HOME_REFUSAL = "The home of this step lies outside the fixture";
 
-function ownEnvironment(given: Record<string, string> = {}): NodeJS.ProcessEnv {
+export function ownEnvironment(given: Record<string, string> = {}): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = { ...process.env, ...given };
   try {
     requireOwnHome(process.cwd(), environment);
@@ -22,7 +22,7 @@ function ownEnvironment(given: Record<string, string> = {}): NodeJS.ProcessEnv {
   return environment;
 }
 
-async function importActs(root: string): Promise<Record<string, Act>> {
+export async function importActs(root: string): Promise<Record<string, Act>> {
   ownEnvironment();
   const apply = await loadSource("services/memory-import/apply.ts");
   const { importCandidates, importContext, pendingImport } = await loadSource("services/memory-import/candidates.ts");
@@ -70,11 +70,11 @@ async function importActs(root: string): Promise<Record<string, Act>> {
   };
 }
 
-const named: Named = (root) => [
+export const importNames: Named = (root) => [
   ["<project>", root.replace(/[^A-Za-z0-9]/g, "-")],
   ["<home>", process.cwd()],
 ];
 
 export const importQueries: Record<string, Query> = {
-  import: stepsQuery({ acts: importActs, named, places: PLACES, sorted: true }),
+  import: stepsQuery({ acts: importActs, named: importNames, places: PLACES, sorted: true }),
 };

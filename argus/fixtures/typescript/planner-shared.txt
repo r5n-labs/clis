@@ -1,0 +1,55 @@
+=== shared
+## shared
+step 0
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","9f850fbb824dbbc6","5af2b37d7f457d53","13960ea1d2cef289",null,null,null,false,null]
+asked [1,0,"256a48321c721ee4c7fc647f52dd3f9c2692b634449dbcf911012d06fec8af61"]
+left 1 context
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","93a162ee4380a933","3458dc4888c20244","13960ea1d2cef289",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 1
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","93a162ee4380a933","3458dc4888c20244","13960ea1d2cef289",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["files:owner.ts","references","010d8369a2c17b1e","93a162ee4380a933","3458dc4888c20244","c2d3cde01c42cb5e",null,null,null,false,null]
+asked [1,1,"6ba197cbd21f7f5bb3cfe89e3ef78d7b79d90fa99ea48f1df47552fecaa2615e"]
+left 1 context
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","93a162ee4380a933","3458dc4888c20244","13960ea1d2cef289",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["files:owner.ts","references","010d8369a2c17b1e","93a162ee4380a933","3458dc4888c20244","c2d3cde01c42cb5e","matches",null,null,false,null]
+step 2
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","93a162ee4380a933","3458dc4888c20244","13960ea1d2cef289",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["files:owner.ts","references","010d8369a2c17b1e","93a162ee4380a933","3458dc4888c20244","c2d3cde01c42cb5e","matches",null,null,false,null]
+asked [1,1,"f3745d065a0d2b5cda5dc14b8f83e5100d907c7251a369d84f1e94a6a2e9cdb9"]
+left 0 
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","93a162ee4380a933","3458dc4888c20244","13960ea1d2cef289","matches","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["files:owner.ts","references","010d8369a2c17b1e","93a162ee4380a933","3458dc4888c20244","c2d3cde01c42cb5e","matches",null,null,false,null]
+step 3
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","93a162ee4380a933","3458dc4888c20244","13960ea1d2cef289","matches","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+["files:owner.ts","references","010d8369a2c17b1e","93a162ee4380a933","3458dc4888c20244","c2d3cde01c42cb5e","matches",null,null,false,null]
+left 0 
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["files:owner.ts","local","06b6076237d72e35","93a162ee4380a933","3458dc4888c20244","13960ea1d2cef289","matches","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+["files:owner.ts","references","010d8369a2c17b1e","93a162ee4380a933","3458dc4888c20244","c2d3cde01c42cb5e","matches",null,null,false,null]
+=== a context that was dropped
+## a context that was dropped
+step 0
+["/work/project","jev-1.13.0",null,4,1,[],1]
+["files:main.gd:Main.main.gd","long","1563995243c4e64b","851dd8a487a7e186","6f0810946e96b2cb","9100c9d27ffb37f7",null,null,null,false,null]
+asked [1,3,"92fd73368aa580b63797d081d73a1e70f1cc724edaf91030b1e138532f8c815b"]
+left 1 context
+["/work/project","jev-1.13.0",null,4,1,[],1]
+["files:main.gd:Main.main.gd","long","1563995243c4e64b","ab5d64a797d154dc","28bbff138196f600","9100c9d27ffb37f7",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 1
+["/work/project","jev-1.13.0",null,4,1,[],2]
+["files:main.gd:Main.main.gd","long","1563995243c4e64b","ab5d64a797d154dc","28bbff138196f600","9100c9d27ffb37f7",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["files:main.gd:Main.main.gd","short","d2fd5145cec8850a","2a21c1e73cedca85","6b3f868e3bb6d26f","13960ea1d2cef289",null,null,null,false,null]
+asked [1,2,"2c47e06c358efcce7b5ddbbcc6eab1c357fe9768372674fadd87e27a2cecd80d"]
+asked [1,1,"460624add2b61cf1cdc869bfe5402b40f1eca009fcafebbc0f57a520a15cbbb8"]
+asked [1,3,"5e37739f2f90a9adbc8392bdde45accfaf343466e1b8fbe7dedfd6ae0c916b33"]
+left 0 findings findings
+["/work/project","jev-1.13.0",null,4,1,[],2]
+["files:main.gd:Main.main.gd","long","1563995243c4e64b","ab5d64a797d154dc","28bbff138196f600","9100c9d27ffb37f7","insufficient_context","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["files:main.gd:Main.main.gd","short","d2fd5145cec8850a","851dd8a487a7e186","6f0810946e96b2cb","13960ea1d2cef289","insufficient_context","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]

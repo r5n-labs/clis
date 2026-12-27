@@ -175,7 +175,7 @@ test "echo: an entry of many lines is searched line by line, and one that no sea
     let index = local_index(p, [entry], [])?
     let found = find_local("see git.acme.io/ops/infra", index, .None)
     assert shown_findings(found) == "cited - copies - echoes local:0123456789ab:token/url[token/url@4-25,token/host@4-15]"
-    let long = LocalSource { id: "local:0123456789ab", text: repeated("a", SEARCHED_LINE + 1) }
+    let long = LocalSource { id: "local:0123456789ab", text: "${repeated("a", SEARCHED_LINE + 1)}://" }
     let refusal = refused(try local_index(p, [long], []))
     assert refusal.tag == "PrivacySearchStopped"
     assert refusal.message == "The search for hosts, addresses and keys gave up on the local entry local:0123456789ab"

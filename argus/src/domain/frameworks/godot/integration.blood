@@ -1,0 +1,11 @@
+namespace argus
+
+/// The files whose text `godot_runtime` needs beside the sources of a project.
+priv const GODOT_CONFIGURATION: [str; 1] = [GODOT_PROJECT_FILE]
+
+/// Adds the scenes whose root has the script at `path`, `GodotIntegration.ts`.
+priv fn add_godot_evidence(runtime: ScriptRuntime, files: SourceFiles, resources: ResourceIndex, path: str, mut evidence: SupportingEvidence) {
+    for scene in runtime.scenes.get_cloned(path) ?? [] {
+        add_evidence(mut evidence, files.files[scene].path, "Scene wiring (subresource definitions omitted):\n${scene_wiring(files.files[scene].source, resources.sections[scene])}")
+    }
+}

@@ -221,8 +221,12 @@ priv fn require_unchanged_judged_tree(root: str, id: str, judged: str) needs { W
 /// `releaseWorktree`: forgets the active task that is done. A failure is a warning, because the record is
 /// written already.
 priv fn release_worktree(workspace: Workspace, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
-    let released = try with_lock(claim_lock_path(workspace.root)?, CLAIM_SUBJECT) { => clear_active(workspace.state, id)? }
+    let released = try clear_claimed(workspace, id)
     let .Err(f) = released else { return .None }
     if is_interruption(f) { fail f }
     .Some("Task \"$id\" is done, but ari could not clear the active pointer of this worktree (${f.message}); a pointer on a done task holds nothing, and the next 'ari task <id> --start' replaces it")
+}
+
+priv fn clear_claimed(workspace: Workspace, id: str) needs { Programs } fails { clikit.Fault } {
+    with_lock(claim_lock_path(workspace.root)?, CLAIM_SUBJECT) { => clear_active(workspace.state, id)? }?
 }

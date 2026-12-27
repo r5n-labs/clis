@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { readRecord } from "../../src/services/store";
 import { cliEnv, startedTask, TERMINAL_ENTRY } from "../helpers/cli";
 import { createRepo, perTestRepo } from "../helpers/git-repo";
 import type { ContractFields } from "../helpers/tasks";
+import { FRAMED_PROMPTS_PATH } from "../helpers/terminal";
 
-const PACKAGE_ROOT = resolve(import.meta.dir, "../..");
-const PROMPTS_PATH = Bun.resolveSync("@clack/prompts", PACKAGE_ROOT);
 const JUDGED_FILE = "src/f.txt";
 const GATED_PACK = [
   "name: gated",
@@ -35,8 +34,8 @@ function doneWhileTrustIsAsked(asked: string): string {
   return `
     import { appendFileSync, writeFileSync } from "node:fs";
     import { mock } from "bun:test";
-    const original = { ...(await import(${JSON.stringify(PROMPTS_PATH)})) };
-    mock.module(${JSON.stringify(PROMPTS_PATH)}, () => ({
+    const original = { ...(await import(${JSON.stringify(FRAMED_PROMPTS_PATH)})) };
+    mock.module(${JSON.stringify(FRAMED_PROMPTS_PATH)}, () => ({
       ...original,
       confirm: async (params) => {
         appendFileSync(${JSON.stringify(asked)}, params.message + "\\n");

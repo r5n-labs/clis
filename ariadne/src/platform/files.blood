@@ -21,6 +21,7 @@ priv fn system_words(kind: std.sys.IoKind) -> str {
     match kind {
         .NotFound => "ENOENT: no such file or directory",
         .Denied => "EACCES: permission denied",
+        .NotPermitted => "EPERM: operation not permitted",
         .Exists => "EEXIST: file already exists",
         .NotDir => "ENOTDIR: not a directory",
         .IsDir => "EISDIR: illegal operation on a directory",

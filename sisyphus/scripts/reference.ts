@@ -35,6 +35,8 @@ globalThis.Date = class extends SystemDate {
 const load = (path: string) => import(join(checkout, path));
 const loadSource = (path: string) => load(join(SISYPHUS_SOURCE, path));
 const input = (index: number) => JSON.parse(inputs[index] ?? "null");
+const inputFile = (index: number) => JSON.parse(readFileSync(inputs[index] ?? "", "utf8"));
+const bits = (answers: boolean[]) => answers.map(Number).join("");
 
 function outcome(run: () => string): string {
   try {
@@ -139,6 +141,12 @@ async function summary(part: "buildReleaseCommitMessage" | "buildReleasePrBody")
 }
 
 const queries: Record<string, () => Promise<string>> = {
+  "build-outputs": async () => {
+    const { createBuildOutputMatcher } = await loadSource("services/release/build-output-matcher.ts");
+    return input(0)
+      .map((pattern: string) => bits(input(1).map(createBuildOutputMatcher([pattern]).isOutput)))
+      .join("\n");
+  },
   "canonical-urls": async () => {
     const { resolveRemoteDestination } = await loadSource("services/release/remote-url.ts");
     const lines = input(0).map(async (raw: string) =>
@@ -148,6 +156,15 @@ const queries: Record<string, () => Promise<string>> = {
       ),
     );
     return (await Promise.all(lines)).join("\n");
+  },
+  "glob-matches": async () => {
+    const { pairs, paths, patterns } = inputFile(0);
+    const table = patterns.map((pattern: string) =>
+      bits(paths.map((path: string) => new Bun.Glob(pattern).match(path))),
+    );
+    return [...table, bits(pairs.map(([pattern, path]: [string, string]) => new Bun.Glob(pattern).match(path)))].join(
+      "\n",
+    );
   },
   "hold-ledger-lock": async () => {
     const { resolveLedgerPaths } = await loadSource("services/release-ledger/storage.ts");
@@ -164,6 +181,12 @@ const queries: Record<string, () => Promise<string>> = {
         await new Promise(() => {});
       }).catch(reject);
     });
+  },
+  "ignored-packages": async () => {
+    const { isIgnoredPackage } = await loadSource("services/dependency-graph.ts");
+    return input(0)
+      .map((pattern: string) => bits(input(1).map((name: string) => isIgnoredPackage(name, [pattern]))))
+      .join("\n");
   },
   ledger: () => {
     const step = ledgerSteps[inputs[0] ?? ""];
@@ -258,6 +281,18 @@ const queries: Record<string, () => Promise<string>> = {
     const { updateJson } = await load("packages/core/src/util/json-format.ts");
     return input(1)
       .map((value: string) => JSON.stringify(updateJson(inputs[0], JSON.parse(value))))
+      .join("\n");
+  },
+  "workspace-files": async () => {
+    const { WorkspaceScanner } = await loadSource("services/WorkspaceScanner.ts");
+    const { lists, names } = inputFile(0);
+    const found = (patterns: string[]): string[] => WorkspaceScanner.expandWorkspaces(patterns).sort();
+    return lists
+      .map((patterns: string[]) =>
+        found(patterns)
+          .map((file) => names[file] ?? file)
+          .join(" "),
+      )
       .join("\n");
   },
 };

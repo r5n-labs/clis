@@ -15,8 +15,11 @@ priv linear struct RunningCall {
 }
 
 /// The requests of one run: those that wait for their turn, in the order in which they asked, and
-/// those that are under way. `end_calls` gives it up.
+/// those that are under way. One command has one of them, so that all its requests share a schedule.
+/// `end_calls` gives it up. A signal ends the requests with argus: `watch`
+/// is the number under which signals know them.
 priv linear struct ModelCalls {
+    watch: u32
     client: ModelClient
     schedule: RequestSchedule
     waiting: Vec<ModelCall>
@@ -30,8 +33,8 @@ priv enum CallEvent {
     Failed { place: u64, failure: clikit.Fault }
 }
 
-priv fn open_calls(client: ModelClient) -> ModelCalls {
-    ModelCalls { client: client.clone(), schedule: RequestSchedule {}, waiting: [], running: Vec.new_linear<RunningCall>() }
+priv fn open_calls(client: ModelClient) -> ModelCalls needs { EndSignals } {
+    ModelCalls { watch: EndSignals.watch("", ""), client: client.clone(), schedule: RequestSchedule {}, waiting: [], running: Vec.new_linear<RunningCall>() }
 }
 
 /// Puts the request of `batch` into the queue under the number `place`.
@@ -50,11 +53,16 @@ priv fn request_clock_ms() -> f64 needs { std.sys.Clock } {
 
 /// Starts requests as the schedule allows and waits for the next thing that happens to one of them;
 /// `.None` when there is no request left. Everything runs in this one loop, so whoever handles an
-/// event is not interrupted by another request.
-priv fn next_call_event(mut calls: ModelCalls) -> Option<CallEvent> needs { ModelWire, std.sys.Clock } {
+/// event is not interrupted by another request. A signal that waits ends argus here, before another
+/// request starts, but only when no answer was found after the signal was noticed: one that arrives
+/// after a look for answers may come after an answer that the look missed.
+priv fn next_call_event(mut calls: ModelCalls) -> Option<CallEvent> needs { ModelWire, EndSignals, std.sys.Clock } {
     loop {
+        let ending = EndSignals.is_waiting()
         if ended_call(mut calls) is .Some(event) { return .Some(event) }
+        if ending { EndSignals.let_in() }
         if calls.waiting.is_empty() && calls.running.is_empty_linear() { return .None }
+        if EndSignals.is_waiting() { continue }
         let until_turn = start_next(mut calls)
         if until_turn is .Some(ms) && ms <= 0.0 { continue }
         ModelWire.rest(until_turn)
@@ -121,10 +129,11 @@ priv fn wire_response(client: ModelClient, asked: [Vec<(str, str)>], result: Wir
 }
 
 /// Ends the requests that still run.
-priv fn end_calls(move calls: ModelCalls) needs { ModelWire } {
-    let ModelCalls { client: _, schedule: _, waiting: _, running } = move calls
+priv fn end_calls(move calls: ModelCalls) needs { ModelWire, EndSignals } {
+    let ModelCalls { watch, client: _, schedule: _, waiting: _, running } = move calls
     running.drain_with { move r =>
         let RunningCall { call: _, wire } = move r
         ModelWire.hang_up(move wire)
     }
+    EndSignals.unwatch(watch)
 }

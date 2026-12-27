@@ -37,7 +37,7 @@ test "gate: a stage that waits is dated by its start, and a signal at the claim 
             let .Some(attempt) = waiting.task.record.last_failure else { assert false }
             assert utf16_cmp(attempt.at, iso_time(std.sys.Fs.lstat(std.path.join(root, ".git/ran"))?.modified)) is .Less
 
-            let _ = approve_stage(root, "wait", "Ada", .None)?
+            let _ = approve_stage(root, "wait", "Ada", .Nobody)?
             let lock = claim_lock_path(root)?
             put(lock, lock_owner()?)?
             let ended = provide { Interrupts.AtLocks(.None) } { try complete_stage(root, CompletionOptions {}, mut none) }

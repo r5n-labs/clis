@@ -66,3 +66,28 @@ priv fn js_trimmed(s: str) -> str {
     }
     s[std.num.min(start, end)..end].clone()
 }
+
+/// `text` without the JavaScript white space at its end, `text.trimEnd()`.
+priv fn js_trimmed_end(text: str) -> view str {
+    let end = text.len()
+    while end > 0 {
+        let start = text.floor_char_boundary(end - 1)
+        let (c, _) = char_at(text, start)
+        if !is_js_space(c) { break }
+        end = start
+    }
+    text[..end]
+}
+
+/// The lines of `text`, `text.split("\n")`, as the bytes that each starts and ends at.
+priv fn text_line_spans(text: str) -> Vec<(u64, u64)> {
+    let lines: Vec<(u64, u64)> = []
+    let start: u64 = 0
+    for at in 0..text.len() {
+        if text.byte(at) != '\n' { continue }
+        lines.push((start, at))
+        start = at + 1
+    }
+    lines.push((start, text.len()))
+    lines
+}

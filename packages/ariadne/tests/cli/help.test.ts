@@ -24,6 +24,7 @@ const TIERS: readonly (readonly [string, string])[] = [
   ["check", "primary"],
   ["done", "primary"],
   ["approve", "primary"],
+  ["propose", "primary"],
   ["note", "advanced"],
   ["context", "advanced"],
   ["memory", "advanced"],

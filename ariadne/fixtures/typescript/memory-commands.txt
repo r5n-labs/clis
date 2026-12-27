@@ -1,0 +1,721 @@
+=== lines
+["ari",{},"memory"]
+ok {"code":0,"err":"","out":"No knowledge entries\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": []\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--all"]
+ok {"code":0,"err":"","out":"No knowledge entries\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--all","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": []\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","builds"]
+ok {"code":0,"err":"","out":"No knowledge entry matches \"builds\"\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","builds","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [],\n  \"query\": \"builds\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--tier","local"]
+ok {"code":0,"err":"","out":"No knowledge entries\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--tier","local","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": []\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["put",".ari/knowledge/profile-rule.md","---\nkind: \"constraint\"\nscope: [\"src/app/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nProfile resolution stays synchronous.\nAlways.\n"]
+ok nothing
+.ari/knowledge/profile-rule.md open "---\nkind: \"constraint\"\nscope: [\"src/app/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nProfile resolution stays synchronous.\nAlways.\n"
+["put",".ari/knowledge/rule-imported.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"a-task\", \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule-imported.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"a-task\", \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["put",".ari/knowledge/search.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nAn entry called search.\n"]
+ok nothing
+.ari/knowledge/search.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nAn entry called search.\n"
+["put",".ari/knowledge/retry.md","---\nkind: \"pattern\"\nscope: [\"src/a/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the a side.\n"]
+ok nothing
+.ari/knowledge/retry.md open "---\nkind: \"pattern\"\nscope: [\"src/a/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the a side.\n"
+["put",".ari/knowledge/retry-b.md","---\nkind: \"pattern\"\nscope: [\"src/b/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the b side.\n"]
+ok nothing
+.ari/knowledge/retry-b.md open "---\nkind: \"pattern\"\nscope: [\"src/b/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the b side.\n"
+["put",".ari/knowledge/cache.md","---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe cache goes stale.\n"]
+ok nothing
+.ari/knowledge/cache.md open "---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe cache goes stale.\n"
+["put",".ari/knowledge/store.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe store is a directory.\n"]
+ok nothing
+.ari/knowledge/store.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe store is a directory.\n"
+["put","src/a/one.ts","1"]
+ok nothing
+["put","src/app/main.ts","m"]
+ok nothing
+["put","docs/guide.md","g"]
+ok nothing
+docs/guide.md open "g"
+["put","README.md","r"]
+ok nothing
+["put",".ari/knowledge/old-fact.md","---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"]
+ok nothing
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["put",".ari/knowledge/task-fact.md","---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\", \"other\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLearned in a task.\n"]
+ok nothing
+.ari/knowledge/task-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\", \"other\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLearned in a task.\n"
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["put",".ari/tasks/guarded.md","---\ntitle: \"Task guarded\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/guarded.md open "---\ntitle: \"Task guarded\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[\"builds-use-bun\",\"old-fact\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/guarded.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[\"builds-use-bun\",\"old-fact\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["ari",{},"note","--local","The VPN gateway is db.example.internal."]
+ok {"code":0,"err":"","out":"Added fact local:490b8e0057fe to local knowledge (this clone only, never committed)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge private directory
+.git/ari/local/knowledge/490b8e0057fe.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN gateway is db.example.internal.\n"
+.git/ari/local/locks private directory
+["ari",{},"note","--local","The VPN gateway is db.example.internal.","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"local:490b8e0057fe-2\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"The VPN gateway is db.example.internal.\"\n  },\n  \"target\": \"local\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/490b8e0057fe-2.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN gateway is db.example.internal.\n"
+["ari",{},"note","--local","--kind","constraint","Ask before the gateway restarts."]
+ok {"code":0,"err":"","out":"Added constraint local:e449b3806b62 to local knowledge (this clone only, never committed)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/e449b3806b62.md private "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nAsk before the gateway restarts.\n"
+["ari",{},"note","--local","--kind","constraint","Ask before the gateway restarts.","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"local:e449b3806b62-2\",\n    \"kind\": \"constraint\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Ask before the gateway restarts.\"\n  },\n  \"target\": \"local\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/e449b3806b62-2.md private "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nAsk before the gateway restarts.\n"
+["ari",{},"memory"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact): Builds use bun, not npm.\ncache (gotcha): The cache goes stale.\nprofile-rule (constraint): Profile resolution stays synchronous.\nretry (pattern): Retry the a side.\nretry-b (pattern): Retry the b side.\nrule-imported (constraint) (imported): Never publish by hand.\nsearch (fact): An entry called search.\nstore (decision): The store is a directory.\ntask-fact (fact): Learned in a task.\nlocal:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds use bun, not npm.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"cache\",\n      \"kind\": \"gotcha\",\n      \"scope\": [\n        \"docs/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The cache goes stale.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"profile-rule\",\n      \"kind\": \"constraint\",\n      \"scope\": [\n        \"src/app/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Profile resolution stays synchronous.\\nAlways.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/a/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the a side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry-b\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/b/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the b side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"search\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"An entry called search.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"store\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The store is a directory.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--all"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact): Builds use bun, not npm.\ncache (gotcha): The cache goes stale.\nold-fact (fact) [archived]: Builds once used make.\nprofile-rule (constraint): Profile resolution stays synchronous.\nretry (pattern): Retry the a side.\nretry-b (pattern): Retry the b side.\nrule-imported (constraint) (imported): Never publish by hand.\nsearch (fact): An entry called search.\nstore (decision): The store is a directory.\ntask-fact (fact): Learned in a task.\nlocal:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--all","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds use bun, not npm.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"cache\",\n      \"kind\": \"gotcha\",\n      \"scope\": [\n        \"docs/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The cache goes stale.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"old-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\"\n      ],\n      \"status\": \"archived\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds once used make.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"profile-rule\",\n      \"kind\": \"constraint\",\n      \"scope\": [\n        \"src/app/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Profile resolution stays synchronous.\\nAlways.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/a/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the a side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry-b\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/b/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the b side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"search\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"An entry called search.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"store\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The store is a directory.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--kind","constraint,decision"]
+ok {"code":0,"err":"","out":"profile-rule (constraint): Profile resolution stays synchronous.\nrule-imported (constraint) (imported): Never publish by hand.\nstore (decision): The store is a directory.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--kind","constraint,decision","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"profile-rule\",\n      \"kind\": \"constraint\",\n      \"scope\": [\n        \"src/app/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Profile resolution stays synchronous.\\nAlways.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"store\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The store is a directory.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--kind","pattern","--all"]
+ok {"code":0,"err":"","out":"retry (pattern): Retry the a side.\nretry-b (pattern): Retry the b side.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--kind","pattern","--all","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/a/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the a side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry-b\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/b/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the b side.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--task","guarded"]
+ok {"code":0,"err":"","out":"task-fact (fact): Learned in a task.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--task","guarded","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--task","guarded","--all"]
+ok {"code":0,"err":"","out":"old-fact (fact) [archived]: Builds once used make.\ntask-fact (fact): Learned in a task.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--task","guarded","--all","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"old-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\"\n      ],\n      \"status\": \"archived\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds once used make.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--task","gone-task"]
+ok {"code":0,"err":"","out":"No knowledge entries\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--task","gone-task","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": []\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","docs/guide.md"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact): Builds use bun, not npm.\ncache (gotcha): The cache goes stale.\nrule-imported (constraint) (imported): Never publish by hand.\nsearch (fact): An entry called search.\nstore (decision): The store is a directory.\ntask-fact (fact): Learned in a task.\nlocal:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","docs/guide.md","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds use bun, not npm.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"cache\",\n      \"kind\": \"gotcha\",\n      \"scope\": [\n        \"docs/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The cache goes stale.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"search\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"An entry called search.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"store\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The store is a directory.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","src/{a,b}/**","--kind","pattern"]
+ok {"code":0,"err":"","out":"retry (pattern): Retry the a side.\nretry-b (pattern): Retry the b side.\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","src/{a,b}/**","--kind","pattern","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/a/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the a side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry-b\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/b/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the b side.\"\n    }\n  ]\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","src/app/main.ts","--kind","constraint"]
+ok {"code":0,"err":"","out":"profile-rule (constraint): Profile resolution stays synchronous.\nrule-imported (constraint) (imported): Never publish by hand.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","src/app/main.ts","--kind","constraint","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"profile-rule\",\n      \"kind\": \"constraint\",\n      \"scope\": [\n        \"src/app/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Profile resolution stays synchronous.\\nAlways.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","docs/**,README.md","--tier","committed"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact): Builds use bun, not npm.\ncache (gotcha): The cache goes stale.\nrule-imported (constraint) (imported): Never publish by hand.\nsearch (fact): An entry called search.\nstore (decision): The store is a directory.\ntask-fact (fact): Learned in a task.\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--path","docs/**,README.md","--tier","committed","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds use bun, not npm.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"cache\",\n      \"kind\": \"gotcha\",\n      \"scope\": [\n        \"docs/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The cache goes stale.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"search\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"An entry called search.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"store\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The store is a directory.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    }\n  ]\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--tier","local"]
+ok {"code":0,"err":"","out":"local:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--tier","local","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--tier","local","--all"]
+ok {"code":0,"err":"","out":"local:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--tier","local","--all","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","builds","bun"]
+ok {"code":0,"err":"","out":"4.41 builds-use-bun (fact): Builds use bun, not npm.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","builds","bun","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [\n    {\n      \"entry\": {\n        \"created\": \"2026-01-01\",\n        \"id\": \"builds-use-bun\",\n        \"kind\": \"fact\",\n        \"scope\": [],\n        \"sources\": [],\n        \"status\": \"active\",\n        \"supersededBy\": null,\n        \"supersedes\": [],\n        \"text\": \"Builds use bun, not npm.\"\n      },\n      \"score\": 4.4099\n    }\n  ],\n  \"query\": \"builds bun\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","builds bun","--all"]
+ok {"code":0,"err":"","out":"4.02 builds-use-bun (fact): Builds use bun, not npm.\n1.92 old-fact (fact) [archived]: Builds once used make.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","builds bun","--all","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [\n    {\n      \"entry\": {\n        \"created\": \"2026-01-01\",\n        \"id\": \"builds-use-bun\",\n        \"kind\": \"fact\",\n        \"scope\": [],\n        \"sources\": [],\n        \"status\": \"active\",\n        \"supersededBy\": null,\n        \"supersedes\": [],\n        \"text\": \"Builds use bun, not npm.\"\n      },\n      \"score\": 4.0207\n    },\n    {\n      \"entry\": {\n        \"created\": \"2026-01-01\",\n        \"id\": \"old-fact\",\n        \"kind\": \"fact\",\n        \"scope\": [],\n        \"sources\": [\n          \"guarded\"\n        ],\n        \"status\": \"archived\",\n        \"supersededBy\": null,\n        \"supersedes\": [],\n        \"text\": \"Builds once used make.\"\n      },\n      \"score\": 1.9208\n    }\n  ],\n  \"query\": \"builds bun\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","publish"]
+ok {"code":0,"err":"","out":"2.41 rule-imported (constraint) (imported): Never publish by hand.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","publish","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [\n    {\n      \"entry\": {\n        \"created\": \"2026-01-01\",\n        \"id\": \"rule-imported\",\n        \"kind\": \"constraint\",\n        \"scope\": [],\n        \"sources\": [\n          \"a-task\",\n          \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n        ],\n        \"status\": \"active\",\n        \"supersededBy\": null,\n        \"supersedes\": [],\n        \"text\": \"Never publish by hand.\"\n      },\n      \"score\": 2.4054\n    }\n  ],\n  \"query\": \"publish\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","cache","--kind","gotcha","--path","docs/**"]
+ok {"code":0,"err":"","out":"0.29 cache (gotcha): The cache goes stale.\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","cache","--kind","gotcha","--path","docs/**","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [\n    {\n      \"entry\": {\n        \"created\": \"2026-01-01\",\n        \"id\": \"cache\",\n        \"kind\": \"gotcha\",\n        \"scope\": [\n          \"docs/**\"\n        ],\n        \"sources\": [],\n        \"status\": \"active\",\n        \"supersededBy\": null,\n        \"supersedes\": [],\n        \"text\": \"The cache goes stale.\"\n      },\n      \"score\": 0.2877\n    }\n  ],\n  \"query\": \"cache\"\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","nothing matches this"]
+ok {"code":0,"err":"","out":"No knowledge entry matches \"nothing matches this\"\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","nothing matches this","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [],\n  \"query\": \"nothing matches this\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search",","]
+ok {"code":0,"err":"","out":"No knowledge entry matches \",\"\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search",",","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [],\n  \"query\": \",\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","builds-use-bun"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact, active)\nScope: none\nSources: none\nCreated: 2026-01-01\nUsed by done tasks: 1\n\nBuilds use bun, not npm.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","builds-use-bun","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"builds-use-bun\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Builds use bun, not npm.\"\n  },\n  \"uses\": 1\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","rule-imported"]
+ok {"code":0,"err":"","out":"rule-imported (constraint, active) (imported)\nScope: none\nSources: a-task, claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nCreated: 2026-01-01\nUsed by done tasks: 0\n\n  ```\n  Never publish by hand.\n  ```\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","rule-imported","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"rule-imported\",\n    \"kind\": \"constraint\",\n    \"scope\": [],\n    \"sources\": [\n      \"a-task\",\n      \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    ],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Never publish by hand.\"\n  },\n  \"uses\": 0\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact"]
+ok {"code":0,"err":"","out":"old-fact (fact, archived)\nScope: none\nSources: guarded\nCreated: 2026-01-01\nUsed by done tasks: 1\n\nBuilds once used make.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"old-fact\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [\n      \"guarded\"\n    ],\n    \"status\": \"archived\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Builds once used make.\"\n  },\n  \"uses\": 1\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","search"]
+ok {"code":0,"err":"","out":"search (fact, active)\nScope: none\nSources: none\nCreated: 2026-01-01\nUsed by done tasks: 0\n\nAn entry called search.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","search","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"search\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"An entry called search.\"\n  },\n  \"uses\": 0\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","missing"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","missing","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see every entry","message":"Knowledge entry \"missing\" does not exist"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","Not_An_Id"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","Not_An_Id","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see every entry","message":"Knowledge entry \"Not_An_Id\" does not exist"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","local:0123456789ab"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","local:0123456789ab","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see every entry","message":"Knowledge entry \"local:0123456789ab\" does not exist"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","profile-rule","--archive"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","profile-rule","--archive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory profile-rule --archive --force' if it no longer holds","message":"Knowledge entry \"profile-rule\" is a constraint; constraint entries are archived only on purpose"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","profile-rule","--archive","--force"]
+ok {"code":0,"err":"","out":"Archived constraint profile-rule\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/profile-rule.md open "---\nkind: \"constraint\"\nscope: [\"src/app/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nProfile resolution stays synchronous.\nAlways.\n"
+["ari",{},"memory","profile-rule","--archive","--force","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory' to see the active entries","message":"Knowledge entry \"profile-rule\" is already archived"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","profile-rule","--unarchive"]
+ok {"code":0,"err":"","out":"Restored constraint profile-rule\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/profile-rule.md open "---\nkind: \"constraint\"\nscope: [\"src/app/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nProfile resolution stays synchronous.\nAlways.\n"
+["ari",{},"memory","profile-rule","--unarchive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see archived entries","message":"Knowledge entry \"profile-rule\" is already active"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact","--unarchive"]
+ok {"code":0,"err":"","out":"Restored fact old-fact\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["ari",{},"memory","old-fact","--unarchive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see archived entries","message":"Knowledge entry \"old-fact\" is already active"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact","--archive"]
+ok {"code":0,"err":"","out":"Archived fact old-fact\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["ari",{},"memory","old-fact","--archive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory' to see the active entries","message":"Knowledge entry \"old-fact\" is already archived"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact","--unarchive"]
+ok {"code":0,"err":"","out":"Restored fact old-fact\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["ari",{},"memory","old-fact","--unarchive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see archived entries","message":"Knowledge entry \"old-fact\" is already active"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact","--archive","--superseded-by","builds-use-bun"]
+ok {"code":0,"err":"","out":"Archived fact old-fact, superseded by builds-use-bun\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["ari",{},"memory","old-fact","--archive","--superseded-by","builds-use-bun","--json"]
+ok {"code":1,"failure":{"_tag":"KnowledgeArchived","causes":[],"exitCode":1,"hint":"Run 'ari memory old-fact --unarchive' first, then archive it with --superseded-by","message":"Knowledge entry \"old-fact\" is already archived"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact"]
+ok {"code":0,"err":"","out":"old-fact (fact, archived)\nScope: none\nSources: guarded\nCreated: 2026-01-01\nUsed by done tasks: 1\nSuperseded by: builds-use-bun\n\nBuilds once used make.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"old-fact\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [\n      \"guarded\"\n    ],\n    \"status\": \"archived\",\n    \"supersededBy\": \"builds-use-bun\",\n    \"supersedes\": [],\n    \"text\": \"Builds once used make.\"\n  },\n  \"uses\": 1\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","old-fact","--unarchive"]
+ok {"code":0,"err":"","out":"Restored fact old-fact\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["ari",{},"memory","old-fact","--unarchive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see archived entries","message":"Knowledge entry \"old-fact\" is already active"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","missing","--archive"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","missing","--archive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see every entry","message":"Knowledge entry \"missing\" does not exist"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","missing","--unarchive"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","missing","--unarchive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see every entry","message":"Knowledge entry \"missing\" does not exist"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--kind","fact,nope"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--kind","fact,nope","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use one or more of fact, decision, constraint, pattern and gotcha, separated by commas.","message":"Unknown kind \"nope\" in --kind"}}
+["ari",{},"memory","--task","Not_An_Id"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--task","Not_An_Id","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Task ids are lower-case words joined by hyphens; run 'ari task'.","message":"--task needs a task id, not \"Not_An_Id\""}}
+["ari",{},"memory","--search","x","--path","/etc/**"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--search","x","--path","/etc/**","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass paths or globs separated by commas, for example 'src/**,docs/*.md'.","message":"--path holds an invalid glob: \"/etc/**\" must be relative to the repository root"}}
+["ari",{},"memory","--tier","shared"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--tier","shared","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use committed or local; leave --tier out for both.","message":"Unknown tier \"shared\" in --tier"}}
+["ari",{},"memory","old-fact","--archive","--kind","fact"]
+ok {"code":2,"out":""}
+["ari",{},"memory","old-fact","--archive","--kind","fact","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory --kind <kinds> --task <id> --path <globs>' or add them to 'ari memory --search <words>'.","message":"--kind, --path and --tier filter only the list and --search"}}
+["ari",{},"memory","old-fact","--task","guarded"]
+ok {"code":2,"out":""}
+["ari",{},"memory","old-fact","--task","guarded","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory --task <id>', 'ari memory --search <words> --task <id>' or 'ari memory --snapshots --task <id>'","message":"--task applies only to the list, --search, --snapshot and a bare --snapshots"}}
+["ari",{},"memory","--from","/tmp"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--from","/tmp","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory --import --from <dir>'","message":"--from applies only with --import"}}
+["ari",{},"memory","--browse"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--browse","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'.","message":"ari memory --browse cannot be combined with --json"}}
+["ari",{},"memory","--browse","--all"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--browse","--all","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'.","message":"ari memory --browse cannot be combined with --json"}}
+["ari",{},"memory","--browse","old-fact"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--browse","old-fact","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'.","message":"ari memory --browse cannot be combined with --json"}}
+["ari",{},"memory","--browse","--notes"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--browse","--notes","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass at most one mode, as in 'ari memory --notes [<task>]' or 'ari memory --browse'","message":"--notes and --browse exclude each other"}}
+["ari",{},"memory","--sleep","--search","x"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--sleep","--search","x","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Pass at most one mode, as in 'ari memory --search <words...> [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]' or 'ari memory --sleep [--dry-run] [--if-due | --apply <file> [--force] | --undo [<ledger-id>]]'","message":"--search and --sleep exclude each other"}}
+["ari",{},"memory","--archive"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--archive","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory <id> --archive [--force] [--superseded-by <id>]'","message":"--archive needs exactly one entry id"}}
+["ari",{},"memory","--undo"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--undo","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory --sleep [--dry-run] [--if-due | --apply <file> [--force] | --undo [<ledger-id>]]' or 'ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]'","message":"--undo applies only with --sleep or --import"}}
+["ari",{},"memory","--force"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--force","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory <id> --archive [--force] [--superseded-by <id>]', or 'ari memory --sleep --apply <file> --force'","message":"--force applies only with --archive or --sleep --apply"}}
+["put",".ari/knowledge/hidden.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"task\\rinjected\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\n\u001b[31mred\u0007 and ‮reversed\n"]
+ok nothing
+.ari/knowledge/hidden.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"task\\rinjected\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\n\u001b[31mred\u0007 and ‮reversed\n"
+["ari",{},"memory"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact): Builds use bun, not npm.\ncache (gotcha): The cache goes stale.\nhidden (constraint): \\u001b[31mred\\u0007 and \\u202ereversed\nold-fact (fact): Builds once used make.\nprofile-rule (constraint): Profile resolution stays synchronous.\nretry (pattern): Retry the a side.\nretry-b (pattern): Retry the b side.\nrule-imported (constraint) (imported): Never publish by hand.\nsearch (fact): An entry called search.\nstore (decision): The store is a directory.\ntask-fact (fact): Learned in a task.\nlocal:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds use bun, not npm.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"cache\",\n      \"kind\": \"gotcha\",\n      \"scope\": [\n        \"docs/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The cache goes stale.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"hidden\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"task\\rinjected\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"\\u001b[31mred\\u0007 and ‮reversed\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"old-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds once used make.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"profile-rule\",\n      \"kind\": \"constraint\",\n      \"scope\": [\n        \"src/app/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Profile resolution stays synchronous.\\nAlways.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/a/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the a side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry-b\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/b/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the b side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"search\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"An entry called search.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"store\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The store is a directory.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","reversed"]
+ok {"code":0,"err":"","out":"2.77 hidden (constraint): \\u001b[31mred\\u0007 and \\u202ereversed\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","reversed","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [\n    {\n      \"entry\": {\n        \"created\": \"2026-01-01\",\n        \"id\": \"hidden\",\n        \"kind\": \"constraint\",\n        \"scope\": [],\n        \"sources\": [\n          \"task\\rinjected\"\n        ],\n        \"status\": \"active\",\n        \"supersededBy\": null,\n        \"supersedes\": [],\n        \"text\": \"\\u001b[31mred\\u0007 and ‮reversed\"\n      },\n      \"score\": 2.7721\n    }\n  ],\n  \"query\": \"reversed\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","\u001b[31m"]
+ok {"code":0,"err":"","out":"No knowledge entry matches \"\\u001b[31m\"\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","\u001b[31m","--json"]
+ok {"code":0,"err":"","out":"{\n  \"matches\": [],\n  \"query\": \"\\u001b[31m\"\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","hidden"]
+ok {"code":0,"err":"","out":"hidden (constraint, active)\nScope: none\nSources: task\\u000dinjected\nCreated: 2026-01-01\nUsed by done tasks: 0\n\n\\u001b[31mred\\u0007 and \\u202ereversed\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","hidden","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"hidden\",\n    \"kind\": \"constraint\",\n    \"scope\": [],\n    \"sources\": [\n      \"task\\rinjected\"\n    ],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"\\u001b[31mred\\u0007 and ‮reversed\"\n  },\n  \"uses\": 0\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"note","--global","--supersedes","store","--force","The store is a file."]
+ok {"code":0,"err":"","out":"Added decision the-store-is-a-file to .ari/knowledge; it supersedes store, now archived. Undo both with 'ari memory --sleep --undo 20260105T100000000Z'\n"}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/store.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"the-store-is-a-file\"\ncreated: \"2026-01-01\"\n---\nThe store is a directory.\n"
+.ari/knowledge/the-store-is-a-file.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"store\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe store is a file.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"store\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"decision\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nThe store is a directory.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"ab16961c1bba06b21b90ab5823e385644cebd7d0b440860b7ce36835e3546dcc\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"18b6d948d2f1978deea9b2675b66cf0af761257e22a3cdf61ec364762fcf6767\",\n      \"supersededBy\": \"the-store-is-a-file\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-store-is-a-file\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"store\"\n      ],\n      \"sha256\": \"b9d22643a8d56b528309f3439cddfb615a9f1a98acb763f6151ad5df8bec3aef\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes store\",\n  \"version\": 1\n}\n"
+["ari",{},"note","--global","--supersedes","store","--force","The store is a file.","--json"]
+ok {"code":1,"failure":{"_tag":"KnowledgeArchived","causes":[],"exitCode":1,"hint":"It is superseded by \"the-store-is-a-file\"; pass --supersedes the-store-is-a-file to correct the entry that holds now","message":"Knowledge entry \"store\" is already archived"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","the-store-is-a-file"]
+ok {"code":0,"err":"","out":"the-store-is-a-file (decision, active)\nScope: none\nSources: none\nCreated: 2026-01-05\nUsed by done tasks: 0\nSupersedes: store\n\nThe store is a file.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","the-store-is-a-file","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"the-store-is-a-file\",\n    \"kind\": \"decision\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [\n      \"store\"\n    ],\n    \"text\": \"The store is a file.\"\n  },\n  \"uses\": 0\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","store"]
+ok {"code":0,"err":"","out":"store (decision, archived)\nScope: none\nSources: none\nCreated: 2026-01-01\nUsed by done tasks: 0\nSuperseded by: the-store-is-a-file\n\nThe store is a directory.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","store","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"store\",\n    \"kind\": \"decision\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"archived\",\n    \"supersededBy\": \"the-store-is-a-file\",\n    \"supersedes\": [],\n    \"text\": \"The store is a directory.\"\n  },\n  \"uses\": 0\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","local:490b8e0057fe","--archive"]
+ok {"code":0,"err":"","out":"Archived fact local:490b8e0057fe (local: never copy into a committed file)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/490b8e0057fe.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN gateway is db.example.internal.\n"
+["ari",{},"memory","local:490b8e0057fe","--archive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory' to see the active entries","message":"Knowledge entry \"local:490b8e0057fe\" is already archived"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","local:490b8e0057fe","--unarchive"]
+ok {"code":0,"err":"","out":"Restored fact local:490b8e0057fe (local: never copy into a committed file)\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/knowledge/490b8e0057fe.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe VPN gateway is db.example.internal.\n"
+["ari",{},"memory","local:490b8e0057fe","--unarchive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory --all' to see archived entries","message":"Knowledge entry \"local:490b8e0057fe\" is already active"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","--restore","20260105T100000000Z"]
+ok {"code":1,"out":""}
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","--restore","20260105T100000000Z","--json"]
+ok {"code":1,"failure":{"_tag":"InsideRun","causes":[],"exitCode":1,"hint":"A person runs 'ari memory --restore' outside the agent's session","message":"'ari memory --restore' refuses to run inside an unattended 'ari run' (ARI_RUN is set)"}}
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","--restore","20260105T100000000Z","--dry-run"]
+ok {"code":1,"out":""}
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","--restore","20260105T100000000Z","--dry-run","--json"]
+ok {"code":1,"failure":{"_tag":"InsideRun","causes":[],"exitCode":1,"hint":"A person runs 'ari memory --restore' outside the agent's session","message":"'ari memory --restore' refuses to run inside an unattended 'ari run' (ARI_RUN is set)"}}
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","old-fact","--archive","--superseded-by","builds-use-bun"]
+ok {"code":1,"out":""}
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","old-fact","--archive","--superseded-by","builds-use-bun","--json"]
+ok {"code":1,"failure":{"_tag":"InsideRun","causes":[],"exitCode":1,"hint":"Leave the old entry active and record the correction with 'ari note --global', naming it; outside the run, link them with 'ari memory <old> --archive --superseded-by <new>'","message":"'ari memory --archive --superseded-by' refuses to run inside an unattended 'ari run' (ARI_RUN is set)"}}
+["ari",{"env":{"ARI_RUN":"run-1"}},"note","--global","--supersedes","builds-use-bun","Text"]
+ok {"code":1,"out":""}
+["ari",{"env":{"ARI_RUN":"run-1"}},"note","--global","--supersedes","builds-use-bun","Text","--json"]
+ok {"code":1,"failure":{"_tag":"InsideRun","causes":[],"exitCode":1,"hint":"Leave the old entry active and record the correction with 'ari note --global', naming it; outside the run, link them with 'ari memory <old> --archive --superseded-by <new>'","message":"'ari note --supersedes' refuses to run inside an unattended 'ari run' (ARI_RUN is set)"}}
+["ari",{"env":{"ARI_RUN":"run-1"}},"note","--file","x","--stdin","--supersedes","a"]
+ok {"code":1,"out":""}
+["ari",{"env":{"ARI_RUN":"run-1"}},"note","--file","x","--stdin","--supersedes","a","--json"]
+ok {"code":1,"failure":{"_tag":"InsideRun","causes":[],"exitCode":1,"hint":"Leave the old entry active and record the correction with 'ari note --global', naming it; outside the run, link them with 'ari memory <old> --archive --superseded-by <new>'","message":"'ari note --supersedes' refuses to run inside an unattended 'ari run' (ARI_RUN is set)"}}
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","old-fact","--archive"]
+ok {"code":0,"err":"","out":"Archived fact old-fact\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","old-fact","--archive","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari memory' to see the active entries","message":"Knowledge entry \"old-fact\" is already archived"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact): Builds use bun, not npm.\ncache (gotcha): The cache goes stale.\nhidden (constraint): \\u001b[31mred\\u0007 and \\u202ereversed\nprofile-rule (constraint): Profile resolution stays synchronous.\nretry (pattern): Retry the a side.\nretry-b (pattern): Retry the b side.\nrule-imported (constraint) (imported): Never publish by hand.\nsearch (fact): An entry called search.\ntask-fact (fact): Learned in a task.\nthe-store-is-a-file (decision): The store is a file.\nlocal:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{"env":{"ARI_RUN":"run-1"}},"memory","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds use bun, not npm.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"cache\",\n      \"kind\": \"gotcha\",\n      \"scope\": [\n        \"docs/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The cache goes stale.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"hidden\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"task\\rinjected\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"\\u001b[31mred\\u0007 and ‮reversed\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"profile-rule\",\n      \"kind\": \"constraint\",\n      \"scope\": [\n        \"src/app/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Profile resolution stays synchronous.\\nAlways.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/a/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the a side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry-b\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/b/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the b side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"search\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"An entry called search.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"the-store-is-a-file\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [\n        \"store\"\n      ],\n      \"text\": \"The store is a file.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{"in":".."},"memory","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run ari from inside a git repository","message":"<home> is not inside a git working tree"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{"in":".."},"context","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run ari from inside a git repository","message":"<home> is not inside a git working tree"}}
+git <rev-parse> <--show-toplevel> |
+["ari",{"tty":true},"memory"]
+ok {"code":0,"err":"Browse interactively with 'ari memory --browse'.\n","out":"builds-use-bun (fact): Builds use bun, not npm.\ncache (gotcha): The cache goes stale.\nhidden (constraint): \\u001b[31mred\\u0007 and \\u202ereversed\nprofile-rule (constraint): Profile resolution stays synchronous.\nretry (pattern): Retry the a side.\nretry-b (pattern): Retry the b side.\nrule-imported (constraint) (imported): Never publish by hand.\nsearch (fact): An entry called search.\ntask-fact (fact): Learned in a task.\nthe-store-is-a-file (decision): The store is a file.\nlocal:490b8e0057fe-2 (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:490b8e0057fe (fact) (local: never copy into a committed file): The VPN gateway is db.example.internal.\nlocal:e449b3806b62-2 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\nlocal:e449b3806b62 (constraint) (local: never copy into a committed file): Ask before the gateway restarts.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{"tty":true},"memory","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entries\": [\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"builds-use-bun\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Builds use bun, not npm.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"cache\",\n      \"kind\": \"gotcha\",\n      \"scope\": [\n        \"docs/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The cache goes stale.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"hidden\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"task\\rinjected\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"\\u001b[31mred\\u0007 and ‮reversed\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"profile-rule\",\n      \"kind\": \"constraint\",\n      \"scope\": [\n        \"src/app/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Profile resolution stays synchronous.\\nAlways.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/a/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the a side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"retry-b\",\n      \"kind\": \"pattern\",\n      \"scope\": [\n        \"src/b/**\"\n      ],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Retry the b side.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"rule-imported\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [\n        \"a-task\",\n        \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Never publish by hand.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"search\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"An entry called search.\"\n    },\n    {\n      \"created\": \"2026-01-01\",\n      \"id\": \"task-fact\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [\n        \"guarded\",\n        \"other\"\n      ],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Learned in a task.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"the-store-is-a-file\",\n      \"kind\": \"decision\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [\n        \"store\"\n      ],\n      \"text\": \"The store is a file.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe-2\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:490b8e0057fe\",\n      \"kind\": \"fact\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"The VPN gateway is db.example.internal.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62-2\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    },\n    {\n      \"created\": \"2026-01-05\",\n      \"id\": \"local:e449b3806b62\",\n      \"kind\": \"constraint\",\n      \"scope\": [],\n      \"sources\": [],\n      \"status\": \"active\",\n      \"supersededBy\": null,\n      \"supersedes\": [],\n      \"text\": \"Ask before the gateway restarts.\"\n    }\n  ]\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{"tty":true},"memory","--browse","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Without a terminal, read memory with 'ari memory', 'ari memory <id>', 'ari memory --search <words>', 'ari memory --notes [<task>]' or 'ari memory --snapshots [<id>]'.","message":"ari memory --browse cannot be combined with --json"}}
+["ari",{"tty":true},"memory","--browse","--all"]
+ok {"code":2,"out":""}
+["ari",{"tty":true},"memory","--search","bun"]
+ok {"code":0,"err":"","out":"2.25 builds-use-bun (fact): Builds use bun, not npm.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{"tty":true},"memory","--browse","old-fact"]
+ok {"code":2,"out":""}
+["ari",{"tty":true},"memory","--snapshots"]
+ok {"code":0,"err":"","out":"No snapshots yet. Run 'ari memory --snapshot' to save one\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/broken.md","x"]
+ok nothing
+.ari/knowledge/broken.md open "x"
+["ari",{},"memory"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Restore .ari/knowledge/broken.md from git","message":"Invalid knowledge entry \"broken\": the file must start with a \"---\" line that opens the front matter"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","x"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--search","x","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Restore .ari/knowledge/broken.md from git","message":"Invalid knowledge entry \"broken\": the file must start with a \"---\" line that opens the front matter"}}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","builds-use-bun"]
+ok {"code":0,"err":"","out":"builds-use-bun (fact, active)\nScope: none\nSources: none\nCreated: 2026-01-01\nUsed by done tasks: 1\n\nBuilds use bun, not npm.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","builds-use-bun","--json"]
+ok {"code":0,"err":"","out":"{\n  \"entry\": {\n    \"created\": \"2026-01-01\",\n    \"id\": \"builds-use-bun\",\n    \"kind\": \"fact\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [],\n    \"text\": \"Builds use bun, not npm.\"\n  },\n  \"uses\": 1\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--dry-run"]
+ok {"code":1,"out":""}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--dry-run","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Restore .ari/knowledge/broken.md from git","message":"Invalid knowledge entry \"broken\": the file must start with a \"---\" line that opens the front matter"}}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep"]
+ok {"code":1,"out":""}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Restore .ari/knowledge/broken.md from git","message":"Invalid knowledge entry \"broken\": the file must start with a \"---\" line that opens the front matter"}}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |

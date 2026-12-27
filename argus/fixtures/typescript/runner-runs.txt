@@ -1,0 +1,4312 @@
+=== random cases
+0 saved 1/2 s 1
+0 send 1
+1569 saved 2/2 ss 3
+1569 done 
+1569 aaa
+1569 send 0
+2569 send 1
+2720 saved 1/2 sp 3
+4078 saved 2/2 ss 3
+4078 done 
+4078 aaa
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:01.569Z",
+  "requestId": "c6925b67a0e70f0556a624807b23a324279dd295e1f1ee721a072548a77157a9"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:01.569Z",
+  "requestId": "c6925b67a0e70f0556a624807b23a324279dd295e1f1ee721a072548a77157a9"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:01.569Z",
+  "requestId": "7357934f97816d9850241f388d3bca58e293314c00bdef31bb3de3fe1a580c1d"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/7357934f97816d9850241f388d3bca58e293314c00bdef31bb3de3fe1a580c1d.json 600
+{
+  "requestId": "7357934f97816d9850241f388d3bca58e293314c00bdef31bb3de3fe1a580c1d",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:00:01.569Z",
+  "savedAt": "1970-01-01T00:00:02.720Z",
+  "durationMs": 1151,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/c6925b67a0e70f0556a624807b23a324279dd295e1f1ee721a072548a77157a9.json 600
+{
+  "requestId": "c6925b67a0e70f0556a624807b23a324279dd295e1f1ee721a072548a77157a9",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:00:01.569Z",
+  "savedAt": "1970-01-01T00:00:04.078Z",
+  "durationMs": 2509,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+4078 send 0
+4145 send 1
+4212 send 2
+4883 saved 1/6 spp 2
+4883 send 3
+5514 saved 2/6 sspp 3
+5514 send 4
+6934 saved 3/6 spssp 5
+6934 send 5
+7287 saved 4/6 sspssp 7
+7311 saved 5/6 sspsss 10
+7565 saved 6/6 ssssss 13
+7565 done 
+7565 baabbaaaaabbb
+7565 send 0
+7632 send 1
+8730 saved 1/6 ssspss 13
+8730 send 2
+8993 saved 2/6 ssspss 13
+8993 send 3
+9462 saved 3/6 sssssp 13
+9462 send 4
+9492 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":2,"delayMs":15000}
+9990 saved 4/6 spssss 13
+24492 send 4
+24522 retry {"reason":"TypeSafe HTTP 429","retry":2,"retries":2,"delayMs":15000}
+39522 send 5
+39589 send 4
+40767 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":2,"delayMs":1000}
+41767 send 5
+43012 retry {"reason":"TypeSafe HTTP 429","retry":2,"retries":2,"delayMs":2000}
+45012 send 5
+46257 fail ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+46257 -------------
+--- evaluations/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9.json 600
+{
+  "version": 1,
+  "inputHash": "184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd",
+  "questionHash": "3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-21",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:08.730Z",
+  "requestId": "a4a6e45538a296a0a350455cae60244aebca755f46dd14a4ee087a24bde9b69a"
+}
+
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:07.565Z",
+  "requestId": "2c5904fa4c4ccde42f92ac3f46dfcdd933354a9fc3dd51ad50d6493ac09a8c69"
+}
+
+--- evaluations/26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65/ 700
+--- evaluations/26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65/3febbfd12dcee2d5059f3c823aea94fc7f178967136feed6e39faf3580bd4716.json 600
+{
+  "version": 1,
+  "inputHash": "26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65",
+  "questionHash": "3febbfd12dcee2d5059f3c823aea94fc7f178967136feed6e39faf3580bd4716",
+  "targetId": "methods:src/5.ts:value",
+  "questionId": "question-51",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:06.934Z",
+  "requestId": "7ec57ec0eefb16f6ac530b84d4ac4668993ce4e8f04061adc0641a488d93fb7c"
+}
+
+--- evaluations/2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751/ 700
+--- evaluations/2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751/3c35a35872bfbd5b25597d7afd8c4fd00a886bb2fd8d8bc14e298591d28cf101.json 600
+{
+  "version": 1,
+  "inputHash": "2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751",
+  "questionHash": "3c35a35872bfbd5b25597d7afd8c4fd00a886bb2fd8d8bc14e298591d28cf101",
+  "targetId": "methods:src/5.ts:value",
+  "questionId": "question-50",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:06.934Z",
+  "requestId": "7ec57ec0eefb16f6ac530b84d4ac4668993ce4e8f04061adc0641a488d93fb7c"
+}
+
+--- evaluations/41cf4455b4d0ecff65ce2efe89286d697d67d7e6e96808b6bb7e60f581627b90/ 700
+--- evaluations/41cf4455b4d0ecff65ce2efe89286d697d67d7e6e96808b6bb7e60f581627b90/d661d4057ad725173f6f853187b1a49310ac987bffffd333689624f9bb79d127.json 600
+{
+  "version": 1,
+  "inputHash": "41cf4455b4d0ecff65ce2efe89286d697d67d7e6e96808b6bb7e60f581627b90",
+  "questionHash": "d661d4057ad725173f6f853187b1a49310ac987bffffd333689624f9bb79d127",
+  "targetId": "methods:src/5.ts:value",
+  "questionId": "question-52",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:06.934Z",
+  "requestId": "7ec57ec0eefb16f6ac530b84d4ac4668993ce4e8f04061adc0641a488d93fb7c"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:08.730Z",
+  "requestId": "a4a6e45538a296a0a350455cae60244aebca755f46dd14a4ee087a24bde9b69a"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:07.565Z",
+  "requestId": "2c5904fa4c4ccde42f92ac3f46dfcdd933354a9fc3dd51ad50d6493ac09a8c69"
+}
+
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/ 700
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae.json 600
+{
+  "version": 1,
+  "inputHash": "71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9",
+  "questionHash": "d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-31",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:08.993Z",
+  "requestId": "ed22befba74ce13d0133cf8cd7e1dd6e9175444952cf550283cf4ae73aaef47a"
+}
+
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/ 700
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d.json 600
+{
+  "version": 1,
+  "inputHash": "72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db",
+  "questionHash": "eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-30",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:08.993Z",
+  "requestId": "ed22befba74ce13d0133cf8cd7e1dd6e9175444952cf550283cf4ae73aaef47a"
+}
+
+--- evaluations/919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5/ 700
+--- evaluations/919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5/7169705a470ef3147ee77ae57b0f2409716cd244eb469916e17bb9b784f735ba.json 600
+{
+  "version": 1,
+  "inputHash": "919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5",
+  "questionHash": "7169705a470ef3147ee77ae57b0f2409716cd244eb469916e17bb9b784f735ba",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-41",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:05.514Z",
+  "requestId": "7e7a8c8d55258d41f477e31c0f31a919c66fa9a3456120216a77153154c2db46"
+}
+
+--- evaluations/ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266/ 700
+--- evaluations/ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266/d5c1da673bca6be6cf5f2653f2e2d00c78ef946b0b9a2c0033d83bfd03c9f610.json 600
+{
+  "version": 1,
+  "inputHash": "ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266",
+  "questionHash": "d5c1da673bca6be6cf5f2653f2e2d00c78ef946b0b9a2c0033d83bfd03c9f610",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-32",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:08.993Z",
+  "requestId": "ed22befba74ce13d0133cf8cd7e1dd6e9175444952cf550283cf4ae73aaef47a"
+}
+
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/ 700
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19.json 600
+{
+  "version": 1,
+  "inputHash": "b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424",
+  "questionHash": "716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-40",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:05.514Z",
+  "requestId": "7e7a8c8d55258d41f477e31c0f31a919c66fa9a3456120216a77153154c2db46"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:07.565Z",
+  "requestId": "8d7eb7619165446a79fb46465cf051c14630df11bb733b2d088414bf5154e858"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/2c5904fa4c4ccde42f92ac3f46dfcdd933354a9fc3dd51ad50d6493ac09a8c69.json 600
+{
+  "requestId": "2c5904fa4c4ccde42f92ac3f46dfcdd933354a9fc3dd51ad50d6493ac09a8c69",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:00:07.565Z",
+  "savedAt": "1970-01-01T00:00:08.730Z",
+  "durationMs": 1165,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/7e7a8c8d55258d41f477e31c0f31a919c66fa9a3456120216a77153154c2db46.json 600
+{
+  "requestId": "7e7a8c8d55258d41f477e31c0f31a919c66fa9a3456120216a77153154c2db46",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:00:09.462Z"
+}
+
+--- requests/7ec57ec0eefb16f6ac530b84d4ac4668993ce4e8f04061adc0641a488d93fb7c.json 600
+{
+  "requestId": "7ec57ec0eefb16f6ac530b84d4ac4668993ce4e8f04061adc0641a488d93fb7c",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:00:09.990Z"
+}
+
+--- requests/8d7eb7619165446a79fb46465cf051c14630df11bb733b2d088414bf5154e858.json 600
+{
+  "requestId": "8d7eb7619165446a79fb46465cf051c14630df11bb733b2d088414bf5154e858",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:00:07.565Z",
+  "savedAt": "1970-01-01T00:00:09.462Z",
+  "durationMs": 1897,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/a4a6e45538a296a0a350455cae60244aebca755f46dd14a4ee087a24bde9b69a.json 600
+{
+  "requestId": "a4a6e45538a296a0a350455cae60244aebca755f46dd14a4ee087a24bde9b69a",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:00:08.730Z",
+  "savedAt": "1970-01-01T00:00:08.993Z",
+  "durationMs": 263,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/ed22befba74ce13d0133cf8cd7e1dd6e9175444952cf550283cf4ae73aaef47a.json 600
+{
+  "requestId": "ed22befba74ce13d0133cf8cd7e1dd6e9175444952cf550283cf4ae73aaef47a",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:00:08.993Z",
+  "savedAt": "1970-01-01T00:00:09.990Z",
+  "durationMs": 997,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+46257 send 0
+48622 saved 1/1 s 3
+48622 done 
+48622 aaa
+48622 send 0
+50511 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":2,"delayMs":1000}
+51511 send 0
+53400 retry {"reason":"TypeSafe request failed or timed out","retry":2,"retries":2,"delayMs":2000}
+55400 send 0
+57289 fail ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+57289 ---
+--- evaluations/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29.json 600
+{
+  "version": 1,
+  "inputHash": "7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2",
+  "questionHash": "bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-2",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:46.257Z",
+  "requestId": "d26158da694bc2c1baea1399b330b9956460853cbdffece46415401e490ea990"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:46.257Z",
+  "requestId": "d26158da694bc2c1baea1399b330b9956460853cbdffece46415401e490ea990"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:00:46.257Z",
+  "requestId": "d26158da694bc2c1baea1399b330b9956460853cbdffece46415401e490ea990"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/d26158da694bc2c1baea1399b330b9956460853cbdffece46415401e490ea990.json 600
+{
+  "requestId": "d26158da694bc2c1baea1399b330b9956460853cbdffece46415401e490ea990",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:00:48.622Z"
+}
+
+57289 send 0
+59395 saved 1/5 s 2
+59395 send 1
+59572 saved 2/5 ss 3
+59572 send 2
+60285 saved 3/5 sss 4
+60285 send 3
+62581 saved 4/5 ssss 7
+62581 send 4
+65424 saved 5/5 sssss 10
+65424 done 
+65424 bbaaaaabbb
+65424 send 0
+65491 send 1
+66075 saved 1/5 sspss 10
+66075 send 2
+66814 saved 2/5 spsss 10
+66814 send 3
+67160 saved 3/5 sssps 10
+67160 send 4
+67520 saved 4/5 pssss 10
+68047 saved 5/5 sssss 10
+68047 done 
+68047 bbaaaaabbb
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:05.424Z",
+  "requestId": "a32b022911087d5736bc2564cf79eed83d2aee1c54a38e84f537fbb513c8ef86"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:06.075Z",
+  "requestId": "46c872913ccbb5517f262af1e6334445ed437b843a0de33ecc49ec3e6664b2fb"
+}
+
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/ 700
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae.json 600
+{
+  "version": 1,
+  "inputHash": "71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9",
+  "questionHash": "d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-31",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:06.814Z",
+  "requestId": "ac8f48831139ee7c058629c6b42a088258470f9cd67b93a48b5aa0955b24b4b0"
+}
+
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/ 700
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d.json 600
+{
+  "version": 1,
+  "inputHash": "72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db",
+  "questionHash": "eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-30",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:06.814Z",
+  "requestId": "ac8f48831139ee7c058629c6b42a088258470f9cd67b93a48b5aa0955b24b4b0"
+}
+
+--- evaluations/919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5/ 700
+--- evaluations/919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5/7169705a470ef3147ee77ae57b0f2409716cd244eb469916e17bb9b784f735ba.json 600
+{
+  "version": 1,
+  "inputHash": "919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5",
+  "questionHash": "7169705a470ef3147ee77ae57b0f2409716cd244eb469916e17bb9b784f735ba",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-41",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:07.160Z",
+  "requestId": "12a174b6de3e30a2c258b38d249a93a3dfb1f17f162f90e4233bc7a809e3e998"
+}
+
+--- evaluations/91ddf4dbdc90f01921846b193012d3d7fcfb90ec9b0b879baa6363d4b4760384/ 700
+--- evaluations/91ddf4dbdc90f01921846b193012d3d7fcfb90ec9b0b879baa6363d4b4760384/4caa4974bb670ee4ce22a5a4acb9fe4c713d7e4c5fcfb9d9e582f5097524c00c.json 600
+{
+  "version": 1,
+  "inputHash": "91ddf4dbdc90f01921846b193012d3d7fcfb90ec9b0b879baa6363d4b4760384",
+  "questionHash": "4caa4974bb670ee4ce22a5a4acb9fe4c713d7e4c5fcfb9d9e582f5097524c00c",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-42",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:07.160Z",
+  "requestId": "12a174b6de3e30a2c258b38d249a93a3dfb1f17f162f90e4233bc7a809e3e998"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:05.424Z",
+  "requestId": "e551388eeb665c8b9c0f99472bc0adbc1e52eaa9f35586c5a86f09a7a77e72bf"
+}
+
+--- evaluations/ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266/ 700
+--- evaluations/ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266/d5c1da673bca6be6cf5f2653f2e2d00c78ef946b0b9a2c0033d83bfd03c9f610.json 600
+{
+  "version": 1,
+  "inputHash": "ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266",
+  "questionHash": "d5c1da673bca6be6cf5f2653f2e2d00c78ef946b0b9a2c0033d83bfd03c9f610",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-32",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:06.814Z",
+  "requestId": "ac8f48831139ee7c058629c6b42a088258470f9cd67b93a48b5aa0955b24b4b0"
+}
+
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/ 700
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19.json 600
+{
+  "version": 1,
+  "inputHash": "b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424",
+  "questionHash": "716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-40",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:07.160Z",
+  "requestId": "12a174b6de3e30a2c258b38d249a93a3dfb1f17f162f90e4233bc7a809e3e998"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:05.424Z",
+  "requestId": "e551388eeb665c8b9c0f99472bc0adbc1e52eaa9f35586c5a86f09a7a77e72bf"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/12a174b6de3e30a2c258b38d249a93a3dfb1f17f162f90e4233bc7a809e3e998.json 600
+{
+  "requestId": "12a174b6de3e30a2c258b38d249a93a3dfb1f17f162f90e4233bc7a809e3e998",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:07.160Z",
+  "savedAt": "1970-01-01T00:01:08.047Z",
+  "durationMs": 887,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/46c872913ccbb5517f262af1e6334445ed437b843a0de33ecc49ec3e6664b2fb.json 600
+{
+  "requestId": "46c872913ccbb5517f262af1e6334445ed437b843a0de33ecc49ec3e6664b2fb",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:06.075Z",
+  "savedAt": "1970-01-01T00:01:07.160Z",
+  "durationMs": 1085,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/a32b022911087d5736bc2564cf79eed83d2aee1c54a38e84f537fbb513c8ef86.json 600
+{
+  "requestId": "a32b022911087d5736bc2564cf79eed83d2aee1c54a38e84f537fbb513c8ef86",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:05.424Z",
+  "savedAt": "1970-01-01T00:01:06.814Z",
+  "durationMs": 1390,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/ac8f48831139ee7c058629c6b42a088258470f9cd67b93a48b5aa0955b24b4b0.json 600
+{
+  "requestId": "ac8f48831139ee7c058629c6b42a088258470f9cd67b93a48b5aa0955b24b4b0",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:06.814Z",
+  "savedAt": "1970-01-01T00:01:07.520Z",
+  "durationMs": 706,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/e551388eeb665c8b9c0f99472bc0adbc1e52eaa9f35586c5a86f09a7a77e72bf.json 600
+{
+  "requestId": "e551388eeb665c8b9c0f99472bc0adbc1e52eaa9f35586c5a86f09a7a77e72bf",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:01:05.424Z",
+  "savedAt": "1970-01-01T00:01:06.075Z",
+  "durationMs": 651,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+68047 send 0
+68455 saved 1/4 s 1
+68455 send 1
+70019 saved 2/4 ss 4
+70019 send 2
+71081 saved 3/4 sss 7
+71081 send 3
+71403 fail ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+71403 ---------
+71403 send 0
+71470 send 1
+71537 send 2
+72182 saved 1/4 ppsp 7
+72182 send 3
+72799 saved 2/4 spsp 7
+72878 saved 3/4 spss 7
+72931 saved 4/4 ssss 9
+72931 done 
+72931 abbbaaaaa
+--- evaluations/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9.json 600
+{
+  "version": 1,
+  "inputHash": "184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd",
+  "questionHash": "3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-21",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:11.403Z",
+  "requestId": "d598dc7ad5c55a095c48cc92794c2d5f1f7f455415bf0e05b07014cd92c35672"
+}
+
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:11.403Z",
+  "requestId": "5cdc2cc5e2ede42578f0083ca259cb701c9cfa8df9dd519f48f52a5b86711cb5"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:11.403Z",
+  "requestId": "d598dc7ad5c55a095c48cc92794c2d5f1f7f455415bf0e05b07014cd92c35672"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:11.403Z",
+  "requestId": "5cdc2cc5e2ede42578f0083ca259cb701c9cfa8df9dd519f48f52a5b86711cb5"
+}
+
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/ 700
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae.json 600
+{
+  "version": 1,
+  "inputHash": "71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9",
+  "questionHash": "d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-31",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:12.182Z",
+  "requestId": "c604c2dfe8b43826567943e2084b6c04e963e24ab4ee5b04192fe15fc67032ab"
+}
+
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/ 700
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d.json 600
+{
+  "version": 1,
+  "inputHash": "72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db",
+  "questionHash": "eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-30",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:12.182Z",
+  "requestId": "c604c2dfe8b43826567943e2084b6c04e963e24ab4ee5b04192fe15fc67032ab"
+}
+
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/ 700
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b.json 600
+{
+  "version": 1,
+  "inputHash": "bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b",
+  "questionHash": "8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-12",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:11.403Z",
+  "requestId": "5cdc2cc5e2ede42578f0083ca259cb701c9cfa8df9dd519f48f52a5b86711cb5"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:11.403Z",
+  "requestId": "f1ebf15880a6f2b91cffc9cd7405ca10e2ce146f2f707e7bb1b91e18441cd188"
+}
+
+--- evaluations/dabf27a120bc849971c9b6eaac00d1f5edfd99c56cbe0086fc4e5afe2f2a1297/ 700
+--- evaluations/dabf27a120bc849971c9b6eaac00d1f5edfd99c56cbe0086fc4e5afe2f2a1297/2068b1a0de908a4c4e049a6fab6dde7fdf213260e79670b1a02b2d92277c54c3.json 600
+{
+  "version": 1,
+  "inputHash": "dabf27a120bc849971c9b6eaac00d1f5edfd99c56cbe0086fc4e5afe2f2a1297",
+  "questionHash": "2068b1a0de908a4c4e049a6fab6dde7fdf213260e79670b1a02b2d92277c54c3",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-22",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:11.403Z",
+  "requestId": "d598dc7ad5c55a095c48cc92794c2d5f1f7f455415bf0e05b07014cd92c35672"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/5cdc2cc5e2ede42578f0083ca259cb701c9cfa8df9dd519f48f52a5b86711cb5.json 600
+{
+  "requestId": "5cdc2cc5e2ede42578f0083ca259cb701c9cfa8df9dd519f48f52a5b86711cb5",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:11.403Z",
+  "savedAt": "1970-01-01T00:01:12.799Z",
+  "durationMs": 1396,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/c604c2dfe8b43826567943e2084b6c04e963e24ab4ee5b04192fe15fc67032ab.json 600
+{
+  "requestId": "c604c2dfe8b43826567943e2084b6c04e963e24ab4ee5b04192fe15fc67032ab",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:01:12.182Z",
+  "savedAt": "1970-01-01T00:01:12.931Z",
+  "durationMs": 749,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/d598dc7ad5c55a095c48cc92794c2d5f1f7f455415bf0e05b07014cd92c35672.json 600
+{
+  "requestId": "d598dc7ad5c55a095c48cc92794c2d5f1f7f455415bf0e05b07014cd92c35672",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:11.403Z",
+  "savedAt": "1970-01-01T00:01:12.182Z",
+  "durationMs": 779,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/f1ebf15880a6f2b91cffc9cd7405ca10e2ce146f2f707e7bb1b91e18441cd188.json 600
+{
+  "requestId": "f1ebf15880a6f2b91cffc9cd7405ca10e2ce146f2f707e7bb1b91e18441cd188",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:11.403Z",
+  "savedAt": "1970-01-01T00:01:12.878Z",
+  "durationMs": 1475,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+72931 saved 1/1 s 3
+72931 done 
+72931 aaa
+72931 saved 1/1 s 3
+72931 done 
+72931 aaa
+--- evaluations/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29.json 600
+{
+  "version": 1,
+  "inputHash": "7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2",
+  "questionHash": "bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-2",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-02T03:04:05.678Z",
+  "requestId": "eb8c5a6afdc943d42e51a570f9df3e92944b3e109daa17128da014b48cbcf98d"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-02T03:04:05.678Z",
+  "requestId": "eb8c5a6afdc943d42e51a570f9df3e92944b3e109daa17128da014b48cbcf98d"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "2026-01-02T03:04:05.678Z",
+  "requestId": "eb8c5a6afdc943d42e51a570f9df3e92944b3e109daa17128da014b48cbcf98d"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/eb8c5a6afdc943d42e51a570f9df3e92944b3e109daa17128da014b48cbcf98d.json 600
+{
+  "requestId": "eb8c5a6afdc943d42e51a570f9df3e92944b3e109daa17128da014b48cbcf98d",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:01:12.931Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "source 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Question 0?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "Question 1?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q2": {
+        "type": "choice",
+        "instructions": "Question 2?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      },
+      "q2": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+72931 send 0
+74271 saved 1/4 s 2
+74271 send 1
+75854 saved 2/4 ss 3
+75854 send 2
+77516 saved 3/4 sss 5
+77516 send 3
+77577 saved 4/4 ssss 6
+77577 done 
+77577 bbaaab
+77577 saved 1/4 ssss 6
+77577 saved 2/4 ssss 6
+77577 saved 3/4 ssss 6
+77577 saved 4/4 ssss 6
+77577 done 
+77577 bbaaab
+--- evaluations/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9.json 600
+{
+  "version": 1,
+  "inputHash": "184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd",
+  "questionHash": "3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-21",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:15.854Z",
+  "requestId": "9be325703c55781fab5f31adbbc9879803057cb2fc851caabcf3c29ec4a0d8ee"
+}
+
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:14.271Z",
+  "requestId": "c03bebcc6b83244dad5e08850615fadb402ccba810a8e26e1922579bc02d05cb"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:15.854Z",
+  "requestId": "9be325703c55781fab5f31adbbc9879803057cb2fc851caabcf3c29ec4a0d8ee"
+}
+
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/ 700
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d.json 600
+{
+  "version": 1,
+  "inputHash": "72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db",
+  "questionHash": "eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-30",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:17.516Z",
+  "requestId": "1f414aa47714ab286e9c1878bca36cb6c1a1e6b606b8e2747593507a76f84f30"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:12.931Z",
+  "requestId": "f3cc85e3aaca1f59055295bfcf2c3cffaa2f320d0040db4d31ee495964c18f71"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:12.931Z",
+  "requestId": "f3cc85e3aaca1f59055295bfcf2c3cffaa2f320d0040db4d31ee495964c18f71"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/1f414aa47714ab286e9c1878bca36cb6c1a1e6b606b8e2747593507a76f84f30.json 600
+{
+  "requestId": "1f414aa47714ab286e9c1878bca36cb6c1a1e6b606b8e2747593507a76f84f30",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:17.516Z",
+  "savedAt": "1970-01-01T00:01:17.577Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "3",
+      "source": "source 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Question 0?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+--- requests/9be325703c55781fab5f31adbbc9879803057cb2fc851caabcf3c29ec4a0d8ee.json 600
+{
+  "requestId": "9be325703c55781fab5f31adbbc9879803057cb2fc851caabcf3c29ec4a0d8ee",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:01:15.854Z",
+  "savedAt": "1970-01-01T00:01:17.577Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "2",
+      "source": "source 2 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Question 0?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "Question 1?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+--- requests/c03bebcc6b83244dad5e08850615fadb402ccba810a8e26e1922579bc02d05cb.json 600
+{
+  "requestId": "c03bebcc6b83244dad5e08850615fadb402ccba810a8e26e1922579bc02d05cb",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:14.271Z",
+  "savedAt": "1970-01-01T00:01:17.577Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "1",
+      "source": "source 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Question 0?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+--- requests/f3cc85e3aaca1f59055295bfcf2c3cffaa2f320d0040db4d31ee495964c18f71.json 600
+{
+  "requestId": "f3cc85e3aaca1f59055295bfcf2c3cffaa2f320d0040db4d31ee495964c18f71",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:01:12.931Z",
+  "savedAt": "1970-01-01T00:01:17.577Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "source 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Question 0?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "Question 1?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+77577 send 0
+77644 send 1
+77820 saved 1/3 sp 1
+77820 send 2
+78028 saved 2/3 sps 2
+78796 saved 3/3 sss 3
+78796 done 
+78796 aab
+78796 send 0
+78863 send 1
+79339 saved 1/3 sps 3
+79339 send 2
+79603 saved 2/3 sps 3
+81386 saved 3/3 sss 3
+81386 done 
+81386 aab
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:18.796Z",
+  "requestId": "61f8a66a46aab976a4be0cdb34b215e083a5e281244fda05c014d413c52136ed"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:19.339Z",
+  "requestId": "edb0fb7f718f9c9fa9022cd3cb7379eb8aa1e4d2ff10ddc57ec6dfa43df2cc68"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:18.796Z",
+  "requestId": "e6429d1c7fe61f9439fc222a4e1329a589962b0427dca1cbe54a4a1670651539"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/61f8a66a46aab976a4be0cdb34b215e083a5e281244fda05c014d413c52136ed.json 600
+{
+  "requestId": "61f8a66a46aab976a4be0cdb34b215e083a5e281244fda05c014d413c52136ed",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:18.796Z",
+  "savedAt": "1970-01-01T00:01:19.339Z",
+  "durationMs": 543,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/e6429d1c7fe61f9439fc222a4e1329a589962b0427dca1cbe54a4a1670651539.json 600
+{
+  "requestId": "e6429d1c7fe61f9439fc222a4e1329a589962b0427dca1cbe54a4a1670651539",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:18.796Z",
+  "savedAt": "1970-01-01T00:01:21.386Z",
+  "durationMs": 2590,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/edb0fb7f718f9c9fa9022cd3cb7379eb8aa1e4d2ff10ddc57ec6dfa43df2cc68.json 600
+{
+  "requestId": "edb0fb7f718f9c9fa9022cd3cb7379eb8aa1e4d2ff10ddc57ec6dfa43df2cc68",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:19.339Z",
+  "savedAt": "1970-01-01T00:01:19.603Z",
+  "durationMs": 264,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+81386 send 0
+81453 send 1
+81608 saved 1/2 ps 3
+84067 saved 2/2 ss 4
+84067 done 
+84067 aaaa
+84067 saved 1/2 ss 4
+84067 saved 2/2 ss 4
+84067 done 
+84067 aaaa
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:21.386Z",
+  "requestId": "c7e43c469134d5ca0761d89dc76bd5e0e422b1a4271deef4d2b283003d0beca7"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:21.386Z",
+  "requestId": "c7e43c469134d5ca0761d89dc76bd5e0e422b1a4271deef4d2b283003d0beca7"
+}
+
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/ 700
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b.json 600
+{
+  "version": 1,
+  "inputHash": "bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b",
+  "questionHash": "8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-12",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:21.386Z",
+  "requestId": "c7e43c469134d5ca0761d89dc76bd5e0e422b1a4271deef4d2b283003d0beca7"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:21.386Z",
+  "requestId": "86c78509eb4f33d5822c000a48d066e155fc0dc8cbea6477e39527def35a11d3"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/86c78509eb4f33d5822c000a48d066e155fc0dc8cbea6477e39527def35a11d3.json 600
+{
+  "requestId": "86c78509eb4f33d5822c000a48d066e155fc0dc8cbea6477e39527def35a11d3",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:21.386Z",
+  "savedAt": "1970-01-01T00:01:24.067Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "source 0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Question 0?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+--- requests/c7e43c469134d5ca0761d89dc76bd5e0e422b1a4271deef4d2b283003d0beca7.json 600
+{
+  "requestId": "c7e43c469134d5ca0761d89dc76bd5e0e422b1a4271deef4d2b283003d0beca7",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:21.386Z",
+  "savedAt": "1970-01-01T00:01:24.067Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "1",
+      "source": "source 1 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Question 0?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "Question 1?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q2": {
+        "type": "choice",
+        "instructions": "Question 2?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      },
+      "q2": {
+        "type": "choice",
+        "choice": "a",
+        "confidence": 1,
+        "probabilities": {
+          "a": 1,
+          "b": 0
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+84067 send 0
+84134 send 1
+84151 saved 1/2 ps 1
+86207 saved 2/2 ss 4
+86207 done 
+86207 baaa
+86207 send 0
+86274 send 1
+87677 saved 1/2 ps 4
+88359 saved 2/2 ss 4
+88359 done 
+88359 baaa
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:26.207Z",
+  "requestId": "0ed4df25d784e8223079799dd3f2f7aaf9464b8f13c9244b8fd8b18be93e3db8"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:26.207Z",
+  "requestId": "0ed4df25d784e8223079799dd3f2f7aaf9464b8f13c9244b8fd8b18be93e3db8"
+}
+
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/ 700
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b.json 600
+{
+  "version": 1,
+  "inputHash": "bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b",
+  "questionHash": "8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-12",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:26.207Z",
+  "requestId": "0ed4df25d784e8223079799dd3f2f7aaf9464b8f13c9244b8fd8b18be93e3db8"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:26.207Z",
+  "requestId": "69636c502212d87eb43b45f2dfac0ace04856dfc44655a169767b6b0ff380ef5"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/0ed4df25d784e8223079799dd3f2f7aaf9464b8f13c9244b8fd8b18be93e3db8.json 600
+{
+  "requestId": "0ed4df25d784e8223079799dd3f2f7aaf9464b8f13c9244b8fd8b18be93e3db8",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:26.207Z",
+  "savedAt": "1970-01-01T00:01:28.359Z",
+  "durationMs": 2152,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/69636c502212d87eb43b45f2dfac0ace04856dfc44655a169767b6b0ff380ef5.json 600
+{
+  "requestId": "69636c502212d87eb43b45f2dfac0ace04856dfc44655a169767b6b0ff380ef5",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:26.207Z",
+  "savedAt": "1970-01-01T00:01:27.677Z",
+  "durationMs": 1470,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+88359 saved 1/2 sp 2
+88359 send 1
+88410 saved 2/2 ss 4
+88410 done 
+88410 aaaa
+88410 send 0
+90584 saved 1/2 ss 4
+90584 send 1
+91627 retry {"reason":"TypeSafe request failed or timed out","retry":1,"retries":2,"delayMs":1000}
+92627 send 1
+93670 retry {"reason":"TypeSafe request failed or timed out","retry":2,"retries":2,"delayMs":2000}
+95670 send 1
+96713 fail ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+96713 ----
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:28.359Z",
+  "requestId": "e662765eae61871d4056ce7a75ac29d39c04c36f470246f618406c2d7d976d32"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:28.359Z",
+  "requestId": "e662765eae61871d4056ce7a75ac29d39c04c36f470246f618406c2d7d976d32"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:28.410Z",
+  "requestId": "78abe9f58f67826ac11fc16efaa59be8ea0c4d3c697c1e06e8b58ba5446272c5"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:28.410Z",
+  "requestId": "78abe9f58f67826ac11fc16efaa59be8ea0c4d3c697c1e06e8b58ba5446272c5"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/78abe9f58f67826ac11fc16efaa59be8ea0c4d3c697c1e06e8b58ba5446272c5.json 600
+{
+  "requestId": "78abe9f58f67826ac11fc16efaa59be8ea0c4d3c697c1e06e8b58ba5446272c5",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:01:28.410Z",
+  "savedAt": "1970-01-01T00:01:30.584Z",
+  "durationMs": 2174,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/e662765eae61871d4056ce7a75ac29d39c04c36f470246f618406c2d7d976d32.json 600
+{
+  "requestId": "e662765eae61871d4056ce7a75ac29d39c04c36f470246f618406c2d7d976d32",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:01:30.584Z"
+}
+
+96713 send 0
+96780 send 1
+96847 send 2
+97928 saved 1/7 psp 3
+97928 send 3
+99259 saved 2/7 pssp 4
+99259 send 4
+99677 saved 3/7 pssps 7
+99677 send 5
+99694 saved 4/7 ssspsp 8
+99744 send 6
+101557 saved 5/7 sssspsp 10
+102490 saved 6/7 ssssssp 13
+102490 fail ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+102490 ----------------
+102490 send 0
+105200 fail ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+105200 ----------------
+--- evaluations/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9.json 600
+{
+  "version": 1,
+  "inputHash": "184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd",
+  "questionHash": "3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-21",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:36.713Z",
+  "requestId": "21f889d5b750cb6efa69829d4fc47a7801afe00cd6f42f416836922348114cb5"
+}
+
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:36.713Z",
+  "requestId": "11873da50f5f339eb1b82bfb6e1eaa6625394411dfd6a26a8f7a240ff7b3cf3e"
+}
+
+--- evaluations/40e080f9e6dc6c61158dee8044e7da2f67adaf89478b854e7736fbe31527b22a/ 700
+--- evaluations/40e080f9e6dc6c61158dee8044e7da2f67adaf89478b854e7736fbe31527b22a/e112542e0f033e659edd28a0219a30510324668eb29dbeb616bd7158e0f509e5.json 600
+{
+  "version": 1,
+  "inputHash": "40e080f9e6dc6c61158dee8044e7da2f67adaf89478b854e7736fbe31527b22a",
+  "questionHash": "e112542e0f033e659edd28a0219a30510324668eb29dbeb616bd7158e0f509e5",
+  "targetId": "methods:src/6.ts:value",
+  "questionId": "question-61",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:39.694Z",
+  "requestId": "4b76f9cdd87befdb824fd23e2318dff8de5c8db7091dd2ef31abbb634d049c01"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:36.713Z",
+  "requestId": "21f889d5b750cb6efa69829d4fc47a7801afe00cd6f42f416836922348114cb5"
+}
+
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/ 700
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d.json 600
+{
+  "version": 1,
+  "inputHash": "72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db",
+  "questionHash": "eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-30",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:37.928Z",
+  "requestId": "045ac92da12d3d981750eec0c59c4646a25a3433f1dc848e1ef89cb964ab6811"
+}
+
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29.json 600
+{
+  "version": 1,
+  "inputHash": "7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2",
+  "questionHash": "bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-2",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:36.713Z",
+  "requestId": "5c153edc4f7b752469713939573453ff6019d6314f8747310482dd6a982f06d5"
+}
+
+--- evaluations/8eaa46d74e908aab3086079cfa544e7b035b6f4f50e070f694f2c37d54d5b71e/ 700
+--- evaluations/8eaa46d74e908aab3086079cfa544e7b035b6f4f50e070f694f2c37d54d5b71e/2f198ba4d9d060158ab437f863eb9e771f2e859c42a9880e2a296e0fb1545715.json 600
+{
+  "version": 1,
+  "inputHash": "8eaa46d74e908aab3086079cfa544e7b035b6f4f50e070f694f2c37d54d5b71e",
+  "questionHash": "2f198ba4d9d060158ab437f863eb9e771f2e859c42a9880e2a296e0fb1545715",
+  "targetId": "methods:src/6.ts:value",
+  "questionId": "question-60",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:39.694Z",
+  "requestId": "4b76f9cdd87befdb824fd23e2318dff8de5c8db7091dd2ef31abbb634d049c01"
+}
+
+--- evaluations/919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5/ 700
+--- evaluations/919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5/7169705a470ef3147ee77ae57b0f2409716cd244eb469916e17bb9b784f735ba.json 600
+{
+  "version": 1,
+  "inputHash": "919a15403a983389503ce68beb6694aae6b360ba5981a52559d01525c31b4ff5",
+  "questionHash": "7169705a470ef3147ee77ae57b0f2409716cd244eb469916e17bb9b784f735ba",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-41",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:39.259Z",
+  "requestId": "36e3b0e62c4b2d0084c6e9dbb5fc40e3298e209427b1b5243397df153a61551f"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:36.713Z",
+  "requestId": "5c153edc4f7b752469713939573453ff6019d6314f8747310482dd6a982f06d5"
+}
+
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/ 700
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19.json 600
+{
+  "version": 1,
+  "inputHash": "b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424",
+  "questionHash": "716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-40",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:39.259Z",
+  "requestId": "36e3b0e62c4b2d0084c6e9dbb5fc40e3298e209427b1b5243397df153a61551f"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:36.713Z",
+  "requestId": "5c153edc4f7b752469713939573453ff6019d6314f8747310482dd6a982f06d5"
+}
+
+--- evaluations/dabf27a120bc849971c9b6eaac00d1f5edfd99c56cbe0086fc4e5afe2f2a1297/ 700
+--- evaluations/dabf27a120bc849971c9b6eaac00d1f5edfd99c56cbe0086fc4e5afe2f2a1297/2068b1a0de908a4c4e049a6fab6dde7fdf213260e79670b1a02b2d92277c54c3.json 600
+{
+  "version": 1,
+  "inputHash": "dabf27a120bc849971c9b6eaac00d1f5edfd99c56cbe0086fc4e5afe2f2a1297",
+  "questionHash": "2068b1a0de908a4c4e049a6fab6dde7fdf213260e79670b1a02b2d92277c54c3",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-22",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:36.713Z",
+  "requestId": "21f889d5b750cb6efa69829d4fc47a7801afe00cd6f42f416836922348114cb5"
+}
+
+--- evaluations/ec062ea0ab5e7874b3b9ef8c0e02d1c619aaf8441e2dd7599af45f8b14f8aafd/ 700
+--- evaluations/ec062ea0ab5e7874b3b9ef8c0e02d1c619aaf8441e2dd7599af45f8b14f8aafd/1301e3eb468747955be87a6f8d1b352b9c875f496d29987eea62a5a0629d4420.json 600
+{
+  "version": 1,
+  "inputHash": "ec062ea0ab5e7874b3b9ef8c0e02d1c619aaf8441e2dd7599af45f8b14f8aafd",
+  "questionHash": "1301e3eb468747955be87a6f8d1b352b9c875f496d29987eea62a5a0629d4420",
+  "targetId": "methods:src/6.ts:value",
+  "questionId": "question-62",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:39.694Z",
+  "requestId": "4b76f9cdd87befdb824fd23e2318dff8de5c8db7091dd2ef31abbb634d049c01"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/045ac92da12d3d981750eec0c59c4646a25a3433f1dc848e1ef89cb964ab6811.json 600
+{
+  "requestId": "045ac92da12d3d981750eec0c59c4646a25a3433f1dc848e1ef89cb964ab6811",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:37.928Z",
+  "savedAt": "1970-01-01T00:01:39.694Z",
+  "durationMs": 1766,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/11873da50f5f339eb1b82bfb6e1eaa6625394411dfd6a26a8f7a240ff7b3cf3e.json 600
+{
+  "requestId": "11873da50f5f339eb1b82bfb6e1eaa6625394411dfd6a26a8f7a240ff7b3cf3e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:36.713Z",
+  "savedAt": "1970-01-01T00:01:39.259Z",
+  "durationMs": 2546,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/21f889d5b750cb6efa69829d4fc47a7801afe00cd6f42f416836922348114cb5.json 600
+{
+  "requestId": "21f889d5b750cb6efa69829d4fc47a7801afe00cd6f42f416836922348114cb5",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:36.713Z",
+  "savedAt": "1970-01-01T00:01:37.928Z",
+  "durationMs": 1215,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/36e3b0e62c4b2d0084c6e9dbb5fc40e3298e209427b1b5243397df153a61551f.json 600
+{
+  "requestId": "36e3b0e62c4b2d0084c6e9dbb5fc40e3298e209427b1b5243397df153a61551f",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:01:39.259Z",
+  "savedAt": "1970-01-01T00:01:41.557Z",
+  "durationMs": 2298,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/4b76f9cdd87befdb824fd23e2318dff8de5c8db7091dd2ef31abbb634d049c01.json 600
+{
+  "requestId": "4b76f9cdd87befdb824fd23e2318dff8de5c8db7091dd2ef31abbb634d049c01",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:39.694Z",
+  "savedAt": "1970-01-01T00:01:42.490Z",
+  "durationMs": 2796,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/5c153edc4f7b752469713939573453ff6019d6314f8747310482dd6a982f06d5.json 600
+{
+  "requestId": "5c153edc4f7b752469713939573453ff6019d6314f8747310482dd6a982f06d5",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:01:42.490Z"
+}
+
+--- requests/ea652b1e3c7bf80ef189250a1fa754819adecb2e41e220261c2305383b1b1c43.json 600
+{
+  "requestId": "ea652b1e3c7bf80ef189250a1fa754819adecb2e41e220261c2305383b1b1c43",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:01:39.677Z"
+}
+
+105200 send 0
+107617 saved 1/1 s 3
+107617 done 
+107617 aaa
+107617 send 0
+107703 saved 1/1 s 3
+107703 done 
+107703 aaa
+--- evaluations/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29.json 600
+{
+  "version": 1,
+  "inputHash": "7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2",
+  "questionHash": "bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-2",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:47.617Z",
+  "requestId": "fff93f1a93a40dd764fe2771f3f04a055ded7208661646bde5e7f5539f0eff5b"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:47.617Z",
+  "requestId": "fff93f1a93a40dd764fe2771f3f04a055ded7208661646bde5e7f5539f0eff5b"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:47.617Z",
+  "requestId": "fff93f1a93a40dd764fe2771f3f04a055ded7208661646bde5e7f5539f0eff5b"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/fff93f1a93a40dd764fe2771f3f04a055ded7208661646bde5e7f5539f0eff5b.json 600
+{
+  "requestId": "fff93f1a93a40dd764fe2771f3f04a055ded7208661646bde5e7f5539f0eff5b",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:01:47.617Z",
+  "savedAt": "1970-01-01T00:01:47.703Z",
+  "durationMs": 86,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+107703 send 0
+108280 saved 1/6 s 1
+109703 send 1
+111884 saved 2/6 ss 2
+111884 send 2
+112796 saved 3/6 sss 4
+112796 send 3
+113935 saved 4/6 ssss 5
+113935 send 4
+115998 saved 5/6 sssss 6
+115998 send 5
+117532 saved 6/6 ssssss 8
+117532 done 
+117532 bbbbbbaa
+117532 send 0
+119904 saved 1/6 ssssss 8
+119904 send 1
+122462 saved 2/6 ssssss 8
+122462 send 2
+123760 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":2,"delayMs":1000}
+124760 send 2
+126058 retry {"reason":"TypeSafe HTTP 500","retry":2,"retries":2,"delayMs":2000}
+128058 send 2
+129356 fail ["RequestFailure","TypeSafe HTTP 500","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+129356 --------
+--- evaluations/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9.json 600
+{
+  "version": 1,
+  "inputHash": "184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd",
+  "questionHash": "3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-21",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:51.884Z",
+  "requestId": "3f1d6f7c80bf2c38d433a724acb80eebb79b78a22beb452b289aa583bb037305"
+}
+
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:59.904Z",
+  "requestId": "71b2565b9294a03235836826b810fddd3bc95c4f57a2b48d3b79d9fa3687a95a"
+}
+
+--- evaluations/26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65/ 700
+--- evaluations/26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65/3febbfd12dcee2d5059f3c823aea94fc7f178967136feed6e39faf3580bd4716.json 600
+{
+  "version": 1,
+  "inputHash": "26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65",
+  "questionHash": "3febbfd12dcee2d5059f3c823aea94fc7f178967136feed6e39faf3580bd4716",
+  "targetId": "methods:src/5.ts:value",
+  "questionId": "question-51",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:55.998Z",
+  "requestId": "e58947178eb1b5d64f38790f1a0a47b0b58e9647ae082e6ff81ea97416c767d9"
+}
+
+--- evaluations/2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751/ 700
+--- evaluations/2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751/3c35a35872bfbd5b25597d7afd8c4fd00a886bb2fd8d8bc14e298591d28cf101.json 600
+{
+  "version": 1,
+  "inputHash": "2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751",
+  "questionHash": "3c35a35872bfbd5b25597d7afd8c4fd00a886bb2fd8d8bc14e298591d28cf101",
+  "targetId": "methods:src/5.ts:value",
+  "questionId": "question-50",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:55.998Z",
+  "requestId": "e58947178eb1b5d64f38790f1a0a47b0b58e9647ae082e6ff81ea97416c767d9"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:51.884Z",
+  "requestId": "3f1d6f7c80bf2c38d433a724acb80eebb79b78a22beb452b289aa583bb037305"
+}
+
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/ 700
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d.json 600
+{
+  "version": 1,
+  "inputHash": "72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db",
+  "questionHash": "eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-30",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:52.796Z",
+  "requestId": "23cc889dcdcb9f13641c04019be4563629bd945c3fe52fe13225f217da974a1a"
+}
+
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/ 700
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19.json 600
+{
+  "version": 1,
+  "inputHash": "b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424",
+  "questionHash": "716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-40",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:53.935Z",
+  "requestId": "ba9123987a931b9d6abf913aa1d726a6c1bec5b6be49fd9f242ec5d2e629a08d"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:01:57.532Z",
+  "requestId": "4527821eb1246250515cd684c4b7c6a0a58c9c1cb8bf73ca0a4a25ac53eedc3d"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/23cc889dcdcb9f13641c04019be4563629bd945c3fe52fe13225f217da974a1a.json 600
+{
+  "requestId": "23cc889dcdcb9f13641c04019be4563629bd945c3fe52fe13225f217da974a1a",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:52.796Z",
+  "savedAt": "1970-01-01T00:01:53.935Z",
+  "durationMs": 1139,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/3f1d6f7c80bf2c38d433a724acb80eebb79b78a22beb452b289aa583bb037305.json 600
+{
+  "requestId": "3f1d6f7c80bf2c38d433a724acb80eebb79b78a22beb452b289aa583bb037305",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:02.462Z"
+}
+
+--- requests/4527821eb1246250515cd684c4b7c6a0a58c9c1cb8bf73ca0a4a25ac53eedc3d.json 600
+{
+  "requestId": "4527821eb1246250515cd684c4b7c6a0a58c9c1cb8bf73ca0a4a25ac53eedc3d",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:57.532Z",
+  "savedAt": "1970-01-01T00:01:59.904Z",
+  "durationMs": 2372,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/71b2565b9294a03235836826b810fddd3bc95c4f57a2b48d3b79d9fa3687a95a.json 600
+{
+  "requestId": "71b2565b9294a03235836826b810fddd3bc95c4f57a2b48d3b79d9fa3687a95a",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:59.904Z",
+  "savedAt": "1970-01-01T00:02:02.462Z",
+  "durationMs": 2558,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/ba9123987a931b9d6abf913aa1d726a6c1bec5b6be49fd9f242ec5d2e629a08d.json 600
+{
+  "requestId": "ba9123987a931b9d6abf913aa1d726a6c1bec5b6be49fd9f242ec5d2e629a08d",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:01:53.935Z",
+  "savedAt": "1970-01-01T00:01:55.998Z",
+  "durationMs": 2063,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/e58947178eb1b5d64f38790f1a0a47b0b58e9647ae082e6ff81ea97416c767d9.json 600
+{
+  "requestId": "e58947178eb1b5d64f38790f1a0a47b0b58e9647ae082e6ff81ea97416c767d9",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:01:55.998Z",
+  "savedAt": "1970-01-01T00:01:57.532Z",
+  "durationMs": 1534,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+129356 send 0
+129423 send 1
+132341 saved 1/2 sp 3
+132341 fail ["RequestFailure","TypeSafe HTTP 401","Check TYPESAFE_API_KEY; rerunning with the same credentials cannot succeed. Completed evaluations are saved. No invalid answers were marked as checked."]
+132341 -----
+132341 send 0
+132408 send 1
+134032 saved 1/2 sp 3
+134096 saved 2/2 ss 5
+134096 done 
+134096 bbbbb
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:12.341Z",
+  "requestId": "46fdc243be4914e2a94502d281a70ea6ea89bb21177cc9442b7c874101bb171d"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:12.341Z",
+  "requestId": "46fdc243be4914e2a94502d281a70ea6ea89bb21177cc9442b7c874101bb171d"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:12.341Z",
+  "requestId": "4996e27c1eece0da96534490971d848b260ef30828ac4974a0910431ee3fa9cf"
+}
+
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/ 700
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b.json 600
+{
+  "version": 1,
+  "inputHash": "bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b",
+  "questionHash": "8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-12",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:12.341Z",
+  "requestId": "46fdc243be4914e2a94502d281a70ea6ea89bb21177cc9442b7c874101bb171d"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:12.341Z",
+  "requestId": "4996e27c1eece0da96534490971d848b260ef30828ac4974a0910431ee3fa9cf"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/46fdc243be4914e2a94502d281a70ea6ea89bb21177cc9442b7c874101bb171d.json 600
+{
+  "requestId": "46fdc243be4914e2a94502d281a70ea6ea89bb21177cc9442b7c874101bb171d",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:02:12.341Z",
+  "savedAt": "1970-01-01T00:02:14.032Z",
+  "durationMs": 1691,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/4996e27c1eece0da96534490971d848b260ef30828ac4974a0910431ee3fa9cf.json 600
+{
+  "requestId": "4996e27c1eece0da96534490971d848b260ef30828ac4974a0910431ee3fa9cf",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:02:12.341Z",
+  "savedAt": "1970-01-01T00:02:14.096Z",
+  "durationMs": 1755,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+134096 saved 1/2 sp 2
+134096 send 1
+136923 saved 2/2 ss 3
+136923 done 
+136923 aab
+136923 send 0
+136990 send 1
+138726 saved 1/2 sp 3
+139027 saved 2/2 ss 3
+139027 done 
+139027 bbb
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:16.923Z",
+  "requestId": "aa7cee632cb14e008cf92014ba587cd7b945f923784fb61b78bf2aff81e04b09"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:16.923Z",
+  "requestId": "3f065bfedcbabc276b6c69b8b14d680b14877e2677595440240480e79d07f665"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:16.923Z",
+  "requestId": "3f065bfedcbabc276b6c69b8b14d680b14877e2677595440240480e79d07f665"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/3f065bfedcbabc276b6c69b8b14d680b14877e2677595440240480e79d07f665.json 600
+{
+  "requestId": "3f065bfedcbabc276b6c69b8b14d680b14877e2677595440240480e79d07f665",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:02:16.923Z",
+  "savedAt": "1970-01-01T00:02:18.726Z",
+  "durationMs": 1803,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/aa7cee632cb14e008cf92014ba587cd7b945f923784fb61b78bf2aff81e04b09.json 600
+{
+  "requestId": "aa7cee632cb14e008cf92014ba587cd7b945f923784fb61b78bf2aff81e04b09",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:02:16.923Z",
+  "savedAt": "1970-01-01T00:02:19.027Z",
+  "durationMs": 2104,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+139027 send 0
+139094 send 1
+140493 saved 1/2 sp 2
+140493 fail ["RequestFailure","TypeSafe request failed or timed out","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+140493 -----
+140493 send 0
+141336 saved 1/2 sp 2
+141336 send 1
+143985 saved 2/2 ss 5
+143985 done 
+143985 aaaaa
+--- evaluations/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:21.336Z",
+  "requestId": "17e61c5f30d7a1d1cba44af1d4a0481857a0793cc98c273b6e09444b62e0ab74"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:21.336Z",
+  "requestId": "17e61c5f30d7a1d1cba44af1d4a0481857a0793cc98c273b6e09444b62e0ab74"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:20.493Z",
+  "requestId": "13d9d307e0cec9f975f1d58caba9470df903ea953f75906bc0d0c8b720935a8b"
+}
+
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/ 700
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b.json 600
+{
+  "version": 1,
+  "inputHash": "bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b",
+  "questionHash": "8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-12",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:21.336Z",
+  "requestId": "17e61c5f30d7a1d1cba44af1d4a0481857a0793cc98c273b6e09444b62e0ab74"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:20.493Z",
+  "requestId": "13d9d307e0cec9f975f1d58caba9470df903ea953f75906bc0d0c8b720935a8b"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/13d9d307e0cec9f975f1d58caba9470df903ea953f75906bc0d0c8b720935a8b.json 600
+{
+  "requestId": "13d9d307e0cec9f975f1d58caba9470df903ea953f75906bc0d0c8b720935a8b",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:02:20.493Z",
+  "savedAt": "1970-01-01T00:02:21.336Z",
+  "durationMs": 843,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/17e61c5f30d7a1d1cba44af1d4a0481857a0793cc98c273b6e09444b62e0ab74.json 600
+{
+  "requestId": "17e61c5f30d7a1d1cba44af1d4a0481857a0793cc98c273b6e09444b62e0ab74",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:02:21.336Z",
+  "savedAt": "1970-01-01T00:02:23.985Z",
+  "durationMs": 2649,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+143985 send 0
+146600 fail ["RequestFailure","TypeSafe HTTP 529","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+146600 --
+146600 send 0
+149030 saved 1/1 s 2
+149030 done 
+149030 bb
+--- evaluations/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:26.600Z",
+  "requestId": "fe83713bf6cf398754a62a575b92d86054369274c05f4a967bab9e54a4047510"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:26.600Z",
+  "requestId": "fe83713bf6cf398754a62a575b92d86054369274c05f4a967bab9e54a4047510"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/fe83713bf6cf398754a62a575b92d86054369274c05f4a967bab9e54a4047510.json 600
+{
+  "requestId": "fe83713bf6cf398754a62a575b92d86054369274c05f4a967bab9e54a4047510",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:02:26.600Z",
+  "savedAt": "1970-01-01T00:02:29.030Z",
+  "durationMs": 2430,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+149030 send 0
+150482 saved 1/1 s 3
+150482 done 
+150482 bbb
+150482 send 0
+152269 saved 1/1 s 3
+152269 done 
+152269 bbb
+--- evaluations/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29.json 600
+{
+  "version": 1,
+  "inputHash": "7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2",
+  "questionHash": "bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-2",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:30.482Z",
+  "requestId": "615ac3d4a901d6e998eaaa0bbdd5962407d823b5d9fb44f863d44e92d20344b9"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:30.482Z",
+  "requestId": "615ac3d4a901d6e998eaaa0bbdd5962407d823b5d9fb44f863d44e92d20344b9"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:30.482Z",
+  "requestId": "615ac3d4a901d6e998eaaa0bbdd5962407d823b5d9fb44f863d44e92d20344b9"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/615ac3d4a901d6e998eaaa0bbdd5962407d823b5d9fb44f863d44e92d20344b9.json 600
+{
+  "requestId": "615ac3d4a901d6e998eaaa0bbdd5962407d823b5d9fb44f863d44e92d20344b9",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:02:30.482Z",
+  "savedAt": "1970-01-01T00:02:32.269Z",
+  "durationMs": 1787,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+152269 send 0
+152336 send 1
+152403 send 2
+152470 send 3
+152538 saved 1/7 pspp 3
+152538 send 4
+153011 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":1,"delayMs":1000}
+153523 saved 2/7 ppssp 5
+154011 send 0
+154025 saved 3/7 ppsssp 6
+154078 send 5
+154203 retry {"reason":"TypeSafe HTTP 500","retry":1,"retries":1,"delayMs":1000}
+155203 send 6
+156345 saved 4/7 ppspsss 9
+156633 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":1000}
+156638 saved 5/7 ppsssss 11
+157633 send 1
+157700 send 5
+158072 saved 6/7 spsssss 13
+159135 saved 7/7 sssssss 16
+159135 done 
+159135 bbbaaaaaaaabaaaa
+159135 send 0
+159202 send 1
+159269 send 2
+159336 send 3
+161123 saved 1/7 spsspps 16
+161123 send 4
+161146 saved 2/7 sppspss 16
+161183 saved 3/7 pspspss 16
+161190 send 5
+161415 saved 4/7 psppsss 16
+161633 retry {"reason":"TypeSafe HTTP 429","retry":1,"retries":1,"delayMs":7000}
+161830 saved 5/7 psspsss 16
+168633 send 6
+170633 send 5
+171030 saved 6/7 pssssss 16
+171076 fail ["RequestFailure","TypeSafe HTTP 429","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+171076 ----------------
+--- evaluations/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/ 700
+--- evaluations/184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd/3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9.json 600
+{
+  "version": 1,
+  "inputHash": "184bda82673e99070cf0b22f361586c3850e796587fa945a3decc909929ad3fd",
+  "questionHash": "3bfe923e0819e5f446759aa7206a30f97ad2decf40befd0966186fe553fb50a9",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-21",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "e50d36df815d3ccdee043deb5a0872159210fd54103079c5d45d309ffa60d160"
+}
+
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/ 700
+--- evaluations/1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3/c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85.json 600
+{
+  "version": 1,
+  "inputHash": "1b0ab299388cf0ed23eb3708111896379863f10060b4aa5f161720634cbbe3b3",
+  "questionHash": "c4e576dc3ae72b852e0964cb274900ca167620e3345909d58090096ae7406f85",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-10",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "14c24abfe12a8f985871f960a7a0ab708a24c30daa47b1d4b86e02569818c9ef"
+}
+
+--- evaluations/26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65/ 700
+--- evaluations/26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65/3febbfd12dcee2d5059f3c823aea94fc7f178967136feed6e39faf3580bd4716.json 600
+{
+  "version": 1,
+  "inputHash": "26a8ab8de1b30736189c3decc161e38ac3daad6817133f38ca3c8f6d66603b65",
+  "questionHash": "3febbfd12dcee2d5059f3c823aea94fc7f178967136feed6e39faf3580bd4716",
+  "targetId": "methods:src/5.ts:value",
+  "questionId": "question-51",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:33.523Z",
+  "requestId": "096291416841c6956e0437bf28c50a7f9ea24147af308d26388aed110af47196"
+}
+
+--- evaluations/2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751/ 700
+--- evaluations/2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751/3c35a35872bfbd5b25597d7afd8c4fd00a886bb2fd8d8bc14e298591d28cf101.json 600
+{
+  "version": 1,
+  "inputHash": "2828afbdeedbdec2fbe593c30f7c239604dcb32c842e0a1b52082e872dca5751",
+  "questionHash": "3c35a35872bfbd5b25597d7afd8c4fd00a886bb2fd8d8bc14e298591d28cf101",
+  "targetId": "methods:src/5.ts:value",
+  "questionId": "question-50",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:33.523Z",
+  "requestId": "096291416841c6956e0437bf28c50a7f9ea24147af308d26388aed110af47196"
+}
+
+--- evaluations/40e080f9e6dc6c61158dee8044e7da2f67adaf89478b854e7736fbe31527b22a/ 700
+--- evaluations/40e080f9e6dc6c61158dee8044e7da2f67adaf89478b854e7736fbe31527b22a/e112542e0f033e659edd28a0219a30510324668eb29dbeb616bd7158e0f509e5.json 600
+{
+  "version": 1,
+  "inputHash": "40e080f9e6dc6c61158dee8044e7da2f67adaf89478b854e7736fbe31527b22a",
+  "questionHash": "e112542e0f033e659edd28a0219a30510324668eb29dbeb616bd7158e0f509e5",
+  "targetId": "methods:src/6.ts:value",
+  "questionId": "question-61",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:41.183Z",
+  "requestId": "6144436f2039a2d8677e071c047d4f5735191accf03dcf5d3e40fe7da6167bcc"
+}
+
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/ 700
+--- evaluations/65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720/3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36.json 600
+{
+  "version": 1,
+  "inputHash": "65dfb6f3894b1887ecceda4b39aca34ce4cb843649e1dc823a3f5516af762720",
+  "questionHash": "3563db9d4d46876158833a6057ee8986982ab5c01fd54aeaf9bf51ca618dcb36",
+  "targetId": "methods:src/2.ts:value",
+  "questionId": "question-20",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "e50d36df815d3ccdee043deb5a0872159210fd54103079c5d45d309ffa60d160"
+}
+
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/ 700
+--- evaluations/6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f/1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5.json 600
+{
+  "version": 1,
+  "inputHash": "6dc58d1807ec2a860af2141d67988ca0f8d75ea4623d190b9b17c4c47694d12f",
+  "questionHash": "1c67e01e882951062ed225575d51ab36afd205f7e9cbeed29c9bea693f1934e5",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-11",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "14c24abfe12a8f985871f960a7a0ab708a24c30daa47b1d4b86e02569818c9ef"
+}
+
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/ 700
+--- evaluations/71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9/d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae.json 600
+{
+  "version": 1,
+  "inputHash": "71b4fd1d5a15e049b500ee4dbd4363c1f9912a06bc3ccc8ad551130b310d54f9",
+  "questionHash": "d462c533736b37f1a15c29b18e12c4cc1c4c1f5aff63dee894d7f4bd479ae0ae",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-31",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "aed4cecedde94c5f1c4f393715af4dc4397867a20af8a258353d3be6c4e5a003"
+}
+
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/ 700
+--- evaluations/72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db/eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d.json 600
+{
+  "version": 1,
+  "inputHash": "72ed43e6d652ace420b15d4487ab9aabe1b7b3d57cfc26d4fde932ee7248c4db",
+  "questionHash": "eb1ca068665f503c96392b4a84b55aead3718cee3544654e6c38edcdc876871d",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-30",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "aed4cecedde94c5f1c4f393715af4dc4397867a20af8a258353d3be6c4e5a003"
+}
+
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/ 700
+--- evaluations/7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2/bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29.json 600
+{
+  "version": 1,
+  "inputHash": "7788c1f80817d66503a4acf2e279043f3e9d5d9b9ad4d861ac43d763f8eba5e2",
+  "questionHash": "bf8e5d7ec9e71344f3a11f0369f944305c5347d0061fffa83cd0cc77f0d55f29",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-2",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "ee161b6c63d6948aba2955d218ab087081aba79c5012090dd92b0fca1e06a167"
+}
+
+--- evaluations/8eaa46d74e908aab3086079cfa544e7b035b6f4f50e070f694f2c37d54d5b71e/ 700
+--- evaluations/8eaa46d74e908aab3086079cfa544e7b035b6f4f50e070f694f2c37d54d5b71e/2f198ba4d9d060158ab437f863eb9e771f2e859c42a9880e2a296e0fb1545715.json 600
+{
+  "version": 1,
+  "inputHash": "8eaa46d74e908aab3086079cfa544e7b035b6f4f50e070f694f2c37d54d5b71e",
+  "questionHash": "2f198ba4d9d060158ab437f863eb9e771f2e859c42a9880e2a296e0fb1545715",
+  "targetId": "methods:src/6.ts:value",
+  "questionId": "question-60",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:41.183Z",
+  "requestId": "6144436f2039a2d8677e071c047d4f5735191accf03dcf5d3e40fe7da6167bcc"
+}
+
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/ 700
+--- evaluations/99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9/19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803.json 600
+{
+  "version": 1,
+  "inputHash": "99d3a91e7e87eb4997107275226155498555e34322ffebe829e79cb7daeca5b9",
+  "questionHash": "19674b3e7c957f0c2aaf2deccf3b73e52d4ca80fc62604480067a58e428ca803",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-1",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "ee161b6c63d6948aba2955d218ab087081aba79c5012090dd92b0fca1e06a167"
+}
+
+--- evaluations/ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266/ 700
+--- evaluations/ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266/d5c1da673bca6be6cf5f2653f2e2d00c78ef946b0b9a2c0033d83bfd03c9f610.json 600
+{
+  "version": 1,
+  "inputHash": "ae190cb621361f50a1028a7301964807c786b3c73652ae7200c2ccaa3bbe5266",
+  "questionHash": "d5c1da673bca6be6cf5f2653f2e2d00c78ef946b0b9a2c0033d83bfd03c9f610",
+  "targetId": "methods:src/3.ts:value",
+  "questionId": "question-32",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "aed4cecedde94c5f1c4f393715af4dc4397867a20af8a258353d3be6c4e5a003"
+}
+
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/ 700
+--- evaluations/b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424/716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19.json 600
+{
+  "version": 1,
+  "inputHash": "b828ef009678c422a12b9ce6fa18b86fe16d0bf9cc0c9f5f9b7724633ff29424",
+  "questionHash": "716d622085b322c3391c22fbc564cf19f995ab8ecfeff3cfe1bb51fd214b1b19",
+  "targetId": "methods:src/4.ts:value",
+  "questionId": "question-40",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:41.123Z",
+  "requestId": "2e08636607e203124850b10987d3d5a2df50da9d69eb7f620e473d28c8b12241"
+}
+
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/ 700
+--- evaluations/bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b/8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b.json 600
+{
+  "version": 1,
+  "inputHash": "bbe2222dc3183f9b634c0c50c531720908667599a969a1d1502faf5a57e8d56b",
+  "questionHash": "8164ed7a129c60269cf22b233f29396cd20dcd5d48299f49e8c423edcf1eed5b",
+  "targetId": "methods:src/1.ts:value",
+  "questionId": "question-12",
+  "answer": {
+    "type": "choice",
+    "choice": "a",
+    "confidence": 1,
+    "probabilities": {
+      "a": 1,
+      "b": 0
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "14c24abfe12a8f985871f960a7a0ab708a24c30daa47b1d4b86e02569818c9ef"
+}
+
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/ 700
+--- evaluations/d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69/6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b.json 600
+{
+  "version": 1,
+  "inputHash": "d76f36ed5f851e3d704778cec654530641adf8b0ee3c15c1a6802ba5688b9d69",
+  "questionHash": "6183866a41c96e64305e22bececd8cc80e925df24d27bdcedc0fb78fcaad917b",
+  "targetId": "methods:src/0.ts:value",
+  "questionId": "question-0",
+  "answer": {
+    "type": "choice",
+    "choice": "b",
+    "confidence": 1,
+    "probabilities": {
+      "a": 0,
+      "b": 1
+    }
+  },
+  "model": "jev-1.13.0",
+  "evaluatedAt": "1970-01-01T00:02:39.135Z",
+  "requestId": "ee161b6c63d6948aba2955d218ab087081aba79c5012090dd92b0fca1e06a167"
+}
+
+--- pending/ 700
+--- requests/ 700
+--- requests/096291416841c6956e0437bf28c50a7f9ea24147af308d26388aed110af47196.json 600
+{
+  "requestId": "096291416841c6956e0437bf28c50a7f9ea24147af308d26388aed110af47196",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:41.146Z"
+}
+
+--- requests/14c24abfe12a8f985871f960a7a0ab708a24c30daa47b1d4b86e02569818c9ef.json 600
+{
+  "requestId": "14c24abfe12a8f985871f960a7a0ab708a24c30daa47b1d4b86e02569818c9ef",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:02:39.135Z",
+  "savedAt": "1970-01-01T00:02:41.183Z",
+  "durationMs": 2048,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/2e08636607e203124850b10987d3d5a2df50da9d69eb7f620e473d28c8b12241.json 600
+{
+  "requestId": "2e08636607e203124850b10987d3d5a2df50da9d69eb7f620e473d28c8b12241",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 1,
+  "startedAt": "1970-01-01T00:02:41.123Z",
+  "savedAt": "1970-01-01T00:02:41.830Z",
+  "durationMs": 707,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/6144436f2039a2d8677e071c047d4f5735191accf03dcf5d3e40fe7da6167bcc.json 600
+{
+  "requestId": "6144436f2039a2d8677e071c047d4f5735191accf03dcf5d3e40fe7da6167bcc",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:02:41.183Z",
+  "savedAt": "1970-01-01T00:02:51.030Z",
+  "durationMs": 9847,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/aed4cecedde94c5f1c4f393715af4dc4397867a20af8a258353d3be6c4e5a003.json 600
+{
+  "requestId": "aed4cecedde94c5f1c4f393715af4dc4397867a20af8a258353d3be6c4e5a003",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:02:39.135Z",
+  "savedAt": "1970-01-01T00:02:41.415Z",
+  "durationMs": 2280,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/e50d36df815d3ccdee043deb5a0872159210fd54103079c5d45d309ffa60d160.json 600
+{
+  "requestId": "e50d36df815d3ccdee043deb5a0872159210fd54103079c5d45d309ffa60d160",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "1970-01-01T00:02:39.135Z",
+  "savedAt": "1970-01-01T00:02:41.146Z",
+  "durationMs": 2011,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+--- requests/ee161b6c63d6948aba2955d218ab087081aba79c5012090dd92b0fca1e06a167.json 600
+{
+  "requestId": "ee161b6c63d6948aba2955d218ab087081aba79c5012090dd92b0fca1e06a167",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 3,
+  "startedAt": "1970-01-01T00:02:39.135Z",
+  "savedAt": "1970-01-01T00:02:41.123Z",
+  "durationMs": 1988,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+171076 send 0
+171143 send 1
+171210 send 2
+171277 send 3
+171976 fail ["RequestFailure","TypeSafe HTTP 422","Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume."]
+171976 -----
+--- requests/ 700
+--- requests/8ef77afcf892f5553690276ed7cb6d04f6d7e2cd5c279da074a07de510c2aed9.json 600
+{
+  "requestId": "8ef77afcf892f5553690276ed7cb6d04f6d7e2cd5c279da074a07de510c2aed9",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+
+--- requests/bba644364365570055097d5329497884b67e58f76bf93ea6223f84ba35fcd6e7.json 600
+{
+  "requestId": "bba644364365570055097d5329497884b67e58f76bf93ea6223f84ba35fcd6e7",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+
+--- requests/c8bcf02118ad281f167b2de0a8c6f0e1353ee70aa65529b19ea46d5514fa1cc7.json 600
+{
+  "requestId": "c8bcf02118ad281f167b2de0a8c6f0e1353ee70aa65529b19ea46d5514fa1cc7",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+
+--- requests/cba9cf966e1401080287c7ed717f44a9e23a6a4760d389927d5498be0e564d8d.json 600
+{
+  "requestId": "cba9cf966e1401080287c7ed717f44a9e23a6a4760d389927d5498be0e564d8d",
+  "status": "pending",
+  "startedAt": "1970-01-01T00:02:51.076Z"
+}
+

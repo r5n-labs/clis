@@ -1,0 +1,153 @@
+namespace argus
+
+priv const GODOT_ROOT: str = "."
+priv const GODOT_UNIQUE: str = "%"
+priv const GODOT_AUTOLOAD: str = "*res://"
+
+/// `text`, the content of `project.godot`, with the `res://` path of each autoload by its name.
+/// `failure` says why there are none when the text does not parse.
+priv struct GodotSettings {
+    text: str
+    autoloads: Map<str, str>
+    failure: Option<clikit.Fault>
+}
+
+/// Reads the content of `project.godot`, `""` without one. A review that never looks at a script does
+/// not need it, so a failure is kept for the first one that does.
+priv fn godot_settings(text: str) -> GodotSettings needs { NativeTrees } {
+    match try godot_autoloads(text.clone()) {
+        .Ok(autoloads) => GodotSettings { text: text.clone(), autoloads, failure: .None },
+        .Err(f) => GodotSettings { text: text.clone(), autoloads: Map.new(), failure: .Some(f) },
+    }
+}
+
+/// What the scenes of a project and the autoloads of `settings` say about its scripts,
+/// frameworks/godot/project-links.ts and GodotRuntime.ts. Build it once for a project.
+priv fn godot_runtime(files: SourceFiles, resources: ResourceIndex, settings: GodotSettings) -> ScriptRuntime {
+    let roots: Vec<GodotRoot> = []
+    for file in 0..files.files.len() { roots.push(godot_root(resources.sections[file])) }
+    let scripts = godot_root_scripts(files, roots)
+    let runtime = ScriptRuntime { singletons: settings.autoloads.clone(), attached: Map.new(), scenes: Map.new(), nodes: Map.new() }
+    for file in 0..files.files.len() {
+        let .Some(script) = scripts[file].clone() else { continue }
+        runtime.attached.insert(files.files[file].path.clone(), script.clone())
+        if !files.files[file].path.ends_with(SCENE_EXTENSION) { continue }
+        runtime.nodes.insert((file, GODOT_ROOT.clone()), script.clone())
+        runtime.scenes.push_entry(move script, file)
+        for node in godot_nodes(files.files[file].source, resources.sections[file]) {
+            let on: Option<str> = match node.1 {
+                .Script(path) => .Some(path.clone()),
+                .Instance(path) => if file_place(files, path) is .Some(scene) { scripts[scene].clone() } else { .None },
+                .Bare => .None,
+            }
+            if on is .Some(path) { if !path.is_empty() { runtime.nodes.insert((file, node.0.clone()), path.clone()) } }
+        }
+    }
+    runtime
+}
+
+/// What a node or a resource says about its script: the path of the script, or that of the scene that
+/// it is an instance of.
+@derive(Eq)
+priv enum GodotRoot {
+    Script(str)
+    Instance(str)
+    Bare
+}
+
+/// The `res://` path of each autoload of `project.godot` by its name. One that is not a node, without
+/// the `*`, is left out.
+priv fn godot_autoloads(move configuration: str) -> Map<str, str> needs { NativeTrees } fails { clikit.Fault } {
+    let out: Map<str, str> = Map.new()
+    if configuration.is_empty() { return out }
+    let (sections, _) = parse_resource(GODOT_PROJECT_FILE, move configuration)?
+    let .Some(at) = sections.find_index({ section => section.kind == "autoload" }) else { return out }
+    for property in sections[at].properties.entries() {
+        if property.1.string is .Some(text) { if text.starts_with(GODOT_AUTOLOAD) { out.insert(property.0.clone(), text[1..].clone()) } }
+    }
+    out
+}
+
+/// What the root of a scene or a resource says, when it has exactly one.
+priv fn godot_root(sections: [ResourceSection]) -> GodotRoot {
+    let found: Option<u64> = .None
+    for i in 0..sections.len() {
+        let root = sections[i].kind == "resource" || sections[i].kind == "node" && section_attribute(sections[i], "parent").is_none()
+        if !root { continue }
+        if found.is_some() { return .Bare }
+        found = .Some(i)
+    }
+    if found is .Some(i) { godot_attachment(sections, resource_records(sections), i) } else { .Bare }
+}
+
+/// What the section at `i` is attached to through the external resources of its file.
+priv fn godot_attachment(sections: [ResourceSection], records: Map<(str, str), u64>, i: u64) -> GodotRoot {
+    let script = external_resource_id(sections[i].properties, "script")
+    let named = if script.is_some() { script.clone() } else { external_resource_id(sections[i].attributes, "instance") }
+    let .Some(id) = named else { return .Bare }
+    let .Some(place) = records.lookup(("ext_resource", id)) else { return .Bare }
+    let .Some(path) = project_path(section_attribute(sections[place], "path") ?? "") else { return .Bare }
+    if (script ?? "").is_empty() { .Instance(path) } else { .Script(path) }
+}
+
+priv fn external_resource_id(values: Map<str, ResourceValue>, name: str) -> Option<str> {
+    let .Some(value) = values.get_view(name) else { return .None }
+    let .Some(reference) = value.reference.clone() else { return .None }
+    if reference.kind == .External { .Some(reference.id) } else { .None }
+}
+
+/// The script on the root of each file, through the scenes that it is an instance of. Scenes that are
+/// instances of each other have none. Every file is looked at once.
+priv fn godot_root_scripts(files: SourceFiles, roots: [GodotRoot]) -> Vec<Option<str>> {
+    let scripts: Vec<Option<str>> = Vec.filled(roots.len(), .None)
+    let known: Vec<bool> = Vec.filled(roots.len(), false)
+    for file in 0..roots.len() {
+        let trail: Vec<u64> = []
+        let at = file
+        let script: Option<str> = loop {
+            if known[at] { break scripts[at].clone() }
+            known[at] = true
+            trail.push(at)
+            match roots[at] {
+                .Script(path) => break .Some(path.clone()),
+                .Bare => break .None,
+                .Instance(path) => {
+                    let .Some(next) = file_place(files, path) else { break .None }
+                    at = next
+                },
+            }
+        }
+        for place in trail { scripts[place] = script.clone() }
+    }
+    scripts
+}
+
+/// The nodes of the scene `source` below its root by the paths that a script finds them with, those
+/// left out that share a path. `%Name` finds a node whose name is unique in the scene.
+priv fn godot_nodes(source: str, sections: [ResourceSection]) -> Vec<(str, GodotRoot)> {
+    let records = resource_records(sections)
+    let nodes: Map<str, Vec<u64>> = Map.new()
+    for i in 0..sections.len() {
+        if sections[i].kind != "node" && sections[i].kind != "resource" { continue }
+        let name = section_attribute(sections[i], "name")
+        if name is .Some(text) { if is_unique_godot_node(source, sections[i]) { nodes.push_entry("$GODOT_UNIQUE$text", i) } }
+        let .Some(path) = godot_node_path(section_attribute(sections[i], "parent"), name) else { continue }
+        if !path.starts_with(GODOT_UNIQUE) && path != GODOT_ROOT { nodes.push_entry(path, i) }
+    }
+    let out: Vec<(str, GodotRoot)> = []
+    for node in nodes.entries() {
+        if node.1.len() == 1 { out.push((node.0.clone(), godot_attachment(sections, records, node.1[0]))) }
+    }
+    out
+}
+
+priv fn is_unique_godot_node(source: str, section: ResourceSection) -> bool {
+    if section.properties.get_view("unique_name_in_owner") is .Some(value) { span_text(source, value.text) == "true" } else { false }
+}
+
+/// The path from the root to the node `name` below `parent`. One that the scene does not give is
+/// written as TypeScript writes it.
+priv fn godot_node_path(parent: Option<str>, name: Option<str>) -> Option<str> {
+    if parent == .Some(GODOT_ROOT) { return name.clone() }
+    .Some("${parent ?? "undefined"}/${name ?? "undefined"}")
+}

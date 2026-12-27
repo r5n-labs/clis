@@ -1,0 +1,129 @@
+namespace argus
+
+/// What reads a file: the adapters that composition/analysis.ts registers. The set is closed, so
+/// whatever differs between them is a `match` over this.
+@derive(Copy, Eq)
+priv enum SourceKind {
+    Script
+    TypeScript
+    Catalogue
+    Resource
+    Text
+}
+
+/// What a file holds for its language beside its targets.
+priv enum SourceSymbols {
+    Classes(ScriptSymbols)
+    Module(TsModule)
+    Sections(Vec<ResourceSection>)
+    Bare
+}
+
+/// A file as its language reads it, `parse` in AnalysisRegistry.ts.
+priv struct ParsedSource {
+    kind: SourceKind
+    file: SourceFile
+    symbols: SourceSymbols
+}
+
+priv fn source_kind(path: str) -> SourceKind {
+    if path.ends_with(SCRIPT_EXTENSION) { return .Script }
+    if is_typescript_path(path) { return .TypeScript }
+    if path.ends_with(".po") { return .Catalogue }
+    if path.ends_with(".tres") || path.ends_with(SCENE_EXTENSION) { return .Resource }
+    .Text
+}
+
+priv fn parse_source(path: str, move source: str) -> ParsedSource needs { NativeTrees } fails { clikit.Fault } {
+    let kind = source_kind(path)
+    match kind {
+        .Script => {
+            let ScriptFile { file, symbols } = parse_script_file(path, move source)?
+            ParsedSource { kind, file, symbols: .Classes(symbols) }
+        },
+        .TypeScript => {
+            let (file, module) = parse_typescript(path, move source)?
+            ParsedSource { kind, file, symbols: .Module(module) }
+        },
+        .Catalogue => ParsedSource { kind, file: parse_catalogue_file(path, move source)?, symbols: .Bare },
+        .Resource => {
+            let ResourceFile { file, sections } = parse_resource_file(path, move source)?
+            ParsedSource { kind, file, symbols: .Sections(sections) }
+        },
+        .Text => plain_source(path, move source),
+    }
+}
+
+/// The file as text, `parseText` in AnalysisRegistry.ts.
+priv fn plain_source(path: str, move source: str) -> ParsedSource {
+    ParsedSource { kind: .Text, file: plain_text_file(path, move source), symbols: .Bare }
+}
+
+/// What each language knows of the files of one project, `createContext` of its adapter. An index is
+/// made once and answers for every target of a run.
+///
+/// `translations` is there once a translation was asked about.
+priv struct ProjectIndexes {
+    typescript: TsProject
+    resources: ResourceIndex
+    scripts: ScriptIndex
+    settings: GodotSettings
+    translations: Option<TranslationIndexes> = .None
+}
+
+/// What only translations need: the entries of every catalogue, what reads the files of the project in
+/// the order in which each comes first, and the methods that write a literal in each language.
+priv struct TranslationIndexes {
+    entries: TranslationIndex
+    kinds: Vec<SourceKind>
+    scripts: LiteralIndex
+    modules: LiteralIndex
+}
+
+/// Fails for a language that cannot answer in this project, `context` in AnalysisRegistry.ts: scripts,
+/// when `project.godot` is broken. Everything else in the project can be judged all the same.
+priv fn check_language(indexes: ProjectIndexes, kind: SourceKind) fails { clikit.Fault } {
+    if kind != .Script { return }
+    if indexes.settings.failure is .Some(f) { fail f.clone() }
+}
+
+/// `target` with what it rests on, `select` of the references of `kind`. None for a language that
+/// follows no references, and for a target that its index does not hold.
+priv fn select_references(mut indexes: ProjectIndexes, kind: SourceKind, files: SourceFiles, modules: [TsModule], target: SourceTarget, options: ReferenceOptions) -> Option<ReferenceSelection> {
+    match kind {
+        .Script => select_script(mut indexes.scripts, files, target, options),
+        .TypeScript => typescript_selection(mut indexes.typescript, modules, target, options),
+        .Resource => .Some(select_resource(indexes.resources, files, target, options)),
+        .Catalogue | .Text => .None,
+    }
+}
+
+/// The methods that call `target`, `usages` of the references of `kind`. None for a language that
+/// follows no references.
+priv fn reference_usages(mut indexes: ProjectIndexes, kind: SourceKind, files: SourceFiles, modules: [TsModule], target: SourceTarget) -> Option<Vec<TargetPlace>> {
+    match kind {
+        .Script => .Some(script_usages(mut indexes.scripts, files, target)),
+        .TypeScript => .Some(typescript_usages(mut indexes.typescript, modules, files, target)),
+        .Resource => .Some([]),
+        .Catalogue | .Text => .None,
+    }
+}
+
+/// What the file at `path` declares without its methods, `declarations` of the context of `kind`.
+priv fn source_declarations(indexes: ProjectIndexes, kind: SourceKind, files: SourceFiles, modules: [TsModule], path: str) -> Option<str> {
+    match kind {
+        .Script => script_declarations(indexes.scripts, files, path),
+        .TypeScript => typescript_declarations(indexes.typescript, modules, path),
+        .Resource | .Catalogue | .Text => .None,
+    }
+}
+
+/// Where files of `kind` use `literal`, `literalUsages` of the context of `kind`.
+priv fn literal_places(indexes: ProjectIndexes, known: TranslationIndexes, kind: SourceKind, literal: str) -> Vec<TargetPlace> {
+    match kind {
+        .Script => literal_usages(known.scripts, literal),
+        .TypeScript => literal_usages(known.modules, literal),
+        .Resource => resource_usages(indexes.resources, literal),
+        .Catalogue | .Text => [],
+    }
+}

@@ -240,7 +240,7 @@ test "update: an answer of the registry is read as in TypeScript" {
 
 /// Where an ari may run from.
 priv const ENTRY_CASES: [str; 16] = [
-    "/home/u/.bun/install/global/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/npm-prefix/lib/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/Library/pnpm/global/5/.pnpm/@r5n+ariadne@0.17.1/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/.config/yarn/global/node_modules/@r5n/ariadne/dist/cli.js", "/work/clis/packages/ariadne/src/cli.ts", "", "/",
+    "/home/u/.bun/install/global/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/npm-prefix/lib/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/Library/pnpm/global/5/.pnpm/@r5n+ariadne@0.17.1/node_modules/@r5n/ariadne/dist/cli.js", "/home/u/.config/yarn/global/node_modules/@r5n/ariadne/dist/cli.js", "/work/clis/checkout/src/cli.ts", "", "/",
     "/home/u/.bun/install/global/node_modules/@r5n/ariadne", "/home/u/.bun/install/global/node_modules/@r5n/other/lib/node_modules/@r5n/ariadne/x", "/yarn/global/pnpm/global/x", "/pnpm/global/lib/node_modules/@r5n/ariadne/x", "/yarn/global/lib/node_modules/@r5n/ariadne/x", "/pnpm/globals/x", "yarn/global/x", "/project/node_modules/@r5n/ariadne/dist/cli.js", "/.bun/install/global/node_modules/@r5n/ariadne/yarn/global/",
 ]
 
