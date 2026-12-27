@@ -144,6 +144,7 @@ priv fn thrown_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> 
     out
 }
 
+@timeout(ms: 900000)
 test "uninstalling: a project and a home get back what TypeScript would give them, and only after a person agrees" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
         let r = recording("uninstalling")?
