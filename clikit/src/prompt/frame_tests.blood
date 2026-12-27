@@ -52,8 +52,8 @@ test "clikit: prompt frames show a hint below a label that leaves it no room" {
     assert plain(a, 43, 24) == "? Do?\n  › a label with many words\n      Start all of it\n    leave\n  KEYS"
     assert plain(a, 43, 6) == "? Do?\n  › a label with many words\n      Start all of it\n    leave\n  KEYS"
     assert plain(a, 43, 5) == "? Do?\n  › a label with many words  Start all of…\n    leave\n  KEYS"
-    assert plain(a, 14, 24) == "? Do?\n  › a label wi…\n      Start\n      all of\n      it\n    leave\n  KEYS"
-    assert plain(a, 14, 7) == "? Do?\n  › a label wi…\n      Start\n      all o…\n    leave\n  KEYS"
+    assert plain(a, 14, 24) == "? Do?\n  › a label w…\n      Start\n      all of\n      it\n    leave\n  KEYS"
+    assert plain(a, 14, 7) == "? Do?\n  › a label w…\n      Start\n      all of…\n    leave\n  KEYS"
     a.list.many = true
     a.list.ticked = [true, false]
     assert plain(a, 43, 24) == "? Do?\n  › [x] a label with many words\n          Start all of it\n    [ ] leave\n  KEYS"

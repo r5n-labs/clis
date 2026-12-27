@@ -1,5 +1,10 @@
 namespace argus
 
+/// The box of a ticked choice, as long as that of an unticked one.
+priv const TICKED: str = "[x] "
+/// The one question that opens with ticked choices that have hints.
+priv const TICKED_QUESTION: str = "Flagged answers"
+
 /// One step of a course, as `cli-course` of `scripts/reference-cli.ts` takes it.
 priv struct ShellStep {
     action: str
@@ -305,7 +310,8 @@ priv fn with_named_causes(text: str) -> str {
     if named.is_empty() { text.clone() } else { pretty_json(object_of([("error", object_of(named))])) }
 }
 
-/// Runs the program with `args` at a terminal, where a person makes the moves in `text`.
+/// Runs the program with `args` at a terminal, where a person makes the moves in `text`. At `TICKED_QUESTION`
+/// the pointer first visits each of the three choices, because only the one under it shows its hint.
 priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let moves: Vec<clikit.Move> = []
     let asked = ""
@@ -329,7 +335,13 @@ priv fn shell_visit(root: str, args: [str], text: str) -> Vec<str> needs { std.s
         if !asked.is_empty() { moves.push(clikit.typed(if left { "✗ $asked" } else { "✓ $asked" }, "")) }
         asked = parts[0].clone()
         left = keys.ends_with(clikit.ESCAPE)
-        moves.push(clikit.typed("? $asked", keys))
+        if asked == TICKED_QUESTION {
+            moves.push(clikit.typed("? $asked", ""))
+            for step in [clikit.DOWN, ARROW_UP, ARROW_UP, clikit.DOWN] { moves.push(clikit.typed("› [", step)) }
+            moves.push(clikit.typed("› [", keys))
+        } else {
+            moves.push(clikit.typed("? $asked", keys))
+        }
     }
     let argv: Vec<str> = [built_argus()?]
     for arg in args { argv.push(arg.clone()) }
@@ -379,6 +391,7 @@ priv fn transcript_of(screen: str) -> str {
                     next.rows.push(choice_line(line))
                 }
             }
+            if question.is_drawn && row.starts_with("› [") { next.rows = with_ticked_hint(question.rows, choice_line(line)) }
             if question.is_text && row.starts_with("! ") && !question.rows.contains(row) { next.rows.push(row) }
             open = .Some(next)
             continue
@@ -409,8 +422,18 @@ priv fn joined_words(text: str) -> str {
     joined(words, " ")
 }
 
-/// The row of a choice or of a typed text, a placeholder without its brackets: the hint of a choice only under the pointer
-/// or beside a tick, in brackets.
+/// `rows` with the hint that `seen`, the choice under the pointer, shows for a ticked one: TypeScript shows the hints of
+/// all ticked choices at once.
+priv fn with_ticked_hint(rows: [str], seen: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in rows {
+        let is_seen = row.starts_with(TICKED) && seen[TICKED.len()..].starts_with("${row[TICKED.len()..]} (")
+        out.push(if is_seen { "$TICKED${seen[TICKED.len()..]}" } else { row.clone() })
+    }
+    out
+}
+
+/// The row of a choice or of a typed text, a placeholder without its brackets and a hint in brackets.
 priv fn choice_line(row: str) -> str {
     let typed = js_trimmed(row)
     if typed == "›" { return "›" }
@@ -419,7 +442,7 @@ priv fn choice_line(row: str) -> str {
     let label = js_trimmed(row.replace("› ", "  "))
     let gap: u64 = label.find("  ") ?? label.len()
     let hint = js_trimmed(label[gap..])
-    let shown = if (here || label.starts_with("[x]")) && !hint.is_empty() { "${label[..gap]} (${hint})" } else { label[..gap].clone() }
+    let shown = if !hint.is_empty() { "${label[..gap]} (${hint})" } else { label[..gap].clone() }
     let many = shown.starts_with("[")
     if here && !many { "› $shown" } else { shown }
 }
