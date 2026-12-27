@@ -103,6 +103,7 @@ priv fn setup_step(root: str, name: str, args: [std.json.Value]) -> Option<std.j
             if move read_user_manifest()? is .Some(manifest) { rewrite_user_manifest(manifest_with(manifest, args)?)? }
             .None
         },
+        "show" => .Some(clikit.opt_json(if exists_at(join_path(root, first)) { .Some(read_file(join_path(root, first))?) } else { .None })),
         "takeDirectories" => .Some(texts_json(take_created_directories()?)),
         "trust" => {
             let project = join_path(root, TEST_PROJECT)
@@ -112,7 +113,9 @@ priv fn setup_step(root: str, name: str, args: [std.json.Value]) -> Option<std.j
         },
         "userSkill" => .Some(js_list([clikit.str_json(user_skill_path(user_skill_named(first)?)?), .Bool(managed_state(user_skill_file(user_skill_named(first)?)?)?)])),
         "with" => {
-            let env = fixture_env(root, [("HOME", join_path(root, TEST_HOME)), (first, second.replace("<root>", root))]) catch { _ => fail plain_fault("No environment holds $second") }
+            let given: Vec<(str, str)> = [(first.clone(), second.replace("<root>", root))]
+            if first != "HOME" { given.push(("HOME", join_path(root, TEST_HOME))) }
+            let env = fixture_env(root, given) catch { _ => fail plain_fault("No environment holds $second") }
             provide { std.sys.Env.Fixed(env) } {
                 require_user_files_inside(root)?
                 setup_step(root, third, args[3..].to_vec())?

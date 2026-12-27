@@ -41,6 +41,11 @@ priv const USER_SETUP_STORY: str = r##"
 ["writeManifest",["cursor"],["claude","agents"],"0.17.1",1767607200000]
 ["probes",["user"],{"agent":null,"workspace":false}]
 ["probes",["user"],{"agent":"copilot","workspace":false}]
+["installSkill","claude"]
+["probes",["user"],{"agent":null,"workspace":false}]
+["writeManifest",["gemini","claude"],["claude","agents"],"0.17.1",1767607200000]
+["probes",["user"],{"agent":null,"workspace":false}]
+["remove","files/home/.claude"]
 ["writeManifest",["gemini","claude"],[],"0.17.1",1767607200000]
 ["probes",["user"],{"agent":null,"workspace":false}]
 ["writeManifest",["claude","claude"],["claude","claude"],"0.17.1",1767607200000]
@@ -221,9 +226,9 @@ priv const UPDATE_SETUP_STORY: str = r##"
 "##
 
 /// Settings of git that put the hooks elsewhere, may do so, or only look like it.
-priv const GIT_SETTINGS: [str; 24] = [
+priv const GIT_SETTINGS: [str; 25] = [
     "[core]\n\thooksPath = x\n", "[CORE]\nHooksPath=x", "# hookspath", "[include]", "  [ include ]", "\n\n\t[\n include", "[includeIf \"x\"]", "[INCLUDE]", "x [include]", "[core] [include]", "[core]\n\n[include]", "[core]\r[include]",
-    "[core]\u{2028}[include]", "[core]\u{2029} [include]", "[core]\u{b}[include]", "[[include]", "\n[\n[include]", "[ inclu", "include", "\u{a0}[include]", "a\n\u{3000}[\u{feff}include", "[\u{131}nclude]", "hook\u{17f}path", "",
+    "[core]\u{2028}[include]", "[core]\u{2029} [include]", "[core]\u{b}[include]", "[[include]", "\n[\n[include]", "[ inclu", "include", "\u{a0}[include]", "a\n\u{3000}[\u{feff}include", "[\u{131}nclude]", "hook\u{17f}path", "[core]\n\thoo\u{212a}sPath = x", "",
 ]
 
 test "setup: every problem of a user and of a project is told as in TypeScript" {

@@ -42,6 +42,12 @@ priv const LEGACY_MCP_TEXTS: [str; 22] = [
     "model = \"o3\"\n",
 ]
 
+/// Blocks at the ends of a text, and line breaks of every kind around them.
+priv const TOML_EDGES: [str; 8] = [
+    "a\n# ari:begin\nx\n# ari:end\r", "a\r\n\r\n# ari:begin\r\nx\r\n# ari:end\r\nb\r\n", "a\r\n\n# ari:begin\n# ari:end\n\nb", "a\n\r\n# ari:begin\r\n# ari:end\r\n\r\nb",
+    " \n# ari:begin\n# ari:end\n\n", "\u{feff}\n# ari:begin\n# ari:end", "\n\n# ari:begin\n# ari:end\r\r\n", "\u{85}# ari:begin\n# ari:end\u{85}",
+]
+
 /// The steps in `text`, one JSON list on each line.
 priv fn steps_in(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
     let out: Vec<std.json.Value> = []
@@ -138,6 +144,25 @@ priv const LEGACY_SKILL_STORY: str = r##"
 ["removeOldSkill","codex","user","ariadne-design","canonical",true]
 ["link","files/home/.gemini/skills/ariadne","../../../away/gone"]
 ["legacySkills","gemini","user"]
+["remove","files/home/.agents"]
+["remove","files/home/.claude"]
+["makeDirectory","files/home/elsewhere/skills/own"]
+["makeDirectory","files/home/.cursor/skills/ariadne-design/inner"]
+["makeDirectory","files/home/.cursor/skills/own"]
+["link","files/home/.agents","elsewhere"]
+["makeDirectory","files/home/.claude/skills"]
+["link","files/home/.claude/skills/ariadne","../../elsewhere/skills/own"]
+["link","files/home/.claude/skills/ariadne-design","../../.cursor/skills/ariadne-design/inner"]
+["link","files/home/.claude/skills/ariadne-review","../../.cursor/skills/own"]
+["link","files/home/.claude/skills/ariadne-memory","../../elsewhere"]
+["legacySkills","claude","user"]
+["remove","files/project"]
+["makeDirectory","files/project/a/b"]
+["emptyDirectories","project","a/b"]
+["put","files/home/servers.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]
+["link","files/project/.mcp.json","../home/servers.json"]
+["detectLegacy","project"]
+["legacyMcp","claude","project"]
 "##
 
 /// The file that Claude Code keeps for itself, in the home and where a variable puts it.
@@ -210,6 +235,7 @@ test "legacy: the block of ari 0.7 is found in settings and taken out as in Type
         defer std.r#test.TempDir.close_quiet(move t)
         let texts: Vec<str> = []
         for text in LEGACY_MCP_TEXTS { texts.push(text.clone()) }
+        for text in TOML_EDGES { texts.push(text.clone()) }
         let g = std.rand.seeded(20261227)
         for _ in 0..live_rounds(4_000) + 400 { texts.push(thrown_toml_text(mut g)) }
         let given: Vec<str> = []
@@ -236,6 +262,7 @@ test "legacy: the files of ari 0.7 are found and taken away as in TypeScript, al
         for (agent, _) in HOOK_AGENTS { if agent != "copilot" { assert_same_managed(mut r, "servers of $agent", dir, legacy_mcp_story(agent))? } }
         assert_same_managed(mut r, "skills", dir, steps_in(LEGACY_SKILL_STORY)?)?
         assert_same_managed(mut r, "claude state", dir, steps_in(CLAUDE_STATE_STORY)?)?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("HOME", dir.clone()), ("CLAUDE_CONFIG_DIR", "")])?) } { assert claude_state_files()? == [join_path(dir, ".claude.json")] }
         let sizes: Vec<std.json.Value> = []
         for size in [MAX_LEGACY_BYTES, MAX_LEGACY_BYTES + 1] {
             sizes.push(js_list([clikit.str_json("fill"), clikit.str_json("files/project/.mcp.json"), clikit.str_json(LEGACY_MCP_TEXTS[3]), count_json(size)]))

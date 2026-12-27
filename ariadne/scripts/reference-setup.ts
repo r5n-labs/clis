@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
@@ -164,6 +164,7 @@ export async function setupActs(places: Places, viewOf: (name: string) => View):
       const read = manifest.readUserManifest(env);
       if (read !== null) manifest.rewriteUserManifest({ ...read, agents, skills: wanted }, env);
     },
+    show: (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : null),
     takeDirectories: () => directories.takeCreatedDirectories(env),
     trust: () => {
       const config = readConfig(project);

@@ -21,6 +21,14 @@ true ok "model = \"o3\"\n"
 true ok null
 true refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
 false ok "model = \"o3\"\n"
+true ok "a\n\r"
+true ok "a\r\nb\r\n"
+true ok "a\r\n\nb"
+true ok "a\n\r\n\r\nb"
+true ok null
+true ok null
+true ok null
+false ok "# ari:begin\n# ari:end"
 false refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
 true refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
 true ok "# ari:beginning\r\n# ari:beginning\rmodel = \"o3\"\r\n \r\n#ari:end"
@@ -391,11 +399,3 @@ true ok null
 true refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
 true refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
 false refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
-false refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
-false ok "# ari:end\r# ari:begin\ncommand = \"ari\""
-true refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
-true refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
-true refused "a.toml has a damaged ari block: expect one '# ari:begin' line followed by one '# ari:end' line" | "Remove the ari marker lines and the lines between them from a.toml, then run the command again"
-false ok " \n# ari:beginning\n \n \n\nx # ari:begin\r\n"
-false ok ""
-false ok "\t# ari:begin \r[mcp_servers.ari]"

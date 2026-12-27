@@ -21,7 +21,6 @@ priv fn user_manifest_path() -> str needs { UserPlaces } fails { clikit.Fault } 
 
 /// `userManifestOf`: other members than the known ones do not matter.
 priv fn user_manifest_of(value: std.json.Value) -> UserManifest fails { ValidationError } {
-    let _ = require_object(.Some(value), "the file")?
     UserManifest {
         agents: read_list(field(value, "agents"), "agents") { item, path => read_enum(HOOK_AGENTS, item, path)? }?,
         ari_version: read_string(field(value, "ariVersion"), "ariVersion")?,

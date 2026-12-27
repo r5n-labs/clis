@@ -76,7 +76,7 @@ priv fn legacy_mcp_file(target: LegacyMcpTarget, scope: ScopeBase) -> Option<Leg
 /// `holdsAriServer`: whether `settings` start the server of ari 0.7.
 priv fn holds_ari_server(settings: std.json.Value) -> bool {
     let .Some(servers) = member_of(settings, MCP_SERVERS_KEY) else { return false }
-    servers.is_object() && is_ari_server(member_value(json_members(servers), MCP_SERVER_NAME))
+    is_ari_server(member_value(json_members(servers), MCP_SERVER_NAME))
 }
 
 /// `isAriServer`: whether `value` runs `ari mcp serve`, with whatever options.

@@ -2,7 +2,7 @@ namespace ariadne
 
 /// Texts for the columns: short and long ones, wide ones, and ones with what nobody sees.
 priv const SHOWN_TEXTS: [str; 14] = [
-    "", "git", "agent binaries", "a name of twenty-five cells", "a name of twenty-six cells.", "a name that is longer than its column", "\u{65e5}\u{672c}\u{8a9e}", "e\u{301}clair", "\u{1f468}\u{200d}\u{1f4bb} work", "tab\there", "two\nlines", "\u{1b}[31mred",
+    "", "git", "agent binaries", "twenty-five visible cells", "the twenty-six cells shown", "a name that is longer than its column", "\u{65e5}\u{672c}\u{8a9e}", "e\u{301}clair", "\u{1f468}\u{200d}\u{1f4bb} work", "tab\there", "two\nlines", "\u{1b}[31mred",
     "\u{202e}hidden", "Run 'ari install'",
 ]
 /// What a terminal shows in no cell, in one or in two.

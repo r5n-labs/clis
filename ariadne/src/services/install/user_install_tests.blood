@@ -49,6 +49,34 @@ priv const USER_INSTALL_STORY: str = r##"
 ["with","CLAUDE_CONFIG_DIR","<root>/files/claude","installSkill","claude"]
 "##
 
+/// What the files hold that ari writes for a user, a home that is not there yet, and what goes first.
+priv const USER_FILES_STORY: str = r##"
+["with","HOME","<root>/files/nobody","missingDirectories",["files/nobody/.claude/skills/ari/SKILL.md","files/nobody/top","files/x"]]
+["writeManifest",["codex","claude"],["claude"],"0.17.1",1767607200000]
+["show","files/home/.ari/user-install.json"]
+["writeManifest",["codex","claude"],["claude"],"0.17.1",1767693600000]
+["show","files/home/.ari/user-install.json"]
+["rewriteManifest",["codex"],[]]
+["show","files/home/.ari/user-install.json"]
+["put","files/home/.ari/user-install.json","{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"schema\":2,\"installedAt\":\"x\"}"]
+["writeManifest",[],[],"1",1767607200000]
+["show","files/home/.ari/user-install.json"]
+["put","files/home/.ari/receipts/user-directories.json","[\"/b\",\"/a\",\"/b\"]"]
+["recordDirectories",[]]
+["show","files/home/.ari/receipts/user-directories.json"]
+["recordDirectories",["files/home/z"]]
+["show","files/home/.ari/receipts/user-directories.json"]
+["makeDirectory","files/home/made/one/two"]
+["makeDirectory","files/home/made/three"]
+["removeCreated",["files/home/made","files/home/made/three","files/home/made/one","files/home/made/one/two"]]
+["show","files/home/made"]
+["makeDirectory","files/away/skills"]
+["link","files/home/.agents","../away"]
+["userSkill","agents"]
+["installSkill","agents"]
+["userSkill","agents"]
+"##
+
 /// The texts of a manifest that ari may find.
 priv const MANIFEST_TEXTS: [str; 22] = [
     "{\"agents\":[],\"skills\":[],\"ariVersion\":\"\",\"schema\":1,\"installedAt\":\"\"}",
@@ -151,6 +179,7 @@ test "user-install: the skills, the manifest and the made directories of a user 
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_managed(mut r, "install", dir, steps_in(USER_INSTALL_STORY)?)?
+        assert_same_managed(mut r, "files", dir, steps_in(USER_FILES_STORY)?)?
         assert_same_managed(mut r, "manifests", dir, manifest_story())?
         let g = std.rand.seeded(77)
         for i in 0..2u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_install_story(mut g, 40))? }

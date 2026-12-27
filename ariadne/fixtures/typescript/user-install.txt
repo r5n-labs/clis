@@ -111,6 +111,68 @@ files/home/.claude/skills/ari/SKILL.md open "# mine\n"
 files/home/.linked link ../away/empty
 files/project open directory
 files/state open directory
+=== files
+with ["HOME","<root>/files/nobody","missingDirectories",["files/nobody/.claude/skills/ari/SKILL.md","files/nobody/top","files/x"]]
+ok ["<dir>/files/nobody/.ari","<dir>/files/nobody/.ari/receipts","<dir>/files/nobody/.claude","<dir>/files/nobody/.claude/skills","<dir>/files/nobody/.claude/skills/ari"]
+writeManifest [["codex","claude"],["claude"],"0.17.1",1767607200000]
+ok ["created","created"]
+show ["files/home/.ari/user-install.json"]
+ok "{\n  \"agents\": [\n    \"codex\",\n    \"claude\"\n  ],\n  \"skills\": [\n    \"claude\"\n  ],\n  \"ariVersion\": \"0.17.1\",\n  \"schema\": 1,\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\"\n}\n"
+writeManifest [["codex","claude"],["claude"],"0.17.1",1767693600000]
+ok ["unchanged","unchanged"]
+show ["files/home/.ari/user-install.json"]
+ok "{\n  \"agents\": [\n    \"codex\",\n    \"claude\"\n  ],\n  \"skills\": [\n    \"claude\"\n  ],\n  \"ariVersion\": \"0.17.1\",\n  \"schema\": 1,\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\"\n}\n"
+rewriteManifest [["codex"],[]]
+ok nothing
+show ["files/home/.ari/user-install.json"]
+ok "{\n  \"agents\": [\n    \"codex\"\n  ],\n  \"ariVersion\": \"0.17.1\",\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"schema\": 1,\n  \"skills\": []\n}\n"
+put ["files/home/.ari/user-install.json","{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"schema\":2,\"installedAt\":\"x\"}"]
+ok nothing
+writeManifest [[],[],"1",1767607200000]
+ok ["updated","updated"]
+show ["files/home/.ari/user-install.json"]
+ok "{\n  \"agents\": [],\n  \"skills\": [],\n  \"ariVersion\": \"1\",\n  \"schema\": 1,\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\"\n}\n"
+put ["files/home/.ari/receipts/user-directories.json","[\"/b\",\"/a\",\"/b\"]"]
+ok nothing
+recordDirectories [[]]
+ok nothing
+show ["files/home/.ari/receipts/user-directories.json"]
+ok "[\"/b\",\"/a\",\"/b\"]"
+recordDirectories [["files/home/z"]]
+ok nothing
+show ["files/home/.ari/receipts/user-directories.json"]
+ok "[\"/b\",\"/a\",\"/b\"]"
+makeDirectory ["files/home/made/one/two"]
+ok nothing
+makeDirectory ["files/home/made/three"]
+ok nothing
+removeCreated [["files/home/made","files/home/made/three","files/home/made/one","files/home/made/one/two"]]
+ok nothing
+show ["files/home/made"]
+ok null
+makeDirectory ["files/away/skills"]
+ok nothing
+link ["files/home/.agents","../away"]
+ok nothing
+userSkill ["agents"]
+ok ["<dir>/files/away/skills/ari/SKILL.md",false]
+installSkill ["agents"]
+ok "created"
+userSkill ["agents"]
+ok ["<dir>/files/away/skills/ari/SKILL.md",true]
+files/away open directory
+files/away/skills open directory
+files/away/skills/ari open directory
+files/away/skills/ari/SKILL.md open "---\nname: ari\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\n---\n<!-- ari:user-skill -->\n\n# Working with ari\n\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\n\n1. Run `ari next` and follow the one action it prints.\n2. Change only the files inside the active task's scope.\n3. Run `ari check` to evaluate the gates of the current stage.\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\n\n- Reload the context of the active task with `ari context`.\n- Record what you learn with `ari note \"<text>\"`. Never record tokens or credentials.\n- When only a person can decide, run `ari task <id> --block \"<question>\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\n- `ari --help --json` describes every command.\n\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\n"
+files/home open directory
+files/home/.agents link ../away
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-directories.json open "[\"/b\",\"/a\",\"/b\"]"
+files/home/.ari/receipts/user-skills.json private "{\"<dir>/files/away/skills/ari/SKILL.md\":{\"installed\":\"---\\nname: ari\\ndescription: Work through ari's task loop in a repository that holds an .ari/ directory. Use it when the session brief names ari, when a task contract under .ari/tasks/ governs the change, or when you are asked to plan, check, finish or record work that ari tracks.\\n---\\n<!-- ari:user-skill -->\\n\\n# Working with ari\\n\\nari tracks work in this repository as tasks. Each task has a contract: the files it may change, its acceptance criteria and the checks that ari runs itself. Work in this loop:\\n\\n1. Run `ari next` and follow the one action it prints.\\n2. Change only the files inside the active task's scope.\\n3. Run `ari check` to evaluate the gates of the current stage.\\n4. Run `ari done`; it records the evidence and advances the task. Fix what it reports and run it again.\\n\\n- Reload the context of the active task with `ari context`.\\n- Record what you learn with `ari note \\\"<text>\\\"`. Never record tokens or credentials.\\n- When only a person can decide, run `ari task <id> --block \\\"<question>\\\"`, file the answer that you suggest, or the reason for a changed contract, with `ari propose`, tell the person the one command that it prints, and stop.\\n- `ari --help --json` describes every command.\\n\\nOnly people decide: never run `ari memory --restore`, `ari install --signing` or `ari install --presence`, and start `ari approve` only when the session start says that you may.\\n\",\"original\":null}}\n"
+files/home/.ari/user-install.json private "{\n  \"agents\": [],\n  \"skills\": [],\n  \"ariVersion\": \"1\",\n  \"schema\": 1,\n  \"installedAt\": \"2026-01-05T10:00:00.000Z\"\n}\n"
+files/project open directory
+files/state open directory
 === manifests
 put ["files/home/.ari/user-install.json","{\"agents\":[],\"skills\":[],\"ariVersion\":\"\",\"schema\":1,\"installedAt\":\"\"}"]
 ok nothing

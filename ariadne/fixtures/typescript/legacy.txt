@@ -2354,42 +2354,77 @@ link ["files/home/.gemini/skills/ariadne","../../../away/gone"]
 ok nothing
 legacySkills ["gemini","user"]
 ok [[".gemini/skills/ariadne/SKILL.md",false,"in-place"],[".gemini/skills/ariadne-design/SKILL.md",false,"in-place"],[".gemini/skills/ariadne-contract/SKILL.md",false,"in-place"],[".gemini/skills/ariadne-implement/SKILL.md",false,"in-place"],[".gemini/skills/ariadne-review/SKILL.md",false,"in-place"],[".gemini/skills/ariadne-memory/SKILL.md",false,"in-place"]]
+remove ["files/home/.agents"]
+ok nothing
+remove ["files/home/.claude"]
+ok nothing
+makeDirectory ["files/home/elsewhere/skills/own"]
+ok nothing
+makeDirectory ["files/home/.cursor/skills/ariadne-design/inner"]
+ok nothing
+makeDirectory ["files/home/.cursor/skills/own"]
+ok nothing
+link ["files/home/.agents","elsewhere"]
+ok nothing
+makeDirectory ["files/home/.claude/skills"]
+ok nothing
+link ["files/home/.claude/skills/ariadne","../../elsewhere/skills/own"]
+ok nothing
+link ["files/home/.claude/skills/ariadne-design","../../.cursor/skills/ariadne-design/inner"]
+ok nothing
+link ["files/home/.claude/skills/ariadne-review","../../.cursor/skills/own"]
+ok nothing
+link ["files/home/.claude/skills/ariadne-memory","../../elsewhere"]
+ok nothing
+legacySkills ["claude","user"]
+ok [[".claude/skills/ariadne/SKILL.md",false,"foreign"],[".claude/skills/ariadne-design/SKILL.md",false,"foreign"],[".claude/skills/ariadne-contract/SKILL.md",false,"in-place"],[".claude/skills/ariadne-implement/SKILL.md",false,"in-place"],[".claude/skills/ariadne-review/SKILL.md",false,"foreign"],[".claude/skills/ariadne-memory/SKILL.md",false,"linked"],[".claude/skills/ariadne-setup/SKILL.md",false,"in-place"]]
+remove ["files/project"]
+ok nothing
+makeDirectory ["files/project/a/b"]
+ok nothing
+emptyDirectories ["project","a/b"]
+ok nothing
+put ["files/home/servers.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]
+ok nothing
+link ["files/project/.mcp.json","../home/servers.json"]
+ok nothing
+detectLegacy ["project"]
+ok {"command":"ari uninstall --mcp --yes","findings":{"mcp":[".mcp.json"],"scope":"project","skills":[]},"found":true,"reason":"ari 0.7 left an MCP entry that starts the removed 'ari mcp serve'"}
+legacyMcp ["claude","project"]
+ok {"file":".mcp.json","label":"Claude Code","managed":true}
 files/away open directory
 files/away/ariadne-design open directory
 files/away/empty open directory
 files/home open directory
-files/home/.agents link shared
+files/home/.agents link elsewhere
 files/home/.claude open directory
 files/home/.claude/skills open directory
-files/home/.claude/skills/ariadne link ../../shared/ariadne
-files/home/.claude/skills/ariadne-contract link ../../nowhere
-files/home/.claude/skills/ariadne-design link ../../../away/ariadne-design
-files/home/.claude/skills/ariadne-memory link ../../.gemini/skills/ariadne-memory
+files/home/.claude/skills/ariadne link ../../elsewhere/skills/own
+files/home/.claude/skills/ariadne-design link ../../.cursor/skills/ariadne-design/inner
+files/home/.claude/skills/ariadne-memory link ../../elsewhere
+files/home/.claude/skills/ariadne-review link ../../.cursor/skills/own
 files/home/.cursor open directory
 files/home/.cursor/skills open directory
 files/home/.cursor/skills/ariadne-design open directory
 files/home/.cursor/skills/ariadne-design/SKILL.md open "<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"
+files/home/.cursor/skills/ariadne-design/inner open directory
+files/home/.cursor/skills/own open directory
 files/home/.gemini open directory
 files/home/.gemini/skills open directory
 files/home/.gemini/skills/ariadne link ../../../away/gone
 files/home/.gemini/skills/ariadne-memory open directory
 files/home/a open directory
 files/home/a/kept open "x"
+files/home/elsewhere open directory
+files/home/elsewhere/skills open directory
+files/home/elsewhere/skills/own open directory
 files/home/linked link ../away/empty
+files/home/servers.json open "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"
 files/home/shared open directory
 files/home/shared/ariadne open directory
 files/home/shared/skills link ../.cursor/skills
 files/project open directory
-files/project/.agents open directory
-files/project/.agents/skills open directory
-files/project/.agents/skills/ariadne-setup open directory
-files/project/.agents/skills/ariadne-setup/SKILL.md open "<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"
-files/project/.claude open directory
-files/project/.claude/skills open directory
-files/project/.claude/skills/ariadne open directory
-files/project/.claude/skills/ariadne/notes.md open "mine"
-files/project/.claude/skills/ariadne-review open directory
-files/project/.claude/skills/ariadne-review/SKILL.md open "# mine\n<!-- ari:managed -->\n"
+files/project/.mcp.json link ../home/servers.json
 files/state open directory
 === claude state
 claudeState []
