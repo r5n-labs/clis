@@ -21,7 +21,7 @@ priv const TOUCH_CODES: [u64; 4] = [0, 1, 143, 255]
 /// The stand-in for the program that opens the dialog: it writes down what it got.
 priv const DIALOG_STAND_IN: str = "#!/bin/sh\ndir=$$(dirname \"$$0\")\nfor word in \"$$@\"; do printf '%s\\n' \"$$word\"; done >\"$$dir/words\"\nenv >\"$$dir/env\"\nif read -r line; then echo \"$$line\"; else echo none; fi >\"$$dir/input\"\ncat \"$$dir/answer\"\n"
 /// One that never answers.
-priv const DEAF_DIALOG: str = "#!/bin/sh\necho $$$$ >\"$$(dirname \"$$0\")/dialog.pid\"\nexec sleep 60\n"
+priv const DEAF_DIALOG: str = "#!/bin/sh\nat=\"$$(dirname \"$$0\")/dialog.pid\"\necho $$$$ >\"$$at.new\"\nmv \"$$at.new\" \"$$at\"\nexec sleep 60\n"
 
 test "presence: every answer of the dialog means the same as in TypeScript" {
     provide { std.sys.Host } {
@@ -219,7 +219,7 @@ test "presence: the program of the dialog gets its words and three variables, an
             names.sort()
             assert names == ["HOME", "LANG", "PATH"]
             assert read_file("$dir/env")?.contains("PATH=/usr/bin:/bin\n") && read_file("$dir/env")?.contains("HOME=$dir\n")
-            let deaf = TouchIdCommand { argv: [dialog_in(dir, DEAF_DIALOG)?], vars: [("PATH", "/usr/bin:/bin")], limit_ms: 200 }
+            let deaf = TouchIdCommand { argv: [dialog_in(dir, DEAF_DIALOG)?], vars: [("PATH", "/usr/bin:/bin")], limit_ms: 2_000 }
             assert ask_touch_id(deaf)? == .Unavailable("/usr/bin/osascript did not report a result: it exited with code 143")
             let pid = leading_integer(read_file("$dir/dialog.pid")?) ?? 0
             assert pid > 1 && (try Groups.signal(pid.to_i32(), 0)) is .Err(_)

@@ -56,7 +56,7 @@ test "event: a decision that takes too long is a refusal, and no git stays behin
                 let command = HookInput { event: .BeforeShell, cwd: work.clone(), command: .Some("ls src") }
                 for (input, what) in [(edit, "edit"), (command, "command")] {
                     let late = HookOutcome { decision: .Deny { reason: "ari could not check this in time; retry the $what" }, expired: true, warning: .Some("ari hook ran out of time") }
-                    assert decide_in_time(input, 300 * NS_PER_MS)? == late
+                    assert decide_in_time(input, 5_000 * NS_PER_MS)? == late
                     assert_no_git_left(dir)?
                 }
                 assert DECISION_LIMIT_NS == 20 * 1000 * NS_PER_MS

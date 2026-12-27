@@ -214,9 +214,9 @@ test "agent: what a program writes just before its end is read, however late ari
 /// makes the file `let-go`.
 priv const OUTSIDER: str = "perl -MPOSIX -e 'setsid(); open(F, q(>), q(away)); close F; for (1 .. 12000) { select(undef, undef, undef, 0.05); next if -e q(away); open(F, q(>), q(let-go)); last }' &"
 
-/// A stand-in that starts `OUTSIDER`, makes the file `ready` with its number, and does `rest`.
+/// A stand-in that starts `OUTSIDER`, makes the file `ready` with its number at once, and does `rest`.
 priv fn leaving_stand_in(rest: str) -> str {
-    let script = "exec 2>/dev/null; $OUTSIDER until [ -e away ]; do sleep 0.05; done; echo $$$$ >ready; $rest"
+    let script = "exec 2>/dev/null; $OUTSIDER until [ -e away ]; do sleep 0.05; done; echo $$$$ >ready.new; mv ready.new ready; $rest"
     compact_json(js_object([("argv", texts_json(["/bin/sh", "-c", script])), ("stdout", clikit.str_json("log")), ("recorder", clikit.str_json("task"))]))
 }
 
