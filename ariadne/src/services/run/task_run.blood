@@ -1,0 +1,319 @@
+namespace ariadne
+
+/// `RunResume`: what a run that died left behind for the one that goes on with its task.
+@derive(Copy, std.Eq, std.Show)
+priv enum RunResume {
+    /// A turn whose work nobody has judged.
+    Interrupted,
+    /// A turn that ended; only its gates have to be judged.
+    Settle,
+    /// A turn whose result stands in the record.
+    Recorded,
+    /// An agent that is gone, nobody knows how.
+    Gone,
+}
+
+priv const RUN_RESUMES: [(str, RunResume); 4] = [("interrupted", .Interrupted), ("settle", .Settle), ("recorded", .Recorded), ("gone", .Gone)]
+
+/// `RunOptions`.
+@derive(std.Eq, std.Show)
+priv struct RunOptions {
+    /// The agent and the model for every stage, in place of the routing.
+    agent: Option<str> = .None
+    model: Option<str> = .None
+    /// The task, or the one that `ari next` names.
+    task: Option<str> = .None
+    output: AgentOutput = .Inherit
+    /// The run that this one is a part of; without it, it gets an id of its own.
+    run: Option<str> = .None
+    resume: Option<RunResume> = .None
+    /// Whether the queue works on the task, which removes old files of runs itself.
+    unattended: bool = false
+}
+
+/// `StageSettle`: gates that were judged without a turn before them.
+@derive(std.Eq, std.Show)
+priv struct StageSettle {
+    stage: str
+    started_at: str
+    duration_ms: u64
+    outcome: CompletionOutcome
+    failing: Vec<GateKind>
+}
+
+/// `RunReport`.
+@derive(std.Eq, std.Show)
+priv struct RunReport {
+    task: str
+    /// The agent that a person asked for.
+    agent: Option<str>
+    /// How the run ended.
+    ending: WorkerReport
+    settles: Vec<StageSettle>
+    turns: Vec<AgentTurn>
+}
+
+/// What a run does next: judge the gates once more, or one more turn with `lead`.
+priv struct PendingTurn {
+    lead: PromptLead = .Nothing
+    resettle: bool = false
+}
+
+priv enum RunStep {
+    Ends(WorkerReport),
+    GoesOn(PendingTurn),
+}
+
+/// A task that may run, and whether this worktree still has to take it.
+priv struct RunnableTask {
+    id: str
+    claim: bool
+}
+
+/// `runAgent`: works on one task, turn after turn, until it is done, blocked, waits for a person or no agent
+/// gives a result. A signal ends it with the failure of an interruption, and nothing is recorded for it.
+priv fn run_agent(root: str, options: RunOptions) -> RunReport needs { Workflow, RunHooks } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    for route in planned_routes(config, options.agent) { let _ = task_agent(config, options, route)? }
+    let runnable = runnable_task(root, options.task)?
+    for stage in stages_left(root, runnable.id)? { let _ = task_agent(config, options, stage_route(config, stage))? }
+    require_trusted_config(TrustContext { root: root.clone(), config: config.clone() }, "run an agent")?
+    let paths = run_paths(root)?
+    let run = options.run ?? next_timestamp_id(iso_now(), { taken => turns_file_exists(paths, taken) })
+    if !options.unattended { prune_run_files(paths, run)? }
+    let id = runnable.id
+    if runnable.claim { let _ = start_task(root, id)? }
+    let s = RunSession { root: root.clone(), id: id.clone(), config, output: options.output, ledger: run_ledger(paths, run, id) }
+    let report = RunReport { task: id.clone(), agent: options.agent.clone(), ending: ending_of(.Done, .None), settles: [], turns: [] }
+    let pending = resumed_turn(root, id, options.resume)?
+    loop {
+        match take_run_step(mut s, options, pending, mut report)? {
+            .Ends(ending) => {
+                report.ending = ending.clone()
+                return report
+            },
+            .GoesOn(next) => { pending = next },
+        }
+    }
+}
+
+/// One round of a run: looks at the task, and judges its gates or gives an agent a turn.
+priv fn take_run_step(mut s: RunSession, options: RunOptions, pending: PendingTurn, mut report: RunReport) -> RunStep needs { Workflow, RunHooks } fails { clikit.Fault } {
+    let view = show_task(s.root, s.id)?
+    let record = view.task.record
+    let stage = viewed_stage(view)
+    if record.status is .Done { return .Ends(ending_of(.Done, .None)) }
+    if record.status is .Blocked { return .Ends(ending_of(.Blocked, record.question)) }
+    if frozen_inputs_changed(s.root, s.id)? { return .Ends(contract_ending(s.id)) }
+    if pending.resettle || settles_without_turn(record, recorded_stage(s.root, view.task)?, s.config) { return settle_without_turn(mut s, stage, mut report)? }
+    if is_waiting(record, stage) { return .Ends(waiting_ending(s.id, stage)) }
+    let notes: Vec<Note> = if holds_waiting_result(record, stage) { notes_since_wait(record) } else { [] }
+    let lead: PromptLead = if notes.is_empty() { pending.lead.clone() } else { .Notes(notes) }
+    s.ledger.turn = .None
+    let reviews = s.ledger.reviews.len()
+    let (turn, result) = agent_turn(mut s, task_agent(s.config, options, stage_route(s.config, stage))?, lead)?
+    let attempts: Option<u64> = if result is .Attempt(attempt) { .Some(attempt.attempts) } else { .None }
+    let judged = !(result is .Frozen) && turn.outcome != .Silent
+    record_settle(s, reviews, attempts, judged, SettledFields { turn: s.ledger.turn, stage: turn.stage.clone(), outcome: turn.outcome, attempts: 0, tree: .None, failing: gate_names(turn.failing), fault: .None })?
+    RunHooks.on_settled(turn.settled)?
+    report.turns.push(turn)
+    match result {
+        .Frozen => .Ends(contract_ending(s.id)),
+        .Silent(cause) => count_fault(mut s, cause, PendingTurn { lead: .Silent(cause.clone()) })?,
+        .Attempt(attempt) => step_after(mut s, attempt)?,
+    }
+}
+
+/// `settleWithoutTurn`: a person has decided, or the last reviewer gave no verdict, so the gates are judged
+/// again without an agent before them.
+priv fn settle_without_turn(mut s: RunSession, stage: str, mut report: RunReport) -> RunStep needs { Workflow } fails { clikit.Fault } {
+    let started_at = iso_now()
+    let started = std.sys.Clock.now()
+    s.ledger.turn = .None
+    let reviews = s.ledger.reviews.len()
+    let .Judged { attempt, .. } = settle_or_frozen(mut s, false)? else { return .Ends(contract_ending(s.id)) }
+    let failing = failing_kinds(attempt)
+    report.settles.push(StageSettle { stage: stage.clone(), started_at, duration_ms: rounded_ms(std.sys.Clock.now() - started), outcome: attempt.outcome, failing: failing.clone() })
+    let name = if attempt.stage.is_empty() { stage.clone() } else { attempt.stage.clone() }
+    record_settle(s, reviews, .Some(attempt.attempts), true, SettledFields { turn: .None, stage: name, outcome: settled_outcome(attempt.outcome), attempts: 0, tree: .None, failing: gate_names(failing), fault: .None })?
+    step_after(mut s, attempt)?
+}
+
+/// `recordSettle`: writes into the turns file what a turn, or gates without one, led to: `fields`, with the
+/// attempts, the tree that was judged, and who is to blame when there is no result. `reviews` is the number
+/// of reviews before it.
+priv fn record_settle(s: RunSession, reviews: u64, attempts: Option<u64>, judged: bool, fields: SettledFields) needs { Workflow } fails { clikit.Fault } {
+    let out = fields.clone()
+    out.attempts = if attempts is .Some(given) { given } else { show_task(s.root, s.id)?.task.record.attempts }
+    if judged { out.tree = .Some(tree_hash(s.root, [RECORD_GLOB])?) }
+    if fields.outcome is .Silent { out.fault = fields.turn }
+    let known = s.ledger.reviews.len()
+    if fields.outcome is .Unavailable && known > reviews { out.fault = .Some(s.ledger.reviews[known - 1]) }
+    record_settled(s.ledger, out)?
+}
+
+/// `settledProgress`: how a run goes on after `attempt`.
+priv fn step_after(mut s: RunSession, attempt: StageAttempt) -> RunStep needs { Interrupts } fails { clikit.Fault } {
+    if attempt.outcome is .Unavailable { return count_fault(mut s, "No agent gave a verdict: ${std.text.join(unavailable_problems(attempt.gates), "; ")}", PendingTurn { resettle: true })? }
+    s.faults = 0
+    match attempt.outcome {
+        .Done => .Ends(ending_of(.Done, .None)),
+        .Blocked => .Ends(ending_of(.Blocked, attempt.question)),
+        .Waiting => .Ends(waiting_ending(s.id, attempt.stage)),
+        .Advanced => .GoesOn(PendingTurn {}),
+        .Failed | .Unavailable => .GoesOn(PendingTurn { lead: .Failure(attempt.clone()) }),
+    }
+}
+
+/// `fault`: one more time without a result. After `run.retries` of them in a row the run gives up.
+priv fn count_fault(mut s: RunSession, cause: str, retry: PendingTurn) -> RunStep needs { Interrupts } fails { clikit.Fault } {
+    s.faults += 1
+    if s.faults > s.config.run.retries { return .Ends(ending_of(.Unavailable, .Some(cause.clone()))) }
+    pause(s.config.run.retry_delay_seconds * MS_PER_SECOND)?
+    .GoesOn(PendingTurn { lead: retry.lead.clone(), resettle: retry.resettle })
+}
+
+/// `resumedPending`.
+priv fn resumed_turn(root: str, id: str, resume: Option<RunResume>) -> PendingTurn needs { Programs } fails { clikit.Fault } {
+    let .Some(how) = resume else { return PendingTurn {} }
+    match how {
+        .Gone | .Interrupted => PendingTurn { lead: .Interrupted },
+        .Settle => PendingTurn { resettle: true },
+        .Recorded => if newest_failure(show_task(root, id)?) is .Some(failure) { PendingTurn { lead: .Failure(failure.clone()) } } else { PendingTurn {} },
+    }
+}
+
+/// `settlesWithoutTurn`: whether a person has approved the stage since it failed, so that only the gates have
+/// to be judged.
+priv fn settles_without_turn(record: TaskRecord, stage: Option<Stage>, config: AriConfig) -> bool {
+    let .Some(now) = stage else { return false }
+    let people_review = config.review.agent.is_none() && config.review.command.is_none()
+    let asks_person = now.gates.any({ gate =>
+        let kind = gate_kind(gate)
+        kind == .Approval || kind == .Review && people_review
+    })
+    if !asks_person { return false }
+    let since: str = if record.last_failure is .Some(failure) && failure.stage == now.name { failure.at.clone() } else { "" }
+    record.approvals.any({ approval => approval.stage == now.name && utf16_cmp(approval.at, since) == .Greater })
+}
+
+/// The stage in which `task` is, none when its pack has no such stage.
+priv fn recorded_stage(root: str, task: Task) -> Option<Stage> needs { std.sys.Fs } fails { clikit.Fault } {
+    let stages = resolve_pack(task.contract.pack, list_project_packs(root)?)?.stages
+    if task.record.stage < stages.len() { .Some(stages[task.record.stage].clone()) } else { .None }
+}
+
+/// The agent that works on tasks along `route`, or as `options` say.
+priv fn task_agent(config: AriConfig, options: RunOptions, route: Option<AgentRef>) -> AgentInvocation fails { clikit.Fault } {
+    select_agent(config, AgentRequest { agent: options.agent.clone(), model: options.model.clone(), route: route.clone(), role: .Task })?
+}
+
+/// `routeOf`: the agent that the settings name for `stage`.
+priv fn stage_route(config: AriConfig, stage: str) -> Option<AgentRef> {
+    if config.routing.stages.get_view_str(stage) is .Some(own) { .Some(own.to_owned()) } else { config.routing.default.clone() }
+}
+
+/// `plannedRoutes`: every agent that a run may need, for a check before it starts anything. There is one
+/// without a name when the settings name none, or when a person asked for `agent`.
+priv fn planned_routes(config: AriConfig, agent: Option<str>) -> Vec<Option<AgentRef>> {
+    if agent.is_some() { return [.None] }
+    let out: Vec<Option<AgentRef>> = []
+    if config.routing.default.is_some() { out.push(config.routing.default.clone()) }
+    for route in config.routing.stages.values_view() { out.push(.Some(route.clone())) }
+    if out.is_empty() { out.push(.None) }
+    out
+}
+
+/// `stagesLeft`: the names of the stages that the task still has to pass.
+priv fn stages_left(root: str, id: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let task = show_task(root, id)?.task
+    let stages = resolve_pack(task.contract.pack, list_project_packs(root)?)?.stages
+    let from = if task.record.status is .Ready { 0 } else { std.num.min(task.record.stage, stages.len()) }
+    let out: Vec<str> = []
+    for stage in stages[from..] { out.push(stage.name.clone()) }
+    out
+}
+
+/// `runnableTask`: the task `asked` for, or the next one, or why it cannot run.
+priv fn runnable_task(root: str, asked: Option<str>) -> RunnableTask needs { Programs } fails { clikit.Fault } {
+    let .Some(id) = asked else { return next_runnable_task(root)? }
+    let view = show_task(root, id)?
+    match view.task.record.status {
+        .Ready => RunnableTask { id: id.clone(), claim: true },
+        .Active => RunnableTask { id: id.clone(), claim: !view.active },
+        .Blocked => fail blocked_task_fault(view.task.record),
+        .Draft => fail exit_fault("Task \"$id\" is a draft", "Complete its contract, then run '${start_command(id)}'"),
+        .Done => fail exit_fault("Task \"$id\" is already done", NEXT_HINT),
+    }
+}
+
+priv fn next_runnable_task(root: str) -> RunnableTask needs { Programs } fails { clikit.Fault } {
+    let action = next_action_for(root)?
+    if action.task is .Some(id) {
+        match action.action {
+            .Continue | .Wait => return RunnableTask { id: id.clone(), claim: false },
+            .Start => {
+                let record = show_task(root, id)?.task.record
+                if record.status is .Blocked { fail blocked_task_fault(record) }
+                return RunnableTask { id: id.clone(), claim: true }
+            },
+            .Resolve => fail exit_fault("Task \"$id\" is blocked", blocked_hint(id)),
+            .Fix | .Ready | .New => {},
+        }
+    }
+    let commands: Vec<str> = []
+    for command in action.commands { commands.push("'$command'") }
+    fail exit_fault("No task can run: ${action.instruction}", "Run ${std.text.join(commands, ", ")}")
+}
+
+/// `blockedTask`.
+priv fn blocked_task_fault(record: TaskRecord) -> clikit.Fault {
+    exit_fault("Task \"${record.id}\" is blocked: ${record.question ?? "no question was recorded"}", blocked_hint(record.id))
+}
+
+priv fn blocked_hint(id: str) -> str {
+    "A person answers it with '${answer_command(id, "<text>")}'"
+}
+
+/// The end of a run that no person has to wait for.
+priv fn ending_of(outcome: WorkerOutcome, reason: Option<str>) -> WorkerReport {
+    WorkerReport { outcome, reason: reason.clone(), waits_for: .None }
+}
+
+/// `contractEnding`.
+priv fn contract_ending(id: str) -> WorkerReport {
+    WorkerReport { outcome: .Waiting, reason: .Some("The contract or gates of $id changed after they were frozen: ask a person to run '${accept_command(id)}'."), waits_for: .Some(.Contract) }
+}
+
+/// `waitingEnding`.
+priv fn waiting_ending(id: str, stage: str) -> WorkerReport {
+    WorkerReport { outcome: .Waiting, reason: .Some(waiting_instruction(id, stage)), waits_for: .Some(.Approval) }
+}
+
+priv fn gate_names(kinds: [GateKind]) -> Vec<str> {
+    kinds.to_vec().map({ kind => name_of(GATE_KINDS, kind) })
+}
+
+/// `report` with its members in the order in which TypeScript makes them.
+priv fn run_report_json(report: RunReport) -> std.json.Value {
+    let waits: Option<str> = if report.ending.waits_for is .Some(what) { .Some(name_of(WAITS_FOR, what)) } else { .None }
+    let settles: Vec<std.json.Value> = []
+    for one in report.settles {
+        settles.push(js_object([
+            ("durationMs", count_json(one.duration_ms)), ("failing", texts_json(gate_names(one.failing))), ("outcome", clikit.str_json(name_of(COMPLETION_OUTCOMES, one.outcome))),
+            ("stage", clikit.str_json(one.stage)), ("startedAt", clikit.str_json(one.started_at)),
+        ]))
+    }
+    let turns: Vec<std.json.Value> = []
+    for one in report.turns {
+        turns.push(js_object([
+            ("agent", clikit.str_json(one.agent)), ("agentExitCode", count_json(one.exit_code)), ("durationMs", count_json(one.duration_ms)), ("ended", clikit.str_json(name_of(TURN_ENDS, one.ended))),
+            ("model", clikit.opt_json(one.model)), ("startedAt", clikit.str_json(one.started_at)), ("failing", texts_json(gate_names(one.failing))), ("outcome", clikit.str_json(name_of(SETTLED_OUTCOMES, one.outcome))),
+            ("settled", .Bool(one.settled)), ("stage", clikit.str_json(one.stage)), ("timedOut", .Bool(one.timed_out)),
+        ]))
+    }
+    js_object([
+        ("agent", clikit.opt_json(report.agent)), ("outcome", clikit.str_json(name_of(WORKER_OUTCOMES, report.ending.outcome))), ("reason", clikit.opt_json(report.ending.reason)), ("waitsFor", clikit.opt_json(waits)),
+        ("settles", js_list(settles)), ("task", clikit.str_json(report.task)), ("turns", js_list(turns)),
+    ])
+}

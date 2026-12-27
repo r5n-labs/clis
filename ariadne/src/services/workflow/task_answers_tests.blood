@@ -35,12 +35,14 @@ priv fn timeless(text: str) -> str {
     out.replace(sample(SAMPLE_TOKEN), "<token>")
 }
 
-/// The length of the name `<pid>.<uuid>.tmp`, without its first dot, that `text` starts with, or 0.
+/// The length of the name `<pid>.<uuid>.tmp` or `ari-<uuid>.tmp`, without its first dot, that `text` starts
+/// with, or 0.
 priv fn unfinished_name_length(text: str) -> u64 {
-    let at = leading_digits(text)
-    let end = at + 1 + UUID_LENGTH
-    if at == 0 || text.len() < end || text.byte(at) != '.' { return 0 }
-    for i in at + 1..end { if !is_hex_digit(text.byte(i)) && text.byte(i) != '-' { return 0 } }
+    let digits = leading_digits(text)
+    let from: u64 = if text.starts_with("ari-") { 4 } else if digits > 0 && digits < text.len() && text.byte(digits) == '.' { digits + 1 } else { 0 }
+    let end = from + UUID_LENGTH
+    if from == 0 || text.len() < end { return 0 }
+    for i in from..end { if !is_hex_digit(text.byte(i)) && text.byte(i) != '-' { return 0 } }
     if text[end..].starts_with(".tmp") { end + 4 } else { 0 }
 }
 
@@ -98,7 +100,7 @@ priv fn begin_task(root: str, state: str, id: str) needs { Workflow } fails { cl
 }
 
 /// What Blood gives for the step `name` of the query `tasks` in the project `root`: a step of its own, or one
-/// of `document_act`.
+/// of `loop_act`.
 priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
     let (state, a, b) = (join_path(root, STATE_PLACE), text_at(args, 0), text_at(args, 1))
     .Some(match name {
@@ -162,7 +164,7 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
         "read" | "review" | "reviewTask" | "turns" => review_act(root, name, args)?,
         "accept" | "choiceOf" | "choose" | "holder" | "inbox" | "proposed" | "refusal" => return inbox_act(root, name, args)?,
         "alter" | "decidable" | "decide" | "proposals" | "rehearse" | "sameState" | "settleProposal" | "show" | "withdrawProposals" | "writeProposal" => return approval_act(root, name, args)?,
-        _ => return document_act(root, name, args)?,
+        _ => return loop_act(root, name, args)?,
     })
 }
 
