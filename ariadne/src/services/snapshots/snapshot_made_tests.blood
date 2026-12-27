@@ -1,0 +1,82 @@
+namespace ariadne
+
+priv const RECORDED_SNAPSHOT_STEPS: u64 = 160
+priv const LIVE_SNAPSHOT_STEPS: u64 = 1200
+priv const SNAPSHOT_TASKS: [str; 3] = ["one", "two", "ghost"]
+priv const SNAPSHOT_PACKS: [str; 5] = ["sdlc", "basic", "two-designs", "write-up", "nope"]
+priv const SNAPSHOT_TEXTS: [str; 6] = ["", "v1\n", "v2\n", "v3\r\n", "\u{1F600} Zażółć", "\u{1B}[2K\u{0}"]
+priv const SNAPSHOT_CONFIGS: [str; 6] = ["{}", "{\"snapshots\":{\"keep\":1}}", "{\"snapshots\":{\"keep\":2}}", "{\"snapshots\":{\"keep\":3,\"auto\":false}}", "{\"snapshots\":{\"keep\":0}}", "{\"snapshots\":[]}"]
+
+/// The files that the gates of the packs ask the task `id` for, and one that none of them does.
+priv fn artifact_places(id: str) -> Vec<str> {
+    [".ari/designs/$id.md", ".ari/designs/$id.md", ".ari/designs/$id.md", ".ari/designs/$id.next.md", ".ari/designs/$id.next.md", "docs/$id.md", ".ari/designs/other.md"]
+}
+
+priv fn thrown_planned_task(mut g: std.rand.Rng, id: str) -> Vec<std.json.Value> {
+    let pack = one_of(mut g, SNAPSHOT_PACKS[..if g.below(6) == 0 { 5 } else { 4 }])
+    let members: Vec<(str, std.json.Value)> = []
+    for (name, value) in contract_members("Task $id", ["src/**"], one_of(mut g, ["It works", "It works"])) { members.push((name.clone(), if name == "pack" { clikit.str_json(pack) } else { copied(value) })) }
+    let notes: Vec<Note> = []
+    for _ in 0..g.below(2) { notes.push(Note { at: FIRST_TIME, text: one_of(mut g, SNAPSHOT_TEXTS[1..]), promoted: g.below(2) == 0 }) }
+    let status: TaskStatus = if g.below(8) == 0 { .Done } else if g.below(6) == 0 { .Blocked } else { .Active }
+    let stage = g.below(if g.below(5) == 0 { 4 } else { 1 } + 1)
+    context_task(id, contract_of(members, "Goal.\n"), record_with(id) { record => TaskRecord { notes: notes.clone(), status, stage, ..record.clone() } })
+}
+
+/// The id of a snapshot that may exist: the clock of the steps shows one of the first seconds of a minute.
+priv fn thrown_snapshot_id(mut g: std.rand.Rng, second: u64) -> str {
+    let back = g.below(std.num.min(second, 5) + 1)
+    "20260105T10${two_digits((second - back) / 60)}${two_digits((second - back) % 60)}000Z${one_of(mut g, ["", "", "", "-2", "-3"])}"
+}
+
+priv fn two_digits(n: u64) -> str {
+    if n < 10 { "0$n" } else { "$n" }
+}
+
+/// `count` or a few more steps with few tasks, designs and snapshots, so that they meet each other.
+priv fn thrown_snapshot_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [told(["put", ".ari/packs/two-designs.yaml", TWO_DESIGNS]), told(["put", ".ari/packs/write-up.yaml", WRITE_UP]), told(["put", "docs/outside.md", "OUTSIDE\n"])]
+    for id in SNAPSHOT_TASKS[..2] { out.append_move(thrown_planned_task(mut g, id)) }
+    let second: u64 = 0
+    while out.len() < count {
+        let task = one_of(mut g, SNAPSHOT_TASKS[..if g.below(10) == 0 { 3 } else { 2 }])
+        let place = one_of(mut g, artifact_places(task))
+        let id = thrown_snapshot_id(mut g, second)
+        match g.below(24) {
+            0 | 1 | 2 | 3 | 4 | 5 => out.push(told(["put", place, one_of(mut g, SNAPSHOT_TEXTS)])),
+            6 | 7 | 8 => out.push(step("saveSnapshot", [js_object([("task", clikit.str_json(task))])])),
+            9 => out.push(step("saveSnapshot", [texts_object([("reason", one_of(mut g, SNAPSHOT_TEXTS[1..])), ("trigger", one_of(mut g, ["manual", "stage", "approve", "pre-compact"]))])])),
+            10 => out.push(told(["snapshotAutomatically", task, one_of(mut g, ["stage", "approve", "pre-compact"])])),
+            11 | 12 | 13 | 14 => out.push(restored_step(id, g.below(4) == 0)),
+            15 => out.push(beside_step(id, place, if g.below(3) == 0 { .None } else { .Some(one_of(mut g, SNAPSHOT_TEXTS)) })),
+            16 => out.push(told(["showSnapshot", id])),
+            17 => out.push(step("listSnapshots", [if g.below(2) == 0 { std.json.Value.Null } else { clikit.str_json(task) }])),
+            18 => out.append_move(thrown_planned_task(mut g, task)),
+            19 => out.push(told(["put", ".ari/config.json", one_of(mut g, SNAPSHOT_CONFIGS)])),
+            20 => out.push(told(["remove", if g.below(3) == 0 { ".git/ari/snapshots/$id.json" } else { place }])),
+            21 => if place.starts_with(".ari/") { out.append_move([told(["remove", place.clone()]), told(["link", LINK_TARGET, place])]) },
+            _ => {
+                second += 1
+                out.push(told(["at", "2026-01-05T10:${two_digits(second / 60)}:${two_digits(second % 60)}.000Z"]))
+            },
+        }
+    }
+    out
+}
+
+test "snapshot: made-up plans are saved and restored as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("snapshots-made")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let g = std.rand.seeded(41)
+        assert_same_snapshots(mut r, "made", dir, thrown_snapshot_steps(mut g, RECORDED_SNAPSHOT_STEPS), true)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_SNAPSHOT_STEPS)
+            let more = std.rand.seeded(rounds + 3)
+            assert_same_snapshots(mut r, "more", dir, thrown_snapshot_steps(mut more, rounds), false)?
+        }
+        close_recording(r)?
+    }
+}

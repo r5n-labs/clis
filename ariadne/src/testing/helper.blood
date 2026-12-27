@@ -12,6 +12,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
 /// - `note` writes the note that its standard input gives, or why there is none.
 /// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
+/// - `snapshots <root> <task> <design> <rounds>` changes a design of a task and saves it, again and again.
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
 /// - `agent <directory> <case>` runs the stand-in for an agent that `<case>` describes.
@@ -45,6 +46,12 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
         "global-notes" => {
             for _ in 0..std.num.parse_u64(args[3]) ?? 0 {
                 provide { LocalWarnings.Once } { let _ = add_global_note(args[1], EntryDraft { kind: .Fact, text: args[2].clone() })? }
+            }
+        },
+        "snapshots" => {
+            for i in 0..std.num.parse_u64(args[4]) ?? 0 {
+                write_atomically(join_path(args[1], args[3]), std.bytes.of_str("$i of ${std.sys.Process.pid()}"))?
+                provide { LocalWarnings.Once } { let _ = save_snapshot(args[1], SnapshotOptions { task: .Some(args[2].clone()) })? }
             }
         },
         "pipe" => std.sys.Stdio.eprintln("${exit_number(run_program(Program { argv: ["sh", "-c", "kill -PIPE $$$$; exit 1"] })?.exit)}"),

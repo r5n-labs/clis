@@ -1,0 +1,174 @@
+namespace ariadne
+
+priv const WHOLE_SUITE: str = "Run the whole suite before a commit."
+priv const STAGING_HOST: str = "The staging database is db.example.internal."
+priv const PROPOSAL_PLACE: str = "../proposals/p.json"
+/// The first ids of the import ledger of a story, whose clock stands still.
+priv const IMPORT_IDS: [str; 3] = ["20260105T100000000Z", "20260105T100000000Z-2", "20260105T100000000Z-3"]
+
+/// The proposal that the tests of TypeScript carry out.
+priv fn whole_import() -> str {
+    import_file(
+        [proposed("constraint", false, WHOLE_SUITE, [hash_of(FEEDBACK)], []), proposed("fact", true, STAGING_HOST, [hash_of(STAGING)], [("scope", texts_json(["src/**"]))])],
+        [hash_of(INDEX)],
+        [("reason", clikit.str_json(" First import "))],
+    )
+}
+
+priv fn import_undo_step(id: Option<str>) -> std.json.Value {
+    step("undoImport", [js_object([]), clikit.opt_json(id)])
+}
+
+priv fn undo_preview_step(id: Option<str>) -> std.json.Value {
+    step("previewImportUndo", [js_object([]), clikit.opt_json(id)])
+}
+
+/// What the tests of TypeScript check of a proposal that is carried out.
+priv fn applied_import_story() -> Vec<std.json.Value> {
+    let story = fresh_home()
+    story.append_move([asking("applyImport", [], ["../proposals/none.json"]), asking("previewImport", [], ["../proposals/none.json"])])
+    story.append_move(imported_steps(whole_import()))
+    story.append_move(memory_steps())
+    story.append_move([told(["put", ".claude/settings.json", NO_AUTO_MEMORY])])
+    story.append_move(imported_steps(whole_import()))
+    story.append_move([asking("importCandidates", [], []), told(["readImportLedger"]), asking("applyImport", [], [PROPOSAL_PLACE]), told(["sh", COMMIT_ALL]), told(["sh", "rm -rf ../clone; git clone -q . ../clone"])])
+    story.append_move([asking("importCandidates", [("in", "../clone"), ("from", "<home>/.claude/projects/<project>/memory")], []), told(["remove", "../clone"]), memory_step("feedback_testing.md", "Changed."), memory_step("new_name.md", STAGING), asking("importCandidates", [], [])])
+    story.append_move([memory_step("feedback_testing.md", FEEDBACK), told(["remove", ".git/ari/local"]), told(["sh", "git rm -q -r .ari/knowledge; git commit -q -m gone; git worktree add -q -b linked ../linked"]), told(["put", PROPOSAL_PLACE, import_file([proposed("constraint", false, "Run the whole suite.", [hash_of(FEEDBACK), hash_of(FEEDBACK), hash_of(STAGING)], [])], [hash_of(INDEX), hash_of(INDEX)], [])])])
+    story.append_move([
+        asking("applyImport", [("in", "../linked")], ["../proposals/p.json"]), asking("importCandidates", [], []), undo_preview_step(.None), asking("previewImportUndo", [("in", "../linked")], []), told(["sh", "git worktree remove --force ../linked"]), asking("importCandidates", [], []), undo_preview_step(.None), import_undo_step(.None), asking("importCandidates", [], []),
+        told(["put", ".gitignore", "ignored/\n"]), told(["put", "ignored/p.json", import_file([], [hash_of(INDEX)], [])]), told(["put", "proposal.json", import_file([], [hash_of(INDEX)], [])]), told(["put", ".ari/designs/p.json", import_file([], [hash_of(INDEX)], [])]), asking("applyImport", [], ["proposal.json"]), asking("applyImport", [], [".ari/designs/p.json"]), told(["put", ".git/p.json", import_file([], [hash_of(ROLE)], [])]), asking("previewImport", [], [".git/p.json"]),
+        told(["link", "../proposal.json", "ignored/link.json"]), asking("previewImport", [], ["ignored/link.json"]), told(["link", "../none", "ignored/broken.json"]), asking("previewImport", [], ["ignored/broken.json"]), asking("applyImport", [], ["ignored/p.json"]), told(["readImportLedger"]), told(["put", ".ari/config.json", "{"]), asking("applyImport", [], ["ignored/p.json"]), asking("importCandidates", [], []),
+    ])
+    story
+}
+
+/// What they check of proposals that ari refuses.
+priv fn refused_import_story() -> Vec<std.json.Value> {
+    let story = fresh_home()
+    story.append_move(memory_steps())
+    let (feedback, role, unknown) = (hash_of(FEEDBACK), hash_of(ROLE), repeated("f", 64))
+    let own: [str; 1] = [feedback.clone()]
+    story.append_move([plain_entry("known-fact", .Fact, "Builds use bun."), plain_entry("rule", .Constraint, "Never publish by hand."), old_entry("old", "", "An archived fact."), draft_step("addLocalNote", "fact", [], "The VPN host is gate.corp."), draft_step("addLocalNote", "fact", [], "The VPN host answers slowly.")])
+    let entries: Vec<std.json.Value> = [
+        proposed("fact", false, "A fact.", ["${feedback}0"], []), proposed("fact", false, "A fact.", [unknown.clone()], []), proposed("fact", false, "A fact.", [], []), proposed("rumour", false, "A fact.", own, []), proposed("fact", false, "", own, []), proposed("fact", false, " \n", own, []), proposed("fact", false, "A fact.", own, [("local", clikit.str_json("no"))]),
+        proposed("fact", false, "A fact.", own, [("local", .Null)]), proposed("fact", false, "A fact.", own, [("from", .Null)]), proposed("fact", false, "A fact.", own, [("from", clikit.str_json(feedback))]), proposed("fact", false, "A fact.", own, [("scope", .Null)]), proposed("fact", false, "A fact.", own, [("scope", texts_json(["/x"]))]), proposed("fact", false, "A fact.", own, [("scope", clikit.str_json("src/**"))]),
+        proposed("fact", false, "A fact.", own, [("extra", .Bool(true))]), proposed("fact", false, "Mail someone@example.org first.\nOr 10.1.2.3.", own, []), proposed("fact", true, "Mail someone@example.org first.", own, []), proposed("fact", false, "Mail someone@exam\u{200B}ple.org first.", own, []), proposed("fact", false, "A fact.", own, [("scope", texts_json(["db.example.internal/**", "src/**", "10.1.2.3/**"]))]), proposed("fact", false, "A fact.", [role.clone()], []),
+        proposed("fact", false, "A fact.", [role.clone(), feedback.clone()], []), proposed("fact", true, "A fact.", [role.clone()], []), proposed("fact", false, "Builds  use BUN.", own, []), proposed("fact", true, "builds use bun.", own, []), proposed("fact", false, "An archived fact.", own, []), proposed("fact", true, "The VPN host is gate.corp.", own, []), proposed("fact", false, "The VPN host answers slowly.", own, []),
+        proposed("fact", false, "Note that the VPN host answers slowly.", own, []), proposed("fact", false, "A fact.", own, [("scope", texts_json(["The VPN host answers slowly."]))]), proposed("fact", true, "Note that the VPN host answers slowly.", own, []), proposed("fact", false, repeated("ż", 2100), own, []), clikit.str_json("x"), .Null,
+    ]
+    for entry in entries { story.append_move([told(["put", PROPOSAL_PLACE, import_file([copied(entry)], [], [])]), asking("previewImport", [], [PROPOSAL_PLACE])]) }
+    let fact = proposed("fact", false, "A fact.", own, [])
+    let whole: Vec<str> = [
+        import_file([copied(fact)], [feedback.clone(), feedback.clone(), unknown.clone()], []), import_file([copied(fact), proposed("fact", true, "a  FACT.", own, []), proposed("gotcha", false, "A fact.", own, [])], [], []), import_file([copied(fact)], [], [("extra", .Bool(true)), ("more", .Null)]), import_file([fact], [], [("source", clikit.str_json("codex"))]), "{\"entries\":[],\"rejected\":[],\"source\":\"claude\"}", "{\"source\":\"claude\"}",
+        "{\"source\":\"claude\",\"entries\":7,\"rejected\":{}}", "{\"source\":\"claude\",\"entries\":null,\"rejected\":null}", "{\"source\":\"claude\",\"rejected\":[1,\"x\",\"${repeated("F", 64)}\"]}", "{\"rejected\":[\"$feedback\"]}", "{\"rejected\":[\"$feedback\"],\"source\":null}", "{\"rejected\":[\"$feedback\"],\"source\":{\"a\":[1,\"b\"]}}", "[]", "7", "null", "{", "",
+        import_file([], [feedback.clone()], [("reason", clikit.str_json(" "))]), import_file([], [feedback.clone()], [("reason", .Null)]), import_file([], [feedback.clone()], [("reason", .Bool(false))]), import_file([], [feedback.clone()], [("reason", clikit.str_json("\tbecause\n"))]),
+        import_file([proposed("fact", false, "Host db.example.internal is slow.", own, []), proposed("rumour", false, "One.", own, []), proposed("fact", true, "Two.", [], [])], [], []), import_file([proposed("fact", true, "The deploy key lives in the blue vault.", own, []), proposed("fact", false, "Remember: the deploy key lives in the blue vault.", own, []), proposed("fact", false, "x", own, [("scope", texts_json(["The deploy key lives in the blue vault."]))])], [], []),
+    ]
+    for text in whole { story.append_move([told(["put", PROPOSAL_PLACE, text.clone()]), asking("previewImport", [], [PROPOSAL_PLACE])]) }
+    story.append_move([asking("applyImport", [], [PROPOSAL_PLACE]), told(["sh", "printf '{\"source\":\"claude\",\"reason\":\"a\\377b\",\"rejected\":[\"$feedback\"]}' >$PROPOSAL_PLACE"]), asking("previewImport", [], [PROPOSAL_PLACE])])
+    story.append_move([budget_step(60, 40)])
+    let budgets: Vec<str> = [
+        import_file([proposed("fact", false, repeated("x", 41), own, [])], [], []), import_file([proposed("fact", true, repeated("y", 30), own, [])], [], []), import_file([proposed("constraint", false, repeated("z", 39), own, [])], [], []), import_file([proposed("constraint", false, repeated("z", 38), own, [])], [], []),
+        import_file([proposed("decision", false, repeated("z", 19), own, []), proposed("constraint", false, repeated("q", 20), own, []), proposed("fact", false, repeated("r", 40), own, [])], [], []), import_file([proposed("fact", true, "yyyy", own, []), proposed("fact", true, "zzz", own, [])], [], []),
+    ]
+    for text in budgets { story.append_move([told(["put", PROPOSAL_PLACE, text.clone()]), asking("previewImport", [], [PROPOSAL_PLACE])]) }
+    story.append_move([told(["put", ".ari/knowledge/broken.md", "<<<<<<< ours\n"]), asking("previewImport", [], [PROPOSAL_PLACE]), told(["remove", ".ari/knowledge/broken.md"]), told(["put", ".git/ari/local/knowledge/000000000000.md", "x"]), asking("previewImport", [], [PROPOSAL_PLACE]), asking("applyImport", [], [PROPOSAL_PLACE])])
+    story
+}
+
+/// What they check of an undo.
+priv fn import_undo_story() -> Vec<std.json.Value> {
+    let story = fresh_home()
+    let texts: [str; 3] = ["Builds run on bun.", "The cache host is cache.example.internal.", "The index is stale."]
+    story.append_move([import_undo_step(.None), undo_preview_step(.None), import_undo_step(.Some("x")), memory_step("a.md", "a"), memory_step("b.md", "b"), memory_step("c.md", "c")])
+    let all = import_file([proposed("fact", false, texts[0], [hash_of("a")], []), proposed("fact", true, texts[1], [hash_of("b")], []), proposed("fact", false, texts[2], [hash_of("c")], [])], [], [])
+    story.append_move(imported_steps(all))
+    story.append_move([undo_preview_step(.None), import_undo_step(.None), asking("importCandidates", [], []), import_undo_step(.None), import_undo_step(.Some(IMPORT_IDS[0])), import_undo_step(.Some(IMPORT_IDS[1])), import_undo_step(.Some("20260101T000000000Z")), told(["readImportLedger"])])
+    story.append_move(imported_steps(all))
+    let id = "local:${hash_of(texts[1])[..12]}"
+    story.append_move([
+        step("archiveKnowledge", [clikit.str_json(id), js_object([])]), told(["sh", "echo Edited. >>.ari/knowledge/builds-run-on-bun.md"]), undo_preview_step(.None), import_undo_step(.Some(IMPORT_IDS[2])), told(["restoreKnowledge", id]), import_undo_step(.None),
+        told(["put", ".ari/knowledge/builds-run-on-bun.md", "x"]), told(["remove", ".ari/knowledge/the-index-is-stale.md"]), import_undo_step(.None), told(["remove", ".ari/knowledge/builds-run-on-bun.md"]), import_undo_step(.None), told(["readImportLedger"]), asking("importCandidates", [], []),
+    ])
+    story.append_move(imported_steps(import_file([proposed("fact", false, texts[0], [hash_of("a")], [])], [hash_of("b")], [])))
+    story.append_move(imported_steps(import_file([proposed("fact", true, texts[2], [hash_of("c")], [])], [], [])))
+    story.append_move([told(["put", ".git/ari/local/imports/other.json", "{"]), import_undo_step(.Some("20260105T100000000Z-5")), told(["put", ".git/ari/local/imports/20270105T100000004Z.json", "{"]), import_undo_step(.None), asking("importCandidates", [], []), told(["put", ".git/ari/local/imports/20270105T100000004Z.json", "{\"version\":2}"]), import_undo_step(.None), told(["sh", "cd .git/ari/local/imports; cp ${IMPORT_IDS[0]}.json 20270105T100000004Z.json"]), import_undo_step(.None), told(["readImportLedger"])])
+    story
+}
+
+/// Steps that ask whether a hint is due.
+priv fn hint_steps() -> Vec<std.json.Value> {
+    [asking("autoMemory", [], []), asking("checkAutoMemory", [], []), asking("pendingImport", [], []), asking("pendingCapped", [], [])]
+}
+
+/// What they check of the hint, and of what turns the memory of Claude Code off.
+priv fn hint_story() -> Vec<std.json.Value> {
+    let story = fresh_home()
+    story.append_move(hint_steps())
+    story.append_move(memory_steps())
+    story.append_move(hint_steps())
+    story.append_move([told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), step("importHintLines", [count_json(3)])])
+    story.append_move(hint_steps())
+    for value in ["0", "1", "true", " TRUE\t", "no", "Off", "on", "yes", "false", "2", "", " "] { story.append_move([asking_with("autoMemory", [("CLAUDE_CODE_DISABLE_AUTO_MEMORY", value.clone())], [], []), asking_with("checkAutoMemory", [("CLAUDE_CODE_DISABLE_AUTO_MEMORY", value.clone())], [], []), asking_with("pendingImport", [("CLAUDE_CODE_DISABLE_AUTO_MEMORY", value.clone())], [], [])]) }
+    for (path, text) in [(".claude/settings.local.json", "{\"autoMemoryEnabled\":true}"), (".claude/settings.local.json", "{\"autoMemoryEnabled\":null}"), (".claude/settings.local.json", "{}"), (".claude/settings.json", "{\"autoMemoryEnabled\":0}"), (".claude/settings.json", "// off\n{\"other\":1,}"), ("../.claude/settings.json", NO_AUTO_MEMORY), (".claude/settings.json", "["), (".claude/settings.json", "[]"), (".claude/settings.json", NO_AUTO_MEMORY), ("../.claude/settings.json", "{\"autoMemoryDirectory\":\"~/notes/memory\"}")] {
+        story.push(told(["put", path.clone(), text.clone()]))
+        story.append_move(hint_steps())
+    }
+    story.append_move([told(["put", "../notes/memory/a.md", "x"])])
+    story.append_move(hint_steps())
+    story.append_move([told(["remove", "../.claude/settings.json"]), told(["put", "$OTHER_CONFIG/projects/team/memory/a.md", "x"]), asking_with("pendingImport", named_project("team"), [], []), told(["put", "$OTHER_CONFIG/settings.json", "{\"autoMemoryEnabled\":true}"]), asking_with("checkAutoMemory", named_project("team"), [], []), told(["put", ".claude/settings.json", "{}"]), asking_with("checkAutoMemory", named_project("team"), [], []), asking_with("autoMemory", named_project("team"), [], []), told(["put", ".claude/settings.json", NO_AUTO_MEMORY])])
+    story.append_move([told(["sh", "git worktree add -q -b linked ../linked"]), asking("autoMemory", [("in", "../linked")], []), told(["put", "../linked/.claude/settings.json", NO_AUTO_MEMORY]), asking("pendingImport", [("in", "../linked")], []), told(["put", "../linked/.claude/settings.local.json", "{\"autoMemoryEnabled\":true}"]), asking("autoMemory", [("in", "../linked")], []), told(["put", ".claude/settings.local.json", "{\"autoMemoryEnabled\":true}"]), asking("autoMemory", [("in", "../linked")], []), told(["remove", ".claude/settings.local.json"])])
+    let entry = "{\"at\":\"x\",\"id\":\"ID\",\"kind\":\"undo\",\"removed\":[],\"reopened\":[],\"undoes\":\"none\",\"version\":1}"
+    story.append_move([
+        told(["sh", "mkdir -p .git/ari/local/imports; i=100; while [ $$i -lt 200 ]; do id=20250101T000000$${i}Z; echo '$entry' | sed \"s/ID/$$id/\" >.git/ari/local/imports/$$id.json; i=$$((i+1)); done"]), asking("pendingCapped", [], []), told(["put", ".git/ari/local/imports/20250101T000000200Z.json", entry.replace("ID", "20250101T000000200Z")]), asking("pendingCapped", [], []), asking("pendingImport", [], []), told(["remove", ".git/ari/local/imports"]),
+        told(["sh", "yes aaaaaaa | head -c 262144 >.ari/knowledge.txt; mkdir -p .ari/knowledge; mv .ari/knowledge.txt .ari/knowledge/notes.txt"]), asking("pendingCapped", [], []), told(["sh", "echo >>.ari/knowledge/notes.txt"]), asking("pendingCapped", [], []), told(["sh", "cd .ari/knowledge; head -c 262144 notes.txt >1.txt; rm notes.txt; for i in 2 3 4 5 6 7 8; do cp 1.txt $$i.txt; done"]), asking("pendingCapped", [], []), told(["sh", "echo >.ari/knowledge/9.txt"]), asking("pendingCapped", [], []), told(["remove", ".ari/knowledge"]),
+        told(["sh", "mkdir -p .ari/knowledge; i=0; while [ $$i -lt 1000 ]; do : >.ari/knowledge/$$i.txt; i=$$((i+1)); done"]), asking("pendingCapped", [], []), told(["put", ".git/ari/local/knowledge/x.txt", ""]), asking("pendingCapped", [], []), told(["remove", ".ari/knowledge"]),
+        told(["put", PROPOSAL_PLACE, import_file([], [hash_of(INDEX), hash_of(FEEDBACK), hash_of(STAGING), hash_of(ROLE)], [])]), asking("applyImport", [], [PROPOSAL_PLACE]), asking("pendingImport", [], []), memory_step("new.md", "x"), asking("pendingImport", [], []), told(["put", ".ari/config.json", "{"]), asking("pendingImport", [], []),
+    ])
+    story
+}
+
+/// Entries of the import ledger, most of them with a fault.
+priv fn import_values_story() -> Vec<std.json.Value> {
+    let hash = repeated("a", 64)
+    let file = "{\"decision\":\"imported\",\"name\":\"a.md\",\"sha256\":\"$hash\"}"
+    let created = "{\"from\":[\"$hash\"],\"id\":\"x\",\"kind\":\"fact\",\"sha256\":\"$hash\",\"tier\":\"local\"}"
+    let entry = "{\"at\":\"t\",\"created\":[$created],\"directory\":\"/d\",\"files\":[$file],\"id\":\"i\",\"kind\":\"import\",\"proposal\":{\"sha256\":\"$hash\"},\"reason\":null,\"source\":\"claude\",\"version\":1,\"worktree\":\"/w\"}"
+    let undo = "{\"at\":\"t\",\"id\":\"i\",\"kind\":\"undo\",\"removed\":[{\"id\":\"x\",\"sha256\":\"$hash\",\"tier\":\"committed\"}],\"reopened\":[\"$hash\"],\"undoes\":\"u\",\"version\":1}"
+    let values: Vec<str> = [entry.clone(), undo.clone(), "null", "[]", "{}", "7", "{\"version\":1,\"kind\":\"other\"}", entry.replace("\"version\":1", "\"version\":2"), entry.replace("\"version\":1", "\"version\":-1"), entry.replace("\"version\":1", "\"version\":1,\"undoes\":\"x\""), undo.replace("\"version\":1", "\"version\":1,\"files\":[]"), entry.replace("\"version\":1", "\"version\":1,\"what\":0")]
+    for (from, to) in [
+        ("\"at\":\"t\"", "\"at\":7"), ("\"id\":\"i\"", "\"id\":null"), ("\"kind\":\"import\"", "\"kind\":\"undo\""), ("\"directory\":\"/d\"", "\"directory\":1"), ("\"worktree\":\"/w\"", "\"worktree\":[]"), ("\"reason\":null", "\"reason\":\"why\""), ("\"reason\":null", "\"reason\":3"), ("\"source\":\"claude\"", "\"source\":\"codex\""), ("\"decision\":\"imported\"", "\"decision\":\"maybe\""), ("\"decision\":\"imported\"", "\"decision\":\"rejected\""),
+        ("\"name\":\"a.md\"", "\"name\":0"), ("\"name\":\"a.md\"", "\"name\":\"a.md\",\"z\":0"), ("\"kind\":\"fact\"", "\"kind\":\"rumour\""), ("\"tier\":\"local\"", "\"tier\":\"x\""), ("\"from\":[\"$hash\"]", "\"from\":[\"${hash}a\"]"), ("\"from\":[\"$hash\"]", "\"from\":\"$hash\""), ("{\"sha256\":\"$hash\"}", "\"$hash\""), ("{\"sha256\":\"$hash\"}", "{\"sha256\":\"${repeated("A", 64)}\"}"), ("{\"sha256\":\"$hash\"}", "{}"), ("\"id\":\"x\"", "\"id\":false"), ("[$file]", "{}"), ("[$created]", "[1]"),
+    ] { values.push(entry.replace(from, to)) }
+    for (from, to) in [("\"tier\":\"committed\"", "\"tier\":\"\""), ("\"id\":\"x\"", "\"id\":1"), ("\"sha256\":\"$hash\"", "\"sha256\":\"x\""), ("\"reopened\":[\"$hash\"]", "\"reopened\":[1]"), ("\"undoes\":\"u\"", "\"undoes\":1"), ("\"undoes\":\"u\",", ""), ("\"removed\":[", "\"removed\":[null,")] { values.push(undo.replace(from, to)) }
+    let story: Vec<std.json.Value> = []
+    for text in values { story.push(step("parseImportEntry", [parse_js(text) ?? std.json.Value.Null, clikit.str_json("/x/i.json"), clikit.str_json("Do this")])) }
+    story
+}
+
+test "import: the memory of Claude Code is found and read as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("imports")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_imports(mut r, "location", dir, location_story(), true)?
+        assert_same_imports(mut r, "candidates", dir, candidates_story(), true)?
+        assert_same_imports(mut r, "values", dir, import_values_story(), true)?
+        close_recording(r)?
+    }
+}
+
+test "import: a proposal and its undo change what they change in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("imported")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_imports(mut r, "applied", dir, applied_import_story(), true)?
+        assert_same_imports(mut r, "refused", dir, refused_import_story(), true)?
+        assert_same_imports(mut r, "undone", dir, import_undo_story(), true)?
+        assert_same_imports(mut r, "hints", dir, hint_story(), true)?
+        close_recording(r)?
+    }
+}

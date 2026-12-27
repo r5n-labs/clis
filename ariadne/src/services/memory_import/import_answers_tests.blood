@@ -1,0 +1,135 @@
+namespace ariadne
+
+/// What both sides say of a step whose home, or that of an agent, lies outside the fixture.
+priv const HOME_REFUSAL: str = "The home of this step lies outside the fixture"
+priv const IMPORT_PLACES: [str; 5] = [".ari/knowledge", "docs", ".git/ari/local", ".git/ari/locks", ".git/ari/sleep"]
+
+/// The name that Claude Code gives the ASCII path `path`, written down here once more so that a fault of the
+/// one under test cannot hide itself.
+priv fn dashed(path: str) -> str {
+    let out = std.text.with_capacity(path.len())
+    for i in 0..path.len() {
+        let b = path.byte(i)
+        out.push(if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') { path[i..i + 1] } else { "-" })
+    }
+    out
+}
+
+/// The names that stand for the paths of the project `root` in the steps and the answers of the query
+/// `import`.
+priv fn import_names(root: str) -> Vec<(str, str)> {
+    [("<project>", dashed(root)), ("<home>", dir_name(root))]
+}
+
+/// What Blood gives for the step `name` of the query `import` in the project `root`: a step of its own, or
+/// one of the query `snapshots`. Everything that Claude Code keeps for a user lies beside `root`.
+priv fn import_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
+    let home = dir_name(root)
+    let more: Vec<(str, str)> = []
+    if args.len > 0 && args[0].get_view("env") is .Some(env) { for key in object_keys(env) { more.push((key.clone(), member_text(env, key))) } }
+    let fixed = fixture_env(home, more) catch { e => fail plain_fault("The step $name has no environment") }
+    provide { std.sys.Env.Fixed(fixed) } {
+        if (try require_own_home(home)) is .Err(_) { fail plain_fault(HOME_REFUSAL) }
+        import_answer(root, name, args)?
+    }
+}
+
+priv fn import_answer(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
+    let nothing: std.json.Value = .Null
+    let asked: view std.json.Value = if args.len > 0 { args[0] } else { nothing }
+    let (from, second) = (member_or_none(asked, "from"), given_text(args, 1))
+    let file = join_path(root, second ?? "")
+    .Some(match name {
+        "applyImport" => applied_import_json(apply_import(import_place(root, asked)?, file, from)?),
+        "autoMemory" => {
+            let place = import_place(root, asked)?
+            auto_memory_json(auto_memory_decision_at(place.root, place.main_checkout)?)
+        },
+        "checkAutoMemory" => {
+            let check = check_auto_memory(asked_tree(root, asked))?
+            let out: Vec<(str, std.json.Value)> = [("detail", clikit.str_json(check.detail)), ("name", clikit.str_json(check.name)), ("status", clikit.str_json(name_of(DOCTOR_STATUSES, check.status))), ("hint", clikit.opt_json(check.hint))]
+            js_object(out)
+        },
+        "importCandidates" => import_candidates_json(import_candidates(import_place(root, asked)?, from)?),
+        "importHintLines" => texts_json(import_hint_lines(asked.as_u64() ?? 0)),
+        "locateMemory" => location_json(locate_claude_memory(import_place(root, asked)?, from)?),
+        "parseImportEntry" => import_record_json(parse_import_record(asked, text_at(args, 1), text_at(args, 2))?),
+        "pendingCapped" => hint_json(try pending_import(asked_tree(root, asked), asked_tree(root, asked), true))?,
+        "pendingImport" => hint_json(try pending_import(asked_tree(root, asked), asked_tree(root, asked), false))?,
+        "previewImport" => applied_import_json(preview_import(import_place(root, asked)?, file, from)?),
+        "previewImportUndo" => undone_import_json(preview_import_undo(import_place(root, asked)?, second)?),
+        "readImportLedger" => {
+            let out: Vec<std.json.Value> = []
+            for record in read_import_ledger(join_path(root, LOCAL_PLACE))? { out.push(import_record_json(record)) }
+            js_list(out)
+        },
+        "scanSizes" => {
+            let out: Vec<str> = []
+            for file in scan_memory_directory(join_path(root, text_at(args, 0)))? {
+                out.push("${file.name} ${file.bytes} ${file.sha256 ?? "-"} ${file.skipped ?? "-"} ${file.privacy.len()}")
+            }
+            texts_json(out)
+        },
+        "scanMemory" => {
+            let out: Vec<std.json.Value> = []
+            for file in scan_memory_directory(join_path(root, text_at(args, 0)))? { out.push(scanned_json(file)) }
+            js_list(out)
+        },
+        "undoImport" => undone_import_json(undo_import(import_place(root, asked)?, second)?),
+        _ => return snapshot_act(root, name, args)?,
+    })
+}
+
+/// The working tree that a step asks about.
+priv fn asked_tree(root: str, asked: std.json.Value) -> str {
+    if member_or_none(asked, "in") is .Some(place) { join_path(root, place) } else { root.clone() }
+}
+
+priv fn import_place(root: str, asked: std.json.Value) -> ImportContext needs { Programs } fails { clikit.Fault } {
+    let tree = asked_tree(root, asked)
+    let context = import_context(tree, tree)?
+    if member_or_none(asked, "main") is .Some(main) { context.main_checkout = main }
+    context
+}
+
+/// What a hint gives; one that would read too much fails in TypeScript without a word.
+priv fn hint_json(move given: Result<Option<u64>, clikit.Fault>) -> std.json.Value fails { clikit.Fault } {
+    match move given {
+        .Ok(pending) => if pending is .Some(count) { count_json(count) } else { .Null },
+        .Err(f) => if f.tag == IMPORT_READ_CAP { fail plain_fault("") } else { fail f },
+    }
+}
+
+priv fn location_json(location: MemoryLocation) -> std.json.Value {
+    let via: Option<str> = if location.via is .Some(known) { .Some(name_of(MEMORY_VIAS, known)) } else { .None }
+    js_object([("directory", clikit.opt_json(location.directory)), ("looked", texts_json(location.looked)), ("notes", texts_json(location.notes)), ("shared", .Bool(location.shared)), ("via", clikit.opt_json(via))])
+}
+
+/// `file` with the members of the scan, which the document of the candidates names in another way.
+priv fn scanned_json(file: ScannedMemory) -> std.json.Value {
+    let shown = import_candidate_json(DecidedMemory { file: file.clone(), status: .New, pending: true })
+    let out: Vec<(str, std.json.Value)> = []
+    for key in object_keys(shown) {
+        let .Some(value) = shown.get_view(key) else { continue }
+        if key != "status" && key != "worktree" { out.push((if key == "reason" { "skipped" } else { key.clone() }, copied(value))) }
+    }
+    js_object(out)
+}
+
+priv fn auto_memory_json(decision: AutoMemoryDecision) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("off", .Bool(decision.off)), ("decides", .Bool(install_decides(decision)))]
+    match decision.by {
+        .Nothing => out.push(("by", clikit.str_json("nothing"))),
+        .Variable { value } => out.append_move([("by", clikit.str_json("variable")), ("value", clikit.str_json(value))]),
+        .Settings { scope, label, value } => {
+            let owner = match scope { .Local => "local", .Project => "project", .User => "user" }
+            out.append_move([("by", clikit.str_json("settings")), ("scope", clikit.str_json(owner)), ("label", clikit.str_json(label)), ("value", copied(value))])
+        },
+    }
+    js_object(out)
+}
+
+/// Runs `steps` of the query `import`, as `assert_same_steps` does.
+priv fn assert_same_imports(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "import", places: IMPORT_PLACES.to_vec(), sorted: true, named: true })?
+}

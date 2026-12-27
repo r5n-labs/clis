@@ -1,0 +1,103 @@
+namespace ariadne
+
+priv const RECORDED_IMPORT_STEPS: u64 = 170
+priv const LIVE_IMPORT_STEPS: u64 = 1200
+priv const MEMORY_NAMES: [str; 7] = ["MEMORY.md", "a.md", "b.md", "c.md", "d e.md", "ż.md", "x.txt"]
+/// What a memory may hold; the first ones are facts that a proposal can take over.
+priv const MEMORY_TEXTS: [str; 12] = [
+    "Builds run on bun.", "builds  run on BUN.", "The cache host is cache.example.internal.", "The deploy key lives in the blue vault.", "Remember that the deploy key lives in the blue vault.", "The index is stale.", "Zażółć \u{1F600} gęślą", "[a](a.md) [b](./b.md) [d](d%20e.md#x)", "Mail someone@example.org.\nThen 10.1.2.3.", "", "\r\n", "x",
+]
+priv const MEMORY_TYPES: [str; 5] = ["user", "feedback", "project", "\"user\"", "reference"]
+priv const IMPORT_SCOPES: [str; 4] = ["src/**", "docs/**", "db.example.internal/**", "/x"]
+priv const IMPORT_CONFIGS: [str; 4] = ["{}", "{}", "{\"knowledge\":{\"maxBytes\":90,\"maxEntryBytes\":60}}", "{\"knowledge\":{\"maxBytes\":200,\"maxEntryBytes\":30}}"]
+priv const CLAUDE_SETTINGS_TEXTS: [str; 7] = [NO_AUTO_MEMORY, NO_AUTO_MEMORY, "{\"autoMemoryEnabled\":true}", "{}", "{\"autoMemoryDirectory\":\"~/notes/memory\"}", "{\"autoMemoryDirectory\":\"x\"}", "{"]
+priv const CLAUDE_SETTINGS_PLACES: [str; 4] = [".claude/settings.json", ".claude/settings.json", ".claude/settings.local.json", "../.claude/settings.json"]
+
+/// A text of a memory, and at times what Claude Code says in front of it.
+priv fn thrown_memory(mut g: std.rand.Rng) -> str {
+    let text = one_of(mut g, MEMORY_TEXTS)
+    if g.below(3) > 0 { return text }
+    "---\nname: ${one_of(mut g, MEMORY_TEXTS[..7])}\ntype: ${one_of(mut g, MEMORY_TYPES)}\n---\n$text"
+}
+
+/// An entry of a proposal that is mostly right and comes from some of the memories `hashes`.
+priv fn thrown_import_entry(mut g: std.rand.Rng, hashes: [str]) -> std.json.Value {
+    let from: Vec<str> = [one_of(mut g, hashes)]
+    if g.below(5) == 0 { from.push(one_of(mut g, hashes)) }
+    let more: Vec<(str, std.json.Value)> = []
+    let known: u64 = if g.below(5) == 0 { 4 } else { 2 }
+    if g.below(4) == 0 { more.push(("scope", texts_json([one_of(mut g, IMPORT_SCOPES[..known])]))) }
+    let kind = one_of(mut g, ["fact", "fact", "gotcha", "constraint", "decision"])
+    let texts: u64 = if g.below(6) == 0 { 12 } else { 7 }
+    proposed(if g.below(20) == 0 { "rumour" } else { kind }, g.below(2) == 0, one_of(mut g, MEMORY_TEXTS[..texts]), from, more)
+}
+
+priv fn thrown_import(mut g: std.rand.Rng, hashes: [str]) -> str {
+    let entries: Vec<std.json.Value> = []
+    for _ in 0..g.below(3) { entries.push(thrown_import_entry(mut g, hashes)) }
+    let rejected: Vec<str> = if entries.is_empty() || g.below(3) == 0 { [one_of(mut g, hashes)] } else { [] }
+    let more: Vec<(str, std.json.Value)> = []
+    if g.below(4) == 0 { more.push(("reason", clikit.str_json(one_of(mut g, [" Because\n", "x", " "])))) }
+    import_file(entries, rejected, more)
+}
+
+/// The id of an entry of the import ledger that may exist.
+priv fn thrown_import_id(mut g: std.rand.Rng, second: u64) -> std.json.Value {
+    if g.below(3) > 0 { return .Null }
+    let back = g.below(std.num.min(second, 4) + 1)
+    clikit.str_json("20260105T10${two_digits((second - back) / 60)}${two_digits((second - back) % 60)}000Z${one_of(mut g, ["", "", "-2"])}")
+}
+
+/// `count` or a few more steps with few memories, entries and imports, so that they meet each other. Some of
+/// them happen in a linked working tree.
+priv fn thrown_import_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out = fresh_home()
+    out.append_move([told(["sh", "git worktree add -q -b linked ../linked"]), told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", "../linked/.claude/settings.json", NO_AUTO_MEMORY])])
+    let hashes: Vec<str> = []
+    let second: u64 = 0
+    while out.len() < count {
+        let tree: Vec<(str, str)> = if g.below(6) == 0 { [("in", "../linked")] } else { [] }
+        let asked = texts_object(tree)
+        match if hashes.len() < 4 { 0 } else { g.below(30) } {
+            0 | 1 | 2 | 3 | 4 | 5 => {
+                let text = thrown_memory(mut g)
+                hashes.push(hash_of(text))
+                if hashes.len() > 6 { hashes = hashes[1..].to_vec() }
+                out.push(memory_step(one_of(mut g, MEMORY_NAMES), text))
+            },
+            6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 => out.append_move([told(["put", PROPOSAL_PLACE, thrown_import(mut g, hashes)]), step(if g.below(6) == 0 { "previewImport" } else { "applyImport" }, [copied(asked), clikit.str_json(PROPOSAL_PLACE)])]),
+            14 | 15 | 16 => out.push(step("undoImport", [copied(asked), thrown_import_id(mut g, second)])),
+            17 => out.push(step("previewImportUndo", [copied(asked), thrown_import_id(mut g, second)])),
+            18 | 19 => out.push(step("importCandidates", [copied(asked)])),
+            20 => out.push(step(one_of(mut g, ["pendingImport", "pendingCapped", "autoMemory"]), [copied(asked)])),
+            21 => out.push(told(["put", one_of(mut g, CLAUDE_SETTINGS_PLACES), one_of(mut g, CLAUDE_SETTINGS_TEXTS)])),
+            22 => out.append_move([told(["remove", CLAUDE_SETTINGS_PLACES[2]]), told(["remove", CLAUDE_SETTINGS_PLACES[3]])]),
+            23 => out.push(told(["put", ".ari/config.json", one_of(mut g, IMPORT_CONFIGS)])),
+            24 => out.push(told(["remove", "$MEMORY_PLACE/${one_of(mut g, MEMORY_NAMES)}"])),
+            25 => out.push(draft_step(if g.below(2) == 0 { "addLocalNote" } else { "addGlobalNote" }, "fact", [], one_of(mut g, MEMORY_TEXTS[..7]))),
+            26 => out.push(if g.below(2) == 0 { told(["sleep"]) } else { told(["sh", "for f in .ari/knowledge/*.md; do echo Edited. >>\"$$f\"; break; done"]) }),
+            _ => {
+                second += 1
+                out.push(told(["at", "2026-01-05T10:${two_digits(second / 60)}:${two_digits(second % 60)}.000Z"]))
+            },
+        }
+    }
+    out
+}
+
+test "import: made-up memories and proposals end as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("imports-made")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let g = std.rand.seeded(51)
+        assert_same_imports(mut r, "made", dir, thrown_import_steps(mut g, RECORDED_IMPORT_STEPS), true)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_IMPORT_STEPS)
+            let more = std.rand.seeded(rounds + 4)
+            assert_same_imports(mut r, "more", dir, thrown_import_steps(mut more, rounds), false)?
+        }
+        close_recording(r)?
+    }
+}

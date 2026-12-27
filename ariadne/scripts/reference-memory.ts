@@ -138,18 +138,26 @@ async function memoryActs(root: string): Promise<Record<string, Act>> {
   };
 }
 
-type StepsQuery = { acts: (root: string) => Promise<Record<string, Act>>; places: string[]; sorted?: boolean };
+export type Named = (root: string) => [mark: string, text: string][];
+type StepsQuery = {
+  acts: (root: string) => Promise<Record<string, Act>>;
+  named?: Named;
+  places: string[];
+  sorted?: boolean;
+};
 
 const SHOWN_BEFORE_COMMANDS = 2;
 
-export function stepsQuery({ acts, places, sorted = false }: StepsQuery): Query {
+export function stepsQuery({ acts, named = () => [], places, sorted = false }: StepsQuery): Query {
   return async () => {
     globalThis.Date = StandingDate as DateConstructor;
     const root = join(process.cwd(), "typescript");
     const known = { ...(await guardActs(root)), ...(await memoryActs(root)), ...(await acts(root)) };
     const lines: string[] = [];
     let before = watched(root, places);
-    for (const step of JSON.parse(inputFile(0)) as Step[]) {
+    const names = named(root);
+    const given = names.reduce((text, [mark, value]) => text.replaceAll(mark, value), inputFile(0));
+    for (const step of JSON.parse(given) as Step[]) {
       const told: string[] = [];
       await takeStep(step, known, told);
       const commands = told.splice(SHOWN_BEFORE_COMMANDS);
@@ -157,7 +165,9 @@ export function stepsQuery({ acts, places, sorted = false }: StepsQuery): Query 
       lines.push(...told, ...(sorted ? commands.sort() : commands), ...changes(before, after));
       before = after;
     }
-    return withoutReasons(plain(lines.join("\n"))).replaceAll("<dir>/typescript", "<root>");
+    const shown = withoutReasons(names.length === 0 ? plain(lines.join("\n")) : lines.join("\n"));
+    if (names.length === 0) return shown.replaceAll("<dir>/typescript", "<root>");
+    return names.reduce((text, [mark, value]) => text.replaceAll(value, mark), shown.replaceAll(root, "<root>"));
   };
 }
 

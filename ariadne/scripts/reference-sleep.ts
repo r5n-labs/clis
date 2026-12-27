@@ -16,7 +16,7 @@ const WATCHED = [
   `${STATE}/sleep`,
 ];
 
-async function sleepActs(root: string): Promise<Record<string, Act>> {
+export async function sleepActs(root: string): Promise<Record<string, Act>> {
   const { applyProposal, previewProposal } = await loadSource("services/sleep-apply.ts");
   const ledger = await loadSource("services/sleep-ledger.ts");
   const { parseLedgerEntry } = await loadSource("services/sleep-ledger-schema.ts");

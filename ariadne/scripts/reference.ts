@@ -7,6 +7,7 @@ import { gateQueries } from "./reference-gates";
 import { gitQueries } from "./reference-git";
 import { guardQueries } from "./reference-guard";
 import { hookQueries } from "./reference-hooks";
+import { importQueries } from "./reference-import";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
@@ -26,6 +27,7 @@ import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
 import { signingQueries } from "./reference-signing";
 import { sleepQueries } from "./reference-sleep";
+import { snapshotQueries } from "./reference-snapshots";
 import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
@@ -44,6 +46,7 @@ const queries: Record<string, Query> = {
   ...gitQueries,
   ...guardQueries,
   ...hookQueries,
+  ...importQueries,
   ...journalQueries,
   ...lockQueries,
   ...managedQueries,
@@ -62,6 +65,7 @@ const queries: Record<string, Query> = {
   ...shellQueries,
   ...signingQueries,
   ...sleepQueries,
+  ...snapshotQueries,
   ...spellingQueries,
   ...storeQueries,
   ...textQueries,

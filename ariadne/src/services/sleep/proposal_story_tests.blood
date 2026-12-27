@@ -172,7 +172,7 @@ priv fn rehearsal_story() -> Vec<std.json.Value> {
 }
 
 test "sleep: a proposal is checked and carried out as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let r = recording("proposals")?
         let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
         defer std.r#test.TempDir.close_quiet(move t)

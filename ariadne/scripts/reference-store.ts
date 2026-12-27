@@ -10,7 +10,8 @@ const STATE = ".git/ari";
 const OTHERS_BITS = 0o077;
 export const TEMPORARY_NAME = /\/\.[\w-]+(\.[\w-]+)?\.tmp/g;
 const ACCOUNT_HOME_FIELD = 8;
-const REASON = /is not valid (JSON|YAML) \(.*?\)(?=\\?")/g;
+const REASON = /is not valid (JSON|YAML) \(.*?\)(?=\\?"|, so )/g;
+const UNREAD = /cannot be read \(JSON Parse error: .*?\)(?=\\?"|, so )/g;
 
 const messageOf = (error: unknown): string => {
   if (!(error instanceof Error)) throw error;
@@ -18,7 +19,8 @@ const messageOf = (error: unknown): string => {
   return `refused ${JSON.stringify(error.message)}${hint}`;
 };
 
-export const withoutReasons = (text: string): string => text.replaceAll(REASON, "is not valid $1 (<reason>)");
+export const withoutReasons = (text: string): string =>
+  text.replaceAll(REASON, "is not valid $1 (<reason>)").replaceAll(UNREAD, "cannot be read (<reason>)");
 
 export async function answered(run: () => unknown): Promise<string> {
   const { stableStringify } = await loadSource("domain/json.ts");
