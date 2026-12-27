@@ -4,7 +4,7 @@ This directory holds Ariadne (`ari`) written in Blood: one native executable wit
 
 ## Status
 
-The port lands one slice at a time. So far it holds the ground that every slice stands on: the package, the recordings of what TypeScript gives, JavaScript's rules for text and regular expressions, the values and the files of ari, what stands in SSH signatures and lists of signers, how a shell command line falls into commands and words, and which commands of a repository a person has trusted. The executable answers `--version` and `--help` and refuses everything else.
+The port lands one slice at a time. So far it holds the ground that every slice stands on: the package, the recordings of what TypeScript gives, JavaScript's rules for text and regular expressions, the values and the files of ari, what stands in SSH signatures and lists of signers, how a shell command line falls into commands and words, which commands of a repository a person has trusted, and how a person signs what they decide about a task. The executable answers `--version` and `--help` and refuses everything else.
 
 Both versions must be able to use one repository in turn. Every deliberate difference from the TypeScript Ariadne is listed in [docs/changes-from-ts.md](docs/changes-from-ts.md).
 

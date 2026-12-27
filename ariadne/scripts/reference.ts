@@ -18,10 +18,12 @@ import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
 import { queueQueries } from "./reference-queue";
 import { recordQueries } from "./reference-records";
+import { reviewQueries } from "./reference-review";
 import { runQueries } from "./reference-run";
 import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
+import { signingQueries } from "./reference-signing";
 import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
@@ -50,10 +52,12 @@ const queries: Record<string, Query> = {
   ...processQueries,
   ...queueQueries,
   ...recordQueries,
+  ...reviewQueries,
   ...runQueries,
   ...searchQueries,
   ...settingsQueries,
   ...shellQueries,
+  ...signingQueries,
   ...spellingQueries,
   ...storeQueries,
   ...textQueries,

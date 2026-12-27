@@ -1,0 +1,166 @@
+namespace ariadne
+
+priv const FAILURE_LIMIT: u64 = 300
+priv const LINE_ELLIPSIS: str = "..."
+
+/// A place that argus flagged.
+@derive(std.Eq, std.Show)
+priv struct ArgusCandidate {
+    review_id: str
+    /// The short id that the reviewer answers with, when its answers go back to argus.
+    id: Option<str> = .None
+    path: str
+    line: f64
+    target: str
+    question: str
+    answer: str
+    confidence: f64
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv struct ArgusCounts {
+    checked: u64 = 0
+    pending: u64 = 0
+    blocked: u64 = 0
+}
+
+/// A report that argus keeps, and the file into which the answers to it go.
+@derive(std.Eq, std.Show)
+priv struct ArgusSnapshot {
+    id: str
+    verdict_file: str
+}
+
+/// What argus says about the changed files.
+@derive(std.Eq, std.Show)
+priv struct ArgusReport {
+    root: str
+    /// The surest first.
+    candidates: Vec<ArgusCandidate>
+    counts: ArgusCounts
+    snapshot: Option<ArgusSnapshot>
+    /// The files that argus could not parse.
+    skipped: Vec<str>
+}
+
+/// What argus printed.
+priv enum ArgusReading {
+    Report(ArgusReport),
+    /// Its own account of why it failed.
+    Failure(str),
+    Invalid,
+}
+
+/// One entry of `results`.
+priv struct ArgusResult {
+    candidate: ArgusCandidate
+    status: str
+    /// Whether argus flagged the place and gave an answer.
+    flagged: bool
+}
+
+/// `readArgusOutput`: reads what argus printed about the files `changed`. Members that ari does not know
+/// are left alone, because argus may have grown some.
+priv fn read_argus_output(stdout: str, changed: Set<str>) -> ArgusReading {
+    let .Ok(value) = try parse_js(stdout) else { return .Invalid }
+    if (try read_argus_report(value, changed)) is .Ok(report) { return .Report(report.clone()) }
+    let error: Option<view std.json.Value> = field(value, "error")
+    let .Some(failure) = error else { return .Invalid }
+    let .Ok(message) = try read_string(field(failure, "message"), "message") else { return .Invalid }
+    .Failure(single_line(message, FAILURE_LIMIT))
+}
+
+priv fn read_argus_report(value: std.json.Value, changed: Set<str>) -> ArgusReport fails { ValidationError } {
+    let results = read_list(field(value, "results"), "results") { item, path => read_argus_result(item, path)? }?
+    let root = read_string(field(value, "root"), "root")?
+    let skipped = read_skipped(field(value, "skipped"), changed)?
+    let id = read_absent_string(field(value, "snapshotId"), "snapshotId")?
+    let file = read_absent_string(field(value, "verdictFile"), "verdictFile")?
+    let counts = ArgusCounts {}
+    let candidates: Vec<ArgusCandidate> = []
+    for result in results {
+        if !changed.contains(result.candidate.path) { continue }
+        if result.status == "checked" { counts.checked += 1 }
+        if result.status == "pending" { counts.pending += 1 }
+        if result.status == "blocked" { counts.blocked += 1 }
+        if result.status == "checked" && result.flagged && is_line_number(result.candidate.line) { candidates.push(result.candidate.clone()) }
+    }
+    candidates.sort_by { a, b => candidate_cmp(a, b) }
+    let snapshot: Option<ArgusSnapshot> = if id is .Some(known) && file is .Some(path) { .Some(ArgusSnapshot { id: known.clone(), verdict_file: path.clone() }) } else { .None }
+    ArgusReport { root, candidates, counts, snapshot, skipped }
+}
+
+priv fn read_argus_result(item: Option<view std.json.Value>, path: str) -> ArgusResult fails { ValidationError } {
+    let .Some(raw) = item else { fail invalid("$path must be an object") }
+    let answer: Option<(str, f64)> = match field(raw, "evaluation") {
+        .Some(.Null) => .None,
+        .Some(evaluation) => .Some(read_argus_answer(evaluation)?),
+        .None => fail invalid("$path.evaluation is required"),
+    }
+    let flagged = read_boolean(field(raw, "flagged"), "flagged")?
+    let line = given_number(field(raw, "line"), "line", "must be a number")?
+    let place = read_string(field(raw, "path"), "path")?
+    let question = read_string(field(raw, "question"), "question")?
+    let review_id = read_string(field(raw, "reviewId"), "reviewId")?
+    let status = read_string(field(raw, "status"), "status")?
+    let target = read_string(field(raw, "target"), "target")?
+    let (choice, confidence) = answer.clone() ?? ("", 0.0)
+    ArgusResult { candidate: ArgusCandidate { review_id, path: place, line, target, question, answer: choice, confidence }, status, flagged: flagged && answer.is_some() }
+}
+
+priv fn read_argus_answer(evaluation: std.json.Value) -> (str, f64) fails { ValidationError } {
+    let .Some(answer) = field(evaluation, "answer") else { fail invalid("answer is required") }
+    let choice = read_string(field(answer, "choice"), "choice")?
+    (choice, given_number(field(answer, "confidence"), "confidence", "must be a number")?)
+}
+
+/// The changed files among those that argus could not parse, each once.
+priv fn read_skipped(v: Option<view std.json.Value>, changed: Set<str>) -> Vec<str> fails { ValidationError } {
+    if v.is_none() { return [] }
+    let files = read_list(v, "skipped") { item, path => read_skipped_file(item, path)? }?
+    let known: Set<str> = Set.new()
+    for file in files { if changed.contains(file) { let _ = known.insert(file.clone()) } }
+    let out = known.items_view().to_vec()
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+priv fn read_skipped_file(item: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let .Some(raw) = item else { fail invalid("$path must be an object") }
+    let file = read_string(field(raw, "path"), "path")?
+    let _ = read_string(field(raw, "reason"), "reason")?
+    file
+}
+
+/// A text, or `.None` for a member that is absent or `null`.
+priv fn read_absent_string(v: Option<view std.json.Value>, path: str) -> Option<str> fails { ValidationError } {
+    if v.is_none() { .None } else { read_nullable_string(v, path)? }
+}
+
+priv fn is_line_number(line: f64) -> bool {
+    line.is_finite() && line.trunc() == line && line >= 1.0
+}
+
+/// The surest first, then by path, line and question.
+priv fn candidate_cmp(a: ArgusCandidate, b: ArgusCandidate) -> std.Ordering {
+    if a.confidence != b.confidence { return if a.confidence > b.confidence { .Less } else { .Greater } }
+    let by_path = utf16_cmp(a.path, b.path)
+    if by_path != .Equal { return by_path }
+    if a.line != b.line { return if a.line < b.line { .Less } else { .Greater } }
+    utf16_cmp(a.question, b.question)
+}
+
+/// `singleLine`: `text` on one line of at most `limit` UTF-16 code units, `...` for what is cut off. A
+/// character that the limit would halve is left out.
+priv fn single_line(text: str, limit: u64) -> str {
+    let flat = ""
+    let after_control = false
+    for c in text.chars() {
+        let control = is_control(c)
+        if control && !after_control { flat.push(" ") }
+        if !control { flat.push_char(c) }
+        after_control = control
+    }
+    let line = js_trimmed(flat)
+    if utf16_len(line) <= limit { line } else { "${utf16_prefix(line, limit - LINE_ELLIPSIS.len())}$LINE_ELLIPSIS" }
+}

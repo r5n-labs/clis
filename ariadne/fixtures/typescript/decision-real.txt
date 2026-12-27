@@ -1,0 +1,159 @@
+=== ed25519
+sh cp saved.json main/.ari/tasks/one.json; cp saved.signers main/.ari/allowed_signers
+ok nothing
+counted main one
+ok [["2026-01-05T10:04:00.000Z","design"]]
+required main one
+ok nothing
+verify main one 0 - HEAD
+ok {"ok":true,"reason":""}
+verify main one 1 - HEAD
+ok {"ok":true,"reason":""}
+verify main one 2 2026-01-05T10:04:00.000Z HEAD
+ok {"ok":true,"reason":""}
+replace main/.ari/tasks/one.json "detail": "The database keeps them => "detail": "The browser keeps them
+ok nothing
+replace main/.ari/tasks/one.json 475b9327c921d27fbb41f5d05f32dc01f791035dfae4c7ec07ce137a0e8baec9 => bb4b3bf48dadff6591b52d2ee6f487ae6a3760910e2de4f4e935b31f8f37c1c4
+ok nothing
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:02:00.000Z
+verify main one 0 - HEAD
+not good
+sh cp saved.json main/.ari/tasks/one.json
+ok nothing
+replace main/.ari/tasks/one.json \"treeHash\":\"4 => \"treeHash\":\"5
+ok nothing
+counted main one
+ok []
+sh cp saved.json main/.ari/tasks/one.json
+ok nothing
+sh printf 'ari@example.test %s\n' "$(cut -d' ' -f1,2 keys/other.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'eve@example.test %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'ari@example.test namespaces="git" %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'ari@example.test valid-before="20260105100230" %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 2026-01-05T10:02:00.000Z HEAD
+ok {"ok":true,"reason":""}
+verify main one 1 2026-01-05T10:03:00.000Z HEAD
+not good
+verify main one 0 - HEAD
+not good
+put main/.ari/allowed_signers no list\n
+ok nothing
+verify main one 0 - HEAD
+not good
+=== ecdsa
+sh cp saved.json main/.ari/tasks/one.json; cp saved.signers main/.ari/allowed_signers
+ok nothing
+counted main one
+ok [["2026-01-05T10:04:00.000Z","design"]]
+required main one
+ok nothing
+verify main one 0 - HEAD
+ok {"ok":true,"reason":""}
+verify main one 1 - HEAD
+ok {"ok":true,"reason":""}
+verify main one 2 2026-01-05T10:04:00.000Z HEAD
+ok {"ok":true,"reason":""}
+replace main/.ari/tasks/one.json "detail": "The database keeps them => "detail": "The browser keeps them
+ok nothing
+replace main/.ari/tasks/one.json 475b9327c921d27fbb41f5d05f32dc01f791035dfae4c7ec07ce137a0e8baec9 => bb4b3bf48dadff6591b52d2ee6f487ae6a3760910e2de4f4e935b31f8f37c1c4
+ok nothing
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:02:00.000Z
+verify main one 0 - HEAD
+not good
+sh cp saved.json main/.ari/tasks/one.json
+ok nothing
+replace main/.ari/tasks/one.json \"treeHash\":\"4 => \"treeHash\":\"5
+ok nothing
+counted main one
+ok []
+sh cp saved.json main/.ari/tasks/one.json
+ok nothing
+sh printf 'ari@example.test %s\n' "$(cut -d' ' -f1,2 keys/other.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'eve@example.test %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'ari@example.test namespaces="git" %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'ari@example.test valid-before="20260105100230" %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 2026-01-05T10:02:00.000Z HEAD
+ok {"ok":true,"reason":""}
+verify main one 1 2026-01-05T10:03:00.000Z HEAD
+not good
+verify main one 0 - HEAD
+not good
+put main/.ari/allowed_signers no list\n
+ok nothing
+verify main one 0 - HEAD
+not good
+=== rsa
+sh cp saved.json main/.ari/tasks/one.json; cp saved.signers main/.ari/allowed_signers
+ok nothing
+counted main one
+ok [["2026-01-05T10:04:00.000Z","design"]]
+required main one
+ok nothing
+verify main one 0 - HEAD
+ok {"ok":true,"reason":""}
+verify main one 1 - HEAD
+ok {"ok":true,"reason":""}
+verify main one 2 2026-01-05T10:04:00.000Z HEAD
+ok {"ok":true,"reason":""}
+replace main/.ari/tasks/one.json "detail": "The database keeps them => "detail": "The browser keeps them
+ok nothing
+replace main/.ari/tasks/one.json 475b9327c921d27fbb41f5d05f32dc01f791035dfae4c7ec07ce137a0e8baec9 => bb4b3bf48dadff6591b52d2ee6f487ae6a3760910e2de4f4e935b31f8f37c1c4
+ok nothing
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:02:00.000Z
+verify main one 0 - HEAD
+not good
+sh cp saved.json main/.ari/tasks/one.json
+ok nothing
+replace main/.ari/tasks/one.json \"treeHash\":\"4 => \"treeHash\":\"5
+ok nothing
+counted main one
+ok []
+sh cp saved.json main/.ari/tasks/one.json
+ok nothing
+sh printf 'ari@example.test %s\n' "$(cut -d' ' -f1,2 keys/other.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'eve@example.test %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'ari@example.test namespaces="git" %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 - HEAD
+not good
+sh printf 'ari@example.test valid-before="20260105100230" %s\n' "$(cut -d' ' -f1,2 keys/person.pub)" >main/.ari/allowed_signers
+ok nothing
+verify main one 0 2026-01-05T10:02:00.000Z HEAD
+ok {"ok":true,"reason":""}
+verify main one 1 2026-01-05T10:03:00.000Z HEAD
+not good
+verify main one 0 - HEAD
+not good
+put main/.ari/allowed_signers no list\n
+ok nothing
+verify main one 0 - HEAD
+not good

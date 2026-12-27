@@ -1,0 +1,76 @@
+namespace ariadne
+
+/// What the name of a file gets in the review copy when it could configure the reviewer.
+priv const WITHHELD_SUFFIX: str = ".ari-withheld"
+priv const CLAUDE_DIRECTORY: str = ".claude"
+priv const AGENT_CONFIG_NAMES: [str; 8] = [".agents", CLAUDE_DIRECTORY, ".codex", ".gemini", ".mcp.json", ".opencode", "opencode.json", "opencode.jsonc"]
+priv const ENVIRONMENT_NAME: str = ".env"
+priv const INSTRUCTION_NAMES: [str; 5] = ["agents.md", "agents.override.md", "claude.local.md", "claude.md", "gemini.md"]
+priv const CLAUDE_DIRECTORY_INSTRUCTIONS: [str; 2] = ["agents.md", "claude.md"]
+priv const CLAUDE_RULES_DIRECTORY: str = "rules"
+priv const RULE_EXTENSION: str = ".md"
+priv const ATTRIBUTES_FILE: str = ".gitattributes"
+
+/// `foldName`: `name` as a file system that knows neither case nor normal forms compares it.
+priv fn fold_name(name: str) -> str {
+    js_lower(js_upper(normalised(name, .Nfc)))
+}
+
+/// The folded names of the directories above `path`, and its own.
+priv fn folded_parts(path: str) -> (Vec<str>, str) {
+    let parents: Vec<str> = []
+    for part in path.split("/") { parents.push(fold_name(part)) }
+    let name = parents.pop() ?? ""
+    (parents, name)
+}
+
+/// `isLeftOut`: whether `name` holds the environment of a program, which no copy gets.
+priv fn is_left_out(name: str) -> bool {
+    let folded = fold_name(name)
+    folded == ENVIRONMENT_NAME || folded.starts_with("$ENVIRONMENT_NAME.")
+}
+
+priv fn is_agent_config(name: str) -> bool {
+    is_one_of(fold_name(name), AGENT_CONFIG_NAMES)
+}
+
+priv fn is_instruction_name(name: str) -> bool {
+    is_one_of(fold_name(name), INSTRUCTION_NAMES)
+}
+
+/// `isInstructionPath`: whether an agent reads the file `path` as instructions.
+priv fn is_instruction_path(path: str) -> bool {
+    let (parents, name) = folded_parts(path)
+    if parents.any({ parent => is_left_out(parent) }) { return false }
+    let configured: u64 = 0
+    while configured < parents.len() && !is_one_of(parents[configured], AGENT_CONFIG_NAMES) { configured += 1 }
+    if configured == parents.len() { return is_one_of(name, INSTRUCTION_NAMES) }
+    let within = parents.slice(configured + 1, parents.len())
+    if parents[configured] != CLAUDE_DIRECTORY || within.any({ parent => is_one_of(parent, AGENT_CONFIG_NAMES) }) { return false }
+    if within.is_empty() { return is_one_of(name, CLAUDE_DIRECTORY_INSTRUCTIONS) }
+    within[0] == CLAUDE_RULES_DIRECTORY && name.ends_with(RULE_EXTENSION)
+}
+
+/// `isLauncherPath`: whether the file `path` is a launcher outside the directories that are withheld or
+/// left out.
+priv fn is_launcher_path(rules: LauncherRules, path: str) -> bool {
+    let (parents, _) = folded_parts(path)
+    if parents.any({ parent => is_one_of(parent, AGENT_CONFIG_NAMES) || is_left_out(parent) }) { return false }
+    is_launcher(rules, fold_name(path), false)
+}
+
+/// `isImportable`: whether an import may bring back the version of `path` at the base.
+priv fn is_importable(path: str) -> bool {
+    let configures = path.split("/").any({ part => is_agent_config(part) || is_left_out(part) })
+    !configures || is_instruction_path(path)
+}
+
+/// `prefixes`: the directories above `path` and `path` itself, from the first on.
+priv fn path_prefixes(path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..path.len() {
+        if path.byte(i) == '/' { out.push(path[..i].clone()) }
+    }
+    out.push(path.clone())
+    out
+}

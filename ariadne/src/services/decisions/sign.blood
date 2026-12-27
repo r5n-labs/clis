@@ -1,0 +1,48 @@
+namespace ariadne
+
+/// What signing a decision takes.
+pub bundle DecisionSigning = { TrustStore, std.sys.Stdio }
+
+priv const SIGN_DIRECTORY_PREFIX: str = "ari-sign-"
+priv const SIGNED_FILE: str = "decision"
+priv const SIGNING_KEY_FILE: str = "key.pub"
+priv const SIGNATURE_SUFFIX: str = ".sig"
+
+/// `signDecision`: the signature of the user under `payload`.
+priv fn sign_decision(setup: SigningSetup, payload: str) -> str needs { DecisionSigning } fails { clikit.Fault } {
+    sign_message(setup, DECISION_NAMESPACE, payload, "decision")?
+}
+
+/// `signMessage`: the signature of the user under `payload` in the namespace `namespace_name`; a failure
+/// calls the text the `subject`. The program may ask the user for a password or a touch, so it has their
+/// terminal and what it says is written there at once.
+priv fn sign_message(setup: SigningSetup, namespace_name: str, payload: str, subject: str) -> str needs { DecisionSigning } fails { clikit.Fault } {
+    let directory = make_temporary(SIGN_DIRECTORY_PREFIX)?
+    defer remove_temporary(directory)
+    let message = join_path(directory, SIGNED_FILE)
+    write_masked(message, std.bytes.of_str(payload), PRIVATE_FILE_MODE)?
+    let key_file = if setup.literal { literal_key_file(directory, setup.public_key)? } else { setup.key_file.clone() }
+    let argv: Vec<str> = [setup.program.clone(), "-Y", "sign", "-n", namespace_name.clone(), "-f", key_file, message.clone()]
+    let ran = run_aloud(Program { argv, vars: absolute_path_vars() })?
+    let signature = "$message$SIGNATURE_SUFFIX"
+    let code = exit_number(ran.exit)
+    if code != SUCCESS || !exists_at(signature) { fail signing_failed(setup.program, subject, decoded(ran.stderr.view_of()), code) }
+    read_file(signature)?
+}
+
+/// The file with the public key that stands in the settings of git; an agent holds its other half.
+priv fn literal_key_file(directory: str, public_key: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(directory, SIGNING_KEY_FILE)
+    write_masked(path, std.bytes.of_str("$public_key\n"), PRIVATE_FILE_MODE)?
+    path
+}
+
+priv fn signing_failed(program: str, subject: str, said: str, code: u64) -> clikit.Fault {
+    let words = js_trimmed(said)
+    let reason = if words.is_empty() { "it exited with code $code and wrote no signature" } else { words }
+    clikit.fault(
+        "DecisionSigningFailed",
+        "$program could not sign the $subject: $reason",
+        "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again",
+    )
+}

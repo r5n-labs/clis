@@ -1,0 +1,58 @@
+namespace ariadne
+
+/// `LocalDecisions`: the task whose decisions are checked on this machine.
+priv struct LocalDecisions {
+    root: str
+    config: AriConfig
+    record: TaskRecord
+}
+
+/// `countedApprovals`: those of `approvals` that a valid signature backs and that no later change of the
+/// contract took back, or `.None` when decisions do not have to be signed and every one counts.
+priv fn counted_approvals(local: LocalDecisions, approvals: [Approval]) -> Option<Vec<Approval>> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let record = local.record
+    let policy = decision_policy(local.root, local.config, record)?
+    if !policy.required { return .None }
+    let last_amended = last_amended_before(record.history, record.history.len())
+    let out: Vec<Approval> = []
+    for approval in approvals {
+        let .Some(index) = approval_index(record, approval) else { continue }
+        if last_amended is .Some(amended) && index <= amended { continue }
+        let options = DecisionMatch { approval: .Some(approval.clone()), in_force: .Some(in_force_of(record)) }
+        let backing = backing_of(record, index, .Stage, options) { entry => verified_by(policy, entry)? }?
+        if backing.problem.is_none() { out.push(approval.clone()) }
+    }
+    .Some(out)
+}
+
+/// `requireSignedDecisions`: fails with the tag `DecisionUnsigned` when an answer or an accepted contract
+/// after the start of the task has no valid signature, although decisions have to be signed. Approvals are
+/// left to `counted_approvals`.
+priv fn require_signed_decisions(local: LocalDecisions) needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let record = local.record
+    let policy = decision_policy(local.root, local.config, record)?
+    if !policy.required { return }
+    let started = start_index(record.history)
+    let decisions = judged_decisions(record) { at, in_force =>
+        backing_of(record, at.index, at.kind, DecisionMatch { in_force: in_force.clone() }) { entry => verified_by(policy, entry)? }?
+    }?
+    for decision in decisions {
+        let at = decision.at
+        if at.kind is .Stage || started is .Some(start) && at.index <= start { continue }
+        let .Some(problem) = decision.backing.problem else { continue }
+        fail clikit.fault(
+            "DecisionUnsigned",
+            "the ${name_of(DECISION_KINDS, at.kind)} decision of \"${record.id}\" at ${at.event.at} carries no valid signature, but decisions.signing is required by ${policy.label}: ${backing_reason(problem)}",
+            "Restore .ari/tasks/${record.id}.json from git, and have a person make the decision again with '${decide_again(at.kind, record.id)}'",
+        )
+    }
+}
+
+/// The command by which a person makes a decision again that is not the approval of a stage.
+priv fn decide_again(kind: DecisionKind, id: str) -> str {
+    if kind is .Contract { accept_command(id) } else { answer_command(id, "<text>") }
+}
+
+priv fn verified_by(policy: DecisionPolicy, entry: SignatureEntry) -> SignatureCheck needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    verify_signature(SignatureQuery { entry: entry.clone(), allowed_signers: policy.signers.clone(), label: policy.label.clone() })?
+}

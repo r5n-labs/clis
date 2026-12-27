@@ -11,9 +11,9 @@ priv const TRUST_HIDING_SHOWN: [str; 4] = [
 
 /// A repository with the configuration `config` in `<dir>/main`, for a user whose home is `<dir>/home`.
 /// Gives the real path of the repository.
-priv fn build_asked(dir: str, config: str) -> str needs { std.sys.Fs, Programs } fails { clikit.Fault, std.sys.IoError } {
+priv fn build_asked(dir: str, config: str) -> str needs { std.sys.Fs, Programs } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     put(std.path.join(dir, "main/.ari/config.json"), config)?
-    build_fixture(dir, "git init -q main; mkdir -p home")?
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { build_fixture(dir, "git init -q main; mkdir -p home")? }
     real_path(std.path.join(dir, "main"))?
 }
 

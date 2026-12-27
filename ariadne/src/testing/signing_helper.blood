@@ -1,0 +1,21 @@
+namespace ariadne
+
+/// Signs the text `text` with the program `args[0]` and the key `args[1]`, a file or `key::<public key>`,
+/// and tells the first line of the signature.
+priv fn help_with_signing(args: [str]) needs { TrustPrompt } fails { clikit.Fault } {
+    let literal = args[1].starts_with(SIGNING_LITERAL)
+    let setup = SigningSetup {
+        program: args[0].clone(),
+        program_scope: .None,
+        principal: "",
+        key_file: args[1].clone(),
+        key_scope: "",
+        literal,
+        public_key: if literal { args[1][SIGNING_LITERAL.len()..].clone() } else { "" },
+        key_type: "",
+        fingerprint: "",
+    }
+    let signature = sign_decision(setup, "text")?
+    if args.len > 2 { write_text(args[2], signature)? }
+    std.sys.Stdio.eprintln("signed: ${signature.split("\n")[0]}")
+}

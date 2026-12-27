@@ -31,6 +31,9 @@ pub struct Program {
     bare: bool = false
     /// Its standard input; `/dev/null` when there is none.
     input: Option<str> = .None
+    /// Gives it the standard input of ari instead, for a program that asks a person. Its standard output
+    /// goes nowhere then, so that nothing which it leaves behind keeps ari waiting.
+    shares_input: bool = false
     /// The longest it may take, without a limit at 0.
     limit_ms: u64 = 0
     /// Puts it into a session of its own, where no key of the terminal reaches it. Everything it
@@ -129,7 +132,7 @@ priv fn start_child_as(p: Program, program: str) -> std.sys.IoChild needs { std.
     for a in p.argv[1..] { cmd.args.push(a.clone()) }
     cmd.cwd = p.cwd.clone()
     cmd.env = .Some(child_vars(p.vars, p.bare))
-    let options = std.sys.SpawnOptions { stdin: if p.input.is_some() { .Pipe } else { .Null }, stdout: .Capture, stderr: .Capture, own_group: false, reset_sigpipe: true, detached: p.apart }
+    let options = std.sys.SpawnOptions { stdin: if p.shares_input { .Inherit } else if p.input.is_some() { .Pipe } else { .Null }, stdout: if p.shares_input { .Null } else { .Capture }, stderr: .Capture, own_group: false, reset_sigpipe: true, detached: p.apart }
     std.sys.spawn_io(cmd, options)?
 }
 

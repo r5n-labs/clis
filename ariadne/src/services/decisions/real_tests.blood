@@ -1,0 +1,113 @@
+namespace ariadne
+
+priv const REAL_KEY_KINDS: [str; 3] = ["ed25519", "ecdsa", "rsa"]
+priv const REAL_ANSWER: str = "The database keeps them"
+priv const REAL_LIE: str = "The browser keeps them"
+
+/// A repository that requires signatures of a throwaway key, made by the real `ssh-keygen`.
+priv fn real_start(kind: str) -> Vec<str> {
+    [
+        "variable PATH <path>",
+        "variable TZ Asia/Tokyo",
+        "sh mkdir -p keys main/.ari/tasks; ssh-keygen -q -t $kind -N '' -C person -f keys/person; ssh-keygen -q -t ed25519 -N '' -C other -f keys/other",
+        "sh printf 'ari@example.test namespaces=\"ari-decision\" %s\\n' \"$$(cut -d' ' -f1,2 keys/person.pub)\" >main/.ari/allowed_signers",
+        "put main/.ari/config.json $DECISION_REQUIRED",
+        "put main/.ari/tasks/one.md $DECISION_CONTRACT",
+        "sh git init -q main; cd main; git add -A; git commit -qm base",
+        "sh git config --global gpg.format ssh; git config --global user.signingkey \"$$PWD/keys/person\"",
+        "task main one 2026-01-05T10:00:00.000Z HEAD",
+    ]
+}
+
+/// The decisions that one version makes.
+priv const REAL_DECISIONS: [str; 5] = [
+    "block main one 2026-01-05T10:01:00.000Z Which store keeps the sessions?",
+    "answer main one 2026-01-05T10:02:00.000Z signed $REAL_ANSWER",
+    "contract main one 2026-01-05T10:03:00.000Z signed d - Widen the scope",
+    "approve main one 2026-01-05T10:04:00.000Z signed design",
+    "sh cp main/.ari/tasks/one.json saved.json; cp main/.ari/allowed_signers saved.signers",
+]
+
+/// What the other version is asked about them. Each run starts with what the first one left.
+priv fn real_checks() -> Vec<str> {
+    let (told, lie) = (text_digest(REAL_ANSWER), text_digest(REAL_LIE))
+    [
+        "sh cp saved.json main/.ari/tasks/one.json; cp saved.signers main/.ari/allowed_signers",
+        "counted main one",
+        "required main one",
+        "verify main one 0 - HEAD",
+        "verify main one 1 - HEAD",
+        "verify main one 2 2026-01-05T10:04:00.000Z HEAD",
+        "replace main/.ari/tasks/one.json \"detail\": \"$REAL_ANSWER => \"detail\": \"$REAL_LIE",
+        "replace main/.ari/tasks/one.json $told => $lie",
+        "required main one",
+        "verify main one 0 - HEAD",
+        "sh cp saved.json main/.ari/tasks/one.json",
+        "replace main/.ari/tasks/one.json \\\"treeHash\\\":\\\"4 => \\\"treeHash\\\":\\\"5",
+        "counted main one",
+        "sh cp saved.json main/.ari/tasks/one.json",
+        "sh printf 'ari@example.test %s\\n' \"$$(cut -d' ' -f1,2 keys/other.pub)\" >main/.ari/allowed_signers",
+        "verify main one 0 - HEAD",
+        "sh printf 'eve@example.test %s\\n' \"$$(cut -d' ' -f1,2 keys/person.pub)\" >main/.ari/allowed_signers",
+        "verify main one 0 - HEAD",
+        "sh printf 'ari@example.test namespaces=\"git\" %s\\n' \"$$(cut -d' ' -f1,2 keys/person.pub)\" >main/.ari/allowed_signers",
+        "verify main one 0 - HEAD",
+        "sh printf 'ari@example.test valid-before=\"20260105100230\" %s\\n' \"$$(cut -d' ' -f1,2 keys/person.pub)\" >main/.ari/allowed_signers",
+        "verify main one 0 2026-01-05T10:02:00.000Z HEAD",
+        "verify main one 1 2026-01-05T10:03:00.000Z HEAD",
+        "verify main one 0 - HEAD",
+        "put main/.ari/allowed_signers no list\\n",
+        "verify main one 0 - HEAD",
+    ]
+}
+
+/// The answers `told` without what the real program says and without what depends on a key.
+priv fn without_program_words(told: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in told {
+        out.push(if line.starts_with("ok {\"ok\":false") {
+            "not good"
+        } else if line.starts_with("refused ") {
+            line.split(" carries ")[0].clone()
+        } else {
+            line.clone()
+        })
+    }
+    out
+}
+
+@timeout(ms: 1200000)
+test "decision: each version accepts what the other one signed with a real key, and refuses what was changed" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-real")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let r = recording("decision-real")?
+        let checks = real_checks()
+        for kind in REAL_KEY_KINDS {
+            let ours = decision_story(std.path.join(dir, "$kind-ours"))?
+            let begun = decision_story_lines(mut ours, real_start(kind))?
+            begun.append_move(decision_story_lines(mut ours, REAL_DECISIONS)?)
+            for line in begun { if line.starts_with("refused ") { fail plain_fault(line) } }
+            if is_live(r) {
+                let asked: Vec<str> = ["variable PATH <path>"]
+                for line in checks { asked.push(line.clone()) }
+                let told = reference_text(r, ours.dir, "decision-story", [given_json(dir, texts_json(asked))?])?.split("\n")
+                r.entries.push((kind.clone(), std.text.join(without_program_words(told[2..]), "\n")))
+            }
+            let expected = next_entry(mut r, kind)?
+            assert !expected.contains("does not hold")
+            assert_same("$kind signed here", expected, std.text.join(without_program_words(decision_story_lines(mut ours, checks)?), "\n"))
+            if is_live(r) {
+                let theirs = decision_story(std.path.join(dir, "$kind-theirs"))?
+                let asked = real_start(kind)
+                for line in REAL_DECISIONS { asked.push(line.clone()) }
+                let told = reference_text(r, theirs.dir, "decision-story", [given_json(dir, texts_json(asked))?])?
+                assert !told.contains("\nrefused ")
+                let _ = decision_story_lines(mut theirs, ["variable PATH <path>"])?
+                assert_same("$kind signed by TypeScript", expected, std.text.join(without_program_words(decision_story_lines(mut theirs, checks)?), "\n"))
+            }
+        }
+        close_recording(r)?
+    }
+}

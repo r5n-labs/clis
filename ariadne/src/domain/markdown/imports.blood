@@ -1,0 +1,109 @@
+namespace ariadne
+
+/// What may stand behind an import in a sentence and is then no part of its path.
+priv const AFTER_IMPORT: str = ".,;:!?)]}>\"'*_"
+
+/// `importedPaths` of instruction-imports.ts: the paths that an instruction file imports with `@`, outside
+/// code. A path that a sentence may have gone on behind is given as it stands and without that.
+priv fn imported_paths(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let prose = without_code(normalise_line_endings(text).split("\n"))
+    let at: u64 = 0
+    while at < prose.len() {
+        if prose.byte(at) != '@' || at > 0 && (is_letter(prose.byte(at - 1)) || is_digit(prose.byte(at - 1))) {
+            at += 1
+            continue
+        }
+        let start = at + 1
+        at = import_end(prose, start)
+        let path = prose[start..at].clone().replace("\\ ", " ")
+        let bare = path[..path.find("#") ?? path.len()].clone()
+        for written in [path, bare, before_sentence(bare)] {
+            if is_relative_import(written) && !out.contains(written) { out.push(written.clone()) }
+        }
+    }
+    out
+}
+
+/// The end of the path that starts at `start`: `/(?:\\ |[^\s\\])*/`.
+priv fn import_end(text: str, start: u64) -> u64 {
+    let at = start
+    while at < text.len() {
+        if text.byte(at) == '\\' {
+            if !text[at..].starts_with("\\ ") { return at }
+            at += 2
+            continue
+        }
+        let (c, width) = char_at(text, at)
+        if is_js_space(c) { return at }
+        at += width
+    }
+    at
+}
+
+priv fn before_sentence(path: str) -> str {
+    let end = path.len()
+    while end > 0 && AFTER_IMPORT.contains(path[path.floor_char_boundary(end - 1)..end]) { end = path.floor_char_boundary(end - 1) }
+    path[..end].clone()
+}
+
+priv fn is_relative_import(path: str) -> bool {
+    !path.is_empty() && !path.contains("\0") && !path.starts_with("/") && !path.starts_with("~")
+}
+
+/// The lines outside fenced code as one text, with a space for each code span. A fence that nothing
+/// closes is no code.
+priv fn without_code(lines: [str]) -> str {
+    let prose: Vec<str> = []
+    let i: u64 = 0
+    while i < lines.len {
+        let end: Option<u64> = if opening_fence(lines[i]) is .Some(fence) { fence_end(lines, i + 1, fence) } else { .None }
+        if end is .Some(at) { i = at } else { prose.push(without_code_spans(lines[i])) }
+        i += 1
+    }
+    std.text.join(prose, "\n")
+}
+
+priv fn fence_end(lines: [str], start: u64, fence: Fence) -> Option<u64> {
+    for i in start..lines.len {
+        if closes_fence(lines[i], fence) { return .Some(i) }
+    }
+    .None
+}
+
+/// `line` with a space for each code span: a run of backticks that no backslash stands before, up to the
+/// next run of the same length.
+priv fn without_code_spans(line: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < line.len() {
+        if line.byte(at) != '`' {
+            let end = next_backtick(line, at)
+            out.push(line[at..end])
+            at = end
+            continue
+        }
+        let after = run_end(line, at, '`')
+        let end: Option<u64> = if at > 0 && line.byte(at - 1) == '\\' { .None } else { closing_run(line, after, after - at) }
+        out.push(if end.is_some() { " " } else { line[at..after] })
+        at = end ?? after
+    }
+    out
+}
+
+priv fn next_backtick(line: str, at: u64) -> u64 {
+    let end = at
+    while end < line.len() && line.byte(end) != '`' { end += 1 }
+    end
+}
+
+/// The end of the next run of exactly `length` backticks from `start` on, in the same line.
+priv fn closing_run(line: str, start: u64, length: u64) -> Option<u64> {
+    let at = next_backtick(line, start)
+    while at < line.len() {
+        let end = run_end(line, at, '`')
+        if end - at == length { return if has_dotless(line[start..at]) { .None } else { .Some(end) } }
+        at = next_backtick(line, end)
+    }
+    .None
+}

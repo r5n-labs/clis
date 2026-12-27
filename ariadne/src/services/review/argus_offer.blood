@@ -1,0 +1,91 @@
+namespace ariadne
+
+priv const ARGUS_REVIEWS_DIRECTORY: str = "reviews"
+priv const LEAST_ID_LENGTH: u64 = 8
+priv const REVIEW_ID_LENGTH: u64 = 64
+
+/// What argus needs to take the answers of a reviewer over.
+@derive(std.Eq, std.Show)
+priv struct ArgusOffer {
+    snapshot_id: str
+    config_path: str
+    prompt_version: str
+    review_ids: Vec<str>
+}
+
+/// The candidates that a reviewer may answer, each with its short id.
+priv struct ArgusOffered {
+    offer: ArgusOffer
+    candidates: Vec<ArgusCandidate>
+}
+
+/// The template for the answers that argus wrote beside its report.
+priv struct VerdictTemplate {
+    prompt_version: str
+    snapshot_id: str
+    review_ids: Vec<str>
+}
+
+/// `readOffer`: what the reviewer may answer of `candidates`, by the template of `snapshot`. The template
+/// has to stand in the state of argus.
+priv fn read_offer(snapshot: ArgusSnapshot, candidates: [ArgusCandidate], location: ArgusLocation) -> ArgusOffered needs { std.sys.Fs } fails { ArgusUnusable } {
+    let reviews = join_path(location.state_directory, ARGUS_REVIEWS_DIRECTORY)
+    let unread = ArgusUnusable { why: "its verdict template ${snapshot.verdict_file} cannot be read" }
+    let .Ok(path) = try real_path(snapshot.verdict_file) else { fail unread }
+    if !path.starts_with("$reviews/") { fail ArgusUnusable { why: "its verdict template ${snapshot.verdict_file} is not in $reviews" } }
+    let .Ok(text) = try read_file(path) else { fail unread }
+    let .Ok(value) = try parse_js(text) else { fail unread }
+    let .Ok(template) = try read_verdict_template(value) else { fail unread }
+    if template.snapshot_id != snapshot.id { fail ArgusUnusable { why: "its verdict template belongs to another snapshot" } }
+    let known: Set<str> = Set.new()
+    for id in template.review_ids { if is_review_id(id) { let _ = known.insert(id.clone()) } }
+    let open: Vec<ArgusCandidate> = []
+    for candidate in candidates { if known.contains(candidate.review_id) { open.push(candidate.clone()) } }
+    let length = short_id_length(open)
+    for candidate in mut open { candidate.id = .Some(candidate.review_id[..length].clone()) }
+    let offer = ArgusOffer { snapshot_id: snapshot.id.clone(), config_path: location.config_path.clone(), prompt_version: template.prompt_version, review_ids: template.review_ids }
+    ArgusOffered { offer, candidates: open }
+}
+
+priv fn read_verdict_template(value: std.json.Value) -> VerdictTemplate fails { ValidationError } {
+    let .Some(reviewer) = field(value, "reviewer") else { fail invalid("reviewer is required") }
+    let prompt_version = read_string(field(reviewer, "promptVersion"), "promptVersion")?
+    let snapshot_id = read_string(field(value, "snapshotId"), "snapshotId")?
+    let review_ids = read_list(field(value, "verdicts"), "verdicts") { item, path => read_template_id(item, path)? }?
+    VerdictTemplate { prompt_version, snapshot_id, review_ids }
+}
+
+priv fn read_template_id(item: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let .Some(raw) = item else { fail invalid("$path must be an object") }
+    read_string(field(raw, "reviewId"), "reviewId")?
+}
+
+/// `/^[a-f0-9]{64}$/`.
+priv fn is_review_id(id: str) -> bool {
+    if id.len() != REVIEW_ID_LENGTH { return false }
+    for i in 0..id.len() {
+        let b = id.byte(i)
+        if !is_digit(b) && !(b >= 'a' && b <= 'f') { return false }
+    }
+    true
+}
+
+/// The least number of digits, from eight on, that tells the ids of `candidates` apart; all of them when
+/// two are the same.
+priv fn short_id_length(candidates: [ArgusCandidate]) -> u64 {
+    if candidates.len == 0 { return LEAST_ID_LENGTH }
+    for length in LEAST_ID_LENGTH..REVIEW_ID_LENGTH {
+        let seen: Set<str> = Set.new()
+        if candidates.all({ candidate => seen.insert(candidate.review_id[..length].clone()) }) { return length }
+    }
+    REVIEW_ID_LENGTH
+}
+
+/// `offeredIds`: the ids of argus by the short ones, for the first `included` of `candidates`.
+priv fn offered_ids(candidates: [ArgusCandidate], included: u64) -> Map<str, str> {
+    let out: Map<str, str> = Map.new()
+    for i in 0..std.num.min(included, candidates.len) {
+        if candidates[i].id is .Some(id) { out.insert(id.clone(), candidates[i].review_id.clone()) }
+    }
+    out
+}
