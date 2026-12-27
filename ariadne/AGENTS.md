@@ -76,6 +76,18 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 
 Rules live in `domain/`, which reads at most; files, locks and processes live in `services/` and `platform/`.
 
+## Unfinished
+
+What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
+
+- The program answers only `--help` and `--version` and refuses every command. What is in `commands/` is called by its tests.
+- `ari approve` and `ari propose` have their services and no command.
+- `ari task`, `ari next`, `ari check` and `ari done` have the gates and the end of a stage, and no command.
+- `ari verify` has its answer and its JSON document, and no text for a person, no `--replay` and no command.
+- `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
+- `ari install` and `ari uninstall` have the parts that write and remove files, and no plan, no questions and no command.
+- Where Codex has a `config.toml`, the hook of the user cannot tell whether Codex trusts the project.
+
 ## Text
 
 ari compares and changes text by JavaScript's rules, and Blood's own differ. Never call `trim`, `lower`, `<` or `len` of Blood on a text where TypeScript calls its counterpart; use these:
