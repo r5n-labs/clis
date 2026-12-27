@@ -1,8 +1,9 @@
 namespace ariadne
 
-priv const READER_NAMES: [str; 21] = [
+priv const READER_NAMES: [str; 22] = [
     "boolean", "count from 0", "count from 1", "enum", "file globs", "globs", "list", "map", "name", "nullable string", "number", "object", "optional",
     "optional yaml", "ratio", "required", "string", "strings", "text", "written globs", "name",
+    "map of strings",
 ]
 priv const READ_VALUES: [str; 47] = [
     "null", "true", "false", "0", "-0", "1", "-1", "2.5", "0.5", "1e-7", "1.0000000001", "9007199254740993", "1e400", "-1e400", "18446744073709549568", "\"\"", "\" \"", "\"\\ufeff\\n\"", "\"\\u200b\"", "\"fast\"", "\"Fast\"",
@@ -30,6 +31,12 @@ priv fn read_as(reader: str, v: Option<view std.json.Value>, path: str) -> std.j
             for entry in members {
                 out.push(list_json([clikit.str_json(entry.0), entry.1.clone()]))
             }
+            list_json(out)
+        },
+        "map of strings" => {
+            let out: Vec<std.json.Value> = []
+            let members = read_map(v, path) { item, place, _ => read_string(item, place)? }?
+            for (key, text) in members { out.push(texts_json([key.clone(), text.clone()])) }
             list_json(out)
         },
         "name" => clikit.str_json(read_name(v, path)?),
@@ -76,6 +83,18 @@ test "value: every reader takes the values that TypeScript takes and says the sa
         assert_same_lines("readers", shown, answer(mut r, "readers", t.path(), "value-readers", [given_json(t.path(), list_json(asked))?])?, lines)
         close_recording(r)?
     }
+}
+
+/// So many that a search from the start for each one would take 80,000 million steps, which no machine does in time.
+priv const MANY_MEMBERS: u64 = 400_000
+
+@timeout(ms: 60000)
+test "value: a map with very many members is read in one walk" {
+    let members: Vec<(str, std.json.Value)> = []
+    for i in 0..MANY_MEMBERS { members.push(("src/file-$i.ts", clikit.str_json("hash $i"))) }
+    let hashes = read_hashes(.Some(js_object(members)), "lockHashes")?
+    assert hashes.len() == MANY_MEMBERS
+    for i in [0u64, MANY_MEMBERS / 2, MANY_MEMBERS - 1] { assert hashes.lookup("src/file-$i.ts") == .Some("hash $i") }
 }
 
 test "value: a count that does not fit into 64 bits is refused" {
