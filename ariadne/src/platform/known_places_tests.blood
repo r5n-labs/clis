@@ -5,6 +5,8 @@ priv const ACCENTED_DIRECTORY: str = "Z\u{142}o\u{17c}one"
 priv const ACCENTED_FILE: str = "caf\u{e9}"
 /// How many files a question names in one directory.
 priv const NAMED_FILES: u64 = 30
+/// The start of a note about a path that is compared with another one. One path is compared with several.
+priv const COMPARED: str = "compare "
 
 priv struct CallLog {
     lines: Vec<str> = []
@@ -22,8 +24,13 @@ priv layer CallNotes.Kept: CallNotes {
     fn lines() -> Vec<str> { std.sync.Shared.with_mutex<CallLog, Vec<str>>(log, |mut l: CallLog| -> Vec<str> { l.lines.clone() }) }
 }
 
-/// `std.sys.Fs` that notes every directory that is listed and every path whose links are followed.
+/// `std.sys.Fs` that notes every directory that is listed, every path whose links are followed, and every
+/// path that is compared with another one.
 priv layer NotedFiles: std.sys.Fs needs { std.sys.Fs, CallNotes } {
+    fn stat_os(p: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {
+        CallNotes.note("$COMPARED${p.to_str_lossy()}")
+        std.sys.Fs.stat_os(p)?
+    }
     fn list(dir: str) -> Vec<std.sys.DirEntry> fails { std.sys.IoError } {
         CallNotes.note("list $dir")
         std.sys.Fs.list(dir)?
@@ -47,11 +54,11 @@ priv layer RefusingFiles(file: str, code: i32): std.sys.Fs needs { std.sys.Fs } 
     ..
 }
 
-/// Those of `lines` that stand there more than once.
-priv fn repeated_lines(lines: [str]) -> Vec<str> {
+/// The listings and the followed paths among `calls` that stand there more than once.
+priv fn repeated_calls(calls: [str]) -> Vec<str> {
     let seen: Set<str> = Set.new()
     let out: Vec<str> = []
-    for line in lines { if !seen.insert(line.clone()) { out.push(line.clone()) } }
+    for line in calls { if !line.starts_with(COMPARED) && !seen.insert(line.clone()) { out.push(line.clone()) } }
     out
 }
 
@@ -59,7 +66,8 @@ test "path: known places are listed once, however many paths a question names in
     provide { std.sys.Host, CallNotes.Kept } {
         let t = std.r#test.TempDir.with_prefix("ariadne-known")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let dir = "${real_path(t.path())?}/$ACCENTED_DIRECTORY"
+        let root = real_path(t.path())?
+        let dir = "$root/$ACCENTED_DIRECTORY"
         let paths: Vec<str> = []
         for i in 0..NAMED_FILES {
             put("$dir/$ACCENTED_FILE$i.txt", "$i")?
@@ -71,8 +79,22 @@ test "path: known places are listed once, however many paths a question names in
             for _ in 0..2 { for i in 0..paths.len() { assert_same(paths[i], expected[i], known_place(mut known, paths[i])) } }
         }
         let calls = CallNotes.lines()
-        assert_same("calls that repeat", "", std.text.join(repeated_lines(calls), "\n"))
+        assert_same("calls that repeat", "", std.text.join(repeated_calls(calls), "\n"))
         assert calls.contains("list $dir") && calls.contains("resolve ${paths[0]}")
+        assert calls.filter({ line => line == "$COMPARED$root" }).len() == 1
+    }
+}
+
+test "path: known places have each name as its own directory stores it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-known-names")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for path in ["first/Notes.txt", "second/notes.TXT", "third/NOTES/Deep.txt", "fourth/notes/deep.txt"] { put("$dir/$path", path)? }
+        let known = KnownPlaces {}
+        for path in ["first/notes.txt", "second/notes.txt", "third/notes/deep.txt", "fourth/notes/deep.txt", "first/new.txt", "second/NOTES.txt", "third/notes/new.txt", "fourth/Notes/new.txt"] {
+            assert_same(path, canonical_path("$dir/$path"), known_place(mut known, "$dir/$path"))
+        }
     }
 }
 
@@ -134,10 +156,11 @@ test "path: known places of a decision are listed and followed once, also for a 
             put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
             let work = "$dir/$ACCENTED_DIRECTORY"
             build_fixture(work, policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))?
+            for place in ["outer", "outer/inner"] { build_fixture("$dir/$place", "git init -q; mkdir .ari")? }
             let words: Vec<str> = []
             for i in 0..NAMED_FILES { words.push("src/$ACCENTED_FILE$i.ts") }
             let files = std.text.join(words, " ")
-            let asked = ["rm $files", "touch $files && cp $files src/", "python3 -c x $files .ari/config.json", "git --work-tree=src rm $files", "echo x >~/$ACCENTED_FILE; mv src/locked.ts lib/$ACCENTED_FILE"]
+            let asked = ["rm $files", "touch $files && cp $files src/", "python3 -c x $files .ari/config.json", "git --work-tree=src rm $files", "echo x >~/$ACCENTED_FILE; mv src/locked.ts lib/$ACCENTED_FILE", "touch ../outer/inner/$ACCENTED_FILE ../outer/$ACCENTED_FILE", "cd docs; python3 -c x other/locked.ts lib/locked.ts"]
             for line in asked {
                 let before = CallNotes.lines().len()
                 provide { NotedFiles } {
@@ -158,6 +181,6 @@ test "path: known places of a decision are listed and followed once, also for a 
 
 /// Checks that the decision about `asked` listed `work` and asked for nothing twice.
 priv fn assert_calls_once(asked: str, calls: [str], work: str) needs { std.sys.Stdio } {
-    assert_same("calls that repeat for $asked", "", std.text.join(repeated_lines(calls), "\n"))
+    assert_same("calls that repeat for $asked", "", std.text.join(repeated_calls(calls), "\n"))
     assert calls.any({ line => line.starts_with("list $work") })
 }
