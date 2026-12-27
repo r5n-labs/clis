@@ -142,6 +142,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`), which the hook answers with `ari could not check this before-shell event: Maximum call stack size exceeded.` | above 1,000 commands inside each other the same answer names the reason: `More than 1,000 commands stand inside each other` | the hook must answer, and each level is read again for the one above it, so many levels take long |
 | A string of about 20 MB between double quotes that holds more than a million here-documents is split at its first quote | read to its closing quote | the pattern of TypeScript gives up at a limit of its engine |
+| A line that changes to about 25 directories which do not exist (`cd a; cd b; ..`), or that puts a variable twice into itself as often (`A=$A$A`), keeps the hook busy for minutes | refused: `The command changes directories and variables too often for ari to follow it` | each step doubles the places where the next command may run, or the text; ari stops at 16 MiB of them, and the hook then denies the command |
+| A quoted word may hold substitutions inside each other as deep as memory allows; a thousand levels take four seconds, and twice as many several times that | refused above 64 MiB of code, which is about four thousand levels: `The command holds too much code inside other code for ari to read it` | the code of each level holds all of the deeper ones, and the hook must answer before the agent gives up on it |
+| A name with `*`, `?` or `[..]` in a command is compared with ari's names for as long as it takes | a comparison that takes too many steps, or a pattern that ari cannot translate, counts as a match | the budget of Blood's engine, see [Patterns](#patterns); the answer decides whether the command is stopped |
 
 ## Front matter
 

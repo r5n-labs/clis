@@ -76,7 +76,7 @@ priv fn mktemp_lines() -> Vec<str> {
 }
 
 /// Each command of `STEP_COMMANDS` alone, below a known directory and below one that is not known.
-priv fn step_lines() -> Vec<str> {
+priv fn placed_steps() -> Vec<str> {
     let out: Vec<str> = []
     for command in STEP_COMMANDS { out.append_move([command.clone(), "cd sub && $command", "cd $$X; $command", "cd missing; $command"]) }
     out
@@ -207,7 +207,7 @@ test "shell: every command writes what TypeScript says" {
         let dir = real_path(t.path())?
         build_places(dir)?
         let r = recording("shell-steps")?
-        let texts = step_lines()
+        let texts = placed_steps()
         for command in STEP_COMMANDS { texts.push(command.replace(" sub", " link").replace("x.sh", "app").replace("y.sh", "gone")) }
         let moves: Vec<str> = []
         for move_line in STEP_MOVES { moves.push(move_line.clone()) }
