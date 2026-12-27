@@ -3,7 +3,123 @@
   "attempts": 0,
   "base": "9a4bd78ae46cce40cd2363bf19c0368c18ca95af",
   "contractHash": "a4c8018e3ace55c65d395f85f97451470ba78f65428672ecec0f590b59c63845",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T15:11:35.325Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 349,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k 'codex: '",
+              "durationMs": 19950,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "codex",
+              "ok": true,
+              "outputSha256": "fd6f25d7fcc6ff8fe268963cab7a3b3a5470a7ea135c0e2ff4fb5db704387d09",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k 'session: '",
+              "durationMs": 42158,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "sessions",
+              "ok": true,
+              "outputSha256": "6273b922208d34014d42ac064eef18ab6ef6e5d80ccf0dae138ff3a3f9ebdb63",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "! grep -q 'comes with the next change' ariadne/docs/changes-from-ts.md",
+              "durationMs": 13,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "listed",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 337,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "9da9fad9e49fd3590e45502079f1eda14d49c8023b54894f7eb6bbf38e759526",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1030 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1013,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "56b3570f0a718eb52e66ba274996cbd957fcc276b89e490dee56dbdb63eefcd4",
+              "outputTail": "packages/ariadne/tests/hooks/approve-dialog.test.ts:74:1 lint/style/useTestHooksInOrder ━━━━━━━━━━━━\n\n  i beforeEach is out of order compared to afterAll.\n  \n    72 │ afterAll(() => shared.dispose());\n    73 │ \n  > 74 │ beforeEach(() => {\n       │ ^^^^^^^^^^^^^^^^^^\n  > 75 │   process.env.HOME = join(shared.parent, \"home\");\n  > 76 │   writeAgentPermission(\"touch-id\", null);\n  > 77 │ });\n       │ ^^\n    78 │ \n    79 │ afterEach(() => {\n  \n  i afterAll is declared here but executes after beforeEach.\n  \n    70 │ });\n    71 │ \n  > 72 │ afterAll(() => shared.dispose());\n       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    73 │ \n    74 │ beforeEach(() => {\n  \n  i Reorder the lifecycle hooks to appear in the order they execute: beforeAll/before, beforeEach, afterEach, afterAll/after.\n  \n\nChecked 1151 files in 799ms. No fixes applied.\nFound 1 info.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "8 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/own-home.test.ts": "580c019f8ab89b0534e2fb63d7398a949d1f295b147bf173eeff04bdc41321d1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "6ff1d0c08a79a5f09ce6db9ba9db78f02073e54c"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +142,22 @@
       "detail": "9a4bd78ae46cce40cd2363bf19c0368c18ca95af",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T15:11:35.325Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "read-whether-codex-trusts-a-project-in-blood",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 266836079854606
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {},
@@ -41,5 +169,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
