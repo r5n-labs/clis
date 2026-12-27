@@ -1,0 +1,188 @@
+=== signals-sending
+$ ari run --all --json &
+. first
+= 143
+-- waiting
+{
+  "delivered": {},
+  "pending": [
+    {
+      "attempts": 0,
+      "event": {
+        "branch": "ari/integration",
+        "kind": "task",
+        "root": "<home>/project",
+        "run": "<run 1>",
+        "summary": null,
+        "task": {
+          "action": {
+            "command": "ari approve b --answer \"<answer>\"",
+            "cwd": "<home>/project/.ari-worktrees/b"
+          },
+          "design": null,
+          "id": "b",
+          "outcome": "blocked",
+          "reason": "Which API?",
+          "stage": "implement",
+          "worktree": "<home>/project/.ari-worktrees/b"
+        },
+        "version": 1
+      },
+      "lastAttempt": null,
+      "lastRun": null
+    }
+  ],
+  "version": 1
+}
+-- files
+./branch.json
+./logs/<run 1>/b-1.log
+./logs/<run 1>/notify.log
+./notify.json
+./reports/<run 1>.json
+./tasks/b.json
+./turns/<run 1>.jsonl
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve b --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/b"
+      },
+      "branch": "ari/task/b",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "b",
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/b"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","summary":null,"task":{"action":{"command":"ari approve b --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/b"},"design":null,"id":"b","outcome":"blocked","reason":"Which API?","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"},"version":1}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":1,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "b": {
+      "action": {
+        "command": "ari approve b --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/b"
+      },
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0
+=== signals-last
+$ ari run --all --json &
+. first
+= 143
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":{"command":"ari approve b --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/b"},"design":null,"id":"b","outcome":"blocked","reason":"Which API?","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"}}
+-- waiting
+{
+  "delivered": {
+    "b": {
+      "action": {
+        "command": "ari approve b --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/b"
+      },
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+-- files
+./branch.json
+./logs/<run 1>/b-1.log
+./logs/<run 1>/notify.log
+./notify.json
+./reports/<run 1>.json
+./tasks/b.json
+./turns/<run 1>.jsonl
+$ ari run --all
+Run <run 2> is finished on ari/integration at <hash 1>
+1 task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.
+b: blocked at implement: Which API?
+  0 turn(s), <duration> of agent time
+  In <home>/project/.ari-worktrees/b: ari approve b --answer "<answer>"
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":{"command":"ari approve b --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/b"},"design":null,"id":"b","outcome":"blocked","reason":"Which API?","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":1,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "b": {
+      "action": {
+        "command": "ari approve b --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/b"
+      },
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0
+=== signals-working
+$ ari run --all --json &
+. first
+= 143
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+-- waiting
+{
+  "delivered": {
+    "a": {
+      "action": null,
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0

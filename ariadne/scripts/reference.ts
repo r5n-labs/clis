@@ -19,6 +19,7 @@ import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
 import { memoryCommandQueries } from "./reference-memory-commands";
 import { noteQueries } from "./reference-note";
+import { notifyQueries } from "./reference-notify";
 import { patternQueries } from "./reference-patterns";
 import { policyQueries } from "./reference-policy";
 import { presenceQueries } from "./reference-presence";
@@ -68,6 +69,7 @@ const queries: Record<string, Query> = {
   ...memoryQueries,
   ...memoryCommandQueries,
   ...noteQueries,
+  ...notifyQueries,
   ...patternQueries,
   ...policyQueries,
   ...presenceQueries,

@@ -20,6 +20,7 @@ $text =~ s/\b([0-9a-f]{64}|[0-9a-f]{40})\b/named("hash", $1)/ge;
 # A short form of a hash gets the number of the hash that it stands for.
 $text =~ s/\b([0-9a-f]{12}|[0-9a-f]{7})\b/my $short = $1; my ($full) = grep { m{^hash \Q$short\E} } sort keys %known; $full ? "<" . length($short) . " of " . substr($known{$full}, 1) : $short/ge;
 $text =~ s/(is not valid JSON \()(?:[^()\n]|\([^()\n]*\))*\)/$1<cause>)/g;
+$text =~ s/(cannot be read \()(?:JSON Parse error: |Unexpected end of JSON)(?:[^()\n]|\([^()\n]*\))*\)/$1JSON Parse error: <words>)/g;
 $text =~ s/("durationMs":\s*)\d+/${1}0/g;
 # The digest of a part of the journal, which holds times.
 $text =~ s/("foldedDigest":\s*)\d+/${1}0/g;

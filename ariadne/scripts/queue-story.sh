@@ -68,6 +68,25 @@ printf '%s\n=== turn ===\n' "\$1" >>"$HOME/prompts"
 $1
 AGENT
 }
+
+# notified [<members of run.notify> [<members of run>]]: the part of the configuration that lets ari run
+# "$HOME/notify.sh". notifier <script>: what stands there. It runs the script, with the event in "$event", and then adds
+# the event to "$HOME/events"; it reaches nobody. notices: what it was told, and what still waits.
+notified() { printf ',"run":{"notify":{"command":["sh","-eu","%s/notify.sh"]%s}%s}' "$HOME" "${1:+,$1}" "${2:+,$2}"; }
+notifier() {
+  cat >"$HOME/notify.sh" <<NOTIFIER
+event=\$(cat)
+hold() { looks=0; until [ -e "$HOME/\$1" ] || [ "\$looks" -ge $LOOKS ]; do looks=\$((looks + 1)); sleep 0.1; done; }
+$1
+printf '%s\n' "\$event" >>"$HOME/events"
+NOTIFIER
+}
+notices() {
+  [ ! -e "$HOME/events" ] || told events cat "$HOME/events"
+  [ ! -e .git/ari/run/notify.json ] || told waiting cat .git/ari/run/notify.json
+}
+notify_logs() { for log in .git/ari/run/logs/*/notify.log; do [ ! -e "$log" ] || told "$log" cat "$log"; done; }
+
 WORK='mkdir -p "$id"; echo done >"$id/file.txt"'
 # The first turn leaves a part of the work and waits for "$HOME/release"; a turn after an interrupted one does the work.
 HELD='lead; case "$1" in *"was interrupted before ari checked it"*) ;; *) mkdir -p "$id"; echo partial >"$id/partial.txt"; : >"$HOME/$id.started"; hold release ;; esac; '"$WORK"
@@ -189,7 +208,7 @@ begin() {
   name=$1
   shift
   printf '$ ari %s &\n' "$*"
-  rm -f "$HOME/$name.code"
+  rm -f "$HOME/$name.code" "$HOME/$name.pid" "$HOME/$name.err"
   (
     code=0
     perl -e '$SIG{INT} = $SIG{QUIT} = q(DEFAULT); setpgrp(0, 0) if $ENV{APART}; open(F, q(>), shift); print F $$; close F; exec @ARGV' "$HOME/$name.pid" "$HOME/bin/ari" "$@" >"$HOME/$name.out" 2>"$HOME/$name.err" || code=$?
