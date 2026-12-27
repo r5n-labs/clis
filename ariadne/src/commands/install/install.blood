@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// What an installation reads, writes, trusts and asks.
-pub bundle Installing = { TrustStore, Store, UserPlaces, clikit.Console, std.sys.Stdio }
+pub bundle Installing = { PresencePrompt, Store, UserPlaces, clikit.Console, std.sys.Stdio }
 
 priv const RUN_SETUP_COMMAND: str = "ari install --run-setup"
 priv const LAST_WORDS_CANCELLED: str = "Cancelled, nothing changed"
@@ -13,6 +13,8 @@ priv struct InstallRequest {
     check: bool = false
     dry_run: bool = false
     presence: bool = false
+    /// The names of all options that were given, also of those that are `false`.
+    given: Vec<str> = []
     scope: Option<str> = .None
     yes: bool = false
 }
@@ -96,6 +98,7 @@ priv fn asked_install(options: std.json.Value) -> InstallRequest {
         check: is_flag_on(options, "check"),
         dry_run: is_flag_on(options, "dryRun"),
         presence: is_flag_on(options, "presence"),
+        given: option_names(options),
         scope: string_field(options, "scope"),
         yes: is_flag_on(options, "yes"),
     }
@@ -109,7 +112,7 @@ priv fn is_flag_on(options: std.json.Value, name: str) -> bool {
 /// `runInstall` for the project around the working directory: "Set up ari here", for ari `version`. With `visual` a person
 /// at the terminal sees the plan and is asked for what `request` leaves open.
 priv fn run_install(request: InstallRequest, version: str, visual: bool, colours: bool) -> clikit.Outcome needs { Installing } fails { clikit.Fault } {
-    if request.presence { fail unported("install --presence") }
+    if request.presence { return allow_agents(request.given, colours)? }
     if require_scope(request.scope)? is .User { return run_user_install(request, version, visual, colours)? }
     if request.flags.run_setup.is_some() { require_outside_run(RUN_SETUP_COMMAND, .None)? }
     if request.flags.signing == .Some(true) { require_outside_run(SIGNING_COMMAND, .None)? }
