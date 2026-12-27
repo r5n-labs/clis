@@ -272,6 +272,20 @@ describe("a text checked against its own committed version", () => {
 });
 
 describe("redactLocal", () => {
+  test("hides a whole copy after letters that join their accent only once a hidden character is gone", () => {
+    const entry = "the zephyr gateway keeps ledger copies beneath warehouse seventeen";
+    const index = localIndex([{ id: "local:aaaaaaaaaaaa", text: entry }], []);
+    const accents = "e\u200b\u0301 ".repeat(8);
+    expect(redactLocal(`${accents}note: ${entry} end`, index)).toBe(`${"é ".repeat(8)}note: ${HIDDEN_LOCAL_TEXT} end`);
+  });
+
+  test("finds a copy whose accent a hidden character keeps apart", () => {
+    const entry = "the zéphyr gateway keeps ledger copies beneath warehouse seventeen";
+    const index = localIndex([{ id: "local:aaaaaaaaaaaa", text: entry }], []);
+    const copy = entry.replace("é", "e\u200b\u0301");
+    expect(redactLocal(`note: ${copy} end`, index)).toBe(`note: ${HIDDEN_LOCAL_TEXT} end`);
+  });
+
   test("hides ids, digests, word runs and host names and keeps everything else", () => {
     const index = localIndex([HOST, SENTENCE], []);
     const text =
