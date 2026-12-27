@@ -143,3 +143,11 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A text may start with a `...` line, or with a byte order mark in a later line | refused | Bun counts one more document, or reads the mark as a letter |
 | Tabs may stand among the blanks of a block scalar; an empty one that names its indentation and keeps its line breaks (`a: \|2+`) may be followed by a last line of blanks | refused in some places where Bun reads them | the two parsers draw the line elsewhere, and Bun counts one more line break for the second |
 | A value may be nested as deep as memory allows, and aliases may repeat each other without end | more than 128 levels, more than 100,000 values with every alias counted as what it stands for, and more than 1,000 brackets left of their mapping are refused | limits against files made to exhaust ari |
+
+## Decisions
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A base commit whose configuration requires signatures and holds a value that only Blood refuses (see [Values](#values) and [Configuration](#configuration)) requires them | every command that asks for the rule fails with the refusal | the answer "nothing has to be signed" would let the working tree turn the rule off |
+| The time of a decision may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another one gives `the decision's time <time> cannot be read`, as a time that is none does in TypeScript | a person signs only times that ari wrote, and the same record must not be good on one machine and bad on another |
+| The payload of a signature may hold half a surrogate pair | it does not match: `payload` | texts are UTF-8 in Blood; ari never signs such a text |

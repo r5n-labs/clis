@@ -1,0 +1,117 @@
+namespace ariadne
+
+priv const SIGNATURE_VERIFIER: str = "ssh-keygen"
+priv const VERIFY_DIRECTORY_PREFIX: str = "ari-verify-"
+priv const VERIFY_SIGNERS_FILE: str = "allowed_signers"
+priv const VERIFY_SIGNATURE_FILE: str = "decision.sig"
+
+/// `SignatureQuery`: a signature, and who may have made it.
+priv struct SignatureQuery {
+    entry: SignatureEntry
+    allowed_signers: Option<str>
+    /// The state of the repository that `allowed_signers` is from.
+    label: str
+    /// The time at which the key had to be allowed, or `.None` for now.
+    at: Option<str> = .None
+}
+
+/// `SignatureCheck`: whether a signature is good, and the reason when it is not.
+@derive(std.Eq, std.Show)
+priv struct SignatureCheck {
+    ok: bool
+    reason: str = ""
+}
+
+/// `MessageQuery`.
+priv struct MessageQuery {
+    allowed_signers: str
+    principal: str
+    namespace_name: str
+    message: str
+    signature: str
+    /// What a reason calls the list of signers.
+    signers_label: str
+    /// The time as `ssh-keygen` takes it, or `.None` for now.
+    time: Option<str>
+}
+
+/// `verifySignature`: whether an allowed signer has signed the payload of a decision.
+priv fn verify_signature(query: SignatureQuery) -> SignatureCheck needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let .Some(allowed_signers) = query.allowed_signers else { return SignatureCheck { ok: false, reason: "$ALLOWED_SIGNERS_PATH does not exist at ${query.label}" } }
+    let time: Option<str> = .None
+    if query.at is .Some(at) {
+        time = verify_time(at)
+        if time.is_none() { return SignatureCheck { ok: false, reason: "the decision's time $at cannot be read" } }
+    }
+    let entry = query.entry
+    verify_message(MessageQuery {
+        allowed_signers: allowed_signers.clone(),
+        principal: entry.signer.clone(),
+        namespace_name: DECISION_NAMESPACE,
+        message: entry.payload.clone(),
+        signature: entry.signature.clone(),
+        signers_label: ALLOWED_SIGNERS_PATH,
+        time,
+    })?
+}
+
+/// `verifyMessage`: whether `ssh-keygen` accepts the signature. It is the one of the search path and never
+/// the program that the settings of git name, which could accept everything.
+priv fn verify_message(query: MessageQuery) -> SignatureCheck needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let .Some(verifier) = absolute_program(SIGNATURE_VERIFIER) else {
+        fail clikit.fault(
+            "DecisionVerifierUnavailable",
+            "$SIGNATURE_VERIFIER is not on an absolute PATH entry, so ari cannot check signed decisions",
+            "Install OpenSSH 8.8 or later and put the directory of ssh-keygen on PATH as an absolute path",
+        )
+    }
+    let directory = make_temporary(VERIFY_DIRECTORY_PREFIX)?
+    defer remove_temporary(directory)
+    let signers = join_path(directory, VERIFY_SIGNERS_FILE)
+    let signature = join_path(directory, VERIFY_SIGNATURE_FILE)
+    write_masked(signers, std.bytes.of_str(query.allowed_signers), NEW_FILE_MODE)?
+    write_masked(signature, std.bytes.of_str(query.signature), NEW_FILE_MODE)?
+    let argv: Vec<str> = [verifier, "-Y", "verify", "-f", signers.clone(), "-I", query.principal.clone(), "-n", query.namespace_name.clone(), "-s", signature]
+    if query.time is .Some(time) { argv.push("-Overify-time=$time") }
+    let vars = absolute_path_vars()
+    vars.push(("TZ", .Some("UTC")))
+    let ran = run_program(Program { argv, vars, input: .Some(query.message.clone()) })?
+    let code = exit_number(ran.exit)
+    if code == SUCCESS { return SignatureCheck { ok: true } }
+    let reason = refusal_reason(decoded(ran.stderr.view_of()), decoded(ran.stdout.view_of()), code)
+    SignatureCheck { ok: false, reason: reason.replace(signers, query.signers_label) }
+}
+
+/// `verifyTime`: the digits of the time `at` down to the second. Only a time as ari writes it can be read.
+priv fn verify_time(at: str) -> Option<str> {
+    if !is_written_time(at) { return .None }
+    .Some("${at[0..4]}${at[5..7]}${at[8..10]}${at[11..13]}${at[14..16]}${at[17..19]}")
+}
+
+/// Whether `at` is a moment in the form `2026-01-05T10:00:00.000Z`.
+priv fn is_written_time(at: str) -> bool {
+    let form = "dddd-dd-ddTdd:dd:dd.dddZ"
+    if at.len() != form.len() { return false }
+    for i in 0..form.len() {
+        let fits = if form.byte(i) == 'd' { is_digit(at.byte(i)) } else { at.byte(i) == form.byte(i) }
+        if !fits { return false }
+    }
+    let (month, day) = (signer_digits(at, 5, 2), signer_digits(at, 8, 2))
+    if month < 1 || month > 12 || day < 1 || day > days_of(signer_digits(at, 0, 4), month) { return false }
+    signer_digits(at, 11, 2) < 24 && signer_digits(at, 14, 2) < 60 && signer_digits(at, 17, 2) < 60
+}
+
+priv fn days_of(year: u64, month: u64) -> u64 {
+    if month == 2 { return if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { 29 } else { 28 } }
+    if month == 4 || month == 6 || month == 9 || month == 11 { 30 } else { 31 }
+}
+
+/// `reasonOf`: the lines that `ssh-keygen` wrote, in one.
+priv fn refusal_reason(stderr: str, stdout: str, code: u64) -> str {
+    let lines: Vec<str> = []
+    for line in "$stderr\n$stdout".split("\n") {
+        let words = js_trimmed(line)
+        if !words.is_empty() { lines.push(words) }
+    }
+    if lines.is_empty() { "$SIGNATURE_VERIFIER exited with code $code" } else { std.text.join(lines, "; ") }
+}

@@ -1,0 +1,281 @@
+namespace ariadne
+
+/// `DECISION_EVENTS`: the event of the history that stands for a decision of each kind.
+priv const DECISION_EVENTS: [(DecisionKind, HistoryType); 3] = [(.Answer, .Resolved), (.Contract, .Amended), (.Stage, .Approved)]
+priv const DECISION_VERSION: u64 = 1
+priv const DECISION_COMMON_KEYS: [str; 11] = ["v", "kind", "task", "created", "index", "at", "signer", "by", "base", "contractHash", "gatesHash"]
+priv const DECISION_ANSWER_KEYS: [str; 3] = ["blockedAt", "questionSha256", "answerSha256"]
+priv const DECISION_CONTRACT_KEYS: [str; 6] = ["reasonSha256", "locksDigest", "testsDigest", "previousBase", "previousContractHash", "previousGatesHash"]
+priv const DECISION_STAGE_KEYS: [str; 3] = ["stage", "treeHash", "artifactHashes"]
+/// What `decision_problems` names when the payload itself cannot be read.
+priv const DECISION_PAYLOAD_FIELD: str = "payload"
+
+/// `InForce`: the base, the contract and the gates that a task had at one point of its history.
+@derive(std.Eq, std.Show)
+priv struct DecisionInForce {
+    base: Option<str>
+    contract_hash: Option<str>
+    gates_hash: Option<str>
+}
+
+/// `MatchOptions`: what else a signed decision has to agree with.
+@derive(std.Eq, std.Show)
+priv struct DecisionMatch {
+    approval: Option<Approval> = .None
+    in_force: Option<DecisionInForce> = .None
+}
+
+/// A member of a payload, or what it has to be. `.None` stands for a value that the record does not give,
+/// which nothing is equal to.
+@derive(std.Eq, std.Show)
+priv struct DecisionCheck {
+    name: str
+    value: Option<std.json.Value>
+}
+
+/// The members of a payload, and the event of the history that it is about.
+priv struct DecisionFields {
+    fields: std.json.Value
+    index: u64
+}
+
+/// `decisionPayload`: the text that `signer` signs for the newest event of `record`, a decision of the
+/// kind `kind` that changed `prior`.
+priv fn decision_payload(record: TaskRecord, kind: DecisionKind, signer: str, prior: TaskRecord) -> str fails { clikit.Fault } {
+    let index = std.u64.saturating_sub(record.history.len(), 1)
+    let newest = event_at(record.history, index)
+    if newest is .Some(event) && event.type_ == decision_event(kind) {
+        let approval: Option<Approval> = if kind is .Stage && !record.approvals.is_empty() { .Some(record.approvals[record.approvals.len() - 1].clone()) } else { .None }
+        let checks: Vec<DecisionCheck> = [
+            text_check("at", event.at),
+            nullable_check("by", event.by),
+            nullable_check("created", incarnation_of(record)),
+            value_check("index", count_json(index)),
+            text_check("kind", name_of(DECISION_KINDS, kind)),
+            text_check("signer", signer),
+            text_check("task", record.id),
+            value_check("v", count_json(DECISION_VERSION)),
+        ]
+        checks.append_move(in_force_checks(in_force_of(record)))
+        checks.append_move(kind_checks(record, kind, index, event, approval))
+        if kind is .Contract { checks.append_move(previous_checks(prior)) }
+        return stable_line(decision_object(checks))
+    }
+    fail plain_fault("The newest event of task \"${record.id}\" is not a ${name_of(DECISION_KINDS, kind)} decision")
+}
+
+/// The object of `checks`, where the last word about a name counts.
+priv fn decision_object(checks: [DecisionCheck]) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for i in 0..checks.len {
+        let own = checks[i]
+        if checks[i + 1..].any({ later => later.name == own.name }) { continue }
+        if own.value is .Some(value) { out.push((own.name.clone(), copied(value))) }
+    }
+    js_object(move out)
+}
+
+/// `inForceOf`.
+priv fn in_force_of(record: TaskRecord) -> DecisionInForce {
+    DecisionInForce { base: record.base.clone(), contract_hash: record.contract_hash.clone(), gates_hash: record.gates_hash.clone() }
+}
+
+/// `priorInForce`: what was in force before the accepted contract that `entry` signs; `.None` for another
+/// decision and for a payload that does not say it.
+priv fn prior_in_force(entry: SignatureEntry) -> Option<DecisionInForce> {
+    if !(entry.kind is .Contract) { return .None }
+    let .Some(signed) = signed_fields(entry) else { return .None }
+    let read = try previous_values(signed.fields)
+    if read is .Ok(prior) { .Some(prior.clone()) } else { .None }
+}
+
+priv fn previous_values(fields: std.json.Value) -> DecisionInForce fails { ValidationError } {
+    DecisionInForce {
+        base: read_nullable_string(field(fields, "previousBase"), "previousBase")?,
+        contract_hash: read_nullable_string(field(fields, "previousContractHash"), "previousContractHash")?,
+        gates_hash: read_nullable_string(field(fields, "previousGatesHash"), "previousGatesHash")?,
+    }
+}
+
+/// `startIndex`: where the task first started.
+priv fn start_index(history: [HistoryEvent]) -> Option<u64> {
+    for i in 0..history.len { if history[i].type_ is .Started { return .Some(i) } }
+    .None
+}
+
+/// `payloadIndex`: the place in the history of the event that `entry` signs.
+priv fn payload_index(entry: SignatureEntry) -> Option<u64> {
+    if signed_fields(entry) is .Some(signed) { .Some(signed.index) } else { .None }
+}
+
+/// `decisionKindOf`: the decision that an event of the type `type_` stands for.
+priv fn decision_kind_of(type_: HistoryType) -> Option<DecisionKind> {
+    for (kind, event) in DECISION_EVENTS { if event == type_ { return .Some(kind) } }
+    .None
+}
+
+priv fn decision_event(kind: DecisionKind) -> HistoryType {
+    match kind {
+        .Answer => .Resolved,
+        .Contract => .Amended,
+        .Stage => .Approved,
+    }
+}
+
+/// `matchProblems`: the names of the members in the payload of `entry` that differ from the record, or
+/// from what `options` hold.
+priv fn decision_problems(entry: SignatureEntry, record: TaskRecord, options: DecisionMatch) -> Vec<str> {
+    let .Some(signed) = signed_fields(entry) else { return [DECISION_PAYLOAD_FIELD] }
+    let checks: Vec<DecisionCheck> = [
+        value_check("v", count_json(DECISION_VERSION)),
+        text_check("kind", name_of(DECISION_KINDS, entry.kind)),
+        text_check("task", record.id),
+        nullable_check("created", incarnation_of(record)),
+        text_check("at", entry.at),
+        text_check("signer", entry.signer),
+    ]
+    let found = event_at(record.history, signed.index)
+    if found is .Some(event) && event.type_ == decision_event(entry.kind) {
+        checks.push(text_check("at", event.at))
+        checks.push(nullable_check("by", event.by))
+        checks.append_move(kind_checks(record, entry.kind, signed.index, event, options.approval))
+        if entry.kind is .Contract { checks.append_move(prior_checks(record.history, signed.index)) }
+        if options.in_force is .Some(in_force) { checks.append_move(in_force_checks(in_force)) }
+    } else {
+        checks.push(DecisionCheck { name: "index", value: .None })
+    }
+    differing_names(signed.fields, checks)
+}
+
+priv fn event_at(history: [HistoryEvent], index: u64) -> Option<HistoryEvent> {
+    if index < history.len { .Some(history[index].clone()) } else { .None }
+}
+
+/// `kindChecks`: what a decision of the kind `kind` signs besides the common members.
+priv fn kind_checks(record: TaskRecord, kind: DecisionKind, index: u64, event: HistoryEvent, approval: Option<Approval>) -> Vec<DecisionCheck> {
+    match kind {
+        .Stage => {
+            let out: Vec<DecisionCheck> = [nullable_check("stage", event.stage)]
+            if approval is .Some(own) {
+                out.push(nullable_check("treeHash", own.state.tree_hash))
+                out.push(value_check("artifactHashes", hashes_json(own.state.artifact_hashes)))
+            }
+            out
+        },
+        .Answer => {
+            let (blocked_at, question): (Option<str>, Option<str>) = (.None, .None)
+            for earlier in record.history[..index] {
+                if earlier.type_ is .Blocked {
+                    blocked_at = .Some(earlier.at.clone())
+                    question = .Some(text_digest(earlier.detail ?? ""))
+                }
+            }
+            [nullable_check("blockedAt", blocked_at), nullable_check("questionSha256", question), text_check("answerSha256", text_digest(event.detail ?? ""))]
+        },
+        .Contract => contract_checks(record, index, event),
+    }
+}
+
+priv fn contract_checks(record: TaskRecord, index: u64, event: HistoryEvent) -> Vec<DecisionCheck> {
+    let unreadable: Vec<DecisionCheck> = [DecisionCheck { name: "reasonSha256", value: .None }]
+    let .Some(values) = amended_values(event) else { return unreadable }
+    let .Some(text) = amended_text(event) else { return unreadable }
+    let out: Vec<DecisionCheck> = [text_check("reasonSha256", text_digest(text.reason)), text_check("contractHash", values.contract_hash)]
+    if values.gates_hash is .Some(gates) { out.push(nullable_check("gatesHash", gates)) }
+    out.push(text_check("locksDigest", values.locks_digest))
+    out.push(text_check("testsDigest", text.tests_digest))
+    if values.base is .Some(moved) {
+        out.push(nullable_check("previousBase", moved.from))
+        out.push(text_check("base", moved.to))
+    } else if index + 1 == record.history.len() {
+        out.push(nullable_check("previousBase", record.base))
+        out.push(nullable_check("base", record.base))
+    }
+    out
+}
+
+/// `priorChecks`: what the accepted contract at `index` has to say about the one before it. A start
+/// between the two froze other values, which the history does not hold.
+priv fn prior_checks(history: [HistoryEvent], index: u64) -> Vec<DecisionCheck> {
+    let .Some(prior) = last_amended_before(history, index) else { return [] }
+    if start_index(history) is .Some(start) && prior < start && start < index { return [] }
+    let .Some(values) = amended_values(history[prior]) else { return [] }
+    let out: Vec<DecisionCheck> = [text_check("previousContractHash", values.contract_hash)]
+    if values.gates_hash is .Some(gates) { out.push(nullable_check("previousGatesHash", gates)) }
+    out
+}
+
+/// `lastAmendedBefore`: the last accepted contract in front of the event `end`.
+priv fn last_amended_before(history: [HistoryEvent], end: u64) -> Option<u64> {
+    let out: Option<u64> = .None
+    for i in 0..std.num.min(end, history.len) { if history[i].type_ is .Amended { out = .Some(i) } }
+    out
+}
+
+priv fn in_force_checks(in_force: DecisionInForce) -> Vec<DecisionCheck> {
+    [nullable_check("base", in_force.base), nullable_check("contractHash", in_force.contract_hash), nullable_check("gatesHash", in_force.gates_hash)]
+}
+
+/// `previousFields`.
+priv fn previous_checks(prior: TaskRecord) -> Vec<DecisionCheck> {
+    [nullable_check("previousBase", prior.base), nullable_check("previousContractHash", prior.contract_hash), nullable_check("previousGatesHash", prior.gates_hash)]
+}
+
+/// `differing`: the names in `checks` whose value `fields` does not hold, each once and in order.
+priv fn differing_names(fields: std.json.Value, checks: [DecisionCheck]) -> Vec<str> {
+    let out: Vec<str> = []
+    for check in checks { if !holds_value(fields, check) && !out.contains(check.name) { out.push(check.name.clone()) } }
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+priv fn holds_value(fields: std.json.Value, check: DecisionCheck) -> bool {
+    let .Some(expected) = check.value else { return false }
+    let .Some(found) = field(fields, check.name) else { return false }
+    stable_line(found) == stable_line(expected)
+}
+
+/// `parsedPayload`: the members of the payload of `entry`, or `.None` unless it is written as ari writes
+/// one and holds only what its kind has.
+priv fn signed_fields(entry: SignatureEntry) -> Option<DecisionFields> {
+    let parsed = try parse_js(entry.payload)
+    let .Ok(value) = parsed else { return .None }
+    let read = try payload_place(value, entry.kind)
+    let .Ok(index) = read else { return .None }
+    if stable_line(value) != entry.payload { return .None }
+    .Some(DecisionFields { fields: copied(value), index })
+}
+
+/// The event that a payload is about. One that lies beyond 64 bits stands for the last place there is,
+/// which no history has.
+priv fn payload_place(v: std.json.Value, kind: DecisionKind) -> u64 fails { ValidationError } {
+    let keys = DECISION_COMMON_KEYS.to_vec()
+    keys.append_move(match kind {
+        .Answer => DECISION_ANSWER_KEYS.to_vec(),
+        .Contract => DECISION_CONTRACT_KEYS.to_vec(),
+        .Stage => DECISION_STAGE_KEYS.to_vec(),
+    })
+    let index = field(read_object(.Some(v), DECISION_PAYLOAD_FIELD, keys)?, "index")
+    if index is .Some(given) && given is .Number(n) && is_beyond_counts(js_number_value(n.text)) { return std.u64.MAX }
+    read_non_negative_integer(index, "index")?
+}
+
+priv fn is_beyond_counts(x: f64) -> bool {
+    x.is_finite() && x >= COUNT_END
+}
+
+priv fn text_digest(text: str) -> str {
+    sha256_hex(std.bytes.of_str(text))
+}
+
+priv fn text_check(name: str, text: str) -> DecisionCheck {
+    value_check(name, clikit.str_json(text))
+}
+
+priv fn nullable_check(name: str, text: Option<str>) -> DecisionCheck {
+    value_check(name, clikit.opt_json(text))
+}
+
+priv fn value_check(name: str, move value: std.json.Value) -> DecisionCheck {
+    DecisionCheck { name: name.clone(), value: .Some(move value) }
+}

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
+import { requireInside, requireOwnHome } from "./own-home";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
 
@@ -29,11 +30,13 @@ function setVariable(name: string, value: string | undefined): void {
 }
 
 function put(path: string, content: string): void {
+  requireInside(root, path);
   fs.mkdirSync(dirname(at(path)), { recursive: true });
   fs.writeFileSync(at(path), content);
 }
 
 function shell(script: string): void {
+  requireOwnHome(root, { ...process.env, HOME: root });
   const dates = { GIT_AUTHOR_DATE: FIXTURE_DATE, GIT_COMMITTER_DATE: FIXTURE_DATE };
   const env = { ...process.env, ...dates, HOME: root } as Record<string, string>;
   const ran = Bun.spawnSync(["sh", "-euc", script, "sh"], { cwd: root, env, stderr: "inherit" });
@@ -91,7 +94,10 @@ async function acts(names: string[]): Promise<Record<string, Act>> {
     put: ([path = "", ...words]) => put(path, text(words)),
     record: ([place = "", ...words]) =>
       put(repository.repositoryRecordPath(at(place)).slice(root.length + 1), text(words)),
-    remove: ([path = ""]) => fs.rmSync(at(path), { force: true, recursive: true }),
+    remove: ([path = ""]) => {
+      requireInside(root, path);
+      fs.rmSync(at(path), { force: true, recursive: true });
+    },
     report: async ([place = "", yes]) => {
       const { failed, render, report } = await mode.showOrGrantTrust(at(place), { json: true, yes: yes === "yes" });
       return { document: JSON.stringify(report), failed, text: render(report) };
@@ -112,6 +118,7 @@ async function acts(names: string[]): Promise<Record<string, Act>> {
 }
 
 async function requireOwnStore(): Promise<void> {
+  requireOwnHome(root);
   const { trustDirectory } = await loadSource("services/trust/record.ts");
   if (!trustDirectory().startsWith(`${root}/`)) throw new Error("A story must not reach the trust of a real user");
 }
