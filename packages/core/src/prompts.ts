@@ -4,6 +4,7 @@ import * as clack from "@clack/prompts";
 import { Cancel } from "./cancel";
 import { hasEnded, type InputOptions, untilEndOfInput } from "./end-of-input";
 import { UsageError } from "./exit";
+import * as framed from "./framed-prompts";
 import { canPrompt, isJsonMode } from "./runtime";
 import { createSpinner, type Spinner, type SpinnerOptions } from "./spinner";
 import { color } from "./util/color";
@@ -23,68 +24,52 @@ function assertCanPrompt(message: string): void {
 }
 
 type PromptParams = InputOptions & { message: string };
-type AskOptions = { edits?: boolean; hint: readonly HintPart[] };
 
 async function ask<T, TParams extends PromptParams>(
   prompt: (params: TParams) => Promise<T | typeof clack.CANCEL_SYMBOL>,
   params: TParams,
-  { edits = false, hint }: AskOptions,
+  { edits = false }: { edits?: boolean } = {},
 ): Promise<T> {
   assertCanPrompt(params.message);
   if (hasEnded(params.input)) throw new Cancel();
-  logHint(hint);
   return unwrap(await untilEndOfInput({ ...params, edits }, (signal) => prompt({ ...params, signal })));
 }
 
-type HintPart = { key?: string; text: string };
+type Key = readonly [key: string, action: string];
 
-function formatHint(parts: readonly HintPart[]): string {
-  return parts
-    .map((part) => (part.key ? `${color.bold(part.key)} ${color.dim(part.text)}` : color.dim(part.text)))
-    .join(color.dim(" · "));
+const MOVE: Key = ["↑↓", "navigate"];
+const ESCAPE: Key = ["Esc", "cancel"];
+
+function keyRow(...keys: readonly Key[]): string {
+  return [...keys, ESCAPE].map(([key, action]) => `${color.bold(key)} ${color.dim(action)}`).join(color.dim(" · "));
 }
 
-function logHint(parts: readonly HintPart[]) {
-  clack.log.info(formatHint(parts));
+const CONFIRM_KEYS = keyRow(["Enter", "confirm"]);
+const TEXT_KEYS = keyRow(["Enter", "submit"]);
+const SELECT_KEYS = keyRow(MOVE, ["Enter", "select"]);
+const MULTISELECT_KEYS = keyRow(MOVE, ["Space", "toggle"], ["a", "all"], ["Enter", "confirm"]);
+
+function replaceInstructions(instructions: string[], keys: string): void {
+  instructions.splice(0, instructions.length, keys);
 }
 
-const hints = {
-  confirm: [
-    { key: "Enter", text: "confirm" },
-    { key: "Esc", text: "cancel" },
-  ],
-  multiselect: [
-    { key: "↑↓", text: "navigate" },
-    { key: "Space", text: "toggle" },
-    { key: "a", text: "all" },
-    { key: "Enter", text: "confirm" },
-    { key: "Esc", text: "cancel" },
-  ],
-  select: [
-    { key: "↑↓", text: "navigate" },
-    { key: "Enter", text: "select" },
-    { key: "Esc", text: "cancel" },
-  ],
-  text: [
-    { key: "Enter", text: "submit" },
-    { key: "Esc", text: "cancel" },
-  ],
-} as const;
+replaceInstructions(clack.SELECT_INSTRUCTIONS, SELECT_KEYS);
+replaceInstructions(clack.MULTISELECT_INSTRUCTIONS, MULTISELECT_KEYS);
 
-export async function confirm(params: Parameters<typeof clack.confirm>[0]): Promise<boolean> {
-  return ask(clack.confirm, params, { hint: hints.confirm });
+export async function confirm(params: Omit<framed.FramedConfirmOptions, "keys">): Promise<boolean> {
+  return ask(framed.confirm, { ...params, keys: CONFIRM_KEYS });
 }
 
-export async function text(params: Parameters<typeof clack.text>[0]): Promise<string> {
-  return ask(clack.text, params, { edits: true, hint: hints.text });
+export async function text(params: Omit<framed.FramedTextOptions, "keys">): Promise<string> {
+  return ask(framed.text, { ...params, keys: TEXT_KEYS }, { edits: true });
 }
 
 export async function select<T>(params: Parameters<typeof clack.select<T>>[0]): Promise<T> {
-  return ask(clack.select<T>, { showInstructions: false, ...params }, { hint: hints.select });
+  return ask(clack.select<T>, params);
 }
 
 export async function multiselect<T>(params: Parameters<typeof clack.multiselect<T>>[0]): Promise<T[]> {
-  return ask(clack.multiselect<T>, { showInstructions: false, ...params }, { hint: hints.multiselect });
+  return ask(clack.multiselect<T>, params);
 }
 
 type OutputOptions = { output?: Writable };
