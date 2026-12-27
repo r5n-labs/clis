@@ -1,0 +1,121 @@
+namespace ariadne
+
+/// Private data of one kind in a line, which is counted from 1.
+@derive(Copy, std.Eq, std.Show)
+priv struct PrivacyFlag {
+    flag: PrivacyFlagName
+    line: u64
+}
+
+priv const PRIVACY_STOPPED: str = "PrivacySearchStopped"
+priv const MAX_REDACTION_PASSES: u64 = 4
+
+/// `scanPrivacy` of privacy.ts: the kinds of secrets and private data in each line of `text`. `Commit`
+/// reads a line as `folded_line` gives it, `Import` as it stands. Fails when a search gives up, which
+/// takes a line of more than 65,536 bytes; that never means that the line holds nothing.
+priv fn scan_privacy(p: PrivacyPatterns, text: str, mode: PrivacyMode) -> Vec<PrivacyFlag> fails { clikit.Fault } {
+    let out: Vec<PrivacyFlag> = []
+    let number: u64 = 0
+    for raw in text.split("\n") {
+        number += 1
+        let line = if mode is .Commit { folded_line(raw) } else { raw.clone() }
+        for (_, flag) in PRIVACY_FLAGS {
+            let found = searched("line $number, which has ${utf16_len(line)} characters", try line_findings(p, line, mode, flag))?
+            if !found.is_empty() { out.push(PrivacyFlag { flag, line: number }) }
+        }
+    }
+    out
+}
+
+/// What a search for private data gave, or the refusal of the text that it did not get through.
+/// `place` names the text without repeating it.
+priv fn searched<T>(place: str, move found: Result<T, PatternStopped>) -> T fails { clikit.Fault } {
+    match move found {
+        .Ok(value) => value,
+        .Err(_) => fail clikit.fault(PRIVACY_STOPPED, "The search for secrets and private data gave up on $place", "Break it into shorter lines or leave it out: ari takes no text that it could not search"),
+    }
+}
+
+/// `describeFlag`: how a message names the kind `flag`.
+priv fn describe_flag(flag: PrivacyFlagName) -> str {
+    match flag {
+        .Email => "an e-mail address",
+        .IpAddress => "an IP address",
+        .InternalHost => "an internal host name",
+        .Token => "a token or secret",
+        .HomePath => "a home directory path",
+        .Phone => "a phone number",
+    }
+}
+
+/// `isFlagDescription`: whether `text` is one that `describe_flag` gives.
+priv fn is_flag_description(text: str) -> bool {
+    PRIVACY_FLAGS.any { named => describe_flag(named.1) == text }
+}
+
+/// `foldedLine`: `text` with the usual form of each look-alike and without characters that nobody
+/// sees, so that neither hides a secret.
+priv fn folded_line(text: str) -> str {
+    if is_ascii(text) { return text.clone() }
+    let out = std.text.with_capacity(text.len())
+    for c in normalised(text, .Nfkc).chars() {
+        if !in_ranges(CLASS_DEFAULT_IGNORABLE, c) { out.push_scalar(c) }
+    }
+    out
+}
+
+/// `redactPrivate` of privacy.ts: `text` with a mark such as `<redacted token>` for all secrets and
+/// private data and with `~` for home directories. A line without any keeps every byte. Fails when a
+/// search gives up, as `scan_privacy` does.
+priv fn redact_private(p: PrivacyPatterns, text: str) -> str fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for line in without_key_blocks(text).split("\n") { out.push(line_without_private_data(p, line)?) }
+    std.text.join(out, "\n")
+}
+
+/// `line` redacted again and again until nothing changes, because a mark can bring out what stood
+/// beside it.
+priv fn line_without_private_data(p: PrivacyPatterns, line: str) -> str fails { clikit.Fault } {
+    let current = line.clone()
+    for _ in 0..MAX_REDACTION_PASSES {
+        let next = redacted_line(p, current)?
+        if next == current { break }
+        current = next
+    }
+    current
+}
+
+priv fn redacted_line(p: PrivacyPatterns, raw: str) -> str fails { clikit.Fault } {
+    let line = folded_line(raw)
+    let found: Vec<PrivacyFinding> = []
+    for (_, flag) in PRIVACY_FLAGS {
+        found.append_move(searched("a line that has ${utf16_len(line)} characters", try line_findings(p, line, .Commit, flag))?)
+    }
+    if found.is_empty() { return raw.clone() }
+    let out = std.text.with_capacity(line.len())
+    let kept: u64 = 0
+    for part in merged_findings(move found) {
+        out.push(line[kept..part.start])
+        out.push(if part.home { "~" } else { "<redacted ${name_of(PRIVACY_FLAGS, part.flag)}>" })
+        kept = part.end
+    }
+    out.push(line[kept..])
+    out
+}
+
+/// `merged` of privacy.ts: `found` in the order of the line, with one finding for those that overlap.
+/// It has the kind of the first, and is a home directory only when all are.
+priv fn merged_findings(move found: Vec<PrivacyFinding>) -> Vec<PrivacyFinding> {
+    found.sort_by { a, b => if a.start == b.start { b.end.cmp(a.end) } else { a.start.cmp(b.start) } }
+    let out: Vec<PrivacyFinding> = []
+    for next in found {
+        let last = out.len()
+        if last == 0 || next.start >= out[last - 1].end {
+            out.push(next)
+            continue
+        }
+        out[last - 1].end = std.num.max(out[last - 1].end, next.end)
+        out[last - 1].home = out[last - 1].home && next.home
+    }
+    out
+}

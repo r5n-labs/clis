@@ -4,7 +4,7 @@ namespace ariadne
 /// a command takes can be left behind by one.
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Signals, std.sys.Clock } {
     try {
-        provide { Interrupts.Live } { exec(std.os.args()) }
+        provide { Interrupts.Live, LocalWarnings.Once } { exec(std.os.args()) }
     } catch {
         std.sys.IoError { kind, .. } => clikit.report_fault(plain_fault("Cannot listen for signals: ${kind.message()}"), false),
     }

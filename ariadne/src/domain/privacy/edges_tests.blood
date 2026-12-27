@@ -1,0 +1,87 @@
+namespace ariadne
+
+/// For each table of names a frame and its words, written out so that a word that is lost or changed in
+/// the code shows. `edge_texts` gives each table a text with one line for a word.
+priv const WORD_FRAMES: [(str, str); 12] = [
+    ("https://u:<word>@db.acme.io/", "changeme Redacted example null none true FALSE string number undefined password pass secret token postgres minioadmin Postgres hunter"),
+    ("https://u:<word>@db.acme.io/", "process.env.A1b env.A1b secrets.A1b vars.A1b os.environ1 your_a1 YOUR-a1 yours_a1 <a1> $${A1} {a1} %a1 *a1 xxXX** xxy test-1 dev-12345 local_a_1 aa.bb$$ aa?.bb A_B A_1"),
+    ("The token is signed-1-<word>", "aes128 aes192 aes256 argon2 argon2d argon2i argon2id base32 base58 base64 base64url bcrypt blake2b blake2s blake3 chacha20 crc32 ed25519 ed448 es256 es256k es384 es512 hs256 hs384 hs512 md5 p256 p384 p521 pbkdf2 poly1305 ps256 ps384 ps512 rs256 rs384 rs512 rsa2048 rsa3072 rsa4096 scrypt secp256k1 secp256r1 sha1 sha224 sha256 sha3 sha384 sha512 utf16 utf8 x25519 x448 x509 xchacha20 v1 v123 v1234 v SHA256 other x99"),
+    ("/home/<word>/x", "user username runner me you shared node bun ubuntu ec2-user vscode circleci linuxbrew app git ci codespace gitpod coder vagrant pi jovyan RUNNER alice * <you> $$USER"),
+    ("bob@<word>", "example.com mail.example.com example.net example.org xexample.org acme.example acme.test acme.invalid acme.localhost ACME.TEST OpenSSH.com x.openssh.com acme.io"),
+    ("X_<word>=1234567", "password passwd pwd passphrase PASSPHRASE secret token api_key"),
+    ("<word>=> a1b2c3", "secret_key_base secret-key client_secret apikey access-key private_key passphrase password passwd pwd credential credentials secret token tokens"),
+    ("on db7.<word>", "internal local lan localdomain home.arpa corp intranet ts.net INTERNAL internals net homexarpa"),
+    ("password=<word>", "/a1b2c3 ~/a1b2c3 ./a1b2c3 ../a1b2c3 .a1b2c3 https://acme.io/a1 https://u:pw@acme.io/a1 https://u@acme.io/a1 https://acme.io/:a@1 a1://b 1a://b2 1.2.3 v1.2 v1"),
+    ("https://u:hunter2@<word>", "localhost LOCALHOST [::1] app.localhost 127.0.0.1 127.0.0.1.x 127.0.0 [::2] db"),
+    ("at <word>", "127.1.2.3 192.0.2.1 198.51.100.1 203.0.113.1 0.0.0.0 8.8.8.8 1.2.3.4.5 5.1.2.3.4. v1.2.3.4 256.1.1.1 2001:db8::1234 2001:0db8::1234 2001:DB8::1234 2001:db9::1234 1:2:3:4:5:6:7:8888 2:3:4:5:6:7:8888 ::123 ::12 ::abc ::1234 :: ::1 fe80::1a2b"),
+    ("a https:<word>", "//acme.io/home/alice/x /home/alice/x ///home/alice/x //acme.io:1/home/alice/x"),
+]
+
+/// Texts on both sides of a limit or a boundary of the scan.
+priv const LIMIT_SAMPLES: [str; 117] = [
+    "gh·p_aaaaaaaaaaaaaaaaaaaa", "gh·p_aaaaaaaaaaaaaaaaaaa", "xgh·o_aaaaaaaaaaaaaaaaaaaa", "gh·o_aaaaaaaaaaaaaaaaaaaa", "gl·pat-aaaaaaaaaaaaaaaaaaa",
+    "AK·IAAAAAAAAAAAAAAAAA", "AK·IAAAAAAAAAAAAAAAA", "AS·IAAAAAAAAAAAAAAAAA", "ey·Ja.b.c", "ey·Ja.b", "ey·Ja.b.",
+    "sk·_live_aaaaaaaaaaaaaaaa", "rk·_test_aaaaaaaaaaaaaaaa", "sk·_test_aaaaaaaaaaaaaaa",
+    "AI·zaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "AI·zaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "xa·pp-aaaaaaaaaaaaaaaaaaaa", "xa·pp-aaaaaaaaaaaaaaaaaaa",
+    "xo·xa-aaaaaaaaaa", "xo·xb-aaaaaaaaaa", "xo·xe-aaaaaaaaaa", "xo·xo-aaaaaaaaaa", "xo·xp-aaaaaaaaaa", "xo·xr-aaaaaaaaaa", "xo·xs-aaaaaaaaaa", "xo·xz-aaaaaaaaaa", "xo·xb-aaaaaaaaa",
+    "hooks.·slack.com/services/aaaaaaaaaaaaaaaaaaaa", "hooks.·slack.com/services/aaaaaaaaaaaaaaaaaaa",
+    "discord.com/api/·webhooks/1/aaaaaaaaaaaaaaaaaaaa", "discordapp.com/api/·webhooks/1/aaaaaaaaaaaaaaaaaaaa", "discord.com/api/·webhooks/1/aaaaaaaaaaaaaaaaaaa",
+    "S·G.aaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaa", "S·G.aaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaa", "S·G.aaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaa",
+    "bearer abcdefghijklmnopqrst", "Bearer abcdefghijklmnopqrs", "Bearer abc12", "Bearer abc123==", "xBearer abc123",
+    "The token is abcd123", "The token is abcd1234", "The token was: 🦊🦊🦊a1", "The token is 12345678", "The api key is abcd1234", "The passphrase is `abcd1234`",
+    "password: \"abcdefghijkl\"", "password: \"abcdefghijk\"", "mypasswords: \"a1\"", "client_secret: \"🦊🦊🦊🦊🦊🦊\"", "client_secret: \"🦊🦊🦊🦊🦊a\"",
+    "atoken=abcdefgh", "token=abcdefg", "tokens token=🦊🦊🦊🦊", "my.apikey = 'abcdefgh", "xapikey=`abcdefgh,ijk", "xtoken=\"abcdefgh;ijk", "xtoken=\"abcdefg;hijk",
+    "secret abcdefghijklmnopqr12", "secret abcdefghijklmnopqr1", "secret abcdefghijklmnopqrst", "secret 12345678901234567890", "secret /abcdefghijklmnopqr1", "secret abcdefghij-klmnopq-12", "secret abcdefghijklmnopqr12-",
+    "password=abc123:", "password=abc123?", "password=abc123)]}>.", "password=:", "password=::a1", "password=a1b2)c",
+    "token: \"SessionToken\"", "token: 'getToken()'", "token: getToken()a1", "token: SessionToken1", "token: SessionToken1;", "token: SessionToken;", "token: SessionToken x", "token: SessionToken|A1b2c3d", "token: Array[]", "token: Session[1]", "token: Session<A>b", "token: Sha256Hash[]", "token: Sha256Hash|Md5Sum", "token: Sha256Hash x",
+    "secret=12345678901", "PassWord=123456", "The token is 12-bytes", "The token is 32-bytes-long", "The token is 1.2.3-abcd", "The token is v1.2.3.4.5", "The token is dev-a-1234", "The token is ready-1-a2b", "The token is ready-12345",
+    "+1234567", "+12 345 67", "+12 345 678", "+123456789012345", "+12 345 678 901 2345", "+12 3456 7890 1234 56", "+12 3456 7890 1234 5", "+123 4567 8901 2345 67", "+123 4567 8901 2345 678 9", "+1 23 45 67 89x", "1+12 345 678",
+    "a.local", "a.b.local", "a-b.local", "a1.local", "ssh u@a.local", "//a.local", "a.local:3000", "a.local:x", "cluster.local", "a.CLUSTER.local", "xcluster.local", "a.local-x a.local.x a.corp.",
+]
+
+/// Texts about home directories, addresses in URLs, overlaps and keys that are cut.
+priv const PLACE_SAMPLES: [str; 34] = [
+    "cd /Users/alice.", "cd /Users/alice.x", "cd /home/alice, then", "(/home/alice)", "D:\\Users\\alice\\x", "D:\\Users\\alice", "X--Users-alice-x", "X--Users-alice", "a-home-alice-x", "-home-runner-x", "-home-alice-x",
+    "a=/home/alice/x", "a=b/home/alice/x", "a|/home/alice/x", "{/home/alice/x", "HTTP://acme.io/home/alice/x", "http://acme.io/home/alice/x", "xhttp://acme.io/home/alice/x", "http:// /home/alice/x", "\\srv/home/alice/x", "a/home/alice/x /home/bob/x", "a\u{2003}/home/alice/x",
+    "https://bob@acme.io:hunter2@db.acme.io", "https://u:hunter2@db.acme.io bob@acme.io", "git@acme.io", "GIT@acme.io", "a%b@acme.io", "bob@acme.i", "redis://:hunter2@[fe80::1]:1/",
+    "token=abc123/Users/alice/x", "/Users/alice@acme.io/x", "bob@acme.corp:1", "password=10.1.2.3x1 and 10.1.2.3", "bob@acme.io\nbob@acme.io 10.1.2.3",
+]
+
+/// Lines that stand before the last line of a key, one text for each. `<end>` is that line.
+priv const KEY_EDGES: [str; 35] = [
+    "aaaaaaaaaaaaaaaa\naaaaaaaaaaaaaaaa\n<end>", "aaaaaaaaaaaaaaa\naaaaaaaaaaaaaaa\n<end>", "aaaaaaaaaaaaaaaa\nshort\n<end>", "words here\nshort\n<end>", "two words\n<end>",
+    "=Ab12\n<end>", "aaaaaaaaaaaaaaaa==\n==\n<end>", "a b <end>", "a b c <end>", "a b aaaaaaaaaaaaaaaa <end>", "x: a <end>", "x: aaaaaaaaaaaaaaaa <end>", "x: aaaaaaaaaaaaaaa <end>", "x:aaaaaaaaaaaaaaaa b <end>", "a b\\n<end>", "ab\\r\\n<end>", "ab\\t<end>",
+    "log 1.5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1,5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1:5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log 1;5 aaaaaaaaaaaaaaaa\nlog 2 <end>", "log  1  aaaaaaaaaaaaaaaa\nlog 2 <end>", "log aaaaaaaaaaaaaaaa\nblog <end>",
+    "log 1.5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1,5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1:5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1;5: aaaaaaaaaaaaaaaa\nlog 2: <end>", "log  1:  aaaaaaaaaaaaaaaa\nlog 2: <end>", "log 1.: aaaaaaaaaaaaaaaa\nlog 2: <end>",
+    "aaaaaaaaaaaaaaaa  \n<end>", "<end> aaaaaaaaaaaaaaaa <end>", "<end> a <end> b", "x <begin> a\nb", "<begin>\na\n<end> b <begin>", "-<begin>\na\n<end>-",
+]
+
+priv fn edge_texts() -> Vec<str> {
+    let out: Vec<str> = []
+    for (frame, words) in WORD_FRAMES {
+        let lines: Vec<str> = []
+        for word in words.split(" ") { lines.push(frame.replace("<word>", word)) }
+        out.push(std.text.join(lines, "\n"))
+    }
+    for text in LIMIT_SAMPLES { out.push(sample(text)) }
+    for text in PLACE_SAMPLES { out.push(text.clone()) }
+    for text in KEY_EDGES { out.push(text.replace("<end>", key_line("END", "RSA")).replace("<begin>", key_line("BEGIN", "RSA"))) }
+    for label in ["A1", "a1", "RSA-"] { out.push("aaaaaaaaaaaaaaaa\n${key_line("END", label)}") }
+    for end in ["----", "------", " BLOCK-----", " BLOCKS-----"] { out.push("aaaaaaaaaaaaaaaa\n${key_line("END", "A").replace("KEY-----", "KEY$end")}") }
+    out
+}
+
+test "privacy: every word of a table and both sides of every limit give what TypeScript gives" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-privacy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("privacy-edges")?
+        let p = privacy_patterns()
+        let texts = edge_texts()
+        let own: Vec<str> = []
+        for text in texts { own.push(shown_privacy_answer(p, text)) }
+        assert_same_lines("edges", texts, answer(mut r, "edges", t.path(), "privacy-cases", [given_json(t.path(), texts_json(texts))?])?, own)
+        close_recording(r)?
+    }
+}

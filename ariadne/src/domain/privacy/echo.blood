@@ -1,0 +1,317 @@
+namespace ariadne
+
+/// Stands for a text of a local entry in what ari writes elsewhere.
+priv const HIDDEN_LOCAL_TEXT: str = "<local text>"
+priv const LOCAL_ECHO_MIN_UNITS: u64 = 24
+
+/// A place in the folded text that repeats a local entry.
+@derive(Copy, std.Eq, std.Show)
+priv struct EchoMatch {
+    kind: EchoKind
+    token: Option<EchoToken>
+    span: TextSpan
+}
+
+/// What a text repeats of the entry `entry`. `token` is the kind of the first token when nothing but
+/// tokens is repeated.
+@derive(std.Eq, std.Show)
+priv struct LocalEcho {
+    entry: str
+    kind: EchoKind
+    token: Option<EchoToken>
+    matches: Vec<EchoMatch>
+}
+
+@derive(std.Eq, std.Show)
+priv struct CitedId {
+    id: str
+    span: TextSpan
+}
+
+/// What a text gives away of the local entries. The spans are places in `folded`, the text as
+/// `folded_text` gives it. `copies` names the entries that have the same words as all of the text.
+@derive(std.Eq, std.Show)
+priv struct LocalFindings {
+    text: str
+    folded: str
+    cited: Vec<CitedId>
+    echoes: Vec<LocalEcho>
+    copies: Vec<str>
+}
+
+/// A text as the search reads it. `offsets` says where each word starts in `padded`, all words with
+/// spaces between and around them.
+priv struct EchoCandidate {
+    lower: LoweredText
+    words: Vec<str>
+    spans: Vec<TextSpan>
+    offsets: Vec<u64>
+    padded: str
+}
+
+@derive(Copy)
+priv struct HiddenSpan {
+    span: TextSpan
+    text: bool
+}
+
+/// `findLocal` of local-echo.ts: what `text` gives away of the entries of `index`. `own` is the
+/// position of `text` in the committed texts of the index, which does not excuse itself.
+priv fn find_local(text: str, index: LocalIndex, own: Option<u64>) -> LocalFindings {
+    let folded = folded_text(text)
+    let candidate = echo_candidate(folded)
+    LocalFindings {
+        text: text.clone(),
+        cited: local_citations(candidate.lower, index),
+        echoes: echoes_in(candidate, index, own),
+        copies: whole_copies(candidate, index, own),
+        folded,
+    }
+}
+
+priv fn echo_candidate(folded: str) -> EchoCandidate {
+    let words: Vec<str> = []
+    let spans: Vec<TextSpan> = []
+    let offsets: Vec<u64> = []
+    let offset: u64 = 0
+    for found in words_in(folded) {
+        offsets.push(offset)
+        offset += found.word.len() + 1
+        spans.push(found.span)
+        words.push(found.word.clone())
+    }
+    EchoCandidate { lower: lower_in_place(folded), padded: padded_words(words), words, spans, offsets }
+}
+
+/// Whether a committed text other than `own` is one of `holders`.
+priv fn is_held_elsewhere(holders: [u64], own: Option<u64>) -> bool {
+    holders.any { position => own != .Some(position) }
+}
+
+/// `copiesOf`: the entries with the same words as the whole text.
+priv fn whole_copies(candidate: EchoCandidate, index: LocalIndex, own: Option<u64>) -> Vec<str> {
+    let out: Vec<str> = []
+    if candidate.words.is_empty() { return out }
+    let joined: view str = candidate.padded[1..candidate.padded.len() - 1]
+    for entry in index.entries {
+        if entry.whole == joined && !is_held_elsewhere(entry.held_by, own) { out.push(entry.id.clone()) }
+    }
+    out
+}
+
+priv fn echoes_in(candidate: EchoCandidate, index: LocalIndex, own: Option<u64>) -> Vec<LocalEcho> {
+    let runs = run_spans(candidate, index, own)
+    let out: Vec<LocalEcho> = []
+    for i in 0..index.entries.len() {
+        let entry = index.entries[i].clone()
+        let matches: Vec<EchoMatch> = []
+        if utf16_len(entry.whole) >= LOCAL_ECHO_MIN_UNITS && !is_held_elsewhere(entry.held_by, own) {
+            for span in text_spans(candidate, entry) { matches.push(EchoMatch { kind: .Text, token: .None, span }) }
+        }
+        for span in runs[i] { matches.push(EchoMatch { kind: .Words, token: .None, span }) }
+        for token in entry.tokens {
+            for span in echo_token_spans(candidate.lower.text, token) {
+                matches.push(EchoMatch { kind: .Token, token: .Some(token.kind), span: span_before_lowering(candidate.lower, span) })
+            }
+        }
+        if echo_from(entry.id, move matches) is .Some(echo) { out.push(echo) }
+    }
+    out
+}
+
+/// `runsIn`: for each entry the places of its runs of words that no other committed text holds.
+priv fn run_spans(candidate: EchoCandidate, index: LocalIndex, own: Option<u64>) -> Vec<Vec<TextSpan>> {
+    let out: Vec<Vec<TextSpan>> = []
+    for _ in 0..index.entries.len() { out.push([]) }
+    if index.runs.len() == 0 { return out }
+    for first in 0..run_count(candidate.words.len()) {
+        let run = word_run(candidate.words, first)
+        let .Some(entries) = index.runs.get_view_str(run) else { continue }
+        if index.held.get_view_str(run) is .Some(holders) && is_held_elsewhere(holders.view_of(), own) { continue }
+        for position in entries.view_of() { out[position].push(words_span(candidate, first, LOCAL_RUN_WORDS)) }
+    }
+    out
+}
+
+priv fn words_span(candidate: EchoCandidate, first: u64, count: u64) -> TextSpan {
+    TextSpan { start: candidate.spans[first].start, end: candidate.spans[first + count - 1].end }
+}
+
+/// `textSpans`: where the text has all the words of `entry` in a row.
+priv fn text_spans(candidate: EchoCandidate, entry: PreparedEntry) -> Vec<TextSpan> {
+    let out: Vec<TextSpan> = []
+    let needle = " ${entry.whole} "
+    let first: u64 = 0
+    let from: u64 = 0
+    while (try candidate.padded.find_from(needle, from)).ok() is .Some(at) {
+        while candidate.offsets[first] < at { first += 1 }
+        out.push(words_span(candidate, first, entry.count))
+        from = at + 1
+    }
+    out
+}
+
+/// `tokenSpans`: where `lower` has `token` as a word of its own.
+priv fn echo_token_spans(lower: str, token: DistinctiveToken) -> Vec<TextSpan> {
+    let out: Vec<TextSpan> = []
+    let from: u64 = 0
+    while (try lower.find_from(token.value, from)).ok() is .Some(at) {
+        let end = at + token.value.len()
+        if is_token_alone(lower, at, end, token.kind) { out.push(TextSpan { start: at, end }) }
+        from = at + 1
+    }
+    out
+}
+
+/// `tokenBoundary`: whether the token between `start` and `end` is not a part of a longer one.
+priv fn is_token_alone(lower: str, start: u64, end: u64, kind: EchoToken) -> bool {
+    let before = if start == 0 { ' ' } else { lower.byte(start - 1) }
+    let after = if end == lower.len() { ' ' } else { lower.byte(end) }
+    if kind is .Key { return !is_token_byte(before) && !is_token_byte(after) }
+    if is_token_byte(before) || before == '_' || before == '%' || before == '+' || before == '-' { return false }
+    if is_token_byte(after) || after == '_' || after == '-' { return false }
+    !(after == '.' && end + 1 < lower.len() && is_token_byte(lower.byte(end + 1)))
+}
+
+/// `/[a-z0-9]/`.
+priv fn is_token_byte(b: u8) -> bool {
+    is_lower_letter(b) || is_digit(b)
+}
+
+/// `echoFrom`: the echo of `entry` with `matches`, when there are any.
+priv fn echo_from(entry: str, move matches: Vec<EchoMatch>) -> Option<LocalEcho> {
+    for (_, kind) in ECHO_KINDS {
+        if !matches.any({ found => found.kind == kind }) { continue }
+        let token: Option<EchoToken> = if kind is .Token { matches[0].token } else { .None }
+        return .Some(LocalEcho { entry: entry.clone(), kind, token, matches })
+    }
+    .None
+}
+
+/// `citations`: the ids of local entries in the text, written out or as their digest alone.
+priv fn local_citations(lower: LoweredText, index: LocalIndex) -> Vec<CitedId> {
+    let out: Vec<CitedId> = []
+    let at: u64 = 0
+    while at < lower.text.len() {
+        let end = local_id_end(lower.text, at)
+        if end > at { out.push(CitedId { id: lower.text[at..end].clone(), span: TextSpan { start: at, end } }) }
+        at = std.num.max(end, at + 1)
+    }
+    let explicit = out.len()
+    let seen: Set<str> = Set.new()
+    for entry in index.entries {
+        if entry.digest.is_empty() || !seen.insert(entry.digest.clone()) { continue }
+        let from: u64 = 0
+        while (try lower.text.find_from(entry.digest, from)).ok() is .Some(start) {
+            from = start + char_at(lower.text, start).1
+            if out[..explicit].any({ cited => start >= cited.span.start && start < cited.span.end }) { continue }
+            if bare_citation(lower.text, entry.digest, start, index) is .Some(cited) { out.push(cited) }
+        }
+    }
+    out.sort_by { a, b => a.span.start.cmp(b.span.start) }
+    for cited in mut out { cited.span = span_before_lowering(lower, cited.span) }
+    out
+}
+
+/// `bareCitation`: the id that `digest` at `start` stands for, unless it is a part of a longer number.
+/// It takes the units of a whole digest even when an id has a shorter one. When they end inside a
+/// character, that character is hidden too, and it is no digit or hyphen.
+priv fn bare_citation(lower: str, digest: str, start: u64, index: LocalIndex) -> Option<CitedId> {
+    let end = end_of_units(lower, start, LOCAL_DIGEST_UNITS)
+    let halved = start + utf16_prefix(lower[start..], LOCAL_DIGEST_UNITS).len() < end
+    let next = if halved || end == lower.len() { ' ' } else { lower.byte(end) }
+    if is_hex_digit(next) || (start > 0 && is_hex_digit(lower.byte(start - 1))) { return .None }
+    let plain = "$LOCAL_ID_PREFIX$digest"
+    let after = end + 1
+    if next == '-' { while after < lower.len() && is_digit(lower.byte(after)) { after += 1 } }
+    if after > end + 1 {
+        let suffixed = "$plain${lower[end..after]}"
+        if index.ids.contains(suffixed) { return .Some(CitedId { id: suffixed, span: TextSpan { start, end: after } }) }
+    }
+    let span = TextSpan { start, end }
+    if index.ids.contains(plain) { return .Some(CitedId { id: plain, span }) }
+    for entry in index.entries { if entry.digest == digest { return .Some(CitedId { id: entry.id.clone(), span }) } }
+    .None
+}
+
+/// `uniqueIds`: the ids of `cited`, each once.
+priv fn unique_ids(cited: [CitedId]) -> Vec<str> {
+    let seen: Set<str> = Set.new()
+    let out: Vec<str> = []
+    for citation in cited { if seen.insert(citation.id.clone()) { out.push(citation.id.clone()) } }
+    out
+}
+
+/// `addedFindings` of local-echo.ts: what of `found` the earlier text of `before` did not have.
+priv fn added_findings(found: LocalFindings, before: LocalFindings) -> LocalFindings {
+    let held: Set<str> = Set.new()
+    for echo in before.echoes { for own in echo.matches { held.insert(match_key(before.folded, echo.entry, own)) } }
+    let out = found.clone()
+    out.cited = []
+    out.copies = []
+    out.echoes = []
+    for citation in found.cited { if !before.cited.any({ old => old.id == citation.id }) { out.cited.push(citation.clone()) } }
+    for id in found.copies { if !before.copies.contains(id) { out.copies.push(id.clone()) } }
+    for echo in found.echoes {
+        let added: Vec<EchoMatch> = []
+        for own in echo.matches { if !held.contains(match_key(found.folded, echo.entry, own)) { added.push(own) } }
+        if echo_from(echo.entry, move added) is .Some(rest) { out.echoes.push(rest) }
+    }
+    out
+}
+
+/// `matchKey`: what makes two matches the same: the entry, the kind and the words.
+priv fn match_key(folded: str, entry: str, found: EchoMatch) -> str {
+    let content = folded[found.span.start..found.span.end].clone()
+    let token = if found.token is .Some(kind) { name_of(ECHO_TOKENS, kind) } else { "" }
+    "$entry\n${name_of(ECHO_KINDS, found.kind)}\n$token\n${std.text.join(words_of(content), " ")}"
+}
+
+/// `redactFound` of local-echo.ts: the text of `found` with `<local text>` and `<local id>` for what
+/// it gives away, every byte of it when there is nothing.
+priv fn redact_found(found: LocalFindings) -> str {
+    if !found.copies.is_empty() { return HIDDEN_LOCAL_TEXT }
+    let spans: Vec<HiddenSpan> = []
+    for citation in found.cited { spans.push(HiddenSpan { span: citation.span, text: false }) }
+    for echo in found.echoes { for own in echo.matches { spans.push(HiddenSpan { span: own.span, text: true }) } }
+    if spans.is_empty() { return found.text.clone() }
+    let out = std.text.with_capacity(found.folded.len())
+    let kept: u64 = 0
+    for hidden in merged_spans(move spans) {
+        out.push(found.folded[kept..hidden.span.start])
+        out.push(if hidden.text { HIDDEN_LOCAL_TEXT } else { HIDDEN_LOCAL_ID })
+        kept = hidden.span.end
+    }
+    out.push(found.folded[kept..])
+    out
+}
+
+/// `merged` of local-echo.ts: one span for those that overlap, a text when one of them is.
+priv fn merged_spans(move spans: Vec<HiddenSpan>) -> Vec<HiddenSpan> {
+    spans.sort_by { a, b => if a.span.start == b.span.start { b.span.end.cmp(a.span.end) } else { a.span.start.cmp(b.span.start) } }
+    let out: Vec<HiddenSpan> = []
+    for next in spans {
+        let last = out.len()
+        if last == 0 || next.span.start >= out[last - 1].span.end {
+            out.push(next)
+            continue
+        }
+        out[last - 1].span.end = std.num.max(out[last - 1].span.end, next.span.end)
+        out[last - 1].text = out[last - 1].text || next.text
+    }
+    out
+}
+
+/// What a text goes through before a committed file may hold it, `committedRedaction` of
+/// privacy-guard.ts. `index` is empty in a clone without local entries.
+priv struct CommittedRedaction {
+    patterns: PrivacyPatterns
+    index: Option<LocalIndex>
+}
+
+/// `text` without copies of local entries, their ids, secrets and private data. The steps of a record
+/// take it: `record_failure(.., { text => redact_committed(redaction, text)? })`.
+priv fn redact_committed(redaction: CommittedRedaction, text: str) -> str fails { clikit.Fault } {
+    let own = if redaction.index is .Some(index) { redact_found(find_local(text, index, .None)) } else { text.clone() }
+    redact_private(redaction.patterns, without_local_ids(own))?
+}

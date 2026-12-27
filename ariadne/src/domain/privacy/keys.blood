@@ -1,0 +1,191 @@
+namespace ariadne
+
+priv const REDACTED_KEY: str = "<redacted token>"
+priv const KEY_DASHES: str = "-----"
+priv const KEY_BEGIN: str = "BEGIN "
+priv const KEY_END: str = "END "
+priv const KEY_LABELS: [str; 2] = ["PRIVATE KEY", "PRIVATE KEY BLOCK"]
+/// The shortest run of base64 that counts as a part of a key wherever it stands.
+priv const MIN_KEY_BODY_BYTES: u64 = 16
+
+/// A line `-----BEGIN ... PRIVATE KEY-----` or `-----END ... PRIVATE KEY-----`, or a part of a line.
+@derive(Copy)
+priv struct KeyMark {
+    start: u64
+    end: u64
+    begins: bool
+}
+
+/// The mark that starts at the byte `at`:
+/// `/-----(?:BEGIN|END) [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/`.
+priv fn key_mark_at(text: str, at: u64) -> Option<KeyMark> {
+    let rest: view str = text[at..]
+    if !rest.starts_with(KEY_DASHES) { return .None }
+    let word: view str = rest[KEY_DASHES.len()..]
+    let begins = word.starts_with(KEY_BEGIN)
+    if !begins && !word.starts_with(KEY_END) { return .None }
+    let label = at + KEY_DASHES.len() + (if begins { KEY_BEGIN.len() } else { KEY_END.len() })
+    let end = label
+    while end < text.len() && is_key_label_byte(text.byte(end)) { end += 1 }
+    let name: view str = text[label..end]
+    if !text[end..].starts_with(KEY_DASHES) || !KEY_LABELS.any({ known => name.ends_with(known) }) { return .None }
+    .Some(KeyMark { start: at, end: end + KEY_DASHES.len(), begins })
+}
+
+priv fn is_key_label_byte(b: u8) -> bool {
+    (b >= 'A' && b <= 'Z') || is_digit(b) || b == ' '
+}
+
+/// The first mark at or after the byte `from`, of the kind that `begins` names or of any kind.
+priv fn next_key_mark(text: str, from: u64, begins: Option<bool>) -> Option<KeyMark> {
+    let at = from
+    while (try text.find_from(KEY_DASHES, at)).ok() is .Some(found) {
+        if key_mark_at(text, found) is .Some(mark) {
+            if begins.is_none() || begins == .Some(mark.begins) { return .Some(mark) }
+        }
+        at = found + 1
+    }
+    .None
+}
+
+/// The marks of `text`, one behind the other.
+priv fn key_marks(text: str, begins: Option<bool>) -> Vec<KeyMark> {
+    let out: Vec<KeyMark> = []
+    let from: u64 = 0
+    while next_key_mark(text, from, begins) is .Some(mark) {
+        out.push(mark)
+        from = mark.end
+    }
+    out
+}
+
+/// `withoutKeyBlocks` of privacy.ts: `text` with one mark for each private key, from its first line to
+/// its last or to the end of the text. When the start of a key is cut off, the lines before its last
+/// one that look like its body go as well.
+priv fn without_key_blocks(text: str) -> str {
+    if next_key_mark(text, 0, .None).is_none() { return text.clone() }
+    let kept: Vec<str> = []
+    for line in without_whole_keys(text).split("\n") {
+        let ends = key_marks(line, .Some(false))
+        if ends.is_empty() {
+            kept.push(line.clone())
+            continue
+        }
+        drop_key_body(mut kept, prefix_shape(line[..key_body_start(line, ends[0].start, 0)]))
+        kept.push(without_ended_bodies(line, ends))
+    }
+    std.text.join(kept, "\n")
+}
+
+/// `text.replace(KEY_BLOCKS, REDACTED_KEY)`.
+priv fn without_whole_keys(text: str) -> str {
+    let out = std.text.with_capacity(text.len())
+    let from: u64 = 0
+    while next_key_mark(text, from, .Some(true)) is .Some(first) {
+        out.push(text[from..first.start])
+        out.push(REDACTED_KEY)
+        from = match next_key_mark(text, first.end, .Some(false)) { .Some(last) => last.end, .None => text.len() }
+    }
+    out.push(text[from..])
+    out
+}
+
+/// `line` with one mark for each last line of a key in it and for the part of a key before it.
+priv fn without_ended_bodies(line: str, ends: [KeyMark]) -> str {
+    let out = ""
+    let kept: u64 = 0
+    for end in ends {
+        out.push(line[kept..key_body_start(line, end.start, kept)])
+        out.push(REDACTED_KEY)
+        kept = end.end
+    }
+    out.push(line[kept..])
+    out
+}
+
+/// Where the part of a key that ends at the byte `end` of `line` starts, not before `floor`: runs of
+/// base64 with blanks between them.
+priv fn key_body_start(line: str, end: u64, floor: u64) -> u64 {
+    let start = base64_run_start(line, end, floor)
+    let first = start == end
+    loop {
+        let gap = start
+        while gap > floor && is_blank_byte(line.byte(gap - 1)) { gap -= 1 }
+        if gap == start { return start }
+        let chunk = base64_run_start(line, gap, floor)
+        if !is_body_chunk(line, chunk, gap, floor, first) { return start }
+        start = chunk
+        first = false
+    }
+}
+
+priv fn is_body_chunk(line: str, start: u64, end: u64, floor: u64, first: bool) -> bool {
+    if end - start >= MIN_KEY_BODY_BYTES { return true }
+    let field = start == floor || is_blank_byte(line.byte(start - 1))
+    start < end && field && (first || start == floor)
+}
+
+/// Where the run of base64 that ends at `end` starts, not before `floor`. A line break that is written
+/// as `\n` or `\r` belongs to the run.
+priv fn base64_run_start(line: str, end: u64, floor: u64) -> u64 {
+    let start = end
+    while start > floor {
+        let b = line.byte(start - 1)
+        let escaped = b == '\\' && start < end && (line.byte(start) == 'n' || line.byte(start) == 'r')
+        if !is_base64_byte(b) && !escaped { return start }
+        start -= 1
+    }
+    start
+}
+
+priv fn is_base64_byte(b: u8) -> bool {
+    is_letter(b) || is_digit(b) || b == '+' || b == '/' || b == '='
+}
+
+/// Takes the lines at the end of `kept` that look like the body of a key whose last line has a prefix
+/// of the form `shape`.
+priv fn drop_key_body(mut kept: Vec<str>, shape: str) {
+    let adjacent = true
+    while !kept.is_empty() && is_key_body_line(kept[kept.len() - 1], shape, adjacent) {
+        kept.truncate(kept.len() - 1)
+        adjacent = false
+    }
+}
+
+priv fn is_key_body_line(raw: str, shape: str, adjacent: bool) -> bool {
+    let line = js_trimmed_end(raw)
+    let start = base64_run_start(line, line.len(), 0)
+    let body = line.len() - start
+    if body == 0 || (!adjacent && body < MIN_KEY_BODY_BYTES) { return false }
+    is_js_blank(line[..start]) || prefix_shape(line[..start]) == shape
+}
+
+/// `prefixShape`: `prefix` with `0` for each number, date or time and one space for each white space.
+priv fn prefix_shape(prefix: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < prefix.len() {
+        let end = number_run_end(prefix, at)
+        if end > at {
+            out.push("0")
+            at = end
+            continue
+        }
+        let after = at + char_at(prefix, at).1
+        out.push(prefix[at..after])
+        at = after
+    }
+    js_collapsed(out)
+}
+
+/// The end of the number that starts at `at`, or `at` when none does: `/\d+(?:[.:,]\d+)*/`.
+priv fn number_run_end(text: str, at: u64) -> u64 {
+    let end = at
+    while end < text.len() {
+        let b = text.byte(end)
+        let joint = end > at && (b == '.' || b == ':' || b == ',') && end + 1 < text.len() && is_digit(text.byte(end + 1))
+        if !is_digit(b) && !joint { break }
+        end += 1
+    }
+    end
+}

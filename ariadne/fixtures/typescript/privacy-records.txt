@@ -1,0 +1,197 @@
+=== cases
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: token=<redacted token> rejected for ~/repo (<local id>)","timedOut":false}],"details":["deploy: failed as <redacted email> on <redacted ip-address>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: token=<redacted token> rejected for ~/repo (<local id>)","timedOut":false}],"details":["deploy: failed as <redacted email> on <redacted ip-address>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: cannot reach <redacted internal-host> (see <local id>)","timedOut":false}],"details":["cache: failed on <redacted internal-host>; see <local id>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: cannot reach <local text> (see <local id>)","timedOut":false}],"details":["cache: failed on <local text>; see <local id>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <local text>"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"see <local id> and <local id>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host> and <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"see <local id> and <local id>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <local text> and <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"expected 2, got 3 at src/app.ts:12","timedOut":false}],"details":["AC-1: the check failed"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"expected 2, got 3 at src/app.ts:12","timedOut":false}],"details":["AC-1: the check failed"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"","timedOut":false}],"details":["question: Should the tests keep using <local id> on <redacted internal-host>?"],"gate":"checks","ok":false,"summary":"the review agent claude asks a person to decide"}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"","timedOut":false}],"details":["question: Should the tests keep using <local id> on <local text>?"],"gate":"checks","ok":false,"summary":"the review agent claude asks a person to decide"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: token=<redacted token> rejected for ~/repo (<local id>)","timedOut":false}],"details":["deploy: failed as <redacted email> on <redacted ip-address>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: token=<redacted token> rejected for ~/repo (<local id>)","timedOut":false}],"details":["deploy: failed as <redacted email> on <redacted ip-address>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: cannot reach <redacted internal-host> (see <local id>)","timedOut":false}],"details":["cache: failed on <redacted internal-host>; see <local id>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: cannot reach <local text> (see <local id>)","timedOut":false}],"details":["cache: failed on <local text>; see <local id>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <local text>"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"see <local id> and <local id>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host> and <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"see <local id> and <local id>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <local text> and <redacted internal-host>"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"expected 2, got 3 at src/app.ts:12","timedOut":false}],"details":["AC-1: the check failed"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"expected 2, got 3 at src/app.ts:12","timedOut":false}],"details":["AC-1: the check failed"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"","timedOut":false}],"details":["question: Should the tests keep using <local id> on <redacted internal-host>?"],"gate":"checks","ok":false,"summary":"the review agent claude asks a person to decide"}],"stage":"implement","treeHash":"f"}}
+ok {"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"","timedOut":false}],"details":["question: Should the tests keep using <local id> on <local text>?"],"gate":"checks","ok":false,"summary":"the review agent claude asks a person to decide"}],"stage":"implement","treeHash":"f"}}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: token=<redacted token> rejected for ~/repo (<local id>)","timedOut":false}],"details":["deploy: failed as <redacted email> on <redacted ip-address>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: token=<redacted token> rejected for ~/repo (<local id>)","timedOut":false}],"details":["deploy: failed as <redacted email> on <redacted ip-address>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: cannot reach <redacted internal-host> (see <local id>)","timedOut":false}],"details":["cache: failed on <redacted internal-host>; see <local id>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host>"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"error: cannot reach <local text> (see <local id>)","timedOut":false}],"details":["cache: failed on <local text>; see <local id>"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <local text>"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"see <local id> and <local id>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <redacted internal-host> and <redacted internal-host>"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"see <local id> and <local id>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":"0 of 1 checks passed on <local text> and <redacted internal-host>"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"expected 2, got 3 at src/app.ts:12","timedOut":false}],"details":["AC-1: the check failed"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"expected 2, got 3 at src/app.ts:12","timedOut":false}],"details":["AC-1: the check failed"],"gate":"checks","ok":false,"summary":"0 of 1 checks passed"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"","timedOut":false}],"details":["question: Should the tests keep using <local id> on <redacted internal-host>?"],"gate":"checks","ok":false,"summary":"the review agent claude asks a person to decide"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"evidence":[{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"","timedOut":false}],"details":["question: Should the tests keep using <local id> on <local text>?"],"gate":"checks","ok":false,"summary":"the review agent claude asks a person to decide"}],"stage":"implement","testHashes":{},"treeHash":"t"}],"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"advanced"}],"stage":1}
+ok {"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":"run","detail":"Should CI keep token=<redacted token> in ~/ci?","stage":null,"type":"blocked"}],"question":"Should CI keep token=<redacted token> in ~/ci?","status":"blocked"}
+ok {"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":"run","detail":"Task \"task\" ended unavailable in 3 runs in a row (cannot reach <local text>). Answer once it is fixed.","stage":null,"type":"blocked"}],"question":"Task \"task\" ended unavailable in 3 runs in a row (cannot reach <local text>). Answer once it is fixed.","status":"blocked"}
+ok {"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":"run","detail":"Is this deploy key still valid?\n<redacted token>","stage":null,"type":"blocked"}],"question":"Is this deploy key still valid?\n<redacted token>","status":"blocked"}
+refused "Blocking a task needs a question for a person" | "Run 'ari task task --block <question>'"
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"$ cat deploy.key\n<redacted token>\nexit 1","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"key: <redacted token>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"Is it valid?\n<redacted token>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"FAILED\n<redacted token>\nexit 1","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"<redacted token>\n<redacted token>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"FAILED\n    <redacted token>\nexit 1","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"web-1  | <redacted token>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"2026-12-16T10:00:02Z <redacted token>","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"<redacted token>\\n\", \"client_id\": \"1\"}","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"PRIVATE_KEY=\"<redacted token>\"","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+ok {"attempts":1,"history":[{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-11-29T10:00:00.000Z","by":null,"detail":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","stage":null,"type":"started"},{"at":"2026-11-29T11:00:00.000Z","by":null,"detail":"attempt 1 of 3: checks","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-11-29T11:00:00.000Z","gates":[{"checks":[{"command":"bun test tests/deploy.test.ts","durationMs":1234,"exitCode":1,"expect":"pass","name":"deploy","ok":false,"outputSha256":"9999999999999999999999999999999999999999999999999999999999999999","outputTail":"    <redacted token>\n  port: 443","timedOut":false}],"details":[""],"gate":"checks","ok":false,"summary":""}],"stage":"implement","treeHash":"f"}}
+=== made
+6682941c
+1b048a6c
+a54dc443
+f60397fb
+cb7c2c59
+86a1264c
+86ddbbab
+90a61453
+dba3d914
+2c25a242
+cb7c2c59
+913b1511
+cb7c2c59
+0e18177a
+14cc618c
+3296294a
+03947bb3
+9e175dbf
+eb75129b
+29abbdbc
+9d9b21fa
+9eefa58c
+456c8403
+b501e421
+f555f624
+8640c6c6
+57c92042
+f18fe6c3
+0669ac6f
+9f7dc191
+98b90378
+d7964ac4
+379605e1
+2c8b25a7
+adabed2c
+d3447733
+bd315704
+c51c0d67
+6df8fd6f
+e2c19982
+beeb701c
+ffe9d5cb
+1d387c35
+1a1727af
+cb7c2c59
+ec18eee9
+aca15165
+db0c97c9
+6a0ea593
+1302f14a
+14ecad14
+54df6119
+9bf19cd3
+9e0b67cb
+0637036c
+489ad1e8
+022c30de
+7bca8c74
+03cca7db
+a8c118d4
+4c09ee76
+f7bc3cdc
+dcfc8b89
+ad041901
+ad3fd263
+d25afc86
+6c390206
+6e4a031b
+2598ab25
+7711231d
+676397e0
+f4687fd0
+a2e442d8
+02aca828
+5f4fc653
+cb7c2c59
+252afdc0
+40aa6ba2
+981e86e8
+d89e6cbc
+dd54443f
+c7536f4d
+9ee2cb47
+8b22a3aa
+700bcac4
+cb7c2c59
+234058d6
+535551e6
+cb7c2c59
+a32c6e3f
+6f003311
+d04fee15
+b4976016
+53a60258
+40a0312c
+fe80ff94
+9ce492d0
+91248afa
+a18de1fc
+472c5cbb
+e14b2049
+b69f6f48
+cba68cb6
+cb7c2c59
+e03cf4a7
+03ac58b1
+6c26c7ba
+1772552c
+bba0b1d4
+f56c9456
+cb7c2c59
+cfea8a25
+1b001ac7
+a24810e7
+78cc5ace
+7fc526fe
+57ebc7f8
+273bf10f
+9a6c4e5b
+6295e79d
+7166a25c
+5477d7d7
+3ac1bc6a
+2f753fc3
+43586e8a
+e0f677ba
+1a6c66b5
+dfc0de90
+f2866b51
+c7e9e438
+bab1a054
+fd9bdc31
+ee08dc09
+aaafd3d1
+36c04205
+dfe0ce95
+c4a05c13
+f8db3064
+ddce4b0a
+13917328
+718b550f
+1a507599
+a121e83e
+fa3b10a5
+bdbe9d1b
+652a42ad
+8a1fd3b3
+39c3c673
+924b85cb
+24bed650
