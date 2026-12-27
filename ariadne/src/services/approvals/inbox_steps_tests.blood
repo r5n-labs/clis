@@ -14,19 +14,6 @@ priv fn with_named_codes(text: Option<str>, all: [Candidate]) -> std.json.Value 
     clikit.str_json(out)
 }
 
-priv fn verdict_json(id: str, verdict: Verdict) -> std.json.Value {
-    let members: Vec<(str, std.json.Value)> = [("id", clikit.str_json(id)), ("kind", clikit.str_json(name_of(DECISION_KINDS, verdict_kind(verdict))))]
-    match verdict {
-        .Stage { by } => { members.push(("by", clikit.str_json(by))) },
-        .Answer { text } => { members.push(("answer", clikit.str_json(text))) },
-        .Contract { reason, onto } => {
-            members.push(("reason", clikit.str_json(reason)))
-            if onto is .Some(name) { members.push(("onto", clikit.str_json(name))) }
-        },
-    }
-    js_object(members)
-}
-
 /// The view that the code of `candidate` stands for. It fails when the code is not that of the view.
 priv fn proven_view(candidate: Candidate, all: [Candidate]) -> std.json.Value fails { clikit.Fault } {
     let item = item_of(candidate)
@@ -55,7 +42,7 @@ priv fn told_candidate(candidate: Candidate, all: [Candidate]) -> std.json.Value
         ("stage", clikit.opt_json(item.stage)), ("task", clikit.opt_json(item.task)), ("worktree", clikit.str_json(item.worktree)),
     ])
     let (after, decision, worktrees): (std.json.Value, std.json.Value, std.json.Value) = match candidate {
-        .Task(own) => (.Bool(own.after_contract), verdict_json(own.decision.id, own.decision.verdict), .Null),
+        .Task(own) => (.Bool(own.after_contract), digested_verdict(own.decision.id, own.decision.verdict), .Null),
         .Trust(own) => (.Null, .Null, texts_json(own.worktrees)),
     }
     js_object([("afterContract", after), ("decision", decision), ("item", shown), ("view", proven_view(candidate, all)?), ("worktrees", worktrees)])
@@ -79,7 +66,7 @@ priv fn told_choice(choice: Choice, all: [Choice]) -> std.json.Value {
         .Task(own) => {
             let author: std.json.Value = if own.author is .Some(name) { clikit.str_json(name_of(PROPOSAL_AUTHORS, name)) } else { .Null }
             members.append_move([
-                ("afterContract", .Bool(own.after_contract)), ("author", author), ("coded", .Bool(own.code.is_some())), ("decision", verdict_json(own.decision.id, own.decision.verdict)),
+                ("afterContract", .Bool(own.after_contract)), ("author", author), ("coded", .Bool(own.code.is_some())), ("decision", digested_verdict(own.decision.id, own.decision.verdict)),
                 ("stage", clikit.opt_json(own.stage)),
             ])
         },

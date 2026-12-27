@@ -1,0 +1,233 @@
+namespace ariadne
+
+/// What the commands need that record what a person decides.
+pub bundle Deciding = { Workflow, PresencePrompt, UserPlaces }
+
+/// `Recorded`: what became of a choice.
+priv enum Recorded {
+    Task(RecordedDecision),
+    Trust(TrustStatus),
+}
+
+/// `Outcome`: how recording a choice ended.
+priv enum DecidedOutcome {
+    Recorded(Recorded),
+    Failed(clikit.Fault),
+    /// The one before it failed.
+    NotReached,
+}
+
+/// `Decided`.
+priv struct Decided {
+    choice: Choice
+    outcome: DecidedOutcome
+}
+
+priv const TRUST_KEPT: str = "the trust record was kept"
+priv const THIS_ONE_KEPT: str = "this decision was not recorded"
+
+/// `decideTogether`: asks the person once for all of `picked`, who confirm that they are there, and records them one
+/// after the other. A failure before anything is recorded is the failure of this call; after that it is the outcome
+/// of its decision, and the later ones are not reached.
+priv fn decide_together(here: str, picked: [Choice], json: bool) -> Vec<Decided> needs { Deciding } fails { clikit.Fault } {
+    let choices = in_recording_order(picked)
+    require_contracts(choices)?
+    for choice in choices { rehearse_choice(choice, choices)? }
+    let prepared: Vec<ShownChoice> = []
+    for choice in choices { prepared.push(with_signer(choice)?) }
+    if choices.is_empty() { return [] }
+    let presence = resolve_presence(choice_root(choices[0]))?
+    require_pinned_keys(presence, signing_roots(prepared))?
+    one_touch_at_a_time(method_of(presence), NOTHING_RECORDED) { =>
+        confirm_all(here, prepared, presence, json)?
+        record_all(prepared, presence)?
+    }?
+}
+
+/// `decideOne`: the same for one decision, whose failure is the failure of this call.
+priv fn decide_one(here: str, choice: TaskChoice, json: bool) -> RecordedDecision needs { Deciding } fails { clikit.Fault } {
+    let id = choice.decision.id.clone()
+    let decided = decide_together(here, [.Task(choice.clone())], json)?
+    if decided.len() == 1 && decided[0].outcome is .Recorded(.Task(recorded)) { return recorded.clone() }
+    fail plain_fault("The decision about task \"$id\" ended without a result")
+}
+
+/// `confirmRevoke`: asks the person before ari forgets that they trust the commands of `root`.
+priv fn confirm_revoke(root: str, json: bool) needs { Deciding } fails { clikit.Fault } {
+    let presence = resolve_presence(root)?
+    let method = method_of(presence)
+    let request = PresenceRequest {
+        digest: sha256_hex(std.bytes.of_str(revoke_text(root))),
+        reason: "forget ari's trust record of $root",
+        screen: screen_text(revoke_screen(root), ScreenEnding { method, decisions: 1, signatures: 0, challenge: true }, screen_look(json)),
+        kept: TRUST_KEPT,
+    }
+    let _ = one_touch_at_a_time(method, TRUST_KEPT) { => confirm_presence(presence, request)? }?
+}
+
+/// A stage that waits for a changed contract cannot be rehearsed before that contract is recorded.
+priv fn rehearse_choice(choice: Choice, choices: [Choice]) needs { Workflow } fails { clikit.Fault } {
+    let .Task(own) = choice else { return }
+    if follows_contract(choice, choices) { return }
+    rehearse_decision(own.state.root, own.decision)?
+}
+
+priv fn with_signer(choice: Choice) -> ShownChoice needs { UserPlaces } fails { clikit.Fault } {
+    let signer: Option<DecisionSigner> = if choice is .Task(own) { decision_signer(own.state.root, own.decision.id)? } else { .None }
+    ShownChoice { choice: choice.clone(), signer }
+}
+
+/// The working trees whose decisions get a signature, once for each of them.
+priv fn signing_roots(prepared: [ShownChoice]) -> Vec<str> {
+    let out: Vec<str> = []
+    for own in prepared { if own.signer.is_some() { out.push(choice_root(own.choice)) } }
+    out
+}
+
+/// `confirmAll`: shows everything and waits for the person. When each decision gets a signature of their security key
+/// anyway, those touches confirm it.
+priv fn confirm_all(here: str, prepared: [ShownChoice], presence: PresenceChoice, json: bool) needs { Deciding } fails { clikit.Fault } {
+    let signing = signing_roots(prepared)
+    let method = method_of(presence)
+    let signatures = if method is .Key { signing.len() } else { security_key_signatures(signing)? }
+    let challenge = !(method is .Key) || signatures < prepared.len
+    let agents_start = agents_may_start()?
+    let ending = ScreenEnding { method, decisions: prepared.len, signatures, challenge }
+    let screen = screen_text(decision_screen(here, prepared, agents_start), ending, screen_look(json))
+    if !challenge { return show_screen(screen) }
+    let choices: Vec<Choice> = []
+    for own in prepared { choices.push(own.choice.clone()) }
+    let request = PresenceRequest { digest: sha256_hex(std.bytes.of_str(decisions_text(choices))), reason: dialog_reason(choices, method is .TouchId && agents_start)?, screen, kept: NOTHING_RECORDED }
+    let _ = confirm_presence(presence, request)?
+    for choice in choices { require_as_shown(choice, .None, NOTHING_RECORDED)? }
+}
+
+priv fn record_all(prepared: [ShownChoice], presence: PresenceChoice) -> Vec<Decided> needs { Deciding } fails { clikit.Fault } {
+    let left: Map<str, TaskRecord> = Map.new()
+    let out: Vec<Decided> = []
+    let has_failed = false
+    for i in 0..prepared.len {
+        let choice = prepared[i].choice.clone()
+        if has_failed {
+            out.push(Decided { choice, outcome: .NotReached })
+            continue
+        }
+        match (try record_one(prepared[i], presence, mut left, i == 0)) {
+            .Ok(recorded) => out.push(Decided { choice, outcome: .Recorded(recorded.clone()) }),
+            .Err(f) => {
+                if i == 0 || is_interruption(f) { fail f }
+                has_failed = true
+                out.push(Decided { choice, outcome: .Failed(f.clone()) })
+            },
+        }
+    }
+    out
+}
+
+/// `recordOne`. `left` holds the records that the earlier decisions left: a later one about the same task is compared
+/// with that, because the record that was shown is no longer there.
+priv fn record_one(shown: ShownChoice, presence: PresenceChoice, mut left: Map<str, TaskRecord>, is_first: bool) -> Recorded needs { Deciding } fails { clikit.Fault } {
+    let kept: str = if is_first { NOTHING_RECORDED.clone() } else { THIS_ONE_KEPT.clone() }
+    match shown.choice {
+        .Trust(own) => {
+            if !is_first { require_same_commands(own, kept)? }
+            let root = own.status.root
+            .Trust(grant_trust(root, read_ari_config(root)?, own.status)?)
+        },
+        .Task(own) => {
+            let root = own.state.root
+            let task = "$root\n${own.decision.id}"
+            let before = own.state.stored.task.record
+            let record: TaskRecord = (left.get(task) ?? before).clone()
+            if !is_first {
+                require_same_basis(before, record, kept)?
+                require_as_shown(shown.choice, .Some(record.clone()), kept)?
+            }
+            let recorded = record_decision(root, own.decision, guarded_signing(own, shown.signer, record, presence, is_first))?
+            left.insert(task, recorded.record.clone())
+            if recorded.outcome is .Stage { warning, .. } && warning is .Some(words) { write_warnings([words.clone()]) }
+            settle_choice(own, recorded.record)?
+            .Task(recorded)
+        },
+    }
+}
+
+/// `guarded`: the key signs only what was shown, and its signature confirms the presence of the person when they use a
+/// security key for that.
+priv fn guarded_signing(own: TaskChoice, signer: Option<DecisionSigner>, record: TaskRecord, presence: PresenceChoice, is_first: bool) -> Signing {
+    let .Some(key) = signer else { return .Nobody }
+    let shown = ShownDecision { decision: own.decision.clone(), record: record.clone(), stage: own.stage.clone(), frozen: own.frozen.clone() }
+    let out = with_touch(key, presence, if is_first { NOTHING_RECORDED } else { THIS_ONE_KEPT })
+    out.guard = .Some(ShownGuard { shown, kept: if is_first { NOTHING_SIGNED.clone() } else { THIS_ONE_KEPT.clone() } })
+    .By(out)
+}
+
+/// `requireAsShown`: nothing that matters changed since the person saw it. `record` is the one that an earlier decision
+/// left, if one did.
+priv fn require_as_shown(choice: Choice, record: Option<TaskRecord>, kept: str) needs { Deciding } fails { clikit.Fault } {
+    match choice {
+        .Trust(own) => require_same_commands(own, kept)?,
+        .Task(own) => {
+            let expected = ExpectedState { decision: own.decision.clone(), frozen: own.frozen.clone(), record: record.clone() ?? own.state.stored.task.record.clone() }
+            require_same_state(own.state.root, expected, kept)?
+        },
+    }
+}
+
+priv fn require_same_commands(own: TrustChoice, kept: str) needs { UserPlaces } fails { clikit.Fault } {
+    let root = own.status.root
+    if trust_status(root, read_ari_config(root)?)?.sha256 == own.status.sha256 { return }
+    fail clikit.fault(
+        "TrustedCommandsChanged",
+        "The commands that ari would run in $root changed while the confirmation waited, so $kept",
+        "Look at the list again; its codes changed with the commands",
+    )
+}
+
+priv fn settle_choice(own: TaskChoice, record: TaskRecord) needs { Deciding } fails { clikit.Fault } {
+    let kind: ProposalKind = match own.decision.verdict {
+        .Stage { .. } => return,
+        .Answer { .. } => .Answer,
+        .Contract { .. } => .Contract,
+    }
+    if settle_proposal(own.state.root, record, kind)? is .Some(warning) { write_warnings([warning.clone()]) }
+}
+
+/// `decisionsDigest`: the text whose digest a security key signs to confirm `choices`.
+priv fn decisions_text(choices: [Choice]) -> str {
+    let all: Vec<std.json.Value> = []
+    for choice in choices { all.push(digested_choice(choice)) }
+    stable_line(js_object([("decisions", js_list(all))]))
+}
+
+/// The same for the withdrawal of the trust in the commands of `root`.
+priv fn revoke_text(root: str) -> str {
+    stable_line(js_object([("revoke", clikit.str_json(root))]))
+}
+
+priv fn digested_choice(choice: Choice) -> std.json.Value {
+    match choice {
+        .Trust(own) => js_object([("commands", clikit.str_json(own.status.sha256)), ("root", clikit.str_json(own.status.root))]),
+        .Task(own) => {
+            let record = own.state.stored.task.record
+            js_object([
+                ("asked", clikit.opt_json(last_asked(record))), ("decision", digested_verdict(own.decision.id, own.decision.verdict)), ("frozen", frozen_state_json(own.frozen)),
+                ("question", clikit.opt_json(record.question)), ("root", clikit.str_json(own.state.root)), ("stage", count_json(record.stage)),
+                ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
+            ])
+        },
+    }
+}
+
+priv fn digested_verdict(id: str, verdict: Verdict) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("id", clikit.str_json(id)), ("kind", clikit.str_json(name_of(DECISION_KINDS, verdict_kind(verdict))))]
+    match verdict {
+        .Stage { by } => { members.push(("by", clikit.str_json(by))) },
+        .Answer { text } => { members.push(("answer", clikit.str_json(text))) },
+        .Contract { reason, onto } => {
+            members.push(("reason", clikit.str_json(reason)))
+            if onto is .Some(name) { members.push(("onto", clikit.str_json(name))) }
+        },
+    }
+    js_object(members)
+}

@@ -1,0 +1,168 @@
+namespace ariadne
+
+/// What the answers of a story leave in the knowledge. TypeScript keeps the answer without its question, so nothing
+/// of this can be recorded; the stories of `task:` compare the rest of an answer.
+priv struct AnswerCase {
+    title: str
+    /// The steps after the task `ask-it` has begun.
+    story: str
+    /// The entries that the answers became, in order; `-` for a refused answer.
+    became: str
+    /// Each entry at the end: its id, `(archived)` when it is, and its text.
+    entries: Vec<str>
+}
+
+priv const ASKED_STEP: str = "[\"blockTask\",\"ask-it\",\"Which side?\",false]\n"
+priv const LEFT_STEP: str = "[\"resolveTask\",\"ask-it\",\"The left one\",false]\n"
+/// An answer in the form of earlier versions of ari.
+priv const ANSWER_ONLY: str = "[\"sh\",\"rm .ari/knowledge/*.md; printf '%s\\\\n' --- 'kind: \\\"decision\\\"' 'scope: [\\\"src/**\\\"]' 'sources: [\\\"ask-it\\\"]' 'status: \\\"active\\\"' 'supersedes: []' 'supersededBy: null' 'created: \\\"2025-11-02\\\"' --- 'The left one' >.ari/knowledge/the-left-one.md\"]\n"
+priv const ENTRY_OF_BOTH: str = "which-side-answer-the-left-one: Which side?\n\nAnswer: The left one"
+priv const COMPLETED_ENTRY: str = "the-left-one: Which side?\n\nAnswer: The left one"
+
+priv fn answer_cases() -> Vec<AnswerCase> {
+    let first = "$ASKED_STEP$LEFT_STEP"
+    let blocked_again = ASKED_STEP.replace("Which side?", "Which end?")
+    [
+        AnswerCase { title: "both", story: first.clone(), became: "which-side-answer-the-left-one", entries: [ENTRY_OF_BOTH] },
+        AnswerCase { title: "again", story: "$first$ASKED_STEP${LEFT_STEP.replace("The left one", "the  LEFT one")}", became: "which-side-answer-the-left-one which-side-answer-the-left-one", entries: [ENTRY_OF_BOTH] },
+        AnswerCase {
+            title: "other-words",
+            story: "$first$ASKED_STEP${LEFT_STEP.replace("left", "right")}",
+            became: "which-side-answer-the-left-one which-side-answer-the-right-one",
+            entries: [ENTRY_OF_BOTH, "which-side-answer-the-right-one: Which side?\n\nAnswer: The right one"],
+        },
+        AnswerCase { title: "old-form", story: "$first$ANSWER_ONLY$ASKED_STEP$LEFT_STEP", became: "which-side-answer-the-left-one the-left-one", entries: [COMPLETED_ENTRY] },
+        AnswerCase {
+            title: "old-form-of-another-question",
+            story: "$first$ANSWER_ONLY$blocked_again$LEFT_STEP",
+            became: "which-side-answer-the-left-one which-end-answer-the-left-one",
+            entries: ["the-left-one: The left one", "which-end-answer-the-left-one: Which end?\n\nAnswer: The left one"],
+        },
+        AnswerCase {
+            title: "old-form-of-another-answer",
+            story: "$ASKED_STEP${LEFT_STEP.replace("left", "right")}$ANSWER_ONLY$ASKED_STEP$LEFT_STEP",
+            became: "which-side-answer-the-right-one which-side-answer-the-left-one",
+            entries: ["the-left-one: The left one", ENTRY_OF_BOTH],
+        },
+        AnswerCase {
+            title: "old-form-of-a-run",
+            story: "${ASKED_STEP.replace("false", "true")}$LEFT_STEP$ANSWER_ONLY$ASKED_STEP$LEFT_STEP".replace("rm .ari/knowledge/*.md", "mkdir -p .ari/knowledge"),
+            became: "null which-side-answer-the-left-one",
+            entries: ["the-left-one: The left one", ENTRY_OF_BOTH],
+        },
+        AnswerCase {
+            title: "old-form-of-another-task",
+            story: "$first${ANSWER_ONLY.replace("\\\"ask-it\\\"", "\\\"ask-more\\\"")}$ASKED_STEP$LEFT_STEP",
+            became: "which-side-answer-the-left-one which-side-answer-the-left-one",
+            entries: ["the-left-one: The left one", ENTRY_OF_BOTH],
+        },
+        AnswerCase {
+            title: "old-form-archived",
+            story: "$first${ANSWER_ONLY.replace("active", "archived")}$ASKED_STEP$LEFT_STEP",
+            became: "which-side-answer-the-left-one which-side-answer-the-left-one",
+            entries: ["the-left-one (archived): The left one", ENTRY_OF_BOTH],
+        },
+        AnswerCase {
+            title: "old-form-of-a-fact",
+            story: "$first${ANSWER_ONLY.replace("decision", "fact")}$ASKED_STEP$LEFT_STEP",
+            became: "which-side-answer-the-left-one which-side-answer-the-left-one",
+            entries: ["the-left-one: The left one", ENTRY_OF_BOTH],
+        },
+        AnswerCase {
+            title: "beside-a-broken-entry",
+            story: "$first$ANSWER_ONLY[\"put\",\".ari/knowledge/broken.md\",\"x\"]\n$ASKED_STEP$LEFT_STEP",
+            became: "which-side-answer-the-left-one the-left-one",
+            entries: ["broken: ?", COMPLETED_ENTRY],
+        },
+        AnswerCase {
+            title: "beside-another-decision",
+            story: "$first$ANSWER_ONLY[\"sh\",\"sed 's/The left one/Keep it small/' .ari/knowledge/the-left-one.md >.ari/knowledge/keep-it-small.md\"]\n$ASKED_STEP$LEFT_STEP",
+            became: "which-side-answer-the-left-one the-left-one",
+            entries: ["keep-it-small: Keep it small", COMPLETED_ENTRY],
+        },
+        AnswerCase {
+            title: "old-form-that-agents-load",
+            story: "$first${ANSWER_ONLY.replace("the-left-one.md", "agents.md")}$ASKED_STEP$LEFT_STEP",
+            became: "which-side-answer-the-left-one which-side-answer-the-left-one",
+            entries: ["agents: The left one", ENTRY_OF_BOTH],
+        },
+        AnswerCase {
+            title: "hidden-characters",
+            story: "${ASKED_STEP.replace("Which side?", "\\u001b[31mWhich side\\u202e?\\r\\n\\tOr both\\u0007?")}$LEFT_STEP",
+            became: "u001b-31mwhich-side-u202e-or-both",
+            entries: ["u001b-31mwhich-side-u202e-or-both: \\u001b[31mWhich side\\u202e?\n\tOr both\\u0007?\n\nAnswer: The left one"],
+        },
+        AnswerCase {
+            title: "local-since-the-block",
+            story: "${ASKED_STEP.replace("Which side?", "The billing team deploys the staging database by hand every Friday evening, right?")}[\"noteDocument\",{\"local\":true},\"The billing team deploys the staging database by hand every Friday evening.\"]\n$LEFT_STEP",
+            became: "local-text-right-answer-the-left",
+            entries: ["local-text-right-answer-the-left: <local text>, right?\n\nAnswer: The left one"],
+        },
+        AnswerCase {
+            title: "private-by-hand",
+            story: "$ASKED_STEP[\"sh\",\"sed 's/Which side?/  Does AK·IAIOSFODNN7EXAMPLE work?  /' .ari/tasks/ask-it.json >edited; mv edited .ari/tasks/ask-it.json\"]\n$LEFT_STEP",
+            became: "does-redacted-token-work-answer-the",
+            entries: ["does-redacted-token-work-answer-the: Does <redacted token> work?\n\nAnswer: The left one"],
+        },
+        AnswerCase {
+            title: "long-question",
+            story: "${ASKED_STEP.replace("Which side?", "Why? ".repeat(400))}$LEFT_STEP",
+            became: "why-why-why-why-why-why",
+            entries: ["why-why-why-why-why-why: ${js_trimmed("Why? ".repeat(400))}\n\nAnswer: The left one"],
+        },
+        AnswerCase { title: "refused-new", story: "$ASKED_STEP[\"sh\",\"chmod 555 .ari/tasks\"]\n$LEFT_STEP[\"sh\",\"chmod 755 .ari/tasks\"]\n", became: "-", entries: [] },
+        AnswerCase {
+            title: "refused-held",
+            story: "$first$ASKED_STEP[\"sh\",\"chmod 555 .ari/tasks\"]\n$LEFT_STEP[\"sh\",\"chmod 755 .ari/tasks\"]\n",
+            became: "which-side-answer-the-left-one -",
+            entries: [ENTRY_OF_BOTH],
+        },
+        AnswerCase {
+            title: "refused-old-form",
+            story: "$first$ANSWER_ONLY$ASKED_STEP[\"sh\",\"chmod 555 .ari/tasks\"]\n$LEFT_STEP[\"sh\",\"chmod 755 .ari/tasks\"]\n",
+            became: "which-side-answer-the-left-one -",
+            entries: ["the-left-one: The left one"],
+        },
+    ]
+}
+
+/// The entries in `root` as `AnswerCase.entries` has them.
+priv fn entries_shown(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for id in knowledge_ids(root)? {
+        out.push(if readable_entry(root, id)? is .Some(entry) { "$id${if entry.status is .Archived { " (archived)" } else { "" }}: ${entry.text}" } else { "$id: ?" })
+    }
+    out
+}
+
+@timeout(ms: 600000)
+test "task-answer: an answer keeps its question, once, and only what may be committed" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-answers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let wrong: Vec<str> = []
+        for own in answer_cases() {
+            let home = std.path.join(dir, own.title)
+            let root = std.path.join(home, "root")
+            std.sys.Fs.make_dir_all(home)?
+            provide { std.sys.Env.Fixed(story_user(home, .Kept)?) } {
+                require_own_home(home)?
+                build_fixture(root, TASK_FIXTURE)?
+                let became: Vec<str> = []
+                let is_answer = false
+                for line in task_lines(root, task_steps_of("[\"begun\",\"Ask it\",\"ask-it\",{}]\n${own.story}")?)? {
+                    if line.starts_with("[") { is_answer = line.starts_with("[\"resolveTask\"") }
+                    if is_answer && line.starts_with("refused") { became.push("-") }
+                    if is_answer && line.starts_with("ok ") {
+                        let said: std.json.Value = parse_js(line[3..].clone()) ?? .Null
+                        became.push(if said.get_view("knowledgeId") is .Some(id) { id.as_str() ?? "null" } else { "null" })
+                    }
+                }
+                let entries = entries_shown(root)?
+                if std.text.join(became, " ") != own.became || entries != own.entries { wrong.push("${own.title}: ${std.text.join(became, " ")}\n${js_string(std.text.join(entries, "\n---\n"))}") }
+            }
+        }
+        if !wrong.is_empty() { ends_with(std.text.join(wrong, "\n"), "")? }
+    }
+}
