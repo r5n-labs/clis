@@ -31,6 +31,25 @@ priv fn thrown_ledger(mut g: std.rand.Rng, lines: [str], changed: [str]) -> str 
     hex
 }
 
+/// The numbers of an exit, and what may stand instead of each.
+priv const EXIT_NUMBERS: [str; 9] = ["\"n\":1", "\"pid\":10", "\"pgid\":10", "\"durationMs\":5", "\"exitCode\":0", "\"outputBytes\":3", "\"agentTurns\":7", "\"input\":11", "\"costUsd\":0.12"]
+priv const NUMBER_LIMITS: [str; 10] = ["9007199254740991", "9007199254740992", "-9007199254740991", "-9007199254740992", "1e999", "-1", "-0", "1.5", "1e3", "0"]
+
+/// The exit code that is one too large for ari, and for TypeScript is not.
+priv const LARGE_EXIT_CODE: str = "\"exitCode\":9007199254740992"
+
+/// A turns file in hexadecimal with an exit for every number at each of its limits.
+priv fn limits_ledger() -> str {
+    let out = ""
+    for own in EXIT_NUMBERS {
+        let name = own[..(own.find(":") ?? 0) + 1]
+        for limit in NUMBER_LIMITS {
+            if "$name$limit".replace("-", "") != LARGE_EXIT_CODE { out.push("${LEDGER_LINES[1].replace(own, "$name$limit")}\n") }
+        }
+    }
+    std.enc.hex_str(std.bytes.of_str(out))
+}
+
 /// `count` turns files in hexadecimal, some with changed lines, and what Blood reads from each.
 priv fn ledger_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, Vec<str>) needs { std.sys.Fs } fails { clikit.Fault, std.json.Bad, std.sys.IoError } {
     let g = std.rand.seeded(seed)
@@ -38,8 +57,8 @@ priv fn ledger_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, 
     let changed = mangled_texts(seed, count, LEDGER_LINES.to_vec(), LEDGER_POOL, LEDGER_NAMES)?
     let asked: Vec<std.json.Value> = []
     let given: Vec<str> = []
-    for _ in 0..count {
-        let hex = thrown_ledger(mut g, LEDGER_LINES, changed)
+    for i in 0..count {
+        let hex = if i == 0 { limits_ledger() } else { thrown_ledger(mut g, LEDGER_LINES, changed) }
         std.sys.Fs.make_dir_all(paths.turns)?
         std.sys.Fs.write(turns_file(paths, CASE_RUN), std.enc.hex_decode_vec(hex) ?? [])?
         let lines = read_turns(paths, CASE_RUN)?
@@ -64,7 +83,10 @@ test "ledger: the lines of a turns file are read as in TypeScript" {
             let more = ledger_cases(2, live_rounds(3000), t.path())?
             assert_same_lines("more files", more.1, reference_text(r, t.path(), "ledger-files", [given_json(t.path(), more.0)?])?, more.1)
         }
-        assert read_turns(run_paths_under(t.path(), t.path()), "2026-01-05-130000")? == []
+        let paths = run_paths_under(t.path(), t.path())
+        assert read_turns(paths, "2026-01-05-130000")? == []
+        put(turns_file(paths, CASE_RUN), LEDGER_LINES[1].replace("\"exitCode\":0", LARGE_EXIT_CODE))?
+        assert read_turns(paths, CASE_RUN)? == []
         close_recording(r)?
     }
 }

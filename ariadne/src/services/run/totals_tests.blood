@@ -31,8 +31,11 @@ priv fn totals_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, 
     let changed = mangled_texts(seed, count, TOTALS_LINES.to_vec(), TOTALS_POOL, TOTALS_NAMES)?.map({ line => line.replace("@", logs) })
     let asked: Vec<std.json.Value> = []
     let given: Vec<str> = []
+    let again = lines.clone()
+    again.push(lines[5].replace("gone.log", "short.log"))
+    again.push(lines[8].clone())
     for i in 0..count {
-        let hex = if i < 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(lines, "\n"))) } else { thrown_ledger(mut g, lines, changed) }
+        let hex = if i < 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(lines, "\n"))) } else if i == 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(again, "\n"))) } else { thrown_ledger(mut g, lines, changed) }
         let unavailable = i % 2 == 0
         std.sys.Fs.write(turns_file(paths, CASE_RUN), std.enc.hex_decode_vec(hex) ?? [])?
         let totals = task_totals(paths, CASE_RUN, "a", unavailable)?

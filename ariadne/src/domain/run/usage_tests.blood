@@ -90,15 +90,23 @@ priv fn known_usages() -> Vec<UsageCase> {
         usage_case(.GeminiStreamJson, std.text.join(GEMINI_STREAM[..2].to_vec(), "\n"), 1),
     ]
     for parser in USAGE_PARSERS { cases.push(usage_case(parser.1, "not json at all\n{\"type\":\"other\"}\n", 0)) }
+    for exit in [0u64, 1] { cases.push(usage_case(.CodexJsonl, CODEX_STREAM[2], exit)) }
+    for (own, limits) in [("\"input_tokens\":5", ["-5", "-0", "1.5", "1e999"]), ("1e-7", ["-1e-7", "-0", "7.5", "1e999"]), ("\"num_turns\":3", ["-3", "-0", "2.5", "1e999"])] {
+        let name = if own.contains(":") { own[..(own.find(":") ?? 0) + 1] } else { "" }
+        assert CLAUDE_PLAIN_RESULT.contains(own)
+        for limit in limits { cases.push(usage_case(.ClaudeJson, CLAUDE_PLAIN_RESULT.replace(own, "$name$limit"), 0)) }
+    }
     cases
 }
+
+priv const LONGEST_USAGE: u64 = 1_048_576
 
 /// Documents and lines at the limit of a mebibyte.
 priv fn long_usages() -> Vec<UsageCase> {
     let cases: Vec<UsageCase> = []
     for more in [0u64, 1] {
-        let whole = CLAUDE_RESULT.replace("\"done\"", "\"${std.text.repeat("x", MAX_USAGE_BYTES - CLAUDE_RESULT.len() + 4 + more)}\"")
-        assert whole.len() == MAX_USAGE_BYTES + more
+        let whole = CLAUDE_RESULT.replace("\"done\"", "\"${std.text.repeat("x", LONGEST_USAGE - CLAUDE_RESULT.len() + 4 + more)}\"")
+        assert whole.len() == LONGEST_USAGE + more
         cases.push(usage_case(.ClaudeJson, whole, 0))
         cases.push(usage_case(.ClaudeStreamJson, "$CLAUDE_INIT\n$whole\n", 0))
         cases.push(UsageCase { parser: .ClaudeStreamJson, pieces: [std.bytes.of_str("$whole\n${whole[..500]}"), std.bytes.of_str("${whole[500..]}\n$CLAUDE_INIT")] })
