@@ -1,0 +1,51 @@
+namespace ariadne
+
+priv const CHECK_NAME_WIDTH: u64 = 26
+priv const CHECK_STATUS_WIDTH: u64 = 6
+
+/// `renderChecks`: a line for each of `checks`, and one more for what a person can do about it.
+priv fn render_checks(checks: [DoctorCheck], colours: bool) -> Vec<str> {
+    let lines: Vec<str> = []
+    for check in checks {
+        let word = in_column(check_label(check.status), CHECK_STATUS_WIDTH)
+        let status = if colours { coloured(check_colour(check.status), word) } else { word }
+        lines.push("$status${in_column(check.name, CHECK_NAME_WIDTH)}${visible_line(check.detail)}")
+        if check.hint is .Some(hint) && check.status != .Ok { lines.push("${in_column("", CHECK_STATUS_WIDTH)}fix: ${visible_line(hint)}") }
+    }
+    lines
+}
+
+/// `renderDoctor`: the answer of `ari doctor`, with `skipped` for the checks it left out.
+priv fn render_doctor(checks: [DoctorCheck], skipped: [DoctorSkip], colours: bool) -> str {
+    let counts = doctor_counts(checks)
+    let lines = render_checks(checks, colours)
+    if !skipped.is_empty() { lines.push("") }
+    for skip in skipped { lines.push("skipped ${skip.name}: ${skip.reason}") }
+    lines.push("")
+    lines.push("${counts.ok} ok, ${counts.warn} warning(s), ${counts.failed} failure(s)")
+    std.text.join(lines, "\n")
+}
+
+/// `pad`: `text` with spaces up to `width` cells of a terminal, and one at least. Codes for colours take none.
+priv fn in_column(text: str, width: u64) -> str {
+    let cells = std.text.str_width(clikit.strip_vt(text))
+    let out = text.clone()
+    out.push(std.text.repeat(" ", if cells >= width { 1 } else { width - cells }))
+    out
+}
+
+priv fn check_label(status: DoctorStatus) -> str {
+    match status {
+        .Ok => "ok",
+        .Warn => "warn",
+        .Fail => "FAIL",
+    }
+}
+
+priv fn check_colour(status: DoctorStatus) -> Colour {
+    match status {
+        .Ok => .Green,
+        .Warn => .Yellow,
+        .Fail => .Red,
+    }
+}

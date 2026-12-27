@@ -1,0 +1,50 @@
+namespace ariadne
+
+priv const STATE_FAULT: str = "ConfigError"
+
+/// `ConfigManager.set` of cli-core for the state of the command line: gives the member `key` of
+/// `cli-state.json` the text `value` and leaves everything else in the file as it is. A file that ari
+/// cannot read stays as it is, and ari says so.
+priv fn set_cli_state(key: str, value: str) needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    let path = join_path(user_state()?, CLI_STATE_FILE)
+    let before = try cli_state_text(path)
+    if before is .Err(f) {
+        write_warnings(["Config file corrupted at $path. Using defaults."])
+        fail f
+    }
+    let saved = try save_cli_state(path, key, value)
+    let .Err(f) = saved else { return }
+    if f.tag == STATE_FAULT || is_interruption(f) { fail f }
+    fail state_fault("Cannot save config at $path: ${f.message}", "Check that ${dir_name(path)} is writable and that no other process is saving the file", f.message)
+}
+
+priv fn save_cli_state(path: str, key: str, value: str) needs { Store } fails { clikit.Fault } {
+    let target = canonical_path(path)
+    make_dirs(dir_name(target), DIRECTORY_MODE)?
+    with_file_lock(target) { =>
+        let own = cli_state_text(path)? ?? ""
+        let next = if own.is_empty() { "${json_text(js_object([(key.clone(), clikit.str_json(value))]), JsonLayout { indented: true, sorted: false })}\n" } else { with_text_member(own, key, value) catch { _ => fail unreadable_state(path, "The file is not valid JSON") } }
+        let mode: Option<u32> = if target_at(target)? is .Some(s) { .Some(s.mode.to_u32() & MODE_BITS) } else { .None }
+        write_file_atomically(target, std.bytes.of_str(next), AtomicWrite { mode })?
+    }?
+}
+
+/// The text of the state file `path`, which holds an object, or `.None` when there is no file.
+priv fn cli_state_text(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let bytes = std.sys.Fs.read(path) catch { e => if e.kind is .NotFound { return .None } else { fail unreadable_state(path, read_fault(path, e).message) } }
+    let decoded = try std.text.from_utf8(bytes)
+    let .Ok(text) = decoded else { fail unreadable_state(path, "The file is not UTF-8 text") }
+    let value = parse_js(text) catch { _ => fail unreadable_state(path, "The file is not valid JSON") }
+    if !(value is .Object { .. }) { fail unreadable_state(path, "Config must be an object") }
+    .Some(text)
+}
+
+priv fn unreadable_state(path: str, cause: str) -> clikit.Fault {
+    state_fault("Cannot overwrite unreadable config at $path", "Repair the file and try again", cause)
+}
+
+priv fn state_fault(message: str, hint: str, cause: str) -> clikit.Fault {
+    let f = clikit.fault(STATE_FAULT, message, hint)
+    f.causes = [cause.clone()]
+    f
+}

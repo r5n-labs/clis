@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { inputs, loadSource, type Query } from "./reference-kit";
+import { checkout, inputs, loadSource, type Query } from "./reference-kit";
 
 const GUARD_MARK = ".break";
 const DECIMAL_RADIX = 10;
 const POLL_MS = 5;
+const AGED_RACE_STEP_MS = 4;
+const AGED_LIMIT_MS = 60_000;
 
 const locks = () => loadSource("services/record-lock.ts");
 
@@ -60,6 +62,19 @@ export const lockQueries: Record<string, Query> = {
         fs.writeFileSync(counter, String(Number(fs.readFileSync(counter, "utf8")) + 1));
       });
     }
+    return "";
+  },
+  "aged-race": async () => {
+    const [directory = "", control = "", owner = "", count = "", start = ""] = inputs;
+    const { acquireLockFile } = await import(join(checkout, "packages/core/src/util/file-lock.ts"));
+    const isStale = (holder: { modifiedMs: number }) => Date.now() - holder.modifiedMs > AGED_LIMIT_MS;
+    const won: number[] = [];
+    for (let i = 0; i < Number(count); i += 1) {
+      while (Date.now() < Number(start) + i * AGED_RACE_STEP_MS);
+      const lock = join(directory, `${i}.lock`);
+      if (acquireLockFile(lock, { isStale, owner, pollMs: 10, timeoutMs: 0 })) won.push(i);
+    }
+    fs.writeFileSync(join(control, `won-${owner}`), won.join(" "));
     return "";
   },
   "record-race": async () => {

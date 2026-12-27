@@ -21,10 +21,12 @@ import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
 import { queueQueries } from "./reference-queue";
 import { recordQueries } from "./reference-records";
+import { refreshQueries } from "./reference-refresh";
 import { reviewQueries } from "./reference-review";
 import { runQueries } from "./reference-run";
 import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
+import { setupQueries } from "./reference-setup";
 import { shellQueries } from "./reference-shell";
 import { signingQueries } from "./reference-signing";
 import { sleepQueries } from "./reference-sleep";
@@ -34,6 +36,7 @@ import { storeQueries } from "./reference-store";
 import { taskQueries } from "./reference-tasks";
 import { textQueries } from "./reference-text";
 import { trustQueries } from "./reference-trust";
+import { updateQueries } from "./reference-update";
 import { valueQueries } from "./reference-values";
 import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
@@ -65,6 +68,7 @@ const queries: Record<string, Query> = {
   ...runQueries,
   ...searchQueries,
   ...settingsQueries,
+  ...setupQueries,
   ...shellQueries,
   ...signingQueries,
   ...sleepQueries,
@@ -74,6 +78,8 @@ const queries: Record<string, Query> = {
   ...taskQueries,
   ...textQueries,
   ...trustQueries,
+  ...refreshQueries,
+  ...updateQueries,
   ...valueQueries,
   ...workflowQueries,
   ...yamlQueries,

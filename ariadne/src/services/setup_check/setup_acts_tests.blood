@@ -1,0 +1,216 @@
+namespace ariadne
+
+priv const TEST_GIT_STATE: str = "$TEST_PROJECT/.git/ari"
+priv const TEST_TREE_STATE: str = "$TEST_PROJECT/.git/worktrees/tree/ari"
+
+/// What Blood gives for the step `name` of the query `managed` that `setupActs` of the reference knows.
+priv fn setup_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let (first, second, third) = (text_at(args, 0), text_at(args, 1), text_at(args, 2))
+    match name {
+        "chmod" => {
+            change_mode(join_path(root, first), octal_number(second)) ?? ()
+            .None
+        },
+        "claudeState" => {
+            let servers = claude_state_servers()?
+            let shown: Vec<std.json.Value> = []
+            for server in servers { shown.push(js_object([("file", clikit.str_json(server.file)), ("fix", clikit.str_json(server.fix)), ("project", clikit.opt_json(server.project))])) }
+            .Some(js_object([("fixes", texts_json(claude_state_fixes(servers))), ("servers", js_list(shown))]))
+        },
+        "detectLegacy" => {
+            let findings = detect_legacy(test_scope(root, first).base, test_scope(root, first).scope)
+            .Some(js_object([
+                ("command", clikit.opt_json(legacy_uninstall_command(findings))),
+                ("findings", js_object([("mcp", texts_json(findings.mcp)), ("scope", clikit.str_json(first)), ("skills", texts_json(findings.skills))])),
+                ("found", .Bool(has_legacy(findings))),
+                ("reason", clikit.str_json(legacy_reason(findings))),
+            ]))
+        },
+        "emptyDirectories" => {
+            remove_empty_directories(test_scope(root, first).base, second)?
+            .None
+        },
+        "fill" => {
+            put_text(join_path(root, first), "$second${std.text.repeat(" ", (args[2].as_u64() ?? 0) - second.len())}")
+            .None
+        },
+        "gitHook" => {
+            let path = join_path(root, "$TEST_PROJECT/.git/hooks/$first")
+            make_dirs(dir_name(path), DIRECTORY_MODE) ?? ()
+            put_text(path, git_hook_script(first) ?? "")
+            change_mode(path, octal_number(second)) ?? ()
+            .None
+        },
+        "hidden" => {
+            let out: Vec<std.json.Value> = []
+            for hidden in hidden_instructions(join_path(root, first))? {
+                let found = js_object([("file", clikit.str_json(hidden.file)), ("line", clikit.str_json(hidden.line))])
+                out.push(js_list([found, clikit.str_json(hidden_text(hidden)), clikit.str_json(hidden_fix(hidden))]))
+            }
+            .Some(js_list(out))
+        },
+        "installSkill" => .Some(action_json(install_managed_file(user_skill_file(user_skill_named(first)?)?)?)),
+        "legacyMcp" => {
+            let .Some(target) = legacy_mcp_target(hook_adapter(first)?.agent) else { return .Some(.Null) }
+            let .Some(file) = legacy_mcp_file(target, test_scope(root, second)) else { return .Some(.Null) }
+            .Some(js_object([("file", clikit.str_json(file.at.file)), ("label", clikit.str_json(target.label)), ("managed", .Bool(managed_state(file)?))]))
+        },
+        "legacySkills" => {
+            let agent = hook_adapter(first)?.agent
+            let .Some(target) = legacy_skill_target(agent) else { return .Some(.Null) }
+            let out: Vec<std.json.Value> = []
+            for file in legacy_skill_files(target, test_scope(root, second)) {
+                out.push(js_list([clikit.str_json(file.at.file), .Bool(managed_state(file)?), clikit.str_json(name_of(SKILL_PLACES, skill_place(file.at, agent)?))]))
+            }
+            .Some(js_list(out))
+        },
+        "manifest" => .Some(if read_user_manifest()? is .Some(manifest) { user_manifest_json(manifest) } else { .Null }),
+        "missingDirectories" => .Some(texts_json(missing_directories(test_paths(root, args[0]))?)),
+        "probes" => .Some(probes_json(root, args[0], args[1])?),
+        "readSetup" => {
+            let reader = SetupReader { budget: (args[0].as_u64() ?? 0) }
+            let texts: Vec<std.json.Value> = []
+            for path in test_paths(root, args[1]) { texts.push(.Bool(setup_text(mut reader, path)? is .Read { .. })) }
+            .Some(js_object([("texts", js_list(texts)), ("unreadable", unreadable_json(reader.unreadable))]))
+        },
+        "recordDirectories" => {
+            record_created_directories(test_paths(root, args[0]))?
+            .None
+        },
+        "removeCreated" => {
+            remove_empty_created(test_paths(root, args[0]))
+            .None
+        },
+        "removeManifest" => {
+            remove_user_manifest()?
+            .None
+        },
+        "removeMcp" => {
+            let .Some(target) = legacy_mcp_target(hook_adapter(first)?.agent) else { fail plain_fault("No target $first") }
+            let .Some(file) = legacy_mcp_file(target, test_scope(root, second)) else { fail plain_fault("No file $first") }
+            .Some(removal_json(file, third, args[3].as_bool() ?? false)?)
+        },
+        "removeOldSkill" => {
+            let .Some(target) = legacy_skill_target(hook_adapter(first)?.agent) else { fail plain_fault("No target $first") }
+            let path = legacy_skill_path(target, third)
+            for file in legacy_skill_files(target, test_scope(root, second)) {
+                if file.at.file == path { return .Some(removal_json(file, text_at(args, 3), args[4].as_bool() ?? false)?) }
+            }
+            fail plain_fault("No skill $third")
+        },
+        "removeSkill" => .Some(removal_json(user_skill_file(user_skill_named(first)?)?, second, args[2].as_bool() ?? false)?),
+        "rewriteManifest" => {
+            if move read_user_manifest()? is .Some(manifest) { rewrite_user_manifest(manifest_with(manifest, args)?)? }
+            .None
+        },
+        "show" => .Some(clikit.opt_json(if exists_at(join_path(root, first)) { .Some(read_file(join_path(root, first))?) } else { .None })),
+        "takeDirectories" => .Some(texts_json(take_created_directories()?)),
+        "trust" => {
+            let project = join_path(root, TEST_PROJECT)
+            let config = read_ari_config(project)?
+            let _ = grant_trust(project, config, trust_status(project, config)?)?
+            .None
+        },
+        "userSkill" => .Some(js_list([clikit.str_json(user_skill_path(user_skill_named(first)?)?), .Bool(managed_state(user_skill_file(user_skill_named(first)?)?)?)])),
+        "with" => {
+            let given: Vec<(str, str)> = [(first.clone(), second.replace("<root>", root))]
+            if first != "HOME" { given.push(("HOME", join_path(root, TEST_HOME))) }
+            let env = fixture_env(root, given) catch { _ => fail plain_fault("No environment holds $second") }
+            provide { std.sys.Env.Fixed(env) } {
+                require_user_files_inside(root)?
+                setup_step(root, third, args[3..].to_vec())?
+            }
+        },
+        "writeManifest" => {
+            let current = manifest_with(UserManifest { agents: [], skills: [], ari_version: third }, args)?
+            let planned = manifest_action(current)?
+            let at = std.time.Timestamp { ns: (args[3].as_i64() ?? 0) * NS_PER_MS.to_i64() }
+            .Some(js_list([action_json(planned), action_json(write_user_manifest(current, at)?)]))
+        },
+        _ => fail plain_fault("No step $name"),
+    }
+}
+
+priv fn octal_number(digits: str) -> u32 {
+    let out: u32 = 0
+    for digit in digits.chars() { out = out * 8 + (digit - '0') }
+    out
+}
+
+/// `manifest` with the agents and the skills that the first two of `args` name.
+priv fn manifest_with(manifest: UserManifest, args: [std.json.Value]) -> UserManifest fails { clikit.Fault } {
+    let out = manifest.clone()
+    out.agents = []
+    out.skills = []
+    for name in texts_of(args[0]) { out.agents.push(hook_adapter(name)?.agent) }
+    for name in texts_of(args[1]) { out.skills.push(user_skill_named(name)?) }
+    out
+}
+
+priv fn user_skill_named(name: str) -> UserSkill fails { clikit.Fault } {
+    for (known, skill) in USER_SKILLS { if known == name { return skill } }
+    fail plain_fault("No skill $name")
+}
+
+priv fn test_scope(root: str, name: str) -> ScopeBase {
+    if name == "project" { return ScopeBase { scope: .Project, base: join_path(root, TEST_PROJECT), receipts: join_path(root, TEST_STATE) } }
+    ScopeBase { scope: .User, base: join_path(root, TEST_HOME), receipts: join_path(root, "$TEST_HOME/.ari/receipts") }
+}
+
+priv fn test_paths(root: str, given: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    for path in texts_of(given) { out.push(join_path(root, path)) }
+    out
+}
+
+/// Takes ari out of `file` through the view `view`, and gives what is there after it.
+priv fn removal_json<T: RemovableFile>(file: T, view: str, forget: bool) -> std.json.Value needs { Store } fails { clikit.Fault } {
+    let seen = view_named(view)
+    let removed = remove_managed_file(file, mut seen, forget)?
+    let place = file.place()
+    js_object([("removed", removed_json(removed)), ("text", clikit.opt_json(view_text(seen, place.base, place.file)?))])
+}
+
+priv fn unreadable_json(unreadable: [UnreadableSetup]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for entry in unreadable {
+        let own_words = entry.file.ends_with("/$USER_MANIFEST_FILE") && entry.reason.starts_with("cannot be read: ")
+        out.push(js_object([("file", clikit.str_json(entry.file)), ("reason", clikit.str_json(if own_words { "cannot be read: <words>" } else { entry.reason }))]))
+    }
+    js_list(out)
+}
+
+/// What the setup check tells in `scopes` about the input `given`.
+priv fn probes_json(root: str, scopes: std.json.Value, given: std.json.Value) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
+    let project = join_path(root, TEST_PROJECT)
+    let input = SetupInput { user_copy: flag_in(given, "userCopy") }
+    if string_field(given, "agent") is .Some(name) { input.agent = .Some(hook_adapter(name)?.agent) }
+    if flag_in(given, "workspace") {
+        let state = join_path(root, if flag_in(given, "worktree") { TEST_TREE_STATE } else { TEST_GIT_STATE })
+        input.workspace = .Some(ActiveWorkspace { root: project.clone(), config: read_ari_config(project)?, state, local: join_path(root, "$TEST_GIT_STATE/$LOCAL_DIRECTORY"), main_checkout: project.clone() })
+    }
+    let wanted: Vec<SetupScope> = []
+    for asked in texts_of(scopes) { for (name, scope) in SETUP_SCOPES { if name == asked { wanted.push(scope) } } }
+    let result = run_setup_probes(input, wanted)?
+    let findings: Vec<std.json.Value> = []
+    for found in result.findings {
+        findings.push(js_object([
+            ("command", clikit.str_json(found.command)),
+            ("id", clikit.str_json(name_of(SETUP_PROBES, found.probe))),
+            ("problem", clikit.str_json(without_own_version(found.problem))),
+            ("scope", clikit.str_json(name_of(SETUP_SCOPES, setup_scope(found.probe)))),
+        ]))
+    }
+    let notice: std.json.Value = if setup_notice(result.findings, project) is .Some(own) { js_object([("key", clikit.str_json(without_own_version(own.key))), ("text", clikit.str_json(without_own_version(own.text)))]) } else { .Null }
+    let line: Option<str> = if setup_line(result.findings) is .Some(own) { .Some(without_own_version(own)) } else { .None }
+    js_object([("findings", js_list(findings)), ("line", clikit.opt_json(line)), ("notice", notice), ("unreadable", unreadable_json(result.unreadable))])
+}
+
+priv fn flag_in(given: std.json.Value, name: str) -> bool {
+    member_of(given, name) is .Some(value) && (value.as_bool() ?? false)
+}
+
+/// `text` without the version of this ari, which differs from release to release.
+priv fn without_own_version(text: str) -> str {
+    text.replace("this is $VERSION", "this is <version>")
+}

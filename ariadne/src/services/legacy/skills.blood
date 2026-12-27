@@ -1,0 +1,112 @@
+namespace ariadne
+
+/// `LegacySkillTarget`: where ari 0.7 put its skills for an agent.
+@derive(std.Eq, std.Show)
+priv struct LegacySkillTarget {
+    agent: HookAgent
+    label: str
+    directory: str
+}
+
+/// `SkillPlace`: whether a skill stands where its path says, behind a link in the same project or home, or
+/// behind one that leads out of it or to the skills of another agent.
+@derive(Copy, std.Eq, std.Show)
+priv enum SkillPlace { InPlace, Linked, Foreign }
+
+priv const SKILL_PLACES: [(str, SkillPlace); 3] = [("in-place", .InPlace), ("linked", .Linked), ("foreign", .Foreign)]
+priv const SKILL_FILE: str = "SKILL.md"
+/// The line with which ari 0.7 marked its skills.
+priv const SKILL_MARKER: str = "<!-- ari:managed by 'ari skills install'; 'ari skills uninstall' removes it -->"
+priv const SKILLS_RECEIPTS: str = "skills.json"
+priv const SHARED_SKILLS: [str; 6] = ["ariadne", "ariadne-design", "ariadne-contract", "ariadne-implement", "ariadne-review", "ariadne-memory"]
+/// The skill that only Claude Code got.
+priv const SETUP_SKILL: str = "ariadne-setup"
+
+/// `LEGACY_SKILL_TARGETS`.
+priv fn legacy_skill_targets() -> Vec<LegacySkillTarget> {
+    [
+        LegacySkillTarget { agent: .Claude, label: "Claude Code", directory: ".claude/skills" },
+        LegacySkillTarget { agent: .Codex, label: "Codex CLI", directory: ".agents/skills" },
+        LegacySkillTarget { agent: .Gemini, label: "Gemini CLI", directory: ".gemini/skills" },
+        LegacySkillTarget { agent: .Cursor, label: "Cursor", directory: ".cursor/skills" },
+    ]
+}
+
+/// `legacySkillTarget`: `.None` for an agent that ari 0.7 gave no skills.
+priv fn legacy_skill_target(agent: HookAgent) -> Option<LegacySkillTarget> {
+    for target in legacy_skill_targets() { if target.agent == agent { return .Some(target.clone()) } }
+    .None
+}
+
+/// `legacySkillNames`.
+priv fn legacy_skill_names(agent: HookAgent) -> Vec<str> {
+    let out = SHARED_SKILLS.to_vec()
+    if agent == .Claude { out.push(SETUP_SKILL.clone()) }
+    out
+}
+
+/// `legacySkillPath`.
+priv fn legacy_skill_path(target: LegacySkillTarget, name: str) -> str {
+    join_path(target.directory, "$name/$SKILL_FILE")
+}
+
+/// `isAriSkill`.
+priv fn is_ari_skill(text: Option<str>) -> bool {
+    (text ?? "").contains(SKILL_MARKER)
+}
+
+/// A skill of ari 0.7, which ari can only take away.
+priv struct LegacySkillFile {
+    at: ManagedPlace
+}
+
+impl RemovableFile for LegacySkillFile {
+    fn place(target: Self) -> ManagedPlace { target.at.clone() }
+    fn is_managed(_target: Self, text: Option<str>) -> bool fails { clikit.Fault } { is_ari_skill(text) }
+    fn without_ari(_target: Self, _text: str) -> Option<str> fails { clikit.Fault } { .None }
+}
+
+/// `legacySkillFiles`: the skills of `target` in `scope`, whether they are there or not.
+priv fn legacy_skill_files(target: LegacySkillTarget, scope: ScopeBase) -> Vec<LegacySkillFile> {
+    let out: Vec<LegacySkillFile> = []
+    for name in legacy_skill_names(target.agent) {
+        out.push(LegacySkillFile { at: ManagedPlace { base: scope.base.clone(), file: legacy_skill_path(target, name), receipts: scope.receipts.clone(), store: SKILLS_RECEIPTS.clone() } })
+    }
+    out
+}
+
+/// `skillPlace`: where the directory of the skill `at` of `agent` really is.
+priv fn skill_place(at: ManagedPlace, agent: HookAgent) -> SkillPlace needs { std.sys.Fs } fails { clikit.Fault } {
+    let directory = dir_name(at.file)
+    let path = join_path(at.base, directory)
+    if !exists_at(path) { return .InPlace }
+    let base = real_path(at.base)?
+    let real = real_path(path)?
+    if real == join_path(base, directory) { return .InPlace }
+    if inside(base, real).is_none() { return .Foreign }
+    for target in legacy_skill_targets() {
+        if target.agent == agent { continue }
+        for other in skill_directories(base, target)? { if inside(other, real).is_some() { return .Foreign } }
+    }
+    .Linked
+}
+
+/// The directory with the skills of `target`, as it is named and where it is, and the skills themselves.
+priv fn skill_directories(base: str, target: LegacySkillTarget) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(base, target.directory)
+    if !exists_at(path) { return [path] }
+    let out: Vec<str> = [path.clone(), real_path(path)?]
+    for name in legacy_skill_names(target.agent) {
+        let skill = join_path(path, name)
+        if exists_at(skill) { out.push(real_path(skill)?) }
+    }
+    out
+}
+
+/// `removeEmptyDirectories`: removes `directory` of `base` and those above it as long as they hold nothing.
+priv fn remove_empty_directories(base: str, directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(base, directory)
+    if directory == "." || !exists_at(path) || !names_in(path)?.is_empty() { return }
+    remove_empty_directory(path)?
+    remove_empty_directories(base, dir_name(directory))?
+}

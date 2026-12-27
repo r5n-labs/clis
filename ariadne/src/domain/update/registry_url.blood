@@ -1,0 +1,230 @@
+namespace ariadne
+
+priv const DEFAULT_REGISTRY: str = "https://registry.npmjs.org/"
+priv const DIST_TAGS_PATH: str = "-/package/@r5n%2fariadne/dist-tags"
+priv const NO_REGISTRY_URL: str = "the configured registry is not an http or https URL"
+/// The protocols of a registry and the port that each of them has without saying so.
+priv const REGISTRY_PROTOCOLS: [(str, u64); 2] = [("http", 80), ("https", 443)]
+priv const LARGEST_PORT: u64 = 65_535
+priv const LONGEST_PORT: u64 = 5
+priv const IPV4_PARTS: u64 = 4
+priv const IPV4_PART_SIZE: u64 = 256
+/// The largest number that an IPv4 address can stand for.
+priv const LARGEST_IPV4: u64 = 0xffff_ffff
+priv const IPV6_PIECES: u64 = 8
+/// What the path of an address writes as `%XX`, besides control characters, blanks and what is not ASCII.
+priv const PATH_ESCAPES: str = "\"#<>?^`{}"
+/// What no host name may hold, besides control characters and blanks.
+priv const HOST_REFUSED: str = "#/:<>?@[\\]^|%"
+
+/// `registryLocation` for what `ARI_UPDATE_REGISTRY` and `npm_config_registry` hold: the address of the
+/// registry, or why ari has none. The first of `configured` that is not blank counts.
+priv fn configured_registry(configured: [Option<str>]) -> Result<str, str> {
+    let text = DEFAULT_REGISTRY.clone()
+    for i in 0..configured.len {
+        if configured[i] is .Some(given) && !is_js_blank(given) {
+            text = js_trimmed(given)
+            break
+        }
+    }
+    if registry_url(text) is .Some(url) { .Ok(url) } else { .Err(NO_REGISTRY_URL.clone()) }
+}
+
+/// `new URL(text)` for the registry that `text` configures: its address without user, password, query and
+/// fragment, and with a slash at its end. `.None` when it is no http or https URL.
+priv fn registry_url(text: str) -> Option<str> {
+    let plain = without_url_noise(text)
+    let .Ok(colon) = try plain.find(":") else { return .None }
+    let protocol = std.text.ascii_lower_str(plain[..colon].clone())
+    let own_port = protocol_port(protocol)?
+    let start = colon + 1
+    while start < plain.len() && is_url_slash(plain.byte(start)) { start += 1 }
+    let end = std.text.find_byte_from(plain, start, { b => is_url_slash(b) || b == '?' || b == '#' }) ?? plain.len()
+    let place = plain[start..end]
+    let sign = try place.rfind("@")
+    let named: str = if sign is .Ok(at) { place[at + 1..].clone() } else { place.clone() }
+    let (host, port) = host_and_port(named)?
+    let shown = if port.is_none() || port == .Some(own_port) { "" } else { ":${port ?? 0}" }
+    let path_end = std.text.find_byte_from(plain, end, { b => b == '?' || b == '#' }) ?? plain.len()
+    let path = url_path(plain[end..path_end])
+    .Some("$protocol://${url_host(host)?}$shown$path${if path.ends_with("/") { "" } else { "/" }}")
+}
+
+priv fn protocol_port(protocol: str) -> Option<u64> {
+    for (name, port) in REGISTRY_PROTOCOLS { if name == protocol { return .Some(port) } }
+    .None
+}
+
+/// `text` as the URL parser reads it: without control characters and blanks at its ends, and without tabs
+/// and line ends anywhere.
+priv fn without_url_noise(text: str) -> str {
+    let (from, to): (u64, u64) = (0, text.len())
+    while from < to && text.byte(from) <= ' ' { from += 1 }
+    while to > from && text.byte(to - 1) <= ' ' { to -= 1 }
+    text[from..to].clone().replace("\t", "").replace("\n", "").replace("\r", "")
+}
+
+priv fn is_url_slash(b: u8) -> bool {
+    b == '/' || b == '\\'
+}
+
+/// The host and the port in `named`; there is no port when nothing stands behind the colon.
+priv fn host_and_port(named: str) -> Option<(str, Option<u64>)> {
+    let closing: u64 = named.rfind("]") ?? 0
+    let .Some(colon) = std.text.find_byte_from(named, closing, { b => b == ':' }) else { return .Some((named.clone(), .None)) }
+    let host = named[..colon].clone()
+    let digits = named[colon + 1..]
+    if digits.is_empty() { return .Some((host, .None)) }
+    if !is_digits(digits) { return .None }
+    let significant = without_zeros(digits)
+    if significant.len() > LONGEST_PORT { return .None }
+    let port: u64 = std.num.parse_u64(significant) ?? 0
+    if port > LARGEST_PORT { .None } else { .Some((host, .Some(port))) }
+}
+
+/// `digits` without the zeros before the number.
+priv fn without_zeros(digits: str) -> str {
+    let at: u64 = 0
+    while at < digits.len() && digits.byte(at) == '0' { at += 1 }
+    digits[at..].clone()
+}
+
+/// The host `name` as an address writes it: an IPv6 address in brackets, an IPv4 address in four numbers,
+/// or a domain in ASCII.
+priv fn url_host(name: str) -> Option<str> {
+    if name.starts_with("[") {
+        if !name.ends_with("]") { return .None }
+        let .Ok(address) = try std.sys.Ipv6Addr.parse(name[1..name.len() - 1]) else { return .None }
+        return .Some("[${ipv6_text(address)}]")
+    }
+    let options = std.url.IdnaOptions { verify_dns_length: false, use_std3_ascii_rules: false, check_hyphens: false }
+    let .Ok(domain) = try std.url.domain_to_ascii_with(url_decoded(name)?, options) else { return .None }
+    if domain.is_empty() || !is_domain_name(domain) { return .None }
+    if is_ipv4_like(domain) { ipv4_text(domain) } else { .Some(domain) }
+}
+
+priv fn is_domain_name(domain: str) -> bool {
+    for i in 0..domain.len() {
+        let b = domain.byte(i)
+        if b <= ' ' || b >= 0x7f || HOST_REFUSED.contains(domain[i..i + 1]) { return false }
+    }
+    true
+}
+
+/// `text` with each `%XX` as the byte it stands for, or `.None` when the bytes are no text.
+priv fn url_decoded(text: str) -> Option<str> {
+    let bytes: Vec<u8> = []
+    let at: u64 = 0
+    while at < text.len() {
+        let coded = text.byte(at) == '%' && at + 2 < text.len() && is_hex_digit(text.byte(at + 1)) && is_hex_digit(text.byte(at + 2))
+        bytes.push(if coded { hex_value(text.byte(at + 1)) * 16 + hex_value(text.byte(at + 2)) } else { text.byte(at) })
+        at += if coded { 3 } else { 1 }
+    }
+    let read = try std.text.from_utf8(bytes)
+    if read is .Ok(decoded) { .Some(decoded.clone()) } else { .None }
+}
+
+priv fn hex_value(b: u8) -> u8 {
+    if is_digit(b) { b - '0' } else { std.text.ascii_lower(b) - 'a' + 10 }
+}
+
+/// Whether the last part of `domain` is a number, so that the whole of it must be an IPv4 address.
+priv fn is_ipv4_like(domain: str) -> bool {
+    let parts = ipv4_parts(domain)
+    let last = parts[parts.len() - 1]
+    is_digits(last) || ipv4_number(last).is_some()
+}
+
+/// The parts of `domain` between its dots, without the empty one behind a last dot.
+priv fn ipv4_parts(domain: str) -> Vec<str> {
+    let parts = domain.split(".")
+    if parts.len() > 1 && parts[parts.len() - 1].is_empty() { let _ = parts.pop() ?? "" }
+    parts
+}
+
+/// A part of an IPv4 address: a decimal number, an octal one behind a zero or a hexadecimal one behind
+/// `0x`. One that is too large for any place counts as the first number that is.
+priv fn ipv4_number(part: str) -> Option<u64> {
+    if part.is_empty() { return .None }
+    let (digits, radix): (str, u8) = if part.starts_with("0x") || part.starts_with("0X") { (part[2..].clone(), 16) } else if part.len() > 1 && part.starts_with("0") { (part[1..].clone(), 8) } else { (part.clone(), 10) }
+    let value: u64 = 0
+    for i in 0..digits.len() {
+        let b = digits.byte(i)
+        if !is_hex_digit(b) || hex_value(b) >= radix { return .None }
+        value = std.num.min(value * radix.to_u64() + hex_value(b).to_u64(), LARGEST_IPV4 + 1)
+    }
+    .Some(value)
+}
+
+/// `domain` as an IPv4 address in four numbers; its last part fills the places that are left.
+priv fn ipv4_text(domain: str) -> Option<str> {
+    let parts = ipv4_parts(domain)
+    if parts.len() > IPV4_PARTS { return .None }
+    let address: u64 = 0
+    for i in 0..parts.len() {
+        let number = ipv4_number(parts[i])?
+        let last = i + 1 == parts.len()
+        let places: u64 = if last { IPV4_PARTS - i } else { 1 }
+        let room: u64 = 1
+        for _ in 0..places { room *= IPV4_PART_SIZE }
+        if number >= room { return .None }
+        address = address * room + number
+    }
+    .Some("${address >> 24}.${address >> 16 & 0xff}.${address >> 8 & 0xff}.${address & 0xff}")
+}
+
+/// `address` in the form of a URL: hexadecimal pieces, and `::` for the first of its longest runs of zeros.
+priv fn ipv6_text(address: std.sys.Ipv6Addr) -> str {
+    let octets = std.sys.Ipv6Addr.octets(address)
+    let pieces: Vec<u64> = []
+    for i in 0..IPV6_PIECES { pieces.push(octets[i * 2].to_u64() * IPV4_PART_SIZE + octets[i * 2 + 1].to_u64()) }
+    let (start, length) = longest_zeros(pieces)
+    let out = ""
+    for i in 0..IPV6_PIECES {
+        if length > 1 && i >= start && i < start + length {
+            if i == start { out.push("::") }
+            continue
+        }
+        if i > 0 && !out.ends_with("::") { out.push(":") }
+        out.push(std.text.fmt_hex_u64(pieces[i], 1))
+    }
+    out
+}
+
+/// Where the first of the longest runs of zeros in `pieces` starts, and its length.
+priv fn longest_zeros(pieces: [u64]) -> (u64, u64) {
+    let (best, length): (u64, u64) = (0, 0)
+    let run: u64 = 0
+    for i in 0..pieces.len {
+        run = if pieces[i] == 0 { run + 1 } else { 0 }
+        if run > length {
+            best = i + 1 - run
+            length = run
+        }
+    }
+    (best, length)
+}
+
+/// The path of an address that writes it as `text`, from its first slash on: `.` and `..` are resolved,
+/// and what no path may hold is written as `%XX`.
+priv fn url_path(text: str) -> str {
+    let segments: Vec<str> = []
+    let parts = text.replace("\\", "/").split("/")
+    for i in 1..parts.len() {
+        let dots = std.text.ascii_lower_str(parts[i]).replace("%2e", ".")
+        let last = i + 1 == parts.len()
+        if dots == ".." { let _ = segments.pop() ?? "" }
+        if dots != "." && dots != ".." { segments.push(url_escaped(parts[i])) } else if last { segments.push("") }
+    }
+    "/${std.text.join(segments, "/")}"
+}
+
+priv fn url_escaped(segment: str) -> str {
+    let out = ""
+    for i in 0..segment.len() {
+        let b = segment.byte(i)
+        let kept = b > ' ' && b < 0x7f && !PATH_ESCAPES.contains(segment[i..i + 1])
+        out.push(if kept { segment[i..i + 1].clone() } else { "%${std.text.ascii_upper_str(std.text.fmt_hex_u64(b.to_u64(), 2))}" })
+    }
+    out
+}

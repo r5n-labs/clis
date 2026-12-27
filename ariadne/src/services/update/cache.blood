@@ -1,0 +1,115 @@
+namespace ariadne
+
+/// `UpdateCache`: what the last question to the registry gave, in the file `update.json`.
+@derive(std.Eq, std.Show)
+priv struct UpdateCache {
+    /// When ari last asked, or began to.
+    attempted_at: str
+    /// When the registry last answered.
+    checked_at: Option<str> = .None
+    registry: str
+    tags: ReleaseTags = ReleaseTags {}
+    /// Why the last question has no answer.
+    failure: Option<str> = .None
+}
+
+pub const UPDATE_CACHE_FILE: str = "update.json"
+pub const UPDATE_LOCK_FILE: str = "update.lock"
+priv const UNFINISHED_REFRESH: str = "the refresh did not finish"
+priv const UPDATE_CACHE_SCHEMA: u64 = 1
+priv const MAX_CACHE_BYTES: u64 = 65_536
+priv const MS_PER_HOUR: i64 = 3_600_000
+/// How long an answer counts, and how long ari waits after a failure.
+priv const ANSWER_HOURS: i64 = 24
+priv const FAILURE_HOURS: i64 = 6
+
+/// `cachePath`.
+priv fn update_cache_path() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_state()?, UPDATE_CACHE_FILE)
+}
+
+/// `lockPath`.
+priv fn update_lock_path() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_state()?, UPDATE_LOCK_FILE)
+}
+
+/// `readCache`: the cache, or `.None` when there is none that ari understands.
+priv fn read_update_cache() -> Option<UpdateCache> needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(value) = small_json(update_cache_path()?, MAX_CACHE_BYTES) else { return .None }
+    let read = try update_cache_of(value)
+    let .Ok(cache) = read else { return .None }
+    if cache_time(cache).is_none() || cache.tags.latest is .Some(latest) && !is_semver(latest) { return .None }
+    let kept = cache.clone()
+    if kept.tags.next is .Some(next) && !is_semver(next) { kept.tags.next = .None }
+    .Some(kept)
+}
+
+priv fn update_cache_of(value: std.json.Value) -> UpdateCache fails { ValidationError } {
+    let _ = require_object(.Some(value), "")?
+    let schema = if field(value, "schema") is .Some(given) && given is .Number(n) { n.text.clone() } else { "" }
+    if schema != "$UPDATE_CACHE_SCHEMA" { fail invalid("schema") }
+    UpdateCache {
+        attempted_at: read_string(field(value, "attemptedAt"), "attemptedAt")?,
+        checked_at: read_nullable_string(field(value, "checkedAt"), "checkedAt")?,
+        registry: read_string(field(value, "registry"), "registry")?,
+        tags: ReleaseTags { latest: read_nullable_string(field(value, "latest"), "latest")?, next: read_nullable_string(field(value, "next"), "next")? },
+        failure: read_nullable_string(field(value, "failure"), "failure")?,
+    }
+}
+
+/// `writeCache`: only the user may read the file.
+priv fn write_update_cache(cache: UpdateCache) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    write_through_links(update_cache_path()?, std.bytes.of_str("${json_text(update_cache_json(cache), JsonLayout { indented: true, sorted: false })}\n"), .Some(PRIVATE_FILE_MODE))?
+}
+
+priv fn update_cache_json(cache: UpdateCache) -> std.json.Value {
+    js_object([
+        ("attemptedAt", clikit.str_json(cache.attempted_at)),
+        ("checkedAt", clikit.opt_json(cache.checked_at)),
+        ("failure", clikit.opt_json(cache.failure)),
+        ("latest", clikit.opt_json(cache.tags.latest)),
+        ("next", clikit.opt_json(cache.tags.next)),
+        ("registry", clikit.str_json(cache.registry)),
+        ("schema", count_json(UPDATE_CACHE_SCHEMA)),
+    ])
+}
+
+/// When the question of `cache` was asked, or `.None` for a time in another form than ari's own.
+priv fn cache_time(cache: UpdateCache) -> Option<std.time.Timestamp> {
+    let read: Option<std.time.Timestamp> = try std.time.parse_rfc3339(cache.attempted_at)
+    read
+}
+
+/// `isStale`: whether ari asks `registry` again at `now`. A cache from the future counts for nothing.
+priv fn is_stale_cache(cache: Option<UpdateCache>, registry: str, now: std.time.Timestamp) -> bool {
+    let .Some(own) = cache else { return true }
+    let .Some(asked) = cache_time(own) else { return true }
+    let age = whole_ms(now) - whole_ms(asked)
+    own.registry != registry || age < 0 || age >= (if own.failure.is_none() { ANSWER_HOURS } else { FAILURE_HOURS }) * MS_PER_HOUR
+}
+
+/// `getTime` of a `Date`.
+priv fn whole_ms(t: std.time.Timestamp) -> i64 {
+    t.ns / NS_PER_MS.to_i64()
+}
+
+/// `attemptStamp`: the cache while ari asks. It keeps the last answer of the same registry.
+priv fn attempted_cache(previous: Option<UpdateCache>, registry: str, now: std.time.Timestamp) -> UpdateCache {
+    failed_cache(previous, registry, now, UNFINISHED_REFRESH)
+}
+
+/// `answeredCache`.
+priv fn answered_cache(registry: str, now: std.time.Timestamp, tags: ReleaseTags) -> UpdateCache {
+    let at = iso_time(now)
+    UpdateCache { attempted_at: at.clone(), checked_at: .Some(at), registry: registry.clone(), tags: tags.clone() }
+}
+
+/// `failedCache`.
+priv fn failed_cache(previous: Option<UpdateCache>, registry: str, now: std.time.Timestamp, reason: str) -> UpdateCache {
+    let out = UpdateCache { attempted_at: iso_time(now), registry: registry.clone(), failure: .Some(reason.clone()) }
+    if previous is .Some(own) && own.registry == registry {
+        out.checked_at = own.checked_at.clone()
+        out.tags = own.tags.clone()
+    }
+    out
+}

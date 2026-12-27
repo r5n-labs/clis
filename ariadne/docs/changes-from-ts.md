@@ -7,6 +7,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same |
+| A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
 | Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
 ## Signals and programs
@@ -18,6 +19,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A wait for a lock hears no signal until it is over, up to ten seconds | it ends at once | the wait is the same as any other |
 | `ps`, which tells the start of a process, is looked up in every entry of `PATH` | in the absolute entries only, like git | an entry such as `.` lets a project put a program of its own in the way |
 | An agent or a command given as a relative path is started as it is written; whether the system looks it up from the directory of the program or from that of ari depends on the version of macOS | from the directory of the program everywhere | the wrong directory finds no program, or another one with the same name |
+| On macOS a program given as a relative path keeps the `DYLD_*` variables of its environment | it loses them; by its whole path it keeps them | ari starts a relative program through `/usr/bin/env`, and macOS takes these variables away from every program of its own. A script that `/bin/sh` or another program of macOS reads never had them |
 | The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
 | A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
 
@@ -67,6 +69,27 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A worker starts with the options of Bun that ari itself was started with | it starts with the words of ari alone | the program is ari itself, there is no Bun |
 | When the start time of a new worker cannot be read, ari says that the worker could not start, and the worker goes on | ari stops that worker and says what it could not read | nobody would know of a worker that goes on |
 | A signal while a command of the configuration runs kills it at once | it is told to end and has two seconds before it is killed | the same as for every other command that ari starts |
+
+## Updates
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The registry is asked with `fetch` | with the `curl` that an absolute entry of `PATH` holds; without one the newest release is unknown: `There is no curl on PATH.` | the TLS of Blood itself has not been audited |
+| A request that fails gives the words of Bun: `the registry could not be reached (Unable to connect. Is the computer able to access the url?)` | the same sentence with words of ari in the brackets | the words belong to the engine |
+| `NODE_EXTRA_CA_CERTS` adds certificates to those of the system | a request that fails for its certificate is made once more with that file in their place | curl knows only one file at a time |
+| A SOCKS proxy in `ALL_PROXY` is passed over, and the request goes out directly | it is used | a person who sets a proxy does not want a request beside it |
+| The request offers compressed answers | it offers none | the answer has a few hundred bytes |
+| A time in `update.json` may have any form that `Date.parse` takes | the form of RFC 3339, which ari writes; with another one the cache is old | the others depend on the time zone of the machine |
+| Bytes in `cli-state.json` that are not UTF-8 become U+FFFD and are written back | refused, and the file stays as it is | a file of the user must not change behind their back |
+| An ari below `node_modules/@r5n/ariadne` counts as installed by a package manager | one below `node_modules/@r5n/ariadne-<machine>` as well, for bun and npm | the program lies in the package of its platform |
+
+## Setup
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A manifest of the user install that cannot be understood is told with the words of Bun or of its schema: `cannot be read: JSON Parse error: Expected '}'` | with words of ari: `cannot be read: The file is not valid JSON`, `cannot be read: schema must be a number` | the words belong to the engine and to a library |
+| Colours have as many shades as the variables of the terminal promise | they are those of its own palette, with the codes that TypeScript uses when it cannot tell | a person has set that palette, and it is there in every terminal |
+| A name with a lone flag letter, a soft hyphen, half of a Korean syllable or a selector that has nothing to select takes the cells that Bun counts | it takes those that Blood counts, so its column may be moved by one or two cells | both follow the tables of Unicode, which leave these cases open |
 
 ## Patterns
 

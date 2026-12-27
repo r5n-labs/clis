@@ -1,0 +1,46 @@
+namespace ariadne
+
+/// `ClaudeStateServer`: an entry for the server of ari 0.7 in the file that Claude Code keeps for itself, which
+/// ari never changes.
+@derive(std.Eq, std.Show)
+priv struct ClaudeStateServer {
+    file: str
+    /// The directory that the entry is for, or `.None` when it is for all.
+    project: Option<str>
+    /// What a person has to do about it.
+    fix: str
+}
+
+priv const CLAUDE_STATE_FILE: str = ".claude.json"
+priv const CLAUDE_HOME_VARIABLE: str = "CLAUDE_CONFIG_DIR"
+priv const CLAUDE_PROJECTS_KEY: str = "projects"
+priv const CLAUDE_LOCAL_MCP_REMOVAL: str = "claude mcp remove --scope local ari"
+
+/// `claudeStateServers`.
+priv fn claude_state_servers() -> Vec<ClaudeStateServer> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<ClaudeStateServer> = []
+    for file in claude_state_files()? {
+        let .Some(state) = read_state(file) else { continue }
+        if holds_ari_server(state) { out.push(ClaudeStateServer { file: file.clone(), project: .None, fix: CLAUDE_USER_MCP_REMOVAL.clone() }) }
+        for (project, settings) in json_members(member_value(json_members(state), CLAUDE_PROJECTS_KEY) ?? .Null) {
+            if holds_ari_server(settings) { out.push(ClaudeStateServer { file: file.clone(), project: .Some(project.clone()), fix: "run '$CLAUDE_LOCAL_MCP_REMOVAL' in $project" }) }
+        }
+    }
+    out
+}
+
+/// `claudeStateFixes`: what a person has to do, each thing once.
+priv fn claude_state_fixes(servers: [ClaudeStateServer]) -> Vec<str> {
+    let out: Vec<str> = []
+    for server in servers { if !out.contains(server.fix) { out.push(server.fix.clone()) } }
+    out
+}
+
+/// The file in the home of the user, and the one in the directory that Claude Code is told to use.
+priv fn claude_state_files() -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<str> = [join_path(home_directory()?, CLAUDE_STATE_FILE)]
+    let configured: str = std.sys.Env.var(CLAUDE_HOME_VARIABLE) ?? ""
+    let second = join_path(configured, CLAUDE_STATE_FILE)
+    if !configured.is_empty() && !out.contains(second) { out.push(second) }
+    out
+}
