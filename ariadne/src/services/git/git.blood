@@ -36,6 +36,8 @@ pub struct GitOptions {
     /// The exit codes that are answers; any other one fails. Without any, only 0 is one.
     allowed: Vec<u64> = []
     input: Option<str> = .None
+    /// The answer of `find_git`, for a caller that runs git more than once.
+    found: Option<str> = .None
 }
 
 /// What a git command wrote, and its exit code, which was allowed.
@@ -81,7 +83,12 @@ priv fn git_program(cwd: str, args: [str], runner_vars: [(str, Option<str>)], op
     let vars = absolute_path_vars()
     for v in runner_vars { vars.push(v.clone()) }
     for v in options.vars { vars.push(v.clone()) }
-    Program { argv, cwd: cwd.clone(), vars, input: options.input.clone() }
+    Program { argv, found: options.found.clone(), cwd: cwd.clone(), vars, input: options.input.clone() }
+}
+
+/// Where git stands on ari's search path, or `.None` when it is not there.
+priv fn find_git() -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    absolute_program(GIT_WORDS[0])
 }
 
 priv fn git_fault(args: [str], cwd: str, code: u64, said: str) -> clikit.Fault {

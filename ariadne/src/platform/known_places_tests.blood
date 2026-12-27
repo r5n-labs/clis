@@ -7,6 +7,9 @@ priv const ACCENTED_FILE: str = "caf\u{e9}"
 priv const NAMED_FILES: u64 = 30
 /// The start of a note about a path that is compared with another one. One path is compared with several.
 priv const COMPARED: str = "compare "
+/// The start of a note about a path that is looked for. The search for a program does that, and so does every
+/// question whether a path stands.
+priv const LOOKED_FOR: str = "look for "
 
 priv struct CallLog {
     lines: Vec<str> = []
@@ -25,8 +28,20 @@ priv layer CallNotes.Kept: CallNotes {
 }
 
 /// `std.sys.Fs` that notes every directory that is listed, every path whose links are followed, and every
-/// path that is compared with another one.
+/// path that is compared with another one or looked for.
 priv layer NotedFiles: std.sys.Fs needs { std.sys.Fs, CallNotes } {
+    fn stat_follow_os(p: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {
+        CallNotes.note("$LOOKED_FOR${p.to_str_lossy()}")
+        std.sys.Fs.stat_follow_os(p)?
+    }
+    fn stat(p: str) -> std.sys.Stat fails { std.sys.IoError } {
+        CallNotes.note("$LOOKED_FOR$p")
+        std.sys.Fs.stat(p)?
+    }
+    fn exists(p: str) -> bool fails { std.sys.IoError } {
+        CallNotes.note("$LOOKED_FOR$p")
+        std.sys.Fs.exists(p)?
+    }
     fn stat_os(p: std.path.OsPath) -> std.sys.Stat fails { std.sys.IoError } {
         CallNotes.note("$COMPARED${p.to_str_lossy()}")
         std.sys.Fs.stat_os(p)?
@@ -58,8 +73,24 @@ priv layer RefusingFiles(file: str, code: i32): std.sys.Fs needs { std.sys.Fs } 
 priv fn repeated_calls(calls: [str]) -> Vec<str> {
     let seen: Set<str> = Set.new()
     let out: Vec<str> = []
-    for line in calls { if !line.starts_with(COMPARED) && !seen.insert(line.clone()) { out.push(line.clone()) } }
+    for line in calls { if !line.starts_with(COMPARED) && !line.starts_with(LOOKED_FOR) && !seen.insert(line.clone()) { out.push(line.clone()) } }
     out
+}
+
+/// The notes among `calls` about git in the directory `bin`, in their order.
+priv fn calls_about_git(calls: [str], bin: str) -> Vec<str> {
+    calls.to_vec().filter({ line => line.ends_with(" $bin/git") })
+}
+
+/// The directories of `dir` that have git as a file, as a link to it and as a link to that link.
+priv fn put_git_places(dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let .Some(git) = find_git() else { fail plain_fault("The tests need git") }
+    put_program("$dir/file/git", "#!/bin/sh\nexec '$git' \"$$@\"\n")?
+    std.sys.Fs.make_dir_all("$dir/link")?
+    std.sys.Fs.symlink("../file/git", "$dir/link/git")?
+    std.sys.Fs.make_dir_all("$dir/links")?
+    std.sys.Fs.symlink("$dir/link/git", "$dir/links/git")?
+    ["$dir/file", "$dir/link", "$dir/links"]
 }
 
 test "path: known places are listed once, however many paths a question names in them" {
@@ -161,27 +192,37 @@ test "path: known places of a decision are listed and followed once, also for a 
             for i in 0..NAMED_FILES { words.push("src/$ACCENTED_FILE$i.ts") }
             let files = std.text.join(words, " ")
             let asked = ["rm $files", "touch $files && cp $files src/", "python3 -c x $files .ari/config.json", "git --work-tree=src rm $files", "echo x >~/$ACCENTED_FILE; mv src/locked.ts lib/$ACCENTED_FILE", "touch ../outer/inner/$ACCENTED_FILE ../outer/$ACCENTED_FILE", "cd docs; python3 -c x other/locked.ts lib/locked.ts"]
-            for line in asked {
-                let before = CallNotes.lines().len()
-                provide { NotedFiles } {
-                    let finder = ProjectFinder {}
-                    let _ = shell_decision(mut finder, line, work)?
+            let search = std.sys.Env.var("PATH") ?? ""
+            for bin in put_git_places("$dir/bin")? {
+                provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", "$bin:$search")])?) } {
+                    let started = CallNotes.lines().len()
+                    provide { NotedFiles } { assert (find_git() ?? "").starts_with("$dir/bin/") }
+                    let one_search = calls_about_git(CallNotes.lines()[started..], bin)
+                    assert !one_search.is_empty()
+                    for line in asked {
+                        let before = CallNotes.lines().len()
+                        provide { NotedFiles } {
+                            let finder = ProjectFinder {}
+                            let _ = shell_decision(mut finder, line, work)?
+                        }
+                        assert_calls_once(line, CallNotes.lines()[before..], dir, bin, one_search)
+                    }
+                    let before = CallNotes.lines().len()
+                    provide { NotedFiles } {
+                        let finder = ProjectFinder {}
+                        for word in words { assert edit_problem(mut finder, resolve_path(work, word))?.is_none() }
+                    }
+                    assert_calls_once("edits", CallNotes.lines()[before..], dir, bin, one_search)
                 }
-                assert_calls_once(line, CallNotes.lines()[before..], dir)
             }
-            let before = CallNotes.lines().len()
-            provide { NotedFiles } {
-                let finder = ProjectFinder {}
-                for word in words { assert edit_problem(mut finder, resolve_path(work, word))?.is_none() }
-            }
-            assert_calls_once("edits", CallNotes.lines()[before..], dir)
         }
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
-/// Checks that the decision about `asked` listed `parent`, which holds a name beyond ASCII, and asked for
-/// nothing twice.
-priv fn assert_calls_once(asked: str, calls: [str], parent: str) needs { std.sys.Stdio } {
+/// Checks that the decision about `asked` listed `parent`, which holds a name beyond ASCII, asked for nothing
+/// twice, and looked for git in `bin` once, which gives the notes `one_search`.
+priv fn assert_calls_once(asked: str, calls: [str], parent: str, bin: str, one_search: [str]) needs { std.sys.Stdio } {
     assert_same("calls that repeat for $asked", "", std.text.join(repeated_calls(calls), "\n"))
+    assert_same("the search for git in $bin for $asked", std.text.join(one_search.to_vec(), "\n"), std.text.join(calls_about_git(calls, bin), "\n"))
     assert calls.any({ line => line == "list $parent" })
 }

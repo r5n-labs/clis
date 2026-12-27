@@ -55,7 +55,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/snapshots/` | the plans of tasks that outlive a context: their files (`history.blood`), saving (`save.blood`), giving back (`restore.blood`) and showing them (`list.blood`) |
 | `services/memory_import/` | the memory that Claude Code keeps beside ari: where it is (`locate.blood`), what its files hold (`scan.blood`), what became of each (`status.blood`, `candidates.blood`), and a proposal that makes entries of them (`proposal.blood`, `apply.blood`, `undo.blood`, `ledger.blood`) |
 | `services/context/` | what an agent reads before a task: the parts that always stand in it (`fixed.blood`), those that may be left out (`candidates.blood`, `failure.blood`), how they fit into a budget (`layout.blood`), the result (`pack.blood`) and `build_context` (`context.blood`) |
-| `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`), the hooks of ari in a settings file (`hook_set.blood`), in those of a project (`install.blood`) and of a user (`user_hooks.blood`), the hooks of git (`git_hooks.blood`), and what an agent may do: which files it may write (`write_policy.blood`), those of ari in its home (`home_guard.blood`), which commands it may run (`shell_policy.blood`, `approve_policy.blood`), and the guarded paths that a command only names (`shell_mentions.blood`) |
+| `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`), the hooks of ari in a settings file (`hook_set.blood`), in those of a project (`install.blood`) and of a user (`user_hooks.blood`), the hooks of git (`git_hooks.blood`), and what an agent may do: which files it may write (`write_policy.blood`), those of ari in its home (`home_guard.blood`), which commands it may run (`shell_policy.blood`, `approve_policy.blood`), and the guarded paths that a command only names (`shell_mentions.blood`); the answer to an event: its frame (`respond.blood`), the decision or what else happens (`evaluate.blood`), what an agent reads when a session starts (`session_start.blood`, `session_outcome.blood`, `session_texts.blood`, `brief.blood`), the notice for the person (`notice.blood`) and the hook of the user (`user_scope.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
@@ -75,6 +75,18 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
 
 Rules live in `domain/`, which reads at most; files, locks and processes live in `services/` and `platform/`.
+
+## Unfinished
+
+What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
+
+- The program answers only `--help` and `--version` and refuses every command. What is in `commands/` is called by its tests.
+- `ari approve` and `ari propose` have their services and no command.
+- `ari task`, `ari next`, `ari check` and `ari done` have the gates and the end of a stage, and no command.
+- `ari verify` has its answer and its JSON document, and no text for a person, no `--replay` and no command.
+- `ari run --all` has one worker and tells nobody when a task waits: more workers, `run.notify` and `--watch` are refused.
+- `ari install` and `ari uninstall` have the parts that write and remove files, and no plan, no questions and no command.
+- Where Codex has a `config.toml`, the hook of the user cannot tell whether Codex trusts the project.
 
 ## Text
 
@@ -709,6 +721,23 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 
 - `hook_input` and `governing_projects` fail when they cannot tell what an agent is about to do. A hook that asks for permission denies then; never turn such a failure into "nothing found".
 - Add a repository to `scope_scenarios()` or `project_scenarios()` for a new question. Both versions also have to run the same git commands. A question whose answer depends on the letter case of file names goes into `live`.
+- A `ProjectFinder` serves one decision and keeps what it found, git included: a question to git that belongs to a decision passes `found: project.git.clone()`, so that the search path is read once.
+
+## The events of an agent
+
+| TypeScript | Here |
+|------------|------|
+| `respondToHook(agent, event, input, cwd)` | `respond_to_hook(HookQuestion { agent, event, payload, cwd })` gives `HookResponse { stdout, warning }`; `run_hook(agent, event)` is `ari hook` |
+| `evaluateHook(input, adapter)` | `evaluate_hook(input)` gives `HookOutcome { decision, expired, warning }`; `decide_in_time(input, limit_ns)` is its part before an edit and a command |
+| `sessionStart(workspace, adapter, warnings, scope)`, `sessionBrief(workspace)` | `session_start(workspace, agent, mut warnings, scope)`, `session_brief(workspace)` |
+| `sessionOutcome`, `renderOutcome`, `renderAsideNotice`, `userHost`, `userAnswer`, `markSeen` | the same names in snake case |
+
+- An event goes through `respond_to_hook`: it reads the payload, asks `evaluate_hook` or `session_outcome`, and renders the answer for the agent. A failure on the way **denies** an edit and a command; every other event goes on with a warning on stderr. An interruption is no failure and ends ari.
+- `hook_payload` keeps eight levels of a payload and puts `null` below them. A new field that lies deeper needs a larger `PAYLOAD_LEVELS`.
+- A decision has 20 seconds. `Interrupts.Until` ends only waits, so what works on a long text without a wait has to be fast by itself.
+- A part of a session start that cannot be built is left out with a warning (`session_part`); it never costs the agent the rules.
+- The hook of the user stands back where the agent runs the hooks of the project. When ari cannot tell, it says so to the person and to nobody else.
+- Stories compare events with the step `["hook", agent, event, payload]` of the query `tasks`: `HOME_STEPS` first, which gives each version a home of its own, `own` for a file there and `owned` for all of them. `StandingPlace` keeps an event without a working directory in the fixture; without it a test would write into the state of the repository that it runs in.
 
 ## Installing and removing
 

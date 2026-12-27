@@ -1,0 +1,27 @@
+namespace ariadne
+
+/// Commands that programs call: help hides them.
+priv const INTERNAL_TIER: str = "internal"
+
+priv fn hook_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "hook",
+        description: "Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision",
+        json: false,
+        tier: INTERNAL_TIER,
+        positionals: [
+            clikit.PositionalDoc { name: "agent", required: true, description: "Agent name" },
+            clikit.PositionalDoc { name: "event", required: true, description: "before-edit, before-shell, after-tool, stop, pre-compact or session-start" },
+        ],
+        examples: ["ari hook claude before-edit < payload.json"],
+    }
+}
+
+/// `ari hook`: answers the event `event` of the agent `agent`, whose payload is on the standard input.
+priv fn run_hook(agent: str, event: str) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
+    let payload: str = if std.sys.Stdio.is_tty(STDIN) { "" } else { decoded(read_input(std.u64.MAX)?.view_of()) }
+    let cwd = clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }
+    let response = respond_to_hook(HookQuestion { agent: agent.clone(), event: event.clone(), payload, cwd })?
+    if response.warning is .Some(warning) { std.sys.Stdio.eprintln(warning) }
+    clikit.Outcome { doc: .Null, text: if response.stdout.is_empty() { "" } else { "${response.stdout}\n" }, raw: true }
+}
