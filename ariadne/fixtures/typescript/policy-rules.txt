@@ -811,6 +811,9 @@ ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory 
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":":y/z is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":":y/z is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
 ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -853,6 +856,9 @@ ok "y belongs to git and to ari's own state; use git and ari commands instead"
 ok ".git/config.lock is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
 ok "other/one is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
 ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -895,6 +901,9 @@ ok "y belongs to git and to ari's own state; use git and ari commands instead"
 ok ".git/config.lock is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
 ok "other/one is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
 ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
 ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
 ok {"kind":"allow"}
@@ -937,6 +946,33 @@ ok null
 ok null
 ok null
 ok null
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
 ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
