@@ -63,7 +63,7 @@ priv const REVIEW_REFUSALS_STORY: str = r#"
 ["ari",{},"review","--task","missing"]
 ["ari",{},"review","--task","missing","--json"]
 ["contract","not-begun",{"pack":"judged"}]
-["ari",{},"review","--task","not-begun"]
+["ari",{},"review","--task","not-begun","--json"]
 ["sh","git add -A; git commit -qm 'a contract'"]
 ["begun","Judge it","judge-it",{"budget":{"attempts":9},"pack":"judged"}]
 ["ari",{},"review"]
@@ -71,22 +71,22 @@ priv const REVIEW_REFUSALS_STORY: str = r#"
 ["trust"]
 ["ari",{},"review","--agent","nobody"]
 ["ari",{},"review","--agent","nobody","--json"]
-["ari",{},"review","--agent",""]
+["ari",{},"review","--agent","","--json"]
 ["ari",{},"review","--agent"," ","--json"]
-["ari",{},"review","--model",""]
+["ari",{},"review","--model","","--json"]
 ["ari",{},"review","--model","--yolo"]
 ["ari",{},"review","--model=--yolo","--json"]
-["ari",{},"review","--model","two words"]
-["ari",{},"review","--task",""]
-["ari",{},"review","--task","../judge-it"]
-["ari",{},"review","--agent","","--model","","--task",""]
-["ari",{},"review","--model","","--task",""]
+["ari",{},"review","--model","two words","--json"]
+["ari",{},"review","--task","","--json"]
+["ari",{},"review","--task","../judge-it","--json"]
+["ari",{},"review","--agent","","--model","","--task","","--json"]
+["ari",{},"review","--model","","--task","","--json"]
 ["ari",{},"review","--no-argus","--argus-verdicts"]
 ["ari",{},"review","--no-argus","--argus-verdicts","--json"]
 ["ari",{},"review","--argus"]
 ["ari",{},"review","--argus","--json"]
-["ari",{},"review","--argus-verdicts"]
-["ari",{},"review","--argus","--argus-verdicts"]
+["ari",{},"review","--argus-verdicts","--json"]
+["ari",{},"review","--argus","--argus-verdicts","--json"]
 ["put",".ari/config.json","{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}},\"review\":{\"agent\":\"worker\"}}"]
 ["ari",{},"review"]
 ["ari",{},"review","--agent","worker","--json"]
@@ -94,7 +94,7 @@ priv const REVIEW_REFUSALS_STORY: str = r#"
 ["ari",{},"review"]
 ["ari",{},"review","--json"]
 ["put",".ari/config.json","{\"review\":"]
-["ari",{},"review"]
+["ari",{},"review","--json"]
 ["read",".git/asked"]
 ["configured",{}]
 ["ari",{},"review","--no-argus","--no-argus-verdicts"]
@@ -212,7 +212,7 @@ priv const REVIEW_SCRIPTS: [str; 10] = [
     "\"$$0\" \"$$@\" review --argus-verdict",
     "\"$$0\" \"$$@\" review judge-it",
     "cd ..; \"$$0\" \"$$@\" review",
-    "cd ..; \"$$0\" \"$$@\" review --json",
+    "cd ..; \"$$0\" \"$$@\" review --model '' --json",
     "cd src; \"$$0\" \"$$@\" review --no-argus --json",
     "$REVIEW_SIGNALLED signalled TERM \"$$0\" \"$$@\" review --no-argus",
     "$REVIEW_SIGNALLED signalled INT \"$$0\" \"$$@\" review --no-argus --json",

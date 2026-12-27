@@ -32,8 +32,8 @@ ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"
 ok nothing
 .ari/tasks open directory
 .ari/tasks/not-begun.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task not-begun\"\npack: \"judged\"\n---\nA task used by the Ariadne service tests.\n"
-["ari",{},"review","--task","not-begun"]
-ok {"code":1,"out":""}
+["ari",{},"review","--task","not-begun","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Restore .ari/tasks/not-begun.json from git; only ari writes it","message":"Task \"not-begun\" has a contract but no record at .ari/tasks/not-begun.json"}}
 ["sh","git add -A; git commit -qm 'a contract'"]
 ok nothing
 ["createTask","Judge it",{}]
@@ -61,26 +61,26 @@ ok nothing
 ok {"code":1,"out":""}
 ["ari",{},"review","--agent","nobody","--json"]
 ok {"code":1,"err":"","failure":{"_tag":"AgentNotConfigured","causes":[],"exitCode":1,"hint":"Run 'ari agents add <preset> --name nobody', or add \"agents\": { \"nobody\": { \"command\": [\"<binary>\", \"<non-interactive flag>\", \"{prompt}\"] } } to .ari/config.json","message":"No agent \"nobody\" is configured"}}
-["ari",{},"review","--agent",""]
-ok {"code":2,"out":""}
+["ari",{},"review","--agent","","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --agent out, or give it a value","message":"--agent must not be empty"}}
 ["ari",{},"review","--agent"," ","--json"]
 ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --agent out, or give it a value","message":"--agent must not be empty"}}
-["ari",{},"review","--model",""]
-ok {"code":2,"out":""}
+["ari",{},"review","--model","","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --model out, or give it a value","message":"--model must not be empty"}}
 ["ari",{},"review","--model","--yolo"]
 ok {"code":2,"out":""}
 ["ari",{},"review","--model=--yolo","--json"]
 ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4","message":"--model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"}}
-["ari",{},"review","--model","two words"]
-ok {"code":2,"out":""}
-["ari",{},"review","--task",""]
-ok {"code":2,"out":""}
-["ari",{},"review","--task","../judge-it"]
-ok {"code":1,"out":""}
-["ari",{},"review","--agent","","--model","","--task",""]
-ok {"code":2,"out":""}
-["ari",{},"review","--model","","--task",""]
-ok {"code":2,"out":""}
+["ari",{},"review","--model","two words","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4","message":"--model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters"}}
+["ari",{},"review","--task","","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --task out, or give it a value","message":"--task must not be empty"}}
+["ari",{},"review","--task","../judge-it","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Task ids are lower-case words joined by hyphens; run 'ari task'","message":"\"../judge-it\" is not a task id"}}
+["ari",{},"review","--agent","","--model","","--task","","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --agent out, or give it a value","message":"--agent must not be empty"}}
+["ari",{},"review","--model","","--task","","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Leave --model out, or give it a value","message":"--model must not be empty"}}
 ["ari",{},"review","--no-argus","--argus-verdicts"]
 ok {"code":2,"out":""}
 ["ari",{},"review","--no-argus","--argus-verdicts","--json"]
@@ -89,10 +89,10 @@ ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"h
 ok {"code":1,"out":""}
 ["ari",{},"review","--argus","--json"]
 ok {"code":1,"err":"","failure":{"_tag":"ArgusNotConfigured","causes":[],"exitCode":1,"hint":"Add \"review\": { \"argus\": { \"config\": \"<path of the argus config>\" } } to .ari/config.json, or leave out --argus","message":"--argus needs review.argus in .ari/config.json"}}
-["ari",{},"review","--argus-verdicts"]
-ok {"code":1,"out":""}
-["ari",{},"review","--argus","--argus-verdicts"]
-ok {"code":1,"out":""}
+["ari",{},"review","--argus-verdicts","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ArgusNotConfigured","causes":[],"exitCode":1,"hint":"Add \"review\": { \"argus\": { \"config\": \"<path of the argus config>\" } } to .ari/config.json, or leave out --argus-verdicts","message":"--argus-verdicts needs review.argus in .ari/config.json"}}
+["ari",{},"review","--argus","--argus-verdicts","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ArgusNotConfigured","causes":[],"exitCode":1,"hint":"Add \"review\": { \"argus\": { \"config\": \"<path of the argus config>\" } } to .ari/config.json, or leave out --argus","message":"--argus needs review.argus in .ari/config.json"}}
 ["put",".ari/config.json","{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}},\"review\":{\"agent\":\"worker\"}}"]
 ok nothing
 .ari/config.json open "{\"agents\":{\"worker\":{\"command\":[\"no-such-agent\",\"{prompt}\"],\"roles\":[\"task\"]}},\"review\":{\"agent\":\"worker\"}}"
@@ -110,8 +110,8 @@ ok {"code":1,"err":"","failure":{"_tag":"NoAgentChosen","causes":[],"exitCode":1
 ["put",".ari/config.json","{\"review\":"]
 ok nothing
 .ari/config.json open "{\"review\":"
-["ari",{},"review"]
-ok {"code":1,"out":""}
+["ari",{},"review","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the JSON syntax of .ari/config.json","message":".ari/config.json is not valid JSON (<reason>)"}}
 ["read",".git/asked"]
 ok ""
 ["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"sh\",\"-c\",\"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\\\\n' \\\"$*\\\" >\\\"$main/prompt.txt\\\"; . \\\"$main/critic.sh\\\"\",\"critic\",\"{prompt}\"],\"model\":\"judge-1\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"]
