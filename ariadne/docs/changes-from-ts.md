@@ -97,6 +97,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | Colours have as many shades as the variables of the terminal promise | they are those of its own palette, with the codes that TypeScript uses when it cannot tell | a person has set that palette, and it is there in every terminal |
 | A name with a lone flag letter, a soft hyphen, half of a Korean syllable or a selector that has nothing to select takes the cells that Bun counts | it takes those that Blood counts, so its column may be moved by one or two cells | both follow the tables of Unicode, which leave these cases open |
 
+## The questions of an installation
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `ari install` in a terminal draws a line in front of everything, frames around the state, the plan and the result, and coloured signs in front of messages, all on stdout | each part stands below its title on plain lines, and messages are plain lines, with `warning:` and `hint:` in front of those about a problem; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| A moving sign says `Looking at this repository`, `Writing <file>` and `Checking the installation` | only what was done is said, a line for each target after it was written | each of these takes less than a second, and lines that stay are what a person needs when a run stops |
+| The question for the name of a model does not take a name that starts with `-`, and says so below the field | it says so and asks again | `clikit` checks an answer after it was given |
+
 ## Patterns
 
 | TypeScript | Blood | Reason |
