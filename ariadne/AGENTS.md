@@ -922,6 +922,7 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 - **A command with others below it takes no words of its own:** alone it prints its help, as in TypeScript, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and the calls that both whole programs answer. A removed command below another stands in `REMOVED_BELOW`, so that ari does not call it unknown.
 - `options` is a JSON object with the names of TypeScript, `dryRun` for `--dry-run`. It holds only what was given: a flag as a boolean, and everything else as text, a number in JavaScript's spelling. Defaults belong to the function of the command.
 - In a `CommandDoc`, `value` is empty for a flag, `"number"` for a number and `"value"` for a text. `negatable` marks a flag that has no default in TypeScript, so that the command can tell `--no-x` from nothing.
+- **A test starts the built program with `ari_transcript`, or with the path that `released_program(args)` gives for the words of one call.** It refuses words that can open a real dialog, so ask it again for each call, and never read the path yourself: `safety_tests.blood` looks for that. The environment of a fixture does not hold the path, so ask outside `Env.Fixed`.
 - A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. The removed commands (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
 
 ## Recordings

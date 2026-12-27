@@ -139,20 +139,20 @@ priv fn verify_calls(looks: [VerifyMode]) -> Vec<Vec<str>> {
     out
 }
 
-/// Where `verify_transcript` runs ari: the program, the fixture that is its home, and its search path.
+/// Where `verify_transcript` runs ari: the fixture that is its home, and its search path.
 priv struct VerifySeat {
-    program: str
     dir: str
     path: str
 }
 
 /// What the program prints for `ari verify` and `words` in `place` below the fixture of `seat`, as the query
 /// `verify-command` writes it.
-priv fn verify_transcript(seat: VerifySeat, place: str, words: [str]) -> str needs { std.sys.Process } fails { clikit.Fault } {
+priv fn verify_transcript(seat: VerifySeat, place: str, words: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let dir = seat.dir.clone()
-    let cmd = std.sys.command(seat.program)
-    cmd.args.push("verify")
-    for word in words { cmd.args.push(word.clone()) }
+    let args: Vec<str> = ["verify"]
+    args.append_move(words.to_vec())
+    let cmd = std.sys.command(released_program(args)?)
+    cmd.args = args
     cmd.cwd = std.path.join(dir, place)
     cmd.env = .Some(["HOME=$dir", "PATH=${seat.path}", "TMPDIR=$dir", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$dir"])
     let ran = std.sys.Process.run_status(cmd) catch { std.sys.IoError { kind, .. } => fail plain_fault("Could not run ari: ${kind.message()}") }
@@ -160,8 +160,8 @@ priv fn verify_transcript(seat: VerifySeat, place: str, words: [str]) -> str nee
 }
 
 /// What `verify_transcript` gives for each of `calls`, without what differs from run to run and between the two
-/// JSON parsers.
-priv fn verify_transcripts(seat: VerifySeat, place: str, calls: [Vec<str>]) -> Vec<str> needs { std.sys.Process } fails { clikit.Fault } {
+/// JSON parsers. The environment of the fixture has no released program, so this runs outside it.
+priv fn verify_transcripts(seat: VerifySeat, place: str, calls: [Vec<str>]) -> Vec<str> needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let out: Vec<str> = []
     for words in calls { out.append_move(verify_transcript(seat, place, words)?.replace(seat.dir, "<dir>").split("\n")) }
     out.map({ line => without_limits(without_file_words(with_own_parser_words(without_duration(line)))) })
@@ -174,10 +174,9 @@ priv fn asked_calls(dir: str, place: str, calls: [Vec<str>]) -> str needs { std.
     given_json(dir, js_object([("calls", js_list(lists)), ("directory", clikit.str_json(place))]))?
 }
 
-/// The seat for tests in the fixture `dir`. It is taken before the environment is that of the fixture.
+/// The seat for tests in the fixture `dir`.
 priv fn verify_seat(dir: str) -> VerifySeat needs { Programs } fails { clikit.Fault } {
-    let .Some(program) = std.sys.Env.var("ARIADNE_BIN") else { fail plain_fault("ARIADNE_BIN is not set; run the tests with scripts/test.sh") }
-    VerifySeat { program, dir: dir.clone(), path: quick_path()? }
+    VerifySeat { dir: dir.clone(), path: quick_path()? }
 }
 
 /// Where the calls of a story come from.
@@ -207,10 +206,10 @@ priv fn compare_texts(file: str, stories: [(CallSource, str)]) needs { UserPlace
     let differing: Vec<str> = []
     for (source, story) in stories {
         if source is .Group(group) { seat.path = story_path(dir, seat.path, group, story)? }
-        provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", seat.path.clone())])?) } {
+        let name = story.replace(" ", "-")
+        let root = std.path.join(dir, name)
+        let (told, calls) = provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", seat.path.clone())])?) } {
             require_own_home(dir)?
-            let name = story.replace(" ", "-")
-            let root = std.path.join(dir, name)
             let w = new_world(root)?
             let calls = tell_calls(source, mut w, story)?
             let told = answer(mut r, story, dir, "verify-command", [asked_calls(dir, name, calls)?])?
@@ -219,9 +218,10 @@ priv fn compare_texts(file: str, stories: [(CallSource, str)]) needs { UserPlace
                 w = new_world(root)?
                 let _calls = tell_calls(source, mut w, story)?
             }
-            if !is_same_report(story, told, verify_transcripts(seat, name, calls)?) { differing.push(story.clone()) }
-            assert !exists_at(std.path.join(root, "written-by-git"))
+            (told, calls)
         }
+        if !is_same_report(story, told, verify_transcripts(seat, name, calls)?) { differing.push(story.clone()) }
+        assert !exists_at(std.path.join(root, "written-by-git"))
     }
     assert differing.is_empty()
     close_recording(r)?
@@ -301,6 +301,7 @@ test "verify-text: the text about thrown and forged histories is the one of Type
         let r = recording("verify-text-made")?
         let seat = verify_seat(dir)?
         let rounds = live_rounds(LIVE_TEXT_HISTORIES)
+        let reports: Vec<(str, Vec<Vec<str>>, str)> = []
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             require_own_home(dir)?
             let places = made_histories(dir, TEXT_SEED, MADE_TEXT_HISTORIES)?
@@ -311,9 +312,10 @@ test "verify-text: the text about thrown and forged histories is the one of Type
                 let calls = verify_calls(place.looks)
                 let given = asked_calls(dir, place.name, calls)?
                 let told = if i < kept { answer(mut r, place.name, dir, "verify-command", [given])? } else { reference_text(r, dir, "verify-command", [given])? }
-                assert is_same_report(place.name, told, verify_transcripts(seat, place.name, calls)?)
+                reports.push((place.name, calls, told))
             }
         }
+        for (name, calls, told) in reports { assert is_same_report(name, told, verify_transcripts(seat, name, calls)?) }
         close_recording(r)?
     }
 }
