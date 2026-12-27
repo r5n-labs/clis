@@ -26,7 +26,7 @@ priv const WORDS_SEED: u64 = 3_100
 priv fn known_commands() -> Vec<clikit.CommandDoc> {
     [
         next_command(), task_command(), check_command(), done_command(), approve_command(), propose_command(), note_command(),
-        context_command(), memory_command(), update_command(), verify_command(), hook_command(), scope_command(),
+        context_command(), memory_command(), doctor_command(), update_command(), verify_command(), hook_command(), scope_command(),
     ]
 }
 
