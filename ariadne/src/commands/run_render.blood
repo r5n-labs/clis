@@ -1,0 +1,64 @@
+namespace ariadne
+
+/// `renderRun`: how the agents went with one task.
+priv fn render_run(report: RunReport) -> str {
+    let lines: Vec<str> = []
+    for i in 0..report.turns.len() {
+        let turn = report.turns[i].clone()
+        let model: str = if turn.model is .Some(name) { " ($name)" } else { "" }
+        let end: str = if turn.timed_out { "timed out" } else { "exit ${turn.exit_code}" }
+        lines.push("turn ${i + 1}: stage ${turn.stage}, ${turn.agent}$model $end, ${name_of(SETTLED_OUTCOMES, turn.outcome)}${failing_text(turn.failing)}")
+    }
+    for settle in report.settles { lines.push("gates of stage ${settle.stage} without a turn: ${name_of(COMPLETION_OUTCOMES, settle.outcome)}${failing_text(settle.failing)}") }
+    lines.push("Task \"${report.task}\" is ${name_of(WORKER_OUTCOMES, report.ending.outcome)}${after_colon(report.ending.reason)}")
+    std.text.join(lines, "\n")
+}
+
+/// `renderQueue`: the report of a run over all tasks. `ahead` tells whether its branch holds work that the checkout
+/// does not have.
+priv fn render_queue(report: QueueReport, ahead: bool) -> str {
+    let branch = report.branch.clone()
+    let tip: str = if report.tip is .Some(commit) { " at $commit" } else { "" }
+    let lines: Vec<str> = ["Run ${report.run} is ${name_of(QUEUE_STATES, report.state)} on $branch$tip"]
+    if report.reason is .Some(reason) { lines.push(reason.clone()) }
+    for warning in report.warnings { lines.push("Warning: $warning") }
+    let waiting = tasks_waiting_for_people(report).len()
+    if waiting > 0 { lines.push("$waiting task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.") }
+    for task in report.tasks { lines.append_move(report_task_lines(task)) }
+    for one in report.waiting_on { lines.push("${one.id} waits for ${std.text.join(one.depends_on, ", ")} to be done") }
+    for draft in report.drafts {
+        lines.push(if draft.worktree is .Some(worktree) { "${draft.id} is a draft in $worktree; ari never runs drafts" } else {
+            "${draft.id} is a draft on $branch; run 'ari task ${draft.id} --ready' and commit it to queue it"
+        })
+    }
+    for id in report.not_on_branch {
+        lines.push("$id is ready here but not on $branch: commit .ari/tasks/$id.md and .ari/tasks/$id.json, after merging $branch into your branch if it holds work you have not merged")
+    }
+    for kept in report.kept { lines.push("Kept ${kept.worktree}: ${kept.reason}") }
+    for one in report.recovered {
+        let task: str = if one.id is .Some(id) { " ($id)" } else { "" }
+        lines.push("Recovered ${name_of(RECOVERED_KINDS, one.kind)}$task: ${one.detail}")
+    }
+    if ahead { lines.push("Merge $branch into your branch when you want its work; ari never pushes.") }
+    std.text.join(lines, "\n")
+}
+
+/// `taskLines`.
+priv fn report_task_lines(task: ReportTask) -> Vec<str> {
+    let stage: str = if task.stage is .Some(name) { " at $name" } else { "" }
+    let lines: Vec<str> = ["${task.id}: ${name_of(QUEUE_OUTCOMES, task.outcome)}$stage${after_colon(task.reason)}"]
+    lines.append_move(totals_lines(task.totals))
+    if task.action is .Some(action) { lines.push("  In ${action.cwd}: ${action.command}") }
+    if task.design is .Some(design) { lines.push("  Design: $design") }
+    lines
+}
+
+/// `reason` behind a colon, when there is one.
+priv fn after_colon(reason: Option<str>) -> str {
+    if reason is .Some(text) { ": $text" } else { "" }
+}
+
+/// `failingText`.
+priv fn failing_text(kinds: [GateKind]) -> str {
+    if kinds.is_empty() { "" } else { " (${std.text.join(gate_names(kinds), ", ")})" }
+}

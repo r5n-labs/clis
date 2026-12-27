@@ -1,0 +1,122 @@
+namespace ariadne
+
+priv const SIGN_MISSING: str = "missing"
+priv const SIGN_UNREADABLE: str = "unreadable"
+priv const PACKS_PATH: str = ".ari/packs"
+/// What git ends with when two commits share no history.
+priv const NO_MERGE_BASE: u64 = 1
+
+/// `SignatureInputs`: what a watch looks at. `diverged` tells that the launch checkout and the branch of the run went
+/// apart, so that only what they share counts of the checkout.
+priv struct WatchedState {
+    root: str
+    paths: RunPaths
+    branch: str
+    diverged: bool = false
+}
+
+/// `watchSignature`: another text once anything changed that a new pass may have to do with.
+priv fn watch_signature(s: WatchedState) -> str needs { UserPlaces } fails { clikit.Fault } {
+    sha256_hex(std.bytes.of_str(compact_json(texts_json(watch_signature_lines(s)?))))
+}
+
+/// `signatureLines`.
+priv fn watch_signature_lines(s: WatchedState) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let ref = branch_ref(s.branch)
+    let launch: str = if s.diverged { watch_merge_base(s.root, ref)? ?? SIGN_MISSING } else { queue_revision(s.root, HEAD_REVISION)? ?? SIGN_MISSING }
+    let lines: Vec<str> = ["launch ${if s.diverged { "merge-base" } else { "head" }} $launch", "branch ${queue_revision(s.root, ref)? ?? SIGN_MISSING}"]
+    lines.push("pointer . ${file_digest(join_path(s.paths.common, "$STATE_DIRECTORY/$ACTIVE_FILE"))?}")
+    let linked = join_path(s.paths.common, LINKED_WORKTREES)
+    for name in ordered_names(linked)? { lines.push("pointer $name ${file_digest(join_path(linked, "$name/$STATE_DIRECTORY/$ACTIVE_FILE"))?}") }
+    for id in lease_ids(s.paths)? { lines.append_move(lease_lines(s, id)?) }
+    lines
+}
+
+/// `leaseLines`: the lease of the task `id` and what its worktree holds.
+priv fn lease_lines(s: WatchedState, id: str) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let lines: Vec<str> = ["lease $id ${file_digest(lease_path(s.paths, id))?}"]
+    let lease = match (try read_lease(s.paths, id)) {
+        .Ok(found) => if found is .Some(own) { own.clone() } else { return lines },
+        .Err(f) => if is_exit(f) { return lines } else { fail f },
+    }
+    let worktree = lease.worktree.clone()
+    if !exists_at(worktree) {
+        lines.push("worktree $id $SIGN_MISSING")
+        return lines
+    }
+    let tasks = join_path(worktree, ".ari/tasks")
+    lines.push("worktree $id head ${signed_revision(worktree, HEAD_REVISION)?}")
+    lines.push("worktree $id branch ${signed_revision(s.root, branch_ref(lease.branch))?}")
+    lines.push("worktree $id config ${file_digest(join_path(worktree, CONFIG_PATH))?}")
+    lines.push("worktree $id packs ${directory_digest(join_path(worktree, PACKS_PATH))?}")
+    lines.push("worktree $id contract ${file_digest(join_path(tasks, "$id.md"))?}")
+    lines.push("worktree $id record ${file_digest(join_path(tasks, "$id.json"))?}")
+    lines.push("worktree $id trusted ${is_trust_ready(worktree)?}")
+    lines
+}
+
+/// `queried`.
+priv fn signed_revision(cwd: str, ref: str) -> str needs { Programs } fails { clikit.Fault } {
+    match (try queue_revision(cwd, ref)) {
+        .Ok(found) => found ?? SIGN_MISSING,
+        .Err(f) => if is_exit(f) { SIGN_UNREADABLE } else { fail f },
+    }
+}
+
+/// `mergeBase`.
+priv fn watch_merge_base(root: str, ref: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let found = queue_git(root, ["merge-base", HEAD_REVISION, ref.clone()], GitOptions { allowed: [SUCCESS, NO_MERGE_BASE] })?
+    if found.exit_code == SUCCESS { .Some(js_trimmed(found.stdout)) } else { .None }
+}
+
+/// `fileDigest`.
+priv fn file_digest(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try read_bytes(path)) {
+        .Ok(bytes) => sha256_hex(bytes),
+        .Err(f) => {
+            let .Some(failure) = file_failure(f) else { fail f }
+            if is_nothing_there(failure) { SIGN_MISSING } else { SIGN_UNREADABLE }
+        },
+    }
+}
+
+/// Whether `failure` says that nothing stands at a path.
+priv fn is_nothing_there(failure: FileFailure) -> bool {
+    failure.code == "ENOENT" || failure.code == "ENOTDIR"
+}
+
+/// `directoryDigest`: the names and the contents of every file below `path`.
+priv fn directory_digest(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(path) { return SIGN_MISSING }
+    let digested = try {
+        let files: Vec<std.json.Value> = []
+        for name in names_below(path, "")? { files.push(texts_json([name.clone(), file_digest(join_path(path, name))?])) }
+        sha256_hex(std.bytes.of_str(compact_json(js_list(files))))
+    }
+    match digested {
+        .Ok(digest) => digest.clone(),
+        .Err(f) => if file_failure(f).is_some() { SIGN_UNREADABLE } else { fail f },
+    }
+}
+
+/// `walk`: the files below `root/prefix`, with their paths from `root`.
+priv fn names_below(root: str, prefix: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for name in ordered_names(join_path(root, prefix))? {
+        let path: str = if prefix.is_empty() { name.clone() } else { join_path(prefix, name) }
+        if is_directory(join_path(root, path))? { out.append_move(names_below(root, path)?) } else { out.push(path) }
+    }
+    out
+}
+
+/// `entries`: the names in `path` in the order of `compareStrings`, none when nothing is there.
+priv fn ordered_names(path: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try names_in(path)) {
+        .Ok(found) => {
+            let names = found.clone()
+            names.sort_by { a, b => utf16_cmp(a, b) }
+            names
+        },
+        .Err(f) => if file_failure(f) is .Some(failure) && is_nothing_there(failure) { [] } else { fail f },
+    }
+}

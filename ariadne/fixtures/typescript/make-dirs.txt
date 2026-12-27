@@ -1,0 +1,22 @@
+=== directories
+EEXIST: file already exists, mkdir '<dir>/gone'
+ENOENT: no such file or directory, mkdir '<dir>/gone/a'
+ENOENT: no such file or directory, mkdir '<dir>/gone/a/b'
+ENOENT: no such file or directory, mkdir '<dir>/deep/a'
+EEXIST: file already exists, mkdir '<dir>/file'
+ENOTDIR: not a directory, mkdir '<dir>/file/a'
+ENOTDIR: not a directory, mkdir '<dir>/file/a/b'
+EEXIST: file already exists, mkdir '<dir>/tofile'
+ENOTDIR: not a directory, mkdir '<dir>/tofile/a'
+made
+made
+EEXIST: file already exists, mkdir '<dir>/loop'
+ELOOP: too many symbolic links encountered, mkdir '<dir>/loop/a'
+made
+made
+made
+EACCES: permission denied, mkdir '<dir>/shut/a'
+EACCES: permission denied, mkdir '<dir>/shut/a'
+ENOENT: no such file or directory, mkdir '<dir>/toshut/a'
+EACCES: permission denied, mkdir '<dir>/new/../shut/a'
+made

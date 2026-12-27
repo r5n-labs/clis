@@ -1,0 +1,54 @@
+namespace ariadne
+
+/// What `verify_again` says about the finished task `one` of the world `w`, whose range begins at `old`.
+priv fn told_combined(w: World, old: str, head: str) -> str needs { Workflow } fails { clikit.Fault } {
+    let task = DoneTask { id: "one", worktree: w.root.clone(), fork: old.clone(), title: "One", pack: "basic", reverify: false }
+    match verify_again("ari/integration", task, old, head)? {
+        .Some(failed) => { assert failed.step == .Verify; failed.reason },
+        .None => "passed",
+    }
+}
+
+test "queue: what only Blood cannot read on the combined tree stops the task and is no pass" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-combined")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            for (name, own, words) in [
+                ("sound", WorldContract { run: "true" }, ""),
+                ("count", WorldContract { run: "true" }, "ari counts up to 18446744073709551615"),
+                ("glob", WorldContract { run: "true", scope: ["src/*(a|!())"] }, "which ari cannot match"),
+                ("deep", WorldContract { run: "true" }, "nests deeper than 128 levels, which ari cannot read"),
+            ] {
+                let w = new_world(std.path.join(dir, name))?
+                let old = w.tips[0].commit.clone()
+                let head = finished_one(mut w, own)?
+                let record = world_file(w, ".ari/tasks/one.json")?
+                let forged = match name {
+                    "count" => record.replace("\"attempts\": 0", "\"attempts\": 1e300"),
+                    "deep" => record.replace("\"question\": null", "\"question\": ${repeated("[", 200)}${repeated("]", 200)}"),
+                    _ => record.clone(),
+                }
+                if forged != record {
+                    write_in(mut w, ".ari/tasks/one.json", forged)
+                    head = commit_world(mut w, "forge", [])?
+                    if name == "deep" {
+                        write_in(mut w, ".ari/tasks/one.json", record)
+                        head = commit_world(mut w, "restore", [])?
+                    }
+                }
+                check_out_world(w)?
+                let told = told_combined(w, old, head)?
+                if words.is_empty() {
+                    assert_same(name, "passed", told)
+                    continue
+                }
+                let start = "verify cannot judge the combined tree of ari/integration: "
+                let end = "$words; Change what it names on ari/task/one in ${w.root}; reproduce it with 'ari verify --base $old' in ${w.root}, $RUN_AGAIN"
+                if !(told.starts_with(start) && told.contains(end)) { assert_same(name, "$start.. $end", told) }
+            }
+        }
+    }
+}

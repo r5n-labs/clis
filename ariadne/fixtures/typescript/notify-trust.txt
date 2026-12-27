@@ -1,0 +1,142 @@
+=== trust-before
+$ ari run --all --json
+{
+  "error": {
+    "_tag": "ConfigNotTrusted",
+    "message": "Cannot run tasks: the commands in .ari changed since you trusted them",
+    "hint": "A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Cannot run tasks: the commands in .ari changed since you trusted them
+! hint: A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI
+= 1
+-- files
+$ ari run --all
+Run <run 1> is finished on ari/integration at <hash 1>
+a: integrated
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/a-1.log
+Merge ari/integration into your branch when you want its work; ari never pushes.
+= 0
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":1,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "a": {
+      "action": null,
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0
+=== trust-during
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "run.notify did not run: Cannot run the notify command: the commands in .ari are not trusted on this machine; A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes'"
+  ],
+  "workers": 1
+}
+= 0
+-- waiting
+{
+  "delivered": {},
+  "pending": [
+    {
+      "attempts": 1,
+      "event": {
+        "branch": "ari/integration",
+        "kind": "task",
+        "root": "<home>/project",
+        "run": "<run 1>",
+        "summary": null,
+        "task": {
+          "action": null,
+          "design": null,
+          "id": "a",
+          "outcome": "integrated",
+          "reason": null,
+          "stage": null,
+          "worktree": null
+        },
+        "version": 1
+      },
+      "lastAttempt": "<time>",
+      "lastRun": "<run 1>"
+    },
+    {
+      "attempts": 1,
+      "event": {
+        "branch": "ari/integration",
+        "kind": "run",
+        "root": "<home>/project",
+        "run": "<run 1>",
+        "summary": {
+          "outcomes": {
+            "blocked": 0,
+            "integrated": 1,
+            "integration": 0,
+            "leftover": 0,
+            "running": 0,
+            "skipped": 0,
+            "unavailable": 0,
+            "waiting": 0
+          },
+          "reason": null,
+          "state": "finished"
+        },
+        "task": null,
+        "version": 1
+      },
+      "lastAttempt": "<time>",
+      "lastRun": "<run 1>"
+    }
+  ],
+  "version": 1
+}
+exit 0
