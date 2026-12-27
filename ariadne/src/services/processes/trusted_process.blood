@@ -8,14 +8,14 @@ priv const AGENT_GRACE_NS: u64 = 5_000_000_000
 priv const GENTLE_STOP_NS: u64 = 10_000_000_000
 /// How long the outputs may stay open after the end of the group, held by a process outside it.
 priv const OUTPUT_DRAIN_NS: u64 = 5_000_000_000
+/// How long ari still reads after that from a process which never stops to write.
+priv const LAST_READ_NS: u64 = 1_000_000_000
 priv const DRAIN_NOTE: str = "[ari] stopped reading output 5000 ms after the agent's process group ended; a process outside the group still holds it open"
 /// Holds a program back until ari has written down which group it is in. It never starts when ari dies
 /// before that, because the line that it waits for does not come.
 priv const GATE_SCRIPT: str = "IFS= read -r _ || exit 125; exec \"$$@\" </dev/null"
 priv const GATE_SHELL: str = "/bin/sh"
 priv const GATE_NAME: str = "ari-agent"
-priv const HEAD_BYTES: u64 = 512
-priv const SHEBANG: str = "#!"
 priv const DARWIN_SIGNALS: [str; 31] = [
     "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGEMT", "SIGFPE", "SIGKILL", "SIGBUS", "SIGSEGV", "SIGSYS", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGURG",
     "SIGSTOP", "SIGTSTP", "SIGCONT", "SIGCHLD", "SIGTTIN", "SIGTTOU", "SIGIO", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGINFO", "SIGUSR1", "SIGUSR2",
@@ -191,6 +191,7 @@ priv fn stop_trusted(mut child: std.sys.IoChild, p: TrustedProcess, mut w: Proce
     w.deadline = 0
     w.stop_by = .None
     w.killed = false
+    w.drain_by = .None
     w.drain_ns = 0
     provide { Interrupts.Unheard } { watch_trusted(mut child, p, mut w, mut log) ?? () }
 }
@@ -207,9 +208,7 @@ priv fn watch_trusted(mut child: std.sys.IoChild, p: TrustedProcess, mut w: Proc
         let now = std.sys.Clock.now()
         if end_group(mut w, now)? {
             if !w.out_open && !w.err_open { return }
-            let drain_by = w.drain_by ?? now + w.drain_ns
-            w.drain_by = .Some(drain_by)
-            if now >= drain_by && !moved {
+            if stops_reading(mut w, now, moved) {
                 w.abandoned = true
                 if w.recorded && w.drain_ns > 0 { note_log(mut log, DRAIN_NOTE) }
                 return
@@ -218,6 +217,17 @@ priv fn watch_trusted(mut child: std.sys.IoChild, p: TrustedProcess, mut w: Proc
         look = if moved { SHORT_LOOK_NS } else if look * 2 < LOOK_NS { look * 2 } else { LOOK_NS }
         if Interrupts.wait(if moved { 0 } else { look }) is .Some(why) { fail interruption_fault(why) }
     }
+}
+
+/// Whether ari stops to read although an output of `w` is still open, now that its group has ended. The
+/// look that this follows came before ari saw that end, so what the program wrote last may be left: ari
+/// always looks once more, and goes on for a moment while there is something.
+priv fn stops_reading(mut w: ProcessWatch, now: u64, moved: bool) -> bool {
+    let .Some(drain_by) = w.drain_by else {
+        w.drain_by = .Some(now + w.drain_ns)
+        return false
+    }
+    now >= drain_by && (!moved || now >= drain_by + LAST_READ_NS)
 }
 
 /// Ends the group of `w` when its time is over or its first process has ended. `true` once both that
@@ -361,21 +371,6 @@ priv fn with_cause(f: clikit.Fault, cause: str) -> clikit.Fault {
     let out = f.clone()
     out.causes = [cause.clone()]
     out
-}
-
-/// Whether the file `path` is a text that does not say which program reads it. The system refuses to run
-/// it, and a shell would take it for a script.
-priv fn is_text_without_shebang(path: str) -> bool needs { std.sys.Fs } {
-    let head = std.bytes.Bytes.new()
-    let read = try {
-        let fd = std.sys.Fs.open(path, .Read)?
-        let taken = try std.sys.Fs.read_at(fd, 0, HEAD_BYTES, mut head)
-        std.sys.Fs.close_quiet(move fd)
-        taken?
-    }
-    if read is .Err(_) { return false }
-    let bytes = head.view_of()
-    !bytes.starts_with(std.bytes.of_str(SHEBANG)) && !bytes.any({ b => b == 0 })
 }
 
 /// `child.signalCode`: the name of the signal that ended a program.

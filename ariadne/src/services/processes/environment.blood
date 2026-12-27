@@ -66,5 +66,5 @@ priv fn program_in(path: str, cwd: str, name: str) -> Option<str> needs { std.sy
 
 /// `path` when it leads to a file that may be run.
 priv fn executable_at(path: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
-    if std.sys.which_for(.Posix, path, .BinaryOnly).is_some() { .Some(path.clone()) } else { .None }
+    if may_run(path) { .Some(path.clone()) } else { .None }
 }

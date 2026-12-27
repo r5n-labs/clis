@@ -75,11 +75,11 @@ ari/run/logs/2026-01-05-120000/task-a-1-review.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600
 -- 9
-[158,false,"",false]
+[142,false,"",false]
 start a stand-in
 [null,[1]]
 {"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-9","log":"<dir>/case-9/ari/run/logs/2026-01-05-120000/task-a-1-review.log","model":null,"n":1,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
-{"at":"a string","durationMs":"a number","error":null,"exitCode":158,"interrupted":false,"n":1,"outputBytes":0,"pgid":"a number","pid":"a number","role":"review","run":"2026-01-05-120000","signal":"SIGUSR1","start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":142,"interrupted":false,"n":1,"outputBytes":0,"pgid":"a number","pid":"a number","role":"review","run":"2026-01-05-120000","signal":"SIGALRM","start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
 ""
 ari/ 700
 ari/run/ 700
@@ -492,5 +492,40 @@ ari/run/locks/ 755
 ari/run/logs/ 700
 ari/run/logs/2026-01-05-120000/ 700
 ari/run/logs/2026-01-05-120000/task-a-1-review.log 644
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 51
+[0,false,"programs/named x y\n",false]
+start a stand-in
+[null,[]]
+no log
+-- 52
+[0,false,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-52","log":"<dir>/case-52/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":9,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"./named \n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 53
+Refused It did not start: programs/lost | Look at it | ENOENT: no such file or directory, posix_spawn 'programs/lost'
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-53","log":"<dir>/case-53/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":0,"error":"It did not start: programs/lost","exitCode":null,"interrupted":false,"n":1,"outputBytes":0,"pgid":null,"pid":null,"role":"task","run":"2026-01-05-120000","signal":null,"start":null,"task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+""
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
 ari/run/turns/ 700
 ari/run/turns/2026-01-05-120000.jsonl 600

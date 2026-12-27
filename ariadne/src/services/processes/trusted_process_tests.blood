@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// Stand-ins for agents. `@` is the directory of the fixture's programs.
-priv const STAND_INS: [str; 51] = [
+priv const STAND_INS: [str; 54] = [
     r#"{"argv":["/bin/sh","-c","echo out; exit 3"],"stdout":"capture"}"#,
     r#"{"argv":["/bin/sh","-c","cat; echo \"<$1><$2>\"","sh","a b","é\n"],"stdout":"capture"}"#,
     r#"{"argv":["/bin/sh","-c","cat; echo after"],"stdout":"capture","stdin":"given\n"}"#,
@@ -11,7 +11,7 @@ priv const STAND_INS: [str; 51] = [
     r#"{"argv":["/bin/sh","-c","echo out; sleep 0.2; echo err >&2; sleep 0.2; printf half"],"stdout":"log","recorder":"task"}"#,
     r#"{"argv":["/bin/sh","-c","kill -KILL $$"],"stdout":"log","recorder":"task"}"#,
     r#"{"argv":["/bin/sh","-c","kill -HUP $$"],"stdout":"log","recorder":"review"}"#,
-    r#"{"argv":["/bin/sh","-c","kill -USR1 $$"],"stdout":"log","recorder":"review"}"#,
+    r#"{"argv":["/bin/sh","-c","kill -ALRM $$"],"stdout":"log","recorder":"review"}"#,
     r#"{"argv":["/bin/sh","-c","exit 143"],"stdout":"log","recorder":"task"}"#,
     r#"{"argv":["/bin/sh","-c","echo '{\"type\":\"thread.started\",\"thread_id\":\"t-1\"}'; echo '{\"type\":\"turn.failed\"}' >&2; exit 1"],"stdout":"log","recorder":"task","usage":"codex-jsonl"}"#,
     r#"{"argv":["/bin/sh","-c","echo '{\"response\":\"x\"}'; exit 53"],"stdout":"log","recorder":"task","usage":"gemini-json"}"#,
@@ -53,6 +53,9 @@ priv const STAND_INS: [str; 51] = [
     r#"{"argv":["tool","@HUGE@"],"stdout":"capture","held":true,"tooLong":true,"vars":{"PATH":"@"}}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"log","recorder":"task","taken":true}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"capture","recorder":"review","taken":true}"#,
+    r#"{"argv":["programs/named","x y"],"stdout":"capture","cwd":"@/.."}"#,
+    r#"{"argv":["./named"],"stdout":"log","recorder":"task","cwd":"@"}"#,
+    r#"{"argv":["programs/lost"],"stdout":"log","recorder":"task","cwd":"@/.."}"#,
 ]
 /// Stand-ins whose outputs may also reach those of ari.
 priv const ROUTED_STAND_INS: [str; 9] = [
@@ -66,12 +69,13 @@ priv const ROUTED_STAND_INS: [str; 9] = [
     r#"{"argv":["/bin/sh","-c","echo out; sleep 0.2; echo err >&2"],"stdout":"log"}"#,
     r#"{"argv":["/bin/sh","-c","printf '\\377\\303'; sleep 0.2; printf '\\251\\n'"],"stdout":"inherit","recorder":"task","held":true}"#,
 ]
-/// Stand-ins at work when `signal` reaches ari, which is once the file `sign` is there.
+/// Stand-ins at work when `signal` reaches ari, which is once the file `sign` is there. What outlives ari
+/// makes the file `survived`: `$PPID` is ari, also in a subshell.
 priv const INTERRUPTED_STAND_INS: [str; 7] = [
     r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap 'echo ending; sleep 0.3; echo ended; exit 9' TERM; echo before; echo $$ >ready; while :; do sleep 0.05; done"],"stdout":"log","recorder":"task","gentle":true,"signal":"SIGTERM","sign":"ready"}"#,
     r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap '' TERM; echo deaf; echo $$ >ready; sleep 8; : >survived"],"stdout":"log","recorder":"review","signal":"SIGINT","sign":"ready"}"#,
     r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap 'exit 1' TERM; echo $$ >ready; while :; do sleep 0.05; done"],"stdout":"capture","signal":"SIGHUP","sign":"ready"}"#,
-    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; (trap 'sleep 0.2; : >survived' TERM; echo $$ >ready; while :; do sleep 0.05; done) & until [ -e ready ]; do sleep 0.05; done; sleep 0.2; : >over"],"stdout":"log","recorder":"task","gentle":true,"signal":"SIGTERM","sign":"over"}"#,
+    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; (trap 'while kill -0 $PPID; do sleep 0.05; done; : >survived; exit' TERM; echo $$ >ready; while :; do sleep 0.05; done) & until [ -e ready ]; do sleep 0.05; done; sleep 0.2; : >over"],"stdout":"log","recorder":"task","gentle":true,"signal":"SIGTERM","sign":"over"}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"log","recorder":"task","held":"waits","signal":"SIGKILL","sign":"held"}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"capture","held":"waits","signal":"SIGKILL","sign":"held"}"#,
     r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; perl -MPOSIX -e 'setsid(); open(F, q(>), q(away)); close F; sleep 8' & until [ -e away ]; do sleep 0.05; done; echo begun; echo $$ >ready; sleep 8"],"stdout":"log","recorder":"task","signal":"SIGTERM","sign":"ready"}"#,
@@ -101,7 +105,7 @@ priv fn signal_number(name: str) -> i32 {
 
 /// Makes the programs that the stand-ins name, in `directory`.
 priv fn put_programs(directory: str) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
-    for program in [("tool", "#!/bin/sh\necho tool \"$$@\"\n"), ("-dash", "#!/bin/sh\necho dash \"$$@\"\n"), ("text", "echo text\n"), ("plain.txt", "#!/bin/sh\n")] {
+    for program in [("tool", "#!/bin/sh\necho tool \"$$@\"\n"), ("-dash", "#!/bin/sh\necho dash \"$$@\"\n"), ("text", "echo text\n"), ("named", "#!/bin/sh\necho \"$$0 $$*\"\n"), ("lost", "#!/no/such/reader\n"), ("plain.txt", "#!/bin/sh\n")] {
         put(std.path.join(directory, program.0), program.1)?
         if program.0 != "plain.txt" { change_mode(std.path.join(directory, program.0), 0o755)? }
     }
@@ -130,6 +134,14 @@ test "agent: a program that ari starts for the repository ends, says and leaves 
         defer std.r#test.TempDir.close_quiet(move t)
         compare_cases(mut r, "processes", real_path(t.path())?, STAND_INS)?
         close_recording(r)?
+    }
+}
+
+test "agent: the name of the signal that ended a program is the one that this system has for its number" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        for name in ["HUP", "KILL", "USR1", "USR2", "ALRM"] {
+            assert signal_name(run_program(Program { argv: ["/bin/sh", "-c", "kill -$name $$$$; sleep 5"] })?.exit) == .Some("SIG$name")
+        }
     }
 }
 
@@ -187,6 +199,34 @@ test "agent: a signal to ari ends the program, and one that is held back never s
         }
         assert_same("signals", expected, std.text.join(shown, "\n").replace(own, "<dir>"))
         close_recording(r)?
+    }
+}
+
+test "agent: what a program writes just before its end is read, however late ari sees that end" {
+    let w = ProcessWatch { pid: 0, gentle: false, recorded: true, input: [], out_open: true, err_open: true, drain_ns: 0 }
+    assert !stops_reading(mut w, 100, false) && stops_reading(mut w, 100, false)
+    assert !stops_reading(mut w, 200, true) && !stops_reading(mut w, 99 + LAST_READ_NS, true) && stops_reading(mut w, 100 + LAST_READ_NS, true)
+    let patient = ProcessWatch { pid: 0, gentle: false, recorded: true, input: [], out_open: true, err_open: false }
+    assert !stops_reading(mut patient, 100, false) && !stops_reading(mut patient, 99 + OUTPUT_DRAIN_NS, false) && stops_reading(mut patient, 100 + OUTPUT_DRAIN_NS, false)
+}
+
+/// A program that ends and leaves a process outside its group, which holds the outputs open.
+priv const LEAVING_STAND_IN: str = r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; perl -MPOSIX -e 'setsid(); open(F, q(>), q(away)); close F; sleep 20' & until [ -e away ]; do sleep 0.05; done; echo $$ >ready"],"stdout":"log","recorder":"task","sign":"ready"}"#
+
+test "agent: after a signal ari does not wait for a process outside the group, whether the program still runs or not" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-outside")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for (name, given) in [("runs", INTERRUPTED_STAND_INS[6].clone()), ("ended", LEAVING_STAND_IN.clone())] {
+            let root = std.path.join(t.path(), name)
+            start_background(t.path(), name, [std.path.join(package_root()?, ".build/helper"), "agent", root.clone(), given.clone()], [])?
+            assert appears(std.path.join(root, "ready"), LOOKS_FOR_FILE)
+            if name == "ended" { assert ends_soon(std.path.join(root, "ready")) }
+            let from = std.sys.Clock.now()
+            signal_background(t.path(), name, std.os.SIGTERM)?
+            assert background_exit(t.path(), name)? == 143
+            assert std.sys.Clock.now() - from < OUTPUT_DRAIN_NS - 1_000_000_000
+        }
     }
 }
 
