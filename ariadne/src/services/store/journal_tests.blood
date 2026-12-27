@@ -23,22 +23,22 @@ priv const JOURNAL_LINES: [str; 17] = [
     "[]",
 ]
 
-/// A journal of up to `most` lines. Now and then a line is as long as several pieces of the file that are
+/// A journal of the task `id` with up to `most` lines. Now and then a line is as long as several pieces of the file that are
 /// read at once, or holds a byte that is no UTF-8.
-priv fn thrown_journal(mut g: std.rand.Rng, most: u64) -> std.bytes.Bytes {
+priv fn thrown_journal(mut g: std.rand.Rng, id: str, most: u64) -> std.bytes.Bytes {
     let out = std.bytes.Bytes.new()
     let good = g.below(2) == 0
     let count = g.below(most + 1)
     for i in 0..count {
         if g.below(40) == 0 {
             let long = "x".repeat(g.below(3 * CHUNK_BYTES))
-            out.push_str("{\"at\":\"$i\",\"detail\":{\"long\":\"$long\"},\"task\":\"parser\",\"type\":\"context\"}")
+            out.push_str("{\"at\":\"$i\",\"detail\":{\"long\":\"$long\"},\"task\":\"$id\",\"type\":\"context\"}")
         } else if g.below(40) == 0 {
             out.push_str("{\"at\":\"$i\",\"detail\":{\"x\":\"")
             for b in [0xF0u8, 0x9F, 0x98, 0x22] { out.push_byte(b) }
-            out.push_str("},\"task\":\"parser\",\"type\":\"context\"}")
+            out.push_str("},\"task\":\"$id\",\"type\":\"context\"}")
         } else {
-            out.push_str(JOURNAL_LINES[g.below(if good { 3 } else { JOURNAL_LINES.len })])
+            out.push_str(line_of(JOURNAL_LINES[g.below(if good { 3 } else { JOURNAL_LINES.len })], id))
         }
         if i + 1 < count || g.below(2) == 0 { out.push_byte('\n') }
     }
@@ -55,6 +55,11 @@ priv fn cut_journal(ahead: u64) -> str {
     }
     out.push(JOURNAL_LINES[0])
     out
+}
+
+/// `text`, which holds events of the task `parser`, with the events of the task `id`.
+priv fn line_of(text: str, id: str) -> str {
+    text.replace("\"task\":\"parser\"", "\"task\":\"$id\"")
 }
 
 priv fn journal_of(text: str) -> std.bytes.Bytes {
@@ -92,9 +97,10 @@ test "journal: the last events and all of them are read as in TypeScript" {
         let dir = real_path(t.path())?
         let state = std.path.join(dir, "state")
         let journals: Vec<(str, std.bytes.Bytes)> = [(JOURNAL_ID.clone(), journal_of(std.text.join(JOURNAL_LINES.to_vec(), "\n"))), ("empty", std.bytes.Bytes.new()), ("line-end", journal_of("\n"))]
-        for ahead in 0..3u64 { journals.push(("cut-$ahead", journal_of(cut_journal(ahead).replace("\"task\":\"parser\"", "\"task\":\"cut-$ahead\"")))) }
+        for ahead in 0..3u64 { journals.push(("cut-$ahead", journal_of(line_of(cut_journal(ahead), "cut-$ahead")))) }
+        for lines in [999u64, 1000, 2001] { journals.push(("lines-$lines", journal_of(line_of("${JOURNAL_LINES[0]}\n".repeat(lines), "lines-$lines")))) }
         let g = std.rand.seeded(21)
-        for i in 0..6u64 { journals.push(("thrown-$i", thrown_journal(mut g, [20u64, 3000][i % 2]))) }
+        for i in 0..6u64 { journals.push(("thrown-$i", thrown_journal(mut g, "thrown-$i", [20u64, 3000][i % 2]))) }
         assert_same_journals(mut r, "kept", dir, journals)?
         make_dirs(journal_path(state, "folder")?, DIRECTORY_MODE)?
         let odd: Vec<std.json.Value> = []
@@ -108,7 +114,7 @@ test "journal: the last events and all of them are read as in TypeScript" {
             let rounds = live_rounds(LIVE_JOURNALS) / 40
             for round in 0..rounds {
                 let more: Vec<(str, std.bytes.Bytes)> = []
-                for i in 0..40u64 { more.push(("more-$round-$i", thrown_journal(mut g, [5u64, 60, 2500][i % 3]))) }
+                for i in 0..40u64 { more.push(("more-$round-$i", thrown_journal(mut g, "more-$round-$i", [5u64, 60, 2500][i % 3]))) }
                 assert_same_journals(mut r, "", dir, more)?
             }
         }
