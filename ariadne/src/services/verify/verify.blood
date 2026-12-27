@@ -1,0 +1,167 @@
+namespace ariadne
+
+priv const INVALID_STATUS: str = "invalid"
+
+/// `VerifyMode`: which tasks a run judges, and for `Base` the reference that the range grows from.
+@derive(std.Eq, std.Show)
+priv enum VerifyMode {
+    Base(str),
+    All,
+    Local,
+}
+
+/// `Listing`: the tasks of the working tree, and why the others cannot be read.
+priv struct TasksRead {
+    tasks: Map<str, StoredTask> = Map.new()
+    invalid: Map<str, str> = Map.new()
+}
+
+/// A plan and its place in the report.
+priv struct PlacedPlan {
+    plan: TaskPlan
+    index: u64
+    position: u64
+}
+
+/// `verify`: whether the tasks that `mode` selects still hold what their records claim, by the commits, the
+/// working tree and the commands of their contracts. `Local` starts no command.
+priv fn verify(root: str, mode: VerifyMode) -> VerifyReport needs { Workflow } fails { clikit.Fault } {
+    let (kind, reference) = mode_parts(mode)
+    let empty = VerifyReport { mode: kind, reference }
+    let initialised = exists_at(join_path(root, ARI_DIRECTORY))
+    if !initialised && !has_commit(root, "HEAD")? { return empty }
+    let config = if initialised { read_ari_config(root)? } else { AriConfig {} }
+    let window = window_of(root, mode, head_commit(root)?)?
+    if !initialised && !window.ranged { return empty }
+    let listing = if initialised { task_listing(root, config)? } else { TasksRead {} }
+    let packs: Vec<Pack> = if initialised { available_packs(list_project_packs(root)?) } else { [] }
+    let source = PolicySource { command: if mode is .Base(name) { "ari verify --base $name" } else { "ari verify" }, reference: empty.reference.clone() }
+    let context = VerifyContext { root: root.clone(), config, packs, window: window.clone(), signing: signing_source(root, window, source)? }
+
+    let readable: Map<str, Task> = Map.new()
+    for (id, stored) in listing.tasks.entries() { readable.insert(id.clone(), stored.task.clone()) }
+    let selected: Vec<str> = if initialised { selected_ids(root, window, readable)? } else { [] }
+    let covered = range_coverage(mut context, source, selected)?
+    let ids = selected.clone()
+    for id in covered.tasks { if !selected.contains(id) { ids.push(id.clone()) } }
+    let histories: Map<str, TaskHistory> = Map.new()
+    for id in ids { if readable.get_view_str(id) is .Some(task) { histories.insert(id.clone(), task_history(root, window, task.record)?) } }
+
+    let plans = task_plans(mut context, listing, ids, histories)?
+    for (id, problems) in lost_done_tasks(context, ids, histories)? {
+        if plans.find_index({ plan => plan.task == id }) is .Some(at) {
+            plans[at].gates = plans[at].gates.clone().filter({ gate => runs_no_command(gate) })
+            plans[at].problems.append_move(problems.clone())
+        } else {
+            let status = if readable.get_view_str(id) is .Some(task) { name_of(TASK_STATUSES, task.record.status) } else { INVALID_STATUS.clone() }
+            plans.push(TaskPlan { task: id.clone(), status, problems: problems.clone() })
+        }
+    }
+    let changes = config_changes(root, window)?
+    if kind is .Local { plans = plans.map({ plan => without_commands(plan) }) }
+    let tasks = settle_in_order(mut context, plans)?
+    let failed: Vec<str> = []
+    for task in tasks { if !task.ok { failed.push(task.task.clone()) } }
+    VerifyReport { mode: kind, reference: empty.reference.clone(), tasks, failed, config_changes: changes, uncovered: covered.uncovered.clone() }
+}
+
+priv fn mode_parts(mode: VerifyMode) -> (VerifyModeKind, Option<str>) {
+    match mode {
+        .Base(reference) => (.Base, .Some(reference.clone())),
+        .All => (.All, .None),
+        .Local => (.Local, .None),
+    }
+}
+
+/// `windowOf`.
+priv fn window_of(root: str, mode: VerifyMode, head: str) -> VerifyWindow needs { Programs } fails { clikit.Fault } {
+    match mode {
+        .All => all_window(head),
+        .Base(reference) => base_window(root, reference, head)?,
+        .Local => local_window(root, head)?,
+    }
+}
+
+/// `selectedIds`.
+priv fn selected_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    match window.mode {
+        .All => done_ids(root, window.head, readable)?,
+        .Base => changed_task_ids(root, window, readable)?,
+        .Local => local_task_ids(root, window, readable)?,
+    }
+}
+
+/// `listingOf`. A file that only this version refuses fails the run, since TypeScript would judge the task.
+priv fn task_listing(root: str, config: AriConfig) -> TasksRead needs { std.sys.Fs } fails { clikit.Fault } {
+    let out = TasksRead {}
+    for id in task_ids(root)? {
+        match (try read_task(root, id, config)) {
+            .Ok(stored) => out.tasks.insert(id.clone(), stored),
+            .Err(f) => {
+                if !is_exit(f) || is_refused_here_alone(f.message) { fail f }
+                out.invalid.insert(id.clone(), f.message.clone())
+            },
+        }
+    }
+    out
+}
+
+/// The plans of the tasks `ids`, in their order. One that is gone altogether has none.
+priv fn task_plans(mut context: VerifyContext, listing: TasksRead, ids: [str], histories: Map<str, TaskHistory>) -> Vec<TaskPlan> needs { Workflow } fails { clikit.Fault } {
+    let out: Vec<TaskPlan> = []
+    for id in ids {
+        if listing.tasks.get_view_str(id) is .Some(stored) && histories.get_view_str(id) is .Some(history) {
+            let finishes: Vec<str> = []
+            for (other, own) in histories.entries() { if other != id && own.commits is .Some(commits) { finishes.push(commits.finished.clone()) } }
+            out.push(plan_task(mut context, stored, history, finishes)?)
+            continue
+        }
+        let problem = listing.invalid.lookup(id)
+        if problem.is_none() && exists_at(join_path(context.root, record_file(id)?)) { problem = .Some("${record_file(id)?} has a record but no contract") }
+        if problem is .Some(text) { out.push(TaskPlan { task: id.clone(), status: INVALID_STATUS, problems: [text.clone()] }) }
+    }
+    out
+}
+
+/// `skippedCommands`: `plan` without the gates that start commands, which it names instead.
+priv fn without_commands(plan: TaskPlan) -> TaskPlan {
+    let out = plan.clone()
+    out.attested.append_move(not_rerun(plan.gates.clone().filter({ gate => starts_command(gate) })))
+    out.gates = plan.gates.clone().filter({ gate => !starts_command(gate) })
+    out
+}
+
+/// `settleInOrder`: judges the gates that are left. When several tasks start commands, the ones that began
+/// first come first, so that a command which changes the checkout spoils only what came after it.
+priv fn settle_in_order(mut context: VerifyContext, plans: [TaskPlan]) -> Vec<TaskVerification> needs { Workflow } fails { clikit.Fault } {
+    let running: u64 = 0
+    for plan in plans { if plan.gates.any({ gate => starts_command(gate) }) { running += 1 } }
+    let positions: Map<str, u64> = if running > 1 { start_positions(context.root, context.window)? } else { Map.new() }
+    let placed: Vec<PlacedPlan> = []
+    for i in 0..plans.len {
+        let known: Option<u64> = if plans[i].start is .Some(start) { positions.lookup(start) } else { .None }
+        placed.push(PlacedPlan { plan: plans[i].clone(), index: i, position: known ?? std.u64.MAX })
+    }
+    placed.sort_by { a, b => if a.position == b.position { a.index.cmp(b.index) } else { a.position.cmp(b.position) } }
+    let settled: Vec<(u64, TaskVerification)> = []
+    for own in placed { settled.push((own.index, settle_plan(mut context, own.plan)?)) }
+    settled.sort_by { a, b => a.0.cmp(b.0) }
+    let out: Vec<TaskVerification> = []
+    for (_, task) in settled { out.push(task.clone()) }
+    out
+}
+
+/// `settle`.
+priv fn settle_plan(mut context: VerifyContext, plan: TaskPlan) -> TaskVerification needs { Workflow } fails { clikit.Fault } {
+    let gates: Vec<GateVerification> = []
+    for gate in plan.gates {
+        let outcome = settle_gate(mut context, gate)?
+        let recorded = gate.recorded.ok
+        gates.push(GateVerification {
+            gate: gate.recorded.gate, recorded, current: outcome.current, ok: outcome.current == recorded && outcome.details.is_empty(), details: outcome.details.clone(),
+            failing: outcome.failing.clone(),
+        })
+    }
+    let ok = plan.problems.is_empty() && gates.all({ gate => gate.ok })
+    TaskVerification { task: plan.task.clone(), status: plan.status.clone(), stage: plan.stage.clone(), ok, gates, problems: plan.problems.clone(), attested: plan.attested.clone() }
+}

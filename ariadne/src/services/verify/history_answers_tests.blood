@@ -5,20 +5,13 @@ priv const PARSER_REFUSAL: str = "JSON Parse error: "
 /// The digits of the shortest hash that `short_hashes` cuts.
 priv const COMMIT_DIGITS: u64 = 40
 
-/// The commits by which a test looks at a repository, as `ari verify` does with one of its modes.
-priv enum HistoryLook {
-    All,
-    Local,
-    Base(str),
-}
-
 /// A repository in the directory `name`, and how a test looks at it.
 priv struct LookedAt {
     name: str
-    looks: Vec<HistoryLook>
+    looks: Vec<VerifyMode>
 }
 
-priv fn look_words(look: HistoryLook) -> Vec<str> {
+priv fn look_words(look: VerifyMode) -> Vec<str> {
     match look {
         .All => ["all"],
         .Local => ["local"],
@@ -73,10 +66,10 @@ priv fn short_hashes(text: str) -> str {
 }
 
 /// Everything that the commits up to the head of `root` say, a line for each question.
-priv fn look_lines(root: str, look: HistoryLook) -> Vec<str> needs { Store, std.sys.Random } fails { clikit.Fault } {
+priv fn look_lines(root: str, look: VerifyMode) -> Vec<str> needs { Store, std.sys.Random } fails { clikit.Fault } {
     let out: Vec<str> = []
     let head = head_commit(root)?
-    let opened = try window_of_look(root, look, head)
+    let opened = try window_of(root, look, head)
     let .Ok(window) = opened else {
         if opened is .Err(f) { out.push("window: ${guard_line(.Err(f.clone()))}") }
         return out
@@ -100,7 +93,7 @@ priv fn look_lines(root: str, look: HistoryLook) -> Vec<str> needs { Store, std.
         return out
     }
     out.push("packs: ok nothing")
-    let context = VerifyContext { root: root.clone(), config: config.clone(), packs: available_packs(packs), window: window.clone() }
+    let context = VerifyContext { root: root.clone(), config: config.clone(), packs: available_packs(packs), window: window.clone(), signing: SigningSource { required: false, label: "HEAD", signers: .None, timed: true } }
     let stored: Vec<(str, StoredTask)> = []
     let readable: Map<str, Task> = Map.new()
     for id in task_ids(root)? {
@@ -110,7 +103,7 @@ priv fn look_lines(root: str, look: HistoryLook) -> Vec<str> needs { Store, std.
             readable.insert(id.clone(), own.task.clone())
         }
     }
-    let selection = try selected_by(root, window, readable)
+    let selection = try selected_ids(root, window, readable)
     let selected: Vec<str> = if selection is .Ok(ids) { ids.clone() } else { [] }
     out.push("selected: ${guard_line(if selection is .Err(f) { .Err(f.clone()) } else { .Ok(.Some(texts_json(selected))) })}")
     let histories: Map<str, TaskHistory> = Map.new()
@@ -126,22 +119,6 @@ priv fn look_lines(root: str, look: HistoryLook) -> Vec<str> needs { Store, std.
     }
     out.push("lost: ${guard_line(try lost_view(context, selected, histories))}")
     out
-}
-
-priv fn window_of_look(root: str, look: HistoryLook, head: str) -> VerifyWindow needs { Programs } fails { clikit.Fault } {
-    match look {
-        .All => all_window(head),
-        .Local => local_window(root, head)?,
-        .Base(reference) => base_window(root, reference, head)?,
-    }
-}
-
-priv fn selected_by(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
-    match window.mode {
-        .All => done_ids(root, window.head, readable)?,
-        .Local => local_task_ids(root, window, readable)?,
-        .Base => changed_task_ids(root, window, readable)?,
-    }
 }
 
 priv fn view_digest(v: std.json.Value) -> std.json.Value {

@@ -1,0 +1,214 @@
+namespace ariadne
+
+/// The tags of a range whose paths nobody can assign to tasks.
+pub const OCTOPUS_MERGE: str = "VerifyOctopusMerge"
+pub const GIT_TOO_OLD: str = "VerifyGitTooOld"
+
+priv const WRITTEN_RECORDS_ARGS: [str; 7] = ["log", "-m", "--full-history", "--no-renames", "--format=", "--name-only", "-z"]
+
+/// `Coverage`: the paths of a range that no task covers, and the tasks that cover some besides those that
+/// the run judges anyway.
+@derive(std.Eq, std.Show)
+priv struct RangeCoverage {
+    uncovered: Vec<UncoveredChange> = []
+    tasks: Vec<str> = []
+}
+
+/// `Candidate`: a task that may cover paths of the range.
+priv struct CoverCandidate {
+    record: TaskRecord
+    history: TaskHistory
+    commits: Option<TaskCommits>
+}
+
+/// `Cover`: the commits of a task, and the paths that it may change in them.
+priv struct TaskCover {
+    id: str
+    commits: Set<str>
+    scope: Vec<Glob>
+    artifacts: Vec<str>
+}
+
+/// `isCoverageRefusal`: whether `tag` says that verify cannot tell what covers a range.
+priv fn is_coverage_refusal(tag: str) -> bool {
+    tag == REF_CONFIG_INVALID || tag == OCTOPUS_MERGE || tag == GIT_TOO_OLD
+}
+
+/// `coverage`: which tasks cover the paths that the commits of the window change, when the policy of the
+/// range asks for a task. `selected` are the tasks that the run judges.
+priv fn range_coverage(mut context: VerifyContext, source: PolicySource, selected: [str]) -> RangeCoverage needs { Programs } fails { clikit.Fault } {
+    let root = context.root.clone()
+    let .Some(fork) = range_fork(context.window) else { return RangeCoverage {} }
+    if !range_policy(root, context.window.policy, source)?.require_task { return RangeCoverage {} }
+    let revisions = range_revisions(context.window, fork)
+    let merged = merge_changes(root, revisions, source.command, policy_label(context.window.policy, source.reference))?
+    let changes: Vec<UncoveredChange> = []
+    for own in commit_paths(root, revisions, .Skip)? { changes.push(UncoveredChange { commit: own.commit.clone(), path: own.path.clone() }) }
+    changes.append_move(merged)
+    changes = changes.filter({ own => !is_ari_config_path(own.path) && !is_ari_state_path(own.path, []) })
+    if changes.is_empty() { return RangeCoverage {} }
+    let covers = task_covers(mut context, fork)?
+    let out = RangeCoverage {}
+    for change in changes {
+        let covering: Vec<str> = []
+        for cover in covers { if is_covered(cover, change) { covering.push(cover.id.clone()) } }
+        if covering.is_empty() { out.uncovered.push(change.clone()) }
+        if covering.any({ id => selected.any({ own => own == id }) }) { continue }
+        for id in covering { if !out.tasks.contains(id) { out.tasks.push(id.clone()) } }
+    }
+    out.tasks.sort_by { a, b => utf16_cmp(a, b) }
+    out.uncovered = in_commit_order(context, move out.uncovered)?
+    out
+}
+
+/// `mergeChanges`: the paths that a person changed in the merges of `revisions`.
+priv fn merge_changes(root: str, revisions: [str], command: str, label: str) -> Vec<UncoveredChange> needs { Programs } fails { clikit.Fault } {
+    let merges = merges_of(root, revisions)?
+    let out: Vec<UncoveredChange> = []
+    for merge in merges { if merge.parents.len() > MERGE_PARENTS { fail octopus_refusal(merge, command) } }
+    if merges.is_empty() { return out }
+    let git = remerge_support(root)?
+    if !git.supported {
+        fail clikit.fault(
+            GIT_TOO_OLD,
+            "git ${git.version} cannot show what merge ${short_commit(merges[0].commit)} changed beyond the automatic merge; ari verify needs git $REMERGE_MAJOR.$REMERGE_MINOR or later while requireTask is true at $label",
+            "Install git $REMERGE_MAJOR.$REMERGE_MINOR or later, then run '$command' again",
+        )
+    }
+    for merge in merges { for path in remerge_paths(root, merge.commit)? { out.push(UncoveredChange { commit: merge.commit.clone(), path: path.clone() }) } }
+    out
+}
+
+/// `octopusMerge`.
+priv fn octopus_refusal(merge: MergeCommit, command: str) -> clikit.Fault {
+    clikit.fault(
+        OCTOPUS_MERGE,
+        "merge ${short_commit(merge.commit)} joins ${merge.parents.len()} parents; git shows what a merge changed beyond the automatic merge only for two, so verify cannot tell which task covers it",
+        "Merge the branches one at a time, then run '$command' again",
+    )
+}
+
+/// `coversOf`.
+priv fn task_covers(mut context: VerifyContext, fork: str) -> Vec<TaskCover> needs { Programs } fails { clikit.Fault } {
+    let candidates = cover_candidates(context, fork)?
+    let out: Vec<TaskCover> = []
+    for candidate in candidates {
+        let others: Vec<str> = []
+        for other in candidates { if other.record.id != candidate.record.id && other.commits is .Some(own) { others.push(own.finished.clone()) } }
+        if task_cover(mut context, candidate, others)? is .Some(cover) { out.push(cover) }
+    }
+    out
+}
+
+/// `candidatesOf`: the tasks under way at the head, and the done ones that finished in the range.
+priv fn cover_candidates(context: VerifyContext, fork: str) -> Vec<CoverCandidate> needs { Programs } fails { clikit.Fault } {
+    let root = context.root
+    let window = context.window
+    let written = written_records(root, fork, window.head)?
+    let out: Vec<CoverCandidate> = []
+    for id in ids_of(task_files_at(root, window.head)?, [RECORD_GLOB]) {
+        let .Some(record) = record_at(root, window.head, id)? else { continue }
+        let done = record.status is .Done
+        if !done && !is_unfinished(record.status) { continue }
+        if done && !written.contains(id) { continue }
+        let history = task_history(root, window, record)?
+        let commits = history.commits.clone()
+        if done {
+            commits = ranged_commits(root, window, history.versions, record)?
+            if commits.is_none() { continue }
+        }
+        out.push(CoverCandidate { record, history, commits })
+    }
+    out
+}
+
+/// `rangedCommits`: where `record` started and finished, when it finished in the range.
+priv fn ranged_commits(root: str, window: VerifyWindow, versions: [RecordVersion], record: TaskRecord) -> Option<TaskCommits> needs { Programs } fails { clikit.Fault } {
+    let own = versions.to_vec().filter({ version => same_incarnation(version.record, record) })
+    let .Some(finish) = ranged_finish(root, window, own, record)? else { return .None }
+    for version in own {
+        if version.record.base.is_none() || !is_ancestor(root, version.commit, finish)? { continue }
+        return .Some(TaskCommits { started: version.commit.clone(), finished: finish })
+    }
+    .Some(TaskCommits { started: finish.clone(), finished: finish })
+}
+
+/// `rangedFinish`: the first commit of the range that finished `record`, whose parents had not.
+priv fn ranged_finish(root: str, window: VerifyWindow, own: [RecordVersion], record: TaskRecord) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    for version in own {
+        if version.record.status != .Done || !in_range(window, version.commit) { continue }
+        if !is_done_in_parent(root, version.commit, record)? { return .Some(version.commit.clone()) }
+    }
+    .None
+}
+
+/// `doneInParent`.
+priv fn is_done_in_parent(root: str, commit: str, record: TaskRecord) -> bool needs { Programs } fails { clikit.Fault } {
+    for parent in listed_commits(root, ["rev-parse", "$commit^@"])? {
+        if record_at(root, parent, record.id)? is .Some(stored) && stored.status is .Done && same_incarnation(stored, record) { return true }
+    }
+    false
+}
+
+/// `writtenRecords`: the tasks whose record a commit of the range writes, for any of its parents.
+priv fn written_records(root: str, fork: str, head: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let args = WRITTEN_RECORDS_ARGS.to_vec()
+    args.append_move(["$fork..$head", "--", RECORD_GLOB])
+    let paths: Vec<str> = []
+    for path in run_git(root, args, GitOptions {})?.stdout.split("\0") { paths.push(if path.starts_with("\n") { path[1..].clone() } else { path.clone() }) }
+    ids_of(paths, [RECORD_GLOB])
+}
+
+/// `coverOf`: `.None` when nobody can tell the contract or the commits of the task.
+priv fn task_cover(mut context: VerifyContext, candidate: CoverCandidate, other_finishes: [str]) -> Option<TaskCover> needs { Programs } fails { clikit.Fault } {
+    let root = context.root.clone()
+    let head = context.window.head.clone()
+    let history = candidate.history
+    let id = candidate.record.id
+    let .Some(contract) = authoritative_contract(context, history, id)? else { return .None }
+    let result = task_window(ChangesInput {
+        root: root.clone(), base: history.frozen.base.clone(), commits: candidate.commits.clone(), started: commit_in(history.started), head: head.clone(),
+        target: context.window.target.clone(), other_finishes: other_finishes.to_vec(), working_tree: false,
+    })?
+    match result {
+        .Unknown(_) => .None,
+        .Known(own) => .Some(TaskCover {
+            id: id.clone(), commits: window_commits(root, own)?, scope: globs_of(contract.scope), artifacts: artifacts_at(mut context, head, contract.pack, id)?,
+        }),
+    }
+}
+
+/// `authoritativeContract`: the contract at the head when it is the frozen one, else the one at the authority.
+priv fn authoritative_contract(context: VerifyContext, history: TaskHistory, id: str) -> Option<Contract> needs { Programs } fails { clikit.Fault } {
+    let at_head = contract_at(context.root, context.window.head, id, context.config)?
+    if at_head is .Some(own) && own.contract.is_some() && history.frozen.contract_hash == .Some(hash_contract(own.text)) { return own.contract.clone() }
+    let .Some(authority) = history.authority else { return .None }
+    let .Some(stored) = contract_at(context.root, authority.commit, id, context.config)? else { return .None }
+    stored.contract
+}
+
+/// `windowCommits`.
+priv fn window_commits(root: str, window: TaskWindow) -> Set<str> needs { Programs } fails { clikit.Fault } {
+    let args: Vec<str> = ["rev-list", window.to.clone(), "--not", window.from.clone()]
+    if window.within is .Some(within) { args.push(within.clone()) }
+    args.push("--")
+    let out: Set<str> = Set.new()
+    for commit in listed_commits(root, args)? { out.insert(commit.clone()) }
+    out
+}
+
+/// `covered`.
+priv fn is_covered(cover: TaskCover, change: UncoveredChange) -> bool {
+    cover.commits.contains(change.commit) && (any_glob_matches(cover.scope, change.path) || cover.artifacts.contains(change.path))
+}
+
+/// `ordered`: `changes` by the place of their commit, then by their path.
+priv fn in_commit_order(context: VerifyContext, move changes: Vec<UncoveredChange>) -> Vec<UncoveredChange> needs { Programs } fails { clikit.Fault } {
+    if changes.is_empty() { return changes }
+    let positions = start_positions(context.root, context.window)?
+    changes.sort_by { a, b =>
+        let (left, right) = (positions.lookup(a.commit) ?? std.u64.MAX, positions.lookup(b.commit) ?? std.u64.MAX)
+        if left == right { utf16_cmp(a.path, b.path) } else { left.cmp(right) }
+    }
+    changes
+}

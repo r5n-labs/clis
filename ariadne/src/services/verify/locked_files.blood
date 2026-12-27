@@ -1,0 +1,174 @@
+namespace ariadne
+
+/// `BlobBase`: the commit that locked files are compared with, `.None` for the hashes of the record, and what
+/// the reader has to know about it.
+priv struct BlobBase {
+    commit: Option<str> = .None
+    attested: Option<str> = .None
+}
+
+/// `Pair`: the locked files before and after, by blob or by hash.
+priv struct LockedPair {
+    before: Map<str, str>
+    after: Map<str, str>
+}
+
+/// The two commits of a comparison and what they hold.
+priv struct BlobComparison {
+    base: str
+    after_commit: str
+    pair: LockedPair
+}
+
+priv const ATTESTED_SEPARATOR: str = "; "
+
+/// `lockedOutcome`: whether `task` left its locked files alone.
+priv fn locked_outcome(mut context: VerifyContext, history: TaskHistory, task: Task) -> GateOutcome needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let globs = task.contract.lock.clone()
+    let finish: Option<str> = if history.commits is .Some(own) { .Some(own.finished.clone()) } else { .None }
+    let squash = finish.is_some() && is_pushed_squash(context.root, context.window, history.commits)?
+    let base = if squash { BlobBase {} } else { blob_base(context, history) }
+    let from = compared_from(context, base.commit, finish)?
+    let pair = if squash && finish is .Some(end) {
+        squash_pair(mut context, task, end, globs)?
+    } else if from.commit is .Some(start) {
+        blob_pair(mut context, start, finish ?? context.window.head, globs)?
+    } else {
+        hash_pair(mut context, task, finish, globs)?
+    }
+    let companions = if globs.is_empty() { Companions {} } else { companion_scopes(mut context, history, task.contract.id)? }
+    let shared_scope = globs_of(companions.scopes)
+    let (before, after) = (only_paths(pair.before) { path => !any_glob_matches(shared_scope, path) }, only_paths(pair.after) { path => !any_glob_matches(shared_scope, path) })
+    let details = hash_differences(before, after)
+    let shared = hash_differences(pair.before, pair.after).len() > details.len()
+    let attested: Vec<str> = []
+    if base.attested is .Some(reason) { attested.push(reason.clone()) }
+    if from.attested is .Some(reason) { attested.push(reason.clone()) }
+    if shared { attested.push("${short_commit(finish ?? "")} ${squash_tasks(companions)}; locked paths that a companion's scope holds are not counted") }
+    let out = GateOutcome { current: details.is_empty(), details }
+    if !attested.is_empty() && !globs.is_empty() { out.attested = .Some(std.text.join(attested, ATTESTED_SEPARATOR)) }
+    out
+}
+
+/// `blobBase`: the proven base, unless the task goes by the hashes of its record.
+priv fn blob_base(context: VerifyContext, history: TaskHistory) -> BlobBase {
+    if context.window.mode is .Local && history.commits.is_none() { return BlobBase {} }
+    let .Some(authority) = history.authority else { return BlobBase {} }
+    if history.frozen.amended || history.frozen.base.is_none() { return BlobBase {} }
+    let base = history.base
+    let .Some(missing) = base.missing else { return BlobBase { commit: base.commit.clone(), attested: base.older.clone() } }
+    let compared = base.stand_in.clone() ?? "the lock hashes of the record at ${short_commit(authority.commit)}"
+    BlobBase { commit: base.commit.clone(), attested: .Some("$missing; the locked files are compared with $compared") }
+}
+
+/// `comparedFrom`: `base`, or the merge base when the finish did not grow from it.
+priv fn compared_from(context: VerifyContext, base: Option<str>, finish: Option<str>) -> BlobBase needs { Programs } fails { clikit.Fault } {
+    let (.Some(start), .Some(end)) = (base.clone(), finish.clone()) else { return BlobBase { commit: base.clone() } }
+    if is_ancestor(context.root, start, end)? { return BlobBase { commit: base.clone() } }
+    let .Some(merged) = common_ancestor(context.root, start, end)? else { return BlobBase { commit: base.clone() } }
+    let attested = "${short_commit(start)} is not an ancestor of the finishing commit ${short_commit(end)}; the locked files are compared from their merge base ${short_commit(merged)}"
+    BlobBase { commit: .Some(merged), attested: .Some(attested) }
+}
+
+/// `squashPair`: what a pushed squash changed, against the hashes of the record.
+priv fn squash_pair(mut context: VerifyContext, task: Task, finish: str, globs: [str]) -> LockedPair needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let before: Map<str, str> = if parent_of(context.root, finish)? is .Some(parent) { blobs_at(mut context, parent, globs)? } else { Map.new() }
+    let after = blobs_at(mut context, finish, globs)?
+    let own = differing_paths(before, after)
+    let changed = only_paths(after) { path => own.contains(path) }
+    LockedPair { before: only_paths(task.record.lock_hashes) { path => own.contains(path) }, after: checked_out_hashes(context, finish, changed, globs)? }
+}
+
+/// `hashPair`: the files at the finish, or those of the working tree, against the hashes of the record.
+priv fn hash_pair(mut context: VerifyContext, task: Task, finish: Option<str>, globs: [str]) -> LockedPair needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let before = task.record.lock_hashes.clone()
+    let .Some(end) = finish else { return LockedPair { before, after: file_hashes(context.root, globs)? } }
+    let blobs = blobs_at(mut context, end, globs)?
+    LockedPair { before, after: checked_out_hashes(context, end, blobs, globs)? }
+}
+
+/// `checkoutHashes`: the hashes that the files `blobs` of the commit `finish` have once they are checked out.
+/// Those that the working tree still holds need no git.
+priv fn checked_out_hashes(context: VerifyContext, finish: str, blobs: Map<str, str>, globs: [str]) -> Map<str, str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let out: Map<str, str> = Map.new()
+    if blobs.is_empty() { return out }
+    let working = file_hashes(context.root, globs)?
+    let differing = changed_files_since(context.root, finish)?
+    for (path, blob) in blobs.entries() {
+        let kept: Option<str> = if differing.contains(path) { .None } else { working.lookup(path) }
+        let hash = if kept is .Some(own) { own.clone() } else { checkout_hash(context.root, path, blob)? }
+        out.insert(path.clone(), hash)
+    }
+    out
+}
+
+/// `blobPair`: the files at `base` and at `after_commit`. With `--base`, what the branch only took from that
+/// reference does not count.
+priv fn blob_pair(mut context: VerifyContext, base: str, after_commit: str, globs: [str]) -> LockedPair needs { Programs } fails { clikit.Fault } {
+    let pair = LockedPair { before: blobs_at(mut context, base, globs)?, after: blobs_at(mut context, after_commit, globs)? }
+    let .Some(target) = context.window.target.clone() else { return pair }
+    if context.window.mode != .Base { return pair }
+    let comparison = BlobComparison { base: base.clone(), after_commit: after_commit.clone(), pair }
+    let taken = taken_from_ref(mut context, target, comparison, globs)?
+    LockedPair { before: only_paths(comparison.pair.before) { path => !taken.contains(path) }, after: only_paths(comparison.pair.after) { path => !taken.contains(path) } }
+}
+
+/// `takenFromRef`: the paths that changed on `target` since the branch left it, that the branch has as they are
+/// there, and that no commit of its own touched.
+priv fn taken_from_ref(mut context: VerifyContext, target: str, compared: BlobComparison, globs: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let root = context.root.clone()
+    let .Some(merged) = common_ancestor(root, compared.after_commit, target)? else { return [] }
+    let upstream = blobs_at(mut context, merged, globs)?
+    let same = differing_paths(compared.pair.before, compared.pair.after).filter({ path => compared.pair.after.lookup(path) == upstream.lookup(path) })
+    if same.is_empty() { return [] }
+    let forks = merge_bases(root, compared.base, target)?
+    if forks.is_empty() { return [] }
+    for fork in forks {
+        let blobs = blobs_at(mut context, fork, globs)?
+        same = same.filter({ path => blobs.lookup(path) != upstream.lookup(path) })
+    }
+    if same.is_empty() { return [] }
+    let .Some(touched) = branch_touched(root, [compared.after_commit.clone(), "--not", compared.base.clone(), target.clone()])? else { return [] }
+    same.filter({ path => !touched.contains(path) })
+}
+
+/// `mergeBases`: every best commit that both have.
+priv fn merge_bases(root: str, left: str, right: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    run_git(root, ["merge-base", "--all", left.clone(), right.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?.stdout.split("\n").filter({ line => !line.is_empty() })
+}
+
+/// `branchTouched`: the paths that the commits of `revisions` change, merges resolved by hand included, or
+/// `.None` when git cannot tell.
+priv fn branch_touched(root: str, revisions: [str]) -> Option<Vec<str>> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for own in commit_paths(root, revisions, .Skip)? { out.push(own.path.clone()) }
+    let merges = merges_of(root, revisions)?
+    if merges.is_empty() { return .Some(out) }
+    if merges.any({ merge => merge.parents.len() > MERGE_PARENTS }) || !remerge_support(root)?.supported { return .None }
+    for merge in merges { out.append_move(remerge_paths(root, merge.commit)?) }
+    .Some(out)
+}
+
+/// `blobsAt`: the files of `commit` that `globs` match. The tree of a commit is read once in a run.
+priv fn blobs_at(mut context: VerifyContext, commit: str, globs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    if globs.len == 0 { return Map.new() }
+    if context.trees.get_view_str(commit) is .Some(known) { return matching_blobs(known, globs) }
+    let entries = tree_entries(context.root, commit)?
+    let out = matching_blobs(entries, globs)
+    context.trees.insert(commit.clone(), entries)
+    out
+}
+
+/// The paths that `before` and `after` do not have alike.
+priv fn differing_paths(before: Map<str, str>, after: Map<str, str>) -> Vec<str> {
+    let paths: Vec<str> = before.keys_view().to_vec()
+    for path in after.keys_view() { if !before.contains(path) { paths.push(path.clone()) } }
+    paths.filter({ path => before.lookup(path) != after.lookup(path) })
+}
+
+/// `only`: the entries whose path `kept` takes.
+priv fn only_paths(entries: Map<str, str>, kept: str -> bool) -> Map<str, str> {
+    let out: Map<str, str> = Map.new()
+    for (path, value) in entries.entries() { if kept(path) { out.insert(path.clone(), value.clone()) } }
+    out
+}

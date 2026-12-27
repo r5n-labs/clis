@@ -671,7 +671,28 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 - TypeScript leaves out a file of an earlier commit that is not valid. Go through `stored_json` and `readable` for that: they let through what both versions refuse, and fail for what only this one cannot read. `contract_at` fails in the same way for a glob that this version cannot match for certain, because parsing a contract does not judge its globs.
 - **The rules of a range come from the commit that it is compared with.** A configuration there that cannot be read is refused with `VerifyRefConfigInvalid`. `decision_policy` falls back to the working tree in the same case, on purpose and in both versions: do not make one like the other.
 - `World` of `world_tests.blood` makes a history without a program of ari: `plan_in`, `start_in`, `pass_in`, `finish_in`, `accept_in` and the others write what ari would have written, `write_in` and `keep_record` write what somebody forged, `commit_world` commits it with any parents, and `check_out_world` puts the branch into the working tree. A commit has a time that the world gives it, so its hash is the same on every machine.
-- Add a history to `HISTORY_STORIES` and `tell_history` for a new question; the recording `verify-history` keeps every answer about it in full. `made_histories_tests.blood` throws histories and forges them, with a digest in the recording: `ARIADNE_ROUNDS=<n>` with `record.sh` compares n more.
+- Add a history to `HISTORY_STORIES` and `tell_history` for a new question; the recordings `verify-history*` keep every answer about it in full. `made_histories_tests.blood` throws histories and forges them, with a digest in the recording: `ARIADNE_ROUNDS=<n>` with `record.sh` compares n more.
+
+### Recomputing
+
+| TypeScript | Here |
+|------------|------|
+| `verify(root, mode, { notify })` | `verify(root, mode)?` with `VerifyMode` as `.Base(ref)`, `.All` or `.Local`; it needs `Workflow`, and its messages go to `Progress` |
+| `taskChanges`, `taskWindow` of `task-changes.ts` | `changes_of_task(ChangesInput)?`, `task_window(ChangesInput)?` |
+| `evidenceProblems`, `reproducibleGates` | the same names in snake case |
+| `planTask` with `plannedGate`, `settledGate` | `plan_task(..)?` gives a `TaskPlan`. A `PlannedGate` says in its `GateWork` what is left to do, and `settle_gate` does it, since a closure cannot be kept |
+| `scopeOutcome`, `lockedOutcome`, `companionScopes` | the same names in snake case; the trees that `locked_outcome` reads stay in the context |
+| `checkoutState`, `checkoutChange` | the same names; `CheckoutGuard` in the context holds the state before the first command and who changed it |
+| `coverage(..)` | `range_coverage(mut context, source, selected)?`; `is_coverage_refusal(tag)` knows the tags of a range that nobody can assign to tasks |
+| `signingSource`, `decisionReview` of `signatures.ts` | `signing_source(..)?`, `decision_review(..)?` |
+| `peopleGateFindings`, `reviewFindings`, `omittedGateProblems` | `person_findings`, `review_gate_findings`, `omitted_gate_problems` |
+| `recomputeTask`, `failingRuns` | the same names; `public_tail(text)?` is what a report may show of an output |
+
+- **Every plan is made before the first command starts**, since a command may change what git says. `settle_in_order` then goes through the tasks in the order in which they began.
+- `shared_run` starts a command once for all tasks that ask for it alike. After one that changed the checkout it gives `.None`, and the gate fails: whatever ran then would judge something else than the commit. A new way to start a command has to go through it, or through `guarded_start` and `note_change` like `regression_outcome`.
+- Ask for the trust of a configuration at both places: when a gate is planned, where a missing trust makes it attested, and once more right before its command starts.
+- `.Local` runs before each push and starts no command. `without_commands` takes those gates out and says so.
+- `tell_history`, `tell_people`, `tell_scope`, `tell_command`, `tell_coverage` and `tell_signed` make the histories whose whole reports `assert_same_reports` compares. Add a story to the list of its group; it starts a few hundred programs, and a test has 300 seconds, so a group has several tests with a recording each (`verify-history-<part>`, `verify-run-<part>`) and about a dozen stories. `assert_same_reports` makes a history once and also compares what both versions read in it, for the stories of `tell_history`. A story of `tell_command` may change its checkout, so each version gets a repository of its own. Nothing in a recording may be text of `git` or of a shell: a command of a story that fails prints its own words.
 
 ## Agents, the active task and its scope
 
