@@ -2,10 +2,12 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { renderScreen } from "../../testing";
 
 export const DEMO_CLI = `${import.meta.dir}/../fixtures/demo-cli.ts`;
 export const FAILURE_THEN_LATE_THROW = `${import.meta.dir}/../fixtures/failure-then-late-throw.ts`;
 export const GUIDED_CLI = `${import.meta.dir}/../fixtures/guided-cli.ts`;
+export const QUESTIONS_CLI = `${import.meta.dir}/../fixtures/questions-cli.ts`;
 export const STARTUP_FAILURE = `${import.meta.dir}/../fixtures/startup-failure.ts`;
 export const TIERS_CLI = `${import.meta.dir}/../fixtures/tiers-cli.ts`;
 export const UNFINISHED = `${import.meta.dir}/../fixtures/unfinished.ts`;
@@ -120,6 +122,7 @@ export function jsonDocument(value: unknown): string {
 export type DemoTerminal = {
   output(): string;
   raw(): string;
+  screen(): string[];
   waitFor(text: string, occurrence?: number): Promise<void>;
   press(keys: string): void;
   hangUp(): void;
@@ -127,6 +130,7 @@ export type DemoTerminal = {
 };
 
 export type TerminalOptions = {
+  columns?: number;
   env?: Record<string, string>;
   ignoreHangUp?: boolean;
   script?: string;
@@ -138,6 +142,7 @@ export type TerminalOptions = {
 export function demoInTerminal(
   argv: readonly string[],
   {
+    columns = TERMINAL_COLUMNS,
     env: extra = {},
     ignoreHangUp = false,
     script: cli = DEMO_CLI,
@@ -149,9 +154,9 @@ export function demoInTerminal(
   const decoder = new TextDecoder();
   let raw = "";
   const terminal = new Bun.Terminal({
-    cols: TERMINAL_COLUMNS,
+    cols: columns,
     data: (_terminal, data) => {
-      raw += decoder.decode(data);
+      raw += decoder.decode(data, { stream: true });
     },
     rows: TERMINAL_ROWS,
   });
@@ -179,6 +184,7 @@ export function demoInTerminal(
     hangUp: () => terminal.close(),
     output,
     raw: () => raw,
+    screen: () => renderScreen(raw, { columns, rows: TERMINAL_ROWS }),
     press: (keys) => {
       terminal.write(keys);
     },
