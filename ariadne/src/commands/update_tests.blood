@@ -29,6 +29,8 @@ priv struct UpdateStory {
     /// Whether the user-scope install of ari is there.
     installed: bool = false
     state: Option<str> = .None
+    /// A file stands in the place of ari's directory, so the answer of the registry cannot be kept.
+    blocked: bool = false
 }
 
 priv fn option_words(text: str) -> Vec<str> {
@@ -85,6 +87,8 @@ priv fn update_stories() -> Vec<UpdateStory> {
         UpdateStory { entry: BUN_ENTRY.clone(), args: [], state: .Some("{\"updates\":\"off\"}") },
         UpdateStory { entry: BUN_ENTRY.clone(), args: ["--json"], state: .Some("{\"updates\":\"off\"}") },
         UpdateStory { entry: BUN_ENTRY.clone(), args: ["--json"], vars: [("ARI_UPDATE_CHECK", "0")] },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: [], blocked: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--json"], blocked: true },
         UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, vars: [("PATH", "gone:./bin"), ("ARI_UPDATE_CHECK", "0")], installed: true },
         UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, vars: [("PATH", "bin"), ("ARI_UPDATE_CHECK", "0")], ari_version: "exit 4", installed: true },
         UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, vars: [("PATH", ""), ("ARI_UPDATE_CHECK", "0")], installed: true },
@@ -111,6 +115,7 @@ priv fn build_rig(root: str, story: UpdateStory, url: str) -> Vec<(str, str)> ne
     if !story.without.contains("ari") {
         put_program(std.path.join(bin, "ari"), "${head}if [ \"$$1\" = --version ]; then ${story.ari_version}; fi\nprintf '%s %s\\n' \"$$PWD\" \"$$*\" >>\"$$here/../logs/ari.log\"\n${story.ari_install}\n")?
     }
+    if story.blocked { put(std.path.join(home, ".ari"), "")? }
     if story.installed { put(std.path.join(home, ".ari/$USER_MANIFEST_FILE"), "{}\n")? }
     if story.state is .Some(text) { put(std.path.join(home, ".ari/$CLI_STATE_FILE"), text)? }
     let vars: Vec<(str, str)> = [("HOME", home.clone()), ("TMPDIR", home), ("PATH", bin), (REGISTRY_VARIABLE.clone(), "$url${story.reply}")]

@@ -7,6 +7,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same |
+| A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
 | Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
 ## Signals and programs

@@ -103,6 +103,9 @@ const unframed = (text: string) =>
     .replace(/^│\n/gm, "")
     .replace(/^[▲●] {2}/gm, "")
     .replace(PARSER_WORDS, OWN_WORDS);
+const WARNING = /^│\n▲ {2}.*\n/gm;
+const withoutWarnings = (text: string) => text.replace(WARNING, "");
+const warningsIn = (text: string) => (text.match(WARNING) ?? []).join("");
 const logOf = (root: string, name: string) => readOr(join(root, "logs", name), "").replaceAll(root, "<root>");
 
 function commandLine(story: CommandStory, version: string, control: string, url: string): string {
@@ -114,7 +117,8 @@ function commandLine(story: CommandStory, version: string, control: string, url:
   const env = Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, value ?? ""]));
   requireOwnHome(join(root, "home"), env);
   const ran = inEnvironment(["--preload", NO_WAY_OUT, file, "update", ...args], env, root);
-  const said = [ran.exitCode, ran.stdout, unframed(ran.stderr), logOf(root, "manager.log"), logOf(root, "ari.log")];
+  const errors = unframed(`${warningsIn(ran.stdout)}${ran.stderr}`);
+  const said = [ran.exitCode, withoutWarnings(ran.stdout), errors, logOf(root, "manager.log"), logOf(root, "ari.log")];
   const line = JSON.stringify([...said, asked(control)]);
   const shown = line.replaceAll(root, "<root>").replaceAll(url, REGISTRY_MARK).replaceAll(version, VERSION_MARK);
   return shown.replaceAll(TIME, "<time>").replaceAll(WHY, "$1 (<why>)");

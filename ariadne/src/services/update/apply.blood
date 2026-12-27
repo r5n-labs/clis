@@ -103,7 +103,7 @@ priv fn first_version(text: str) -> Option<str> {
             if digits == at { break }
             parts += 1
             at = digits
-            if parts == VERSION_NUMBERS || at >= text.len() || text.byte(at) != '.' { break }
+            if at >= text.len() || text.byte(at) != '.' { break }
             at += 1
         }
         if parts < VERSION_NUMBERS { continue }
