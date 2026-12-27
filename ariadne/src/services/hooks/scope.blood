@@ -76,7 +76,7 @@ priv fn scope_report(root: str, contract: Contract, changed: [str], kind: str) -
 
 /// `artifactsOf`: the designs that the pack of `contract` asks for; none when the pack cannot be read.
 priv fn artifacts_of(root: str, contract: Contract) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
-    let found = try resolve_pack(contract.pack, list_project_packs(root)?)
+    let found = try { resolve_pack(contract.pack, list_project_packs(root)?)? }
     match found {
         .Ok(pack) => design_artifacts(.Some(pack.clone()), contract.id),
         .Err(f) => if is_exit(f) { [] } else { fail f.clone() },

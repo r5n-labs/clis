@@ -137,7 +137,7 @@ priv fn hook_handler(agent: HookAgent, command: str, r: HookRegistration) -> std
     }
 }
 
-/// `parse` of an adapter: what `payload`, which the agent gave to the hook for `event`, says. `fallback` is
+/// `parse` of an adapter: what the object `payload`, which the agent gave to the hook for `event`, says. `fallback` is
 /// the working directory of ari. It fails when the payload hides what the agent is about to do.
 priv fn hook_input(agent: HookAgent, event: HookEvent, payload: std.json.Value, fallback: str) -> HookInput needs { clikit.Sys } fails { clikit.Fault } {
     let cwd = payload_cwd(payload, fallback)

@@ -37,9 +37,12 @@ priv fn project_at(mut finder: ProjectFinder, path: str) -> Option<u64> needs { 
 }
 
 /// `governing`: the places in `finder.projects` of all projects that govern the absolute `path`, from the
-/// inside out. A repository that the one around it does not ignore is part of it.
+/// inside out. A repository that the one around it does not ignore is part of it. A path that names its file
+/// by numbers is refused, because the file may be one that a project guards.
 priv fn governing_projects(mut finder: ProjectFinder, path: str) -> Vec<u64> needs { UserPlaces } fails { clikit.Fault } {
-    let directory = existing_directory(canonical_path(path))
+    let place = canonical_path(path)
+    if is_numbered_file(place) { fail exit_fault("ari cannot tell which file $path is", "Name the file by its path") }
+    let directory = existing_directory(place)
     if finder.governed.lookup(directory) is .Some(known) { return known }
     let out = governing_directory(mut finder, directory)?
     finder.governed.insert(directory, out.clone())

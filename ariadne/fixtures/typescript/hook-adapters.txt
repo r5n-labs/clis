@@ -1,0 +1,175 @@
+=== adapters
+["claude","Claude Code","verified",".claude/settings.json","grouped",{"autoMemoryEnabled":false},["before-edit","before-shell","after-tool","stop","pre-compact","session-start"]]
+["before-edit","PreToolUse","Edit|Write|NotebookEdit",30,{"command":"ari hook","onFailure":"block","timeout":30,"type":"command"}]
+["before-shell","PreToolUse","Bash|PowerShell|Monitor",30,{"command":"ari hook","onFailure":"block","timeout":30,"type":"command"}]
+["after-tool","PostToolUse","Edit|Write|NotebookEdit|Bash|PowerShell|Monitor",30,{"command":"ari hook","timeout":30,"type":"command"}]
+["stop","Stop",null,120,{"command":"ari hook","timeout":120,"type":"command"}]
+["pre-compact","PreCompact","manual|auto",120,{"command":"ari hook","timeout":120,"type":"command"}]
+["session-start","SessionStart","startup|resume|clear|compact|fork",30,{"command":"ari hook","timeout":30,"type":"command"}]
+claude before-edit allow ""
+claude before-edit deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+claude before-edit block "{\"decision\":\"block\",\"reason\":\"\"}"
+claude before-edit context "a\tb c"
+claude before-shell allow ""
+claude before-shell deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+claude before-shell block "{\"decision\":\"block\",\"reason\":\"\"}"
+claude before-shell context "a\tb c"
+claude after-tool allow ""
+claude after-tool deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+claude after-tool block "{\"decision\":\"block\",\"reason\":\"\"}"
+claude after-tool context "a\tb c"
+claude stop allow ""
+claude stop deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+claude stop block "{\"decision\":\"block\",\"reason\":\"\"}"
+claude stop context "a\tb c"
+claude pre-compact allow ""
+claude pre-compact deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+claude pre-compact block "{\"decision\":\"block\",\"reason\":\"\"}"
+claude pre-compact context "a\tb c"
+claude session-start allow ""
+claude session-start deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+claude session-start block "{\"decision\":\"block\",\"reason\":\"\"}"
+claude session-start context "a\tb c"
+["codex","Codex CLI","verified",".codex/hooks.json","grouped",{},["before-edit","before-shell","after-tool","stop","pre-compact","session-start"]]
+["before-edit","PreToolUse","^apply_patch$",30,{"command":"ari hook","statusMessage":"ari before-edit","timeout":30,"type":"command"}]
+["before-shell","PreToolUse","^Bash$",30,{"command":"ari hook","statusMessage":"ari before-shell","timeout":30,"type":"command"}]
+["after-tool","PostToolUse","^(Bash|apply_patch)$",30,{"command":"ari hook","statusMessage":"ari after-tool","timeout":30,"type":"command"}]
+["stop","Stop",null,120,{"command":"ari hook","statusMessage":"ari stop","timeout":120,"type":"command"}]
+["pre-compact","PreCompact","manual|auto",120,{"command":"ari hook","statusMessage":"ari pre-compact","timeout":120,"type":"command"}]
+["session-start","SessionStart","startup|resume|clear|compact|fork",30,{"command":"ari hook","statusMessage":"ari session-start","timeout":30,"type":"command"}]
+codex before-edit allow ""
+codex before-edit deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+codex before-edit block "{\"decision\":\"block\",\"reason\":\"\"}"
+codex before-edit context "a\tb c"
+codex before-shell allow ""
+codex before-shell deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+codex before-shell block "{\"decision\":\"block\",\"reason\":\"\"}"
+codex before-shell context "a\tb c"
+codex after-tool allow ""
+codex after-tool deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+codex after-tool block "{\"decision\":\"block\",\"reason\":\"\"}"
+codex after-tool context "a\tb c"
+codex stop allow "{}"
+codex stop deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+codex stop block "{\"decision\":\"block\",\"reason\":\"\"}"
+codex stop context "a\tb c"
+codex pre-compact allow ""
+codex pre-compact deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+codex pre-compact block "{\"decision\":\"block\",\"reason\":\"\"}"
+codex pre-compact context "a\tb c"
+codex session-start allow ""
+codex session-start deny "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}}"
+codex session-start block "{\"decision\":\"block\",\"reason\":\"\"}"
+codex session-start context "a\tb c"
+["gemini","Gemini CLI","verified",".gemini/settings.json","grouped",{},["before-edit","before-shell","after-tool","stop","pre-compact","session-start"]]
+["before-edit","BeforeTool","write_file|replace",30,{"command":"ari hook","name":"ari-before-edit","timeout":30000,"type":"command"}]
+["before-shell","BeforeTool","run_shell_command",30,{"command":"ari hook","name":"ari-before-shell","timeout":30000,"type":"command"}]
+["after-tool","AfterTool","write_file|replace|run_shell_command",30,{"command":"ari hook","name":"ari-after-tool","timeout":30000,"type":"command"}]
+["stop","AfterAgent","*",120,{"command":"ari hook","name":"ari-stop","timeout":120000,"type":"command"}]
+["pre-compact","PreCompress","*",120,{"command":"ari hook","name":"ari-pre-compact","timeout":120000,"type":"command"}]
+["session-start","SessionStart","*",30,{"command":"ari hook","name":"ari-session-start","timeout":30000,"type":"command"}]
+gemini before-edit allow ""
+gemini before-edit deny "{\"decision\":\"deny\",\"reason\":\"no \\\"way\\\"\\n<é>\"}"
+gemini before-edit block "{\"decision\":\"deny\",\"reason\":\"\"}"
+gemini before-edit context "{\"hookSpecificOutput\":{\"additionalContext\":\"a\\tb c\"}}"
+gemini before-shell allow ""
+gemini before-shell deny "{\"decision\":\"deny\",\"reason\":\"no \\\"way\\\"\\n<é>\"}"
+gemini before-shell block "{\"decision\":\"deny\",\"reason\":\"\"}"
+gemini before-shell context "{\"hookSpecificOutput\":{\"additionalContext\":\"a\\tb c\"}}"
+gemini after-tool allow ""
+gemini after-tool deny "{\"decision\":\"deny\",\"reason\":\"no \\\"way\\\"\\n<é>\"}"
+gemini after-tool block "{\"decision\":\"deny\",\"reason\":\"\"}"
+gemini after-tool context "{\"hookSpecificOutput\":{\"additionalContext\":\"a\\tb c\"}}"
+gemini stop allow ""
+gemini stop deny "{\"decision\":\"deny\",\"reason\":\"no \\\"way\\\"\\n<é>\"}"
+gemini stop block "{\"decision\":\"deny\",\"reason\":\"\"}"
+gemini stop context "{\"hookSpecificOutput\":{\"additionalContext\":\"a\\tb c\"}}"
+gemini pre-compact allow ""
+gemini pre-compact deny "{\"decision\":\"deny\",\"reason\":\"no \\\"way\\\"\\n<é>\"}"
+gemini pre-compact block "{\"decision\":\"deny\",\"reason\":\"\"}"
+gemini pre-compact context "{\"hookSpecificOutput\":{\"additionalContext\":\"a\\tb c\"}}"
+gemini session-start allow ""
+gemini session-start deny "{\"decision\":\"deny\",\"reason\":\"no \\\"way\\\"\\n<é>\"}"
+gemini session-start block "{\"decision\":\"deny\",\"reason\":\"\"}"
+gemini session-start context "{\"hookSpecificOutput\":{\"additionalContext\":\"a\\tb c\"}}"
+["cursor","Cursor","partial",".cursor/hooks.json","flat",{},["before-shell","after-tool","stop","pre-compact","session-start"]]
+["before-shell","beforeShellExecution",null,30,{"command":"ari hook","failClosed":true,"timeout":30}]
+["after-tool","afterFileEdit",null,30,{"command":"ari hook","timeout":30}]
+["stop","stop",null,120,{"command":"ari hook","timeout":120}]
+["pre-compact","preCompact",null,120,{"command":"ari hook","timeout":120}]
+["session-start","sessionStart",null,30,{"command":"ari hook","timeout":30}]
+cursor before-edit allow "{\"permission\":\"allow\"}"
+cursor before-edit deny "{\"agent_message\":\"no \\\"way\\\"\\n<é>\",\"permission\":\"deny\",\"user_message\":\"no \\\"way\\\"\\n<é>\"}"
+cursor before-edit block "{\"followup_message\":\"\"}"
+cursor before-edit context "{\"additional_context\":\"a\\tb c\"}"
+cursor before-shell allow "{\"permission\":\"allow\"}"
+cursor before-shell deny "{\"agent_message\":\"no \\\"way\\\"\\n<é>\",\"permission\":\"deny\",\"user_message\":\"no \\\"way\\\"\\n<é>\"}"
+cursor before-shell block "{\"followup_message\":\"\"}"
+cursor before-shell context "{\"additional_context\":\"a\\tb c\"}"
+cursor after-tool allow "{}"
+cursor after-tool deny "{\"agent_message\":\"no \\\"way\\\"\\n<é>\",\"permission\":\"deny\",\"user_message\":\"no \\\"way\\\"\\n<é>\"}"
+cursor after-tool block "{\"followup_message\":\"\"}"
+cursor after-tool context "{\"additional_context\":\"a\\tb c\"}"
+cursor stop allow "{}"
+cursor stop deny "{\"agent_message\":\"no \\\"way\\\"\\n<é>\",\"permission\":\"deny\",\"user_message\":\"no \\\"way\\\"\\n<é>\"}"
+cursor stop block "{\"followup_message\":\"\"}"
+cursor stop context "{\"additional_context\":\"a\\tb c\"}"
+cursor pre-compact allow "{}"
+cursor pre-compact deny "{\"agent_message\":\"no \\\"way\\\"\\n<é>\",\"permission\":\"deny\",\"user_message\":\"no \\\"way\\\"\\n<é>\"}"
+cursor pre-compact block "{\"followup_message\":\"\"}"
+cursor pre-compact context "{\"additional_context\":\"a\\tb c\"}"
+cursor session-start allow "{}"
+cursor session-start deny "{\"agent_message\":\"no \\\"way\\\"\\n<é>\",\"permission\":\"deny\",\"user_message\":\"no \\\"way\\\"\\n<é>\"}"
+cursor session-start block "{\"followup_message\":\"\"}"
+cursor session-start context "{\"additional_context\":\"a\\tb c\"}"
+["copilot","GitHub Copilot CLI","partial",".github/hooks/ari.json","flat",{},["before-shell","stop","pre-compact","session-start"]]
+["before-shell","preToolUse","bash|powershell",30,{"bash":"ari hook","matcher":"bash|powershell","powershell":"ari hook","timeoutSec":30,"type":"command"}]
+["stop","agentStop",null,120,{"bash":"ari hook","powershell":"ari hook","timeoutSec":120,"type":"command"}]
+["pre-compact","preCompact",null,120,{"bash":"ari hook","powershell":"ari hook","timeoutSec":120,"type":"command"}]
+["session-start","sessionStart",null,30,{"bash":"ari hook","powershell":"ari hook","timeoutSec":30,"type":"command"}]
+copilot before-edit allow "{\"permissionDecision\":\"allow\"}"
+copilot before-edit deny "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}"
+copilot before-edit block "{\"decision\":\"block\",\"reason\":\"\"}"
+copilot before-edit context "{\"additionalContext\":\"a\\tb c\"}"
+copilot before-shell allow "{\"permissionDecision\":\"allow\"}"
+copilot before-shell deny "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}"
+copilot before-shell block "{\"decision\":\"block\",\"reason\":\"\"}"
+copilot before-shell context "{\"additionalContext\":\"a\\tb c\"}"
+copilot after-tool allow ""
+copilot after-tool deny "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}"
+copilot after-tool block "{\"decision\":\"block\",\"reason\":\"\"}"
+copilot after-tool context "{\"additionalContext\":\"a\\tb c\"}"
+copilot stop allow ""
+copilot stop deny "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}"
+copilot stop block "{\"decision\":\"block\",\"reason\":\"\"}"
+copilot stop context "{\"additionalContext\":\"a\\tb c\"}"
+copilot pre-compact allow ""
+copilot pre-compact deny "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}"
+copilot pre-compact block "{\"decision\":\"block\",\"reason\":\"\"}"
+copilot pre-compact context "{\"additionalContext\":\"a\\tb c\"}"
+copilot session-start allow ""
+copilot session-start deny "{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"no \\\"way\\\"\\n<é>\"}"
+copilot session-start block "{\"decision\":\"block\",\"reason\":\"\"}"
+copilot session-start context "{\"additionalContext\":\"a\\tb c\"}"
+claude ok "Claude Code"
+codex ok "Codex CLI"
+gemini ok "Gemini CLI"
+cursor ok "Cursor"
+copilot ok "GitHub Copilot CLI"
+git refused "git hooks run 'ari scope --staged' and 'ari verify' directly" | "Run 'ari install --git-hooks'"
+amp refused "Amp hooks run only as in-process plugins, which ari does not ship" | "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI"
+opencode refused "OpenCode hooks run only as in-process plugins, which ari does not ship" | "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI"
+ refused "Unknown agent \"\"" | "Choose one of: claude, codex, gemini, cursor, copilot"
+Claude refused "Unknown agent \"Claude\"" | "Choose one of: claude, codex, gemini, cursor, copilot"
+before-edit true true
+before-shell true true
+after-tool true false
+stop true false
+pre-compact true false
+session-start true false
+before-edit true true
+stop true false
+ false false
+Stop false false
+beforeEdit false false
+toString false false
