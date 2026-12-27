@@ -315,10 +315,18 @@ recordedKeys [".claude/settings.json"]
 ok {}
 recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
 ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
 uninstall ["claude"]
 ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
 forgetKeys ["more"]
 ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
 forgetKeys ["none"]
 ok nothing
 put ["files/state/settings-keys.json","[]"]
@@ -329,10 +337,18 @@ recordedKeys [".claude/settings.json"]
 ok {}
 recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
 ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
 uninstall ["claude"]
 ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
 forgetKeys ["more"]
 ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
 forgetKeys ["none"]
 ok nothing
 put ["files/state/settings-keys.json","[{\"a\":1}]"]
@@ -343,10 +359,18 @@ recordedKeys [".claude/settings.json"]
 ok {}
 recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
 ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
 uninstall ["claude"]
 ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
 forgetKeys ["more"]
 ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
 forgetKeys ["none"]
 ok nothing
 put ["files/state/settings-keys.json","{\".claude/settings.json\":[false]}"]
@@ -357,10 +381,18 @@ recordedKeys [".claude/settings.json"]
 ok {"0":false}
 recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
 ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
 uninstall ["claude"]
 ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
 forgetKeys ["more"]
 ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
 forgetKeys ["none"]
 ok nothing
 put ["files/state/settings-keys.json","{\".claude/settings.json\":7}"]
@@ -371,13 +403,21 @@ recordedKeys [".claude/settings.json"]
 ok {}
 recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
 ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
 uninstall ["claude"]
 ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
 forgetKeys ["more"]
 ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
 forgetKeys ["none"]
 ok nothing
-put ["files/state/settings-keys.json","{\"other\":{\"a\":{\"b\":1}},\"__proto__\":{\"x\":1}}"]
+put ["files/state/settings-keys.json","{\"other\":7,\".claude/settings.json\":{\"model\":\"opus\"}}"]
 ok nothing
 put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
 ok nothing
@@ -385,10 +425,18 @@ recordedKeys [".claude/settings.json"]
 ok {}
 recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
 ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
 uninstall ["claude"]
 ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
 forgetKeys ["more"]
 ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
 forgetKeys ["none"]
 ok nothing
 put ["files/state/settings-keys.json","{\".claude/settings.json\":{\"autoMemoryEnabled\":true,\"model\":\"opus\"}}"]
@@ -399,10 +447,40 @@ recordedKeys [".claude/settings.json"]
 ok {"autoMemoryEnabled":true,"model":"opus"}
 recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
 ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
 uninstall ["claude"]
 ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
 forgetKeys ["more"]
 ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
+forgetKeys ["none"]
+ok nothing
+put ["files/state/settings-keys.json","{\"other\":{\"a\":{\"b\":1}},\"__proto__\":{\"x\":1}}"]
+ok nothing
+put ["files/project/.claude/settings.json","{\"model\":\"opus\",\"autoMemoryEnabled\":false}"]
+ok nothing
+recordedKeys [".claude/settings.json"]
+ok {}
+recordKeys ["more",{"b":[1,{"c":null}],"a":0}]
+ok nothing
+recordKeys ["more",{"c":true,"b":2}]
+ok nothing
+recordedKeys ["more"]
+ok {"a":0,"b":2,"c":true}
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+recordKeys ["third",{"k":[]}]
+ok nothing
+forgetKeys ["more"]
+ok nothing
+recordedKeys ["third"]
+ok {"k":[]}
 forgetKeys ["none"]
 ok nothing
 put ["files/state/hooks.json","{"]
@@ -571,14 +649,14 @@ files/home/.codex open directory
 files/home/.gemini link ../elsewhere
 files/project open directory
 files/project/.claude open directory
-files/project/.claude/settings.json open "{\"autoMemoryEnabled\":false}"
+files/project/.claude/settings.json open "{\"model\":\"opus\",\"autoMemoryEnabled\":false}"
 files/project/.cursor open directory
 files/project/.cursor/hooks.json link ../made-by-ari.json
 files/project/team.json open "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n"
 files/state open directory
 files/state/folder.json open directory
 files/state/hooks.json private "{\"c\":{\"installed\":\"é\\n\",\"original\":null}}\n"
-files/state/settings-keys.json private "{}\n"
+files/state/settings-keys.json private "{\"other\":{\"a\":{\"b\":1}},\"third\":{\"k\":[]}}\n"
 files/ways open directory
 files/ways/first open directory
 files/ways/second link first

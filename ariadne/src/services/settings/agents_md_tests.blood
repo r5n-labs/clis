@@ -58,7 +58,7 @@ test "agents-md: the block is put into AGENTS.md as in TypeScript, and the text 
         let t = std.r#test.TempDir.with_prefix("ariadne-agents-blocks")?
         defer std.r#test.TempDir.close_quiet(move t)
         let block = agents_block_text(.None)?
-        let texts: Vec<str> = ["", "# Rules", "# Rules\n", "# Rules\r\n", "# Rules\r\n\r\ntext", block.clone(), "# Rules\n\n$block\n## Footer\n", "$block$block", "```\n$block```\n", "```\n$block"]
+        let texts: Vec<str> = ["", "# Rules", "# Rules\n", "# Rules\r\n", "# Rules\r\n\r\ntext", block.clone(), "# Rules\n\n$block\n## Footer\n", "$block$block", "```\n$block```\n", "```\n$block", "```a`b\n$block```\n", "~~~a`b\n$block~~~\n", "```\r\n$block```\r\ntext\r\n"]
         for text in thrown_texts(71, RECORDED_BLOCKS, BLOCK_PIECES, 12) { texts.push(text.clone()) }
         let lines: Vec<str> = [block_line(.None)]
         let asked: Vec<std.json.Value> = [.Null]

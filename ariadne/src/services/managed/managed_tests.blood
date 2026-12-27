@@ -233,13 +233,17 @@ priv fn broken_story() -> Vec<std.json.Value> fails { std.json.Bad } {
     out.push(plain_step("remove", "$TEST_PROJECT/team.json"))
     for act in ["plan", "install", "uninstall", "install"] { out.push(plain_step(act, "claude")) }
     out.push(removal_step("removeAgent", "claude", "links", true))
-    for text in ["{", "[]", "[{\"a\":1}]", "{\".claude/settings.json\":[false]}", "{\".claude/settings.json\":7}", "{\"other\":{\"a\":{\"b\":1}},\"__proto__\":{\"x\":1}}", "{\".claude/settings.json\":{\"autoMemoryEnabled\":true,\"model\":\"opus\"}}"] {
+    for text in ["{", "[]", "[{\"a\":1}]", "{\".claude/settings.json\":[false]}", "{\".claude/settings.json\":7}", "{\"other\":7,\".claude/settings.json\":{\"model\":\"opus\"}}", "{\".claude/settings.json\":{\"autoMemoryEnabled\":true,\"model\":\"opus\"}}", "{\"other\":{\"a\":{\"b\":1}},\"__proto__\":{\"x\":1}}"] {
         out.push(text_step("put", "$TEST_STATE/settings-keys.json", text))
         out.push(text_step("put", claude, "{\"model\":\"opus\",\"autoMemoryEnabled\":false}"))
         out.push(plain_step("recordedKeys", ".claude/settings.json"))
         out.push(js_list([clikit.str_json("recordKeys"), clikit.str_json("more"), parse_js("{\"b\":[1,{\"c\":null}],\"a\":-0}")?]))
+        out.push(js_list([clikit.str_json("recordKeys"), clikit.str_json("more"), parse_js("{\"c\":true,\"b\":2}")?]))
+        out.push(plain_step("recordedKeys", "more"))
         out.push(plain_step("uninstall", "claude"))
+        out.push(js_list([clikit.str_json("recordKeys"), clikit.str_json("third"), parse_js("{\"k\":[]}")?]))
         out.push(plain_step("forgetKeys", "more"))
+        out.push(plain_step("recordedKeys", "third"))
         out.push(plain_step("forgetKeys", "none"))
     }
     for text in ["{", "[]", "[{\"installed\":\"x\",\"original\":null}]", "{\"a\":{\"installed\":\"x\"}}", "{\"a\":{\"installed\":7,\"original\":null}}", "{\"a\":{\"installed\":\"x\",\"original\":null,\"more\":1},\"b\":{\"original\":\"o\",\"installed\":\"i\"}}", "{\"a\":{\"installed\":\"x\",\"original\":false}}"] {

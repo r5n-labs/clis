@@ -50,6 +50,9 @@ priv fn git_hook_scenarios() -> Vec<GitScenario> {
     let out: Vec<GitScenario> = []
     for (name, script) in hooks { out.push(GitScenario { name: name.clone(), script: "$BARE_HOOKS$script", questions: HOOK_STEPS }) }
     for (name, script) in managers { out.push(GitScenario { name: name.clone(), script: "$BARE_HOOKS$script", questions: MANAGER_STEPS }) }
+    let own = git_hook_script("pre-commit") ?? ""
+    out.push(GitScenario { name: "own-without-permission", script: "${BARE_HOOKS}mkdir .git/hooks\ncat >.git/hooks/pre-commit <<'END'\n${own}END\n", questions: HOOK_STEPS })
+    out.push(GitScenario { name: "hooks-path-empty", script: "${BARE_HOOKS}git config core.hooksPath ''\n", questions: "[[\"gitHookManager\"]]" })
     out.push(GitScenario {
         name: "main-tree", script: "${BARE_HOOKS}git commit -q --allow-empty -m one\ngit worktree add -q ../linked-tree\n",
         questions: "[[\"gitHooksDirectory\"]]",
