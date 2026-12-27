@@ -45,6 +45,7 @@ import { trustQueries } from "./reference-trust";
 import { updateQueries } from "./reference-update";
 import { valueQueries } from "./reference-values";
 import { verifyQueries } from "./reference-verify";
+import { watchQueries } from "./reference-watch";
 import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
@@ -95,6 +96,7 @@ const queries: Record<string, Query> = {
   ...updateQueries,
   ...valueQueries,
   ...verifyQueries,
+  ...watchQueries,
   ...workflowQueries,
   ...yamlQueries,
 };

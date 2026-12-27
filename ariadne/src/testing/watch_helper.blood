@@ -1,0 +1,28 @@
+namespace ariadne
+
+priv const NOTIFY_CAUSES: [(str, NotifyCause); 7] = [
+    ("trust", .Trust), ("start", .Start), ("exit", .Exit), ("timeout", .Timeout), ("error", .Error), ("lock", .Lock), ("queue", .Queue),
+]
+
+/// What a watch of the checkout `root` looks at, a line for each part.
+priv fn show_watched(root: str, diverged: bool) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let whole = canonical_or_given(root)?
+    let watched = WatchedState { root: whole.clone(), paths: run_paths(whole)?, branch: DEFAULT_RUN_BRANCH.clone(), diverged }
+    let _ = clikit.write_stdout("${std.text.join(watch_signature_lines(watched)?, "\n")}\n")
+}
+
+/// Delivers what is due as a watch of the checkout `root` does between two passes, and tells what came of it and
+/// whether something is still due.
+priv fn show_delivery(root: str) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let whole = canonical_or_given(root)?
+    let paths = run_paths(whole)?
+    let delivery: std.json.Value = if deliver_queued(whole, paths, read_ari_config(whole)?)? is .Some(own) { delivery_json(own) } else { .Null }
+    let due = are_notifications_due(paths, std.sys.Clock.wall())?
+    let _ = clikit.write_stdout("${compact_json(js_object([("delivery", delivery), ("due", .Bool(due))]))}\n")
+}
+
+priv fn delivery_json(delivery: Delivery) -> std.json.Value {
+    let failures: Vec<std.json.Value> = []
+    for one in delivery.failures { failures.push(js_object([("cause", clikit.str_json(name_of(NOTIFY_CAUSES, one.cause))), ("warning", clikit.str_json(one.warning))])) }
+    js_object([("delivered", count_json(delivery.delivered)), ("failures", js_list(failures))])
+}

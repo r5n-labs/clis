@@ -1,0 +1,258 @@
+namespace ariadne
+
+priv const WATCH_BEGAN: str = "2026-12-11T10:00:00.000Z"
+priv const SCRIPT_OVER: str = "the script is over"
+priv const SCRIPT_INTERVALS: [u64; 5] = [5, 60, 450, 900, 3600]
+priv const SCRIPT_REFUSALS: [str; 4] = [
+    "{\"error\":{\"_tag\":\"RunInTaskWorktree\",\"message\":\"Not here\",\"hint\":\"Go up\",\"exitCode\":2}}", "{\"error\":{\"_tag\":\"Exit\",\"message\":\"No\",\"hint\":null}}",
+    "{\"error\":{\"_tag\":\"UsageError\",\"message\":\"No\",\"exitCode\":300}}", "{\"error\":{\"_tag\":\"Exit\",\"message\":\"No\",\"exitCode\":1.5}}",
+]
+priv const SCRIPT_NOISE: [str; 10] = [
+    "", "{", "[]", "null", "7", "{\"error\":3}", "{\"error\":{\"_tag\":\"Exit\"}}", "{\"error\":{\"_tag\":\"Exit\",\"message\":\"No\",\"hint\":4}}", "{\"version\":1}", "{}",
+]
+
+/// What a scripted watch sees now, and what it has done.
+priv struct SeenWatch {
+    passes: u64 = 0
+    waits: u64 = 0
+    interval: u64 = DEFAULT_WATCH_INTERVAL_SECONDS
+    signature: str = "initial"
+    problem: Option<str> = .None
+    due: bool = false
+    delivery: Option<Delivery> = .None
+    lines: Vec<str> = []
+}
+
+/// A watch whose passes print what stands in the `passes` of `script`. Each pass and each of its `waits` may change what
+/// the watch sees, and a wait takes its time on the clock. `seen` takes what it does.
+priv layer WatchDeps.Scripted(script: std.json.Value, seen: std.sync.Shared<std.sync.Mutex<SeenWatch>>, began: i64): WatchDeps needs { std.sys.Clock } {
+    fn settings() -> WatchSettings fails { clikit.Fault } {
+        std.sync.Shared.with_mutex<SeenWatch, WatchSettings>(seen, |mut s: SeenWatch| -> WatchSettings { scripted_settings(s) })
+    }
+    fn signature(_branch: str, diverged: bool) -> str fails { clikit.Fault } {
+        std.sync.Shared.with_mutex<SeenWatch, str>(seen, |mut s: SeenWatch| -> str {
+            s.lines.push("look $diverged")
+            s.signature.clone()
+        })
+    }
+    fn pass() -> PassResult fails { clikit.Fault } {
+        let at = std.sync.Shared.with_mutex<SeenWatch, u64>(seen, |mut s: SeenWatch| -> u64 { s.passes += 1; s.passes - 1 })
+        let entry = scripted_entry(script, "passes", at)?
+        let now = wall_ms() - began
+        std.sync.Shared.with_mutex<SeenWatch, ()>(seen, |mut s: SeenWatch| {
+            s.lines.push("pass at $now")
+            change_seen(mut s, entry)
+        })
+        read_pass_result(member_text(entry, "text"), if field(entry, "exitCode") is .Some(code) { code.as_i64() ?? 0 } else { 0 })
+    }
+    fn has_notifications_due() -> bool fails { clikit.Fault } { std.sync.Shared.with_mutex<SeenWatch, bool>(seen, |mut s: SeenWatch| -> bool { s.due }) }
+    fn deliver(_config: AriConfig) -> Option<Delivery> fails { clikit.Fault } {
+        let now = wall_ms() - began
+        std.sync.Shared.with_mutex<SeenWatch, Option<Delivery>>(seen, |mut s: SeenWatch| -> Option<Delivery> {
+            s.lines.push("deliver at $now")
+            s.delivery.clone()
+        })
+    }
+    fn wait(ms: u64) fails { clikit.Fault } {
+        let at = std.sync.Shared.with_mutex<SeenWatch, u64>(seen, |mut s: SeenWatch| -> u64 { s.waits += 1; s.waits - 1 })
+        let entry = scripted_entry(script, "waits", at)?
+        std.sys.Clock.sleep(std.time.Duration { ns: (ms * NS_PER_MS).to_i64() })
+        std.sync.Shared.with_mutex<SeenWatch, ()>(seen, |mut s: SeenWatch| {
+            s.lines.push("wait $ms")
+            change_seen(mut s, entry)
+        })
+    }
+    fn tell(line: str) { std.sync.Shared.with_mutex<SeenWatch, ()>(seen, |mut s: SeenWatch| { s.lines.push("tell $line") }) }
+}
+
+priv fn scripted_settings(s: SeenWatch) -> WatchSettings {
+    if s.problem is .Some(why) { return .Problem(why.clone()) }
+    let config = AriConfig {}
+    config.run.watch_interval_seconds = s.interval
+    config.run.notify = .Some(RunNotify { command: ["true"], env: [], timeout_seconds: 1 })
+    .Loaded(config)
+}
+
+/// The entry `at` of the list `name` of `script`.
+priv fn scripted_entry(script: std.json.Value, name: str, at: u64) -> std.json.Value fails { clikit.Fault } {
+    let entries: Vec<std.json.Value> = if field(script, name) is .Some(list) { items_of(list) } else { [] }
+    if at >= entries.len() { fail plain_fault(SCRIPT_OVER) }
+    copied(entries[at])
+}
+
+/// Changes what `entry` names.
+priv fn change_seen(mut s: SeenWatch, entry: std.json.Value) {
+    if field(entry, "signature") is .Some(own) { s.signature = own.as_str() ?? "" }
+    if field(entry, "problem") is .Some(own) { s.problem = own.as_str() }
+    if field(entry, "due") is .Some(own) { s.due = own.as_bool() ?? false }
+    if field(entry, "interval") is .Some(own) { s.interval = own.as_u64() ?? 0 }
+    if field(entry, "delivery") is .Some(own) { s.delivery = if own.is_null() { .None } else { .Some(scripted_delivery(own)) } }
+}
+
+priv fn scripted_delivery(v: std.json.Value) -> Delivery {
+    let out = Delivery { delivered: if field(v, "delivered") is .Some(n) { n.as_u64() ?? 0 } else { 0 } }
+    let failures: Vec<std.json.Value> = if field(v, "failures") is .Some(list) { items_of(list) } else { [] }
+    for one in failures {
+        for (name, cause) in NOTIFY_CAUSES { if name == member_text(one, "cause") { out.failures.push(NotifyFailure { cause, warning: member_text(one, "warning") }) } }
+    }
+    out
+}
+
+/// What a watch does with `script`, a line for each act, and how it ends.
+priv fn played_watch(script: std.json.Value) -> Vec<str> fails { std.Malformed } {
+    let began = std.time.parse_rfc3339(WATCH_BEGAN)?
+    let seen: std.sync.Shared<std.sync.Mutex<SeenWatch>> = std.sync.Shared.new_mutex<SeenWatch>(SeenWatch {})
+    provide { std.sim.SimClockStore() } {
+        std.sim.ClockCtrl.set_wall_base(began.ns)
+        provide { std.sim.SimClock } {
+            let ended = play_passes(script, seen, began.ns / NS_PER_MS.to_i64())
+            let lines = std.sync.Shared.with_mutex<SeenWatch, Vec<str>>(seen, |mut s: SeenWatch| -> Vec<str> { s.lines.clone() })
+            std.sync.Shared.release_mutex<SeenWatch>(move seen)
+            lines.push(match ended {
+                .Ok(result) => watch_end_line(result),
+                .Err(f) => if f.message == SCRIPT_OVER { "over" } else { "refused ${f.tag} ${f.message} | ${f.hint} | ${f.code}" },
+            })
+            lines
+        }
+    }
+}
+
+priv fn play_passes(script: std.json.Value, seen: std.sync.Shared<std.sync.Mutex<SeenWatch>>, began: i64) -> Result<WatchResult, clikit.Fault> needs { std.sys.Clock } {
+    provide { WatchDeps.Scripted(script, seen, began) } { try watch_loop(.None) }
+}
+
+priv fn watch_end_line(result: WatchResult) -> str {
+    let told = watch_result_json(result)
+    let summary: str = if field(told, "watch") is .Some(own) { compact_json(own) } else { "" }
+    "ended $summary ${if result.report is .Some(report) { report.run.clone() } else { "null" }}"
+}
+
+test "watch: passes follow each other, wait and end as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("watch-loop")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-watch-loop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let quiet = pass_entry(scripted_report([]), 0, [])
+        let worked = pass_entry(scripted_report([scripted_task("a", .Integrated, 1)]), 0, [])
+        let away = pass_entry(scripted_report([scripted_task("a", .Unavailable, 2)]), 0, [])
+        let failed = pass_entry(ended_report(.Failed, .Some("The disk is full")), 1, [])
+        let crashed = pass_entry("", 137, [])
+        let busy = pass_entry("{\"error\":{\"_tag\":\"RunInProgress\",\"message\":\"Run 1 works\",\"hint\":\"Wait\",\"exitCode\":1}}", 1, [])
+        let (seen, still): (std.json.Value, std.json.Value) = (js_object([("signature", clikit.str_json("changed"))]), js_object([]))
+        let scripts: Vec<(str, Vec<std.json.Value>, Vec<std.json.Value>)> = [
+            ("changes", [quiet.clone(), worked.clone(), quiet.clone()], [still.clone(), seen.clone(), still.clone()]),
+            ("work", [worked.clone(), pass_entry(scripted_report([scripted_task("a", .Integrated, 1)]), 0, [("signature", clikit.str_json("moved"))]), quiet.clone()], [still.clone(), still.clone()]),
+            ("skipped", [pass_entry(scripted_report([scripted_task("a", .Skipped, 2), scripted_task("b", .Skipped, 0)]), 0, [("signature", clikit.str_json("moved"))])], [still.clone(), still.clone()]),
+            ("unavailable", [away.clone(), away.clone(), quiet.clone()], [js_object([("interval", count_json(450))]), still.clone(), still.clone(), still.clone(), still.clone(), still.clone()]),
+            ("failing", copies_of(failed, 9), copies_of(js_object([("interval", count_json(900))]), 24)),
+            ("recovers", [failed.clone(), failed.clone(), quiet.clone(), failed.clone(), crashed.clone(), seen_pass(failed)], copies_of(still, 9)),
+            ("refused-for-now", [busy.clone(), busy.clone(), quiet.clone()], copies_of(still, 4)),
+            ("stopped", [quiet.clone(), pass_entry(ended_report(.Finished, .Some("codex could not start")), 1, [])], [seen.clone()]),
+        ]
+        for (title, passes, waits) in scripts {
+            let script = js_object([("passes", js_list(passes.clone())), ("waits", js_list(waits.clone()))])
+            let expected = answer(mut r, title, t.path(), "watch-loop", [given_json(t.path(), script)?])?
+            assert_same(title, expected, std.text.join(played_watch(script)?, "\n"))
+        }
+        for (title, waits) in [
+            ("problem", r#"[{"problem":"no pack"},{},{"problem":"no agent"},{"interval":5,"problem":null},{"signature":"x"},{"problem":"no pack"},{}]"#),
+            ("delivery", r#"[{"due":true},{"delivery":{"delivered":2,"failures":[]}},{"delivery":{"delivered":1,"failures":[{"cause":"exit","warning":"exited 1"},{"cause":"queue","warning":"full"}]}},{"delivery":{"delivered":0,"failures":[{"cause":"exit","warning":"exited 2"}]}},{"delivery":{"delivered":0,"failures":[]}},{"delivery":{"delivered":0,"failures":[{"cause":"exit","warning":"exited 3"}]}},{"due":false},{}]"#),
+        ] {
+            let script = js_object([("passes", js_list(copies_of(quiet, 3))), ("waits", std.json.Value.parse(waits)?)])
+            let expected = answer(mut r, title, t.path(), "watch-loop", [given_json(t.path(), script)?])?
+            assert_same(title, expected, std.text.join(played_watch(script)?, "\n"))
+        }
+        close_recording(r)?
+    }
+}
+
+test "watch: made passes give the acts of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("watch-loops")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-watch-loops")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let scripts: Vec<std.json.Value> = []
+        for i in 0..1_000 {
+            let g = std.rand.seeded(500 + i)
+            scripts.push(thrown_watch_script(mut g))
+        }
+        let told: Vec<str> = []
+        for script in scripts { told.push(compact_json(texts_json(played_watch(script)?))) }
+        assert_same_digests(mut r, "made", "watch-loops", t.path(), js_list(scripts.clone()), scripts.map({ one => compact_json(one) }), told)?
+        close_recording(r)?
+    }
+}
+
+priv fn scripted_task(id: str, outcome: QueueOutcome, turns: u64) -> ReportTask {
+    ReportTask { id: id.clone(), outcome, totals: LedgerTotals { turn_count: turns } }
+}
+
+priv fn scripted_report(tasks: [ReportTask]) -> str {
+    compact_json(queue_report_json(QueueReport { run: "20261211T100000000Z", state: .Finished, root: "/work/project", branch: "ari/integration", started_at: WATCH_BEGAN.clone(), tasks: tasks.to_vec() }, .Made))
+}
+
+priv fn ended_report(state: QueueState, reason: Option<str>) -> str {
+    compact_json(queue_report_json(QueueReport { run: "20261211T110000000Z", state, reason: reason.clone(), root: "/work/project", branch: "ari/integration", started_at: WATCH_BEGAN.clone() }, .Made))
+}
+
+/// A pass that prints `text` and changes `more`.
+priv fn pass_entry(text: str, exit_code: i64, more: [(str, std.json.Value)]) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("text", clikit.str_json(text)), ("exitCode", std.json.Value.from_i64(exit_code))]
+    for (name, value) in more { members.push((name.clone(), copied(value))) }
+    js_object(members)
+}
+
+/// `pass`, after which the watch sees something new.
+priv fn seen_pass(pass: std.json.Value) -> std.json.Value {
+    pass_entry(member_text(pass, "text"), 1, [("signature", clikit.str_json("seen")), ("interval", count_json(5))])
+}
+
+priv fn copies_of(v: std.json.Value, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count { out.push(copied(v)) }
+    out
+}
+
+/// A watch over so few signatures and intervals that they meet.
+priv fn thrown_watch_script(mut g: std.rand.Rng) -> std.json.Value {
+    let (passes, waits): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for _ in 0..(1 + g.below(7)) { passes.push(pass_entry(thrown_pass_text(mut g), g.below(3).to_i64(), thrown_change(mut g))) }
+    for _ in 0..(2 + g.below(12)) { waits.push(js_object(thrown_change(mut g))) }
+    js_object([("passes", js_list(passes)), ("waits", js_list(waits))])
+}
+
+priv fn thrown_pass_text(mut g: std.rand.Rng) -> str {
+    match g.below(24) {
+        0 => SCRIPT_REFUSALS[g.below(SCRIPT_REFUSALS.len)].clone(),
+        1 | 2 | 3 => SCRIPT_NOISE[g.below(SCRIPT_NOISE.len)].clone(),
+        4 | 5 | 6 => "{\"error\":{\"_tag\":\"${RETRIED_TAGS[g.below(RETRIED_TAGS.len)]}\",\"message\":\"Refused ${g.below(2)}\",\"exitCode\":1}}",
+        _ => compact_json(queue_report_json(thrown_watch_report(mut g), .Made)),
+    }
+}
+
+priv fn thrown_watch_report(mut g: std.rand.Rng) -> QueueReport {
+    let report = QueueReport { run: "20261211T10000000${g.below(9)}Z", state: .Finished, root: "/work/project", branch: "ari/integration", started_at: WATCH_BEGAN.clone(), diverged: g.below(4) == 0 }
+    if g.below(4) == 0 { report.state = if g.below(3) == 0 { .Interrupted } else { .Failed } }
+    if g.below(if report.state == .Finished { 12 } else { 2 }) == 0 { report.reason = .Some("Reason ${g.below(2)}") }
+    for i in 0..g.below(4) {
+        let task = scripted_task("t$i", QUEUE_OUTCOMES[g.below(QUEUE_OUTCOMES.len)].1, g.below(3))
+        if g.below(3) == 0 { task.action = .Some(PersonAction { cwd: "/w/t$i", command: "ari next" }) }
+        report.tasks.push(task)
+    }
+    if g.below(4) == 0 { report.recovered.push(Recovered { id: .Some("t0"), kind: RECOVERED_KINDS[g.below(RECOVERED_KINDS.len)].1, detail: "it" }) }
+    report
+}
+
+priv fn thrown_change(mut g: std.rand.Rng) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    if g.below(3) == 0 { out.push(("signature", clikit.str_json("s${g.below(3)}"))) }
+    if g.below(5) == 0 { out.push(("problem", if g.below(3) == 0 { clikit.str_json("problem ${g.below(2)}") } else { .Null })) }
+    if g.below(3) == 0 { out.push(("due", .Bool(g.below(3) > 0))) }
+    if g.below(4) == 0 { out.push(("interval", count_json(SCRIPT_INTERVALS[g.below(SCRIPT_INTERVALS.len)]))) }
+    if g.below(3) == 0 {
+        let failures: Vec<std.json.Value> = []
+        for _ in 0..g.below(3) { failures.push(js_object([("cause", clikit.str_json(NOTIFY_CAUSES[g.below(NOTIFY_CAUSES.len)].0)), ("warning", clikit.str_json("warning ${g.below(9)}"))])) }
+        out.push(("delivery", if g.below(5) == 0 { .Null } else { js_object([("delivered", count_json(g.below(3))), ("failures", js_list(failures))]) }))
+    }
+    out
+}

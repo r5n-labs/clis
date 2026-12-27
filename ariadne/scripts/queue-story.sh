@@ -85,6 +85,11 @@ notices() {
   [ ! -e "$HOME/events" ] || told events cat "$HOME/events"
   [ ! -e .git/ari/run/notify.json ] || told waiting cat .git/ari/run/notify.json
 }
+# tried_long_ago: every event that waits was tried so long ago that its next try is due.
+tried_long_ago() {
+  sed -E 's/("lastAttempt": ?)"[^"]*"/\1"2026-01-05T10:00:00.000Z"/' .git/ari/run/notify.json >"$HOME/older"
+  cat "$HOME/older" >.git/ari/run/notify.json
+}
 notify_logs() { for log in .git/ari/run/logs/*/notify.log; do [ ! -e "$log" ] || told "$log" cat "$log"; done; }
 
 WORK='mkdir -p "$id"; echo done >"$id/file.txt"'
@@ -138,6 +143,8 @@ RECORD
 
 # person trust | approve <id> | answer <id> <text> | accept <id> <reason>: what a person decides about the checkout that
 # is the working directory; accept takes a changed contract. "$HOME/bin/person" calls the function of the service for it, because ari itself asks at a terminal.
+# It also does what a watch does between two passes: `person watched [diverged]` prints what the watch looks at, and
+# `person delivers` sends what is due.
 
 # git_with <script>: from now on "$HOME/bin/git" stands before git. It notes each command in "$HOME/calls" and runs
 # the script, which may end it, or kill ari, whose number is $PPID. `once <name>` is true for one command only, and
@@ -234,6 +241,10 @@ meets() {
   done
 }
 there() { meets test -e "$1"; }
+# said <name> <text> [<count>]: waits until the ari that `begin <name>` started has written the text that often to its
+# error output.
+says() { [ "$(grep -cF "$2" "$HOME/$1.err")" -ge "${3:-1}" ]; }
+said() { meets says "$@"; }
 
 # one <signal> <file> and group <signal> <file>: signal the process, or its group, whose number the file below the
 # home holds. Only a story writes these files, and a number below 2 is refused. The signal 0 only asks.

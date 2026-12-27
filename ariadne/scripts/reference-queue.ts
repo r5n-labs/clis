@@ -12,6 +12,7 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { checkout, input, inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
+import { watchActs } from "./reference-watch";
 
 type Act = [place: string, name: string, ...args: unknown[]];
 type Run = (root: string, ...args: never[]) => unknown;
@@ -389,6 +390,7 @@ export const queueQueries: Record<string, Query> = {
       approve: () => approveStage(home(), id, "A person", { signer: null }),
       trust: () => trustConfig?.(home()),
     };
+    if (watchActs[act]) return await watchActs[act](home(), id);
     if (!acts[act]) throw new Error(`A person has no act ${act}`);
     await acts[act]();
     return "";

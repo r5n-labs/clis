@@ -34,6 +34,7 @@ $text =~ s/\bfatal: (?:\(null\)|[^;()"\n])+/fatal: <words of git>/g;
 $text =~ s/(git cannot hash the working tree: ).*?(; Commit, remove or ignore)/$1<words of git>$2/g;
 $text =~ s/^    "hint": null,\n//gm;
 $text =~ s/\bari-base-\w{6}\b/ari-base-<random>/g;
+$text =~ s/\.(ari-|\d+\.)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp\b/"." . ($1 eq "ari-" ? $1 : "") . "<random>.tmp"/ge;
 # clikit words an error on the error output without the frame of cli-core.
 $text =~ s/^! \x{e2}\x{94}\x{82}\n//gm;
 $text =~ s/^! \x{e2}\x{96}[\x{b2}\x{a0}]  /! error: /gm;
