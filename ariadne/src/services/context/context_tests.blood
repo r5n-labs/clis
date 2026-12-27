@@ -16,11 +16,11 @@ priv fn imported_entry(kind: KnowledgeKind, text: str) -> str {
     serialise_entry(KnowledgeEntry { id: "x", kind, created: ENTRY_DATE, text: text.clone(), sources: ["a-task", "claude-memory:${repeated("a", 64)}"] })
 }
 
-/// `count` lines of a journal, a damaged one behind them.
+/// `count` lines of a journal, behind them one whose detail ari does not know and a damaged one.
 priv fn journal_lines(id: str, count: u64) -> str {
     let out = ""
-    for i in 0..count { out.push("{\"at\":\"$FIRST_TIME\",\"detail\":{\"step\":\"step $i\",\"b\":[\"x\",{\"z\":1,\"a\":2}],\"10\":true,\"9\":1.5,\"command\":\"żółć\"},\"task\":\"$id\",\"type\":\"shell\"}\n") }
-    "${out}{ damaged\n"
+    for i in 0..count { out.push("{\"at\":\"$FIRST_TIME\",\"detail\":{\"step\":\"step $i\",\"b\":[\"x\",\"a\"],\"10\":true,\"9\":1.5,\"command\":\"żółć\"},\"task\":\"$id\",\"type\":\"shell\"}\n") }
+    "${out}{\"at\":\"$FIRST_TIME\",\"detail\":{\"b\":[{\"z\":1}]},\"task\":\"$id\",\"type\":\"shell\"}\n{ damaged\n"
 }
 
 /// The line of a journal for a command that ran at `at`.
