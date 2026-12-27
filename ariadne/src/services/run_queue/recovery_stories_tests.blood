@@ -1,0 +1,435 @@
+namespace ariadne
+
+test "queue: a run goes on after one that died, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-recover", [
+("recover-killed", r#"project
+agent "$HELD"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+told before cat .git/ari/run/tasks/a.json
+ari run --all --json
+(cd .ari-worktrees/a && ari run --json)
+told after cat .git/ari/run/tasks/a.json
+told status git -C .ari-worktrees/a status --porcelain
+kill_ari first
+lives a
+ari run --all --json
+lives a
+told partial git show ari/integration:a/partial.txt
+state
+turns
+"#),
+("recover-adopted", r#"project
+agent 'lead; case "$1" in *"was interrupted before ari checked it"*) : >"$HOME/person.started"; hold person-release; '"$WORK"' ;; *) : >"$HOME/$id.started"; hold release; '"$WORK"' ;; esac'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+(cd .ari-worktrees/a && begin person run --json)
+there "$HOME/person.started"
+begin meanwhile run --all --json
+meets newest_says '"kind": "adopted"'
+: >"$HOME/person-release"
+end person
+end meanwhile
+state
+turns
+"#),
+("recover-finished", r#"project
+FINISH="$WORK; ari done >/dev/null 2>&1"
+agent "$HELD; $FINISH"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+: >"$HOME/release"
+group_gone a.leader
+ari run --all --json
+state
+turns
+"#),
+("recover-member", r#"project
+agent 'if [ ! -e "$HOME/member" ]; then sleep 170 & echo $! >"$HOME/member"; fi; '"$HELD"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+one KILL a.leader
+one_gone a.leader
+ari run --all --json
+(cd .ari-worktrees/a && ari run --json)
+one 0 member && echo 'the member lives'
+state
+turns
+one KILL member
+one_gone member
+ari run --all --json
+state
+turns
+"#),
+("recover-reused", r#"project
+agent "$HELD"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+stranger stranger
+perl -0pi -e 'BEGIN { $n = shift } s/"agent": \{.*?\}/"agent": {\n    "exited": false,\n    "pgid": $n,\n    "pid": $n,\n    "since": "2026-12-09T00:00:00.000Z",\n    "start": "x"\n  }/s' "$(cat "$HOME/stranger")" .git/ari/run/tasks/a.json
+told lease cat .git/ari/run/tasks/a.json
+ari run --all --json
+one 0 stranger && echo 'the stranger lives'
+one KILL stranger
+state
+turns
+"#),
+("recover-unreadable", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'case "$id" in w) exit 3 ;; esac; '"$WORK"
+ready w
+commit tasks
+ari run --all --json
+git merge -q --ff-only ari/integration
+ready b
+commit more
+echo '{ not json' >.ari-worktrees/w/.ari/tasks/w.json
+ari run --all --json
+state
+"#),
+("recover-taken", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'case "$id" in w) exit 3 ;; b) : >"$HOME/b.started"; hold release ;; esac; '"$WORK"
+ready w
+commit tasks
+ari run --all --json
+git merge -q --ff-only ari/integration
+ready b
+commit more
+begin first run --all --json
+there "$HOME/b.started"
+stranger other
+edit .git/ari/run/tasks/w.json "pid=$(cat "$HOME/other")" start=null
+: >"$HOME/release"
+meets newest_says '"kind": "adopted"'
+told taken cat .git/ari/run/tasks/w.json
+told turns cat "$HOME/turns"
+one KILL other
+end first
+state
+turns
+"#)])?
+    }
+}
+
+test "queue: a turn that vanished is not a turn of the task, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-vanish", [
+("vanish-person", r#"project 
+agent 'lead; if [ -e "$HOME/$id.first" ]; then mkdir -p "$id"; echo done >"$id/file.txt"; exit; fi; : >"$HOME/$id.first"; mkdir -p "$id"; echo done >"$id/file.txt"; : >"$HOME/$id.started"; hold release'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+there "$HOME/a.started"
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+(cd .ari-worktrees/a && ari run --json)
+state
+turns
+"#),
+("vanish-rerun", r#"project 
+agent 'lead; if [ -e "$HOME/$id.first" ]; then mkdir -p "$id"; echo done >"$id/file.txt"; exit; fi; : >"$HOME/$id.first"; mkdir -p "$id"; echo done >"$id/file.txt"; : >"$HOME/$id.started"; hold release'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+there "$HOME/a.started"
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+ari run --all --json
+state
+turns
+"#),
+("vanish-unavailable", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'lead; if [ -e "$HOME/$id.first" ]; then exit 3; exit; fi; : >"$HOME/$id.first"; mkdir -p "$id"; echo done >"$id/file.txt"; : >"$HOME/$id.started"; hold release'
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+there "$HOME/a.started"
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+ari run --all --json
+ari run --all --json
+state
+turns
+"#),
+("rerun-changed", r#"project
+agent "$WORK; exit 3"
+cat >"$HOME/check.sh" <<C
+if mkdir "$HOME/once-checked" 2>/dev/null; then "$HOME/bin/end-run" KILL; sleep 1; fi
+ls a/file.txt
+C
+ready a 'criteria: [{ id: "AC-1", text: "it exists", checks: [exists] }]' "checks: { exists: { run: \"sh $HOME/check.sh\" } }"
+commit tasks
+ari run --all --json
+told lease leases
+ari run --all --json
+state
+turns
+"#),
+("rerun-exited", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'if [ $n = 1 ]; then : >"$HOME/armed"; exit 3; fi; '"$WORK"
+ready a
+commit tasks
+git_with 'case "$*" in *write-tree*) if [ -e "$HOME/armed" ] && once armed; then "$GIT" "$@"; kill_parent; exit 0; fi ;; esac'
+ari run --all --json
+told lease leases
+ari run --all --json
+state
+turns
+"#),
+("rerun-timeout", r#"project ',"run":{"retries":0,"retryDelaySeconds":0,"turnTimeoutSeconds":2}'
+agent 'if [ $n = 1 ]; then hold never; fi; '"$WORK"
+cat >"$HOME/check.sh" <<C
+if mkdir "$HOME/once-checked" 2>/dev/null; then "$HOME/bin/end-run" KILL; sleep 1; fi
+ls a/file.txt
+C
+ready a 'criteria: [{ id: "AC-1", text: "it exists", checks: [exists] }]' "checks: { exists: { run: \"sh $HOME/check.sh\" } }"
+commit tasks
+ari run --all --json
+told lease leases
+ari run --all --json
+state
+turns
+"#)])?
+    }
+}
+
+test "queue: a run goes on at the step where the last one ended, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-steps", [
+("steps-settled", r#"project
+agent "$WORK"
+cat >"$HOME/check.sh" <<'X'
+if mkdir "$HOME/once-checked" 2>/dev/null; then
+  n=$(sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' "$(git rev-parse --path-format=absolute --git-common-dir)/ari/run/lock.json")
+  [ "$n" -gt 1 ] && kill -9 "$n"
+  sleep 1
+fi
+ls a/file.txt
+X
+ready a 'criteria: [{ id: "AC-1", text: "it exists", checks: [exists] }]' "checks: { exists: { run: \"HOME=$HOME sh $HOME/check.sh\" } }"
+commit tasks
+ari run --all --json
+told lease cat .git/ari/run/tasks/a.json
+ari run --all --json
+state
+turns
+"#),
+("steps-uncommitted", r#"project
+agent "$WORK"
+ready a
+commit tasks
+git_with 'case "$*" in *"add --all"*) if once add; then kill_parent; exit 1; fi ;; esac'
+ari run --all --json
+told lease cat .git/ari/run/tasks/a.json
+ari run --all --json
+state
+turns
+"#),
+("steps-rebase", r#"project
+agent 'if [ -e "$HOME/answered" ]; then '"$WORK"'; else ari task "$id" --block Wait >/dev/null 2>&1; fi'
+ready a
+commit tasks
+ari run --all --json
+git merge -q --ff-only ari/integration
+mkdir a
+echo launch >a/file.txt
+commit 'launch change'
+: >"$HOME/answered"
+(cd .ari-worktrees/a && person answer a Go)
+git_with 'case "$*" in *"rebase --abort"*) if once abort; then kill_parent; exit 1; fi ;; esac'
+ari run --all --json
+told lease cat .git/ari/run/tasks/a.json
+told rebasing ls .git/worktrees/a
+ari run --all --json
+state
+fork=$(sed -n 's/.*"fork": "\([0-9a-f]*\)".*/\1/p' .git/ari/run/tasks/a.json)
+(cd .ari-worktrees/a && git rebase --quiet --onto ari/integration "$fork" >/dev/null 2>&1) || echo 'the rebase of a person stops'
+ari run --all --json
+[ -d .git/worktrees/a/rebase-merge ] && echo 'it is still in progress'
+state
+"#),
+("steps-cleaned", r#"project
+agent "$WORK"
+ready a
+commit tasks
+git_with 'case "$*" in *"worktree remove "*) if once remove; then kill_parent; exit 1; fi ;; esac'
+ari run --all --json
+state
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: a stage that was settled before the crash stays settled, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-crash", [
+("crash-stage-own", r#"project
+put .ari/packs/twice.yaml <<'X'
+name: twice
+description: Two stages with the same passing gates
+stages:
+  - name: first
+    instruction: Do the first part.
+    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]
+  - name: second
+    instruction: Do the second part.
+    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]
+X
+agent "$WORK"
+commit pack
+person trust
+ready a 'pack: "twice"'
+commit tasks
+git_with "$(killed_after '"stage": ?1')"
+ari run --all --json
+told lease cat .git/ari/run/tasks/a.json
+ari run --all --json
+state
+turns
+"#),
+("crash-stage-agent", r#"project
+put .ari/packs/twice.yaml <<'X'
+name: twice
+description: Two stages with the same passing gates
+stages:
+  - name: first
+    instruction: Do the first part.
+    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]
+  - name: second
+    instruction: Do the second part.
+    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]
+X
+agent "$WORK; ari done >/dev/null 2>&1 || true"
+commit pack
+person trust
+ready a 'pack: "twice"'
+commit tasks
+git_with "$(killed_after '"stage": ?1')"
+ari run --all --json
+told lease cat .git/ari/run/tasks/a.json
+ari run --all --json
+state
+turns
+"#),
+("crash-stage-person", r#"project
+put .ari/packs/twice.yaml <<'X'
+name: twice
+description: Two stages with the same passing gates
+stages:
+  - name: first
+    instruction: Do the first part.
+    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]
+  - name: second
+    instruction: Do the second part.
+    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]
+X
+agent "$WORK"
+commit pack
+person trust
+ready a 'pack: "twice"'
+commit tasks
+git_with "$(killed_after '"stage": ?1')"
+ari run --all --json
+told lease cat .git/ari/run/tasks/a.json
+(cd .ari-worktrees/a && ari run --json)
+state
+turns
+"#),
+("crash-attempt", r#"project
+agent 'if [ -e "$HOME/tried" ]; then '"$WORK"'; else : >"$HOME/tried"; fi'
+ready a 'budget: { attempts: 2 }'
+commit tasks
+git_with "$(killed_after '"attempts": ?1')"
+ari run --all --json
+ari run --all --json
+state
+turns
+"#)])?
+    }
+}
+
+test "queue: one ari run holds a checkout, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-owner", [
+("owner-second", r#"project
+agent "id=a; $HELD"
+ready a
+commit tasks
+begin first run --json
+recorded_owner a
+ari run --json
+ari run --all --json
+told owner cat .git/ari/run-owner.json
+: >"$HOME/release"
+end first
+told owner ls .git/ari
+turns
+"#),
+("owner-died", r#"project
+agent "id=a; $HELD"
+ready a
+commit tasks
+begin first run --json
+recorded_owner a
+kill_ari first
+lives a
+cp "$HOME/a.leader" "$HOME/first.leader"
+ari run --json
+lives first
+told owner ls .git/ari
+turns
+"#),
+("owner-members", r#"project
+agent 'id=a; sleep 170 & echo $! >"$HOME/member"; '"$HELD"
+ready a
+commit tasks
+begin first run --json
+recorded_owner a
+kill_ari first
+one KILL a.leader
+one_gone a.leader
+ari run --json
+ari run --all --json
+one 0 member && echo 'the member lives'
+one KILL member
+turns
+"#),
+("owner-unreadable", r#"project
+agent "$WORK"
+ready a
+commit tasks
+mkdir -p .git/ari
+for text in '{' '[]' '{"version":2}' '{"version":1,"pid":0,"start":null,"startedAt":"t","agent":null}' '{"version":1,"pid":7,"startedAt":"t","agent":null}' '{"version":1,"pid":7,"start":null,"startedAt":"t","agent":{"pgid":"x","pid":7,"start":null}}' '{"version":1,"pid":7,"start":null,"startedAt":"t","agent":null,"more":1}'; do
+  printf '%s' "$text" >.git/ari/run-owner.json
+  ari run --json
+done
+turns
+told owner cat .git/ari/run-owner.json
+"#)])?
+    }
+}

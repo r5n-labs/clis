@@ -1,0 +1,572 @@
+=== adopted-beside
+$ ari run --all --workers 2 --json &
+. first
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 1>/a.log
+= 137
+-- lease
+.git/ari/run/tasks/a.json
+{
+  "action": null,
+  "agent": {
+    "exited": false,
+    "history": 3,
+    "lastFailureAt": null,
+    "pgid": <process 1>,
+    "pid": <process 1>,
+    "since": "<time>",
+    "start": <start>
+  },
+  "branch": "ari/task/a",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 2>,
+  "reason": null,
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "running",
+  "step": null,
+  "task": "a",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/a"
+}
+$ ari run --task a --json
+{
+  "error": {
+    "_tag": "RunInProgress",
+    "message": "Another ari run (pid <process 2>) is driving task \"a\" in this worktree",
+    "hint": "Wait for it, or run 'ari run --report' to follow it",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Another ari run (pid <process 2>) is driving task "a" in this worktree
+! hint: Wait for it, or run 'ari run --report' to follow it
+= 1
+$ ari run --json
+{
+  "error": {
+    "_tag": "RunInProgress",
+    "message": "Another ari run (pid <process 2>) is driving task \"a\" in this worktree",
+    "hint": "Wait for it, or run 'ari run --report' to follow it",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: Another ari run (pid <process 2>) is driving task "a" in this worktree
+! hint: Wait for it, or run 'ari run --report' to follow it
+= 1
+$ ari run --task other --json
+{
+  "error": {
+    "_tag": "RunInTaskWorktree",
+    "message": "This checkout is the task worktree of \"a\"; ari run here drives only that task",
+    "hint": "Run 'ari run' here, or 'ari run --task <id>' in another checkout",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+! error: This checkout is the task worktree of "a"; ari run here drives only that task
+! hint: Run 'ari run' here, or 'ari run --task <id>' in another checkout
+= 1
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "took over the lock of run <run 1> (pid <process 3>)",
+      "id": null,
+      "kind": "lock"
+    },
+    {
+      "detail": "task \"a\" is driven by pid <process 2>; ari waits for it to end, then takes the task back",
+      "id": "a",
+      "kind": "adopted"
+    },
+    {
+      "detail": "committing the done task \"a\"",
+      "id": "a",
+      "kind": "committed"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/a.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/a.json",
+        "exitCode": null
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/b-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/b",
+      "changed": true,
+      "commit": "<hash 3>",
+      "design": null,
+      "id": "b",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 2>/b.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 2>/b.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/c-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/c",
+      "changed": true,
+      "commit": "<hash 4>",
+      "design": null,
+      "id": "c",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 2>/c.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 2>/c.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 4>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: b started in <home>/project/.ari-worktrees/b; its output is in <home>/project/.git/ari/run/workers/<run 2>/b.log
+! ari run: b integrated
+! ari run: a integrated
+! ari run: c started in <home>/project/.ari-worktrees/c; its output is in <home>/project/.git/ari/run/workers/<run 2>/c.log
+! ari run: c integrated
+= 0
+-- order
+b start
+a end
+c start
+-- branches
+refs/heads/ari/integration <hash 4> c
+refs/heads/main <hash 5> more
+-- commits
+<hash 3>
+b
+Ariadne task b (basic), run <run 2>.
+
+
+ .ari/tasks/b.json | 103 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ b/file.txt        |   1 +
+ 2 files changed, 96 insertions(+), 8 deletions(-)
+<hash 2>
+a
+Ariadne task a (basic), run <run 2>.
+
+
+ .ari/tasks/a.json | 103 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ a/file.txt        |   1 +
+ 2 files changed, 96 insertions(+), 8 deletions(-)
+<hash 4>
+c
+Ariadne task c (basic), run <run 2>.
+
+
+ .ari/tasks/c.json | 103 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ c/file.txt        |   1 +
+ 2 files changed, 96 insertions(+), 8 deletions(-)
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+-- leases
+-- files
+./branch.json
+./logs/<run 1>/a-1.log
+./logs/<run 2>/b-1.log
+./logs/<run 2>/c-1.log
+./reports/<run 1>.json
+./reports/<run 2>.json
+./turns/<run 1>.jsonl
+./turns/<run 2>.jsonl
+./workers/<run 1>/a.json
+./workers/<run 1>/a.log
+./workers/<run 2>/b.json
+./workers/<run 2>/b.log
+./workers/<run 2>/c.json
+./workers/<run 2>/c.log
+-- checkout
+-- turns
+a <run 1>
+b <run 2>
+c <run 2>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# b: b
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# c: c
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+exit 0
+=== adopted-by-one
+$ ari run --all --workers 2 --json &
+. first
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 1>/a.log
+= 137
+$ ari run --all --json &
+. second
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "took over the lock of run <run 1> (pid <process 1>)",
+      "id": null,
+      "kind": "lock"
+    },
+    {
+      "detail": "task \"a\" is driven by pid <process 2>; ari waits for it to end, then takes the task back",
+      "id": "a",
+      "kind": "adopted"
+    },
+    {
+      "detail": "committing the done task \"a\"",
+      "id": "a",
+      "kind": "committed"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/a.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/a.json",
+        "exitCode": null
+      },
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/b-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/b",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "b",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+-- order
+a end
+b start
+exit 0
+=== adopted-died
+$ ari run --all --workers 2 --json &
+. first
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 1>/a.log
+= 137
+$ ari run --all --workers 2 --json &
+. second
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "took over the lock of run <run 1> (pid <process 1>)",
+      "id": null,
+      "kind": "lock"
+    },
+    {
+      "detail": "task \"a\" is driven by pid <process 2>; ari waits for it to end, then takes the task back",
+      "id": "a",
+      "kind": "adopted"
+    },
+    {
+      "detail": "the agent group <process 3> ended before its run recorded how the turn ended",
+      "id": "a",
+      "kind": "agent-gone"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 2>/a.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 2>/a.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 2>/a.log
+! ari run: a integrated
+= 0
+the agent of a is gone
+-- branches
+refs/heads/ari/integration <hash 1> a
+refs/heads/main <hash 2> tasks
+-- commits
+<hash 1>
+a
+Ariadne task a (basic), run <run 2>.
+
+
+ .ari/tasks/a.json | 103 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ a/file.txt        |   1 +
+ a/partial.txt     |   1 +
+ 3 files changed, 97 insertions(+), 8 deletions(-)
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+-- leases
+-- files
+./branch.json
+./logs/<run 1>/a-1.log
+./logs/<run 2>/a-1.log
+./reports/<run 1>.json
+./reports/<run 2>.json
+./turns/<run 1>.jsonl
+./turns/<run 2>.jsonl
+./workers/<run 1>/a.json
+./workers/<run 1>/a.log
+./workers/<run 2>/a.json
+./workers/<run 2>/a.log
+-- checkout
+-- turns
+a <run 1>
+a <run 2>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+The previous turn of this stage was interrupted before ari checked it; its changes are still in this worktree, so review them before you go on.
+exit 0
+=== adopted-nobody
+$ ari run --all --workers 2 --json &
+. first
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 1>/a.log
+= 137
+the agent of a lives
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "took over the lock of run <run 1> (pid <process 1>)",
+      "id": null,
+      "kind": "lock"
+    },
+    {
+      "detail": "stopped the agent group <process 2>",
+      "id": "a",
+      "kind": "agent-stopped"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 2>/a.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 2>/a.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 2>/a.log
+! ari run: a integrated
+= 0
+the agent of a is gone
+-- branches
+refs/heads/ari/integration <hash 1> a
+refs/heads/main <hash 2> tasks
+-- commits
+<hash 1>
+a
+Ariadne task a (basic), run <run 2>.
+
+
+ .ari/tasks/a.json | 103 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ a/file.txt        |   1 +
+ a/partial.txt     |   1 +
+ 3 files changed, 97 insertions(+), 8 deletions(-)
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+-- leases
+-- files
+./branch.json
+./logs/<run 1>/a-1.log
+./logs/<run 2>/a-1.log
+./reports/<run 1>.json
+./reports/<run 2>.json
+./turns/<run 1>.jsonl
+./turns/<run 2>.jsonl
+./workers/<run 1>/a.json
+./workers/<run 1>/a.log
+./workers/<run 2>/a.json
+./workers/<run 2>/a.log
+-- checkout
+-- turns
+a <run 1>
+a <run 2>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+The previous turn of this stage was interrupted before ari checked it; its changes are still in this worktree, so review them before you go on.
+exit 0

@@ -1,0 +1,209 @@
+namespace ariadne
+
+/// How much `run.copy` may name.
+priv const RUN_COPY_MAX_FILES: u64 = 1000
+priv const RUN_COPY_MAX_BYTES: u64 = 67_108_864
+/// Where the path stands in a line of `git status --porcelain`.
+priv const STATUS_PATH_OFFSET: u64 = 3
+priv const GLOB_OPENERS: [str; 4] = ["*", "?", "[", "{"]
+priv const ENV_FILE: str = ".env"
+
+/// `WorktreeContext`: the repository of a run, its branch, and where it makes its worktrees.
+@derive(std.Eq, std.Show)
+priv struct WorktreeContext {
+    root: str
+    config: AriConfig
+    branch: str
+    location: RunLocation
+}
+
+/// What a new worktree has to wait for.
+@derive(Copy, std.Eq, std.Show)
+priv enum CarriedTrust {
+    /// A person trusts the configuration.
+    Carried,
+    NotNeeded,
+    Waiting,
+}
+
+/// `taskBranch`: the branch on which a run works on the task `id`.
+priv fn task_branch(id: str) -> str {
+    "$TASK_BRANCH_PREFIX$id"
+}
+
+/// The full name of that branch.
+priv fn task_branch_ref(id: str) -> str {
+    "$HEADS_NAMESPACE${task_branch(id)}"
+}
+
+/// `worktreePath`.
+priv fn worktree_path(context: WorktreeContext, id: str) -> str {
+    join_path(context.location.path, id)
+}
+
+/// `existingTaskBranch`: removes the branch of the task `id` when `tip` holds all of it, or gives the reason why
+/// it stays.
+priv fn existing_task_branch(context: WorktreeContext, id: str, tip: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let ref = task_branch_ref(id)
+    let .Some(current) = queue_revision(context.root, ref)? else { return .None }
+    if !is_queue_ancestor(context.root, current, tip)? { return .Some("${task_branch(id)} holds work that is not on ${context.branch}; merge or delete it") }
+    let _ = delete_ref(context.root, ref, current)?
+    .None
+}
+
+/// `addWorktree`: makes the worktree of the task `id`, on a new branch that starts at `tip`.
+priv fn add_worktree(context: WorktreeContext, id: str, tip: str) needs { Programs } fails { clikit.Fault } {
+    require_visible_location(context.root, context.location.path)?
+    create_location(context.location.path)?
+    let _ = task_git(context.root, ["worktree", "add", "--quiet", "-b", task_branch(id), worktree_path(context, id), tip.clone()], GitOptions {})?
+}
+
+/// `carryFiles`: copies the hooks of the agents and what `run.copy` names into `worktree`, as far as git ignores
+/// them here and there. It gives the reason why it may not.
+priv fn carry_files(context: WorktreeContext, worktree: str) -> Option<str> needs { Programs, FileMode } fails { clikit.Fault } {
+    let root = context.root.clone()
+    let named: Vec<str> = []
+    for adapter in hook_adapters() { if agent_hooks_installed(root, adapter)? { named.push(adapter.file.clone()) } }
+    let found = CopySearch { root: root.clone(), location: context.location.path.clone() }
+    for glob in context.config.run.copy { if search_copies(mut found, join_path(root, literal_prefix(glob)), glob)? is .Some(problem) { return .Some(problem) } }
+    for path in found.names { if !named.contains(path) { named.push(path.clone()) } }
+    let present: Vec<str> = []
+    for path in named {
+        if is_env_file(path) && !context.config.run.copy.contains(path) { continue }
+        if entry_here(join_path(root, path)) is .Some(s) && s.kind is .File { present.push(path.clone()) }
+    }
+    let ignored_here = ignored_paths(root, present)?
+    let carried = present.filter({ path => ignored_here.contains(path) && !exists_at(join_path(worktree, path)) })
+    let ignored_there = ignored_paths(worktree, carried)?
+    for path in carried { if !ignored_there.contains(path) { return .Some("$path is ignored in $root but not on ${context.branch}") } }
+    for path in carried { copy_with_mode(join_path(root, path), join_path(worktree, path))? }
+    .None
+}
+
+/// Copies the file `from` to `to`, with its permission bits.
+priv fn copy_with_mode(from: str, to: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    make_dirs(dir_name(to), DIRECTORY_MODE)?
+    let _ = std.sys.Fs.copy_file(from, to) catch { e => fail plain_fault("${system_words(e.kind)}, copyfile '$from' -> '$to'") }
+    let .Some(s) = target_at(from)? else { fail plain_fault("${system_words(.NotFound)}, stat '$from'") }
+    change_mode(to, s.mode.to_u32() & MODE_BITS) catch { e => fail file_fault("chmod", to, e) }
+}
+
+/// `carryTrust`: whether a person has to trust the configuration of `worktree` before ari runs its commands.
+priv fn carried_trust(worktree: str) -> CarriedTrust needs { UserPlaces } fails { clikit.Fault } {
+    let here = trust_status(worktree, read_ari_config(worktree)?)?
+    if here.state is .Trusted { return .Carried }
+    if !needs_trust(here) || trusted_by_environment() { .NotNeeded } else { .Waiting }
+}
+
+/// `runSetup`: runs the commands of `run.setup` in `worktree`, or gives what went wrong.
+priv fn run_setup(context: WorktreeContext, worktree: str) -> Option<str> needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
+    let seconds = context.config.check_timeout_seconds
+    for i in 0..context.config.run.setup.len() {
+        let argv = context.config.run.setup[i].clone()
+        let source = "run.setup[$i] (${std.text.join(argv, " ")})"
+        let ran = run_limited(worktree, argv, seconds)?
+        if !ran.started { return .Some("$source could not start: ${ran.tail}") }
+        let tail = if ran.tail.is_empty() { "" } else { ": ${ran.tail}" }
+        if ran.timed_out { return .Some("$source did not finish within ${js_number(seconds)} seconds$tail") }
+        if ran.exit_code != SUCCESS { return .Some("$source exited with ${ran.exit_code}$tail") }
+    }
+    let left = outside_ari(changed_paths_of(worktree)?)
+    if left.is_empty() { .None } else { .Some("run.setup left changes that git does not ignore: ${std.text.join(left, ", ")}") }
+}
+
+/// `changedPaths`: the paths that git calls changed in `worktree`.
+priv fn changed_paths_of(worktree: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    status_entries(worktree)?.map({ entry => entry[std.num.min(STATUS_PATH_OFFSET, entry.len())..].clone() })
+}
+
+/// `statusEntries`: what `git status --porcelain` says, without the old names of what was renamed or copied.
+priv fn status_entries(worktree: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let fields = split_nul(task_git(worktree, ["status", "--porcelain", "-z", "--untracked-files=all"], GitOptions {})?.stdout)
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while at < fields.len() {
+        out.push(fields[at].clone())
+        at += if fields[at].starts_with("R") || fields[at].starts_with("C") { 2 } else { 1 }
+    }
+    out
+}
+
+/// `removeWorktree`: lets git remove `worktree`, or gives the reason why it does not. Git keeps one that holds
+/// changes or submodules, and ari never forces it.
+priv fn remove_worktree(root: str, worktree: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if !exists_at(worktree) { return remove_registration(root, worktree)? }
+    let removed = task_git(root, ["worktree", "remove", worktree.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
+    if removed.exit_code == SUCCESS { return .None }
+    let refusal = last_lines(told_by_git(removed), 1)
+    if !holds_submodules(worktree)? { return .Some(refusal) }
+    .Some(submodule_refusal(refusal, worktree, registration_locked(root, worktree)?))
+}
+
+priv fn holds_submodules(worktree: str) -> bool needs { Programs } fails { clikit.Fault } {
+    match (try task_git_path(worktree, MODULES_DIRECTORY)) {
+        .Ok(path) => exists_at(path),
+        .Err(f) => if is_exit(f) { false } else { fail f },
+    }
+}
+
+/// `deleteTaskBranch`: removes the branch of the task `id` when the branch of the run holds all of it.
+priv fn delete_task_branch(context: WorktreeContext, id: str) needs { Programs } fails { clikit.Fault } {
+    let ref = task_branch_ref(id)
+    let .Some(head) = queue_revision(context.root, ref)? else { return }
+    if is_queue_ancestor(context.root, head, branch_ref(context.branch))? { let _ = delete_ref(context.root, ref, head)? }
+}
+
+/// What the globs of `run.copy` have found so far.
+priv struct CopySearch {
+    root: str
+    /// The directory of the worktrees, in which nothing is looked for.
+    location: str
+    names: Vec<str> = []
+    bytes: u64 = 0
+}
+
+/// `walk`: adds the files at `path` and below that `glob` names, or gives the limit that they pass.
+priv fn search_copies(mut s: CopySearch, path: str, glob: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(here) = entry_here(path) else { return .None }
+    if here.kind is .Dir {
+        if path.ends_with("$SEPARATOR$GIT_ENTRY") || path == s.location { return .None }
+        for name in names_in(path)? { if search_copies(mut s, join_path(path, name), glob)? is .Some(problem) { return .Some(problem) } }
+        return .None
+    }
+    let name = relative_path(s.root, path)
+    if !(here.kind is .File) || !matches_any(name, [glob.clone()]) || s.names.contains(name) { return .None }
+    s.names.push(name)
+    s.bytes += here.len
+    if s.names.len() > RUN_COPY_MAX_FILES { return .Some("run.copy matches more than $RUN_COPY_MAX_FILES files") }
+    if s.bytes > RUN_COPY_MAX_BYTES { return .Some("run.copy matches more than $RUN_COPY_MAX_BYTES bytes") }
+    .None
+}
+
+/// The directory in which every path of `glob` lies.
+priv fn literal_prefix(glob: str) -> str {
+    let segments = glob.split("/")
+    let end = segments.len() - 1
+    for i in 0..end { if GLOB_OPENERS.any({ opener => segments[i].contains(opener) }) { return std.text.join(segments[..i].to_vec(), "/") } }
+    std.text.join(segments[..end].to_vec(), "/")
+}
+
+/// Those of `paths` that git ignores in `root`.
+priv fn ignored_paths(root: str, paths: [str]) -> Set<str> needs { Programs } fails { clikit.Fault } {
+    let out: Set<str> = Set.new()
+    if paths.is_empty() { return out }
+    let input = "${std.text.join(paths.to_vec(), "\0")}\0"
+    let said = task_git(root, ["check-ignore", "-z", "--stdin"], GitOptions { allowed: [SUCCESS, GIT_NO], input: .Some(input) })?
+    for path in split_nul(said.stdout) { out.insert(path.clone()) }
+    out
+}
+
+/// Whether `path` is a file such as `.env.local`, which `run.copy` has to name itself.
+priv fn is_env_file(path: str) -> bool {
+    let name = base_name(path, "")
+    name == ENV_FILE || name.starts_with("$ENV_FILE.")
+}
+
+/// `lstatOrNull`.
+priv fn entry_here(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+    entry_at(path) ?? .None
+}

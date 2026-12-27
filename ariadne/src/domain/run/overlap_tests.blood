@@ -1,0 +1,33 @@
+namespace ariadne
+
+/// Pieces of globs that begin alike, so that some meet and some do not.
+priv const OVERLAP_WORDS: [str; 24] = ["src", "src", "docs", "a", "b", "/", "/", "/", "/", "**", "*", "?", "[ab]", "{a,b}", "\\", "\\*", ".ari", ".ari/", ".ts", "!", "(", "@", "ż", "."]
+
+priv const OVERLAP_ROOTS: [str; 7] = ["src/", "docs/a/", "src/b/", "", ".ari/", "docs/", "src/a.ts"]
+
+test "queue: which tasks may not run side by side is as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("run-overlap")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-overlap")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for (count, seed, live) in [(80u64, 81u64, false), (live_rounds(5000), 82, true)] {
+            if live && !is_live(r) { break }
+            let globs = thrown_texts(seed, count * 4, OVERLAP_WORDS, 5)
+            for i in 0..globs.len() { globs[i] = "${OVERLAP_ROOTS[(i * i + i / 3) % OVERLAP_ROOTS.len]}${globs[i]}" }
+            let shown: Vec<str> = []
+            let asked: Vec<std.json.Value> = []
+            let given: Vec<str> = []
+            for i in 0..globs.len() / 4 {
+                let own = globs[i * 4..i * 4 + 4]
+                let (left, right) = (Footprint { scope: [own[0].clone()], lock: [own[1].clone()] }, Footprint { scope: [own[2].clone()], lock: [own[3].clone()] })
+                shown.push(std.text.join(own.to_vec(), " | "))
+                asked.push(texts_json(own))
+                given.push("${js_string(static_prefix(own[0]))} ${globs_meet(own[0], own[2])} ${tasks_conflict(left, right)}")
+            }
+            let path = given_json(t.path(), js_list(asked))?
+            let expected = if live { reference_text(r, t.path(), "run-overlap", [path])? } else { answer(mut r, "overlap", t.path(), "run-overlap", [path])? }
+            assert_same_lines("overlap", shown, expected, given)
+        }
+        close_recording(r)?
+    }
+}

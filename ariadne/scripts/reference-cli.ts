@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkout, inputFile, inputs, loadSource, plain, type Query, sourceRoot } from "./reference-kit";
 import { told } from "./reference-memory-commands";
@@ -16,6 +17,10 @@ const UNKNOWN_TO_ARI = /Unknown command: .*Run "ari --help" for usage/s;
 const HINT_OF_A_CAUSE = /^● {4}.*\n/gm;
 export const asksPerson = (word: string): boolean => word === "approve" || word.startsWith("--presence");
 
+function versionOfTheSources(): string {
+  return JSON.parse(readFileSync(join(sourceRoot, "../package.json"), "utf8")).version;
+}
+
 function ran(args: string[]): string {
   if (args.some(asksPerson)) throw new Error(`A query must not start 'ari ${args.join(" ")}', which can open a dialog`);
   const { exitCode, stderr, stdout } = Bun.spawnSync([
@@ -26,17 +31,18 @@ function ran(args: string[]): string {
     join(sourceRoot, "cli.ts"),
     ...args,
   ]);
-  return plain(`exit ${exitCode}\n${stdout}--- stderr\n${unframed(stderr.toString())}`);
+  const said = plain(`exit ${exitCode}\n${stdout}--- stderr\n${unframed(stderr.toString())}`);
+  return said.replaceAll(versionOfTheSources(), "<version>");
 }
 
 async function words(): Promise<string> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { context, memory, note, verify } = (await loadSource("commands/memory/index.ts")).memoryCommands;
-  const { approve, check, doctor, done, hook, install, next, propose, scope, task, update } =
+  const { approve, check, doctor, done, hook, install, next, propose, run, scope, task, update } =
     await loadSource("commands/index.ts");
   const known = [
     ...[next, task, check, done, approve, propose, note],
-    ...[context, memory, install, doctor, update, verify, hook, scope],
+    ...[context, memory, install, doctor, update, verify, run, hook, scope],
   ];
   const commands = known.map((command) => ({ ...command, run: answerWithWords }));
   const cli = defineCli({ bin: "ari", commands, description: "x", name: "Ariadne", version: "0" });
@@ -95,7 +101,7 @@ function subject(out: string, code: number): string {
 
 export function unframed(text: string): string {
   const own = text.replace(/^│\n/gm, "").replace(HINT_OF_A_CAUSE, "");
-  const lines = own.replace(/^▲ {2}/gm, "error: ").replace(/^● {2}(?!caused by: )/gm, "hint: ");
+  const lines = own.replace(/^[▲■] {2}/gm, "error: ").replace(/^● {2}(?!caused by: )/gm, "hint: ");
   return lines.replace(/^● {2}/gm, "").replace(/^│ {2}/gm, "");
 }
 

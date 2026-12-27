@@ -1,0 +1,304 @@
+namespace ariadne
+
+/// The form of a report.
+priv const QUEUE_REPORT_VERSION: u64 = 1
+priv const QUEUE_REPORT_KEYS: [str; 18] = [
+    "version", "run", "state", "root", "branch", "tip", "diverged", "startedAt", "endedAt", "reason", "warnings", "tasks", "waitingOn", "drafts", "notOnBranch", "recovered",
+    "kept", "workers",
+]
+priv const REPORT_TASK_KEYS: [str; 19] = [
+    "id", "outcome", "stage", "reason", "worktree", "branch", "commit", "changed", "design", "action", "log", "turnCount", "durationMs", "tokens", "costUsd", "usageTurns", "tail",
+    "interruptedLog", "worker",
+]
+priv const REPORT_TOKEN_KEYS: [str; 5] = ["input", "output", "cacheRead", "cacheWrite", "reasoning"]
+priv const WORKER_ENTRY_KEYS: [str; 3] = ["log", "result", "exitCode"]
+/// The workers of a run that says nothing about them: it works on its tasks itself.
+priv const IN_PROCESS_WORKERS: u64 = 1
+
+/// `ReportState`: how far a run is.
+@derive(Copy, std.Eq, std.Show)
+priv enum QueueState {
+    Running,
+    Finished,
+    Interrupted,
+    Failed,
+}
+
+priv const QUEUE_STATES: [(str, QueueState); 4] = [("running", .Running), ("finished", .Finished), ("interrupted", .Interrupted), ("failed", .Failed)]
+
+/// `TaskOutcome`: what a run made of a task.
+@derive(Copy, std.Eq, std.Show)
+priv enum QueueOutcome {
+    Integrated,
+    Waiting,
+    Blocked,
+    Unavailable,
+    Integration,
+    Leftover,
+    Skipped,
+    Running,
+}
+
+priv const QUEUE_OUTCOMES: [(str, QueueOutcome); 8] = [
+    ("integrated", .Integrated), ("waiting", .Waiting), ("blocked", .Blocked), ("unavailable", .Unavailable), ("integration", .Integration), ("leftover", .Leftover), ("skipped", .Skipped),
+    ("running", .Running),
+]
+
+/// `RecoveredKind`: what a run did about something that an earlier one left behind.
+@derive(Copy, std.Eq, std.Show)
+priv enum RecoveredKind {
+    Lock,
+    CreatingRemoved,
+    AgentStopped,
+    PidReused,
+    AgentGone,
+    TurnSettled,
+    TurnRecorded,
+    Committed,
+    RebaseAborted,
+    CleanedUp,
+    Adopted,
+    Restarted,
+}
+
+priv const RECOVERED_KINDS: [(str, RecoveredKind); 12] = [
+    ("lock", .Lock), ("creating-removed", .CreatingRemoved), ("agent-stopped", .AgentStopped), ("pid-reused", .PidReused), ("agent-gone", .AgentGone), ("turn-settled", .TurnSettled),
+    ("turn-recorded", .TurnRecorded), ("committed", .Committed), ("rebase-aborted", .RebaseAborted), ("cleaned-up", .CleanedUp), ("adopted", .Adopted), ("restarted", .Restarted),
+]
+
+/// `WorkerEntry`: the files of the worker of a task, and how it ended.
+@derive(std.Eq, std.Show)
+priv struct WorkerEntry {
+    log: str
+    result: str
+    exit_code: Option<i64> = .None
+}
+
+/// `ReportTask`: a task in the report of a run.
+@derive(std.Eq, std.Show)
+priv struct ReportTask {
+    id: str
+    outcome: QueueOutcome
+    stage: Option<str> = .None
+    reason: Option<str> = .None
+    worktree: Option<str> = .None
+    branch: Option<str> = .None
+    commit: Option<str> = .None
+    /// Whether its integration changed a file outside `.ari/`.
+    changed: bool = false
+    design: Option<str> = .None
+    action: Option<PersonAction> = .None
+    worker: Option<WorkerEntry> = .None
+    totals: LedgerTotals = LedgerTotals {}
+}
+
+/// `Recovered`.
+@derive(std.Eq, std.Show)
+priv struct Recovered {
+    id: Option<str>
+    kind: RecoveredKind
+    detail: str
+}
+
+/// `Kept`: a worktree that the run leaves alone, and why.
+@derive(std.Eq, std.Show)
+priv struct Kept {
+    worktree: str
+    reason: str
+}
+
+/// `WaitingTask`: a ready task, and the tasks that have to be done before it.
+@derive(std.Eq, std.Show)
+priv struct WaitingTask {
+    id: str
+    depends_on: Vec<str>
+}
+
+/// `DraftTask`: a draft on the branch of the run, or in a worktree of it.
+@derive(std.Eq, std.Show)
+priv struct DraftTask {
+    id: str
+    worktree: Option<str>
+}
+
+/// `RunQueueReport`: what a run of the queue did, and where every task stands.
+@derive(std.Eq, std.Show)
+priv struct QueueReport {
+    run: str
+    state: QueueState = .Running
+    root: str
+    branch: str
+    tip: Option<str> = .None
+    diverged: bool = false
+    started_at: str
+    ended_at: Option<str> = .None
+    reason: Option<str> = .None
+    warnings: Vec<str> = []
+    tasks: Vec<ReportTask> = []
+    waiting_on: Vec<WaitingTask> = []
+    drafts: Vec<DraftTask> = []
+    not_on_branch: Vec<str> = []
+    recovered: Vec<Recovered> = []
+    kept: Vec<Kept> = []
+    workers: u64 = IN_PROCESS_WORKERS
+}
+
+/// `readReport`.
+priv fn read_queue_report(v: Option<view std.json.Value>) -> QueueReport fails { ValidationError } {
+    let raw = read_object(v, "report", QUEUE_REPORT_KEYS)?
+    require_version(raw, QUEUE_REPORT_VERSION)?
+    let branch = read_string(field(raw, "branch"), "branch")?
+    let diverged = read_boolean(field(raw, "diverged"), "diverged")?
+    let drafts = read_list(field(raw, "drafts"), "drafts", read_draft_task)?
+    let ended_at = read_nullable_string(field(raw, "endedAt"), "endedAt")?
+    let kept = read_list(field(raw, "kept"), "kept", read_kept)?
+    let not_on_branch = read_string_list(field(raw, "notOnBranch"), "notOnBranch")?
+    let reason = read_nullable_string(field(raw, "reason"), "reason")?
+    let recovered = read_list(field(raw, "recovered"), "recovered", read_recovered)?
+    let root = read_string(field(raw, "root"), "root")?
+    let run = read_string(field(raw, "run"), "run")?
+    let started_at = read_string(field(raw, "startedAt"), "startedAt")?
+    let state = read_enum(QUEUE_STATES, field(raw, "state"), "state")?
+    let tasks = read_list(field(raw, "tasks"), "tasks", read_report_task)?
+    let tip = read_nullable_string(field(raw, "tip"), "tip")?
+    let waiting_on = read_list(field(raw, "waitingOn"), "waitingOn", read_waiting_task)?
+    let warnings = read_string_list(field(raw, "warnings"), "warnings")?
+    let workers = read_optional(field(raw, "workers"), IN_PROCESS_WORKERS) { own => read_positive_integer(own, "workers")? }?
+    QueueReport { run, state, root, branch, tip, diverged, started_at, ended_at, reason, warnings, tasks, waiting_on, drafts, not_on_branch, recovered, kept, workers }
+}
+
+priv fn read_report_task(v: Option<view std.json.Value>, path: str) -> ReportTask fails { ValidationError } {
+    let raw = read_object(v, path, REPORT_TASK_KEYS)?
+    let action = read_nullable(field(raw, "action"), child_path(path, "action"), read_person_action)?
+    let branch = read_nullable_string(field(raw, "branch"), child_path(path, "branch"))?
+    let changed = read_boolean(field(raw, "changed"), child_path(path, "changed"))?
+    let commit = read_nullable_string(field(raw, "commit"), child_path(path, "commit"))?
+    let cost_usd = read_if_given(field(raw, "costUsd"), child_path(path, "costUsd"), read_usage_amount)?
+    let design = read_nullable_string(field(raw, "design"), child_path(path, "design"))?
+    let duration_ms = read_optional(field(raw, "durationMs"), 0.0) { own => read_usage_count(own, child_path(path, "durationMs"))? }?
+    let id = read_string(field(raw, "id"), child_path(path, "id"))?
+    let interrupted_log = read_if_given(field(raw, "interruptedLog"), child_path(path, "interruptedLog"), read_string)?
+    let log = read_nullable_string(field(raw, "log"), child_path(path, "log"))?
+    let outcome = read_enum(QUEUE_OUTCOMES, field(raw, "outcome"), child_path(path, "outcome"))?
+    let reason = read_nullable_string(field(raw, "reason"), child_path(path, "reason"))?
+    let stage = read_nullable_string(field(raw, "stage"), child_path(path, "stage"))?
+    let tail = read_if_given(field(raw, "tail"), child_path(path, "tail"), read_string)?
+    let tokens = read_if_given(field(raw, "tokens"), child_path(path, "tokens"), read_report_tokens)?
+    let turn_count = read_optional(field(raw, "turnCount"), 0u64) { own => read_non_negative_integer(own, child_path(path, "turnCount"))? }?
+    let usage_turns = read_optional(field(raw, "usageTurns"), 0u64) { own => read_non_negative_integer(own, child_path(path, "usageTurns"))? }?
+    let worker = read_if_given(field(raw, "worker"), child_path(path, "worker"), read_worker_entry)?
+    let worktree = read_nullable_string(field(raw, "worktree"), child_path(path, "worktree"))?
+    let totals = LedgerTotals { turn_count, duration_ms, tokens, cost_usd, usage_turns, log, tail, interrupted_log }
+    ReportTask { id, outcome, stage, reason, worktree, branch, commit, changed, design, action, worker, totals }
+}
+
+/// A member that a report of an earlier ari may not have, or that is `null`.
+priv fn read_if_given<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str) -> T fails E) -> Option<T> fails E {
+    if is_missing(v) { .None } else { .Some(read(v, path)?) }
+}
+
+priv fn read_worker_entry(v: Option<view std.json.Value>, path: str) -> WorkerEntry fails { ValidationError } {
+    let raw = read_object(v, path, WORKER_ENTRY_KEYS)?
+    let exit_code = read_nullable(field(raw, "exitCode"), child_path(path, "exitCode"), read_whole_number)?
+    let log = read_string(field(raw, "log"), child_path(path, "log"))?
+    WorkerEntry { log, result: read_string(field(raw, "result"), child_path(path, "result"))?, exit_code }
+}
+
+priv fn read_report_tokens(v: Option<view std.json.Value>, path: str) -> UsageTokens fails { ValidationError } {
+    let raw = read_object(v, path, REPORT_TOKEN_KEYS)?
+    let cache_read = read_nullable(field(raw, "cacheRead"), child_path(path, "cacheRead"), read_usage_count)?
+    let cache_write = read_nullable(field(raw, "cacheWrite"), child_path(path, "cacheWrite"), read_usage_count)?
+    let input = read_nullable(field(raw, "input"), child_path(path, "input"), read_usage_count)?
+    let output = read_nullable(field(raw, "output"), child_path(path, "output"), read_usage_count)?
+    UsageTokens { input, output, cache_read, cache_write, reasoning: read_nullable(field(raw, "reasoning"), child_path(path, "reasoning"), read_usage_count)? }
+}
+
+priv fn read_waiting_task(v: Option<view std.json.Value>, path: str) -> WaitingTask fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "dependsOn"])?
+    let depends_on = read_string_list(field(raw, "dependsOn"), child_path(path, "dependsOn"))?
+    WaitingTask { id: read_string(field(raw, "id"), path)?, depends_on }
+}
+
+priv fn read_draft_task(v: Option<view std.json.Value>, path: str) -> DraftTask fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "worktree"])?
+    let id = read_string(field(raw, "id"), child_path(path, "id"))?
+    DraftTask { id, worktree: read_nullable_string(field(raw, "worktree"), path)? }
+}
+
+priv fn read_recovered(v: Option<view std.json.Value>, path: str) -> Recovered fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "kind", "detail"])?
+    let detail = read_string(field(raw, "detail"), child_path(path, "detail"))?
+    let id = read_nullable_string(field(raw, "id"), child_path(path, "id"))?
+    Recovered { id, kind: read_enum(RECOVERED_KINDS, field(raw, "kind"), child_path(path, "kind"))?, detail }
+}
+
+priv fn read_kept(v: Option<view std.json.Value>, path: str) -> Kept fails { ValidationError } {
+    let raw = read_object(v, path, ["worktree", "reason"])?
+    let reason = read_string(field(raw, "reason"), child_path(path, "reason"))?
+    Kept { worktree: read_string(field(raw, "worktree"), child_path(path, "worktree"))?, reason }
+}
+
+/// How the members of a task stand in the document of a run: as the run made them, or as it reads them back
+/// from the file of a report.
+@derive(Copy, std.Eq)
+priv enum ReportOrder {
+    Made,
+    ReadBack,
+}
+
+/// `report` with its members in the order in which TypeScript has them.
+priv fn queue_report_json(report: QueueReport, order: ReportOrder) -> std.json.Value {
+    let (drafts, kept, recovered, tasks, waiting_on): (Vec<std.json.Value>, Vec<std.json.Value>, Vec<std.json.Value>, Vec<std.json.Value>, Vec<std.json.Value>) = ([], [], [], [], [])
+    for one in report.drafts { drafts.push(js_object([("id", clikit.str_json(one.id)), ("worktree", clikit.opt_json(one.worktree))])) }
+    for one in report.kept { kept.push(js_object([("reason", clikit.str_json(one.reason)), ("worktree", clikit.str_json(one.worktree))])) }
+    for one in report.recovered {
+        recovered.push(js_object([("detail", clikit.str_json(one.detail)), ("id", clikit.opt_json(one.id)), ("kind", clikit.str_json(name_of(RECOVERED_KINDS, one.kind)))]))
+    }
+    for one in report.tasks { tasks.push(report_task_json(one, order)) }
+    for one in report.waiting_on { waiting_on.push(js_object([("dependsOn", texts_json(one.depends_on)), ("id", clikit.str_json(one.id))])) }
+    js_object([
+        ("branch", clikit.str_json(report.branch)), ("diverged", .Bool(report.diverged)), ("drafts", js_list(move drafts)), ("endedAt", clikit.opt_json(report.ended_at)), ("kept", js_list(move kept)),
+        ("notOnBranch", texts_json(report.not_on_branch)), ("reason", clikit.opt_json(report.reason)), ("recovered", js_list(move recovered)), ("root", clikit.str_json(report.root)),
+        ("run", clikit.str_json(report.run)), ("startedAt", clikit.str_json(report.started_at)), ("state", clikit.str_json(name_of(QUEUE_STATES, report.state))), ("tasks", js_list(move tasks)),
+        ("tip", clikit.opt_json(report.tip)), ("version", count_json(QUEUE_REPORT_VERSION)), ("waitingOn", js_list(move waiting_on)), ("warnings", texts_json(report.warnings)),
+        ("workers", count_json(report.workers)),
+    ])
+}
+
+priv fn report_task_json(task: ReportTask, order: ReportOrder) -> std.json.Value {
+    let own: Vec<(str, std.json.Value)> = [
+        ("action", if task.action is .Some(action) { js_object([("command", clikit.str_json(action.command)), ("cwd", clikit.str_json(action.cwd))]) } else { std.json.Value.Null }),
+        ("branch", clikit.opt_json(task.branch)), ("changed", .Bool(task.changed)), ("commit", clikit.opt_json(task.commit)), ("design", clikit.opt_json(task.design)), ("id", clikit.str_json(task.id)),
+        ("outcome", clikit.str_json(name_of(QUEUE_OUTCOMES, task.outcome))), ("reason", clikit.opt_json(task.reason)), ("stage", clikit.opt_json(task.stage)),
+        ("worker", if task.worker is .Some(worker) { worker_entry_json(worker, order) } else { std.json.Value.Null }), ("worktree", clikit.opt_json(task.worktree)),
+    ]
+    let members = totals_members(task.totals)
+    members.append_move(move own)
+    if order is .ReadBack { members.sort_by { a, b => utf16_cmp(a.0, b.0) } }
+    js_object(move members)
+}
+
+priv fn worker_entry_json(worker: WorkerEntry, order: ReportOrder) -> std.json.Value {
+    let code = if worker.exit_code is .Some(own) { number_json(own.to_f64()) } else { std.json.Value.Null }
+    let (log, result) = (clikit.str_json(worker.log), clikit.str_json(worker.result))
+    match order {
+        .Made => js_object([("log", log), ("result", result), ("exitCode", code)]),
+        .ReadBack => js_object([("exitCode", code), ("log", log), ("result", result)]),
+    }
+}
+
+/// `upsertTask`: puts `task` where the report has it, or at its end.
+priv fn upsert_task(mut report: QueueReport, task: ReportTask) {
+    for i in 0..report.tasks.len() {
+        if report.tasks[i].id == task.id {
+            report.tasks[i] = task.clone()
+            return
+        }
+    }
+    report.tasks.push(task.clone())
+}
+
+/// `tasksWaitingForPeople`.
+priv fn tasks_waiting_for_people(report: QueueReport) -> Vec<ReportTask> {
+    report.tasks.filter({ task => task.action.is_some() })
+}

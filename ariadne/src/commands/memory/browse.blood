@@ -115,9 +115,11 @@ priv fn guarded<T>(move done: Result<T, clikit.Fault>) -> Option<T> needs { clik
     }
 }
 
-/// Writes `line` where the questions are. A terminal that went away is noticed by the question that follows.
-priv fn say(line: str) needs { clikit.Console } {
-    clikit.Console.draw("$line\n") ?? ()
+/// Writes `text` where the questions are, with its long lines broken between words. A terminal that went away is
+/// noticed by the question that follows.
+priv fn say(text: str) needs { clikit.Console } {
+    let (_, columns) = clikit.Console.size()
+    clikit.Console.draw("${fitted(text, columns)}\n") ?? ()
 }
 
 /// `note`: writes `text` below `title`, with an empty line around both.

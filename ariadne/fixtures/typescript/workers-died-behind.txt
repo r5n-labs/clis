@@ -1,0 +1,343 @@
+=== died-blocked
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "stopped the agent group <process 1>",
+      "id": "k",
+      "kind": "agent-stopped"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve k --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/k"
+      },
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement",
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/k.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/k.json",
+        "exitCode": null
+      },
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: k started in <home>/project/.ari-worktrees/k; its output is in <home>/project/.git/ari/run/workers/<run 1>/k.log
+! ari run: k blocked
+= 1
+-- lease
+.git/ari/run/tasks/k.json
+{
+  "action": {
+    "command": "ari approve k --answer \"<answer>\"",
+    "cwd": "<home>/project/.ari-worktrees/k"
+  },
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 2>,
+  "reason": "Which API?",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "blocked",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+exit 0
+=== died-waiting
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve k",
+        "cwd": "<home>/project/.ari-worktrees/k"
+      },
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": ".ari/designs/k.md",
+      "id": "k",
+      "outcome": "waiting",
+      "reason": "Stage design of k waits for a person: ask a person to run 'ari approve k'.",
+      "stage": "design",
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/k.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/k.json",
+        "exitCode": 1
+      },
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: k started in <home>/project/.ari-worktrees/k; its output is in <home>/project/.git/ari/run/workers/<run 1>/k.log
+! ari run: k waiting
+= 1
+-- lease
+.git/ari/run/tasks/k.json
+{
+  "action": {
+    "command": "ari approve k",
+    "cwd": "<home>/project/.ari-worktrees/k"
+  },
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 1>,
+  "reason": "Stage design of k waits for a person: ask a person to run 'ari approve k'.",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "waiting",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+exit 0
+=== died-behind
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [
+    {
+      "reason": "Task \"k\" does not exist; Run 'ari task' to see the tasks of this repository; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "stopped the agent group <process 1>",
+      "id": "k",
+      "kind": "agent-stopped"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "skipped",
+      "reason": "Task \"k\" does not exist; Run 'ari task' to see the tasks of this repository; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/k.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/k.json",
+        "exitCode": null
+      },
+      "worktree": "<home>/project/.ari-worktrees/k"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: k started in <home>/project/.ari-worktrees/k; its output is in <home>/project/.git/ari/run/workers/<run 1>/k.log
+! ari run: k skipped
+= 1
+-- branches
+refs/heads/ari/integration <hash 1> tasks
+refs/heads/ari/task/k <hash 2> first
+refs/heads/main <hash 1> tasks
+-- commits
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+worktree <home>/project/.ari-worktrees/k
+branch refs/heads/ari/task/k
+-- leases
+.git/ari/run/tasks/k.json
+{
+  "action": null,
+  "agent": null,
+  "branch": "ari/task/k",
+  "commit": null,
+  "fork": "<hash 1>",
+  "pid": <process 2>,
+  "reason": "Task \"k\" does not exist; Run 'ari task' to see the tasks of this repository; fix it in <home>/project/.ari-worktrees/k, and the next 'ari run --all' resumes the task",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "skipped",
+  "step": null,
+  "task": "k",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/k"
+}
+-- files
+./branch.json
+./logs/<run 1>/k-1.log
+./reports/<run 1>.json
+./tasks/k.json
+./turns/<run 1>.jsonl
+./workers/<run 1>/k.json
+./workers/<run 1>/k.log
+-- checkout
+!! .ari-worktrees/
+exit 0
+=== died-without-worktree
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "stopped the agent group <process 1>",
+      "id": "k",
+      "kind": "agent-stopped"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/k-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/k",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "k",
+      "outcome": "skipped",
+      "reason": "the worker for k exited SIGKILL without a result; see <home>/project/.git/ari/run/workers/<run 1>/k.log",
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/k.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/k.json",
+        "exitCode": null
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: k started in <home>/project/.ari-worktrees/k; its output is in <home>/project/.git/ari/run/workers/<run 1>/k.log
+! ari run: k skipped
+= 1
+-- branches
+refs/heads/ari/integration <hash 1> tasks
+refs/heads/ari/task/k <hash 1> tasks
+refs/heads/main <hash 1> tasks
+-- commits
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+-- leases
+-- files
+./branch.json
+./logs/<run 1>/k-1.log
+./reports/<run 1>.json
+./turns/<run 1>.jsonl
+./workers/<run 1>/k.json
+./workers/<run 1>/k.log
+-- checkout
+exit 0

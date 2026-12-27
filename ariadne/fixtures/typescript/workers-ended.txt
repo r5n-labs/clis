@@ -1,0 +1,236 @@
+=== ended-preparing
+$ ari run --all --workers 2 --json &
+. first
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 1>/a.log
+= 143
+the agent of a is gone
+-- order
+a start
+-- workers
+a.json
+a.log
+-- lock
+branch.json
+locks
+logs
+reports
+tasks
+turns
+workers
+interrupted
+exit 0
+=== ended-moved
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": "ari/integration points at <hash 1>, but ari last left it at <hash 2>; Check the commits after <hash 2> on ari/integration; move it back with 'git update-ref refs/heads/ari/integration <hash 2>', or keep them by deleting <home>/project/.git/ari/run/branch.json",
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "failed",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": false,
+      "commit": "<hash 3>",
+      "design": null,
+      "id": "a",
+      "outcome": "integration",
+      "reason": "ari/integration points at <hash 1>, but ari last left it at <hash 2>; Check the commits after <hash 2> on ari/integration; move it back with 'git update-ref refs/heads/ari/integration <hash 2>', or keep them by deleting <home>/project/.git/ari/run/branch.json",
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/a.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/a.json",
+        "exitCode": 0
+      },
+      "worktree": "<home>/project/.ari-worktrees/a"
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/b-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/b",
+      "changed": false,
+      "commit": "<hash 4>",
+      "design": null,
+      "id": "b",
+      "outcome": "integration",
+      "reason": "ari/integration points at <hash 1>, but ari last left it at <hash 2>; Check the commits after <hash 2> on ari/integration; move it back with 'git update-ref refs/heads/ari/integration <hash 2>', or keep them by deleting <home>/project/.git/ari/run/branch.json",
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 1>/b.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 1>/b.json",
+        "exitCode": 0
+      },
+      "worktree": "<home>/project/.ari-worktrees/b"
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: a started in <home>/project/.ari-worktrees/a; its output is in <home>/project/.git/ari/run/workers/<run 1>/a.log
+! ari run: b started in <home>/project/.ari-worktrees/b; its output is in <home>/project/.git/ari/run/workers/<run 1>/b.log
+! ari run: a integration
+! ari run: b integration
+= 1
+-- lease
+.git/ari/run/tasks/a.json
+{
+  "action": null,
+  "agent": null,
+  "branch": "ari/task/a",
+  "commit": "<hash 3>",
+  "fork": "<hash 2>",
+  "pid": <process 1>,
+  "reason": "ari/integration points at <hash 1>, but ari last left it at <hash 2>; Check the commits after <hash 2> on ari/integration; move it back with 'git update-ref refs/heads/ari/integration <hash 2>', or keep them by deleting <home>/project/.git/ari/run/branch.json",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "integration",
+  "step": "swap",
+  "task": "a",
+  "tip": "<hash 2>",
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/a"
+}
+.git/ari/run/tasks/b.json
+{
+  "action": null,
+  "agent": null,
+  "branch": "ari/task/b",
+  "commit": "<hash 4>",
+  "fork": "<hash 2>",
+  "pid": <process 1>,
+  "reason": "ari/integration points at <hash 1>, but ari last left it at <hash 2>; Check the commits after <hash 2> on ari/integration; move it back with 'git update-ref refs/heads/ari/integration <hash 2>', or keep them by deleting <home>/project/.git/ari/run/branch.json",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "integration",
+  "step": "swap",
+  "task": "b",
+  "tip": "<hash 2>",
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/b"
+}
+-- order
+b start
+exit 0
+=== ended-unwritable
+$ ari run --all --workers 2 --json &
+= 1
+"_tag": "Error"
+the agent of b is gone
+-- files
+branch.json
+locks
+logs
+reports
+tasks
+turns
+workers
+-- lease
+{
+  "action": null,
+  "agent": {
+    "exited": false,
+    "history": 3,
+    "lastFailureAt": null,
+    "pgid": <process 1>,
+    "pid": <process 1>,
+    "since": "<time>",
+    "start": <start>
+  },
+  "branch": "ari/task/b",
+  "commit": null,
+  "fork": "<hash 1>",
+  "interrupted": true,
+  "pid": <process 2>,
+  "reason": null,
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "running",
+  "step": null,
+  "task": "b",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/b"
+}
+$ ari run --all --workers 2 --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": "<home>/project/.git/ari/run/logs/<run 1>/b-1.log",
+      "log": "<home>/project/.git/ari/run/logs/<run 2>/b-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/b",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "b",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": {
+        "log": "<home>/project/.git/ari/run/workers/<run 2>/b.log",
+        "result": "<home>/project/.git/ari/run/workers/<run 2>/b.json",
+        "exitCode": 0
+      },
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 2
+}
+! ari run: b started in <home>/project/.ari-worktrees/b; its output is in <home>/project/.git/ari/run/workers/<run 2>/b.log
+! ari run: b integrated
+= 0
+exit 0

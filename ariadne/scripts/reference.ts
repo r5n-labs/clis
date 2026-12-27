@@ -4,6 +4,7 @@ import { approveQueries } from "./reference-approve";
 import { cliQueries } from "./reference-cli";
 import { commandQueries } from "./reference-commands";
 import { decisionQueries } from "./reference-decisions";
+import { doctorSetupQueries } from "./reference-doctor-setup";
 import { echoQueries } from "./reference-echo";
 import { formatQueries } from "./reference-formats";
 import { gateQueries } from "./reference-gates";
@@ -14,6 +15,7 @@ import { hookEventQueries } from "./reference-hook-events";
 import { hookQueries } from "./reference-hooks";
 import { importQueries } from "./reference-import";
 import { installQueries } from "./reference-install";
+import { installSigningQueries } from "./reference-install-signing";
 import { installationQueries } from "./reference-installation";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
@@ -24,6 +26,7 @@ import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
 import { memoryCommandQueries } from "./reference-memory-commands";
 import { noteQueries } from "./reference-note";
+import { notifyQueries } from "./reference-notify";
 import { patternQueries } from "./reference-patterns";
 import { policyQueries } from "./reference-policy";
 import { presenceQueries } from "./reference-presence";
@@ -50,6 +53,7 @@ import { trustQueries } from "./reference-trust";
 import { updateQueries } from "./reference-update";
 import { valueQueries } from "./reference-values";
 import { verifyQueries } from "./reference-verify";
+import { watchQueries } from "./reference-watch";
 import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
@@ -69,7 +73,9 @@ const queries: Record<string, Query> = {
   ...hookEventQueries,
   ...hookQueries,
   ...importQueries,
+  ...doctorSetupQueries,
   ...installQueries,
+  ...installSigningQueries,
   ...installationQueries,
   ...journalQueries,
   ...lockQueries,
@@ -79,6 +85,7 @@ const queries: Record<string, Query> = {
   ...memoryQueries,
   ...memoryCommandQueries,
   ...noteQueries,
+  ...notifyQueries,
   ...patternQueries,
   ...policyQueries,
   ...presenceQueries,
@@ -105,6 +112,7 @@ const queries: Record<string, Query> = {
   ...updateQueries,
   ...valueQueries,
   ...verifyQueries,
+  ...watchQueries,
   ...workflowQueries,
   ...yamlQueries,
 };

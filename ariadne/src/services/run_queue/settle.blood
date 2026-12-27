@@ -1,0 +1,214 @@
+namespace ariadne
+
+/// After how many runs in a row without an agent that gave a result a person has to look at the task.
+priv const UNAVAILABLE_RUNS_BEFORE_BLOCK: u64 = 2
+/// How many tasks may end so before the run stops.
+priv const UNAVAILABLE_TASKS_BEFORE_STOP: u64 = 2
+priv const CONFIG_NOT_TRUSTED: str = "ConfigNotTrusted"
+priv const AGENT_START_FAILED: str = "AgentStartFailed"
+priv const NO_RESULT: str = "no agent gave a result"
+
+/// `Bound`: which runs without an outcome are counted, and how many there may be in a row.
+@derive(Copy, std.Eq, std.Show)
+priv enum RunBound {
+    /// `ENDED`: the process that worked on the task has ended.
+    Ended,
+    /// `STOPPED`: a signal has stopped it.
+    Stopped,
+}
+
+priv fn bound_cause(bound: RunBound) -> str {
+    match bound {
+        .Ended => DRIVER_ENDED_CAUSE.clone(),
+        .Stopped => DRIVER_STOPPED_CAUSE.clone(),
+    }
+}
+
+priv fn bound_limit(bound: RunBound) -> u64 {
+    match bound {
+        .Ended => SKIPPED_RUNS_BEFORE_BLOCK,
+        .Stopped => INTERRUPTED_RUNS_BEFORE_BLOCK,
+    }
+}
+
+/// How many such runs there are with this one.
+priv fn bound_runs(bound: RunBound, lease: Lease) -> u64 {
+    match bound {
+        .Ended => lease.skipped_runs + 1,
+        .Stopped => lease.interrupted_runs + 1,
+    }
+}
+
+priv fn count_bound(mut lease: Lease, bound: RunBound, runs: u64) {
+    match bound {
+        .Ended => { lease.skipped_runs = runs },
+        .Stopped => { lease.interrupted_runs = runs },
+    }
+}
+
+/// A run that ended without an outcome: which bound it counts for, why it ended, and whether its agent is known to be
+/// gone.
+priv struct SkippedRun {
+    bound: RunBound
+    cause: str
+    forget_agent: bool = false
+}
+
+/// `settleRun`: `ending` is how the agents ended with the task of `lease`.
+priv fn settle_run(mut q: Queue, lease: Lease, ending: WorkerReport) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let id = lease.task.clone()
+    match ending.outcome {
+        .Done => {
+            let done = patch_lease(q, id, |mut own: Lease| {
+                uncount_runs(mut own)
+                own.unavailable_runs = 0
+            })?
+            integrate_lease(mut q, done)?
+        },
+        .Blocked => settle_state(mut q, id, .Blocked, ending.reason, .Approval)?,
+        .Waiting => settle_state(mut q, id, .Waiting, ending.reason, person_need(ending.waits_for))?,
+        .Unavailable => {
+            let cause = ending.reason ?? NO_RESULT.clone()
+            let log = task_totals(q.paths, q.run, id, true)?.log
+            settle_unavailable(mut q, id, if log is .Some(path) { "$cause; the agent's output is in $path" } else { cause })?
+        },
+    }
+}
+
+/// What a person has to look at after a run that `waits` for them.
+priv fn person_need(waits: Option<WaitsFor>) -> PersonNeed {
+    if waits == .Some(.Contract) { .Contract } else { .Approval }
+}
+
+/// `workerFailure`: the worker of the task of `lease` failed with `f`.
+priv fn fail_worker(mut q: Queue, lease: Lease, f: clikit.Fault) needs { Workflow } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    if f.tag == CONFIG_NOT_TRUSTED || f.tag == AGENT_START_FAILED { return fail_loop(mut q, lease.task, f)? }
+    if are_inputs_changed(lease)? { return settle_state(mut q, lease.task, .Waiting, .Some(reason_of(f)), .Contract)? }
+    skip_or_block(mut q, held_lease(q, lease.task)?, SkippedRun { bound: .Ended, cause: reason_of(f) })?
+}
+
+/// `inputsChanged`: whether the contract or the gates of the task of `lease` are no longer the frozen ones.
+priv fn are_inputs_changed(lease: Lease) -> bool needs { Programs } fails { clikit.Fault } {
+    match (try task_inputs_changed(lease.worktree, lease.task)) {
+        .Ok(changed) => changed,
+        .Err(f) => if is_exit(f) { false } else { fail f },
+    }
+}
+
+/// `loopFailure`: the failure `f` ended the work on the task `id`.
+priv fn fail_loop(mut q: Queue, id: str, f: clikit.Fault) needs { Workflow } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let reason = reason_of(f)
+    if f.tag == CONFIG_NOT_TRUSTED { return settle_state(mut q, id, .Waiting, .Some(reason), .Config)? }
+    if f.tag == FROZEN_GATES_CHANGED { return settle_state(mut q, id, .Waiting, .Some(reason), .Contract)? }
+    if f.tag != AGENT_START_FAILED { return skip_or_block(mut q, held_lease(q, id)?, SkippedRun { bound: .Ended, cause: reason })? }
+    let updated = patch_lease(q, id, |mut own: Lease| {
+        uncount_runs(mut own)
+        own.action = .None
+        own.reason = .Some(reason.clone())
+        own.state = .Unavailable
+    })?
+    enter_task_with_stage(mut q, report_entry(q, updated)?)?
+    q.stopped = true
+    q.report.reason = .Some(reason)
+}
+
+/// `boundReached`: counts a run that left the task of `lease` in the middle. `true` when there were too many in a
+/// row, and the task is not gone on with.
+priv fn is_bound_reached(mut q: Queue, lease: Lease, how: RunResume) -> bool needs { Workflow } fails { clikit.Fault } {
+    if !(how == .Interrupted || how == .Gone) || !(lease.state is .Running || lease.state is .Leftover) { return false }
+    let bound: RunBound = if lease.interrupted { .Stopped } else { .Ended }
+    let runs = bound_runs(bound, lease)
+    if runs < bound_limit(bound) {
+        let _ = patch_lease(q, lease.task, |mut own: Lease| { count_bound(mut own, bound, runs) })?
+        return false
+    }
+    skip_or_block(mut q, lease, SkippedRun { bound, cause: bound_cause(bound), forget_agent: true })?
+    true
+}
+
+/// `blockOrSkip`: leaves the task of `lease` to the next run, or asks a person when that has happened too often.
+priv fn skip_or_block(mut q: Queue, lease: Lease, skipped: SkippedRun) needs { Workflow } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let (id, worktree) = (lease.task.clone(), lease.worktree.clone())
+    let runs = bound_runs(skipped.bound, lease)
+    if runs >= bound_limit(skipped.bound) {
+        let question = skipped_question(id, runs, skipped.cause, worktree)
+        if is_block_recorded(lease, question)? {
+            if skipped.forget_agent { forget_agent(q, id)? }
+            return settle_state(mut q, id, .Blocked, .Some(question), .Approval)?
+        }
+    }
+    let left = patch_lease(q, id, |mut own: Lease| {
+        if skipped.forget_agent { own.agent = .None }
+        count_bound(mut own, skipped.bound, runs)
+        own.action = .None
+        own.reason = .Some(skipped_reason(skipped.cause, worktree))
+        own.state = .Skipped
+    })?
+    enter_task_with_stage(mut q, report_entry(q, left)?)?
+}
+
+/// `blockRecord`: asks `question` in the record of the task of `lease`. `false` when the record does not take it.
+priv fn is_block_recorded(lease: Lease, question: str) -> bool needs { Workflow } fails { clikit.Fault } {
+    let written = try {
+        let state = task_state_directory(lease.worktree)?
+        let redaction = in_task_worktree(lease.worktree, lease.task, "blocking task \"${lease.task}\"", try committed_redaction(lease.worktree, .None))?
+        let at = iso_now()
+        let _ = update_record(lease.worktree, state, lease.task) { current => block_record(current, question, at, .Some(RUN_BLOCK_AUTHOR.clone()), { text => redact_committed(redaction, text)? })? }?
+    }
+    match written {
+        .Ok(_) => true,
+        .Err(f) => if is_exit(f) { false } else { fail f },
+    }
+}
+
+/// `unavailable`: no agent gave a result for the task `id`, for `cause`.
+priv fn settle_unavailable(mut q: Queue, id: str, cause: str) needs { Workflow } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let lease = held_lease(q, id)?
+    let runs = lease.unavailable_runs + 1
+    pair_up(mut q.unavailable, id, cause.clone())
+    let widespread = q.unavailable.len() >= UNAVAILABLE_TASKS_BEFORE_STOP
+    if !widespread && runs >= UNAVAILABLE_RUNS_BEFORE_BLOCK {
+        let question = "Task \"$id\" ended unavailable in $runs runs in a row ($cause). Answer once the cause is fixed, and 'ari run --all' tries it again."
+        let _ = in_task_worktree(lease.worktree, id, "blocking task \"$id\"", try block_task(lease.worktree, id, question, true))?
+        return settle_state(mut q, id, .Blocked, .Some(question), .Approval)?
+    }
+    let updated = patch_lease(q, id, |mut own: Lease| {
+        uncount_runs(mut own)
+        own.action = .None
+        own.reason = .Some(cause.clone())
+        own.state = .Unavailable
+        own.unavailable_runs = runs
+    })?
+    enter_task_with_stage(mut q, report_entry(q, updated)?)?
+    if !widespread { return }
+    let causes: Vec<str> = []
+    for (task, why) in q.unavailable { causes.push("$task: $why") }
+    q.stopped = true
+    q.report.reason = .Some("Two tasks ended unavailable in this run, so the cause is likely not task-specific: ${std.text.join(causes, "; ")}")
+}
+
+/// `settleState`: the task `id` stays in `state` until a person has looked at it.
+priv fn settle_state(mut q: Queue, id: str, state: LeaseState, reason: Option<str>, need: PersonNeed) needs { Store } fails { clikit.Fault } {
+    let updated = patch_lease(q, id, |mut own: Lease| {
+        uncount_runs(mut own)
+        own.action = person_action(id, own.worktree, state, need)
+        own.reason = reason.clone()
+        own.state = state
+        own.unavailable_runs = 0
+    })?
+    enter_task_with_stage(mut q, report_entry(q, updated)?)?
+}
+
+/// `waitForTrust`: the task of `lease` waits until a person trusts the configuration of its worktree.
+priv fn wait_for_trust(mut q: Queue, lease: Lease) needs { Store } fails { clikit.Fault } {
+    let updated = patch_lease(q, lease.task, |mut own: Lease| {
+        own.action = person_action(lease.task, lease.worktree, .Waiting, .Config)
+        own.reason = .Some(untrusted_reason(q.branch, lease.worktree))
+        own.state = .Waiting
+    })?
+    enter_task_with_stage(mut q, report_entry(q, updated)?)?
+}

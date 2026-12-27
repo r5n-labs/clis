@@ -1,0 +1,113 @@
+namespace ariadne
+
+priv const USER_NAME_WIDTH: u64 = 34
+
+/// `UserInstallReport`: the answer of `ari install --scope user`.
+priv struct UserReport {
+    home: str
+    check: bool
+    dry_run: bool
+    ok: bool
+    up_to_date: bool
+    agents: Vec<HookAgent>
+    targets: Vec<UserRow>
+    /// The files that a dry run would change.
+    files: Vec<UserFile>
+    warnings: Vec<UserWarning>
+    checks: Vec<InstallCheck>
+    next: Vec<str>
+    manifest: UserManifestRow
+}
+
+/// What becomes of the file that says what is installed for the user.
+@derive(std.Eq, std.Show)
+priv struct UserManifestRow {
+    file: str
+    action: TargetAction
+}
+
+/// `renderUserReport`: the answer as text for a terminal without questions, a pipe or a log.
+priv fn render_user_install(report: UserReport) -> str {
+    let lines: Vec<str> = []
+    for row in report.targets { lines.append_move(user_row_lines(row, if report.dry_run { plan_word(row.action) } else { name_of(TARGET_ACTIONS, row.action) }, false)) }
+    for warning in report.warnings {
+        lines.push("warning: ${warning.message}")
+        lines.push("$INSTALL_INDENT${warning.fix}")
+    }
+    for check in report.checks {
+        let hint = if check.hint is .Some(text) { " ($text)" } else { "" }
+        lines.push("check ${if check.ok { "ok" } else { "FAILED" }}: ${check.name}: ${check.detail}$hint")
+    }
+    for file in report.files {
+        lines.push("")
+        lines.push("--- ${file.file}")
+        for line in file.diff { lines.push(escape_hidden(line)) }
+    }
+    if report.check { lines.push(user_check_verdict(report.ok)) } else if report.dry_run { lines.push("Dry run: nothing was written") } else if report.up_to_date { lines.push("Everything is up to date") }
+    if !report.ok || report.dry_run { return std.text.join(lines, "\n") }
+    for line in report.next { lines.push("next: $line") }
+    add_section(mut lines, "To undo", user_undo_lines(report.targets))
+    std.text.join(lines, "\n")
+}
+
+priv fn user_check_verdict(ok: bool) -> str {
+    if ok { "Up to date: nothing would change and every check passed" } else { "Not up to date, or a check failed" }
+}
+
+/// `userUndoLines`: the commands that take the installation back, each once.
+priv fn user_undo_lines(rows: [UserRow]) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in rows { if row.undo is .Some(command) { add_once(mut out, command) } }
+    out
+}
+
+/// `userPlanText`: what an installation will do, before a person says yes.
+priv fn user_plan_text(rows: [UserRow], colours: bool) -> str {
+    let lines: Vec<str> = []
+    for row in rows { lines.append_move(user_row_lines(row, plan_word(row.action), colours)) }
+    std.text.join(lines, "\n")
+}
+
+/// `userSummaryText`: how many targets went which way, and what comes next.
+priv fn user_summary_text(report: UserReport, colours: bool) -> str {
+    let counts: Vec<str> = []
+    for action in COUNTED_ACTIONS {
+        let count = report.targets.filter({ row => row.action == action }).len()
+        if count > 0 { counts.push("$count ${if action == .Pending { "not run" } else { name_of(TARGET_ACTIONS, action) }}") }
+    }
+    let lines: Vec<str> = [std.text.join(counts, " · "), "", tinted(colours, .Bold, "Next")]
+    for line in report.next { lines.push("$INSTALL_INDENT$line") }
+    std.text.join(lines, "\n")
+}
+
+/// `rowLines`: `row` with `word` for its action. Where its file really stands, and what is wrong, have lines of their own.
+priv fn user_row_lines(row: UserRow, word: str, colours: bool) -> Vec<str> {
+    let lines: Vec<str> = ["${in_column(word, INSTALL_ACTION_WIDTH)}${in_column(user_row_name(row.subject), USER_NAME_WIDTH)} ${escape_hidden(row.file)}"]
+    if row.link is .Some(real) { lines.push(tinted(colours, .Dim, "${INSTALL_INDENT}through the link to ${escape_hidden(real)}")) }
+    let notes: Vec<str> = []
+    if row.reason is .Some(reason) { notes.push(reason.clone()) }
+    if row.hint is .Some(hint) { notes.push("($hint)") }
+    if !notes.is_empty() { lines.push(tinted(colours, .Dim, "$INSTALL_INDENT${escape_hidden(std.text.join(notes, " "))}")) }
+    lines
+}
+
+/// The report as `ari install --scope user --json` prints it.
+priv fn user_install_document(report: UserReport) -> std.json.Value {
+    let agents: Vec<str> = []
+    for agent in report.agents { agents.push(name_of(HOOK_AGENTS, agent)) }
+    js_object([
+        ("agents", texts_json(agents)),
+        ("check", .Bool { value: report.check }),
+        ("checks", js_list(report.checks.map({ check => install_check_json(check) }))),
+        ("dryRun", .Bool { value: report.dry_run }),
+        ("files", js_list(report.files.map({ file => user_file_json(file) }))),
+        ("home", clikit.str_json(report.home)),
+        ("manifest", js_object([("action", clikit.str_json(name_of(TARGET_ACTIONS, report.manifest.action))), ("file", clikit.str_json(report.manifest.file))])),
+        ("next", texts_json(report.next)),
+        ("ok", .Bool { value: report.ok }),
+        ("scope", clikit.str_json("user")),
+        ("targets", js_list(report.targets.map({ row => user_row_json(row) }))),
+        ("upToDate", .Bool { value: report.up_to_date }),
+        ("warnings", js_list(report.warnings.map({ warning => user_warning_json(warning) }))),
+    ])
+}

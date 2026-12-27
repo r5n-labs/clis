@@ -1,0 +1,315 @@
+namespace ariadne
+
+test "watch: it looks at whatever a new pass may have to do with, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("watch-signature", [
+("signature-leased", r#"project
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+watched() { told "$1" "$HOME/bin/person" watched; }
+watched 'nothing yet'
+git commit -q --allow-empty -m more
+watched 'a commit'
+echo '# changed' >README.md
+watched 'a file nobody committed'
+git checkout -q README.md
+git branch ari/integration
+watched 'the branch of the run'
+ready a
+commit tasks
+ari run --all >/dev/null 2>&1 || echo 'one task waits'
+watched 'a lease'
+echo '{"since":"x","task":"t"}' >.git/ari/active.json
+watched 'a task of the checkout'
+echo '{"since":"x","task":"other"}' >.git/worktrees/a/ari/active.json
+watched 'a task of the worktree'
+tree=$PWD/.ari-worktrees/a
+git -C "$tree" commit -q --allow-empty -m work
+watched 'a commit of the worktree'
+git -C "$tree" checkout -q --detach
+git update-ref refs/heads/ari/task/a "$(git rev-parse main)"
+watched 'the branch of the task'
+(cd "$tree" && settings ',"run":{"setup":[["true"]]}')
+watched 'a configuration that nobody trusts'
+(cd "$tree" && person trust)
+watched 'its trust'
+echo 'name: extra' | put "$tree/.ari/packs/deep/extra.yml"
+watched 'a pack'
+echo more >>"$tree/.ari/packs/deep/extra.yml"
+echo 'name: extra' | put "$tree/.ari/packs/extra.yml"
+watched 'two packs'
+echo more >>"$tree/.ari/tasks/a.md"
+watched 'the contract'
+echo '{}' >"$tree/.ari/tasks/a.json"
+watched 'the record'
+rm "$tree/.ari/tasks/a.json"
+watched 'no record'
+rm "$tree/.ari/config.json"
+mkdir "$tree/.ari/config.json"
+watched 'a directory in place of the configuration'
+rm "$tree/.git"
+echo "gitdir: $HOME/nowhere" >"$tree/.git"
+watched 'no repository'
+mv "$tree" "$HOME/moved"
+watched 'no worktree'
+echo '{' >.git/ari/run/tasks/a.json
+watched 'no lease'
+"#),
+("signature-diverged", r#"project
+watched() { told "$1" "$HOME/bin/person" watched; told "$1, diverged" "$HOME/bin/person" watched diverged; }
+git checkout -qb ari/integration
+git commit -q --allow-empty -m theirs
+git checkout -q main
+git commit -q --allow-empty -m ours
+watched 'two branches'
+git commit -q --allow-empty -m more
+watched 'more of ours'
+git checkout -q --orphan alone
+git commit -qm alone
+watched 'nothing shared'
+git checkout -q --orphan empty
+told unborn "$HOME/bin/person" watched
+"#)])?
+    }
+}
+
+test "watch: what waits is delivered under the lock of the runs, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("watch-delivery", [
+("delivery-due", r#"project "$(notified)"
+notifier '[ ! -e "$HOME/down" ] || exit 1; [ ! -e "$HOME/project/.git/ari/run/lock.json" ] || echo locked >>"$HOME/locks"'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+person delivers
+ready a
+ready b
+commit tasks
+: >"$HOME/down"
+ari run --all >/dev/null 2>&1 || echo 'two tasks wait'
+person delivers
+tried_long_ago
+person delivers
+notices
+rm "$HOME/down"
+person delivers
+tried_long_ago
+person delivers
+person delivers
+told locks cat "$HOME/locks"
+notices
+notify_logs
+told files run_files
+"#),
+("delivery-locked", r#"project "$(notified)"
+notifier '[ ! -e "$HOME/down" ] || exit 1'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+: >"$HOME/down"
+ari run --all >/dev/null 2>&1 || echo 'one task waits'
+rm "$HOME/down"
+tried_long_ago
+echo 'a run holds this' >.git/ari/run/lock.json
+person delivers
+told lock cat .git/ari/run/lock.json
+rm .git/ari/run/lock.json
+chmod 555 .git/ari/run
+person delivers
+chmod 755 .git/ari/run
+[ ! -e "$HOME/events" ] || echo 'somebody heard it'
+notifier 'chmod 000 "$HOME/project/.git/ari/run/lock.json"'
+person delivers
+chmod 600 .git/ari/run/lock.json
+rm .git/ari/run/lock.json
+notices
+"#),
+("delivery-untrusted", r#"project "$(notified)"
+notifier '[ ! -e "$HOME/down" ] || exit 1'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+: >"$HOME/down"
+ari run --all >/dev/null 2>&1 || echo 'one task waits'
+rm "$HOME/down"
+settings "$(notified '' '"setup":[["true"]]')"
+tried_long_ago
+person delivers
+[ ! -e "$HOME/events" ] || echo 'somebody heard it'
+settings ''
+tried_long_ago
+person delivers
+settings "$(notified '' '"setup":[["true"]]')"
+person trust
+person delivers
+notices
+"#),
+("delivery-stopped", r#"project "$(notified)"
+notifier '[ ! -e "$HOME/down" ] || exit 1; [ -e "$HOME/release" ] || { : >"$HOME/held"; hold release; }'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+: >"$HOME/down"
+begin watch run --all --watch --interval 5 --json
+said watch 'watching; next check in'
+rm "$HOME/down"
+tried_long_ago
+there "$HOME/held"
+told lock cat .git/ari/run/lock.json
+one TERM watch.pid
+end watch
+[ ! -e .git/ari/run/lock.json ] || echo 'the lock stays'
+notices
+"#)])?
+    }
+}
+
+test "watch: what was heard but cannot be written down is sent again, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("watch-unsaved", [("delivery-unsaved", r#"project "$(notified)"
+notifier '[ ! -e "$HOME/down" ] || exit 1'
+agent 'ari task "$id" --block "Which API?" >/dev/null 2>&1'
+ready b
+commit tasks
+: >"$HOME/down"
+ari run --all >/dev/null 2>&1 || echo 'one task waits'
+rm "$HOME/down"
+tried_long_ago
+notifier 'chmod 555 "$HOME/project/.git/ari/run"'
+person delivers
+chmod 755 .git/ari/run
+notices
+rm .git/ari/run/lock.json
+notifier ''
+person delivers
+person delivers
+notices
+"#)])?
+    }
+}
+
+test "watch: a signal ends it between two passes and during one, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("watch-signals", [
+("signals-between", r#"project
+agent "$WORK"
+ready a
+commit tasks
+begin watch run --all --watch --interval 5 --json
+said watch 'watching; next check in'
+[ ! -e .git/ari/run/lock.json ] || echo 'the watch keeps the lock'
+one INT watch.pid
+end watch
+settings ',"run":{"watchIntervalSeconds":7}'
+commit interval
+begin watch run --all --watch
+said watch 'watching; next check in'
+one TERM watch.pid
+end watch
+begin watch run --all --watch --workers 2 --agent queue
+said watch 'watching; next check in'
+one HUP watch.pid
+end watch
+told reports ls .git/ari/run/reports
+"#),
+("signals-during", r#"project
+agent "$HELD"
+ready a
+commit tasks
+begin watch run --all --watch --interval 5 --json
+recorded a
+there "$HOME/a.started"
+one TERM watch.pid
+end watch
+lives a
+: >"$HOME/release"
+state
+"#),
+("signals-pass", r#"project
+agent '[ "$n" -gt 1 ] || { lead; end_run KILL; hold never; }; '"$WORK"
+ready a
+commit tasks
+begin watch run --all --watch --interval 5 --json
+said watch 'watching; next check in' 2
+lives a
+one TERM watch.pid
+end watch
+turns
+"#)])?
+    }
+}
+
+test "watch: it goes on until a person is needed, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("watch-goes-on", [
+("goes-on-new-work", r#"project
+agent '[ "$id" != b ] || { ari task b --block "Which API?" >/dev/null 2>&1; exit 0; }; '"$WORK"
+ready b
+commit tasks
+begin watch run --all --watch --interval 5 --json
+said watch 'watching; next check in'
+ready late
+commit more
+said watch 'watching; next check in' 2
+one TERM watch.pid
+end watch
+told commits git log --format=%s main..ari/integration
+"#),
+("goes-on-broken", r#"project
+agent 'case "$id" in a) echo "{" >.ari/config.json; exit 0 ;; esac; '"$WORK"
+ready a
+ready b
+commit tasks
+begin watch run --all --watch --interval 5 --json
+said watch 'watching; next check in'
+one TERM watch.pid
+end watch
+told commits git log --format=%s main..ari/integration
+"#),
+("goes-on-refused", r#"project
+agent "$WORK"
+ready a
+commit tasks
+settings ',"run":{"retries":99}'
+begin watch run --all --watch --interval 5 --json
+said watch 'the configuration does not load'
+[ ! -d .git/ari/run/reports ] || echo 'a pass has run'
+settings ',"run":{"retries":3}'
+said watch 'the pass was refused'
+commit settings
+said watch 'watching; next check in'
+one TERM watch.pid
+end watch
+"#),
+("goes-on-stopped", r#"project
+put .ari/config.json <<'SETTINGS'
+{"agents":{"missing":{"command":["ari-test-missing-agent","{prompt}"]}},"routing":{"default":"missing"}}
+SETTINGS
+ready a
+commit tasks
+person trust
+ari run --all --watch --interval 5 --json
+ari run --all --watch --interval 5
+"#),
+("goes-on-nowhere", r#"project
+git worktree add -q -b inside .ari-worktrees/inside
+cd .ari-worktrees/inside
+ari run --all --watch --json
+ari run --all --watch
+cd ../..
+export ARI_RUN=20261211T100000000Z
+ari run --all --watch --json
+"#)])?
+    }
+}
+
+test "watch: words that do not go together are refused, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("watch-words", [
+("words", r#"project
+for words in '--watch' '--watch --task a' '--all --interval 10' '--interval 10' '--report --watch' '--report --interval 10' '--report --all' \
+  '--all --watch --interval 4' '--all --watch --interval 3601' '--all --watch --interval 7.5' '--all --watch --interval 0' '--all --watch --task a' \
+  '--workers 2' '--all --watch --workers 0' '--all --workers 1.5' '--all --task a'; do
+  ari run $words --json
+done
+told files run_files
+"#)])?
+    }
+}

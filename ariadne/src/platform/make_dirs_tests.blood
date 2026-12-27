@@ -1,0 +1,30 @@
+namespace ariadne
+
+/// Links that lead nowhere, to a file and in a circle, and a directory that nobody may write in.
+priv const DIRECTORY_FIXTURE: str = "ln -s nowhere gone; ln -s no/where deep; echo x >file; mkdir dir; ln -s file tofile; ln -s dir todir; mkdir -m 555 shut; ln -s shut/x toshut; ln -s loop loop"
+priv const DIRECTORY_PATHS: [str; 21] = ["gone", "gone/a", "gone/a/b", "deep/a", "file", "file/a", "file/a/b", "tofile", "tofile/a", "todir", "todir/x/y", "loop", "loop/a", "dir", "new/a/b", "shut", "shut/a", "shut/a/b/c", "toshut/a", "new/../shut/a/b", "new/a/b/"]
+
+test "files: a directory is made, or refused, with the words of TypeScript" {
+    provide { std.sys.Host, Interrupts.Unheard, Groups.Live } {
+        let r = recording("make-dirs")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-dirs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for name in ["ts", "blood"] {
+            make_dirs(std.path.join(dir, name), DIRECTORY_MODE)?
+            let made = run_program(Program { argv: ["/bin/sh", "-ec", DIRECTORY_FIXTURE.clone()], cwd: std.path.join(dir, name) })?
+            assert exit_number(made.exit) == 0
+        }
+        let given: Vec<str> = []
+        let own = std.path.join(dir, "blood")
+        for path in DIRECTORY_PATHS {
+            given.push(match (try make_dirs(std.path.join(own, path), DIRECTORY_MODE)) {
+                .Ok(_) => "made",
+                .Err(f) => f.message.replace(own, "<dir>"),
+            })
+        }
+        let shown = DIRECTORY_PATHS.to_vec()
+        assert_same_lines("directories", shown, answer(mut r, "directories", dir, "make-dirs", [given_json(dir, texts_json(shown))?])?, given)
+        close_recording(r)?
+    }
+}

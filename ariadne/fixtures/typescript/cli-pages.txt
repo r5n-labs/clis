@@ -27,6 +27,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mdoctor[0m   Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
   [36mupdate[0m   Check for a newer ari, or update it with --apply
   [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
   [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -71,6 +72,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mdoctor[0m   Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
   [36mupdate[0m   Check for a newer ari, or update it with --apply
   [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
   [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -115,6 +117,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mdoctor[0m   Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
   [36mupdate[0m   Check for a newer ari, or update it with --apply
   [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
   [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -159,6 +162,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mdoctor[0m   Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
   [36mupdate[0m   Check for a newer ari, or update it with --apply
   [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
   [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mInternal commands:[0m[0m
@@ -1024,6 +1028,79 @@ exit 0 {
         "ari verify --base origin/develop",
         "ari verify --all --json",
         "ari verify --replay --since origin/develop --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "run",
+      "path": "ari run",
+      "description": "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Agent name from config.agents (default: the routing for each stage)"
+        },
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "Run every ready task, each in its own worktree and branch, and integrate it on run.branch"
+        },
+        {
+          "name": "interval",
+          "flag": "--interval",
+          "type": "number",
+          "description": "With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)"
+        },
+        {
+          "name": "model",
+          "flag": "--model",
+          "type": "string",
+          "description": "Model for the agent, overriding its model and the routing's"
+        },
+        {
+          "name": "report",
+          "flag": "--report",
+          "type": "boolean",
+          "default": false,
+          "description": "Print the newest report of 'ari run --all' in this clone, live while a run is going"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "Task id (defaults to the active task, then the next startable one)"
+        },
+        {
+          "name": "watch",
+          "flag": "--watch",
+          "type": "boolean",
+          "default": false,
+          "description": "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there"
+        },
+        {
+          "name": "workers",
+          "flag": "--workers",
+          "type": "number",
+          "description": "With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)"
+        }
+      ],
+      "examples": [
+        "ari run --agent claude",
+        "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json",
+        "ari run --all --agent claude",
+        "ari run --all --workers 2",
+        "ari run --all --watch --interval 30",
+        "ari run --report",
+        "ari run --json"
       ],
       "commands": []
     },
@@ -2161,6 +2238,79 @@ exit 0 {
       "commands": []
     },
     {
+      "name": "run",
+      "path": "ari run",
+      "description": "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Agent name from config.agents (default: the routing for each stage)"
+        },
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "Run every ready task, each in its own worktree and branch, and integrate it on run.branch"
+        },
+        {
+          "name": "interval",
+          "flag": "--interval",
+          "type": "number",
+          "description": "With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)"
+        },
+        {
+          "name": "model",
+          "flag": "--model",
+          "type": "string",
+          "description": "Model for the agent, overriding its model and the routing's"
+        },
+        {
+          "name": "report",
+          "flag": "--report",
+          "type": "boolean",
+          "default": false,
+          "description": "Print the newest report of 'ari run --all' in this clone, live while a run is going"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "Task id (defaults to the active task, then the next startable one)"
+        },
+        {
+          "name": "watch",
+          "flag": "--watch",
+          "type": "boolean",
+          "default": false,
+          "description": "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there"
+        },
+        {
+          "name": "workers",
+          "flag": "--workers",
+          "type": "number",
+          "description": "With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)"
+        }
+      ],
+      "examples": [
+        "ari run --agent claude",
+        "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json",
+        "ari run --all --agent claude",
+        "ari run --all --workers 2",
+        "ari run --all --watch --interval 30",
+        "ari run --report",
+        "ari run --json"
+      ],
+      "commands": []
+    },
+    {
       "name": "agents",
       "path": "ari agents",
       "description": "Configure the agents that 'ari run' and 'ari review' start",
@@ -2482,6 +2632,7 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mdoctor[0m   Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
   [36mupdate[0m   Check for a newer ari, or update it with --apply
   [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
   [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
@@ -3344,6 +3495,79 @@ exit 0 {
         "ari verify --base origin/develop",
         "ari verify --all --json",
         "ari verify --replay --since origin/develop --json"
+      ],
+      "commands": []
+    },
+    {
+      "name": "run",
+      "path": "ari run",
+      "description": "Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Agent name from config.agents (default: the routing for each stage)"
+        },
+        {
+          "name": "all",
+          "flag": "--all",
+          "type": "boolean",
+          "default": false,
+          "description": "Run every ready task, each in its own worktree and branch, and integrate it on run.branch"
+        },
+        {
+          "name": "interval",
+          "flag": "--interval",
+          "type": "number",
+          "description": "With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)"
+        },
+        {
+          "name": "model",
+          "flag": "--model",
+          "type": "string",
+          "description": "Model for the agent, overriding its model and the routing's"
+        },
+        {
+          "name": "report",
+          "flag": "--report",
+          "type": "boolean",
+          "default": false,
+          "description": "Print the newest report of 'ari run --all' in this clone, live while a run is going"
+        },
+        {
+          "name": "task",
+          "flag": "--task",
+          "type": "string",
+          "description": "Task id (defaults to the active task, then the next startable one)"
+        },
+        {
+          "name": "watch",
+          "flag": "--watch",
+          "type": "boolean",
+          "default": false,
+          "description": "With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there"
+        },
+        {
+          "name": "workers",
+          "flag": "--workers",
+          "type": "number",
+          "description": "With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)"
+        }
+      ],
+      "examples": [
+        "ari run --agent claude",
+        "ari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json",
+        "ari run --all --agent claude",
+        "ari run --all --workers 2",
+        "ari run --all --watch --interval 30",
+        "ari run --report",
+        "ari run --json"
       ],
       "commands": []
     },
@@ -4796,6 +5020,103 @@ Check tasks against git history: recompute the gates git can prove, list the res
   [36mari verify --base origin/develop[0m
   [36mari verify --all --json[0m
   [36mari verify --replay --since origin/develop --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== run
+$ ari ["help","run"]
+exit 0 [1m[36mari run[0m[0m
+Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+
+[1m[33mUsage:[0m[0m
+  [36mari run[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m      Agent name from config.agents (default: the routing for each stage)
+      [32m--all[0m                Run every ready task, each in its own worktree and branch, and integrate it on run.branch
+      [32m--interval[0m [35m<number>[0m  With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)
+      [32m--model[0m [35m<value>[0m      Model for the agent, overriding its model and the routing's
+      [32m--report[0m             Print the newest report of 'ari run --all' in this clone, live while a run is going
+      [32m--task[0m [35m<value>[0m       Task id (defaults to the active task, then the next startable one)
+      [32m--watch[0m              With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there
+      [32m--workers[0m [35m<number>[0m   With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)
+  [32m-j[0m, [32m--json[0m               Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari run --agent claude[0m
+  [36mari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json[0m
+  [36mari run --all --agent claude[0m
+  [36mari run --all --workers 2[0m
+  [36mari run --all --watch --interval 30[0m
+  [36mari run --report[0m
+  [36mari run --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","run"]
+exit 0 [1m[36mari run[0m[0m
+Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+
+[1m[33mUsage:[0m[0m
+  [36mari run[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m      Agent name from config.agents (default: the routing for each stage)
+      [32m--all[0m                Run every ready task, each in its own worktree and branch, and integrate it on run.branch
+      [32m--interval[0m [35m<number>[0m  With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)
+      [32m--model[0m [35m<value>[0m      Model for the agent, overriding its model and the routing's
+      [32m--report[0m             Print the newest report of 'ari run --all' in this clone, live while a run is going
+      [32m--task[0m [35m<value>[0m       Task id (defaults to the active task, then the next startable one)
+      [32m--watch[0m              With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there
+      [32m--workers[0m [35m<number>[0m   With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)
+  [32m-j[0m, [32m--json[0m               Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari run --agent claude[0m
+  [36mari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json[0m
+  [36mari run --all --agent claude[0m
+  [36mari run --all --workers 2[0m
+  [36mari run --all --watch --interval 30[0m
+  [36mari run --report[0m
+  [36mari run --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["run","--help"]
+exit 0 [1m[36mari run[0m[0m
+Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+
+[1m[33mUsage:[0m[0m
+  [36mari run[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m      Agent name from config.agents (default: the routing for each stage)
+      [32m--all[0m                Run every ready task, each in its own worktree and branch, and integrate it on run.branch
+      [32m--interval[0m [35m<number>[0m  With --watch, seconds between checks for new work, 5 to 3600 (default: run.watchIntervalSeconds, else 60)
+      [32m--model[0m [35m<value>[0m      Model for the agent, overriding its model and the routing's
+      [32m--report[0m             Print the newest report of 'ari run --all' in this clone, live while a run is going
+      [32m--task[0m [35m<value>[0m       Task id (defaults to the active task, then the next startable one)
+      [32m--watch[0m              With --all, keep watching: run each pass as an ordinary 'ari run --all' and start the next one when new work may be there
+      [32m--workers[0m [35m<number>[0m   With --all, run up to this many tasks at once, 1 to 8; more than 1 runs each task in its own worker process (default: run.workers, else 1)
+  [32m-j[0m, [32m--json[0m               Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari run --agent claude[0m
+  [36mari run --agent codex --model gpt-5.5 --task add-profile-inheritance --json[0m
+  [36mari run --all --agent claude[0m
+  [36mari run --all --workers 2[0m
+  [36mari run --all --watch --interval 30[0m
+  [36mari run --report[0m
+  [36mari run --json[0m
 
 [1m[33mExit codes:[0m[0m
   0  success
