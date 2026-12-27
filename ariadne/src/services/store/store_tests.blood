@@ -6,7 +6,7 @@ priv const MIXED_STORE_ROUNDS: u64 = 12
 priv const MIXED_STORE_STEPS: u64 = 15
 
 /// What happens to one project, one operation of the query `store` in a line.
-priv const STORE_STORY: [str; 104] = [
+priv const STORE_STORY: [str; 109] = [
     "[\"taskIds\"]",
     "[\"readConfig\"]",
     "[\"knowledgeIds\"]",
@@ -110,6 +110,11 @@ priv const STORE_STORY: [str; 104] = [
     "[\"appendJournal\",{\"at\":\"2026-01-05T10:00:00.000Z\",\"type\":\"context\",\"task\":\"other\",\"detail\":{\"x\":\"é\\u2028\"}}]",
     "[\"appendJournal\",{\"at\":\"2026-01-05T10:00:01.000Z\",\"type\":\"context\",\"task\":\"parser\",\"detail\":{}}]",
     "[\"removeJournal\",\"nobody\"]",
+    "[\"put\",\".ari/knowledge/bare\",\"x\"]",
+    "[\"put\",\".ari/tasks/bare\",\"x\"]",
+    "[\"knowledgeIds\"]",
+    "[\"taskIds\"]",
+    "[\"recordIds\"]",
     "[\"makeDirectory\",\".git/ari\",457]",
 ]
 

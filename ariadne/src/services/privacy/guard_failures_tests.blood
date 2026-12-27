@@ -1,0 +1,276 @@
+namespace ariadne
+
+/// A project whose clone has one local entry, whose active task started at `base`, and whose file
+/// `.ari/knowledge/new.md` changed since.
+priv const GUARDED_PROJECT: str = "git init -q; mkdir -p .ari/knowledge .ari/tasks .git/ari/local/knowledge
+printf -- '---\\nkind: fact\\ncreated: \"2026-01-05\"\\n---\\nThe staging ledger answers slowly after nine in the evening.\\n' >.git/ari/local/knowledge/0123456789ab.md
+echo Rules. >AGENTS.md; git add -A; git commit -qm base; git tag base
+printf '{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"guarded\"}' >.git/ari/active.json
+printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$$(git rev-parse base)\" >.ari/tasks/guarded.json
+echo Harmless. >.ari/knowledge/new.md"
+/// Runs the real git, unless `~/fail` names a part of the command and what git does instead.
+priv const FAILING_GIT: str = "#!/bin/sh
+read -r what how <\"$$HOME/fail\" || :
+case \" $$* \" in *\"$$what\"*)
+  case $$how in
+    kill) kill -9 $$$$ ;;
+    half) '<git>' \"$$@\" | head -c 50; exit 0 ;;
+    *) echo 'fatal: stand-in' >&2; exit $$how ;;
+  esac ;;
+esac
+exec '<git>' \"$$@\"
+"
+/// What asks the guard: every function that other code calls before something is committed.
+priv const GUARD_ASKS: [str; 5] = ["tier", "require", "write", "redaction", "changed"]
+priv const LEDGER_COPY: str = "Note: the staging ledger answers slowly after nine in the evening."
+
+/// Makes the project below `dir`, whose home gets the git that can fail, and gives its root.
+priv fn guarded_project(dir: str) -> str needs { Programs, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
+    let root = std.path.join(dir, "root")
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        build_fixture(root, GUARDED_PROJECT)?
+    }
+    put(std.path.join(dir, "bin/git"), FAILING_GIT.replace("<git>", git))?
+    change_mode(std.path.join(dir, "bin/git"), 0o755)?
+    put(std.path.join(dir, "fail"), "nothing-of-git 0\n")?
+    root
+}
+
+priv fn guarded_env(dir: str) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
+    fixture_env(dir, [("PATH", "$dir/bin:${std.sys.Env.var("PATH") ?? ""}")])?
+}
+
+/// Asks the guard about `text` in one of the ways of `GUARD_ASKS`. A write leaves the file `written`.
+priv fn ask_guard(root: str, ask: str, text: str) needs { Guard } fails { clikit.Fault } {
+    let texts = [Committable { text: text.clone(), place: "The note" }]
+    match ask {
+        "tier" => { let _ = read_local_tier(root, .None)? },
+        "require" => require_committable(root, texts, .None)?,
+        "write" => with_guard(entry_guard(root, texts, .None)?) { => write_mark(root)? }?,
+        "redaction" => { let _ = committed_redaction(root, .None)? },
+        _ => { let _ = changed_ari_file_problems(root, "base", [".ari/knowledge/new.md"], [])? },
+    }
+}
+
+priv fn write_mark(root: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    put(std.path.join(root, "written"), "") catch { _ => fail clikit.fault("Unwritten", "", "") }
+}
+
+/// Asserts that every way of `asks` ends in a failure that is no answer of the guard, and that nothing
+/// was written.
+priv fn assert_all_refuse(root: str, asks: [str], why: str) needs { Guard, std.sys.Stdio } {
+    for ask in asks {
+        let f = refused(try ask_guard(root, ask, "Harmless."))
+        if f.tag != ERROR_TAG { std.sys.Stdio.eprintln("$ask, $why: ${f.tag} ${f.message}") }
+        assert f.tag == ERROR_TAG && !f.message.is_empty()
+    }
+    assert !exists_at(std.path.join(root, "written"))
+}
+
+test "guard: a git command that fails, is killed or stops halfway is a refusal" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            for ask in GUARD_ASKS { ask_guard(root, ask, "Harmless.")? }
+            assert exemption_revision(root)? == resolve_commit(root, "base")?
+            std.sys.Fs.remove(std.path.join(root, "written"))?
+            for part in ["--git-common-dir", "--git-path", "ls-tree", "cat-file"] {
+                for how in ["1", "129", "kill", "half"] {
+                    if how == "half" && part != "cat-file" { continue }
+                    put(std.path.join(dir, "fail"), "$part $how\n")?
+                    assert_all_refuse(root, if part == "--git-path" { GUARD_ASKS[..4] } else { GUARD_ASKS[..] }, "$part $how")
+                }
+            }
+        }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", "$dir/none")])?) } { assert_all_refuse(root, GUARD_ASKS, "no git") }
+    }
+}
+
+test "guard: a commit that git does not know excuses nothing" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            put(std.path.join(root, "AGENTS.md"), "$LEDGER_COPY\n")?
+            build_fixture(root, "git add AGENTS.md; git commit -qm copied")?
+            let texts = [Committable { text: LEDGER_COPY.clone(), place: "The note" }]
+            require_committable(root, texts, .Some("HEAD"))?
+            assert refused(try require_committable(root, texts, .None)).tag == LOCAL_COPY_REFUSED
+            assert refused(try require_committable(root, texts, .Some("nowhere"))).tag == LOCAL_COPY_REFUSED
+            assert changed_ari_file_problems(root, "HEAD", ["AGENTS.md"], [])? == AriFileProblems {}
+            assert changed_ari_file_problems(root, "nowhere", ["AGENTS.md"], [])?.local == 1
+            put(std.path.join(dir, "fail"), "ls-tree 128\n")?
+            assert refused(try require_committable(root, texts, .Some("HEAD"))).tag == LOCAL_COPY_REFUSED
+            assert changed_ari_file_problems(root, "HEAD", ["AGENTS.md"], [])?.local == 1
+        }
+    }
+}
+
+/// `change_mode` that also reaches what may not be opened.
+priv fn close_place(path: str, mode: str) needs { Programs } fails { clikit.Fault } {
+    let ran = run_program(Program { argv: ["chmod", mode.clone(), path.clone()] })?
+    if exit_number(ran.exit) != SUCCESS { fail plain_fault("chmod $mode $path failed") }
+}
+
+/// A place that nothing can be read from, and those who have to notice.
+priv struct ClosedPlace {
+    path: str
+    mode: str
+    asks: Vec<str>
+}
+
+test "guard: a directory, an entry or a file that may not be read is a refusal" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        put(std.path.join(dir, "closed"), "")?
+        change_mode(std.path.join(dir, "closed"), 0)?
+        if (try read_bytes(std.path.join(dir, "closed"))).is_ok() { return }
+        let (all, tasks, changed): (Vec<str>, Vec<str>, Vec<str>) = (GUARD_ASKS.to_vec(), GUARD_ASKS[..4].to_vec(), ["changed"])
+        let places = [
+            ClosedPlace { path: ".git/ari", mode: "0", asks: all.clone() },
+            ClosedPlace { path: ".git/ari/local", mode: "0", asks: all.clone() },
+            ClosedPlace { path: ".git/ari/local", mode: "500", asks: all.clone() },
+            ClosedPlace { path: ".git/ari/local/knowledge", mode: "0", asks: all.clone() },
+            ClosedPlace { path: ".git/ari/local/knowledge", mode: "600", asks: all.clone() },
+            ClosedPlace { path: ".git/ari/local/knowledge", mode: "300", asks: all.clone() },
+            ClosedPlace { path: ".git/ari/local/knowledge/0123456789ab.md", mode: "0", asks: all.clone() },
+            ClosedPlace { path: ".git/ari/active.json", mode: "0", asks: tasks.clone() },
+            ClosedPlace { path: ".ari/tasks", mode: "0", asks: tasks.clone() },
+            ClosedPlace { path: ".ari/tasks/guarded.json", mode: "0", asks: tasks.clone() },
+            ClosedPlace { path: ".ari/knowledge", mode: "0", asks: changed.clone() },
+            ClosedPlace { path: ".ari/knowledge/new.md", mode: "0", asks: changed.clone() },
+        ]
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            for place in places {
+                let path = std.path.join(root, place.path)
+                close_place(path, place.mode)?
+                defer close_place(path, "700") ?? ()
+                assert_all_refuse(root, place.asks, "${place.path} ${place.mode}")
+            }
+            for ask in GUARD_ASKS { ask_guard(root, ask, "Harmless.")? }
+        }
+    }
+}
+
+test "guard: something else in the place of the local entries is a refusal" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for (name, script) in [
+            ("directory", "mkdir .git/ari/local/knowledge/0123456789ac.md"),
+            ("link", "ln -s nowhere .git/ari/local/knowledge/0123456789ac.md"),
+            ("file", "rm -r .git/ari/local/knowledge; echo x >.git/ari/local/knowledge"),
+            ("local", "rm -r .git/ari/local; echo x >.git/ari/local"),
+            ("lock", "mkdir -p .git/ari/local/locks/local.lock"),
+        ] {
+            let home = std.path.join(dir, name)
+            std.sys.Fs.make_dir_all(home)?
+            let root = guarded_project(home)?
+            provide { std.sys.Env.Fixed(guarded_env(home)?) } {
+                build_fixture(root, script)?
+                assert_all_refuse(root, GUARD_ASKS, name)
+            }
+        }
+    }
+}
+
+test "guard: a lock that another process keeps is a refusal, and nothing is written" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            let local = local_directory(root)?
+            let lock = std.path.join(local, "locks/local.lock")
+            let texts = [Committable { text: "Harmless.", place: "The note" }]
+            let guard = entry_guard(root, texts, .None)?
+            with_local_lock(local) { =>
+                let f = refused(try with_guard(guard) { => write_mark(root)? })
+                assert f.message == "Another ari process is still changing the local knowledge"
+                assert f.hint == "Run the command again once it finishes; if no ari process is running, delete $lock"
+                for ask in GUARD_ASKS {
+                    provide { Interrupts.Until(std.sys.Clock.now() + 2_000_000_000) } { assert (try ask_guard(root, ask, "Harmless.")).is_err() }
+                }
+            }?
+            assert !exists_at(std.path.join(root, "written")) && !exists_at(lock)
+        }
+    }
+}
+
+test "guard: a signal is handed on, also where a failure would count for no task" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            let guard = entry_guard(root, [], .None)?
+            provide { Interrupts.Until(0) } {
+                for ask in GUARD_ASKS {
+                    assert is_interruption(refused(try ask_guard(root, ask, "Harmless.")))
+                }
+                assert is_interruption(refused(try exemption_revision(root)))
+                if std.os.target() is .MacOs { assert is_interruption(refused(try with_guard(guard) { => "written" })) }
+            }
+        }
+    }
+}
+
+test "guard: a text that the search gives up on is refused by the name of its place" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        let long = "Short.\n${repeated("eyJ", SEARCHED_LINE / 3 + 1)}"
+        let texts = [Committable { text: long.clone(), place: "The note" }]
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            let tier = read_local_tier(root, .None)?
+            put(std.path.join(root, ".ari/knowledge/new.md"), long)?
+            let given_up = "The search for secrets and private data gave up on line 2, which has 65538 characters"
+            for (place, f) in [
+                ("The note: ", refused(try require_committable(root, texts, .None))),
+                ("The note: ", refused(try with_guard(entry_guard(root, texts, .None)?) { => "written" })),
+                ("The note: ", refused(try private_data_problems(tier.patterns, texts))),
+                ("The note: ", refused(try committable_messages(texts, tier))),
+                ("a.md: ", refused(try committable_file_messages("a.md", long, tier))),
+                (".ari/knowledge/new.md: ", refused(try changed_ari_file_problems(root, "base", [".ari/knowledge/new.md"], []))),
+                ("", refused(try withheld_text(long, tier))),
+            ] {
+                if f.tag != PRIVACY_STOPPED { std.sys.Stdio.eprintln("$place ${f.message}") }
+                assert f.tag == PRIVACY_STOPPED && f.message == "$place$given_up"
+            }
+            put(std.path.join(root, ".git/ari/local/knowledge/0123456789ac.md"), "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n${repeated("a", SEARCHED_LINE + 1)}\n")?
+            for ask in GUARD_ASKS { assert (try ask_guard(root, ask, "Harmless.")).is_err() }
+        }
+    }
+}
+
+test "guard: a name or a link that is not UTF-8 is a refusal, and a file that is gone is none" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            assert changed_ari_file_problems(root, "base", [".ari/designs/gone.md"], [])? == AriFileProblems {}
+            let f = refused(try changed_ari_file_problems(root, "base", [".ari/designs/caf\u{FFFD}.md"], []))
+            assert f.message == ".ari/designs/caf\u{FFFD}.md cannot be searched for private data, because its name is not UTF-8"
+            build_fixture(root, "mkdir .ari/designs; ln -s \"$$(printf 'db7\\377')\" .ari/designs/link")?
+            let link = refused(try changed_ari_file_problems(root, "base", [".ari/designs/link"], [".ari/designs/link"]))
+            assert link.tag == ERROR_TAG && link.message.contains("readlink '$root/.ari/designs/link'")
+        }
+    }
+}

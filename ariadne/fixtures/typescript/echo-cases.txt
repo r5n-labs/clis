@@ -1,0 +1,88 @@
+=== cases
+["host db7.corp.internal"] | cited - copies - echoes local:0123456789ab:text/-[text/-@10-69,words/-@10-59,words/-@14-64,words/-@22-69,token/host@42-59] | - | "Remember: <local text>" | -
+["host db7.corp.internal"] | cited - copies local:0123456789ab echoes local:0123456789ab:text/-[text/-@0-61,words/-@0-50,words/-@4-56,words/-@12-61,token/host@33-50] | - | "<local text>" | -
+["host db7.corp.internal"] | cited - copies local:0123456789ab echoes local:0123456789ab:text/-[text/-@0-59,words/-@0-49,words/-@4-54,words/-@12-59,token/host@32-49] | - | "<local text>" | -
+["host db7.corp.internal"] | cited - copies local:0123456789ab echoes local:0123456789ab:text/-[text/-@0-59,words/-@0-49,words/-@4-54,words/-@12-59,token/host@32-49] | - | "<local text>" | -
+["host gate.example.corp"] | cited - copies - echoes local:1111aaaa2222:text/-[text/-@13-69,words/-@13-56,words/-@17-64,words/-@21-69,token/host@52-69] | - | "We know that <local text>" | -
+[] | cited - copies - echoes - | - | "We rotate the keys monthly, as agreed." | -
+[] | cited - copies local:444444444444 echoes - | - | "<local text>" | -
+[] | cited - copies local:444444444444 echoes - | - | "<local text>" | -
+[] | cited - copies local:444444444444 echoes - | - | "<local text>" | -
+[] | cited - copies - echoes local:abcdefabcdef:words/-[words/-@13-56,words/-@17-63,words/-@21-68] | - | "We agreed to <local text>." | -
+[] | cited - copies - echoes - | - | "We agreed to ask the platform team before you rotate them." | -
+[] | cited - copies - echoes - | - | "They said do not let it go on and on, then left." | -
+[] | cited local:0123456789ab@4-22,local:fedcba987654@27-45 copies - echoes - | local:0123456789ab,local:fedcba987654 | "See <local id> and <local id>." | -
+[] | cited local:0123456789ab-2@5-19,local:0123456789ab@25-37 copies - echoes - | local:0123456789ab-2,local:0123456789ab | "Hash <local id> then <local id>." | -
+[] | cited - copies - echoes - | - | "Commit 0123456789ac and f0123456789ab and 0123456789abc." | -
+[] | cited local:0123456789ab@5-17,local:0123456789ab@25-37 copies - echoes - | local:0123456789ab | "Hash <local id>-3 then <local id>-." | -
+[] | cited - copies - echoes - | - | "We ask the platform team before you rotate the deploy keys." | -
+[] | cited - copies - echoes - | - | "We ask the platform team before you rotate the deploy keys." | -
+["host vault7.corp.internal"] | cited - copies - echoes local:abcdefabcdef:token/host[token/host@61-81] | - | "Ask the platform team before you rotate the deploy keys; see <local text>" | -
+[] | cited local:abcdefabcdef@4-22 copies - echoes - | local:abcdefabcdef | "Per <local id>" | -
+[] | cited - copies - echoes - | - | "- Ask the platform team before you rotate the deploy keys on a Friday afternoon." | -
+[] | cited - copies - echoes - | - | "- Ask the platform team before you rotate the deploy keys on a Friday afternoon." | -
+[] | cited - copies local:abcdefabcdef echoes local:abcdefabcdef:text/-[text/-@2-79,words/-@2-45,words/-@6-52,words/-@10-57,words/-@19-60,words/-@35-79] | - | "<local text>" | -
+[] | cited - copies local:abcdefabcdef echoes local:abcdefabcdef:text/-[text/-@0-77,words/-@0-43,words/-@4-50,words/-@8-55,words/-@17-58,words/-@33-77] | - | "<local text>" | -
+[] | cited - copies - echoes - | - | "Ask the platform team before you rotate the deploy keys on a Friday afternoon" | -
+["host db7.corp.internal"] | cited local:0123456789ab@41-59 copies - echoes local:0123456789ab:token/host[token/host@18-35,token/host@67-84] | local:0123456789ab | "Tests run against <local text>; see <local id>. Again <local text>." | cited - copies - echoes -
+["host db7.corp.internal"] | cited - copies - echoes local:0123456789ab:token/host[token/host@18-35] | - | "Tests run against <local text>. Use two spaces." | cited - copies - echoes -
+["host db7.corp.internal"] | cited - copies - echoes local:0123456789ab:token/host[token/host@18-35,token/host@40-57] | - | "Tests run against <local text> and <local text> port 6432." | cited - copies - echoes -
+["host db7.corp.internal"] | cited - copies - echoes local:0123456789ab:token/host[token/host@65-82] local:abcdefabcdef:words/-[words/-@3-46,words/-@7-53,words/-@11-58] | - | "We <local text>, then <local text>." | cited - copies - echoes local:abcdefabcdef:words/-[words/-@3-46,words/-@7-53,words/-@11-58]
+["host vault7.corp.internal"] | cited - copies - echoes local:abcdefabcdef:words/-[words/-@3-46,words/-@7-53,words/-@11-58,token/host@66-86] | - | "We <local text>. Check <local text>." | cited - copies - echoes local:abcdefabcdef:token/host[token/host@66-86]
+[] | cited local:abcdefabcdef@8-26 copies - echoes - | local:abcdefabcdef | "Now see <local id>" | cited local:abcdefabcdef@8-26 copies - echoes -
+[] | cited - copies local:444444444444 echoes - | - | "<local text>" | cited - copies local:444444444444 echoes -
+[] | cited - copies local:444444444444 echoes - | - | "<local text>" | cited - copies - echoes -
+["host db7.corp.internal"] | cited local:0123456789ab@4-22,local:abcdefabcdef@29-41 copies - echoes local:0123456789ab:token/host[token/host@101-118] local:abcdefabcdef:words/-[words/-@44-87,words/-@48-94,words/-@52-99] | local:0123456789ab,local:abcdefabcdef | "Per <local id> (also <local id>): <local text>; <local text> is slow." | -
+[] | cited - copies - echoes - | - | "Nothing private here, only ﬁne words." | -
+["host db7.corp.internal"] | cited local:0123456789ab@35-47 copies - echoes local:0123456789ab:token/host[token/host@13-30,token/host@51-68] | local:0123456789ab | "İẞȺ 🦊 <local text> ẞ <local id> Ⱥ <local text>" | -
+["host db7.corp.internal"] | cited - copies - echoes local:0123456789ab:text/-[text/-@6-65,words/-@6-55,words/-@10-60,words/-@18-65,token/host@38-55] | - | "é é <local text> Ax" | -
+[] | cited - copies - echoes local:aaaaaaaaaaaa:text/-[text/-@30-96,words/-@30-86,words/-@34-96] | - | "é é é é é é é é note: <local text> end" | -
+[] | cited - copies - echoes local:aaaaaaaaaaaa:text/-[text/-@6-73,words/-@6-63,words/-@10-73] | - | "note: <local text> end" | -
+[] | cited - copies - echoes - | - | "" | -
+[] | cited - copies - echoes - | - | "" | -
+["host db7.corp.internal"] | cited - copies - echoes - | - | "db7.corp.internal" | -
+["host nas.lan"] | cited - copies - echoes local:555555555555:token/host[token/host@6-13] | - | "mount <local text> now" | -
+["host grafana.acme.io"] | cited - copies - echoes local:555555555555:token/host[token/host@4-19] | - | "see <local text>." | -
+["host ci-runner.acme.build"] | cited - copies - echoes local:555555555555:token/host[token/host@4-24] | - | "ssh <local text>" | -
+["host build2.acme.works"] | cited - copies - echoes local:555555555555:token/host[token/host@4-21] | - | "ssh <local text>" | -
+["url github.com/acme-corp/private-tools"] | cited - copies - echoes local:555555555555:token/url[token/url@6-40] | - | "clone <local text>" | -
+["url https://git.acme.io/ops/infra","url git.acme.io/ops/infra","host git.acme.io"] | cited - copies - echoes local:555555555555:token/url[token/url@5-34,token/url@13-34,token/host@13-24] | - | "open <local text>." | -
+["ip-address 10.20.30.40"] | cited - copies - echoes local:555555555555:token/ip-address[token/ip-address@5-16] | - | "ping <local text>." | -
+["ip-address fe80::1a2b"] | cited - copies - echoes local:555555555555:token/ip-address[token/ip-address@5-15] | - | "ping <local text>" | -
+["key deadbeefcafe01234567"] | cited - copies - echoes local:555555555555:token/key[token/key@7-27] | - | "revert <local text>" | -
+[] | cited - copies - echoes local:555555555555:token/key[token/key@4-24] | - | "use <local text>" | -
+["email ops-team@acme.io"] | cited - copies - echoes local:555555555555:token/email[token/email@5-21] | - | "mail <local text>" | -
+["key abcdef1234567890ghijkl"] | cited - copies - echoes local:555555555555:token/key[token/key@4-26] | - | "Use <local text> in CI" | -
+["key abcdef1234567890ghijkl"] | cited - copies - echoes local:555555555555:token/key[token/key@12-34] | - | "set API_KEY=<local text>" | -
+["key zx9yw8vu7ts6rq5po4nm3lk2"] | cited - copies - echoes local:555555555555:token/key[token/key@13-37] | - | "the token is <local text>" | -
+["key zx9yw8vu7ts6rq5po4nm3lk2"] | cited - copies - echoes local:555555555555:token/key[token/key@8-32] | - | "apiKey: <local text>" | -
+["key xy12ab34cd56ef78gh90"] | cited - copies - echoes local:555555555555:token/key[token/key@7-27] | - | "secret <local text>" | -
+["key xy12ab34cd56ef78gh90qwerty"] | cited - copies - echoes local:555555555555:token/key[token/key@4-30] | - | "use <local text>" | -
+["key sk_demo_xy12ab34cd56ef78gh90qwerty","key xy12ab34cd56ef78gh90qwerty"] | cited - copies - echoes local:555555555555:token/key[token/key@12-38] | - | "try sk_demo_<local text>" | -
+["key abcdefghijklmnopqrstuvwxyz0123456789+/ab","key abcdefghijklmnopqrstuvwxyz0123456789"] | cited - copies - echoes local:555555555555:token/key[token/key@4-44,token/key@4-40] | - | "key <local text>" | -
+["url acme-corp.com/finance/pay"] | cited - copies - echoes local:555555555555:token/url[token/url@4-29] | - | "see <local text>" | -
+["url http://acme-corp.com/finance/pay/","url acme-corp.com/finance/pay"] | cited - copies - echoes local:555555555555:token/url[token/url@11-36] | - | "see http://<local text>/" | -
+["url https://www.acme-corp.com/finance/pay","url acme-corp.com/finance/pay","host www.acme-corp.com"] | cited - copies - echoes local:555555555555:token/url[token/url@16-41] | - | "see https://www.<local text>" | -
+["url https://acme-corp.com/finance/pay?tab=3","url acme-corp.com/finance/pay"] | cited - copies - echoes local:555555555555:token/url[token/url@12-37] | - | "see https://<local text>?tab=3" | -
+["url acme-corp.com/internal"] | cited - copies - echoes local:555555555555:token/url[token/url@4-26] | - | "see <local text>" | -
+["url acme-corp.com/finance","url acme-corp.com/finance/payroll"] | cited - copies - echoes - | - | "see acme-corp.com/finance and acme-corp.com/finance/payroll" | -
+[] | cited - copies - echoes - | - | "Never call this.logger.info or ctx.log.info, check window.navigator.online, read config.server.app and config.server.dev, set window.app.me and user.profile.co, and halve items.length/2" | -
+["email ops@user.acme.io","host config.acme.io","host user.acme.io"] | cited - copies - echoes - | - | "Open https://config.acme.io and write to ops@user.acme.io" | -
+["host config.corp.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@4-24] | - | "ask <local text>" | -
+["host config.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@4-19] | - | "ask <local text>" | -
+["host user.corp.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@4-22] | - | "ask <local text>" | -
+["host env.prod.lan"] | cited - copies - echoes local:555555555555:token/host[token/host@5-17] | - | "read <local text>" | -
+["url config.corp.internal/admin/users","host config.corp.internal"] | cited - copies - echoes local:555555555555:token/url[token/url@5-37,token/host@5-25] | - | "open <local text>" | -
+[] | cited - copies - echoes - | - | "Read env.local, config.local and this.state.local before the build" | -
+["url https://acme-corp.com/docs","url acme-corp.com/docs"] | cited - copies - echoes - | - | "see https://acme-corp.com/docs" | -
+["url https://wiki.acme-corp.com/docs","url wiki.acme-corp.com/docs","host wiki.acme-corp.com"] | cited - copies - echoes local:555555555555:token/host[token/host@12-30] | - | "see https://<local text>/docs" | -
+["url https://acme-corp.com/internal/wiki","url acme-corp.com/internal/wiki"] | cited - copies - echoes local:555555555555:token/url[token/url@4-34,token/url@12-34] | - | "see <local text>/wiki" | -
+["host api.db7.corp.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@4-21] | - | "api.<local text>" | -
+["host db7.corp.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@9-26] | - | "_pg._tcp.<local text>" | -
+["email ops@db7.corp.internal","host db7.corp.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@4-21] | - | "ops@<local text>" | -
+["host xdb7.corp.internal"] | cited - copies - echoes - | - | "xdb7.corp.internal and db7.corp.internal5" | -
+["host db7.corp.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@4-21] | - | "try <local text>" | -
+["host db7.corp.internal"] | cited - copies - echoes local:555555555555:token/host[token/host@4-21] | - | "try <local text>" | -
+[] | cited - copies - echoes - | - | "task.record.status, npmjs.com, docs.example.com, local-knowledge.test.ts" | -
+["url grafana.acme.io/d/xyz12","host grafana.acme.io"] | cited - copies - echoes local:555555555555:token/url[token/url@4-27,token/host@4-19] | - | "see <local text> now" | -
+[] | cited - copies - echoes - | - | "Bind 127.0.0.1 and 0.0.0.0, run local-knowledge.test.ts, read tsconfig.base.json, call task.record.status and os.path.join, publish to npmjs.com, read docs.example.com and www.example.org, try db.test" | -

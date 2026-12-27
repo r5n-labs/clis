@@ -8,6 +8,7 @@ refused "EACCES: permission denied, open '<dir>/closed/new/deep'"
 refused "ELOOP: too many symbolic links encountered, open '<dir>/loop'"
 ok nothing
 refused "ELOOP: too many symbolic links encountered, open '<dir>/loop/below'"
+refused "ENOENT: no such file or directory, open '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'"
 === entry
 ok true
 ok false
@@ -17,6 +18,7 @@ refused "EACCES: permission denied, lstat '<dir>/closed/file'"
 refused "EACCES: permission denied, lstat '<dir>/closed/new/deep'"
 ok true
 ok true
+ok false
 ok false
 === exclusive
 refused "exists"
@@ -28,6 +30,7 @@ refused "EACCES: permission denied, mkdir '<dir>/closed/new'"
 refused "exists"
 refused "exists"
 refused "EEXIST: file already exists, mkdir '<dir>/loop'"
+refused "ENAMETOOLONG: name too long, link '<dir>/new/<temporary>' -> '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'"
 === list
 refused "ENOTDIR: not a directory, scandir '<dir>/file'"
 refused "ENOTDIR: not a directory, scandir '<dir>/file/below'"
@@ -38,6 +41,7 @@ refused "EACCES: permission denied, scandir '<dir>/closed/new/deep'"
 refused "ELOOP: too many symbolic links encountered, scandir '<dir>/loop'"
 ok 0
 refused "ELOOP: too many symbolic links encountered, scandir '<dir>/loop/below'"
+ok 0
 === make
 refused "EEXIST: file already exists, mkdir '<dir>/file'"
 refused "ENOTDIR: not a directory, mkdir '<dir>/file/below'"
@@ -48,6 +52,7 @@ refused "EACCES: permission denied, mkdir '<dir>/closed/new/deep'"
 refused "EEXIST: file already exists, mkdir '<dir>/loop'"
 refused "EEXIST: file already exists, mkdir '<dir>/dangling'"
 refused "ELOOP: too many symbolic links encountered, mkdir '<dir>/loop/below'"
+refused "ENAMETOOLONG: name too long, mkdir '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'"
 === read
 ok "text"
 refused "ENOTDIR: not a directory, open '<dir>/file/below'"
@@ -58,6 +63,7 @@ refused "EACCES: permission denied, open '<dir>/closed/new/deep'"
 refused "ELOOP: too many symbolic links encountered, open '<dir>/loop'"
 refused "ENOENT: no such file or directory, open '<dir>/dangling'"
 refused "ELOOP: too many symbolic links encountered, open '<dir>/loop/below'"
+refused "ENOENT: no such file or directory, open '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'"
 === real
 ok "<dir>/file"
 refused "ENOTDIR: not a directory, lstat '<dir>/file/below'"
@@ -68,6 +74,7 @@ refused "EACCES: permission denied, lstat '<dir>/closed/new/deep'"
 refused "ELOOP: too many symbolic links encountered, lstat '<dir>/loop'"
 refused "ENOENT: no such file or directory, lstat '<dir>/dangling'"
 refused "ELOOP: too many symbolic links encountered, lstat '<dir>/loop/below'"
+refused "ENOENT: no such file or directory, lstat '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'"
 === remove
 ok nothing
 ok nothing
@@ -75,6 +82,7 @@ refused "Path is a directory: rm returned EISDIR (is a directory) <dir>/folder"
 ok nothing
 refused "EACCES: permission denied, rm '<dir>/closed/file'"
 refused "EACCES: permission denied, rm '<dir>/closed/new/deep'"
+ok nothing
 ok nothing
 ok nothing
 ok nothing
@@ -88,6 +96,7 @@ refused "EACCES: permission denied, mkdir '<dir>/closed/new/deep'"
 refused "EEXIST: file already exists, mkdir '<dir>/loop'"
 refused "EEXIST: file already exists, mkdir '<dir>/dangling'"
 refused "ELOOP: too many symbolic links encountered, mkdir '<dir>/loop/below'"
+refused "ENAMETOOLONG: name too long, mkdir '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'"
 === target
 ok true
 ok false
@@ -95,6 +104,7 @@ ok true
 ok false
 refused "EACCES: permission denied, stat '<dir>/closed/file'"
 refused "EACCES: permission denied, stat '<dir>/closed/new/deep'"
+ok false
 ok false
 ok false
 ok false
@@ -108,6 +118,7 @@ refused "EACCES: permission denied, mkdtemp '<dir>/closed/new/deepXXXXXX'"
 ok nothing
 ok nothing
 refused "ELOOP: too many symbolic links encountered, mkdtemp '<dir>/loop/belowXXXXXX'"
+refused "ENOENT: no such file or directory, mkdtemp '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnXXXXXX'"
 === write
 ok nothing
 refused "EEXIST: file already exists, mkdir '<dir>/file'"
@@ -118,3 +129,4 @@ refused "EACCES: permission denied, mkdir '<dir>/closed/new'"
 ok nothing
 ok nothing
 refused "EEXIST: file already exists, mkdir '<dir>/loop'"
+refused "ENAMETOOLONG: name too long, rename '<dir>/new/<temporary>' -> '<dir>/new/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn'"

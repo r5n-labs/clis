@@ -37,9 +37,11 @@ async function asks(): Promise<Record<string, Ask>> {
   const repo = await loadSource("services/repo.ts");
   const places = await loadSource("services/git-locations.ts");
   const { copyGit } = await loadSource("services/review/copy-git.ts");
+  const history = await loadSource("services/task-history.ts");
   const { indexDirectoryPrefix } = await loadSource("services/temporary.ts");
   return {
     ...repo,
+    ...history,
     changedLines: (root: string, args: string[], allowedExitCodes: number[], stdin?: string) =>
       repo.runGit(root, args, { allowedExitCodes, stdin }),
     copyHash: (root: string, settings: [string, string][], excludes: string[]) =>

@@ -1,0 +1,112 @@
+=== steps
+ok "Leave the old entry active and record the correction with 'ari note --global', naming it; outside the run, link them with 'ari memory <old> --archive --superseded-by <new>'"
+ok []
+ok []
+ok ["a","b","c d"]
+ok null
+ok " x "
+refused "--detail must not be empty" | "Leave --detail out, or give it a value"
+refused "--detail must not be empty" | "Leave --detail out, or give it a value"
+ok null
+ok "gpt-5.5"
+refused "--task-model must not be empty" | "Leave --task-model out, or give it a value"
+refused "--task-model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+refused "--task-model must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok nothing
+ok nothing
+refused "'ari example' refuses to run inside an unattended 'ari run' (ARI_RUN is set)" | "A person runs 'ari example' outside the agent's session"
+refused "'ari example' refuses to run inside an unattended 'ari run' (ARI_RUN is set)" | "Do it yourself"
+refused "'ari example' changes files in your home directory, so it removes only from a terminal: stdin and stdout must both be terminals" | "Run 'ari example' in a terminal; add --dry-run to see the plan without removing"
+ok {"detail":"2.50 é","hint":null,"name":"git","status":"ok"}
+ok {"detail":"old","hint":"Renew them","name":"hooks","status":"warn"}
+ok {"detail":"none","hint":"","name":"hooks","status":"fail"}
+ok {"detail":"d","hint":null,"name":"a","status":"ok"}
+ok {"detail":"d","hint":"own","name":"a","status":"fail"}
+ok {"detail":"d","hint":"other","name":"a","status":"fail"}
+ok {"fail":0,"ok":0,"warn":0}
+ok {"fail":1,"ok":3,"warn":2}
+ok "'it'\\''s '\\''a'\\'' b'"
+ok "a\\u0009b\\u000ac\\u000d\\u001b[0m\\u200b é\\u2028"
+ok ""
+ok "pass scope: all in scope\nFAIL checks: 1 of 3 failed\n    - unit failed\n    - two\nlines\n    unit (bun test) output:\n      one\n        two\n    blank (false) output:\n      "
+=== thrown
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok ["a"]
+ok []
+ok ""
+ok "'\\u000d\\u000a\\u000d\\u000a\\u000aopus "
+ok []
+refused "--flag must not be empty" | "Leave --flag out, or give it a value"
+ok ".\\u001b \\u000d\\u000aopus"
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok "'﻿'\\'' '\\''a'"
+ok ", opus"
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok ["​a"]
+ok ",\t\t​.\t"
+ok "\\u001b\\u0009   "
+ok "﻿ ﻿a​a"
+ok "''"
+ok ["a/bbb."]
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok ", "
+ok "opus  ,, '/"
+ok "'\r\n -\u001b​a'"
+ok "\\u001b.a\\u000d\\u000a\\u000a\\u001ba"
+ok "opus\\ufeff\\u000a"
+ok "'-\t, \u001bopus​'"
+ok " ,"
+ok "'\r\n\ta, , '"
+ok "'\r\n é'\\''​, \n'"
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok ["éaé"]
+ok "'.'"
+ok ["​"]
+ok ["​\r\n \t-"]
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok ["opus"]
+ok "''"
+ok "\n\r\n- aé\r\né"
+ok []
+ok "é"
+ok "-/\\u0009\\u0009 \\u001b"
+ok "'\u001b é '"
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok ["'﻿éopus"]
+ok ", opus\\u001bopus"
+ok "'b-'"
+ok "-opus'é﻿\r\n\n"
+ok "opus \\u0009, opus"
+ok "'opus'"
+ok "' \u001b﻿, \t. -'"
+ok "/\t,\t'\r\n ."
+refused "--flag must not be empty" | "Leave --flag out, or give it a value"
+ok "'\tbopus/﻿'"
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok ", -,  "
+refused "--flag must not be empty" | "Leave --flag out, or give it a value"
+ok "'/, , \u001b'\\''é'\\''\r\n'"
+ok "''"
+ok ["é"]
+ok ", \\ufeffa"
+ok "opus,opus\r\n/"
+ok "\\u001b\\u0009/\\u001b\\u001b\\u0009\\u000a"
+ok "',  \u001b\r\n ./'"
+ok "'​.a/'"
+ok "-"
+ok "'ab'"
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok "\\u000d\\u000a\\u0009/b\\u0009, b"
+ok ["\u001b\u001b"]
+ok "-, opus"
+ok "é\t​﻿"
+ok "opus/'b',   "
+refused "--flag must not be empty" | "Leave --flag out, or give it a value"
+ok "\n'"
+ok "'é'\\''.- '"
+ok ", opusa​b"
+refused "--flag must be a model name: it starts with a letter or digit, holds only letters, digits and . _ - : / @ + = [ ] # and has at most 200 characters" | "Use a model name such as opus, gpt-5.5 or anthropic/claude-sonnet-4"
+ok "opus"
+ok "'é\u001bopusopus'"
+ok "é\\u001b'\\u001b"
+ok "'\n,  '"

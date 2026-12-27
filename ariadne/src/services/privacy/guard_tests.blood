@@ -1,0 +1,160 @@
+namespace ariadne
+
+priv const STAGING_NOTE: str = "The staging database answers on db7.corp.internal port 6432"
+priv const GATEWAY_NOTE: str = "The VPN gateway for staging answers on gate.example.corp."
+priv const VAULT_NOTE: str = "The backup vault rotates its keys every second Tuesday of the month."
+priv const KEYS_NOTE: str = "Ask the platform team before you rotate the deploy keys on a Friday afternoon"
+priv const SUITE_NOTE: str = "Remember to run the whole test suite before you push any change to the main branch, as agreed."
+priv const SUITE_RULE: str = "Run the whole test suite before you push any change to the main branch."
+priv const RUNNER_RULES: str = "# Agents\n\n- Integration tests run against ci-runner.acme.internal.\n"
+priv const TOKEN_SAMPLE: str = "gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+priv const KEY_SAMPLE: str = "-----BEGIN OPEN·SSH PRIVATE KEY-----\nZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0wLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt\nZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0xLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt\n-----END OPEN·SSH PRIVATE KEY-----"
+priv const GUARDED_RECORD: str = "{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+priv const COMMIT_ALL: str = "git add -A; git commit -q --allow-empty -m more"
+
+/// A step of the query `guard` whose arguments are texts.
+priv fn told(words: [str]) -> std.json.Value {
+    texts_json(words)
+}
+
+/// A step that asks about `texts` and their places. `more` stands behind them.
+priv fn asked(name: str, texts: [(str, str)], more: [std.json.Value]) -> std.json.Value {
+    let pairs: Vec<std.json.Value> = []
+    for t in texts { pairs.push(texts_json([t.0, t.1])) }
+    let out: Vec<std.json.Value> = [clikit.str_json(name), js_list(pairs)]
+    for m in more { out.push(copied(m)) }
+    js_list(out)
+}
+
+priv fn refusal_of(text: str, place: str) -> std.json.Value {
+    asked("requireCommittable", [(text.clone(), place.clone())], [])
+}
+
+/// A step that writes the local entry `id` with the text `text`.
+priv fn local_file(id: str, text: str, status: str) -> std.json.Value {
+    told(["put", "$LOCAL_PLACE/knowledge/$id.md", "---\nkind: fact\nstatus: $status\ncreated: \"2026-01-05\"\n---\n$text\n"])
+}
+
+priv fn knowledge_file(id: str, text: str) -> std.json.Value {
+    told(["put", ".ari/knowledge/$id.md", "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n$text\n"])
+}
+
+priv fn changed_since(base: str, changed: [str], except: [str]) -> std.json.Value {
+    js_list([clikit.str_json("changedAriFileProblems"), clikit.str_json(base), texts_json(changed), texts_json(except)])
+}
+
+/// What the tests of TypeScript check of texts that ari is about to commit.
+priv fn writes_story() -> Vec<std.json.Value> {
+    let copies = [
+        ("Remember: $STAGING_NOTE", "The entry"), ("$STAGING_NOTE.", "The entry"), (GATEWAY_NOTE[..GATEWAY_NOTE.len() - 1].clone(), "The entry"), ("We know that $GATEWAY_NOTE", "The entry"),
+        ("Note: $VAULT_NOTE", "The entry"), ("Followed local:0123456789ab for the database", "The note"), ("Followed LOCAL:0123456789AB for the database", "The note"),
+        ("Hash 0123456789ab again", "The note"), ("Was local:fedcba987654 right?", "The note"), ("Use the one where ${std.text.ascii_lower_str(STAGING_NOTE)}", "The answer"),
+        ("The checks now reach db7.corp.internal", "The reason"), ("Move the tests to db7.corp.internal", "The title"), ("hosts/db7.corp.internal/**", "The scope"),
+        ("See acme-corp.com/internal-runbooks for the runbook", "The note"), ("The runbook is at http://acme-corp.com/internal-runbooks", "The entry"),
+        ("Point the client at config.corp.internal for flags", "The entry"), ("Read config.corp.internal/admin/users first", "The note"),
+        ("Team rule: ask the platform team before you rotate the deploy keys.", "merges[0].entry"), ("Short phrase here. Nothing private.", "The note"), ("A neutral fact about the build.", "The entry"),
+        ("db7.corp.internal uses token=$TOKEN_SAMPLE", "The entry"), ("Should CI use API_KEY=AbCdEf12·34567890GhIjKl?", "The note"),
+        ("CI uses token=$TOKEN_SAMPLE", "The entry"), ("Call the on-call phone +44 20 7946 0958 first", "The note"), ("hosts/cache9.corp.internal/**", "The scope"),
+        ("Use https://deploy:Sup3r·SecretValue@registry.example.com/ for CI", "The answer"), ("one\ntwo 10.20.30.40\nsomeone@acme-corp.io at /Users/alice/x", "the contract"), ("API_TOKEN=test-token-123 true", "the contract"),
+    ]
+    let story: Vec<std.json.Value> = [told(["localDirectory"]), told(["exemptionRevision"]), told(["readLocalTier"])]
+    for c in copies { story.push(refusal_of(c.0, c.1)) }
+    for (id, text, status) in [
+        ("0123456789ab", STAGING_NOTE.clone(), "active"), ("0123456789ac", GATEWAY_NOTE.clone(), "active"), ("0123456789ad", VAULT_NOTE.clone(), "archived"), ("0123456789ae", KEYS_NOTE.clone(), "active"),
+        ("0123456789af", "Our private docs live at https://acme-corp.com/internal-runbooks", "active"), ("0123456789b0", "The settings service for staging is config.corp.internal", "active"),
+        ("0123456789b1", "Staging uses API_KEY=AbCdEf12·34567890GhIjKl for the vendor", "active"), ("0123456789b2", "Short phrase here.", "active"),
+    ] { story.push(local_file(id, text, status)) }
+    story.push(told(["readLocalTier"]))
+    for c in copies { story.push(refusal_of(c.0, c.1)) }
+    for name in ["localCopyMessages", "committableMessages", "privateDataProblems"] {
+        story.push(asked(name, copies, []))
+        story.push(asked(name, [], []))
+        story.push(asked(name, [("db7.corp.internal and gate.example.corp\nlocal:0123456789ab", "A"), ("db7.corp.internal", "A"), ("10.20.30.40", "B"), ("10.20.30.40", "B")], []))
+    }
+    for t in ["# Design\n\nIt moved to db7.corp.internal.\n", "# Design\n\n$GATEWAY_NOTE\n", "a 10.20.30.40 at /Users/alice/x\nb\n+44 20 7946 0958\n", "Nothing.\n", "local:0123456789ab and 10.20.30.40"] {
+        story.push(told(["fileCopyMessages", ".ari/designs/a.md", t.clone()]))
+        story.push(told(["committableFileMessages", ".ari/designs/a.md", t.clone()]))
+    }
+    for t in [
+        STAGING_NOTE.clone(), "Is local:0123456789ab still right, or should the tests use db7.corp.internal?", "Should CI use API_KEY=AbCdEf12·34567890GhIjKl?", "Is config.corp.internal down?", "Is token=$TOKEN_SAMPLE under /Users/alice/repo still valid?",
+        "Is this deploy key still valid?\n$KEY_SAMPLE", "Task \"x\" ended unavailable in 3 runs in a row (cannot start /Users/alice/bin/claude). Answer once the cause is fixed.", "Nothing.", "",
+        "db7.corp.internal, gate.example.corp, 10.20.30.40 and local:fedcba987654",
+    ] { story.push(told(["withheldText", t.clone()])) }
+    story.push(js_list([clikit.str_json("committedRedaction"), .Null, texts_json([STAGING_NOTE, "see local:0123456789ab at db7.corp.internal", "token=$TOKEN_SAMPLE at /Users/alice/repo", "Nothing."])]))
+    for write in [("Harmless.", "a.txt"), ("Followed db7.corp.internal", "b.txt"), ("at 10.20.30.40", "c.txt")] {
+        story.push(asked("withCommittable", [("Fine.", "The entry"), (write.0.clone(), "The scope")], [.Null, clikit.str_json(write.1)]))
+        story.push(told(["sh", "test -e ${write.1} && git add ${write.1} || :"]))
+    }
+    story.push(js_list([clikit.str_json("entryTexts"), clikit.str_json("text"), texts_json(["a/**", "b"]), clikit.str_json("The entry"), clikit.str_json("The scope")]))
+    let kept = asked("x", [("entries[0]", "The build cache answers on cache9.corp.internal."), ("entries[3]", SUITE_NOTE)], [])
+    for t in ["Point the build cache at cache9.corp.internal.", "entries[0] only", SUITE_RULE, "Nothing."] {
+        story.push(asked("keptCopyMessages", [(t.clone(), "entries[1]"), (t.clone(), "entries[1]")], [items_of(kept)[1].clone()]))
+    }
+    story.push(asked("keptCopyMessages", [("x", "y")], [js_list([])]))
+    story
+}
+
+/// What the tests of TypeScript check of committed texts, the active task and changed files.
+priv fn changes_story() -> Vec<std.json.Value> {
+    let everything = ["AGENTS.md", "CLAUDE.md", ".ari/tasks/other.md", ".ari/tasks/other.json", ".ari/designs/a.md", ".ari/designs/a/appendix.md", ".ari/designs/a/notes.txt", ".ari/designs/a/deep/plan.MD", ".ari/designs/a-link", ".ari/knowledge/rule.md", ".ari/knowledge/deep/x.md", ".ari/config.json", "src/app.txt", ".ari/designs/gone.md", ".ari/designs"]
+    let story: Vec<std.json.Value> = [
+        changed_since("base", everything, []),
+        told(["put", "AGENTS.md", "# Rules\n\n- $SUITE_RULE\n"]), knowledge_file("changelog", "Write the changelog entry before you tag a release of any package."), told(["put", ".ari/knowledge/deep/x.md", "$VAULT_NOTE\n"]), told(["put", "src/app.txt", "$KEYS_NOTE\n"]),
+        told(["sh", "$COMMIT_ALL; git tag -f base"]), told(["committedTexts", "HEAD"]), told(["committedTexts", "nowhere"]), told(["committedTexts", "--help"]),
+        local_file("0123456789b3", SUITE_NOTE, "active"), local_file("0123456789b4", "Remember to write the changelog entry before you tag a release of any package, as agreed.", "active"), local_file("0123456789ab", STAGING_NOTE, "active"),
+        local_file("0123456789ad", VAULT_NOTE, "active"), local_file("0123456789ae", KEYS_NOTE, "active"),
+        refusal_of(SUITE_RULE, "The entry"), refusal_of("Always write the changelog entry before you tag a release of any package.", "The entry"), refusal_of(VAULT_NOTE, "The entry"), refusal_of(KEYS_NOTE, "The entry"),
+        asked("requireCommittable", [(SUITE_RULE, "The entry")], [clikit.str_json("nowhere")]), asked("requireCommittable", [(SUITE_RULE, "The entry")], [clikit.str_json("base")]),
+        told(["put", ".git/ari/active.json", "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"guarded\"}"]), told(["exemptionRevision"]), told(["put", ".ari/tasks/guarded.json", GUARDED_RECORD]), told(["exemptionRevision"]),
+        told(["put", "AGENTS.md", "# Agents\n\n- $KEYS_NOTE.\n"]), knowledge_file("deploy-keys", "$KEYS_NOTE."), told(["sh", COMMIT_ALL]), refusal_of("Remember: $KEYS_NOTE", "The note"),
+        asked("requireCommittable", [("Remember: $KEYS_NOTE", "The note")], [clikit.str_json("HEAD")]), changed_since("base", ["AGENTS.md", ".ari/knowledge/deploy-keys.md"], []), changed_since("HEAD", ["AGENTS.md", ".ari/knowledge/deploy-keys.md"], []),
+        told(["put", ".ari/tasks/guarded.json", "{"]), told(["exemptionRevision"]), told(["put", ".git/ari/active.json", "["]), told(["exemptionRevision"]), told(["put", ".git/ari/active.json", "{\"since\":\"x\",\"task\":\"No Id\"}"]), told(["exemptionRevision"]), told(["remove", ".git/ari/active.json"]),
+        told(["put", ".ari/designs/a.md", "# Design\n\nThe tests read from db7.corp.internal now.\n"]), told(["put", ".ari/designs/a/appendix.md", "# Appendix\n\n$STAGING_NOTE.\n"]), told(["put", ".ari/designs/a/notes.txt", "Ask someone@acme-corp.io first.\n"]),
+        told(["put", ".ari/designs/a/deep/plan.MD", "The box answers on 10.20.30.40.\n"]), told(["link", "/Users/alice/notes/plan.md", ".ari/designs/a-link"]), knowledge_file("rule", "CI uses token=$TOKEN_SAMPLE at /Users/alice/x."), told(["put", ".ari/tasks/other.md", "Reach 10.20.30.40.\n"]), told(["put", ".ari/tasks/other.json", "Reach 10.20.30.40.\n"]),
+        told(["put", "CLAUDE.md", "See local:0123456789ab.\n"]), changed_since("base", everything, []), changed_since("HEAD", everything, [".ari/designs/a.md", ".ari/designs/a-link", ".ari/designs/a/notes.txt"]), changed_since("nowhere", everything, []), changed_since("base", [], []),
+        told(["put", "AGENTS.md", RUNNER_RULES]), knowledge_file("ci-runner", "Integration tests run against ci-runner.acme.internal."), told(["sh", "$COMMIT_ALL; git tag -f base"]), local_file("0123456789b5", "ci-runner.acme.internal is flaky on Mondays; retry on build7.acme.internal", "active"),
+        told(["put", "AGENTS.md", "$RUNNER_RULES- Use two spaces for indentation.\n"]), changed_since("base", ["AGENTS.md", ".ari/knowledge/ci-runner.md"], []), told(["put", "AGENTS.md", "$RUNNER_RULES- Retry a failed run on build7.acme.internal.\n"]), changed_since("base", ["AGENTS.md"], []),
+        knowledge_file("old-box", "The old box answered on 10.20.30.40."), told(["sh", "$COMMIT_ALL; git tag -f base"]), told(["sh", "echo 'It was retired.' >>.ari/knowledge/old-box.md"]), changed_since("base", [".ari/knowledge/old-box.md"], []),
+        told(["sh", "echo 'Its successor answers on 10.20.30.41, not 10.20.30.42, says a@acme-corp.io.' >>.ari/knowledge/old-box.md"]), changed_since("base", [".ari/knowledge/old-box.md"], []),
+        told(["sh", "printf 'a \\377 b@acme-corp.io\\r\\n' >.ari/designs/bytes.txt; ln -s \"$$(printf 'db7.corp.internal')\" .ari/designs/host-link"]), changed_since("base", [".ari/designs/bytes.txt", ".ari/designs/host-link"], [".ari/designs/bytes.txt", ".ari/designs/host-link"]), changed_since("base", [".ari/designs/bytes.txt"], []),
+        told(["remove", LOCAL_PLACE]), changed_since("base", everything, []), changed_since("base", [".ari/designs/bytes.txt"], []), told(["readLocalTier"]),
+    ]
+    story
+}
+
+/// What happens to local entries that cannot be read as one: their text is guarded all the same.
+priv fn unreadable_story() -> Vec<std.json.Value> {
+    let entry = "$LOCAL_PLACE/knowledge/0123456789ab.md"
+    let story: Vec<std.json.Value> = []
+    for text in [
+        "---\nkind: fact\n---\nThe build cache answers on cache9.corp.internal.\n", "The build cache answers on cache9.corp.internal.\n", "---\nThe build cache answers on cache9.corp.internal.\n", "---  \r\nkind: 5\r\n--- \r\nThe build cache answers on cache9.corp.internal.\r\n",
+        "---\nkind: fact\ncreated: \"2026-01-05\"\nextra: cache9.corp.internal\n---\nText.\n", "", "---\n---\n",
+    ] {
+        story.push(told(["put", entry.clone(), text.clone()]))
+        story.push(told(["readLocalKnowledgeLeniently"]))
+        story.push(told(["readLocalTier"]))
+        story.push(refusal_of("Point the build at cache9.corp.internal", "The note"))
+        story.push(told(["withheldText", "Should the tests use cache9.corp.internal?"]))
+        story.push(js_list([clikit.str_json("localTierWith"), .Bool(false)]))
+        story.push(js_list([clikit.str_json("localTierWith"), .Bool(true)]))
+        story.push(told(["listLocalKnowledge"]))
+    }
+    story.push(local_file("0123456789ac", STAGING_NOTE, "active"))
+    story.push(told(["put", "$LOCAL_PLACE/knowledge/0123456789ad.md", "broken gate.example.corp"]))
+    story.push(told(["readLocalTier"]))
+    story.push(asked("localCopyMessages", [("db7.corp.internal gate.example.corp", "A")], []))
+    story
+}
+
+test "guard: what ari commits is refused, withheld and compared as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("guard")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_guard(mut r, "writes", dir, writes_story(), true)?
+        assert_same_guard(mut r, "changes", dir, changes_story(), true)?
+        assert_same_guard(mut r, "unreadable", dir, unreadable_story(), true)?
+        close_recording(r)?
+    }
+}

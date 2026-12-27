@@ -38,6 +38,16 @@ priv fn git_scenarios() -> Vec<GitScenario> {
             questions: "[[\"hiddenFiles\"],[\"changedFilesSince\",\"base\"],[\"treeHash\",[]],[\"fileHashes\",[\"left-out/**\"]]]",
         },
         GitScenario {
+            name: "taken-back",
+            script: "git init -q; echo one >staged.txt; echo one >kept.txt; git add -A; git commit -qm base; git tag base; echo two >staged.txt; git add staged.txt; echo one >staged.txt",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
+            name: "sparse-expected",
+            script: "git init -q; mkdir kept left-out; echo a >kept/a.txt; echo b >left-out/b.txt; echo c >left-out/c.txt; git add -A; git commit -qm base; git tag base; git sparse-checkout set kept 2>/dev/null; git config sparse.expectFilesOutsideOfPatterns true; mkdir left-out; echo changed >left-out/b.txt",
+            questions: "[[\"hiddenFiles\"],[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
             name: "same-second",
             script: "git init -q\n${NEXT_SECOND}echo one >a.txt; git add -A; git commit -qm base; git tag base; echo two >a.txt\n$NEXT_SECOND",
             questions: "[[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
@@ -172,26 +182,31 @@ priv fn git_scenarios() -> Vec<GitScenario> {
     ]
 }
 
+/// Builds `scenarios` under `dir`, asks TypeScript and Blood the same questions in them, and compares the
+/// answers and the git commands that each ran.
+priv fn assert_same_git_answers(mut r: Recording, dir: str, scenarios: [GitScenario]) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
+    }
+    provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+        let expected = answer(mut r, "answers", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
+        assert expected.contains(" git <--no-optional-locks> <--no-replace-objects> ")
+        assert_same_git(dir, "answers", expected, git_answer_lines(dir, scenarios, false)?)
+        if is_live(r) {
+            let more = reference_text(r, dir, "git-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
+            assert_same_git(dir, "answers of git", more, git_answer_lines(dir, scenarios, true)?)
+        }
+    }
+}
+
 test "git: every helper answers as in TypeScript and runs the same commands" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let r = recording("git-answers")?
         let t = std.r#test.TempDir.with_prefix("ariadne-git")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let scenarios = git_scenarios()
-        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
-            put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
-            for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
-        }
-        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
-            let expected = answer(mut r, "answers", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
-            assert expected.contains(" git <--no-optional-locks> <--no-replace-objects> ")
-            assert_same_git(dir, "answers", expected, git_answer_lines(dir, scenarios, false)?)
-            if is_live(r) {
-                let more = reference_text(r, dir, "git-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
-                assert_same_git(dir, "answers of git", more, git_answer_lines(dir, scenarios, true)?)
-            }
-        }
+        assert_same_git_answers(mut r, dir, git_scenarios())?
         assert !std.sys.Fs.exists(std.path.join(dir, "hooks.txt"))?
         assert !names_in(dir)?.any({ name => name.starts_with(INDEX_DIRECTORY_PREFIX) })
         close_recording(r)?
@@ -200,4 +215,22 @@ test "git: every helper answers as in TypeScript and runs the same commands" {
 
 priv fn assert_same_git(dir: str, title: str, expected: str, lines: [str]) needs { std.sys.Stdio } {
     assert_same(title, expected, std.text.join(lines.to_vec(), "\n").replace(dir, "<dir>"))
+}
+
+test "git: the copy of an index is older than every file, and gone afterwards" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-index")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let root = std.path.join(dir, "work")
+            build_fixture(root, "git init -q; echo a >a.txt; git add -A")?
+            let copy = with_temporary_index(without_hooks(), root) { index =>
+                let .Some(found) = entry_at(index)? else { fail plain_fault("There is no copy") }
+                assert found.modified.ns == OLDEST_INDEX_NS && std.sys.Fs.read(index)? == std.sys.Fs.read(std.path.join(root, ".git/index"))?
+                index.clone()
+            }?
+            assert dir_name(dir_name(copy)) == dir && !exists_at(dir_name(copy))
+        }
+    }
 }

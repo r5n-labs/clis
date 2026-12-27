@@ -8,7 +8,7 @@ type Environment = Record<string, string>;
 
 const STATE = ".git/ari";
 const OTHERS_BITS = 0o077;
-const TEMPORARY_NAME = /\/\.[\w-]+(\.[\w-]+)?\.tmp/g;
+export const TEMPORARY_NAME = /\/\.[\w-]+(\.[\w-]+)?\.tmp/g;
 const ACCOUNT_HOME_FIELD = 8;
 const REASON = /is not valid (JSON|YAML) \(.*?\)(?=\\?")/g;
 
@@ -18,9 +18,9 @@ const messageOf = (error: unknown): string => {
   return `refused ${JSON.stringify(error.message)}${hint}`;
 };
 
-const withoutReasons = (text: string): string => text.replaceAll(REASON, "is not valid $1 (<reason>)");
+export const withoutReasons = (text: string): string => text.replaceAll(REASON, "is not valid $1 (<reason>)");
 
-async function answered(run: () => unknown): Promise<string> {
+export async function answered(run: () => unknown): Promise<string> {
   const { stableStringify } = await loadSource("domain/json.ts");
   try {
     const value = await run();
@@ -30,7 +30,7 @@ async function answered(run: () => unknown): Promise<string> {
   }
 }
 
-function filesUnder(root: string, path: string): string[] {
+export function filesUnder(root: string, path: string): string[] {
   return fs
     .readdirSync(join(root, path))
     .sort()

@@ -120,6 +120,28 @@ test "child: a command leaves nothing running, whatever it did with its output" 
     }
 }
 
+test "child: a command may take longer than any timer can say" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        assert command_passed(run_command("true", "", 1e300)?)
+        assert rounded_ms(1_499_999) == 1 && rounded_ms(1_500_000) == 2
+    }
+}
+
+test "child: only a program that succeeds has an answer" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        assert output_of(shell("echo yes", ""))? == .Some("yes\n")
+        assert output_of(shell("echo no; exit 1", ""))?.is_none()
+        assert output_of(Program { argv: ["no-such-program-of-ari"] })?.is_none()
+    }
+}
+
+test "child: a program dies of a broken pipe, also when ari does not" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let deaf = Program { argv: ["sh", "-c", "trap '' PIPE; exec \"$$0\" pipe", "${package_root()?}/.build/helper"] }
+        assert decoded(run_program(deaf)?.stderr.view_of()) == "141\n"
+    }
+}
+
 /// A shell script that sends the signal `sig` to the test and then runs on for longer than any test.
 priv fn signalling(sig: i32, rest: str) -> str needs { std.sys.Process } {
     "echo $$$$ >pid; kill -$sig ${std.sys.Process.pid()}; $rest"
@@ -138,6 +160,8 @@ test "wait: a signal ends the wait for a child, and the child has ended before t
                 assert f.tag == clikit.SIGNAL_TAG && f.code.to_i64() == 128 + sig.to_i64()
                 assert !process_alive(std.num.parse_i64(js_trimmed(std.sys.Fs.read_text(std.path.join(dir, "pid"))?))?)
                 assert is_interruption(refused(try run_program(shell("touch after", dir))))
+                assert is_interruption(refused(try run_program(Program { argv: ["no-such-program-of-ari"] })))
+                assert is_interruption(refused(try output_of(shell("echo", dir))))
                 assert is_interruption(refused(try run_command("touch after", dir, 5.0)))
                 provide { Interrupts.Unheard } { let _ = run_program(shell("touch cleaned", dir))? }
             }
@@ -163,6 +187,24 @@ test "wait: a signal kills a command that is deaf to it, and what it started" {
             deaf.apart = true
             assert refused(try run_program(deaf)).code == 143
             assert ends_soon(std.path.join(t.path(), "pid"))
+        }
+    }
+}
+
+test "wait: a child has time to clean up after a signal, and what it leaves is killed" {
+    provide { std.sys.Host, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-grace")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for apart in [false, true] {
+            provide { Interrupts.Live } {
+                let script = "trap 'sleep 0.1; echo bye >bye; exit 3' TERM; (trap '' TERM; exec sleep 30) & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait"
+                let p = shell(if apart { script } else { "trap 'sleep 0.1; echo bye >bye; exit 3' TERM; kill -TERM ${std.sys.Process.pid()}; while :; do sleep 0.02; done" }, t.path())
+                p.apart = apart
+                assert refused(try run_program(p)).code == 143
+                assert read_file(std.path.join(t.path(), "bye"))? == "bye\n"
+                if apart { assert ends_soon(std.path.join(t.path(), "pid")) }
+                std.sys.Fs.remove(std.path.join(t.path(), "bye"))?
+            }
         }
     }
 }

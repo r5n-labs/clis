@@ -164,6 +164,8 @@ test "path: a temporary directory is private, new each time, and where the envir
 /// Calls on files, directories, links and what is missing or closed.
 priv const FAILING_CALLS: [str; 12] = ["append", "entry", "exclusive", "list", "make", "read", "real", "remove", "restrict", "target", "temporary", "write"]
 priv const FAILING_PLACES: [str; 9] = ["file", "file/below", "folder", "missing/below", "closed/file", "closed/new/deep", "loop", "dangling", "loop/below"]
+/// More bytes than a file system takes for one name.
+priv const TOO_LONG_NAME: u64 = 300
 
 /// What the call `name` gives for `path`, in the lines of the query `failures`.
 priv fn failing_call(name: str, path: str) -> std.json.Value needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
@@ -201,6 +203,8 @@ test "path: a failure of the file system reads as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-failures")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
+        let places = FAILING_PLACES.to_vec()
+        places.push("new/${"n".repeat(TOO_LONG_NAME)}")
         for name in FAILING_CALLS {
             let (theirs, mine) = (std.path.join(dir, "$name/typescript"), std.path.join(dir, "$name/blood"))
             failing_fixture(theirs)?
@@ -208,7 +212,7 @@ test "path: a failure of the file system reads as in TypeScript" {
             let asked: Vec<std.json.Value> = []
             let shown: Vec<str> = []
             let lines: Vec<str> = []
-            for place in FAILING_PLACES {
+            for place in places {
                 asked.push(texts_json([name.clone(), place.clone()]))
                 shown.push("$name $place")
                 let line = thrown_line(try failing_call(name, std.path.join(mine, place))).replace(mine, "<dir>")
@@ -219,5 +223,20 @@ test "path: a failure of the file system reads as in TypeScript" {
             assert_same_lines(name, shown, expected, lines)
         }
         close_recording(r)?
+    }
+}
+
+/// Fails for every change of a mode.
+priv layer FileMode.Fixed: FileMode needs {} {
+    fn set(fd: std.os.BorrowedFd, mode: u32) fails { std.sys.IoError } { fail std.sys.io(.Denied, "mode") }
+}
+
+test "path: a private file is private before anything can change its mode" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-private")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "journal")
+        provide { FileMode.Fixed } { append_privately(path, "x")? }
+        assert clikit.mode_bits(path)? == PRIVATE_FILE_MODE
     }
 }

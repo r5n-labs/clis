@@ -205,10 +205,21 @@ appendJournal [{"at":"2026-01-05T10:00:01.000Z","type":"context","task":"parser"
 ok nothing
 removeJournal ["nobody"]
 ok nothing
+put [".ari/knowledge/bare","x"]
+ok nothing
+put [".ari/tasks/bare","x"]
+ok nothing
+knowledgeIds []
+ok ["broken","wait-for-it"]
+taskIds []
+ok ["10","9","bad-contract","bad-json","bad-record","dangling","marked","no-record","untouched","write-the-parser"]
+recordIds []
+ok ["9","bad-contract","bad-json","bad-record","dangling","linked","marked","started","unreadable","untouched","write-the-parser"]
 makeDirectory [".git/ari",457]
 ok nothing
 .ari/config.json open "{\"pack\":\"tdd\"}"
 .ari/knowledge open directory
+.ari/knowledge/bare open "x"
 .ari/knowledge/broken.md open "---\nkind: joke\n---\n"
 .ari/knowledge/wait-for-it.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWait for it.\n"
 .ari/packs open directory
@@ -229,6 +240,7 @@ ok nothing
 .ari/tasks/bad-json.md open "---\ntitle: T\nscope: [a]\n---\n"
 .ari/tasks/bad-record.json open "{\"id\":\"bad-record\"}"
 .ari/tasks/bad-record.md open "---\ntitle: T\nscope: [a]\n---\n"
+.ari/tasks/bare open "x"
 .ari/tasks/dangling.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-02-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"dangling\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
 .ari/tasks/dangling.md link nowhere
 .ari/tasks/linked.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"linked\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"

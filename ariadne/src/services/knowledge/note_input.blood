@@ -1,0 +1,76 @@
+namespace ariadne
+
+pub const NOTE_INPUT_MAX_BYTES: u64 = 65_536
+priv const NOTE_FILE_TAG: str = "NoteFileUnreadable"
+priv const NOTE_TEXT_TAG: str = "NoteTextInvalid"
+priv const STDIN_SOURCE: str = "standard input"
+
+/// `readNoteFile`: the text of a note in the file `path`. Only a regular file is read, and nothing waits
+/// for the writer of a pipe.
+priv fn read_note_file(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd = std.sys.Fs.open(path, .ReadNonBlock) catch { e => fail unreadable_note(path, file_fault("open", path, e).message, true) }
+    let read = try note_file_bytes(path, fd)
+    std.sys.Fs.close_quiet(move fd)
+    note_text(read?, path)?
+}
+
+priv fn note_file_bytes(path: str, fd: std.os.Fd) -> Vec<u8> needs { std.sys.Fs } fails { clikit.Fault } {
+    let standing = std.sys.Fs.stat_fd(fd) catch { e => fail plain_fault("${system_words(e.kind)}, fstat") }
+    if !(standing.kind is .File) { fail unreadable_note(path, "it is not a regular file", false) }
+    let bytes = std.bytes.Bytes.new()
+    loop {
+        let count = std.sys.Fs.read_some_max(fd, mut bytes, NOTE_INPUT_MAX_BYTES + 1 - bytes.len()) catch { e => fail unreadable_note(path, "${system_words(e.kind)}, read", true) }
+        if count == 0 { return bytes.view_of().to_vec() }
+        if bytes.len() > NOTE_INPUT_MAX_BYTES { fail long_note(path) }
+    }
+}
+
+/// `readNoteStdin`: the text of a note from the standard input, which is not read further than a note
+/// may be long.
+priv fn read_note_stdin() -> str needs { std.os.Libc, Interrupts } fails { clikit.Fault } {
+    let bytes = read_input(NOTE_INPUT_MAX_BYTES)?
+    if bytes.len() > NOTE_INPUT_MAX_BYTES { fail long_note(STDIN_SOURCE) }
+    note_text(bytes.view_of().to_vec(), STDIN_SOURCE)?
+}
+
+/// The note in `bytes`, without a last line break. `source` names where they are from.
+priv fn note_text(bytes: Vec<u8>, source: str) -> str fails { clikit.Fault } {
+    let marked = bytes.len() >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf
+    let decoded = std.text.from_utf8(if marked { bytes[3..].to_vec() } else { bytes }) catch {
+        std.Malformed { .. } => fail invalid_note("$source is not UTF-8 text", "Save the text as UTF-8, then run ari note again"),
+    }
+    let lines = decoded.replace("\r\n", "\n")
+    let text = if lines.ends_with("\n") { lines[..lines.len() - 1].clone() } else { lines }
+    if control_character(text) is .Some(c) {
+        fail invalid_note("$source holds the control character $c, which a note cannot hold", "Remove it: a note holds text, tabs and line breaks only")
+    }
+    if is_js_blank(text) { fail invalid_note("$source holds no note text", "Write the note into it, or pass the text as arguments") }
+    text
+}
+
+/// The name of the first control character in `text` that is no tab and no line break.
+priv fn control_character(text: str) -> Option<str> {
+    for c in text.chars() {
+        if c == '\t' || c == '\n' || !(c < 0x20 || (c >= 0x7f && c < 0xa0)) { continue }
+        return .Some("U+00${hex_letter(c / 16)}${hex_letter(c % 16)}")
+    }
+    .None
+}
+
+priv fn hex_letter(digit: u32) -> str {
+    std.text.ascii_upper_str(std.text.from_scalar(std.enc.hex_digit_lower(digit.to_u64()).to_u32()))
+}
+
+priv fn invalid_note(message: str, hint: str) -> clikit.Fault {
+    clikit.fault(NOTE_TEXT_TAG, message, hint)
+}
+
+priv fn long_note(source: str) -> clikit.Fault {
+    invalid_note("$source holds more than $NOTE_INPUT_MAX_BYTES bytes, more than a note takes", "Shorten the note, or keep the long text in a file of the repository and note where it is")
+}
+
+/// `caused`: whether `reason` is the failure of the system, which is then the cause as well.
+priv fn unreadable_note(path: str, reason: str, caused: bool) -> clikit.Fault {
+    let causes: Vec<str> = if caused { [reason.clone()] } else { [] }
+    clikit.Fault { tag: NOTE_FILE_TAG, message: "ari note cannot read $path: $reason", hint: "Check the path: --file reads a regular text file", causes }
+}

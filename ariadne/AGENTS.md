@@ -25,19 +25,25 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `main.blood`, `cli/` | the entry point, the version, the help of the program itself, and the refusal of every command that is not ported |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
-| `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), SHA-256 (`hash.blood`) |
+| `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`), SHA-256 (`hash.blood`) |
 | `domain/values/` | the readers that check a value from a file (`readers.blood`) |
 | `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`); paths by the rules of `node:path` (`paths.blood`) |
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
 | `domain/workflow/` | what a stage and the next step come to: a design and its sections (`design.blood`), the classes of gate results (`outcomes.blood`), the limit of a review (`review_limit.blood`), the next action (`next.blood`) |
-| `domain/ids.blood`, `domain/faults.blood` | ids made of titles; the two kinds of failure |
+| `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
+| `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
 | `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) and whole directories (`trees.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
-| `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`) |
-| `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`) |
+| `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
+| `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
 | `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`) |
+| `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
+| `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`) |
+| `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
+| `services/doctor/` | what `ari doctor` finds (`result.blood`) |
+| `commands/` | a file for each command, and what they share (`shared.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -150,10 +156,63 @@ The files of `.ari/` and the values that every part passes on. A type has the na
 
 - Signatures and hashes of other files cover the bytes of a record, a contract and a knowledge entry. Each type has a builder `<type>_json` that puts the members in the order of the TypeScript objects and leaves an absent optional one out; write a value only through it.
 - `gates_hash` of a record is `None` for a file without the member and for one with `null`, and ari writes `null`, as TypeScript does. Hash the bytes of the file, never a record that was read and written again.
-- A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `without_local_ids`, or the one of the privacy scan where TypeScript calls `withPrivateRedaction`. There is no default, so that no caller forgets it.
+- A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `without_local_ids`, or `redact_committed` where TypeScript calls `withPrivateRedaction`. There is no default, so that no caller forgets it.
 - `BUILTIN_PACKS` is the function `builtin_packs()`. Records hold the hash of the gates of a pack, so no character of a pack may change; `PACK_HASHES` in the tests pins each of them.
 - Never change the order of a table of names: refusals list the names in it.
 - The tests change valid files at random places and compare what both versions say (`mangled_texts`). The test `corpus:` compares every record, contract and knowledge entry of this repository; its recording holds only hashes, and files that came later are passed over.
+
+## Secrets, private data and local notes
+
+What ari commits must hold no secret, no private data and nothing of a local entry. A miss is the worst error that this code can make. The rules are those of `privacy.ts`, `privacy-rules.ts`, `privacy-values.ts` and `local-echo.ts`.
+
+| TypeScript | Here |
+|------------|------|
+| `scanPrivacy(text, "commit")` | `scan_privacy(p, text, .Commit)`, `.Import` for texts that a person is about to take over; there is no default |
+| `describeFlag(flag)`, `isFlagDescription(text)` | `describe_flag(flag)`, `is_flag_description(text)` |
+| `redactPrivate(text)` | `redact_private(p, text)` |
+| `localIndex(entries, committed)` | `local_index(e, entries, committed)` |
+| `findLocal(text, index, own)` | `find_local(text, index, own)`; `own` is `.None` for `NO_OWN_SOURCE` |
+| `localEchoes`, `wholeCopies`, `citedLocalIds` | `.echoes`, `.copies` and `unique_ids(found.cited)` of what `find_local` gives |
+| `addedFindings(found, before)`, `redactFound(found)` | `added_findings(found, before)`, `redact_found(found)` |
+| `committedRedaction(root)`, a closure | `CommittedRedaction { patterns, index }` with `redact_committed(redaction, text)`; a closure cannot be returned |
+
+The guard of `privacy-guard.ts` stands on them, and everything that ari writes into a commit passes it. `root` is the root of the working tree; `revision` is the commit whose texts a local entry may repeat, and `.None` stands for that of `exemption_revision(root)`: the base of the active task, or `HEAD`.
+
+| TypeScript | Here |
+|------------|------|
+| `Committable { text, where }` | `Committable { text, place }` |
+| `readLocalTier(root, revision?)` | `read_local_tier(root, revision)` |
+| `heldLocalTier`, `localTierWith` | `held_local_tier(local, committed, strict)` for a caller that holds the lock, `local_tier_with(..)`; `strict` fails for an entry that cannot be read |
+| `committedTexts(root, revision)` | `committed_texts(root, revision)` |
+| `requireCommittable(root, texts, revision?)` | `require_committable(root, texts, revision)` |
+| `withCommittable(root, texts, revision?)`, which returns a function | `let guard = entry_guard(root, texts, revision)?` before the caller takes locks of its own, then `with_guard(guard) { => write }?` inside them |
+| `committedRedaction(root, revision?)` | `committed_redaction(root, revision)`, for `redact_committed` |
+| `withheldText(text, tier)` | `withheld_text(text, tier)` |
+| `privateDataProblems(texts)` | `private_data_problems(tier.patterns, texts)` |
+| `committableMessages(texts, tier)`, `committableFileMessages(path, text, tier)` | `committable_messages(texts, tier)`, `committable_file_messages(path, text, tier)` |
+| `localCopyMessages`, `fileCopyMessages` | `local_copy_messages(texts, tier)`, `file_copy_messages(path, text, tier)` |
+| `keptIndex(kept, tier)`, `keptCopyMessages(texts, kept)` | `kept_index(kept, tier)`, `kept_copy_messages(texts, kept)` |
+| `entryTexts(draft, where, scopeWhere)` | `entry_texts(text, scope, place, scope_place)` |
+| `changedAriFileProblems(root, base, changed, except)` | `changed_ari_file_problems(root, base, changed, except)`; `private` is the field `personal` |
+| `localDirectory(root)`, `localDirectoryIn(common)`, `localPath`, `localIds` | `local_directory(root)`, `local_directory_in(common)`, `local_path(local, id)`, `local_ids(local)` |
+| `listLocalKnowledge`, `readLocalKnowledgeLeniently`, `readLocalEntry` | `list_local_knowledge(local)`, `read_local_leniently(local)`, `read_local_entry(local, id)` |
+| `writeLocalEntry`, `rewriteLocalEntry`, `localIdFor(text, taken)` | `write_local_entry(local, entry)`, `rewrite_local_entry(local, entry)`, `local_id_for(text, mut taken)` |
+| `withLocalLock`, `withImportLock` | `with_local_lock(local) { => .. }`, `with_import_lock(local) { => .. }` |
+| `activeTextBytes`, `requireLocalBudget`, `localFixHint` | `active_text_bytes(entries)`, `require_local_budget(entries, texts, most)`, `local_fix_hint(path)` |
+| `readNoteFile(path)`, `readNoteStdin()` | `read_note_file(path)`, `read_note_stdin()` |
+
+- **The guard refuses whenever it cannot look.** A git command, a lock, a directory or a file that fails is a failure of the guard, and so is a signal. Never turn one into "nothing found": no `?? []`, no `exists_at` in front of a read, no catch that does not ask `is_exit` first. `guard_failures_tests.blood` breaks each of them for every way into the guard; add a new way to its `GUARD_ASKS`.
+- The guard needs the bundle `Guard`. `LocalWarnings` remembers for a whole command which unreadable entries ari has warned about: `main` provides `LocalWarnings.Once`, and so does a test.
+- Read the tier once for a command that checks several texts. The commit is read once for each tier, however many files are checked.
+- Build `p = privacy_patterns()` and `e = echo_patterns()` once for each command and pass them on.
+- `scan_privacy`, `redact_private`, `redact_committed` and `local_index` fail with `PrivacySearchStopped` when a search gives up. That is a refusal of the text: hand it on, and never catch it to go on as if nothing was found. The message has the length of the line or the id of the entry, and never the text itself.
+- Give `CommittedRedaction` `index: .None` in a clone without local entries, never an index of none: that one folds a text with the id of a local entry, which TypeScript leaves as it stands.
+- A step of a record takes the redaction as `record_failure(record, attempt, budget) { text => redact_committed(redaction, text)? }`.
+- Spans are bytes of the folded text, not of the text that was given. `folded_line` of the scan is NFKC without the characters that nobody sees; `folded_text` of the echo normalises once more, so that a letter and its accent join when a hidden character between them is gone.
+- A text without a match keeps every byte. One with a match is written in its folded form, but for the lines of `redact_private` that hold nothing.
+- Lines of private keys and runs of characters are found by loops, because a pattern that looks for them takes too many steps in a long text. A new rule must hold for a line of any length: use a loop, or a pattern whose search `privacy: a text of any length` still gets through.
+- Never put a sample that looks like a secret into a file in one piece. `samples_tests.blood` marks where it is cut with `·`, and `sample` puts it together; `scripts/privacy-texts.ts` does so with `glued`. Recordings hold digests and hexadecimal digits instead of generated texts. The recordings `echo-cases` and `echo-edges` list the tokens of a text in one piece, so give a key there a prefix that no service uses.
+- `scripts/privacy-texts.ts` makes texts with each kind of secret and private data whole, cut, in quotes, over line ends, in look-alikes and in other normal forms, and keys with their lines cut or shifted; `scripts/echo-texts.ts` makes local entries, committed texts and copies of them. `ARIADNE_ROUNDS=<count>` sets how many a recording compares beyond the ones it keeps, and is the seed as well.
 
 ## Waits and signals
 
@@ -214,6 +273,26 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - The tests of git ask both versions the same questions about small repositories that shell scripts build, and a `git` in front of the search path writes down each command, so both must also run the same ones. Add a repository to `git_scenarios()` for a new question.
 - The tests of the store let both versions do the same steps and compare the answers and every file. Add a step to `STORE_STORY` and to both sides of the query `store` for a new operation.
 
+## Journal, history, settings files and commands
+
+| TypeScript | Here |
+|------------|------|
+| `journalTail(state, id, count)`, `journalBatches(state, id)` | `journal_tail(state, id, count)`, `each_journal_batch(state, id) { events => .. }` |
+| `isTimestampId`, `compareTimestampIds`, `nextTimestampId(at, taken)`, `nextTimestampIdAfter(at, newest, taken)`, `timestampedFiles` | the same names in snake case, `taken` as a closure behind the call |
+| `statusAt`, `fileAt`, `hasCommit`, `parentOf`, `isAncestor`, `commonAncestor`, `commitsBetween`, `isShallow` | the same names in snake case; the status is the value of the record, or none |
+| `editJson(text, value)`, `withoutComments(text)` | `edit_json(text, value)`, `without_json_comments(text)` |
+| `settingsText`, `readJsonObject`, `parseJsonObject`, `jsonObjectText`, `writeJsonObject`, `writeSettings`, `plannedAction` | the same names in snake case; `InstallAction` with the table `INSTALL_ACTIONS` |
+| `readState(path, read, fallback)` | `read_state(path)` gives the value or none; give the fallback for a value that does not pass the reader too |
+| `writeAtomically` of `settings-file.ts`, `canonicalPath` | `write_through_links(path, bytes, mode)`, `canonical_path(path)` |
+| `pass`, `warn`, `fail`, `fromInstallCheck`, `countChecks` of `doctor/result.ts` | `doctor_pass`, `doctor_warn`, `doctor_fail`, `doctor_check_of(check, hint)`, `doctor_counts`, and `doctor_check_json` for the document |
+| `visibleLine`, `quote` of `doctor/result.ts` | `visible_line`, `shell_quoted` |
+| `projectRoot`, `warned`, `commaList`, `optionalText`, `modelOption` | `project_root()`, `write_warnings(warnings)`, `comma_list`, `optional_text`, `model_option` |
+| `requireOutsideRun(action, hint)`, `requireTerminal(command, verb, gerund)`, `renderGates` | `require_outside_run(action, hint)`, `require_terminal(command, verb, gerund)`, `render_gates` |
+
+- **Change a file that a person also writes through `edit_json` only**, or through `write_json_object`, which calls it. It keeps comments, layout, order and line ends, and gives an unchanged value back byte for byte, which is what makes an installation undo itself. Never write such a file with `compact_json` or `clikit.pretty`.
+- `write_through_links` follows a link to the file that it names, also when nothing stands there yet; `write_atomically` of the store replaces the link.
+- The tests of `edit_json` write values as a person might (`untidy`), change them at random places and compare the edits. Add a file that went wrong to `PINNED_EDITS`.
+
 ## Gates
 
 | TypeScript | Here |
@@ -250,7 +329,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

@@ -15,6 +15,12 @@ priv fn escape_hidden(text: str) -> str {
     out
 }
 
+/// `visibleLine` of doctor/result.ts: `escape_hidden` that keeps `text` on one line.
+priv fn visible_line(text: str) -> str {
+    let (tab, line_feed): (u32, u32) = ('\t', '\n')
+    escape_hidden(text).replace("\t", unicode_escape(tab)).replace("\n", unicode_escape(line_feed))
+}
+
 /// Whether nobody sees `c` in a terminal: control and format characters and the two separators.
 priv fn is_hidden(c: u32) -> bool {
     c != '\t' && c != '\n' && (is_control(c) || is_line_separator(c) || in_ranges(CLASS_CF, c))

@@ -71,7 +71,7 @@ priv fn git_answer(root: str, name: str, args: [std.json.Value]) -> std.json.Val
         "treeEntries" => map_json(tree_entries(root, text_at(args, 0))?),
         "treeHash" => clikit.str_json(tree_hash(root, texts_of(args[0]))?),
         "unpushedBoundary" => if unpushed_boundary(root, if args.len > 0 { text_at(args, 0) } else { HEAD_REVISION })? is .Some(commits) { texts_json(commits) } else { .Null },
-        _ => fail plain_fault("No question $name"),
+        _ => history_answer(root, name, args)?,
     }
 }
 

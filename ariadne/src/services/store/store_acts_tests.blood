@@ -22,9 +22,7 @@ priv fn store_act(root: str, name: str, args: [std.json.Value]) -> Option<std.js
         },
         "put" => {
             make_dirs(dir_name(join_path(root, a)), DIRECTORY_MODE)?
-            let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(join_path(root, a)), .Truncate, NEW_FILE_MODE) catch { e => fail file_fault("open", a, e) }
-            std.sys.Fs.write_all(fd, std.bytes.of_str(b)) ?? ()
-            std.sys.Fs.close_quiet(move fd)
+            write_in_place(join_path(root, a), b) catch { e => fail file_fault("open", a, e) }
         },
         "remove" => std.sys.Fs.remove_tree(join_path(root, a)) ?? (),
         "removeJournal" => remove_journal(state, a)?,
@@ -38,6 +36,14 @@ priv fn store_act(root: str, name: str, args: [std.json.Value]) -> Option<std.js
         _ => return .Some(store_answer(root, state, name, args)?),
     }
     .None
+}
+
+/// `writeFileSync(path, text)`: into the file that is there, also through a link.
+priv fn write_in_place(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .Truncate, NEW_FILE_MODE)?
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(text))
+    std.sys.Fs.close_quiet(move fd)
+    written?
 }
 
 /// The operations that only answer, and `note`.

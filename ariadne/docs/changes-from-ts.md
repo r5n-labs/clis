@@ -35,6 +35,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `<file> is not valid JSON (JSON Parse error: Expected '}')` | `<file> is not valid JSON (expected str, found Token.End at 1:2 (byte 1))` | the words of the parser differ, and Blood's name the place |
 | `EPERM: operation not permitted`, and the names of rare errors of the system | `EACCES: permission denied`, and the words of the system for a rare error | Blood gives both refusals as one kind |
 | Without `HOME`, the home comes from the account by a call of the system | from the program that knows the accounts (`id -P` or `getent`), and a failure `Ari cannot tell the home directory of this user` when it is missing | Blood has no such call; the directory is the same |
+| `Cannot edit JSON`: a text that is not JSON gives the words of the parser alone, and one with something behind its value is changed | `Cannot edit JSON: <words of the parser>` for both | ari reads the text before it changes it, so neither happens in a command; a file that is no JSON must not be written |
+| A line of the journal, a record in an earlier commit or a state file such as the receipts of an installation may hold half a surrogate pair | it is read with U+FFFD in its place | such a file is no JSON for a strict reader, and ari would count or undo less without a word |
 
 ## Patterns
 
@@ -48,9 +50,21 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | JSON may hold half a surrogate pair (`"\ud800"`) | Such a document is refused like one that is not JSON | texts are UTF-8 in Blood and cannot hold it |
-| JSON may be nested as deep as memory allows | A document with more than 128 levels is refused | the limit of Blood's reader; the files of ari have fewer than ten |
+| JSON may be nested as deep as memory allows | A document with more than 128 levels is refused, and a line of the journal like that counts as no event | the limit of Blood's reader; the files of ari have fewer than ten |
 | An integer may be as large as a double | An integer from 2^64 on is refused: `<path> is too large: ari counts up to 18446744073709551615` | counts are 64-bit integers; the refusal names the reason instead of rounding |
 | A glob may repeat a `!(..)` that has an empty alternative, such as `*(a\|!())` | Such a glob is refused: `repeats a !(..) that has an empty alternative, which ari cannot match` | what it matches depends in `Bun.Glob` on the order in which it tries things, and a scope must not be decided differently without a word |
+
+## Secrets, private data and local notes
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The scan and the redaction answer for a line of any length | A line of more than 65,536 bytes whose search takes too many steps is refused: `The search for secrets and private data gave up on line 2, which has 65538 characters` | the budget of Blood's engine, see above; "nothing found" would be a guess. Prose, minified code, source maps and base64 of several times that length are searched to the end. Refused are a line that repeats the first letters of a token, and more than 300,000 letters and digits without another sign between them |
+| A local entry of any shape is compared with a text | An entry with such a line is refused: `The search for hosts, addresses and keys gave up on the local entry <id>` | a copy of it could not be found, and the text would look clean. More than 65,536 letters and digits without another sign are enough; an entry has at most 1,200 bytes unless the configuration allows more |
+| The place of an id can end inside a character above U+FFFF, and half of it stays | The whole character is hidden | texts are UTF-8 in Blood and cannot be cut there; it happens only behind an id with less than twelve digits |
+| When ari may not look into the directory of the local entries, or into that of the active task and its record, there are none | a failure: `EACCES: permission denied, stat '<path>'` | the guard would take every text for clean, or excuse a copy that was committed during the task |
+| A changed design, contract or knowledge entry whose name is not UTF-8 is not searched | refused: `<path> cannot be searched for private data, because its name is not UTF-8` | ari cannot open it by the name that git gives, and would commit it unread |
+| A symbolic link whose target is not UTF-8 is searched with U+FFFD in its place | a failure that names the link | what is committed is not what was searched |
+| A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
 
 ## Configuration
 

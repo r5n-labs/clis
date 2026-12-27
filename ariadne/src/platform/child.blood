@@ -62,8 +62,8 @@ priv fn decoded(bytes: [u8]) -> str {
     std.text.from_utf8_lossy(if marked { bytes[3..] } else { bytes })
 }
 
-/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words. Bytes that are not UTF-8 become
-/// U+FFFD, as when Bun hands its environment on.
+/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words. Bytes that
+/// are not UTF-8 become U+FFFD, as when Bun hands its environment on.
 priv fn child_vars(changes: [(str, Option<str>)], bare: bool) -> Vec<str> needs { std.sys.Env } {
     let out: Vec<str> = []
     for e in std.sys.EnvMap.entries_bytes(if bare { std.sys.EnvMap.empty() } else { std.sys.Env.snapshot() }) {
@@ -120,7 +120,6 @@ priv fn stop_child(move child: std.sys.IoChild, pid: u32, apart: bool, grace_ns:
         send_to_child(pid, apart, std.os.SIGTERM)
         let _ = child.wait_within(grace_ns) ?? .None
     }
-    if apart { send_to_child(pid, true, std.sys.SIGKILL) }
     std.sys.IoChild.abort(move child)
 }
 
@@ -138,8 +137,12 @@ priv fn run_program(p: Program) -> Ran needs { Programs } fails { clikit.Fault }
     let ran = try tend_child(mut child, pid, p)
     match move ran {
         .Ok(done) => {
+            if p.apart {
+                std.sys.IoChild.abort(move child)
+                return done
+            }
             let _ = std.sys.IoChild.close_exit(move child) ?? .Unknown
-            if p.apart { send_to_child(pid, true, std.sys.SIGKILL) } else { hear_shared_signal(done.exit)? }
+            hear_shared_signal(done.exit)?
             done
         },
         .Err(f) => {
