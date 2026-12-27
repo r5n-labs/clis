@@ -207,16 +207,12 @@ priv fn compare_home_refusals() needs { Seated } fails { clikit.Fault, std.sys.I
     close_recording(r)?
 }
 
-priv fn compare_line_stories() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    let r = recording("memory-commands")?
+/// Compares the story `steps` of command lines with the recording `name`.
+priv fn compare_line_story(name: str, steps: Vec<std.json.Value>) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
     defer std.r#test.TempDir.close_quiet(move t)
-    let dir = real_path(t.path())?
-    assert_same_commands(mut r, "notes", dir, note_lines_story(), true)?
-    assert_same_commands(mut r, "entries", dir, entry_lines_story(), true)?
-    assert_same_commands(mut r, "sleep", dir, sleep_lines_story(), true)?
-    assert_same_commands(mut r, "snapshots", dir, snapshot_lines_story(), true)?
-    assert_same_commands(mut r, "imports", dir, import_lines_story(), true)?
+    assert_same_commands(mut r, "lines", real_path(t.path())?, steps, true)?
     close_recording(r)?
 }
 
@@ -254,8 +250,24 @@ test "command: a home outside the fixture is refused on both sides before a comm
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_home_refusals()? } } }
 }
 
-test "command: notes, entries, passes, snapshots and imports answer as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_stories()? } } }
+test "command: notes answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-notes", note_lines_story())? } } }
+}
+
+test "command: lists, searches and archives answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands", entry_lines_story())? } } }
+}
+
+test "command: passes and proposals answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-passes", sleep_lines_story())? } } }
+}
+
+test "command: snapshots and contexts answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-snapshots", snapshot_lines_story())? } } }
+}
+
+test "command: imports answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-imports", import_lines_story())? } } }
 }
 
 test "command: the stories of the services give the same through the commands as in TypeScript" {
