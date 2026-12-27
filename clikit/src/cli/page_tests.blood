@@ -99,3 +99,10 @@ test "clikit: page: only a terminal that tells its width changes a page" {
         assert captured(0).out == TASKS
     }
 }
+
+test "clikit: page: a text that breaks between words leaves no blanks at the end of a row" {
+    assert wrap_words("one two three", 7) == ["one two", "three"]
+    assert wrap_words("a name    /a/long/path", 12) == ["a name", "/a/long/path"]
+    assert wrap_words("/a/path/that/no/row/holds  it", 9) == ["/a/path/that/no/row/holds", "it"]
+    assert wrap_words("", 9).is_empty()
+}

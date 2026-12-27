@@ -23,6 +23,8 @@ test "cli: a text that is fitted to the terminal keeps its words, its indents an
         for line in lines { if clikit.shown_cells(line) <= columns { assert shown.split("\n").any({ row => row == line }) } }
     }
     assert fitted("  one two three", 9) == "  one two\n  three"
+    assert fitted("create     a new hook   /home/hooks.json", 30) == "create     a new hook\n           /home/hooks.json"
+    assert fitted("  a first column that is long  and more", 20) == "  a first column\n  that is long  and\n  more"
 }
 
 test "installing: a problem stays beside its label in a narrow terminal" {

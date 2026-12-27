@@ -72,7 +72,7 @@ pub fn wrap_words(text: str, width: u64) -> Vec<str> {
         for word in paragraph.split(" ") {
             let next = if line.is_empty() { word.clone() } else { "$line $word" }
             if !line.is_empty() && shown_cells(next) > width {
-                lines.push(line)
+                lines.push(line.trim_end().clone())
                 line = word.clone()
             } else {
                 line = next
