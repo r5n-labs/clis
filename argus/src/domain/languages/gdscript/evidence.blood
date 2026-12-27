@@ -1,11 +1,9 @@
 namespace argus
 
 priv const SCRIPT_SOURCE_BYTES: u64 = 65000
-priv const SCRIPT_UNRESOLVED_BYTES: u64 = 8000
 priv const SCRIPT_TARGET_RANK: u8 = 0
 priv const SCRIPT_DIRECT_RANK: u8 = 1
 priv const SCRIPT_HELPER_RANK: u8 = 2
-priv const SCRIPT_OMISSION: str = "Omitted by context allowance: "
 
 /// What a selection has found so far, `ReferenceEvidence.ts`: the chosen methods of each class by
 /// name, the members it uses, other files, and what could not be followed. `direct` holds the
@@ -110,7 +108,7 @@ priv fn used_script_names(e: ScriptEvidence, index: ScriptIndex, class: u64) -> 
 priv fn selected_script_evidence(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, target: SourceTarget) -> ReferenceSelection {
     let source = if s.is_method { selected_script_owner(mut s, mut memo, index, files, target) } else { target.source.clone() }
     let related = related_scripts(mut s, mut memo, index, files, target.path, source.len())
-    let unresolved = unresolved_script_evidence(s.evidence, target.path, related)
+    let unresolved = bounded_unresolved(s.evidence.unresolved, target.path, related)
     ReferenceSelection { source, related: related.into_entries(), unresolved: .Some(unresolved) }
 }
 
@@ -140,7 +138,7 @@ priv fn selected_script_owner(mut s: ScriptSelection, mut memo: ScriptMemo, inde
         let name = own.methods[method].name.clone()
         let bytes = latest_script_method_bytes(mut memo.sources[shown], index, files, class, name).to_i64()
         if !accepted.is_empty() && bytes > remaining {
-            note_unresolved_script(mut s.evidence, target.path, "$SCRIPT_OMISSION${script_path(index, files, class)}:${own.owner}.$name")
+            note_unresolved_script(mut s.evidence, target.path, "$SOURCE_OMISSION${script_path(index, files, class)}:${own.owner}.$name")
             continue
         }
         remaining -= bytes
@@ -175,7 +173,7 @@ priv fn related_scripts(mut s: ScriptSelection, mut memo: ScriptMemo, index: Scr
             name = own.methods[method].name.clone()
         }
         if bytes > remaining {
-            note_unresolved_script(mut s.evidence, path, "$SCRIPT_OMISSION${script_path(index, files, c.class)}:$name")
+            note_unresolved_script(mut s.evidence, path, "$SOURCE_OMISSION${script_path(index, files, c.class)}:$name")
             continue
         }
         remaining -= bytes
@@ -196,7 +194,7 @@ priv fn related_scripts(mut s: ScriptSelection, mut memo: ScriptMemo, index: Scr
         let file = s.evidence.data.keys_view()[i].clone()
         let bytes = script_data_bytes(mut memo, files, s.evidence.data.values_view()[i])
         if bytes > remaining {
-            note_unresolved_script(mut s.evidence, path, "$SCRIPT_OMISSION$file")
+            note_unresolved_script(mut s.evidence, path, "$SOURCE_OMISSION$file")
             continue
         }
         related.insert(move file, script_data_text(files, s.evidence.data.values_view()[i]))
@@ -227,35 +225,4 @@ priv fn related_script_candidates(s: ScriptSelection, index: ScriptIndex) -> Vec
 /// Whether the class at `class` is declared inside the class at `around`, by its name.
 priv fn is_inside_script_class(index: ScriptIndex, class: u64, around: u64) -> bool {
     index.classes[class].file == index.classes[around].file && script_class_at(index, class).owner.starts_with("${script_class_at(index, around).owner}.")
-}
-
-/// What could not be followed in the file `target` and in the files that are shown, as far as the
-/// allowance goes: the target first, then by path.
-priv fn unresolved_script_evidence(e: ScriptEvidence, target: str, related: Map<str, str>) -> Vec<Unresolved> {
-    let paths = e.unresolved.keys()
-    let order: Vec<u64> = []
-    for at in 0..paths.len() { if paths[at] == target { order.push(at) } }
-    for at in sorted_places(paths) { if paths[at] != target && related.contains(paths[at]) { order.push(at) } }
-    let remaining = SCRIPT_UNRESOLVED_BYTES
-    let omitted: u64 = 0
-    let out: Vec<Unresolved> = []
-    for at in order {
-        let notes = e.unresolved.values_view()[at].items()
-        notes.sort_by { a, b => utf16_cmp(a, b) }
-        let expressions: Vec<str> = []
-        for note in notes {
-            let bytes = json_bytes(note)
-            if bytes > remaining {
-                omitted += 1
-                continue
-            }
-            remaining -= bytes
-            expressions.push(note.clone())
-        }
-        if !expressions.is_empty() { out.push(Unresolved { path: paths[at].clone(), expressions }) }
-    }
-    if omitted > 0 {
-        out.push(Unresolved { path: target.clone(), expressions: ["$omitted additional unresolved expressions omitted from this diagnostic list; this is not an exhaustive dependency proof."] })
-    }
-    out
 }

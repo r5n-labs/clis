@@ -6,7 +6,7 @@
 
 Translation entries are paired automatically across `.po` files by `msgctxt` and `msgid`, including projects whose message IDs are keys rather than English sentences. Metadata and plural forms accompany each entry. GDScript test targets are named `test_*` methods. Naming and comment checks also apply to ordinary methods and constructors. Nested classes have distinct identities.
 
-Tree-sitter supplies GDScript, TypeScript and TSX syntax and declaration dependencies, plus Godot scene, resource and project-setting syntax. Argus's own gettext parser reads and validates catalogues as `gettext-parser` does, and keeps the original entries and their line numbers. A file whose syntax Argus does not understand is skipped, never silently dropped: `run`, `run --dry-run` and `report create` list it under `skipped` as `{ path, reason }`, name it in their text output and plan every other file, so one file no longer stops the review. A skipped file gets no checks, including no change check when it changed since `--base`. This covers grammar rejections, incomplete Godot resource records, unsupported GDScript and Godot string escapes, and invalid gettext catalogues. The reason names the file and line, and the column wherever Argus can point to one; gettext validation errors such as a duplicate entry or a plural-form mismatch name only the offending entry's line. A grammar rejection can also be valid code that a pinned grammar does not support yet. Plural catalogues must declare their `Plural-Forms` header. The default scan includes `.gd`, `.tres`, `.tscn`, `.po`, `.ts`, `.tsx`, `.mts` and `.cts` files, excluding `.git`, `.godot`, `.argus`, `addons`, `node_modules` and `dist`. Symlinks are skipped. Only selected files are available as implementation context. The scanner also reads non-excluded `project.godot` autoload mappings; excluded autoload scripts remain unavailable.
+Tree-sitter supplies GDScript, TypeScript, TSX and Blood syntax and declaration dependencies, plus Godot scene, resource and project-setting syntax. Argus's own gettext parser reads and validates catalogues as `gettext-parser` does, and keeps the original entries and their line numbers. A file whose syntax Argus does not understand is skipped, never silently dropped: `run`, `run --dry-run` and `report create` list it under `skipped` as `{ path, reason }`, name it in their text output and plan every other file, so one file no longer stops the review. A skipped file gets no checks, including no change check when it changed since `--base`. This covers grammar rejections, incomplete Godot resource records, unsupported GDScript and Godot string escapes, and invalid gettext catalogues. The reason names the file and line, and the column wherever Argus can point to one; gettext validation errors such as a duplicate entry or a plural-form mismatch name only the offending entry's line. A grammar rejection can also be valid code that a pinned grammar does not support yet. Plural catalogues must declare their `Plural-Forms` header. The default scan includes `.gd`, `.tres`, `.tscn`, `.po`, `.ts`, `.tsx`, `.mts`, `.cts` and `.blood` files, excluding `.git`, `.godot`, `.argus`, `addons`, `node_modules` and `dist`. Symlinks are skipped. Only selected files are available as implementation context. The scanner also reads non-excluded `project.godot` autoload mappings; excluded autoload scripts remain unavailable.
 
 Bundled directory exclusions apply at every depth, including package-local `node_modules` and `dist` folders. Existing explicit `exclude` arrays are preserved; use patterns such as `**/dist/**` to exclude a directory name throughout a monorepo.
 
@@ -29,6 +29,34 @@ Static context follows lexical bindings, selected local helpers, declared parame
 Separate Bun, Vitest and Jest conventions recognise inline `test`/`it` callbacks, suites and lifecycle fixtures imported from `bun:test`, `vitest` or `@jest/globals`, including aliases, namespace imports and chained modifiers such as `each`, `skip` and `only`. Unbound runner globals are recognised in `.test.*`, `.spec.*` and `__tests__/` files. Each test declaration is reviewed once; parameter tables are not executed. Ancestor-suite fixtures are included without sibling-suite setup. Test factories, callbacks supplied by identifier and custom runner wrappers are not expanded. Existing checks, cache identities, reports and verification commands work with these targets.
 
 Member reassignment tracking is conservative: an assignment such as `obj.value = next` marks every same-named member in that module as reassigned, without identifying the receiver. Argus then avoids resolving untyped members from their initialisers, which may omit implementation evidence even for an unrelated object's member. Explicitly declared types can still supply resolution. This avoids treating a potentially replaced value as a reliable dependency.
+
+### Blood
+
+New configurations include Blood automatically. Existing explicit `include` arrays stay unchanged. For a Blood-only project:
+
+```sh
+argus init
+argus config set include '["**/*.blood"]'
+argus run --dry-run
+```
+
+| Group | Targets |
+| --- | --- |
+| `methods` | every `fn`: free ones, those of a type (`Fox.older`), and the operations of a `service`, `layer`, `trait` or `impl` |
+| `classes` | every `struct`, `enum`, `service`, `layer` and `trait` |
+| `tests` | every `test` and `prop` block; it is no method, so naming checks do not ask about its title |
+| `files`, `changes` | the file, and the file when it differs from `--base` |
+
+Constants, `bundle`s and other names for a type are evidence, not targets. The `//` and `///` comments that touch a declaration from above belong to it, and its attributes are part of its source.
+
+Blood has no imports, so Argus looks a name up as Blood does: among the locals, then in the namespace of the file, which any file may add to, then as a dotted name. A name that two packages declare is taken from the package of the file, whose `package.blood` marks it; if only others declare it several times, it stays unresolved. The type before `.name()` is known for parameters, fields, literals, annotated names and the results of functions, where that type is a plain name; behind an `Option`, a list, a closure or a pattern it is not.
+
+- A function is shown with the types and capabilities that its heading names, and what it uses. One that it calls beyond the reach of the context mode, or that does not fit, is shown by its heading alone: `needs` and `fails` say what it requires and how it fails.
+- The call of a service shows the contract of that service. Which layer answers is decided where one is provided, so Argus does not choose one.
+- A layer is shown with its service and the other layers of that service, a service with its layers, and a type with its functions, its `impl`s and up to three functions that make one.
+- A test is shown with its helpers, the layers it provides and the functions that it calls. A test that starts a program shows no implementation.
+
+The standard library and packages that no selected file declares are not shown. Argus does not run the Blood compiler, and it reads the syntax of Blood 0.0.25; a file that this grammar rejects is skipped and named.
 
 ## Context selection
 

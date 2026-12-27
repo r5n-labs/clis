@@ -36,6 +36,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/languages/literals.blood` | the methods whose strings hold a literal, for every language (`analysis/literal-index.ts`) |
 | `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them (`languages/typescript/`) |
 | `domain/languages/gdscript/` | targets, symbols and references of GDScript files (`languages/gdscript/`) |
+| `domain/languages/blood/` | targets, symbols and references of Blood files; the TypeScript Argus has nothing like it |
 | `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest (`frameworks/test-runners/`) |
 | `domain/frameworks/godot/` | what a Godot project says about its scripts: autoloads, scripts on scenes and nodes, scene wiring (`frameworks/godot/`) |
 | `domain/formats/` | files that are no programs (`formats/`): plain text, `gettext/` catalogues, `godot_resource/` for scenes, resources and `project.godot` |
@@ -169,6 +170,23 @@ A script is followed without running it: what a method calls, what its class inh
 - A selection is made of steps (`ScriptStep`). `follow_script_site` records them with the checks of depth that led to them, and a later selection replays them while the same files are within reach. Whoever adds an effect adds it to `ScriptStep` and applies it in `apply_script_effect`; one that is applied anywhere else is lost in the next selection.
 - `SCRIPT_NESTING_LIMIT` bounds the recursion of the resolver. Every other walk is a loop.
 - `memo.resolved` and `measured` count work. The scaling tests pin them; never pin a time.
+
+## Blood sources
+
+There is no TypeScript to compare with, so the tests say what is expected.
+
+| For | Call |
+|-----|------|
+| `*.blood` | `parse_blood_file(path, move source)`: the `SourceFile` with its targets, and the `BloodSymbols` |
+| Every Blood file of a project | `blood_index(files, move symbols)`, where `symbols` holds the symbols by path. It keeps what selections share, so it is `mut` from then on |
+| A target with what it rests on | `select_blood(mut index, files, target, options)`, `.None` for a target that is no Blood file's |
+| The callers of a declaration | `blood_usages(mut index, target)`: functions, then tests; the first call follows every declaration once |
+
+- `BloodSymbols` is compact because a project keeps it for every file: an expression is a tag with two numbers, a name is a place in `names`, and each expression comes after those it is made of. So one pass from the first to the last gives each its meaning, without recursion, however long a chain is.
+- `expressions[0]` stands for every name that a pattern binds. `starts` and the `start` of the bindings never go back; the searches in them rest on that.
+- A name is looked up when a declaration is followed for the first time (`followed_blood_unit`), never while a file is read: any file may declare it.
+- Nothing is guessed. A name that stays unknown is noted when the project does not declare it, and silent when it belongs to the standard library.
+- The scaling tests pin the searches of a tree, the declarations that were followed and the texts that were measured.
 
 ## Project files and git
 

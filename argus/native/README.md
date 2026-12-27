@@ -36,7 +36,9 @@ the mirror `anomalyco/tree-sitter-blood`, which can be older than the syntax in
 use. What it still refuses in the 6,248 sources of Blood 0.0.25 are eight files:
 tagged strings such as `sql"…"` where one expression is expected, type arguments
 that end an expression (`Option.None<f32>`), a pipe closure after a call,
-`${...}` in the title of a test, and the manifest of a migration.
+`${...}` in the title of a test, and the manifest of a migration. It also reads
+`if a is .List { items } && items.len() != n() { … }` as an `if` that ends after
+`{ items }`; the source of the function is whole, but `items` is then no local.
 
 The port began with tree-sitter 0.27.2. The runtime moved to 0.27.3 because the
 two releases recover differently from some syntax errors, and argus names the place

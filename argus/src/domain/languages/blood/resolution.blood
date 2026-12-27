@@ -1,0 +1,232 @@
+namespace argus
+
+/// Names in small letters that are always there: the standard library, the closure that is running, and
+/// the only function without a namespace.
+priv const BLOOD_BUILT_IN: [str; 3] = ["std", "self", "dbg"]
+
+/// What an expression stands for: a declaration, a value whose type is a declaration, a namespace of
+/// the project by its place, something of the standard library, or something that no selected file
+/// declares.
+@derive(Copy, Eq)
+priv enum BloodMeaning {
+    Declared(u64)
+    Value(u64)
+    Space(u64)
+    Standard
+    Foreign
+    Unknown
+}
+
+/// What a declaration leads to: other declarations in the order in which it names them, those that it
+/// calls, and calls that could not be followed.
+priv struct BloodLinks {
+    named: Vec<u64> = []
+    called: Vec<u64> = []
+    notes: Vec<str> = []
+}
+
+/// A declaration while its expressions are followed. `first` is the place of its first expression in the
+/// file, `locals` holds the bindings of each name that may still hold.
+priv struct BloodCourse {
+    number: u64
+    file: u64
+    first: u64
+    locals: Map<u32, Vec<u64>>
+    meanings: Vec<BloodMeaning> = []
+    named: Set<u64>
+    called: Set<u64>
+    notes: Set<str>
+}
+
+/// The place in `memo.links` of what the declaration `number` leads to, followed once for a project.
+priv fn followed_blood_unit(mut memo: BloodMemo, index: BloodIndex, number: u64) -> u64 {
+    if memo.followed.lookup(number) is .Some(known) { return known }
+    let place = memo.links.len()
+    memo.links.push(resolved_blood_links(index, number))
+    memo.followed.insert(number, place)
+    place
+}
+
+priv fn resolved_blood_links(index: BloodIndex, number: u64) -> BloodLinks {
+    let place = index.units[number]
+    let own = index.symbols[place.file]
+    let u = own.units[place.unit]
+    let first = first_blood_start(own.starts, u.code)
+    let end = first_blood_start(own.starts, u.end)
+    let c = BloodCourse { number, file: place.file, first, locals: Map.new(), named: Set.new(), called: Set.new(), notes: Set.new() }
+    if u.around is .Some(around) { bind_blood_owner(mut c, own, around, place.unit) }
+    for name in u.signature {
+        if blood_type_of(index, name, number) is .Some(found) { c.named.insert(found) }
+    }
+    let next = first_blood_binding(own.bindings, u.code)
+    for at in first..end {
+        let start = own.starts[at].to_u64()
+        while next < own.bindings.len() && own.bindings[next].start <= start {
+            c.locals.push_entry(own.bindings[next].name, next)
+            next += 1
+        }
+        let meaning = blood_meaning(mut c, index, own, at)
+        if meaning is .Declared(found) { c.named.insert(found) }
+        c.meanings.push(meaning)
+    }
+    BloodLinks { named: c.named.items(), called: c.called.items(), notes: c.notes.items() }
+}
+
+/// Binds what the operations of the layer `around` share: its parameters and what it holds, which stand
+/// before its first operation.
+priv fn bind_blood_owner(mut c: BloodCourse, own: BloodSymbols, around: u64, unit: u64) {
+    let operation = unit
+    while operation > around + 1 && own.units[operation - 1].around == .Some(around) { operation -= 1 }
+    let last = first_blood_binding(own.bindings, own.units[operation].code)
+    for binding in first_blood_binding(own.bindings, own.units[around].code)..last { c.locals.push_entry(own.bindings[binding].name, binding) }
+}
+
+/// What the expression at `at` stands for. Those before it are known.
+priv fn blood_meaning(mut c: BloodCourse, index: BloodIndex, own: BloodSymbols, at: u64) -> BloodMeaning {
+    match own.expressions[at] {
+        .Name(name) => blood_name_meaning(mut c, index, own, name, own.starts[at].to_u64()),
+        .Member { of, name } => blood_member_meaning(index, c, earlier_blood_meaning(c, of), own.names[name.to_u64()]),
+        .Type(name) => if blood_type_of(index, own.names[name.to_u64()], c.number) is .Some(found) { .Declared(found) } else { .Unknown },
+        .Made(of) => match earlier_blood_meaning(c, of) {
+            .Declared(made) => if blood_unit_at(index, made).kind == .Type { .Value(made) } else { .Unknown },
+            _ => .Unknown,
+        },
+        .Call(of) => blood_call_meaning(mut c, index, own, of),
+        .Unknown => .Unknown,
+    }
+}
+
+priv fn earlier_blood_meaning(c: BloodCourse, of: u32) -> BloodMeaning {
+    let at = of.to_u64()
+    if at < c.first || at - c.first >= c.meanings.len() { return .Unknown }
+    c.meanings[at - c.first]
+}
+
+/// What `name` stands for at the byte `start`: a local first, then what its namespace declares, then a
+/// namespace. A name with a capital that nothing declares is one of the standard library.
+priv fn blood_name_meaning(mut c: BloodCourse, index: BloodIndex, own: BloodSymbols, name: u32, start: u64) -> BloodMeaning {
+    if visible_blood_binding(mut c, own, name, start) is .Some(binding) { return blood_local_meaning(c, index, own, binding) }
+    let text = own.names[name.to_u64()]
+    if blood_type_of(index, text, c.number) is .Some(found) { return .Declared(found) }
+    if index.spaces.lookup(text) is .Some(space) { return .Space(space) }
+    if has_text(BLOOD_BUILT_IN, text) || !is_blood_local_name(text) { return .Standard }
+    .Foreign
+}
+
+/// The binding that `name` has at the byte `start`, the last one of those that hold there. Those that
+/// have ended are forgotten.
+priv fn visible_blood_binding(mut c: BloodCourse, own: BloodSymbols, name: u32, start: u64) -> Option<u64> {
+    let .Some(at) = c.locals.index_of_opt(name) else { return .None }
+    let (kept, found) = visible_blood_place(own.bindings, c.locals.values_view()[at], start)
+    c.locals.with_value_mut(at) { bindings => bindings.truncate(kept) }
+    found
+}
+
+/// How many of the bindings `known` have not ended at the byte `start`, up to the last one that has
+/// not, and the last that holds there.
+priv fn visible_blood_place(bindings: [BloodBinding], known: [u64], start: u64) -> (u64, Option<u64>) {
+    let kept = known.len()
+    while kept > 0 && bindings[known[kept - 1]].until <= start { kept -= 1 }
+    let at = kept
+    while at > 0 {
+        at -= 1
+        let place = known[at]
+        if bindings[place].from <= start && start < bindings[place].until { return (kept, .Some(place)) }
+    }
+    (kept, .None)
+}
+
+priv fn blood_local_meaning(c: BloodCourse, index: BloodIndex, own: BloodSymbols, binding: u64) -> BloodMeaning {
+    let b = own.bindings[binding]
+    if !b.written.is_empty() { return if blood_type_of(index, b.written, c.number) is .Some(found) { .Value(found) } else { .Standard } }
+    let .Some(value) = b.value else { return .Unknown }
+    match earlier_blood_meaning(c, value) {
+        .Declared(found) => blood_result(index, found),
+        .Value(found) => .Value(found),
+        .Standard => .Standard,
+        _ => .Unknown,
+    }
+}
+
+/// The type of the constant `number` or of what that function returns, as a value.
+priv fn blood_result(index: BloodIndex, number: u64) -> BloodMeaning {
+    let u = blood_unit_at(index, number)
+    if u.result.is_empty() { return .Standard }
+    if blood_type_of(index, u.result, number) is .Some(found) { .Value(found) } else { .Standard }
+}
+
+/// What the member `name` of something with the meaning `of` stands for.
+priv fn blood_member_meaning(index: BloodIndex, c: BloodCourse, of: BloodMeaning, name: str) -> BloodMeaning {
+    match of {
+        .Space(space) => {
+            let qualified = "${index.spaces.keys_view()[space]}.$name"
+            if blood_declared(index, qualified, c.file) is .Some(found) { return .Declared(found) }
+            if index.spaces.lookup(qualified) is .Some(inner) { .Space(inner) } else { .Foreign }
+        },
+        .Declared(owner) => {
+            let u = blood_unit_at(index, owner)
+            match u.kind {
+                .Type | .Service | .Layer | .Trait => blood_companion(index, owner, name),
+                .Value => if blood_result(index, owner) is .Value(of_type) { blood_part_meaning(index, of_type, name) } else { .Standard },
+                .Function | .Impl | .Test => .Unknown,
+            }
+        },
+        .Value(of_type) => blood_part_meaning(index, of_type, name),
+        .Standard => .Standard,
+        .Foreign => .Foreign,
+        .Unknown => .Unknown,
+    }
+}
+
+/// The declaration `name` of the type or capability `owner`; a variant or something derived is none.
+priv fn blood_companion(index: BloodIndex, owner: u64, name: str) -> BloodMeaning {
+    let u = blood_unit_at(index, owner)
+    let found = blood_declared(index, "${blood_qualified(u.space, u.name)}.$name", index.units[owner].file)
+    if found is .Some(number) { .Declared(number) } else { .Standard }
+}
+
+/// What `name` is of a value whose type is `owner`: a field, or a function that belongs to the type.
+priv fn blood_part_meaning(index: BloodIndex, owner: u64, name: str) -> BloodMeaning {
+    for field in blood_unit_at(index, owner).fields {
+        if field.0 != name { continue }
+        return if blood_type_of(index, field.1, owner) is .Some(found) { .Value(found) } else { .Standard }
+    }
+    blood_companion(index, owner, name)
+}
+
+/// Notes the call of the expression `of`; its meaning is what the call returns.
+priv fn blood_call_meaning(mut c: BloodCourse, index: BloodIndex, own: BloodSymbols, of: u32) -> BloodMeaning {
+    match earlier_blood_meaning(c, of) {
+        .Declared(callee) => {
+            if blood_unit_at(index, callee).kind != .Function { return .Unknown }
+            c.called.insert(callee)
+            blood_result(index, callee)
+        },
+        .Foreign => {
+            c.notes.insert("Not declared in the selected files: ${blood_dotted_name(own, of)}(…)")
+            .Unknown
+        },
+        .Standard => .Standard,
+        .Value(_) | .Space(_) | .Unknown => .Unknown,
+    }
+}
+
+/// The dotted name that the expression `of` is, from its first name on.
+priv fn blood_dotted_name(own: BloodSymbols, of: u32) -> str {
+    let parts: Vec<str> = []
+    loop (at: u64 = of.to_u64()) {
+        match own.expressions[at] {
+            .Name(name) => {
+                parts.push(own.names[name.to_u64()].clone())
+                break
+            },
+            .Member { of: inner, name } => {
+                parts.push(own.names[name.to_u64()].clone())
+                continue(inner.to_u64())
+            },
+            _ => break,
+        }
+    }
+    parts.reverse()
+    std.text.join(parts, ".")
+}

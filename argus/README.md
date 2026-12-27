@@ -8,7 +8,7 @@
 
 Argus extracts source code, gathers related evidence and asks configurable review questions. Answers are cached against the exact code, question and model, so new questions and changed code receive fresh evaluations. Review candidates can then be checked independently and saved as verdicts.
 
-Supports **GDScript, TypeScript/TSX, Godot resources and gettext catalogues**, with **Jev, Cloudflare Clef and Clef Flash** as evaluation models. Argus never executes or edits the reviewed source.
+Supports **GDScript, TypeScript/TSX, Blood, Godot resources and gettext catalogues**, with **Jev, Cloudflare Clef and Clef Flash** as evaluation models. Argus never executes or edits the reviewed source.
 
 Argus is one native executable, written in Blood, and needs no runtime such as Bun or Node. Coming from 0.7, which was written in TypeScript, read [Changes from 0.7](#changes-from-07) first: Windows, Intel Macs and Alpine stay on 0.7.
 

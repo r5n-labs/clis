@@ -1,0 +1,164 @@
+namespace argus
+
+priv const BLOOD_MANIFEST: str = "package.blood"
+
+/// A declaration of the project: the file that holds it and its place there.
+@derive(Copy)
+priv struct BloodPlace {
+    file: u64
+    unit: u64
+}
+
+/// The Blood declarations of a project. There are no imports: a name is looked up in its namespace,
+/// which any file may add to. `spaces` holds every namespace and what else comes before the dot of a
+/// name.
+///
+/// `first` is the number of the first declaration of each file, `packages` the directory of its
+/// manifest, `ranks` its place in the order of the paths. `memo` keeps what selections share.
+priv struct BloodIndex {
+    symbols: Vec<BloodSymbols>
+    first: Vec<u64>
+    packages: Vec<str>
+    ranks: Vec<u64>
+    units: Vec<BloodPlace>
+    names: Map<str, Vec<u64>>
+    spaces: Map<str, u64>
+    targets: Map<str, u64>
+    memo: BloodMemo
+}
+
+/// What every selection of a project shares: what each declaration leads to (`followed` is its place in
+/// `links`), the bytes of its text and of its heading, and who belongs to it or calls it. `gathered`
+/// counts the searches for who belongs to whom.
+priv struct BloodMemo {
+    followed: Map<u64, u64>
+    links: Vec<BloodLinks> = []
+    bytes: Map<(u64, bool), u64>
+    kin: Option<Map<u64, Vec<u64>>> = .None
+    callers: Option<Map<u64, Vec<TargetPlace>>> = .None
+    gathered: u64 = 0
+}
+
+priv fn blood_memo() -> BloodMemo {
+    BloodMemo { followed: Map.new(), bytes: Map.new() }
+}
+
+/// The index over the Blood files of `files`. `symbols` holds what `parse_blood_file` gave beside each
+/// file, by path.
+priv fn blood_index(files: SourceFiles, move symbols: Map<str, BloodSymbols>) -> BloodIndex {
+    let index = BloodIndex { symbols: [], first: [], packages: [], ranks: [], units: [], names: Map.new(), spaces: Map.new(), targets: Map.new(), memo: blood_memo() }
+    if symbols.is_empty() { return index }
+    let manifests: Set<str> = Set.new()
+    let paths: Vec<str> = []
+    for file in files.files {
+        paths.push(file.path.clone())
+        if script_file_name(file.path) == BLOOD_MANIFEST { manifests.insert(blood_directory(file.path)) }
+    }
+    index.ranks = Vec.filled<u64>(paths.len(), 0)
+    let order = sorted_places(paths)
+    for rank in 0..order.len() { index.ranks[order[rank]] = rank }
+    for file in 0..paths.len() {
+        let own = symbols.take_or(paths[file], BloodSymbols {})
+        add_blood_declarations(mut index, files.files[file], file, own)
+        index.packages.push(if own.units.is_empty() { "" } else { blood_package(manifests, paths[file]) })
+        index.symbols.push(move own)
+    }
+    index
+}
+
+priv fn add_blood_declarations(mut index: BloodIndex, source: SourceFile, file: u64, own: BloodSymbols) {
+    index.first.push(index.units.len())
+    for unit in 0..own.units.len() {
+        let u = own.units[unit].clone()
+        let number = index.units.len()
+        index.units.push(BloodPlace { file, unit })
+        add_blood_space(mut index.spaces, u.space.clone())
+        if u.target is .Some(target) { index.targets.insert(source.targets[target].id.clone(), number) }
+        if u.kind == .Test || u.kind == .Impl { continue }
+        let qualified = blood_qualified(u.space, u.name)
+        add_blood_space(mut index.spaces, qualified[..last_blood_dot(qualified)].clone())
+        index.names.push_entry(qualified, number)
+    }
+}
+
+/// Adds `space` and everything before one of its dots.
+priv fn add_blood_space(mut spaces: Map<str, u64>, move space: str) {
+    let rest = move space
+    while !rest.is_empty() && !spaces.contains(rest) {
+        spaces.insert(rest.clone(), spaces.len())
+        rest = rest[..last_blood_dot(rest)].clone()
+    }
+}
+
+priv fn blood_qualified(space: str, name: str) -> str {
+    if space.is_empty() { name.clone() } else { "$space.$name" }
+}
+
+/// The directory of `path`, `""` for the root of the project.
+priv fn blood_directory(path: str) -> str {
+    let slash = (try path.rfind("/")).ok()
+    if slash is .Some(at) { path[..at].clone() } else { "" }
+}
+
+/// The nearest directory around `path` that has a manifest, or `""`.
+priv fn blood_package(manifests: Set<str>, path: str) -> str {
+    loop (directory: str = blood_directory(path)) {
+        if directory.is_empty() || manifests.contains(directory) { break directory }
+        continue(blood_directory(directory))
+    }
+}
+
+priv fn blood_unit_at(index: BloodIndex, number: u64) -> view BloodUnit from { index } {
+    let place = index.units[number]
+    index.symbols[place.file].units[place.unit]
+}
+
+/// The declaration that `number` is an operation of.
+priv fn blood_unit_around(index: BloodIndex, number: u64) -> Option<u64> {
+    let .Some(around) = blood_unit_at(index, number).around else { return .None }
+    .Some(index.first[index.units[number].file] + around)
+}
+
+/// The declaration with the whole name `qualified` for one who asks in the file `file`. Two packages may
+/// each have one that is private to them, so that of the same package comes first and none of several
+/// others is taken.
+priv fn blood_declared(index: BloodIndex, qualified: str, file: u64) -> Option<u64> {
+    let .Some(found) = index.names.get_view(qualified) else { return .None }
+    if found.len() == 1 { return .Some(found[0]) }
+    for number in found {
+        if index.packages[index.units[number].file] == index.packages[file] { return .Some(number) }
+    }
+    .None
+}
+
+/// The type or the capability that `written` names in a file of `space`.
+priv fn blood_type_named(index: BloodIndex, written: str, space: str, file: u64) -> Option<u64> {
+    if written.is_empty() { return .None }
+    if blood_declared(index, blood_qualified(space, written), file) is .Some(own) { return .Some(own) }
+    if written.contains(".") { blood_declared(index, written, file) } else { .None }
+}
+
+/// The type or the capability that the declaration `number` calls `written`.
+priv fn blood_type_of(index: BloodIndex, written: str, number: u64) -> Option<u64> {
+    let u = blood_unit_at(index, number)
+    if written == "Self" {
+        let .Some(around) = blood_unit_around(index, number) else { return .None }
+        let owner = blood_unit_at(index, around)
+        return if owner.kind == .Impl { blood_type_named(index, owner.promises[1], owner.space, index.units[around].file) } else { .Some(around) }
+    }
+    blood_type_named(index, written, u.space, index.units[number].file)
+}
+
+/// The text of the declaration `number` with the comments that lead to it, or that of its heading.
+priv fn blood_unit_text(index: BloodIndex, files: SourceFiles, number: u64, whole: bool) -> view str from { files } {
+    let u = blood_unit_at(index, number)
+    js_trimmed_end(files.files[index.units[number].file].source[u.start..if whole { u.end } else { u.body }])
+}
+
+/// What `blood_unit_text` takes as JSON, measured once.
+priv fn blood_unit_bytes(mut memo: BloodMemo, index: BloodIndex, files: SourceFiles, number: u64, whole: bool) -> u64 {
+    if memo.bytes.lookup((number, whole)) is .Some(known) { return known }
+    let bytes = json_bytes(blood_unit_text(index, files, number, whole))
+    memo.bytes.insert((number, whole), bytes)
+    bytes
+}

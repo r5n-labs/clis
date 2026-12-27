@@ -105,6 +105,12 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | Half of a surrogate pair that a string writes as an escape without its other half, such as `"\uD83E"`, is U+FFFD in the strings and names of a target. | Blood strings are always valid UTF-8. The source of the target is unchanged, because the escape itself is ASCII; a test with such a title is asked about once more. |
 | A source that nests tens of thousands of levels deep, or a chain of that many names, is reviewed like any other. | The TypeScript Argus ended in `RangeError: Maximum call stack size exceeded` there. |
 
+## Blood
+
+| Change | Reason |
+| --- | --- |
+| `.blood` files are read as a language of their own, with targets for functions, types, capabilities and tests. The default `include` lists `**/*.blood`, which also holds for a configuration that names no `include`. | The TypeScript Argus read them as plain text when a configuration selected them. The CLIs of this repository are written in Blood. |
+
 ## Formats
 
 | Change | Reason |
