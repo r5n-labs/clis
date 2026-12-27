@@ -1,0 +1,176 @@
+namespace ariadne
+
+/// A project where ari installed nothing, then everything, taken away in parts and as a whole.
+priv const PROJECT_AWAY_STORY: str = r##"
+["take","--dry-run"]
+["shell","git init -q"]
+["take"]
+["take","--json"]
+["take","--dry-run"]
+["take","--dry-run","--json"]
+["take","--yes"]
+["person-take",[]]
+["person-take",[],"--yes","--json"]
+["put","files/project/.claude/settings.json","{\n  // mine\n  \"model\": \"opus\"\n}\n"]
+["put","files/project/AGENTS.md","# Mine\n"]
+["ari","--agent","claude,codex,gemini","--hooks","--git-hooks"]
+["take","--dry-run"]
+["take","--dry-run","--json"]
+["person-take",[],"--dry-run"]
+["person-take",["No"]]
+["person-take",[null]]
+["person-take",["Yes"],"--agent","codex"]
+["take","--agent"," codex,copilot","--yes"]
+["take","--git-hooks","--yes","--json"]
+["take","--mcp","--skills","--yes"]
+["take","--hooks","--agent","gemini","--dry-run"]
+["edit","files/project/.gemini/settings.json","{\n","{\n  \"theme\": \"Dracula\",\n"]
+["person-take",[],"--yes"]
+["take","--yes"]
+["old","project","mcp,skills"]
+["take","--dry-run"]
+["take","--mcp","--yes"]
+["take","--skills","--dry-run","--json"]
+["person-take",["Yes"]]
+"##
+
+/// Command lines that ari refuses, and files that it cannot handle.
+priv const AWAY_REFUSED_STORY: str = r##"
+["shell","git init -q"]
+["ari","--agent","claude,codex","--hooks","--git-hooks"]
+["take","--agent","nobody","--yes"]
+["take","--agent","","--dry-run"]
+["take","--scope","nowhere","--yes"]
+["take","--scope","user","--git-hooks","--yes"]
+["take","--scope","user","--git-hooks","--hooks","--dry-run","--json"]
+["take","--no-yes"]
+["take","--no-dry-run","--no-hooks","--json"]
+["take","more","--yes"]
+["take","--pack","tdd"]
+["run-take","--yes"]
+["run-take","--dry-run"]
+["run-person-take",[],"--yes","--json"]
+["put","files/project/.codex/hooks.json","{ \"hooks\": 7 }\n"]
+["put","files/project/.claude/settings.json","[]"]
+["take","--dry-run"]
+["take","--yes","--json"]
+["person-take",["Yes"]]
+["take","--yes"]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\nmake test\n"]
+["take","--git-hooks","--agent","claude","--yes"]
+"##
+
+/// The home of a user: what may be looked at without a terminal, and what is asked at one.
+priv const HOME_AWAY_STORY: str = r##"
+["take","--scope","user","--dry-run"]
+["person-take",[],"--scope","user"]
+["put","files/home/.claude/settings.json","{\n    // my own settings\n    \"model\": \"opus\"\n}\n"]
+["person",[],"--scope","user","--yes"]
+["put","files/home/.ari/notices.json","{}\n"]
+["put","files/home/.ari/trust/record.json","{}\n"]
+["take","--scope","user"]
+["take","--scope","user","--yes"]
+["take","--scope","user","--yes","--json"]
+["take","--scope","user","--dry-run"]
+["take","--scope","user","--dry-run","--json"]
+["run-person-take",[],"--scope","user","--yes"]
+["person-take",[],"--scope","user","--dry-run"]
+["person-take",[],"--scope","user","--json"]
+["person-take",["No"],"--scope","user"]
+["person-take",[null],"--scope","user"]
+["person-take",["Yes"],"--scope","user","--agent","codex","--hooks"]
+["person-take",[],"--scope","user","--agent","codex","--hooks","--yes","--json"]
+["person-take",["Yes"],"--scope","user","--skills"]
+["person-take",["Yes"],"--scope","user"]
+["person-take",[],"--scope","user"]
+["person",[],"--scope","user","--yes"]
+["edit","files/home/.claude/settings.json","{\n","{\n  \"theme\": \"dark\",\n"]
+["put","files/home/.agents/skills/ari/SKILL.md","# mine\n"]
+["person-take",[],"--scope","user","--yes"]
+["old","user","mcp,skills"]
+["take","--scope","user","--dry-run"]
+["person-take",["Yes"],"--scope","user","--mcp"]
+["person-take",[],"--scope","user","--agent","claude","--mcp","--yes"]
+["person-take",["Yes"],"--scope","user"]
+["put","files/home/.codex/hooks.json","[]"]
+["put","files/home/.ari/receipts/user-hooks.json","[]"]
+["person-take",["Yes"],"--scope","user","--agent","codex"]
+"##
+
+/// The words that made-up removals have.
+priv const THROWN_AWAY_WORDS: str = r##"
+["--yes"]
+["--yes"]
+["--yes"]
+["--dry-run"]
+["--hooks"]
+["--git-hooks"]
+["--mcp"]
+["--skills"]
+["--agent","claude"]
+["--agent","codex,claude"]
+["--agent","gemini"]
+["--agent","cursor,copilot"]
+["--no-hooks"]
+"##
+priv const LIVE_REMOVALS: u64 = 8
+priv const REMOVALS_SEED: u64 = 7_703
+priv const REMOVAL_STEPS: u64 = 12
+
+/// Installations and removals by chance in a project and in a home, and what people change between them.
+priv fn thrown_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let options = written_steps(THROWN_AWAY_WORDS)?
+    let out: Vec<std.json.Value> = written_steps("[\"shell\",\"git init -q\"]")?
+    for _ in 0..count {
+        let for_user = g.below(2) == 0
+        match g.below(6) {
+            0 | 1 => out.push(parse_js(if for_user { "[\"person\",[],\"--scope\",\"user\",\"--yes\",\"--agent\",\"claude,codex,gemini\"]" } else { "[\"ari\",\"--agent\",\"claude,codex,gemini\",\"--hooks\",\"--git-hooks\"]" })?),
+            2 => {
+                let place = USER_FILE_PLACES[g.below(USER_FILE_PLACES.len)]
+                let own: str = if for_user { place.clone() } else { place.replace("files/home", "files/project") }
+                out.push(if g.below(3) == 0 { plain_step("remove", own) } else if place.ends_with("SKILL.md") { text_step("put", own, "# mine\n") } else { edit_step(own, "{", "{ ") })
+            },
+            3 => out.append_move(removal_steps("[\"old\",\"${if for_user { "user" } else { "project" }}\",\"${["mcp", "skills", "mcp,skills"][g.below(3)]}\"]")?),
+            _ => {},
+        }
+        let is_person = for_user || g.below(2) == 0
+        let step: Vec<std.json.Value> = [clikit.str_json(if is_person { "person-take" } else { "take" })]
+        if is_person { step.push(js_list([if g.below(5) == 0 { std.json.Value.Null } else { clikit.str_json(["Yes", "Yes", "Yes", "No"][g.below(4)]) }])) }
+        if for_user { step.append_move([clikit.str_json("--scope"), clikit.str_json("user")]) }
+        if g.below(4) == 0 { step.push(clikit.str_json(JSON_FLAG)) }
+        for _ in 0..g.below(4) { for word in items_of(options[g.below(options.len())]) { step.push(copied(word)) } }
+        out.push(js_list(step))
+    }
+    out
+}
+
+test "uninstalling: a project and a home get back what TypeScript would give them, and only after a person agrees" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
+        let r = recording("uninstalling")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-away")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let agents = agent_programs([("claude", 0), ("codex", 1), ("ari", 0)])
+        assert_same_install_in(mut r, "project", user_trees(dir, "project", agents)?, removal_steps(PROJECT_AWAY_STORY)?)?
+        assert_same_install_in(mut r, "refused", user_trees(dir, "refused", agents)?, removal_steps(AWAY_REFUSED_STORY)?)?
+        assert_same_install_in(mut r, "home", user_trees(dir, "home", agents)?, removal_steps(HOME_AWAY_STORY)?)?
+        if is_live(r) {
+            let g = std.rand.seeded(REMOVALS_SEED)
+            for round in 0..live_rounds(LIVE_REMOVALS) {
+                let steps = thrown_removals(mut g, REMOVAL_STEPS)?
+                assert_same_made_up_install_in(r, "thrown-$round", user_trees(dir, "thrown-$round", agents)?, steps)?
+            }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
+}
+
+test "uninstalling words: the help tells of ari uninstall what it tells in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("uninstalling-document")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-away-document")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same("document", answer(mut r, "document", t.path(), "uninstalling-document", [])?, described(uninstall_command_doc()))
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,111 @@
+namespace ariadne
+
+priv const PERMISSION_PLACE: str = ".ari/agent-approvals.json"
+/// Where the stand-in for the dialog notes what it would have shown.
+priv const PERMISSION_REASONS: str = "reasons"
+
+/// What people and agents make of `--presence`, a step on each line: `prepared` is a script that runs before it, `seated`
+/// says that `words` run at a terminal, where the person types `key`, and `vars` are variables of the program. The person
+/// has no Touch ID unless a variable says what they do.
+priv const PERMISSION_STORY: str = r##"
+{"prepared":"git init -q","words":["uninstall","--presence"]}
+{"words":["uninstall","--presence","--json"]}
+{"words":["install","--presence"]}
+{"words":["install","--presence","--json"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"words":["install","--presence"]}
+{"seated":true,"words":["install","--presence","--json"]}
+{"seated":true,"words":["install","--presence"],"vars":{"ARI_RUN":"run-1","ARI_TEST_PRESENCE":"accept"}}
+{"words":["uninstall","--presence","--json"],"vars":{"ARI_RUN":"run-1"}}
+{"seated":true,"words":["install","--presence"],"vars":{"CLAUDECODE":"1","ARI_TEST_PRESENCE":"accept"}}
+{"words":["install","--presence","--json"],"vars":{"GEMINI_CLI":"1"}}
+{"words":["uninstall","--presence"],"vars":{"CLAUDECODE":"1"}}
+{"words":["install","--presence","--yes"]}
+{"words":["install","--presence","--dry-run","--json"]}
+{"words":["install","--signing","--presence"]}
+{"words":["install","--presence","--scope","user"]}
+{"words":["install","--presence","--no-signing"]}
+{"words":["install","--presence","--yes=false"]}
+{"words":["install","--presence","more"]}
+{"words":["uninstall","--presence","--yes"]}
+{"words":["uninstall","--presence","--no-yes"]}
+{"words":["uninstall","--presence","--scope","user","--json"]}
+{"seated":true,"words":["install","--presence"],"vars":{"ARI_TEST_ACCOUNT_HOME":"<dir>/elsewhere","ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"words":["install","--presence"],"vars":{"ARI_TEST_ACCOUNT_HOME":"","ARI_TEST_PRESENCE":"accept"}}
+{"words":["uninstall","--presence"],"vars":{"ARI_TEST_ACCOUNT_HOME":"<dir>/elsewhere"}}
+{"words":["uninstall","--presence"],"vars":{"ARI_TEST_ACCOUNT_HOME":""}}
+{"seated":true,"key":"n","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"key":"\r","words":["install","--presence","--json"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"key":"\u0003","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"key":"y","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"cancel"}}
+{"seated":true,"key":"y","words":["install","--presence","--json"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"words":["install","--presence","--json"]}
+{"words":["uninstall","--presence"],"vars":{"CODEX_CI":"1"}}
+{"words":["uninstall","--presence"],"vars":{"ARI_TEST_ACCOUNT_HOME":"<dir>/elsewhere"}}
+{"seated":true,"words":["uninstall","--presence"]}
+{"seated":true,"key":"Y","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"words":["uninstall","--presence","--json"]}
+{"prepared":"echo '{\"v\":1,\"method\":\"terminal\"}' >.ari/agent-approvals.json","seated":true,"words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"words":["install","--presence","--json"]}
+{"words":["uninstall","--presence"]}
+{"prepared":"git config --global gpg.format ssh; git config --global gpg.ssh.program /usr/bin/false; echo 'sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHAAAABHNzaDo= made up' >touch.pub; echo handle >touch; git config --global user.signingkey \"$PWD/touch\""}
+{"seated":true,"key":"n","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+{"seated":true,"key":"y","words":["install","--presence"],"vars":{"ARI_TEST_PRESENCE":"accept"}}
+"##
+
+/// Runs `step` in `dir` with the helper, which is the program `ari` with a stand-in for the person.
+priv fn permission_step(dir: str, step: std.json.Value) -> str needs { UserPlaces, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let vars: Vec<(str, str)> = [
+        ("HOME", dir.clone()), ("PATH", std.sys.Env.var("PATH") ?? ""), ("TMPDIR", dir.clone()), ("TERM", "xterm"), ("NO_COLOR", "1"), ("GIT_CONFIG_NOSYSTEM", "1"),
+        ("GIT_CEILING_DIRECTORIES", dir.clone()), (UPDATE_CHECK_VARIABLE, "0"), (STAND_IN_VARIABLE, "unavailable"), (STAND_IN_REASONS, std.path.join(dir, PERMISSION_REASONS)),
+    ]
+    if member_of(step, "vars") is .Some(own) {
+        for (name, value) in json_members(own) {
+            vars = vars.filter({ v => v.0 != name })
+            vars.push((name.clone(), (value.as_str() ?? "").replace("<dir>", dir)))
+        }
+    }
+    let given: Vec<(str, Option<str>)> = vars.map({ v => (v.0.clone(), .Some(v.1.clone())) })
+    if string_field(step, "prepared") is .Some(script) {
+        let ran = run_program(Program { argv: ["sh", "-euc", script.clone()], cwd: dir.clone(), vars: given.clone(), bare: true })?
+        if exit_number(ran.exit) != SUCCESS { fail plain_fault("The fixture failed: $script") }
+    }
+    let ended: Vec<std.json.Value> = []
+    if member_of(step, "words") is .Some(words) {
+        let argv: Vec<str> = ["${package_root()?}/.build/helper", "ari"]
+        for word in items_of(words) { argv.push(word.as_str() ?? "") }
+        if is_flag_on(step, "seated") {
+            let moves: Vec<clikit.Move> = if string_field(step, "key") is .Some(key) { [clikit.typed(PROBE_QUESTION, key)] } else { [] }
+            let session = clikit.run_on_terminal(clikit.Seat {}, dir, .Some(vars.map({ v => "${v.0}=${v.1}" })), argv, moves)?
+            assert session.restored
+            ended.append_move([count_json(session.code), clikit.str_json(session.screen.replace("\r\n", "\n"))])
+        } else {
+            let ran = run_program(Program { argv, cwd: dir.clone(), vars: given, bare: true })?
+            ended.append_move([count_json(exit_number(ran.exit)), clikit.str_json(decoded(ran.stdout)), clikit.str_json(decoded(ran.stderr))])
+        }
+    }
+    for file in [PERMISSION_PLACE, PERMISSION_REASONS] { ended.push(clikit.opt_json(read_file_if_there(std.path.join(dir, file))?)) }
+    compact_json(js_list(ended))
+}
+
+@timeout(ms: 900000)
+test "permission: agents may start the approval dialog once a person has confirmed it twice, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("permission")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-permission")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (theirs, mine) = (std.path.join(real_path(t.path())?, "types"), std.path.join(real_path(t.path())?, "blood"))
+        for dir in [theirs.clone(), mine.clone()] { put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)? }
+        let steps = written_steps(PERMISSION_STORY)?
+        let (given, titles): (Vec<str>, Vec<str>) = ([], [])
+        provide { std.sys.Env.Fixed(fixture_env(mine, [])?) } {
+            require_own_home(mine)?
+            for step in steps {
+                given.push(js_replaced(js_pattern(TOLD_TIME, "g"), permission_step(mine, step)?, "<time>")?.replace(mine, "<dir>"))
+                titles.push(compact_json(step))
+            }
+        }
+        assert_same_lines("permission", titles, answer(mut r, "permission", theirs, "permission-story", [compact_json(js_list(steps))])?, given)
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
