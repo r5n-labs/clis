@@ -1,0 +1,147 @@
+namespace ariadne
+
+/// The variables that move the places of a user, each into the fixture.
+priv const PLACE_VARIABLES: [str; 6] = ["HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "GEMINI_CLI_HOME", "XDG_CONFIG_HOME"]
+/// The directories below a home that lead to the places of an installation.
+priv const INSTALLATION_DIRECTORIES: [str; 10] = [".ari", ".ari/receipts", ".claude", ".claude/skills", ".claude/skills/ari", ".codex", ".copilot/hooks", ".cursor", ".gemini", ".agents"]
+/// What ari may remember as directories that it made. `<outside>` lies beside the fixture.
+priv const MADE_TEXTS: [(str, bool); 9] = [
+    ("[\"<root>/.claude\",\"<root>/.agents/skills\"]", true), ("[]", true), ("{", true), ("{\"a\":\"<outside>\"}", true),
+    ("[\"<outside>\"]", false), ("[\"<root>/.claude\",\"<outside>/empty\"]", false), ("[\"<root>/../outside\"]", false), ("[\"/\"]", false), ("[\"<root>/up/x\"]", false),
+]
+
+/// A home that the guard is asked about: the directory in the fixture, and the variables beside `HOME`.
+priv struct GuardCase {
+    name: str
+    vars: Vec<(str, str)> = []
+}
+
+/// Whether the guard lets an installation start at the home `root`, as the query `installation-guard` writes it.
+priv fn installation_guard_line(base: str, own: GuardCase) -> str needs { UserPlaces } fails { std.Malformed } {
+    let root = "$base/${own.name}"
+    provide { std.sys.Env.Fixed(fixture_env(root, own.vars)?) } {
+        if (try require_installation_inside(root)) is .Err(f) {
+            return "${own.name} ${if f.message.contains("must not reach") { "refused" } else { f.message.clone() }}"
+        }
+    }
+    "${own.name} inside"
+}
+
+/// Asserts that both versions let an installation start at each of `cases` or not, as `expected` says, and that nothing
+/// was made or written on the way.
+priv fn assert_guard(mut r: Recording, title: str, base: str, cases: [GuardCase], expected: [str]) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let given: Vec<std.json.Value> = []
+    let mine: Vec<str> = []
+    for own in cases {
+        given.push(js_list([clikit.str_json(own.name), js_object(own.vars.map({ one => (one.0.clone(), clikit.str_json(one.1)) }))]))
+        mine.push(installation_guard_line(base, own)?)
+    }
+    assert_same(title, std.text.join(expected.to_vec(), "\n"), std.text.join(mine, "\n"))
+    assert_same(title, answer(mut r, title, base, "installation-guard", [given_json(base, js_list(given))?])?, std.text.join(mine, "\n"))
+    assert names_in("$base/outside")?.is_empty() && !exists_at("$base/nothing")
+}
+
+/// Makes the directory for `path` and puts a link to `target` in the place of `path`.
+priv fn put_link(path: str, target: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir_name(path))?
+    std.sys.Fs.symlink(target, path)?
+}
+
+test "install-guard: the paths of an installation are those of TypeScript, wherever a home is" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("installation-places")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-places")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let homes: Vec<Vec<(str, str)>> = [[]]
+        for name in PLACE_VARIABLES { homes.push([(name.clone(), "<root>/moved")]) }
+        homes.push([("CODEX_HOME", ""), ("CLAUDE_CONFIG_DIR", "<root>/a/../b/")])
+        let lines: Vec<str> = []
+        let given: Vec<std.json.Value> = []
+        for vars in homes {
+            let shown = js_object(vars.map({ one => (one.0.clone(), clikit.str_json(one.1)) }))
+            lines.push(compact_json(shown))
+            given.push(shown)
+            provide { std.sys.Env.Fixed(fixture_env(dir, vars.map({ one => (one.0.clone(), one.1.replace("<root>", dir)) }))?) } {
+                require_installation_inside(dir)?
+                for (name, path) in installation_places()? {
+                    lines.push("$name $path")
+                    assert !exists_at(path)
+                }
+            }
+        }
+        let expected = answer(mut r, "places", dir, "installation-places", [given_json(dir, js_list(given))?])?
+        assert_same("places", expected, std.text.join(lines, "\n").replace(dir, "<dir>"))
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            for (_, path) in installation_places()? { assert !exists_at(path) }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "install-guard: no installation starts when one of its paths leads out of the fixture" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("installation-guard")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let base = real_path(t.path())?
+        std.sys.Fs.make_dir_all("$base/outside")?
+        let files: Vec<str> = []
+        provide { std.sys.Env.Fixed(fixture_env(base, [])?) } {
+            for (_, path) in installation_places()? { files.push(path[base.len() + 1..].clone()) }
+        }
+        for (title, target) in [("to a directory", "$base/outside"), ("to nothing", "$base/nothing")] {
+            let cases: Vec<GuardCase> = []
+            let expected: Vec<str> = []
+            for places in [files.clone(), INSTALLATION_DIRECTORIES.to_vec()] {
+                for place in places {
+                    let name = "$title ${cases.len()}"
+                    put_link("$base/$name/$place", target)?
+                    expected.push("$name refused")
+                    cases.push(GuardCase { name })
+                }
+            }
+            assert_guard(mut r, "links $title", base, cases, expected)?
+        }
+        let within: Vec<GuardCase> = []
+        let started: Vec<str> = []
+        for place in files {
+            let name = "within ${within.len()}"
+            put_link("$base/$name/$place", "$base/$name/elsewhere")?
+            started.push("$name inside")
+            within.push(GuardCase { name })
+        }
+        assert_guard(mut r, "links within", base, within, started)?
+        let moved: Vec<GuardCase> = []
+        let refused: Vec<str> = []
+        std.sys.Fs.make_dir_all("$base/moved")?
+        for name in PLACE_VARIABLES {
+            moved.push(GuardCase { name: "moved", vars: [(name.clone(), "$base/outside")] })
+            refused.push("moved refused")
+        }
+        assert_guard(mut r, "variables", base, moved, refused)?
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "install-guard: no removal starts when ari remembers a directory outside of the fixture" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("installation-made")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-made")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let base = real_path(t.path())?
+        std.sys.Fs.make_dir_all("$base/outside")?
+        let cases: Vec<GuardCase> = []
+        let expected: Vec<str> = []
+        for (text, is_inside) in MADE_TEXTS {
+            let name = "made ${cases.len()}"
+            put_link("$base/$name/up", base)?
+            std.sys.Fs.make_dir_all("$base/$name/.ari/receipts")?
+            put("$base/$name/.ari/receipts/user-directories.json", text.replace("<root>", "$base/$name").replace("<outside>", "$base/outside"))?
+            expected.push("$name ${if is_inside { "inside" } else { "refused" }}")
+            cases.push(GuardCase { name })
+        }
+        assert_guard(mut r, "made", base, cases, expected)?
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

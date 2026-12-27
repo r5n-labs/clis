@@ -1,0 +1,91 @@
+namespace ariadne
+
+/// The decision that the answer of a person became.
+priv enum KeptAnswer {
+    New { id: str },
+    /// The entry held the question and the answer already.
+    Held { id: str },
+    /// The entry held the answer only. This is how it was.
+    Completed(KnowledgeEntry),
+}
+
+priv fn kept_answer_id(kept: KeptAnswer) -> str {
+    match kept {
+        .New { id } | .Held { id } => id.clone(),
+        .Completed(before) => before.id.clone(),
+    }
+}
+
+/// What of the question of `record` may stand in an entry: the text that a person saw, without what `tier` or a
+/// commit must keep out. Its characters that nobody sees are written out, as wherever ari shows it.
+priv fn question_for_entry(record: TaskRecord, tier: LocalTier) -> Option<str> fails { clikit.Fault } {
+    let .Some(question) = record.question else { return .None }
+    let shown = js_trimmed(escape_hidden(withheld_text(question.replace("\r\n", "\n"), tier)?.text))
+    if shown.is_empty() { .None } else { .Some(shown) }
+}
+
+/// The text of the decision: what an agent asked, and what a person answered.
+priv fn text_of_decision(question: str, answer: str) -> str {
+    "$question\n\nAnswer: $answer"
+}
+
+/// Keeps `answer` to the question of `record`, which waits for it, as a decision with the scope `scope`. An active
+/// entry of the task that holds both stays as it is, and one that holds only the answer, as earlier versions of ari
+/// wrote it, gets the question. `create_entry` looks once more whether the question holds what is local.
+priv fn keep_answer(root: str, state: str, record: TaskRecord, answer: str, scope: [str], at: str, checked: EntryGuard) -> KeptAnswer needs { Guard, Store } fails { clikit.Fault } {
+    let asked: Option<str> = .None
+    let kept = with_knowledge_ids_lock(state) { => with_guard(checked) { =>
+        asked = question_for_entry(record, held_local_tier(checked.local, checked.committed, false)?)?
+        refreshed_entry(root, record, answer, asked)?
+    }? }?
+    if kept is .Some(entry) { return entry.clone() }
+    let guard = checked.clone()
+    if asked is .Some(question) { guard.texts.push(Committable { text: question.clone(), place: "The question" }) }
+    let text = if asked is .Some(question) { text_of_decision(question, answer) } else { answer.clone() }
+    let entry = create_entry(root, state, EntryDraft { kind: .Decision, scope: scope.to_vec(), text }, EntryOrigin { created: date_of(at), sources: [record.id.clone()] }, guard, .None)?
+    .New { id: entry.id.clone() }
+}
+
+/// The entry that holds `answer` to the question `asked` of `record` already, with both once it has been written.
+priv fn refreshed_entry(root: str, record: TaskRecord, answer: str, asked: Option<str>) -> Option<KeptAnswer> needs { Store } fails { clikit.Fault } {
+    let .Some(question) = asked else { return .None }
+    let text = text_of_decision(question, answer)
+    let (whole, bare) = (normalise_text(text), normalise_text(answer))
+    let old: Option<KnowledgeEntry> = .None
+    for id in knowledge_ids(root)? {
+        let .Some(entry) = readable_entry(root, id)? else { continue }
+        if !(entry.status is .Active) || !(entry.kind is .Decision) || !entry.sources.contains(record.id) { continue }
+        let held = normalise_text(entry.text)
+        if held == whole { return .Some(.Held { id: entry.id.clone() }) }
+        if old.is_none() && held == bare && is_changeable(entry.id) { old = .Some(entry) }
+    }
+    let .Some(before) = old else { return .None }
+    if !was_answered(record, bare) { return .None }
+    let entry = before.clone()
+    entry.text = text.clone()
+    rewrite_entry(root, entry)?
+    .Some(.Completed(before))
+}
+
+/// Whether a person gave the answer `bare` to the present question of `record` before. A question of `ari run` does
+/// not count, because its answer became no entry.
+priv fn was_answered(record: TaskRecord, bare: str) -> bool {
+    let asked: Option<str> = .None
+    for event in record.history {
+        match event.type_ {
+            .Blocked => { asked = if event.by == .Some(RUN_BLOCK_AUTHOR) { .None } else { event.detail.clone() } },
+            .Resolved => { if asked.is_some() && asked == record.question && normalise_text(event.detail.clone() ?? "") == bare { return true } },
+            _ => {},
+        }
+    }
+    false
+}
+
+/// Takes `kept` back, because the record of its task could not be written.
+priv fn take_back_answer(root: str, kept: KeptAnswer) needs { Store } fails { clikit.Fault } {
+    match kept {
+        .New { id } => remove_file(knowledge_path(root, id))?,
+        .Held { .. } => {},
+        .Completed(before) => rewrite_entry(root, before)?,
+    }
+}

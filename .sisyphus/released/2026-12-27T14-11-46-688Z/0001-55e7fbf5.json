@@ -1,0 +1,26 @@
+{
+  "commits": [
+    {
+      "body": "Argus reads Blood sources and has eleven questions about them in the preset\nblood: failures that turn into ordinary values, default arms that swallow a\nvariant, traps on outside input, closures that miss the layer of their\nhelper, cleanup, error context, ownership in names, repeated work, illegal\nstates, effect boundaries and tests that touch the machine.\n\nA configuration without an include reviews .blood files from now on, which\ncosts requests. To leave them out, add **/*.blood to exclude. Saved answers\nkeep counting, except for .blood files that were already included.\n\nThe tables of the grammars are stored sparsely, so the binary grows by less\nthan a megabyte.",
+      "hash": "feb40a7",
+      "message": "review Blood code (#265)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/tools"
+      ],
+      "scope": "argus",
+      "subject": "feat(argus): review Blood code (#265)",
+      "type": "feat"
+    }
+  ],
+  "dependency": [
+    "@r5n/ariadne",
+    "@r5n/cli-core"
+  ],
+  "id": "0001-55e7fbf5",
+  "message": "Features",
+  "minor": [
+    "@r5n/argus",
+    "@r5n/tools"
+  ]
+}

@@ -1,0 +1,365 @@
+namespace ariadne
+
+priv const CONFIG_TARGET: str = "config"
+priv const AGENTS_MD_TARGET: str = "agents-md"
+priv const GIT_TARGET: str = "git"
+priv const ROUTING_TARGET: str = "routing"
+priv const SIGNING_TARGET: str = "signing"
+priv const HOOKS_LABEL: str = "hooks"
+/// `HOOK_READERS`: the agents that also run the hooks of Claude Code.
+priv const HOOK_READERS: [HookAgent; 2] = [.Cursor, .Copilot]
+priv const CLAUDE_HOOKS_FILE: str = ".claude/settings.json"
+priv const RUN_SETUP_TRUST_FIX: str = "A person reviews it with 'ari approve --config' and trusts it with 'ari approve --config --yes'"
+
+/// `TargetOption`: something that ari can set up, as its questions show it.
+@derive(std.Eq, std.Show)
+priv struct TargetOption {
+    id: str
+    agent: Option<HookAgent> = .None
+    kind: TargetKind
+    file: str
+    /// How it stands, or `.None` when a manager has the hooks of git.
+    status: Option<TargetStatus> = .None
+    skip: Option<str> = .None
+    problem: Option<TargetProblem> = .None
+    /// Whether there is something to write.
+    pending: bool = false
+}
+
+/// `RoutingCandidate`: an agent that can work on tasks or review them.
+@derive(std.Eq, std.Show)
+priv struct RoutingCandidate {
+    name: str
+    roles: Vec<AgentRole> = []
+    model: Option<str> = .None
+    /// Whether it stands in the settings; otherwise ari has a preset for it.
+    configured: bool = false
+}
+
+/// A target that ari leaves out because another one covers it.
+@derive(std.Eq, std.Show)
+priv struct DuplicateDrop {
+    id: str
+    reason: str
+}
+
+/// What the warnings about the hooks look at.
+priv struct WarnedTargets {
+    requested: Vec<str>
+    installed: Vec<str>
+    /// The targets that work after the installation.
+    effective: Vec<str>
+}
+
+/// `targetId` for the hooks of `agent`.
+priv fn hooks_target(agent: HookAgent) -> str {
+    "$HOOKS_LABEL:${name_of(HOOK_AGENTS, agent)}"
+}
+
+/// `agentInfo`: what `state` knows of `agent`. A state names every agent.
+priv fn agent_info(state: InstallState, agent: HookAgent) -> AgentInfo {
+    let at = state.agents.find_index({ info => info.agent == agent })
+    assert at.is_some()
+    state.agents[at ?? 0].clone()
+}
+
+/// `relevantAgents`: the agents that stand on the search path or have hooks of ari already.
+priv fn relevant_agents(state: InstallState) -> Vec<HookAgent> {
+    let out: Vec<HookAgent> = []
+    for (_, agent) in HOOK_AGENTS {
+        if agent_info(state, agent).path.is_some() || is_set_up(state, agent) { out.push(agent) }
+    }
+    out
+}
+
+priv fn is_set_up(state: InstallState, agent: HookAgent) -> bool {
+    installed_targets(state).contains(hooks_target(agent))
+}
+
+/// `installedIds`: the hooks of agents that `state` holds in some form.
+priv fn installed_targets(state: InstallState) -> Vec<str> {
+    let out: Vec<str> = []
+    for t in state.targets { if t.status != .Missing && t.agent.is_some() { out.push(t.id.clone()) } }
+    out
+}
+
+/// `targetOptions`: what ari can set up for `agents`. With `initialising` the block of AGENTS.md is a step
+/// of its own.
+priv fn target_options(state: InstallState, agents: [HookAgent], initialising: bool) -> Vec<TargetOption> {
+    let out: Vec<TargetOption> = []
+    if state.initialised && !initialising { out.push(option_of(state, AGENTS_MD_TARGET)) }
+    for (_, agent) in HOOK_AGENTS { if agents.any({ chosen => chosen == agent }) { out.push(option_of(state, hooks_target(agent))) } }
+    out.push(git_option(state))
+    out
+}
+
+/// `fromState`: the target `id` of `state`, which names all of them.
+priv fn option_of(state: InstallState, id: str) -> TargetOption {
+    let at = state.targets.find_index({ target => target.id == id })
+    assert at.is_some()
+    let t = state.targets[at ?? 0].clone()
+    TargetOption { id: id.clone(), agent: t.agent, kind: t.kind, file: t.file, status: .Some(t.status), problem: t.problem, pending: t.status != .Current || t.settings_pending }
+}
+
+priv fn git_option(state: InstallState) -> TargetOption {
+    let .Some(manager) = state.hook_manager else { return option_of(state, GIT_TARGET) }
+    TargetOption { id: GIT_TARGET, kind: .Git, file: state.git_hooks_directory.clone(), skip: .Some(managed_hooks_message(manager.name)) }
+}
+
+/// `candidateTargets`: all that ari can set up for `agents`.
+priv fn candidate_targets(state: InstallState, agents: [HookAgent], initialising: bool) -> Vec<str> {
+    option_ids(target_options(state, agents, initialising))
+}
+
+priv fn option_ids(options: [TargetOption]) -> Vec<str> {
+    let out: Vec<str> = []
+    for o in options { out.push(o.id.clone()) }
+    out
+}
+
+/// `preselectedTargets`: what ari proposes to a person, which is what still needs a change.
+priv fn preselected_targets(state: InstallState, agents: [HookAgent], initialising: bool) -> Vec<str> {
+    let usable: Vec<TargetOption> = []
+    for o in target_options(state, agents, initialising) { if o.skip.is_none() && o.problem.is_none() { usable.push(o.clone()) } }
+    let covered: Vec<str> = []
+    for d in duplicate_drops(state, option_ids(usable)) { covered.push(d.id.clone()) }
+    let out: Vec<str> = []
+    for o in usable { if o.pending && !covered.contains(o.id) { out.push(o.id.clone()) } }
+    out
+}
+
+/// `routingCandidates`: the agents of the settings, then those of `agents` that ari has a preset for.
+priv fn routing_candidates(state: InstallState, agents: [HookAgent]) -> Vec<RoutingCandidate> {
+    let out: Vec<RoutingCandidate> = []
+    let names: Vec<str> = []
+    for a in state.configured {
+        names.push(a.name.clone())
+        out.push(RoutingCandidate { name: a.name.clone(), roles: a.roles.clone(), model: a.model.clone(), configured: true })
+    }
+    for agent in agents {
+        let name = name_of(HOOK_AGENTS, agent)
+        if agent_info(state, agent).preset && !names.contains(name) { out.push(RoutingCandidate { name }) }
+    }
+    out
+}
+
+/// `duplicateDrops`: those of `ids` that would run every hook of Claude Code a second time.
+priv fn duplicate_drops(state: InstallState, ids: [str]) -> Vec<DuplicateDrop> {
+    let installed = installed_targets(state)
+    let claude = hooks_target(.Claude)
+    let chosen = ids.to_vec()
+    if !chosen.contains(claude) && !installed.contains(claude) { return [] }
+    let out: Vec<DuplicateDrop> = []
+    for reader in HOOK_READERS {
+        let id = hooks_target(reader)
+        if !chosen.contains(id) || installed.contains(id) { continue }
+        out.push(DuplicateDrop { id, reason: "${agent_info(state, reader).label} runs Claude Code's hooks from $CLAUDE_HOOKS_FILE" })
+    }
+    out
+}
+
+/// `planInstall`: the steps that `answers` ask for in `state`. Settings come first, because the routing and
+/// the signatures change them.
+priv fn plan_install(state: InstallState, answers: InstallAnswers) -> InstallPlan fails { clikit.Fault } {
+    if answers.pack is .Some(pack) { require_pack(state, pack)? }
+    if answers.routing is .Some(choice) { require_routing(state, choice, answers.init)? }
+    let dropped: Vec<DuplicateDrop> = if answers.recommended { duplicate_drops(state, answers.targets) } else { [] }
+    let targets: Vec<PlannedTarget> = []
+    if answers.init || answers.run_setup.is_some() { targets.push(PlannedTarget { id: CONFIG_TARGET, kind: .Config, file: CONFIG_PATH }) }
+    if answers.init { targets.push(PlannedTarget { id: AGENTS_MD_TARGET, kind: .Config, file: AGENTS_FILE }) }
+    for o in wanted_options(state, answers) {
+        targets.push(PlannedTarget { id: o.id.clone(), agent: o.agent, kind: o.kind, file: o.file.clone(), skip: skip_reason(o, dropped, answers.recommended) })
+    }
+    if answers.routing.is_some() { targets.push(PlannedTarget { id: ROUTING_TARGET, kind: .Routing, file: CONFIG_PATH }) }
+    if answers.signing.is_some() { targets.push(PlannedTarget { id: SIGNING_TARGET, kind: .Signing, file: ALLOWED_SIGNERS_PATH }) }
+    let kept = answers.clone()
+    kept.targets = []
+    for id in answers.targets { if drop_reason(dropped, id).is_none() { kept.targets.push(id.clone()) } }
+    InstallPlan {
+        init: answers.init,
+        pack: answers.pack.clone(),
+        targets,
+        routing: answers.routing.clone(),
+        warnings: install_warnings(state, kept),
+        signing: answers.signing.clone(),
+        run_setup: answers.run_setup.clone(),
+    }
+}
+
+/// The options that `answers` name. One that ari cannot set up is there too when they name another one of its
+/// kind, so that the plan tells why it is missing.
+priv fn wanted_options(state: InstallState, answers: InstallAnswers) -> Vec<TargetOption> {
+    let options = target_options(state, answers.agents, answers.init)
+    let kinds: Vec<TargetKind> = []
+    for o in options { if answers.targets.contains(o.id) { kinds.push(o.kind) } }
+    let out: Vec<TargetOption> = []
+    for o in options { if answers.targets.contains(o.id) || (o.skip.is_some() && kinds.contains(o.kind)) { out.push(o.clone()) } }
+    out
+}
+
+/// Why the plan leaves `option` out. What ari cannot work with is left out only when ari chose it.
+priv fn skip_reason(option: TargetOption, dropped: [DuplicateDrop], recommended: bool) -> Option<str> {
+    if option.skip.is_some() { return option.skip.clone() }
+    if drop_reason(dropped, option.id) is .Some(reason) { return .Some(reason) }
+    if recommended && option.problem is .Some(problem) { .Some(problem_text(problem)) } else { .None }
+}
+
+priv fn drop_reason(dropped: [DuplicateDrop], id: str) -> Option<str> {
+    for d in dropped { if d.id == id { return .Some(d.reason.clone()) } }
+    .None
+}
+
+priv fn require_pack(state: InstallState, pack: str) fails { clikit.Fault } {
+    let names: Vec<str> = []
+    for p in state.packs { names.push(p.name.clone()) }
+    if !names.contains(pack) { fail clikit.usage_error("Unknown pack \"$pack\"", "Choose one of: ${std.text.join(names, ", ")}") }
+}
+
+/// `checkRouting`.
+priv fn require_routing(state: InstallState, choice: RoutingChoice, initialising: bool) fails { clikit.Fault } {
+    if !state.initialised && !initialising {
+        fail clikit.usage_error("Routing needs $CONFIG_PATH, which does not exist yet", "Run 'ari install' first; it creates $CONFIG_PATH")
+    }
+    if state.config_invalid { return }
+    let known: Vec<str> = []
+    for a in state.configured { known.push(a.name.clone()) }
+    for p in agent_presets() { if !known.contains(p.name) { known.push(p.name.clone()) } }
+    for (flag, agent) in [("--task-agent", choice.task.agent.clone()), ("--review-agent", choice.review.agent.clone())] {
+        if known.contains(agent) { continue }
+        fail clikit.usage_error("$flag names \"$agent\", which is neither a configured agent nor a preset", "Choose one of: ${std.text.join(known, ", ")}")
+    }
+    let reviewer = choice.review.agent.clone()
+    if is_task_only_preset(reviewer) && !reviews_already(state, reviewer) { fail task_only_preset_fault(reviewer, "--review-agent $reviewer") }
+    let .Some(command) = state.routing.review_command else { return }
+    fail clikit.fault("ReviewCommandSet", "review.command ($command) runs the review gate, so ari cannot also set review.agent", "Remove review.command from $CONFIG_PATH, or leave the review agent out")
+}
+
+priv fn reviews_already(state: InstallState, name: str) -> bool {
+    for a in state.configured { if a.name == name { return a.roles.contains(.Review) } }
+    false
+}
+
+/// `installWarnings`: what a person should know about `answers`.
+priv fn install_warnings(state: InstallState, answers: InstallAnswers) -> Vec<InstallWarning> {
+    let options = target_options(state, answers.agents, answers.init)
+    let targets = WarnedTargets { requested: answers.targets.clone(), installed: installed_targets(state), effective: installed_targets(state) }
+    for o in options { if o.skip.is_none() && answers.targets.contains(o.id) { targets.effective.push(o.id.clone()) } }
+    let out: Vec<InstallWarning> = []
+    out.append_move(missing_agents(state, answers))
+    out.append_move(legacy_warnings(state))
+    out.append_move(hidden_block_warnings(state, answers))
+    out.append_move(managed_hooks_warnings(state, answers))
+    out.append_move(twice_warnings(state, targets))
+    out.append_move(untracked_warnings(state, options, answers))
+    out.append_move(setup_warnings(state, answers))
+    out.append_move(blocked_warnings(options, answers))
+    out
+}
+
+priv fn missing_agents(state: InstallState, answers: InstallAnswers) -> Vec<InstallWarning> {
+    let out: Vec<InstallWarning> = []
+    for agent in answers.agents {
+        let info = agent_info(state, agent)
+        if info.path.is_some() { continue }
+        out.push(InstallWarning {
+            code: .AgentNotFound,
+            message: "${info.label} was not found on PATH (looked for ${std.text.join(info.binaries, ", ")})",
+            fix: "ari writes its files anyway; they take effect once ${info.label} is installed",
+        })
+    }
+    out
+}
+
+priv fn legacy_warnings(state: InstallState) -> Vec<InstallWarning> {
+    let (files, fixes): (Vec<str>, Vec<str>) = ([], [])
+    for findings in [state.legacy.project.clone(), state.legacy.user.clone()] {
+        for file in findings.mcp { files.push(file.clone()) }
+        for file in findings.skills { files.push(file.clone()) }
+        if legacy_uninstall_command(findings) is .Some(command) { fixes.push(command) }
+    }
+    fixes.append_move(claude_state_fixes(state.legacy.claude))
+    if fixes.is_empty() { return [] }
+    if !state.legacy.claude.is_empty() { files.push("an 'ari mcp serve' server in Claude Code's own state file") }
+    [InstallWarning {
+        code: .LegacyIntegrations,
+        message: "ari 0.7 left integrations that start or name removed commands: ${std.text.join(files, ", ")}",
+        fix: "Run: ${std.text.join(fixes, "; ")}",
+    }]
+}
+
+priv fn hidden_block_warnings(state: InstallState, answers: InstallAnswers) -> Vec<InstallWarning> {
+    if !answers.agents.contains(.Claude) || !(answers.init || has_agents_block(state)) { return [] }
+    let out: Vec<InstallWarning> = []
+    for hidden in state.instructions { out.push(InstallWarning { code: .AgentsMdSkipped, message: hidden_text(hidden), fix: hidden_fix(hidden) }) }
+    out
+}
+
+/// Whether AGENTS.md holds the block of ari in some form.
+priv fn has_agents_block(state: InstallState) -> bool {
+    for t in state.targets { if t.id == AGENTS_MD_TARGET { return t.status != .Missing } }
+    false
+}
+
+priv fn managed_hooks_warnings(state: InstallState, answers: InstallAnswers) -> Vec<InstallWarning> {
+    let .Some(manager) = state.hook_manager else { return [] }
+    if manager.runs_ari || !answers.targets.contains(GIT_TARGET) { return [] }
+    [InstallWarning { code: .GitHooksManaged, message: managed_hooks_message(manager.name), fix: manager.hint.clone() }]
+}
+
+priv fn managed_hooks_message(name: str) -> str {
+    "$name manages this repository's git hooks, so ari leaves them alone"
+}
+
+priv fn twice_warnings(state: InstallState, targets: WarnedTargets) -> Vec<InstallWarning> {
+    let claude = hooks_target(.Claude)
+    if !targets.effective.contains(claude) { return [] }
+    let out: Vec<InstallWarning> = []
+    for reader in HOOK_READERS {
+        let id = hooks_target(reader)
+        let requested = targets.requested.contains(id)
+        if !targets.effective.contains(id) || !(requested || targets.requested.contains(claude)) { continue }
+        let label = agent_info(state, reader).label
+        let drop: Vec<str> = if requested && !targets.installed.contains(id) { [id] } else { [] }
+        let fix = if drop.is_empty() { "Run 'ari uninstall --agent ${name_of(HOOK_AGENTS, reader)} --hooks', or leave out Claude Code's hooks" } else { "Leave out $label's hooks; it runs Claude Code's" }
+        out.push(InstallWarning { code: .HooksTwice, message: "$label also runs Claude Code's hooks from $CLAUDE_HOOKS_FILE, so every ari hook would run twice there", fix, drop })
+    }
+    out
+}
+
+priv fn untracked_warnings(state: InstallState, options: [TargetOption], answers: InstallAnswers) -> Vec<InstallWarning> {
+    let written: Vec<str> = []
+    for o in options { if o.skip.is_none() && o.problem.is_none() && answers.targets.contains(o.id) { written.push(o.id.clone()) } }
+    let out: Vec<InstallWarning> = []
+    for t in state.targets {
+        if t.kind != .Hooks || !t.untracked || !written.contains(t.id) { continue }
+        out.push(InstallWarning {
+            code: .HooksUntracked,
+            message: "${t.file} is untracked and not ignored by git, so formatters and linters that walk the repository will read it",
+            fix: "Commit ${t.file}, or add ${dir_name(t.file)}/ to .gitignore",
+        })
+    }
+    out
+}
+
+priv fn setup_warnings(state: InstallState, answers: InstallAnswers) -> Vec<InstallWarning> {
+    let .Some(argv) = answers.run_setup else { return [] }
+    if state.run_setup.len() == 1 && state.run_setup[0] == argv { return [] }
+    [InstallWarning {
+        code: .RunSetupUntrusted,
+        message: "run.setup will start ${compact_json(texts_json(argv))} in every new run worktree, and ari runs it only once a person trusts it",
+        fix: RUN_SETUP_TRUST_FIX,
+    }]
+}
+
+priv fn blocked_warnings(options: [TargetOption], answers: InstallAnswers) -> Vec<InstallWarning> {
+    let out: Vec<InstallWarning> = []
+    for o in options {
+        if o.skip.is_some() || !answers.targets.contains(o.id) { continue }
+        if o.problem is .Some(p) { out.push(InstallWarning { code: .TargetBlocked, message: p.message.clone(), fix: p.hint.clone() }) }
+    }
+    out
+}
+
+priv fn problem_text(problem: TargetProblem) -> str {
+    if problem.hint.is_empty() { problem.message.clone() } else { "${problem.message}. ${problem.hint}" }
+}

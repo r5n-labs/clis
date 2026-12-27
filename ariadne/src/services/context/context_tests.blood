@@ -49,13 +49,6 @@ priv fn budget_story() -> Vec<std.json.Value> {
     let long_body = "$PLAIN_BODY\n```text\n${repeated("A long explanation of the greeting, zażółć gęślą jaźń.\n", 60)}```\n"
     story.append_move(context_task("long", contract_of(contract_members("Add a greeting", ["src/**"], "The greeting is there"), long_body), task_record("long", "active", "[]")))
     story.append_move([context_step("long", 400), sweep_step("long", 1, 1300, 13)])
-    let fences = "Intro.\n\n~~~\na\n~~~\n   ```js\nb\n   ```\n    ```\nc\n```\nd ${repeated("x", 300)}\n```\nend\n"
-    story.append_move(context_task("fences", contract_of(contract_members("Fences", ["src/**"], "Works"), fences), task_record("fences", "active", "[]")))
-    story.append_move([sweep_step("fences", 100, 330, 1), context_step("fences", 190), context_step("fences", 200), context_step("fences", 210)])
-    for i in 0..4u64 {
-        story.append_move(context_task("fit-$i", contract_of(contract_members("Fits", ["src/**"], "Works"), "One line.\n${repeated("y", 200 + i)}\n"), task_record("fit-$i", "active", "[]")))
-        story.push(sweep_step("fit-$i", 90, 240, 1))
-    }
     let bare: [(str, std.json.Value); 3] = [("title", clikit.str_json("Bare")), ("scope", texts_json(["src/**"])), ("checks", js_object([]))]
     story.append_move(context_task("bare", contract_of(bare, ""), record_with("bare") { record =>
         let out = record.clone()
@@ -66,6 +59,32 @@ priv fn budget_story() -> Vec<std.json.Value> {
     story.append_move([context_step("bare", FULL_BUDGET), context_step("bare", 1), told(["put", ".ari/packs/own.yaml", "name: own\ndescription: Own stages\nstages:\n  - name: only\n    instruction: |-\n      Do <id>.\n      Then stop.\n    gates:\n      - kind: scope\n"])])
     story.append_move(context_task("own", own_pack_contract(), task_record("own", "active", "[]")))
     story.append_move([context_step("own", FULL_BUDGET), told(["remove", ".ari/packs"]), context_step("own", FULL_BUDGET)])
+    story
+}
+
+/// Entries for tasks whose text hardly fits.
+priv fn cut_entries() -> Vec<std.json.Value> {
+    [
+        told(["put", "src/app.txt", "v1\n"]), told(["put", ".ari/config.json", "{\"context\":{\"journalTail\":0}}"]), scoped_entry("rule-in", .Constraint, ["src/**"], "Keep src files ASCII."), plain_entry("global-decision", .Decision, "Releases run from develop."),
+    ]
+}
+
+/// A task with fenced text, at every budget around the place where it is cut.
+priv fn cut_fences() -> Vec<std.json.Value> {
+    let story = cut_entries()
+    let fences = "Intro.\n\n~~~\na\n~~~\n   ```js\nb\n   ```\n    ```\nc\n```\nd ${repeated("x", 300)}\n```\nend\n"
+    story.append_move(context_task("fences", contract_of(contract_members("Fences", ["src/**"], "Works"), fences), task_record("fences", "active", "[]")))
+    story.append_move([sweep_step("fences", 100, 330, 1), context_step("fences", 190), context_step("fences", 200), context_step("fences", 210)])
+    story
+}
+
+/// Tasks whose text grows by one letter, at every budget around the place where it is cut.
+priv fn cut_lines() -> Vec<std.json.Value> {
+    let story = cut_entries()
+    for i in 0..4u64 {
+        story.append_move(context_task("fit-$i", contract_of(contract_members("Fits", ["src/**"], "Works"), "One line.\n${repeated("y", 200 + i)}\n"), task_record("fit-$i", "active", "[]")))
+        story.push(sweep_step("fit-$i", 90, 240, 1))
+    }
     story
 }
 
@@ -185,16 +204,36 @@ priv fn quoting_story() -> Vec<std.json.Value> {
     story
 }
 
+/// Compares each of `stories` with the recording `name`.
+priv fn assert_same_contexts(name: str, stories: [(str, Vec<std.json.Value>)]) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-context")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    for (title, story) in stories { assert_same_memory(mut r, title, dir, story, true)? }
+    close_recording(r)?
+}
+
 test "context: what an agent reads before a task is that of TypeScript at every budget" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
-        let r = recording("context")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-context")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        assert_same_memory(mut r, "budgets", dir, budget_story(), true)?
-        assert_same_memory(mut r, "failure", dir, failure_story(), true)?
-        assert_same_memory(mut r, "rules", dir, rules_story(), true)?
-        assert_same_memory(mut r, "quoting", dir, quoting_story(), true)?
-        close_recording(r)?
+        assert_same_contexts("context", [("budgets", budget_story())])?
+    }
+}
+
+test "context: fenced text that hardly fits is cut where TypeScript cuts it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        assert_same_contexts("context-fences", [("fences", cut_fences())])?
+    }
+}
+
+test "context: a line that hardly fits is cut where TypeScript cuts it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        assert_same_contexts("context-lines", [("lines", cut_lines())])?
+    }
+}
+
+test "context: failures, rules and text that looks like a part of the context are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        assert_same_contexts("context-parts", [("failure", failure_story()), ("rules", rules_story()), ("quoting", quoting_story())])?
     }
 }

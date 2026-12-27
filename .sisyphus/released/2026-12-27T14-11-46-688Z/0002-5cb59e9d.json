@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "The repository releases with its own sisyphus and reviews with its own argus.\nBoth pins still named the last TypeScript versions. From here on the native\nsisyphus cuts and publishes the releases.\n\nBoth versions of sisyphus cut the release of #260 again with the same files,\nand plan the same publication. Both versions of argus plan the same review. The\ntest of ari review with a real argus starts the program itself instead of a\nscript in Bun.",
+      "hash": "e0b1bbb",
+      "message": "use argus 0.8.0 and sisyphus 0.18.2 (#266)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "deps",
+      "subject": "build(deps): use argus 0.8.0 and sisyphus 0.18.2 (#266)",
+      "type": "build"
+    }
+  ],
+  "id": "0002-5cb59e9d",
+  "message": "Build",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

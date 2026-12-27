@@ -47,9 +47,9 @@ ok null
 ok null
 gone .git/ari/proposals/fix-it.contract.json
 ["resolveTask","fix-it","The one on disk",false]
-ok {"knowledgeId":"the-one-on-disk","task":["fix-it","active","c250dcd4c6d8"]}
+ok {"knowledgeId":"which-cache-answer-the-one-on","task":["fix-it","active","c250dcd4c6d8"]}
 .ari/knowledge open directory
-.ari/knowledge/the-one-on-disk.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"fix-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe one on disk\n"
+.ari/knowledge/which-cache-answer-the-one-on.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"fix-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich cache?\n\nAnswer: The one on disk\n"
 .ari/tasks/fix-it.json open c250dcd4c6d8 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Which cache?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"The one on disk","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:01:00.000Z","promoted":true,"text":"The one on disk"}],"question":null,"status":"active"}
 .git/ari/local private directory
 .git/ari/local/locks private directory

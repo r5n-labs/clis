@@ -1,0 +1,101 @@
+namespace ariadne
+
+/// `ShownChoice`: a choice with the key that will sign it.
+priv struct ShownChoice {
+    choice: Choice
+    signer: Option<DecisionSigner> = .None
+}
+
+/// `decisionScreen`: what a person at the working tree `here` reads before they confirm. With `agents_start` an
+/// agent may have started this command, so the screen says when a text came from the command line.
+priv fn decision_screen(here: str, shown: [ShownChoice], agents_start: bool) -> DecisionScreen {
+    let question: str = if shown.len == 1 { question_of(shown[0].choice) } else { "Record these ${shown.len} decisions?" }
+    let sections: Vec<ScreenSection> = []
+    for own in shown {
+        sections.push(match own.choice {
+            .Trust(trust) => trust_section(trust),
+            .Task(task) => task_section(here, task, own.signer, agents_start),
+        })
+    }
+    DecisionScreen { question, sections }
+}
+
+/// `revokeScreen`.
+priv fn revoke_screen(root: str) -> DecisionScreen {
+    DecisionScreen { question: "Forget this trust record?", sections: [ScreenSection { heading: "Forget a trust record", rows: [ScreenRow { label: "Repository", text: root.clone() }] }] }
+}
+
+/// `subjectOf`.
+priv fn subject_words(choice: Choice) -> str {
+    let .Task(own) = choice else { return "the configured commands" }
+    match own.decision.verdict {
+        .Stage { .. } => "the ${own.stage.clone() ?? ""} stage of ${own.decision.id}",
+        .Answer { .. } => "the answer to ${own.decision.id}",
+        .Contract { .. } => "the contract of ${own.decision.id}",
+    }
+}
+
+priv fn trust_section(own: TrustChoice) -> ScreenSection {
+    let commands: Vec<str> = []
+    for command in own.status.commands {
+        for line in trusted_command_lines(command) { commands.push(on_one_line(js_trimmed(line))) }
+    }
+    let worktrees: Vec<str> = []
+    for root in own.worktrees { worktrees.push(on_one_line(root)) }
+    ScreenSection {
+        heading: "Trust the configured commands",
+        rows: [
+            ScreenRow { label: "State", text: trust_line(own.status) },
+            ScreenRow { label: "Commands", text: std.text.join(commands, "\n") },
+            ScreenRow { label: "Used in", text: std.text.join(worktrees, "\n") },
+        ],
+    }
+}
+
+priv fn task_section(here: str, own: TaskChoice, signer: Option<DecisionSigner>, agents_start: bool) -> ScreenSection {
+    let task = own.state.stored.task
+    let rows = decision_rows(own.decision.verdict, task.record.question)
+    if writer_words(own, agents_start) is .Some(writer) { rows.push(ScreenRow { label: "Written by", text: writer }) }
+    if own.state.root != here { rows.push(ScreenRow { label: "Worktree", text: own.state.root.clone() }) }
+    if signer is .Some(key) { rows.push(ScreenRow { label: "Signature", text: key.summary.clone() }) }
+    ScreenSection { heading: decision_heading(own), task: .Some((own.decision.id.clone(), task.contract.title.clone())), rows }
+}
+
+/// Who wrote the text of a decision, when that was not surely the person who confirms it.
+priv fn writer_words(own: TaskChoice, agents_start: bool) -> Option<str> {
+    if own.author is .Some(author) { return .Some(if author is .Run { "an agent of ari run" } else { "an agent" }) }
+    if agents_start && !(own.decision.verdict is .Stage { .. }) { .Some("whoever typed it into this command") } else { .None }
+}
+
+priv fn decision_heading(own: TaskChoice) -> str {
+    match own.decision.verdict {
+        .Stage { .. } => "Approve the ${own.stage.clone() ?? ""} stage",
+        .Answer { .. } => "Answer a blocked task",
+        .Contract { .. } => "Accept a changed contract",
+    }
+}
+
+priv fn question_of(choice: Choice) -> str {
+    match choice_kind(choice) {
+        .Config => "Trust these commands?",
+        .Stage => "Approve this stage?",
+        .Answer => "Record this answer?",
+        .Contract => "Accept this contract?",
+    }
+}
+
+priv fn decision_rows(verdict: Verdict, question: Option<str>) -> Vec<ScreenRow> {
+    match verdict {
+        .Stage { by } => [ScreenRow { label: "Approver", text: by.clone() }],
+        .Answer { text } => [ScreenRow { label: "Question", text: question.clone() ?? "" }, ScreenRow { label: "Answer", text: text.clone() }],
+        .Contract { reason, onto } => {
+            let rows: Vec<ScreenRow> = [ScreenRow { label: "Reason", text: reason.clone() }]
+            if onto is .Some(name) { rows.push(ScreenRow { label: "Base", text: "moves to the merge base of HEAD and $name" }) }
+            rows
+        },
+    }
+}
+
+priv fn on_one_line(text: str) -> str {
+    text.replace("\n", "\\n")
+}
