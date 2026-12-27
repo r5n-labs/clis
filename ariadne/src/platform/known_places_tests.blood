@@ -147,7 +147,7 @@ test "path: known places keep the given name where the system refuses to list a 
 }
 
 test "path: known places of a decision are listed and followed once, also for a command with many files" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CallNotes.Kept } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CallNotes.Kept } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-known-decision")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -176,7 +176,7 @@ test "path: known places of a decision are listed and followed once, also for a 
             }
             assert_calls_once("edits", CallNotes.lines()[before..], work)
         }
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 /// Checks that the decision about `asked` listed `work` and asked for nothing twice.

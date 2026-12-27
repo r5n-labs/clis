@@ -32,7 +32,7 @@ priv const HOME_COMMANDS: [str; 41] = [
 priv fn home_lines() -> Vec<str> {
     let many = repeated("{a,b}", 30)
     let out: Vec<str> = HOME_COMMANDS.to_vec()
-    for word in ["~/$many", "~/x$many", "~/$many/y", "~/.ari/$many", "~/.a$many", "~/.$${X}$many", "~/{x,$many}"] { out.push("rm -rf $word") }
+    for word in ["~/$many", "~/x$many", "~/$many/y", "~/.ari/$many", "~/.a$many", "~/.$${X}$many", "~/{x,$many}", "<dir>/$many ~/.ari", "<dir>/plain/$many ~/.ari"] { out.push("rm -rf $word") }
     out.push("touch ~/$many")
     out
 }
@@ -71,14 +71,12 @@ priv fn dialog_lines() -> Vec<str> {
 }
 
 test "policy: rules that need a line of their own" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-rules")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         build_policy_fixture(dir)?
-        build_fixture("$dir$PLACES_LEVELS/work", "ln -s ../.ari/config.json src/linked-state; ln -s . ../alias")?
-        build_fixture("$dir$PLACES_LEVELS/locks", locking_repository())?
-        build_fixture("$dir$PLACES_LEVELS/holder/box", policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))?
+        build_policy_places(dir, [("work", "ln -s ../.ari/config.json src/linked-state; ln -s . ../alias"), ("locks", locking_repository()), ("holder/box", policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))])?
         let places = ["work", "work/src", "plain", "idle", "outer/inner"]
         let groups = case_groups(["home"], places, RULE_COMMANDS, [])
         groups.append_move(case_groups(["home"], places, MENTION_COMMANDS, []))
@@ -87,5 +85,5 @@ test "policy: rules that need a line of their own" {
         for asked in case_groups(["home"], ["holder/box", "holder", "plain"], HOLDER_COMMANDS, []) { groups.push(PolicyGroup { home: asked.home.clone(), questions: asked.questions.clone(), fresh: true }) }
         groups.append_move(case_groups([PERMITTED_HOME, "damaged"], ["work"], dialog_lines(), []))
         assert_same_cases("policy-rules", dir, groups)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

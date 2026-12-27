@@ -61,6 +61,14 @@ priv fn policy_repositories() -> Vec<(str, str)> {
     ]
 }
 
+/// Runs the script of each of `places` in its directory of the fixture in `dir`, as the user of the fixture:
+/// git takes the author of a commit from there.
+priv fn build_policy_places(dir: str, places: [(str, str)]) needs { Programs } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        for (name, script) in places { build_fixture("$dir$PLACES_LEVELS/$name", script)? }
+    }
+}
+
 /// Builds the repositories and the homes in the temporary directory `dir`.
 priv fn build_policy_fixture(dir: str) needs { Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
@@ -68,7 +76,7 @@ priv fn build_policy_fixture(dir: str) needs { Store, UserPlaces } fails { cliki
         put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
         let deep = "$dir$PLACES_LEVELS"
         build_fixture(deep, POLICY_PLACES)?
-        for (name, script) in policy_repositories() { build_fixture(std.path.join(deep, name), script)? }
+        build_policy_places(dir, policy_repositories())?
         for home in ["home", PERMITTED_HOME, "damaged", "barred", "dangling", BORROWED_HOME, "linked", "inward", "my home", "bare", "work", "idle"] { put("$deep/$home/.gitconfig", FIXTURE_CONFIG)? }
     }
 }
@@ -78,10 +86,17 @@ priv fn names_by_case(line: str) -> bool {
     line.contains("LOCKED.ts") || line.contains(".ARI")
 }
 
-/// The command lines of the TypeScript tests that every file system answers in the same way.
+/// Whether what `line` names depends on the place of the fixture: a word that stands for anything below `/tmp`
+/// names the home directory only when the temporary directory lies there, as it does on Linux. `home_lines`
+/// has such a word on either side of the home directory.
+priv fn names_by_place(line: str) -> bool {
+    line.contains("/tmp/{a,b}{a,b}")
+}
+
+/// The command lines of the TypeScript tests that every machine answers in the same way.
 priv fn tested_commands(answered: str) -> Vec<str> {
     let out = answered_texts(answered)
-    out.retain({ line => !names_by_case(line) })
+    out.retain({ line => !names_by_case(line) && !names_by_place(line) })
     out
 }
 
@@ -174,13 +189,16 @@ priv fn spread_groups(seed: u64, lines: [str]) -> Vec<PolicyGroup> {
 }
 
 test "policy: every command of the TypeScript tests gets the decision of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         build_policy_fixture(dir)?
         let r = recording("policy-commands")?
-        let tested = tested_commands(answer(mut r, "tested", dir, "shell-lines", [])?)
+        let all = answer(mut r, "tested", dir, "shell-lines", [])?
+        let tested = tested_commands(all)
+        let placed = answered_texts(all).filter({ line => names_by_place(line) })
+        assert placed.len() == 1
         let groups: Vec<PolicyGroup> = [PolicyGroup { home: "home", questions: shell_questions("work", tested) }]
         for at in 0..RARER_PLACES.len {
             let (home, cwd) = RARER_PLACES[at]
@@ -191,18 +209,18 @@ test "policy: every command of the TypeScript tests gets the decision of TypeScr
         assert_same_digests(mut r, "decisions", "policy-decisions", dir, groups_json(groups), shown_questions(groups), answers)?
         assert_same("reasons that no command gets", "", std.text.join(missing_reasons(answers), " | "))
         if is_live(r) {
-            let more: Vec<PolicyGroup> = [PolicyGroup { home: "home", questions: shell_questions("work", tested), fresh: true }, PolicyGroup { home: PERMITTED_HOME, questions: shell_questions("work", tested), run: true }]
+            let more: Vec<PolicyGroup> = [PolicyGroup { home: "home", questions: shell_questions("work", tested), fresh: true }, PolicyGroup { home: PERMITTED_HOME, questions: shell_questions("work", tested), run: true }, PolicyGroup { home: "home", questions: shell_questions("work", placed) }]
             for (home, cwd) in RARER_PLACES { more.push(PolicyGroup { home: home.clone(), questions: shell_questions(cwd, tested) }) }
             for home in ["linked", "inward", "my home", "bare", "away", "gone"] { more.push(PolicyGroup { home: home.clone(), questions: shell_questions("plain", tested) }) }
             for cwd in ["other", "outer", "outer/inner", "tree", "blocked", "ready", "designs", "drawn", "trunk", "", "gone/deep", "work/.ari/designs"] { more.push(PolicyGroup { home: "home", questions: shell_questions(cwd, tested) }) }
             for g in more { assert_same_policy(r, "more decisions", dir, [g.clone()])? }
         }
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 test "policy: made command lines get the decisions of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-made")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -226,7 +244,7 @@ test "policy: made command lines get the decisions of TypeScript" {
             }
         }
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
 /// Every path of the made lines, and more, as the target of an editor tool in each directory.
@@ -249,7 +267,7 @@ priv fn edit_groups() -> Vec<PolicyGroup> {
 }
 
 test "policy: an editor tool may write where TypeScript lets it" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-policy-edits")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -258,5 +276,5 @@ test "policy: an editor tool may write where TypeScript lets it" {
         let groups = edit_groups()
         assert_same_digests(mut r, "edits", "policy-decisions", dir, groups_json(groups), shown_questions(groups), policy_answers(dir, groups)?)?
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

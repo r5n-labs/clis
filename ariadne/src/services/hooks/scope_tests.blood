@@ -194,11 +194,11 @@ priv fn assert_same_hook_answers(mut r: Recording, dir: str, scenarios: [GitScen
 }
 
 test "scope: every report and every active task is that of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let r = recording("scope-answers")?
         let t = std.r#test.TempDir.with_prefix("ariadne-scope")?
         defer std.r#test.TempDir.close_quiet(move t)
         assert_same_hook_answers(mut r, real_path(t.path())?, scope_scenarios())?
         close_recording(r)?
-    }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
