@@ -1,0 +1,252 @@
+namespace ariadne
+
+priv const LEDGER_LINES: [str; 8] = [
+    r#"{"v":1,"type":"launch","run":"r","task":"a","at":"t1","n":1,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["w","{prompt}"],"attempts":0,"cwd":"/w","log":"/l/a-1.log"}"#,
+    r#"{"v":1,"type":"exit","run":"r","task":"a","at":"t2","n":1,"role":"task","pid":10,"pgid":10,"start":"s","durationMs":5,"exitCode":0,"signal":null,"timedOut":false,"truncated":false,"interrupted":false,"outputBytes":3,"usage":{"parser":"claude-json","sessionId":"x","status":"finished","agentTurns":7,"tokens":{"input":11,"output":220,"cacheRead":440,"cacheWrite":33,"reasoning":null},"costUsd":0.12},"error":null}"#,
+    r#"{"v":1,"type":"launch","run":"r","task":"a","at":"t3","n":2,"role":"review","turn":1,"stage":"review","agent":"judge","model":"m-1","command":[],"attempts":1,"cwd":"","log":""}"#,
+    r#"{"v":1,"type":"launch","run":"r","task":"b","at":"t3","n":1,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["{prompt}"],"attempts":2,"cwd":"/b","log":"/l/b-1.log"}"#,
+    r#"{"v":1,"type":"launch","run":"r","task":"a","at":"t4","n":3,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["w"],"attempts":3,"cwd":"/w","log":"/l/a-3.log"}"#,
+    r#"{"v":1,"type":"exit","run":"r","task":"a","at":"t5","n":2,"role":"review","pid":null,"pgid":null,"start":null,"durationMs":null,"exitCode":null,"signal":"SIGTERM","timedOut":true,"truncated":true,"interrupted":true,"outputBytes":0,"usage":null,"error":"it broke"}"#,
+    r#"{"v":1,"type":"settled","run":"r","task":"a","at":"t6","turn":1,"stage":"implement","outcome":"advanced","attempts":0,"tree":"abc","failing":["x","y"],"fault":null}"#,
+    r#"{"v":1,"type":"settled","run":"r","task":"a","at":"t7","turn":null,"stage":"review","outcome":"silent","attempts":4,"tree":null,"failing":[],"fault":3}"#,
+]
+priv const LEDGER_POOL: [str; 24] = [
+    "null", "true", "false", "0", "-1", "-0", "1.5", "1", "2", "1e3", "1e999", "9007199254740991", "\"\"", "\"1\"", "\"task\"", "\"review\"", "\"launch\"", "\"exit\"", "\"settled\"", "\"done\"", "\"a\"", "[]", "{}", "[\"x\"]",
+]
+priv const LEDGER_NAMES: [str; 10] = ["v", "type", "n", "role", "turn", "extra", "__proto__", "usage", "log", "fault"]
+/// What else may stand in a turns file, hexadecimal. The last is a line with bytes that are not UTF-8.
+priv const LEDGER_NOISE: [str; 7] = ["", "0d", "7b2276223a312c2262726f6b656e", "6e756c6c", "5b5d", "efbbbf7b7d", "7b2276223a312c2274797065223a22ff22"]
+
+/// A turns file in hexadecimal with most of `lines`, some of `changed` instead of them, and some noise.
+priv fn thrown_ledger(mut g: std.rand.Rng, lines: [str], changed: [str]) -> str {
+    let hex = ""
+    for line in lines {
+        if g.below(6) == 0 { continue }
+        if g.below(5) == 0 { hex.push("${LEDGER_NOISE[g.below(LEDGER_NOISE.len())]}0a") }
+        let own: str = if g.below(5) == 0 { changed[g.below(changed.len)].clone() } else { line.clone() }
+        hex.push(std.enc.hex_str(std.bytes.of_str(own)))
+        hex.push(if g.below(8) == 0 { "0d0a" } else { "0a" })
+    }
+    if g.below(3) == 0 { hex.push("7b2276223a31") }
+    hex
+}
+
+/// The numbers of an exit, and what may stand instead of each.
+priv const EXIT_NUMBERS: [str; 9] = ["\"n\":1", "\"pid\":10", "\"pgid\":10", "\"durationMs\":5", "\"exitCode\":0", "\"outputBytes\":3", "\"agentTurns\":7", "\"input\":11", "\"costUsd\":0.12"]
+priv const NUMBER_LIMITS: [str; 10] = ["9007199254740991", "9007199254740992", "-9007199254740991", "-9007199254740992", "1e999", "-1", "-0", "1.5", "1e3", "0"]
+
+/// The exit code that is one too large for ari, and for TypeScript is not.
+priv const LARGE_EXIT_CODE: str = "\"exitCode\":9007199254740992"
+
+/// A turns file in hexadecimal with an exit for every number at each of its limits.
+priv fn limits_ledger() -> str {
+    let out = ""
+    for own in EXIT_NUMBERS {
+        let name = own[..(own.find(":") ?? 0) + 1]
+        for limit in NUMBER_LIMITS {
+            if "$name$limit".replace("-", "") != LARGE_EXIT_CODE { out.push("${LEDGER_LINES[1].replace(own, "$name$limit")}\n") }
+        }
+    }
+    std.enc.hex_str(std.bytes.of_str(out))
+}
+
+/// `count` turns files in hexadecimal, some with changed lines, and what Blood reads from each.
+priv fn ledger_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, Vec<str>) needs { std.sys.Fs } fails { clikit.Fault, std.json.Bad, std.sys.IoError } {
+    let g = std.rand.seeded(seed)
+    let paths = run_paths_under(directory, directory)
+    let changed = mangled_texts(seed, count, LEDGER_LINES.to_vec(), LEDGER_POOL, LEDGER_NAMES)?
+    let asked: Vec<std.json.Value> = []
+    let given: Vec<str> = []
+    for i in 0..count {
+        let hex = if i == 0 { limits_ledger() } else { thrown_ledger(mut g, LEDGER_LINES, changed) }
+        std.sys.Fs.make_dir_all(paths.turns)?
+        std.sys.Fs.write(turns_file(paths, CASE_RUN), std.enc.hex_decode_vec(hex) ?? [])?
+        let lines = read_turns(paths, CASE_RUN)?
+        let shown: Vec<std.json.Value> = []
+        for line in lines { shown.push(turn_line_json(line)) }
+        let open: std.json.Value = if open_task_turn(lines, "a") is .Some(launch) { count_json(launch.n) } else { .Null }
+        asked.push(clikit.str_json(hex))
+        given.push(js_trimmed(stable_line(js_list([js_list(shown), open]))))
+    }
+    (js_list(asked), given)
+}
+
+test "ledger: the lines of a turns file are read as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("ledger-files")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-ledger")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let kept = ledger_cases(1, 40, t.path())?
+        assert kept.1.filter({ line => line.len() > 1000 }).len() > 20
+        assert_same_lines("files", kept.1, answer(mut r, "files", t.path(), "ledger-files", [given_json(t.path(), kept.0)?])?, kept.1)
+        if is_live(r) {
+            let more = ledger_cases(2, live_rounds(3000), t.path())?
+            assert_same_lines("more files", more.1, reference_text(r, t.path(), "ledger-files", [given_json(t.path(), more.0)?])?, more.1)
+        }
+        let paths = run_paths_under(t.path(), t.path())
+        assert read_turns(paths, "2026-01-05-130000")? == []
+        put(turns_file(paths, CASE_RUN), LEDGER_LINES[1].replace("\"exitCode\":0", LARGE_EXIT_CODE))?
+        assert read_turns(paths, CASE_RUN)? == []
+        close_recording(r)?
+    }
+}
+
+/// `text` with one time instead of each time at which ari wrote a line.
+priv fn with_one_time(text: str, time: str) -> str {
+    let out = ""
+    let rest = text.clone()
+    let mark = "\"at\":\""
+    loop {
+        let .Ok(at) = try rest.find(mark) else { break }
+        let from = at + mark.len()
+        let end = from + (rest[from..].find("\"") ?? 0)
+        out.push(rest[..from])
+        out.push(if end - from == time.len() { time } else { rest[from..end] })
+        rest = rest[end..].clone()
+    }
+    out.push(rest)
+    out
+}
+
+/// A review of an earlier turn that never ended.
+priv const EARLIER_REVIEW: str = r#"{"v":1,"type":"launch","run":"2026-01-05-120000","task":"task-a","n":1,"role":"review","turn":1,"stage":"implement","agent":"judge","model":null,"command":["x"],"attempts":0,"cwd":"/w","log":"/l","at":"then"}"#
+
+test "ledger: what a run writes about its turns and reviews is what TypeScript writes" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("ledger-writes")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-writes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.path.join(real_path(t.path())?, "blood")
+        let paths = run_paths_under(root, root)
+        let before = "${LEDGER_LINES[0].replace("\"task\":\"a\"", "\"task\":\"$CASE_TASK\"")}\n${LEDGER_LINES[3]}\n$EARLIER_REVIEW\n{\"v\":1,\"broken"
+        let settled = [
+            SettledFields { turn: .Some(2), stage: "implement", outcome: .Failed, attempts: 1, tree: .Some("t"), failing: ["a \"b\"", "é"], fault: .Some(3) },
+            SettledFields { turn: .None, stage: "", outcome: .Unavailable, attempts: 0, tree: .None, failing: [], fault: .None },
+        ]
+        let fields = LaunchFields { stage: "implement", agent: "stand-in", model: .None, command: ["x", PROMPT_PLACEHOLDER], attempts: 1, cwd: "/w" }
+        let own = js_object([("stage", clikit.str_json("implement")), ("agent", clikit.str_json("stand-in")), ("model", .Null), ("command", texts_json(fields.command)), ("attempts", count_json(1)), ("cwd", clikit.str_json("/w"))])
+        let given: Vec<std.json.Value> = []
+        for s in settled {
+            given.push(js_object([
+                ("turn", optional_count_json(s.turn)),
+                ("stage", clikit.str_json(s.stage)),
+                ("outcome", clikit.str_json(name_of(SETTLED_OUTCOMES, s.outcome))),
+                ("attempts", count_json(s.attempts)),
+                ("tree", clikit.opt_json(s.tree)),
+                ("failing", texts_json(s.failing)),
+                ("fault", optional_count_json(s.fault)),
+            ]))
+        }
+        let expected = answer(mut r, "writes", t.path(), "ledger-writes", [compact_json(js_list([clikit.str_json(before), own, js_list(given)]))])?
+        std.sys.Fs.make_dir_all(paths.turns)?
+        change_mode(paths.turns, 0o777)?
+        put(turns_file(paths, CASE_RUN), before)?
+        change_mode(turns_file(paths, CASE_RUN), 0o644)?
+        let ledger = run_ledger(paths, CASE_RUN, CASE_TASK)
+        let end = ProcessEnd { pid: .Some(5), pgid: .Some(5), start: .Some("x"), duration_ms: .Some(4), exit_code: .Some(0), output_bytes: 9 }
+        let task = task_recorder(ledger, fields, .None)
+        close_log(record_launch(mut task)?)
+        note_recorded(mut ledger, task)
+        let review = review_recorder(ledger, fields)
+        close_log(record_launch(mut review)?)
+        note_recorded(mut ledger, review)
+        let used = end.clone()
+        used.usage = .Some(Usage { parser: .ClaudeJson, session_id: .None, status: .Unknown })
+        record_exit(review, used)?
+        let judge = fields.clone()
+        judge.agent = "judge"
+        judge.model = .Some("m-1")
+        let open = review_recorder(ledger, judge)
+        close_log(record_launch(mut open)?)
+        note_recorded(mut ledger, open)
+        close_open_reviews(ledger, ledger.turn ?? 0)?
+        let stopped = end.clone()
+        stopped.exit_code = .Some(143)
+        stopped.signal = .Some("SIGTERM")
+        stopped.timed_out = true
+        record_exit(task, stopped)?
+        for s in settled { record_settled(ledger, s)? }
+        let next = task_recorder(ledger, fields, .None)
+        close_log(record_launch(mut next)?)
+        note_recorded(mut ledger, next)
+        let lines: Vec<str> = [compact_json(js_list([optional_count_json(ledger.turn), js_list(ledger.reviews.map({ n => count_json(n) }))]))]
+        lines.push(read_file(turns_file(paths, CASE_RUN))?)
+        add_files_under(root, "", mut lines)?
+        assert_same("writes", expected, with_one_time(std.text.join(lines, "\n").replace(root, "<dir>/typescript"), "2026-01-05T12:00:00.000Z"))
+        close_recording(r)?
+    }
+}
+
+test "ledger: ari finds the ledger of the run and the turn that started it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-turn")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.path.join(real_path(t.path())?, "repository")
+        provide { std.sys.Env.Fixed(fixture_env(t.path(), [])?) } { build_fixture(root, "git init -q .")? }
+        let run = "20261209T120000000Z"
+        let paths = run_paths_under("$root/.git", root)
+        let missing = "20261209T120000001Z"
+        put(turns_file(paths, "nothing"), LEDGER_LINES[0])?
+        for v in [("", 0u64), ("nothing", 0), (missing, 0), (run.clone(), 3)] {
+            provide { std.sys.Env.Fixed(fixture_env(t.path(), [(RUN_VARIABLE, v.0.clone())])?) } {
+                if v.1 > 0 {
+                    assert ledger_from_environment(root, .Some("a"))? == .None
+                    put(turns_file(paths, run), "${LEDGER_LINES[0]}\n${LEDGER_LINES[1]}\n${LEDGER_LINES[2]}\n${LEDGER_LINES[3]}\n${LEDGER_LINES[4]}\n")?
+                }
+                let found = ledger_from_environment(root, .Some("a"))?
+                if v.1 == 0 {
+                    assert found.is_none()
+                    continue
+                }
+                let ledger = run_ledger(paths, run, "a")
+                ledger.turn = .Some(v.1)
+                assert found == .Some(ledger)
+                assert ledger_from_environment(root, .Some("c"))? == .None
+                assert ledger_from_environment(root, .None)? == .None
+                put(std.path.join(root, ".git/ari/active.json"), "{\"since\":\"t\",\"task\":\"b\"}")?
+                let other = run_ledger(paths, run, "b")
+                other.turn = .Some(1)
+                assert ledger_from_environment(root, .None)? == .Some(other)
+                put(std.path.join(root, ".git/ari/active.json"), "{")?
+                assert ledger_from_environment(root, .None)? == .None
+            }
+        }
+        provide { std.sys.Env.Fixed(fixture_env(t.path(), [])?) } { assert ledger_from_environment(root, .Some("a"))? == .None }
+    }
+}
+
+test "ledger: a log takes 64 MiB and then the note that it was cut, as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("log-writes")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-logs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let mebibyte: u64 = 1_048_576
+        let logs: Vec<Vec<(str, u64)>> = [
+            [("note", 0), ("half", 1), ("note", 0), ("line\n", 2), ("note", 0)],
+            [("x", 64 * mebibyte)],
+            [("x", 64 * mebibyte), ("y", 1), ("z", 1), ("last", 0)],
+            [("x", 64 * mebibyte - 3), ("abcde", 1)],
+            [("x\n", 32 * mebibyte), ("abcde", 1), ("note", 0), ("late", 0)],
+        ]
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        let given: Vec<str> = []
+        for i in 0..logs.len() {
+            let acts: Vec<std.json.Value> = []
+            let path = std.path.join(t.path(), "blood-$i.log")
+            let log = open_log(path)?
+            for act in logs[i] {
+                acts.push(js_list([clikit.str_json(act.0), count_json(act.1)]))
+                if act.1 == 0 { note_log(mut log, act.0) } else { write_log(mut log, std.bytes.of_str(std.text.repeat(act.0, act.1))) }
+            }
+            let cut = log.cut
+            close_log(move log)
+            let bytes = read_bytes(path)?
+            shown.push(compact_json(js_list(acts.clone())))
+            asked.push(js_list(acts))
+            given.push(compact_json(js_list([count_json(bytes.len()), .Bool(cut), clikit.str_json(decoded(bytes[if bytes.len() > 60 { bytes.len() - 60 } else { 0 }..]))])))
+        }
+        assert_same_lines("logs", shown, answer(mut r, "logs", t.path(), "log-writes", [compact_json(js_list(asked))])?, given)
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,63 @@
+namespace ariadne
+
+priv const SHORT_COMMIT_LENGTH: u64 = 12
+
+/// `RecordVersion`: the record of a task as a commit holds it.
+@derive(std.Eq, std.Show)
+priv struct RecordVersion {
+    commit: str
+    record: TaskRecord
+}
+
+/// What `contractAt` gives: the text of a contract in a commit, and the contract when it can be read.
+@derive(std.Eq, std.Show)
+priv struct ContractVersion {
+    text: str
+    contract: Option<Contract>
+}
+
+/// `shortCommit`.
+priv fn short_commit(commit: str) -> str {
+    utf16_prefix(commit, SHORT_COMMIT_LENGTH)
+}
+
+/// `incarnationOf`: when the task was created. A task that is made again under the same id has another time.
+priv fn incarnation_of(record: TaskRecord) -> Option<str> {
+    if record.history.is_empty() { .None } else { .Some(record.history[0].at.clone()) }
+}
+
+/// `sameIncarnation`.
+priv fn same_incarnation(left: TaskRecord, right: TaskRecord) -> bool {
+    incarnation_of(left) == incarnation_of(right)
+}
+
+/// `recordAt`: the record of the task `id` in `commit`, or `.None` without one that can be read.
+priv fn record_at(root: str, commit: str, id: str) -> Option<TaskRecord> needs { Programs } fails { clikit.Fault } {
+    let .Some(text) = file_at(root, commit, record_file(id)?)? else { return .None }
+    let .Some(value) = parse_js_loosely(text) else { return .None }
+    match (try parse_record(id, value)) {
+        .Ok(record) => .Some(record),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+/// `contractAt`: the contract of the task `id` in `commit`, or `.None` when the commit has none.
+priv fn contract_at(root: str, commit: str, id: str, config: AriConfig) -> Option<ContractVersion> needs { Programs } fails { clikit.Fault } {
+    let .Some(text) = file_at(root, commit, contract_file(id)?)? else { return .None }
+    match (try parse_contract(id, text, config)) {
+        .Ok(contract) => .Some(ContractVersion { text, contract: .Some(contract) }),
+        .Err(f) => if is_exit(f) { .Some(ContractVersion { text, contract: .None }) } else { fail f },
+    }
+}
+
+/// `recordVersions`: the record of the task `id` in every commit up to `head` that changed it, the oldest
+/// first. A version that cannot be read is left out.
+priv fn record_versions(root: str, id: str, head: str) -> Vec<RecordVersion> needs { Programs } fails { clikit.Fault } {
+    let args: Vec<str> = ["log", "--full-history", "--topo-order", "--reverse", "--format=%H", head.clone(), "--", record_file(id)?]
+    let out: Vec<RecordVersion> = []
+    for commit in run_git(root, args, GitOptions {})?.stdout.split("\n") {
+        if commit.is_empty() { continue }
+        if record_at(root, commit, id)? is .Some(record) { out.push(RecordVersion { commit: commit.clone(), record: record.clone() }) }
+    }
+    out
+}

@@ -1,0 +1,246 @@
+namespace ariadne
+
+priv const DECISION_LOG: str = "keygen.log"
+priv const DECISION_FIXTURE_TIME: str = "2026-01-05T10:00:00Z"
+
+/// One of the two histories that the query `decision-story` compares.
+priv struct DecisionStory {
+    dir: str
+    /// The search path of the tests, which `<path>` stands for.
+    path: str
+    vars: Vec<(str, str)>
+}
+
+/// A story in `dir`, where a user has the stand-in for `ssh-keygen` on their search path.
+priv fn decision_story(dir: str) -> DecisionStory needs { std.sys.Env, std.sys.Fs, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+    let program = std.path.join(dir, "bin/ssh-keygen")
+    put(program, read_file("${package_root()?}/fixtures/stand-ins/ssh-keygen")?)?
+    change_mode(program, 0o755)?
+    let vars: Vec<(str, str)> = [("HOME", dir.clone()), ("TMPDIR", dir.clone()), ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CEILING_DIRECTORIES", dir.clone())]
+    DecisionStory { dir: dir.clone(), path: std.sys.Env.var("PATH") ?? "", vars }
+}
+
+/// `words` as one text, with `\n` as a line end and the places of this story.
+priv fn decision_text(s: DecisionStory, words: [str]) -> str {
+    std.text.join(words.to_vec(), " ").replace("\\n", "\n").replace("<dir>", s.dir).replace("<path>", s.path)
+}
+
+priv fn decision_frozen() -> FrozenHashes {
+    let (locks, tests): (Map<str, str>, Map<str, str>) = (Map.new(), Map.new())
+    locks.insert("src/a.lock", repeated("1", DIGEST_DIGITS))
+    tests.insert("src/a.test.ts", repeated("2", DIGEST_DIGITS))
+    FrozenHashes { contract_hash: repeated("c", DIGEST_DIGITS), gates_hash: .Some(repeated("7", DIGEST_DIGITS)), lock_hashes: locks, stage_test_hashes: tests }
+}
+
+priv fn decision_reviewed(stage: str) -> ApprovedStage {
+    let files: Map<str, str> = Map.new()
+    files.insert(".ari/designs/one.md", repeated("5", DIGEST_DIGITS))
+    ApprovedStage { stage: stage.clone(), by: "Ada", state: ReviewedState { tree_hash: .Some(repeated("4", 40)), artifact_hashes: files } }
+}
+
+/// Runs one operation of the query `decision-story`: its name and its words. `.None` stands for no answer.
+priv fn decision_act(mut s: DecisionStory, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let place = if words.len > 0 { std.path.join(s.dir, words[0]) } else { s.dir.clone() }
+    require_inside(s.dir, place)?
+    match name {
+        "put" => put(place, decision_text(s, words[1..]))?,
+        "remove" => std.sys.Fs.remove_tree(place) ?? (),
+        "replace" => replace_in(place, words[0], decision_text(s, words[1..]))?,
+        "variable" => {
+            s.vars = s.vars.filter({ own => own.0 != words[0] })
+            if words.len > 1 { s.vars.push((words[0].clone(), decision_text(s, words[1..]))) }
+        },
+        _ => {
+            let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(std.sys.EnvMap.from(s.vars)?), clikit.Sys.Fixed(s.dir.clone(), clikit.Sys.euid(), Map.new()) } {
+                require_own_home(s.dir)?
+                if name == "sh" {
+                    build_fixture(s.dir, std.text.join(words.to_vec(), " "))?
+                    .None
+                } else {
+                    decision_answer(s, place, name, words)?
+                }
+            }
+            return answer
+        },
+    }
+    .None
+}
+
+/// Puts the second part of `change`, which ` => ` divides, in place of the first one in the file `path`,
+/// which a failure calls `name`.
+priv fn replace_in(path: str, name: str, change: str) needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let parts = change.split(" => ")
+    let before = read_file(path)?
+    let at = before.find(parts[0]) catch { std.NotFound { .. } => fail plain_fault("$name does not hold ${parts[0]}") }
+    put(path, "${before[..at]}${parts[1]}${before[at + parts[0].len()..]}")?
+}
+
+priv fn local_task(place: str, id: str) -> LocalDecisions needs { std.sys.Fs } fails { clikit.Fault } {
+    LocalDecisions { root: place.clone(), config: read_ari_config(place)?, record: read_task_record(place, id)? }
+}
+
+/// The operations that change a task or ask about one; the others are in `decision_told`.
+priv fn decision_answer(s: DecisionStory, place: str, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault } {
+    match name {
+        "answer" => decide_in(place, .Answer, words) { record => resolve_record(record, decision_text(s, words[4..]), words[2])? }?,
+        "approve" => decide_in(place, .Stage, words) { record => approve_record(record, decision_reviewed(words[4]), words[2])? }?,
+        "block" => {
+            write_record(place, block_record(local_task(place, words[1])?.record, decision_text(s, words[3..]), words[2], .None, without_local_ids)?)?
+            .None
+        },
+        "contract" => {
+            let frozen = decision_frozen()
+            frozen.contract_hash = repeated(words[4], DIGEST_DIGITS)
+            let amendment = Amendment { frozen, reason: decision_text(s, words[6..]), stage: .None, base: if words[5] == "-" { .None } else { .Some(repeated(words[5], 40)) } }
+            decide_in(place, .Contract, words) { record => amend_record(record, amendment, words[2])? }?
+        },
+        "required" => {
+            require_signed_decisions(local_task(place, words[1])?)?
+            .None
+        },
+        "task" => {
+            let base = js_trimmed(run_git(place, ["rev-parse", words[3].clone()], GitOptions {})?.stdout)
+            write_record(place, start_record(mark_ready(new_record(words[1], words[2]), words[2])?, base, decision_frozen(), words[2])?)?
+            .None
+        },
+        _ => .Some(decision_told(s, place, name, words)?),
+    }
+}
+
+/// Makes a decision about the task `words[1]` in the way that `words[3]` says:
+/// - `signed` as a command does, `noted` with a note that came meanwhile, `moved` with another base;
+/// - `alone` without asking for a signer, and `forged` past everything, as with an editor.
+priv fn decide_in(place: str, kind: DecisionKind, words: [str], apply: TaskRecord -> TaskRecord fails E) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault, E } {
+    let local = local_task(place, words[1])?
+    let how = words[3].clone()
+    if how == "forged" {
+        write_record(place, apply(local.record)?)?
+        return .None
+    }
+    let signer: Option<DecisionSigner> = if how == "alone" { .None } else { decision_signer(place, words[1])? }
+    let summary: Option<str> = if signer is .Some(own) { .Some(own.summary.clone()) } else { .None }
+    let fresh = local.record.clone()
+    if how == "moved" { fresh.base = .Some(repeated("b", 40)) }
+    if how == "noted" { fresh = add_note(fresh, "meanwhile", DECISION_FIXTURE_TIME, .None)? }
+    let input = SigningInput { root: place.clone(), config: local.config.clone(), record: local.record.clone(), kind, signer }
+    let signed = signed_decision(input) { record => apply(record)? }?
+    let sealed = seal_decision(fresh, signed, kind) { record => apply(record)? }?
+    write_record(place, sealed)?
+    let count: std.json.Value = if sealed.signatures is .Some(all) { count_json(all.len()) } else { .Null }
+    let made: std.json.Value = if signed is .Some(own) { js_object([("entry", signature_json(own.entry)), ("payload", clikit.str_json(own.payload))]) } else { .Null }
+    .Some(js_object([("count", count), ("signed", made), ("summary", clikit.opt_json(summary))]))
+}
+
+priv fn decision_told(s: DecisionStory, place: str, name: str, words: [str]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault } {
+    match name {
+        "contract-at" => {
+            let .Some(found) = contract_at(place, words[1], words[2], read_ari_config(place)?)? else { return .Null }
+            let title: Option<str> = if found.contract is .Some(contract) { .Some(contract.title.clone()) } else { .None }
+            js_list([clikit.str_json(sha256_hex(std.bytes.of_str(found.text))), clikit.opt_json(title)])
+        },
+        "counted" => {
+            let local = local_task(place, words[1])?
+            let asked = local.record.approvals.clone()
+            if words.len > 2 { for i in 0..asked.len() { asked[i].at = words[2].clone() } }
+            let .Some(counted) = counted_approvals(local, asked)? else { return .Null }
+            let out: Vec<std.json.Value> = []
+            for approval in counted { out.push(texts_json([approval.at.clone(), approval.stage.clone()])) }
+            js_list(move out)
+        },
+        "left" => texts_json((names_in(s.dir)?).filter({ entry => entry.starts_with("ari-") })),
+        "log" => {
+            let path = std.path.join(s.dir, DECISION_LOG)
+            let said: Vec<str> = if exists_at(path) { read_file(path)?.split("\n") } else { [] }
+            std.sys.Fs.remove_tree(path) ?? ()
+            texts_json(said)
+        },
+        "message" => {
+            let .Some(signers) = working_signers("${s.dir}/main")? else { fail plain_fault("Nobody is listed") }
+            let time: Option<str> = if words[1] == "-" { .None } else { .Some(words[1].clone()) }
+            check_json(verify_message(MessageQuery { allowed_signers: signers, principal: words[3].clone(), namespace_name: words[2].clone(), message: "hello\n", signature: decision_text(s, words[4..]), signers_label: words[0].clone(), time })?)
+        },
+        "policy" => {
+            let local = local_task(place, words[1])?
+            let policy = decision_policy(place, local.config, local.record)?
+            js_object([("label", clikit.str_json(policy.label)), ("required", std.json.Value.Bool(policy.required)), ("signers", clikit.opt_json(policy.signers))])
+        },
+        "record-at" => shown_record(record_at(place, words[1], words[2])?),
+        "setup" => match signing_setup(place)? {
+            .Ready(setup) => js_object([("reason", .Null), ("setup", setup_json(setup))]),
+            .Unready(why) => js_object([("reason", clikit.str_json(why)), ("setup", .Null)]),
+        },
+        "sign-message" => match signing_setup(place)? {
+            .Ready(setup) => clikit.str_json(sign_message(setup, words[1], decision_text(s, words[3..]), words[2])?),
+            .Unready(why) => fail plain_fault(why),
+        },
+        "signers" => clikit.opt_json(working_signers(place)?),
+        "signers-at" => clikit.opt_json(signers_at(place, words[1])?),
+        "verify" => {
+            let local = local_task(place, words[1])?
+            let .Some(entries) = local.record.signatures else { fail plain_fault("Nothing is signed") }
+            let entry = entries[std.num.parse_u64(words[2]) ?? 0].clone()
+            let at: Option<str> = if words[3] == "-" { .None } else { .Some(words[3].clone()) }
+            check_json(verify_signature(SignatureQuery { entry, allowed_signers: working_signers(place)?, label: std.text.join(words[4..].to_vec(), " "), at })?)
+        },
+        "versions" => {
+            let out: Vec<std.json.Value> = []
+            for version in record_versions(place, words[1], words[2])? {
+                let told: Vec<std.json.Value> = [clikit.str_json(version.commit)]
+                told.append_move(items_of(shown_record(.Some(version.record.clone()))))
+                out.push(js_list(move told))
+            }
+            js_list(move out)
+        },
+        _ => fail plain_fault("No operation $name"),
+    }
+}
+
+priv fn check_json(check: SignatureCheck) -> std.json.Value {
+    js_object([("ok", std.json.Value.Bool(check.ok)), ("reason", clikit.str_json(check.reason))])
+}
+
+priv fn shown_record(record: Option<TaskRecord>) -> std.json.Value {
+    let .Some(own) = record else { return .Null }
+    js_list([clikit.str_json(name_of(TASK_STATUSES, own.status)), clikit.opt_json(incarnation_of(own)), count_json(own.history.len()), clikit.str_json(sha256_hex(std.bytes.of_str(stable_stringify(record_json(own)))))])
+}
+
+priv fn setup_json(setup: SigningSetup) -> std.json.Value {
+    js_object([
+        ("fingerprint", clikit.str_json(setup.fingerprint)),
+        ("keyFile", clikit.str_json(setup.key_file)),
+        ("keyScope", clikit.str_json(setup.key_scope)),
+        ("keyType", clikit.str_json(setup.key_type)),
+        ("literal", std.json.Value.Bool(setup.literal)),
+        ("principal", clikit.str_json(setup.principal)),
+        ("program", clikit.str_json(setup.program)),
+        ("programScope", clikit.opt_json(setup.program_scope)),
+        ("publicKey", clikit.str_json(setup.public_key)),
+    ])
+}
+
+priv fn decision_step(mut s: DecisionStory, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault } {
+    decision_act(mut s, name, words) catch {
+        std.sys.IoError { kind, .. } => fail plain_fault("The story failed at $name: ${kind.message()}"),
+        std.Malformed { .. } => fail plain_fault("The story failed at $name"),
+        _ => ?,
+    }
+}
+
+/// The answers of the query `decision-story` to `lines`.
+priv fn decision_story_lines(mut s: DecisionStory, lines: [str]) -> Vec<str> needs { TrustPrompt } fails { PatternStopped } {
+    let out: Vec<str> = []
+    for line in lines {
+        let words = line.split(" ")
+        let told = try decision_step(mut s, words[0], words[1..])
+        let shown: str = match told {
+            .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+            .Err(f) => thrown_line(.Err(f)),
+        }
+        out.push(line.clone())
+        out.push(without_reasons(shown))
+    }
+    let text = std.text.join(out, "\n").replace(s.dir, "<dir>")
+    for act in ["sign", "verify"] { text = js_replaced(js_pattern("ari-$act-[^/\\s\">]+", "g"), text, "ari-$act-<random>")? }
+    text.split("\n")
+}

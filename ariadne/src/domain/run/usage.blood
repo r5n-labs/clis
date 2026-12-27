@@ -1,0 +1,302 @@
+namespace ariadne
+
+/// How long one line, or the whole output, may be to be read for what an agent used.
+priv const MAX_USAGE_BYTES: u64 = 1_048_576
+/// The exit code of the Gemini CLI at its limit of turns.
+priv const GEMINI_TURN_LIMIT_EXIT: u64 = 53
+priv const CODEX_EVENTS: [str; 5] = ["thread.started", "turn.started", "turn.completed", "turn.failed", "error"]
+priv const CODEX_ITEM_PREFIX: str = "item."
+
+/// The tokens of a turn. A count is a double, as in JavaScript, and none when the agent did not give it.
+@derive(std.Eq, std.Show)
+priv struct UsageTokens {
+    input: Option<f64> = .None
+    output: Option<f64> = .None
+    cache_read: Option<f64> = .None
+    cache_write: Option<f64> = .None
+    reasoning: Option<f64> = .None
+}
+
+/// What an agent says about one turn.
+@derive(std.Eq, std.Show)
+priv struct Usage {
+    parser: UsageParser
+    session_id: Option<str>
+    status: UsageStatus
+    agent_turns: Option<f64> = .None
+    tokens: Option<UsageTokens> = .None
+    cost_usd: Option<f64> = .None
+}
+
+/// `usageParser(name)`: reads what an agent used out of its output, which comes in pieces of any size.
+priv struct UsageReader {
+    parser: UsageParser
+    /// The line, or for the forms with one document the output, that is not complete yet.
+    pending: Vec<u8> = []
+    /// Whether that one is too long to be read.
+    dropped: bool = false
+    session_id: Option<str> = .None
+    result: Option<std.json.Value> = .None
+    recognised: bool = false
+    completed: bool = false
+    failed: bool = false
+    sums: UsageTokens = UsageTokens {}
+}
+
+priv fn reads_lines(parser: UsageParser) -> bool {
+    match parser {
+        .ClaudeJson | .GeminiJson => false,
+        .ClaudeStreamJson | .CodexJsonl | .GeminiStreamJson => true,
+    }
+}
+
+/// `feed`: takes the next piece of the output.
+priv fn feed_usage(mut r: UsageReader, bytes: [u8]) {
+    if !reads_lines(r.parser) { return keep_usage_bytes(mut r, bytes) }
+    let start: u64 = 0
+    for i in 0..bytes.len {
+        if bytes[i] != '\n' { continue }
+        keep_usage_bytes(mut r, bytes[start..i])
+        end_usage_line(mut r)
+        start = i + 1
+    }
+    keep_usage_bytes(mut r, bytes[start..])
+}
+
+priv fn keep_usage_bytes(mut r: UsageReader, bytes: [u8]) {
+    if r.dropped { return }
+    if r.pending.len() + bytes.len > MAX_USAGE_BYTES {
+        r.dropped = true
+        r.pending.clear()
+        return
+    }
+    r.pending.push_bytes(bytes)
+}
+
+priv fn end_usage_line(mut r: UsageReader) {
+    let line: Option<std.json.Value> = if r.dropped { .None } else { parse_js_loosely(decoded(r.pending)) }
+    r.pending.clear()
+    r.dropped = false
+    if line is .Some(value) && value.is_object() { note_usage_line(mut r, value) }
+}
+
+priv fn note_usage_line(mut r: UsageReader, value: std.json.Value) {
+    match r.parser {
+        .ClaudeStreamJson => note_claude_line(mut r, value),
+        .CodexJsonl => note_codex_line(mut r, value),
+        .GeminiStreamJson => note_gemini_line(mut r, value),
+        .ClaudeJson | .GeminiJson => (),
+    }
+}
+
+/// `finish`: what the output said, or none when it is not of the form that was expected. `exit_code` is
+/// the one of the agent.
+priv fn finish_usage(mut r: UsageReader, exit_code: u64) -> Option<Usage> {
+    if reads_lines(r.parser) {
+        end_usage_line(mut r)
+        return match r.parser {
+            .ClaudeStreamJson => claude_stream_usage(r),
+            .CodexJsonl => codex_usage(r),
+            _ => gemini_stream_usage(r, exit_code),
+        }
+    }
+    if r.dropped { return .None }
+    let .Some(value) = parse_js_loosely(decoded(r.pending)) else { return .None }
+    if !value.is_object() { return .None }
+    if r.parser is .ClaudeJson { if is_claude_result(value) { .Some(claude_usage(r.parser, value)) } else { .None } } else { gemini_usage(value, exit_code) }
+}
+
+priv fn note_claude_line(mut r: UsageReader, value: std.json.Value) {
+    if says(value, "type", "system") && says(value, "subtype", "init") && r.session_id.is_none() { r.session_id = text_member(value, "session_id") }
+    if is_claude_result(value) { r.result = .Some(copied(value)) }
+}
+
+priv fn claude_stream_usage(r: UsageReader) -> Option<Usage> {
+    if r.result is .Some(result) {
+        let usage = claude_usage(r.parser, result)
+        if usage.session_id.is_none() { usage.session_id = r.session_id.clone() }
+        return .Some(usage)
+    }
+    if r.session_id.is_none() { return .None }
+    .Some(Usage { parser: r.parser, session_id: r.session_id.clone(), status: .Unknown })
+}
+
+priv fn is_claude_result(value: std.json.Value) -> bool {
+    says(value, "type", "result")
+}
+
+priv fn claude_usage(parser: UsageParser, result: std.json.Value) -> Usage {
+    let subtype = text_member(result, "subtype") ?? ""
+    let fine = field(result, "is_error") is .Some(flag) && flag is .Bool(failed) && !failed
+    let status: UsageStatus = match subtype {
+        "success" if fine => .Finished,
+        "error_max_turns" => .TurnLimit,
+        "error_max_budget_usd" => .BudgetLimit,
+        _ => .Error,
+    }
+    Usage { parser, session_id: text_member(result, "session_id"), status, agent_turns: count_member(result, "num_turns"), tokens: claude_tokens(result), cost_usd: amount_member(result, "total_cost_usd") }
+}
+
+/// The tokens of every model together, or those of `usage` in a result that lists no models.
+priv fn claude_tokens(result: std.json.Value) -> Option<UsageTokens> {
+    if object_member(result, "modelUsage") is .Some(models) {
+        let own = object_members(models)
+        if own.is_empty() { return .None }
+        return .Some(UsageTokens {
+            input: summed_members(own, "inputTokens"),
+            output: summed_members(own, "outputTokens"),
+            cache_read: summed_members(own, "cacheReadInputTokens"),
+            cache_write: summed_members(own, "cacheCreationInputTokens"),
+        })
+    }
+    let .Some(usage) = object_member(result, "usage") else { return .None }
+    .Some(UsageTokens {
+        input: count_member(usage, "input_tokens"),
+        output: count_member(usage, "output_tokens"),
+        cache_read: count_member(usage, "cache_read_input_tokens"),
+        cache_write: count_member(usage, "cache_creation_input_tokens"),
+    })
+}
+
+priv fn note_codex_line(mut r: UsageReader, value: std.json.Value) {
+    let .Some(kind) = text_member(value, "type") else { return }
+    if !CODEX_EVENTS.any({ known => known == kind }) && !kind.starts_with(CODEX_ITEM_PREFIX) { return }
+    r.recognised = true
+    if kind == "thread.started" && r.session_id.is_none() { r.session_id = text_member(value, "thread_id") }
+    if kind == "turn.failed" || kind == "error" { r.failed = true }
+    if kind != "turn.completed" { return }
+    r.completed = true
+    let .Some(usage) = object_member(value, "usage") else { return }
+    r.sums.input = added_count(r.sums.input, usage, "input_tokens")
+    r.sums.cache_read = added_count(r.sums.cache_read, usage, "cached_input_tokens")
+    r.sums.output = added_count(r.sums.output, usage, "output_tokens")
+    r.sums.reasoning = added_count(r.sums.reasoning, usage, "reasoning_output_tokens")
+}
+
+priv fn codex_usage(r: UsageReader) -> Option<Usage> {
+    if !r.recognised { return .None }
+    let tokens = r.sums.clone()
+    tokens.input = uncached_input(r.sums.input, r.sums.cache_read)
+    let status: UsageStatus = if r.failed { .Error } else if r.completed { .Finished } else { .Unknown }
+    .Some(Usage { parser: r.parser, session_id: r.session_id.clone(), status, tokens: if r.completed { .Some(tokens) } else { .None } })
+}
+
+priv fn note_gemini_line(mut r: UsageReader, value: std.json.Value) {
+    if says(value, "type", "init") && !r.recognised {
+        r.recognised = true
+        r.session_id = text_member(value, "session_id")
+    }
+    if says(value, "type", "result") { r.result = .Some(copied(value)) }
+}
+
+priv fn gemini_stream_usage(r: UsageReader, exit_code: u64) -> Option<Usage> {
+    let late = exit_code == GEMINI_TURN_LIMIT_EXIT
+    let .Some(result) = r.result else {
+        if !r.recognised { return .None }
+        return .Some(Usage { parser: r.parser, session_id: r.session_id.clone(), status: if late { .TurnLimit } else { .Unknown } })
+    }
+    let tokens = UsageTokens {}
+    if object_member(result, "stats") is .Some(stats) {
+        tokens.cache_read = count_member(stats, "cached")
+        tokens.input = uncached_input(count_member(stats, "input_tokens"), tokens.cache_read)
+        tokens.output = count_member(stats, "output_tokens")
+    }
+    let status: UsageStatus = if late { .TurnLimit } else if says(result, "status", "error") { .Error } else if says(result, "status", "success") { .Finished } else { .Unknown }
+    .Some(Usage { parser: r.parser, session_id: r.session_id.clone(), status, tokens: .Some(tokens) })
+}
+
+priv fn gemini_usage(value: std.json.Value, exit_code: u64) -> Option<Usage> {
+    let stats = object_member(value, "stats")
+    if stats.is_none() && field(value, "response").is_none() { return .None }
+    let models: Vec<std.json.Value> = []
+    if stats is .Some(own) && object_member(own, "models") is .Some(listed) {
+        for model in object_members(listed) {
+            if object_member(model, "tokens") is .Some(tokens) { models.push(copied(tokens)) }
+        }
+    }
+    let tokens = UsageTokens { input: summed_members(models, "input"), output: summed_members(models, "candidates"), cache_read: summed_members(models, "cached"), reasoning: summed_members(models, "thoughts") }
+    let status: UsageStatus = if exit_code == GEMINI_TURN_LIMIT_EXIT { .TurnLimit } else if !is_missing(field(value, "error")) || exit_code != 0 { .Error } else { .Finished }
+    .Some(Usage { parser: .GeminiJson, session_id: text_member(value, "session_id"), status, tokens: if models.is_empty() { .None } else { .Some(tokens) } })
+}
+
+/// Whether the member `key` of `value` is the text `text`.
+priv fn says(value: std.json.Value, key: str, text: str) -> bool {
+    field(value, key) is .Some(own) && own is .Str(given) && given == text
+}
+
+priv fn text_member(value: std.json.Value, key: str) -> Option<str> {
+    if field(value, key) is .Some(own) && own is .Str(text) { .Some(text.clone()) } else { .None }
+}
+
+priv fn object_member(value: std.json.Value, key: str) -> Option<view std.json.Value> from { value } {
+    let own = field(value, key)
+    if own is .Some(given) && given.is_object() { own } else { .None }
+}
+
+/// The members of `value` that are objects.
+priv fn object_members(value: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    if value is .Object { values, .. } {
+        for i in 0..values.len() { if values[i].is_object() { out.push(copied(values[i])) } }
+    }
+    out
+}
+
+/// A finite number from 0 on.
+priv fn amount_member(value: std.json.Value, key: str) -> Option<f64> {
+    let .Some(own) = field(value, key) else { return .None }
+    let .Number(number) = own else { return .None }
+    let x = js_number_value(number.text)
+    if x.is_finite() && x >= 0.0 { .Some(x) } else { .None }
+}
+
+/// The same without a fraction.
+priv fn count_member(value: std.json.Value, key: str) -> Option<f64> {
+    let amount = amount_member(value, key)
+    if amount is .Some(x) && x.trunc() == x { amount } else { .None }
+}
+
+/// `sum` and the count `key` of `value`; `sum` as it is when there is no such count.
+priv fn added_count(sum: Option<f64>, value: std.json.Value, key: str) -> Option<f64> {
+    let .Some(next) = count_member(value, key) else { return sum }
+    .Some((sum ?? 0.0) + next)
+}
+
+priv fn summed_members(items: [std.json.Value], key: str) -> Option<f64> {
+    let sum: Option<f64> = .None
+    for item in items { sum = added_count(sum, item, key) }
+    sum
+}
+
+/// The input that did not come from the cache, for agents that count both together.
+priv fn uncached_input(input: Option<f64>, cached: Option<f64>) -> Option<f64> {
+    let .Some(all) = input else { return .None }
+    let left = all - (cached ?? 0.0)
+    .Some(if left > 0.0 { left } else { 0.0 })
+}
+
+/// `usage` as the ledger holds it.
+priv fn usage_json(usage: Usage) -> std.json.Value {
+    js_object([
+        ("agentTurns", optional_number_json(usage.agent_turns)),
+        ("costUsd", optional_number_json(usage.cost_usd)),
+        ("parser", clikit.str_json(name_of(USAGE_PARSERS, usage.parser))),
+        ("sessionId", clikit.opt_json(usage.session_id)),
+        ("status", clikit.str_json(name_of(USAGE_STATUSES, usage.status))),
+        ("tokens", if usage.tokens is .Some(own) { usage_tokens_json(own) } else { std.json.Value.Null }),
+    ])
+}
+
+priv fn usage_tokens_json(tokens: UsageTokens) -> std.json.Value {
+    js_object([
+        ("cacheRead", optional_number_json(tokens.cache_read)),
+        ("cacheWrite", optional_number_json(tokens.cache_write)),
+        ("input", optional_number_json(tokens.input)),
+        ("output", optional_number_json(tokens.output)),
+        ("reasoning", optional_number_json(tokens.reasoning)),
+    ])
+}
+
+priv fn optional_number_json(x: Option<f64>) -> std.json.Value {
+    if x is .Some(given) { number_json(given) } else { std.json.Value.Null }
+}

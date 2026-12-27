@@ -23,16 +23,22 @@ priv fn trust_act(mut s: TrustStory, name: str, words: [str]) -> Option<std.json
         "clock" => { s.clock_ms = std.num.parse_i64(first) ?? 0 },
         "environment" => { s.variable = if words.len > 0 { .Some(first) } else { .None } },
         "home" => { s.home = first },
-        "sh" => provide { std.sys.Env.Fixed(fixture_env(s.dir, [])?) } { build_fixture(s.dir, std.text.join(words.to_vec(), " "))? },
+        "sh" => provide { std.sys.Env.Fixed(fixture_env(s.dir, [])?) } {
+            require_own_home(s.dir)?
+            build_fixture(s.dir, std.text.join(words.to_vec(), " "))?
+        },
         "put" => put_word(s, place, words[1..])?,
-        "remove" => std.sys.Fs.remove_tree(place) ?? (),
+        "remove" => {
+            require_inside(s.dir, place)?
+            std.sys.Fs.remove_tree(place) ?? ()
+        },
         "link" => std.sys.Fs.symlink(first, std.path.join(s.dir, words[1]))?,
         _ => {
             let vars: Vec<(str, str)> = [("HOME", "${s.dir}/${s.home}")]
             if s.variable is .Some(value) { vars.push((TRUST_VARIABLE, value.clone())) }
             let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(fixture_env(s.dir, vars)?), std.sys.Clock.Test, JsonConsole } {
                 std.sys.Clock.Test.advance(std.time.millis(s.clock_ms))
-                assert trust_directory()?.starts_with("${s.dir}/")
+                require_own_home(s.dir)?
                 trust_answer(mut s, place, name, words)?
             }
             return answer
@@ -42,7 +48,8 @@ priv fn trust_act(mut s: TrustStory, name: str, words: [str]) -> Option<std.json
 }
 
 /// Writes `words` to `path`, with `\n` as a line end and `<dir>` as the directory of the story.
-priv fn put_word(s: TrustStory, path: str, words: [str]) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn put_word(s: TrustStory, path: str, words: [str]) needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    require_inside(s.dir, path)?
     std.sys.Fs.make_dir_all(dir_name(path))?
     write_in_place(path, std.text.join(words.to_vec(), " ").replace("\\n", "\n").replace("<dir>", s.dir))?
 }

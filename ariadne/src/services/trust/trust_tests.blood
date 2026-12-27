@@ -528,8 +528,9 @@ test "trust: a grant and a status start no program" {
         let dir = real_path(t.path())?
         let root = std.path.join(dir, "main")
         put("$root/.ari/config.json", TRUST_BASE)?
-        build_fixture(root, "git init -q")?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { build_fixture(root, "git init -q")? }
         provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            require_own_home(dir)?
             let config = read_ari_config(root)?
             let shown = trust_status(root, config)?
             assert shown.state is .Untrusted && shown.repository == .Some("$root/.git")

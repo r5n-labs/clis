@@ -1,0 +1,93 @@
+namespace ariadne
+
+priv const SIGNING_SETUP_HINT: str = "Set git up to sign with SSH as for signed commits (gpg.format ssh, user.signingkey, user.email), then run the command again"
+
+/// `SignedDecision`: the text that was signed, and the entry of the record for it.
+@derive(std.Eq, std.Show)
+priv struct SignedDecision {
+    payload: str
+    entry: SignatureEntry
+}
+
+/// `Decision`: the record before and after a decision, whose event is the newest one.
+priv struct Decision {
+    prior: TaskRecord
+    applied: TaskRecord
+    kind: DecisionKind
+}
+
+/// `DecisionSigner`: the key of the user, for decisions that have to be signed. `summary` says before the
+/// question what will happen.
+@derive(std.Eq, std.Show)
+priv struct DecisionSigner {
+    summary: str
+    policy: DecisionPolicy
+    setup: SigningSetup
+}
+
+/// `SigningInput`: the task that a person decides about. `signer` is what `decision_signer` gave before
+/// they were asked.
+priv struct SigningInput {
+    root: str
+    config: AriConfig
+    record: TaskRecord
+    kind: DecisionKind
+    signer: Option<DecisionSigner> = .None
+}
+
+/// `decisionSigner`: the signer for a decision about the task `id`, or `.None` when nothing has to be
+/// signed. It fails with the tag `DecisionSigningUnavailable` when git cannot sign.
+priv fn decision_signer(root: str, id: str) -> Option<DecisionSigner> needs { UserPlaces } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let policy = decision_policy(root, config, read_task(root, id, config)?.task.record)?
+    if !policy.required { return .None }
+    match signing_setup(root)? {
+        .Ready(setup) => .Some(DecisionSigner { summary: "Sign it with ${setup.program} and the key ${setup.key_type} ${setup.fingerprint} as ${setup.principal}.", policy, setup: setup.clone() }),
+        .Unready(why) => fail signing_unavailable(policy, "git cannot sign with SSH here: $why"),
+    }
+}
+
+/// `signedDecision`: signs what `apply` makes of the record, or gives `.None` when nothing has to be
+/// signed. Nothing is written yet; `seal_decision` puts it into the record.
+priv fn signed_decision(input: SigningInput, apply: TaskRecord -> TaskRecord fails E) -> Option<SignedDecision> needs { DecisionSigning } fails { clikit.Fault, E } {
+    let decision = Decision { applied: apply(input.record)?, prior: input.record.clone(), kind: input.kind }
+    if input.signer is .Some(signer) { return .Some(signed_by(signer, decision)?) }
+    let policy = decision_policy(input.root, input.config, input.record)?
+    if policy.required { fail signing_unavailable(policy, "nothing signed this decision") }
+    .None
+}
+
+/// `sealDecision`: `fresh` with the decision that `apply` makes and its signature. It fails with the tag
+/// `ApproveTaskChanged` when the task changed after the signing, because the signature is for another
+/// record then.
+priv fn seal_decision(fresh: TaskRecord, signed: Option<SignedDecision>, kind: DecisionKind, apply: TaskRecord -> TaskRecord fails E) -> TaskRecord fails { clikit.Fault, E } {
+    let applied = apply(fresh)?
+    let .Some(own) = signed else { return applied }
+    if decision_payload(applied, kind, own.entry.signer, fresh)? == own.payload { return with_signature(applied, own.entry) }
+    fail clikit.fault(
+        "ApproveTaskChanged",
+        "Task \"${applied.id}\" changed while the decision was signed, so nothing was recorded",
+        "Look at the task with 'ari task ${applied.id}', then run the command again",
+    )
+}
+
+/// `sign` of a `DecisionSigner`: signs `decision` and checks at once that everybody will accept it.
+priv fn signed_by(signer: DecisionSigner, decision: Decision) -> SignedDecision needs { DecisionSigning } fails { clikit.Fault } {
+    let policy = signer.policy
+    let setup = signer.setup
+    let payload = decision_payload(decision.applied, decision.kind, setup.principal, decision.prior)?
+    let signature = sign_decision(setup, payload)?
+    let history = decision.applied.history
+    let entry = SignatureEntry { at: history[history.len() - 1].at.clone(), kind: decision.kind, payload: payload.clone(), signature, signer: setup.principal.clone() }
+    let check = verify_signature(SignatureQuery { entry: entry.clone(), allowed_signers: policy.signers.clone(), label: policy.label.clone() })?
+    if check.ok { return SignedDecision { payload, entry } }
+    fail clikit.fault(
+        "DecisionSignerNotAllowed",
+        "your signing key ${setup.fingerprint} is not listed for ${setup.principal} in $ALLOWED_SIGNERS_PATH of ${policy.label}: ${check.reason}",
+        "Ask a maintainer to add '${setup.principal} namespaces=\"$DECISION_NAMESPACE\" ${setup.public_key}' to $ALLOWED_SIGNERS_PATH, or sign with a listed key",
+    )
+}
+
+priv fn signing_unavailable(policy: DecisionPolicy, detail: str) -> clikit.Fault {
+    clikit.fault("DecisionSigningUnavailable", "decisions.signing is required by ${policy.label}, but $detail", SIGNING_SETUP_HINT)
+}

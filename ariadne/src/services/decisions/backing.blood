@@ -1,0 +1,93 @@
+namespace ariadne
+
+/// `BackingProblem`: why nothing backs a decision.
+@derive(std.Eq, std.Show)
+priv enum DecisionProblem {
+    Missing,
+    /// The members of the payload that differ.
+    Mismatch(Vec<str>),
+    Invalid { reason: str, signer: str },
+}
+
+/// `Backing`: the signature behind a decision. With a problem it is the first one that was tried, when
+/// there was one.
+@derive(std.Eq, std.Show)
+priv struct DecisionBacking {
+    entry: Option<SignatureEntry> = .None
+    problem: Option<DecisionProblem> = .None
+}
+
+/// `DecisionAt`: a decision in the history of a task, and its place there.
+@derive(std.Eq, std.Show)
+priv struct DecisionAt {
+    index: u64
+    kind: DecisionKind
+    event: HistoryEvent
+}
+
+/// `JudgedDecision`.
+@derive(std.Eq, std.Show)
+priv struct JudgedDecision {
+    at: DecisionAt
+    backing: DecisionBacking
+}
+
+/// `backingOf`: the first signature of the event `index` of `record` that says what the record says and
+/// that `verify` accepts.
+priv fn backing_of(record: TaskRecord, index: u64, kind: DecisionKind, options: DecisionMatch, verify: SignatureEntry -> SignatureCheck fails E) -> DecisionBacking fails E {
+    let first: Option<DecisionBacking> = .None
+    let entries: Vec<SignatureEntry> = if record.signatures is .Some(own) { own.clone() } else { [] }
+    for entry in entries {
+        if entry.kind != kind || payload_index(entry) != .Some(index) { continue }
+        let names = decision_problems(entry, record, options)
+        let problem: DecisionProblem = if names.is_empty() {
+            let check = verify(entry)?
+            if check.ok { return DecisionBacking { entry: .Some(entry.clone()) } }
+            .Invalid { reason: check.reason, signer: entry.signer.clone() }
+        } else {
+            .Mismatch(names)
+        }
+        if first.is_none() { first = .Some(DecisionBacking { entry: .Some(entry.clone()), problem: .Some(problem) }) }
+    }
+    first ?? DecisionBacking { problem: .Some(.Missing) }
+}
+
+/// `judgedDecisions`: what `judge` says about each decision of `record`, the newest first, with the values
+/// that were in force after it. Those are known as far back as every accepted contract is signed, and up
+/// to the start of the task. The result is in the order of the history.
+priv fn judged_decisions(record: TaskRecord, judge: (DecisionAt, Option<DecisionInForce>) -> DecisionBacking fails E) -> Vec<JudgedDecision> fails E {
+    let start = start_index(record.history)
+    let out: Vec<JudgedDecision> = []
+    let in_force: Option<DecisionInForce> = .Some(in_force_of(record))
+    for i in 0..record.history.len() {
+        let index = record.history.len() - 1 - i
+        if start == .Some(index) { in_force = .None }
+        let event = record.history[index].clone()
+        let .Some(kind) = decision_kind_of(event.type_) else { continue }
+        let at = DecisionAt { index, kind, event }
+        let backing = judge(at, in_force)?
+        if kind is .Contract { in_force = if backing.problem.is_none() && backing.entry is .Some(entry) { prior_in_force(entry) } else { .None } }
+        out.push(JudgedDecision { at, backing })
+    }
+    out.reverse()
+    out
+}
+
+/// `backingReason`.
+priv fn backing_reason(problem: DecisionProblem) -> str {
+    match problem {
+        .Missing => "no signatures entry backs it",
+        .Mismatch(names) => "it does not match the signed payload: ${std.text.join(names, ", ")}",
+        .Invalid { reason, .. } => reason.clone(),
+    }
+}
+
+/// `approvalIndex`: the event of the history that recorded `approval`.
+priv fn approval_index(record: TaskRecord, approval: Approval) -> Option<u64> {
+    let (stage, by): (Option<str>, Option<str>) = (.Some(approval.stage.clone()), .Some(approval.by.clone()))
+    for i in 0..record.history.len() {
+        let event = record.history[i]
+        if event.type_ is .Approved && event.stage == stage && event.at == approval.at && event.by == by { return .Some(i) }
+    }
+    .None
+}

@@ -13,7 +13,12 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
+/// - `agent <directory> <case>` runs the stand-in for an agent that `<case>` describes.
+/// - `environment` prints every variable that it got as JSON, sorted, and `passed` those that ari would
+///   pass on.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
+/// - `sign <program> <key> [<file>]` signs a text and writes the signature to the file. It and `trust`
+///   refuse to start unless the home lies in the working directory, a fixture.
 /// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
@@ -41,9 +46,19 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
             require_terminal("ari example", "remove", "removing")?
             std.sys.Stdio.eprintln("allowed")
         },
+        "agent" => std.sys.Stdio.eprintln(run_agent_case(parse_js_loosely(args[2]) ?? std.json.Value.Null, args[1])?),
+        "environment" => std.sys.Stdio.write_out(std.bytes.of_str(environment_line())) ?? (),
+        "passed" => std.sys.Stdio.eprintln(compact_json(texts_json(own_environment().map({ v => "${v.0}=${v.1}" })))),
         "clean" => clean_up_after(args[1])?,
+        "sign" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            help_with_signing(args[1..])?
+        },
+        "trust" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            return help_with_trust(args[1..])?
+        },
         "regression" => judge_regression(args[1], args[2], args[3])?,
-        "trust" => return help_with_trust(args[1..])?,
         _ => fail plain_fault("No helper ${args[0]}"),
     }
     0
@@ -165,4 +180,12 @@ priv fn clean_up_after(directory: str) needs { Programs, std.sys.Random } fails 
 
 priv fn note_clean_up(directory: str) needs { Programs } {
     provide { Interrupts.Unheard } { let _ = run_program(Program { argv: ["sh", "-c", "sleep 0.1; ls >cleaned", "sh"], cwd: directory.clone() }) ?? Ran { exit: .Unknown, stdout: std.bytes.Bytes.new(), stderr: std.bytes.Bytes.new() } }
+}
+
+/// Every entry of the environment, two with the same name included.
+priv fn environment_line() -> str needs { std.sys.Env } {
+    let out: Vec<str> = []
+    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) { out.push("${std.text.from_utf8_lossy(e.key.view_of())}=${std.text.from_utf8_lossy(e.value.view_of())}") }
+    out.sort()
+    compact_json(texts_json(out))
 }

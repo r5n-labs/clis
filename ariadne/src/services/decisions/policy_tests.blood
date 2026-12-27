@@ -1,0 +1,57 @@
+namespace ariadne
+
+/// Configurations that TypeScript takes and this version refuses, without the rule about signatures.
+priv const REFUSED_HERE: [str; 3] = [
+    "\"context\":{\"briefBytes\":1e300}",
+    "\"routing\":{\"default\":\"constructor\"}",
+    "\"testGlobs\":[\"src/*(a|!())\"]",
+]
+
+test "decision: a base whose configuration only this version refuses turns no signature off" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let s = decision_story(real_path(t.path())?)?
+        let _ = decision_story_lines(mut s, DECISION_START)?
+        for member in REFUSED_HERE {
+            for rule in ["\"decisions\":{\"signing\":\"required\"},", "\"decisions\":{\"signing\":\"off\"},", "\"decisions\":{},", ""] {
+                let told = decision_story_lines(mut s, [
+                    "put main/.ari/config.json {$rule$member}",
+                    "sh cd main; git add -A; git commit -qm refused",
+                    "put main/.ari/config.json {}",
+                    "task main one 2026-01-05T10:00:00.000Z HEAD",
+                    "policy main one",
+                    "approve main one 2026-01-05T10:01:00.000Z signed design",
+                ])?
+                if rule.contains("required") {
+                    assert told[9].starts_with("refused \"Invalid config: ") && told[11] == told[9]
+                } else {
+                    assert told[9] == "ok {\"label\":\"the working tree\",\"required\":false,\"signers\":${js_string(working_signers("${s.dir}/main")? ?? "")}}"
+                    assert told[11] == "ok {\"count\":null,\"signed\":null,\"summary\":null}"
+                }
+            }
+        }
+    }
+}
+
+test "decision: the time of a decision is read as ari writes it, and in no other form" {
+    assert verify_time("2026-01-05T10:02:03.004Z") == .Some("20260105100203")
+    assert verify_time("2024-02-29T23:59:59.999Z") == .Some("20240229235959")
+    assert verify_time("2000-02-29T00:00:00.000Z").is_some() && verify_time("2026-12-31T00:00:00.000Z").is_some() && verify_time("2026-04-30T00:00:00.000Z").is_some()
+    for text in [
+        "", "2026-01-05", "2026-01-05T10:02:03Z", "2026-01-05T10:02:03.004", "2026-01-05T10:02:03.004+00:00", "2026-01-05 10:02:03.004Z", "2026-01-05T10:02:03.004Z ", "+002026-01-05T10:02:03.004Z",
+        "2026-00-05T10:02:03.004Z", "2026-13-05T10:02:03.004Z", "2026-01-00T10:02:03.004Z", "2026-01-32T10:02:03.004Z", "2026-02-29T10:02:03.004Z", "1900-02-29T10:02:03.004Z", "2026-04-31T10:02:03.004Z",
+        "2026-06-31T10:02:03.004Z", "2026-09-31T10:02:03.004Z", "2026-11-31T10:02:03.004Z", "2026-01-05T24:00:00.000Z", "2026-01-05T10:60:03.004Z", "2026-01-05T10:02:60.004Z", "2026-01-05T10:02:03,004Z", "2026-01-05T1\u{A0}:2:03.004Z",
+    ] {
+        assert verify_time(text) == .None
+    }
+}
+
+test "decision: a payload with half a surrogate pair backs nothing" {
+    let payload = "{\"at\":\"a\",\"base\":null,\"by\":\"\\ud800\",\"index\":0,\"kind\":\"stage\"}\n"
+    let entry = SignatureEntry { kind: .Stage, at: "a", signer: "a", payload: payload.clone(), signature: "" }
+    let record = new_record("one", "a")
+    assert payload_index(entry) == .None && decision_problems(entry, record, DecisionMatch {}) == ["payload"]
+    entry.payload = payload.replace("\\ud800", "a")
+    assert payload_index(entry) == .Some(0)
+}
