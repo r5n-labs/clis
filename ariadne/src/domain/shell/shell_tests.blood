@@ -28,9 +28,9 @@ priv const CAT_LINES: [str; 51] = [
     "\\$$(cat <<'EOF'\n$$x\nEOF\n)", "\\$$(cat <<'EOF'\n$$x\nEOF\n)x", "$$$$(cat <<'EOF'\n$$x\nEOF\n)(", "$$\\x(", "$$\\🧵(", "$$\\\\(", "\\\\$$x", "\\`", "\\\\`", "$$(cat <<'A'\n1\nA\n)$$(cat <<'B'\n`2`\nB\n)", "$$(cat <<'A'\n1\nA\n)`", "a\\\nb\\qc\\\"d", "$$(cat <<-'EOF'\n\t$$x\n\tEOF\n)", "$$(cat <<EOF\nEOF\nEOF\n)",
     "$$(cat <<EOF", "$$(cat <<'EOF", "$$(cat <<'EOF'", "$$(cat <<EOF\n", "$$(cat <<EOF\na\nEOF", "$$(cat <<EOF\na\nEOF\n", "$$(cat <<", "$$(cat <<-", "$$(cat << ", "$$(cat <<'", "$$(cat <", "\\🧵\\ż\\🧵\\", "\\a🧵\\\"ż",
 ]
-priv const SHELL_LINES: [str; 44] = [
+priv const SHELL_LINES: [str; 49] = [
     "", " ", "\n", ";", "ls", "ls -la  /tmp\tx", "a && b || c; d & e | f |& g", "a;;b", "(cd x && ls)", "`ls`", "a `b c` d", "$$(a)", "$$((1 + 2))", "((x = (1) + 2))", "((x = ((1))))", "((x\n))", "(( ))", "(()", "echo a#b #c\nd", "echo `#x`", "a;#x\nb", "a&#x", "a(#x", "a<#x", "'a'#b", "\\#a #b",
-    "a > b 2>c 3>>d &>e >|f >&g <h <>i 4<j", "a2>b", "a 2>&1 >&2x >& 3 <&- >&-x 1>&2-", "a>b>c", "a >'b c' \"d e\"", "> x", "a <(b) >(c) 2>(d)", "~ a~ \"\"~ ~/x \\~", "'' \"\" a''b", "'a", "\"a", "\"a\\", "a\\", "a\\\nb", "'a\\'b", "\u{A0}a\u{2028}b\u{3000}c d", "{\u{2028}a} {a {} a{", "x=1 y+=2 cmd",
+    "a > b 2>c 3>>d &>e >|f >&g <h <>i 4<j", "a2>b", "a 2>&1 >&2x >& 3 <&- >&-x 1>&2-", "a>b>c", "a >'b c' \"d e\"", "> x", "a <(b) >(c) 2>(d)", "~ a~ \"\"~ ~/x \\~", "'' \"\" a''b", "'a", "\"a", "\"a\\", "a\\", "a\\\nb", "'a\\'b", "\u{A0}a\u{2028}b\u{3000}c d", "{\u{2028}a} {a {} a{", "x=1 y+=2 cmd", "a {b\u{2028}c", "a {\u{2028}b", "a {\u{2029}", "a {", "a {\r",
 ]
 
 priv fn shell_command_json(c: ShellCommand) -> std.json.Value {
