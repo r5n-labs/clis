@@ -6,7 +6,7 @@ priv const HOME_SUFFIX: str = ".home"
 /// a new version.
 priv const HOME_STEPS: str = r#"
 ["vars",{"HOME":"<root>.home","GIT_CONFIG_GLOBAL":"<root>/../.gitconfig","ARI_UPDATE_CHECK":"0"}]
-["sh","mkdir -p \"$$HOME\""]
+["sh","mkdir -p \"$HOME\""]
 "#
 
 /// The home of the user in a story, once it is clear that it is the one beside `root`.
