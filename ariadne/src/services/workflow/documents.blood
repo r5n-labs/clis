@@ -139,6 +139,15 @@ priv fn ready_task_json(task: Task) -> std.json.Value {
     js_object([("id", clikit.str_json(task.contract.id)), ("status", clikit.str_json(name_of(TASK_STATUSES, task.record.status)))])
 }
 
+/// The document of `ari task <id> --start`.
+priv fn started_task_json(started: StartedTask) -> std.json.Value {
+    let record = started.task.record
+    js_object([
+        ("base", clikit.opt_json(record.base)), ("id", clikit.str_json(record.id)), ("instruction", clikit.str_json(started.next.instruction)), ("stage", clikit.str_json(started.next.stage)),
+    ])
+}
+
+
 /// The document of `ari task <id> --block`.
 priv fn blocked_task_json(blocked: BlockedTask) -> std.json.Value {
     let record = blocked.task.record

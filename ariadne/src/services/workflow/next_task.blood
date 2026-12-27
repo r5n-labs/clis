@@ -1,0 +1,55 @@
+namespace ariadne
+
+/// What the pointer of this worktree leads to.
+priv enum PointedTask {
+    Nothing,
+    Read(Task),
+    Unreadable(InvalidTask),
+}
+
+/// `next`: the one thing to do next in this worktree. The task that it holds comes first; only without one
+/// do the others count, and of those only the ones that nobody else holds or finished.
+priv fn next_action_for(root: str) -> NextAction needs { Programs } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let active = read_active(workspace.state)?
+    let own: PointedTask = if active is .Some(pointer) { pointed_task(workspace, pointer.task)? } else { .Nothing }
+    match own {
+        .Unreadable(invalid) => return next_action(NextInput { active, tasks: [], invalid: [invalid.clone()], packs: workspace.packs.clone() }),
+        .Read(task) => if is_occupying(task) { return next_action(NextInput { active, tasks: [task.clone()], packs: workspace.packs.clone() }) },
+        .Nothing => {},
+    }
+    let listing = list_tasks(root, workspace.config)?
+    let done = done_on_branch(root, workspace.config.run.branch)?
+    let claimed: Set<str> = Set.new()
+    for id in claims_elsewhere(root)?.keys_view() { let _ = claimed.insert(id.clone()) }
+    for task in listing.tasks {
+        if !(task.record.status is .Done) && done.contains(task.contract.id) { let _ = claimed.insert(task.contract.id.clone()) }
+    }
+    let uncovered_locks = uncovered_lock_globs(root, listing.tasks)?
+    next_action(NextInput { active, claimed, invalid: listing.invalid.clone(), packs: workspace.packs.clone(), tasks: listing.tasks.clone(), uncovered_locks })
+}
+
+/// `pointedTask`: the task `id`, or why ari cannot read it.
+priv fn pointed_task(workspace: Workspace, id: str) -> PointedTask needs { std.sys.Fs } fails { clikit.Fault } {
+    if !task_ids(workspace.root)?.contains(id) { return .Nothing }
+    match (try read_task(workspace.root, id, workspace.config)) {
+        .Ok(stored) => .Read(stored.task.clone()),
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            .Unreadable(InvalidTask { id: id.clone(), problem: f.message.clone(), hint: f.hint.clone() })
+        },
+    }
+}
+
+/// `uncoveredLockGlobs`: for each task that is ready, the first glob of its lock that matches no file.
+priv fn uncovered_lock_globs(root: str, tasks: [Task]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    let globs: Vec<str> = []
+    for task in tasks { if task.record.status is .Ready { globs.append_move(task.contract.lock.clone()) } }
+    let paths = file_hashes(root, globs)?
+    let out: Map<str, str> = Map.new()
+    for task in tasks {
+        if !(task.record.status is .Ready) { continue }
+        if uncovered_lock(task.contract, paths.keys_view()) is .Some(glob) { out.insert(task.contract.id.clone(), glob.clone()) }
+    }
+    out
+}

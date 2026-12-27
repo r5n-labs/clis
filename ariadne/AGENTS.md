@@ -46,7 +46,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/run_queue/` | the runs that share a repository: leases (`lease.blood`), the lock (`lock.blood`), git in a worktree of the run (`queue_git.blood`), the place of the worktrees (`location.blood`), the branch and what stands on it (`branch.blood`, `tip.blood`), who holds a task (`claims.blood`), and the ari that works on one (`worker.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
-| `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`); the gates of a stage (`gates.blood`) and those that a review or a person decides (`review_gates.blood`); the life of a task: what each step reads first (`workspace.blood`), its start (`create_task.blood`), the end of a stage (`complete.blood`), what a person decides (`decide.blood`) also about a finished task (`done_amendment.blood`), lists and views (`task_lists.blood`) and what the commands print (`documents.blood`) |
+| `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`); the gates of a stage (`gates.blood`) and those that a review or a person decides (`review_gates.blood`); the life of a task: what each step reads first (`workspace.blood`), its contract (`create_task.blood`), its start (`start.blood`), what comes next in a worktree (`next_task.blood`), the end of a stage (`complete.blood`), what a person decides (`decide.blood`) also about a finished task (`done_amendment.blood`), lists and views (`task_lists.blood`) and what the commands print (`documents.blood`) |
 | `services/review/` | the copy for a reviewer (`review_copy.blood`, `copy.blood`), the git that works in it (`copy_git.blood`) and its repository (`isolated_repository.blood`); where argus keeps its state (`argus_state.blood`) and which candidates a reviewer may answer (`argus_offer.blood`) |
 | `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
 | `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`), new entries before they are written (`drafts.blood`), notes, lists, searches and archives (`entries.blood`), and an entry that replaces another (`supersede.blood`) |
@@ -396,6 +396,8 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 | `evaluateStage(input, ledger)` | `evaluate_stage(StageInput { root, task, pack, config }, mut ledger)`; the ledger is an `Option`, and a review writes down in it that it started |
 | `scopedTestHashes`, `reviewedState`, `hashDifferences` | the same names in snake case |
 | `createTask`, `readyTask`, `blockTask`, `resolveTask`, `approveStage`, `amendTask`, `noteOnTask`, `frozenInputsChanged`, `showTask` | the same names in snake case, without the clock; `create_task` takes `CreateOptions`, `amend_task` takes `AmendOptions { onto, signer }` |
+| `startTask(root, id)`, `startDraftTask(root, id)` | `start_task(root, id)`, `start_draft_task(root, id)` give `StartedTask { task, next }`, then `started_task_json` |
+| `nextActionFor(root)` | `next_action_for(root)`, which only reads |
 | `checkActive(root, ledger)`, `completeStage(root, options, ledger)` | `check_active(root, mut ledger)`, `complete_stage(root, CompletionOptions { task, success_only }, mut ledger)` |
 | `listTasks(root, filter)` | `tasks_matching(root, TaskFilter { .. })` |
 | `requireDoneChange` of `services/done-amendment.ts` | `require_done_change(root, config, task, contract_text)` |
@@ -404,19 +406,11 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 | `noteDocument(root, input, readText)` | `note_document(root, NoteInput { .. }) { => .. }`, then `note_document_json`; name the failure of a closure that cannot fail: `note_document<clikit.Fault>` |
 | `contextDocument`, `parseStatuses` | `context_document(root, id, budget)`, then `context_pack_json`; `parse_statuses(values)` |
 
-These are still missing; leave the call out and say so in the contract of your task:
+These wait for the snapshots; leave the call out and say so in the contract of your task:
 
 ```blood
-priv fn start_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
-priv fn start_draft_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
-priv fn next_action_for(root: str) -> NextAction needs { Programs } fails { clikit.Fault }
 priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> FinishedStage needs { Workflow } fails { clikit.Fault }
 priv fn done_document(root: str) -> FinishedStage needs { Workflow } fails { clikit.Fault }
-
-priv struct StartedTask {
-    task: Task
-    next: StageInstruction
-}
 
 /// A completion, and the snapshot that ari made because the stage advanced.
 priv struct FinishedStage {
@@ -431,9 +425,9 @@ priv struct FinishedStage {
 - **The record is read again under its lock.** What a person decided while the gates ran stays: the result of the gates goes into the record as it is then, and is refused when what the gates judged has changed.
 - The ledger is a parameter of its own and `mut`, because `run-loop` reads afterwards which reviews started. `check_document` takes it from the environment; give `.None` where no run is involved.
 - The clock is always `std.sys.Clock`, there is no parameter for it. A test sets it with a layer.
-- Expected failures that a caller tells apart have a tag: `FrozenGatesChanged`, `TaskDoneOnBranch`, `PointerNotRestored`, `TreeChangedDuringGates` and `UnwritableScope`. Compare with the constant, `f.tag == FROZEN_GATES_CHANGED`, never with a text.
+- Expected failures that a caller tells apart have a tag: `FrozenGatesChanged`, `TaskHeldElsewhere`, `TaskDoneOnBranch`, `PointerNotRestored`, `TreeChangedDuringGates` and `UnwritableScope`. Compare with the constant, `f.tag == FROZEN_GATES_CHANGED`, never with a text.
 - Checks that were just evaluated are printed in the order in which TypeScript puts them together, those of a record in the order of their names. `evaluated_gates_json` does the first, `gate_results_json` the second.
-- A story is a list of steps, `["approveStage","one","Ada",false]`, that both versions carry out in a repository of their own (`scripts/reference-tasks.ts`, `task_lines`). After each step it compares the answer or the refusal and every file under `.ari/` and in the state directory. `task_steps_of` reads the short forms, `StoryKind.Commands` compares the git commands too, and `.git/meddle` with `.git/meddle.when` changes something while ari works. Durations are settled to 0 on both sides.
+- A story is a list of steps, `["approveStage","one","Ada",false]`, that both versions carry out in a repository of their own (`scripts/reference-tasks.ts`, `task_lines`). After each step it compares the answer or the refusal and every file under `.ari/` and in the state directory. `task_steps_of` reads the short forms, `StoryKind.Commands` compares the git commands too, `["in","other"]` goes on in the worktree `other` beside the repository and `["in",null]` back in the repository, and `.git/meddle` with `.git/meddle.when` changes something while ari works. Durations are settled to 0 on both sides.
 
 ## Signatures
 
