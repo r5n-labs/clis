@@ -85,7 +85,7 @@ priv fn guard_answer(root: str, local: str, name: str, args: [std.json.Value]) -
         "committedTexts" => committed_json(committed_texts(root, a)?),
         "entryTexts" => {
             let out: Vec<std.json.Value> = []
-            for given in entry_texts(a, texts_of(args[1]), text_at(args, 2), text_at(args, 3)) { out.push(texts_json([given.text, given.place])) }
+            for given in entry_texts(a, texts_of(args[1]), text_at(args, 2), text_at(args, 3)) { out.push(texts_json([given.text.clone(), given.place.clone()])) }
             js_list(out)
         },
         "exemptionRevision" => clikit.str_json(exemption_revision(root)?),

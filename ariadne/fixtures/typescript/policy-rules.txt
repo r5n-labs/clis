@@ -1,0 +1,1049 @@
+=== decisions
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'node' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'node' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'node' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'node' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari install --presence' and 'ari uninstall --presence' decide whether agents may start the approval dialog; ask a person to run them, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"deny","reason":"'ari trust' is a decision that only a person makes in older ari versions; ask a person to run it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari uninstall' and 'ari hooks uninstall' remove the hooks that guard this repository; ask a person to run them"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"inner-task\" locks, and ari does not resolve what its 'node' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"inner-task\" locks, and ari does not resolve what its 'node' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/des*/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks/*, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/des*/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names <dir>/work/.ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"inner-task\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"inner-task\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"outer-task\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"inner-task\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"src/out.txt is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/src/out.txt is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"src/out.txt is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/src/out.txt is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'bash' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"inner-task\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/tasks, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/des*/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks/*, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/alias/away/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/away is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/designs/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/tasks is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/alias/away/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/away is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/designs/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/tasks is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/designs/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/tasks is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/designs/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/tasks is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/linked is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/designs/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/tasks is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/designs/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/designs is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/tasks is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/inward is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"/ is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'eval' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"deny","reason":"'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its 'rm' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work/.ari is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/work is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":":y/z is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":":y/z is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"docs/guide.md is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":"docs/new.md is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":"lib/x.ts is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":"src/a.log is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".ari/local/x is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":".ari/local/x is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"lib/x.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"other/one is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); other/two is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); other/a is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); other/b is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"lib/x.ts is locked by task \"add-the-feature\" and must stay unchanged; docs/guide.md is locked by task \"add-the-feature\" and must stay unchanged; docs/new.md is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"packages/a/lib is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"packages/a/src/b is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".git/refs/heads/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x belongs to git and to ari's own state; use git and ari commands instead; .git/refs/heads/x is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".git/objects/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".git/index.lock is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"refs belongs to git and to ari's own state; use git and ari commands instead"}
+ok "docs/guide.md is locked by task \"add-the-feature\" and must stay unchanged"
+ok "docs/new.md is locked by task \"add-the-feature\" and must stay unchanged"
+ok "lib/x.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok "src/a.log is locked by task \"add-the-feature\" and must stay unchanged"
+ok "dist/a.js is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".ari/local/x is written only by ari; use ari commands instead of editing it"
+ok ".git/refs/heads/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".git/objects/pack/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "y belongs to git and to ari's own state; use git and ari commands instead"
+ok ".git/config.lock is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "other/one is outside the scope of task \"add-the-feature\" (src/**, lib/**, docs/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"docs/new.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"lib/x.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".ari/local/x is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"deny","reason":".ari/local/x is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"other/a is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); other/b is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"lib/x.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>'); docs/new.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"packages/a/lib is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"packages/a/src/b is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".git/refs/heads/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x belongs to git and to ari's own state; use git and ari commands instead; .git/refs/heads/x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".git/objects/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".git/index.lock is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"refs belongs to git and to ari's own state; use git and ari commands instead"}
+ok "docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "docs/new.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "lib/x.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok null
+ok "dist/a.js is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".ari/local/x is written only by ari; use ari commands instead of editing it"
+ok ".git/refs/heads/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".git/objects/pack/x.lock is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "y belongs to git and to ari's own state; use git and ari commands instead"
+ok ".git/config.lock is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok "other/one is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'; this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}

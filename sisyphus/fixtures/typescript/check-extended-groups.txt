@@ -1,0 +1,842 @@
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • @fixture/packages-c@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • @fixture/packages-c@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-skip",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • @fixture/packages-c@1.0.0
+ • @fixture/packages-skip@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "@fixture/apps-web",
+      "version": "1.0.0"
+    },
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • @fixture/apps-web@1.0.0
+ • b@1.0.0
+ • @fixture/packages-c@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [],
+  "release": {
+    "errors": [
+      "Pending stones reference unknown packages: a"
+    ],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "invalid": "Pending stones reference unknown packages: a",
+      "message": "fix: a",
+      "packages": []
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  invalid: Pending stones reference unknown packages: a
+
+Combined release:
+  Pending stones reference unknown packages: a
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-skip",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • @fixture/packages-c@1.0.0
+ • @fixture/packages-skip@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/apps-web",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • @fixture/packages-c@1.0.0
+ • a@1.0.0
+ • @fixture/apps-web@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • @fixture/packages-c@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "b",
+      "version": "1.0.0"
+    },
+    {
+      "name": "a",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [
+      {
+        "bump": "patch",
+        "name": "a",
+        "newVersion": "1.0.1",
+        "version": "1.0.0"
+      }
+    ],
+    "releasable": true
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": [
+        {
+          "bump": "patch",
+          "name": "a",
+          "newVersion": "1.0.1",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • b@1.0.0
+ • a@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+  🐛 a@1.0.1 (patch)
+
+Combined release:
+  🐛 a@1.0.1 (patch)
+
+Sisyphus check complete.
+
+=== sis check --json
+{
+  "packages": [
+    {
+      "name": "@fixture/packages-c",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/packages-skip",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/apps-skip",
+      "version": "1.0.0"
+    },
+    {
+      "name": "@fixture/apps-web",
+      "version": "1.0.0"
+    }
+  ],
+  "release": {
+    "errors": [],
+    "packages": [],
+    "releasable": false
+  },
+  "root": {
+    "name": "root",
+    "version": "0.0.0"
+  },
+  "stones": [
+    {
+      "id": "0001-aaaaaaaa",
+      "message": "fix: a",
+      "packages": []
+    }
+  ]
+}
+
+=== sis check
+Root package: root@0.0.0
+
+Packages:
+ • @fixture/packages-c@1.0.0
+ • @fixture/packages-skip@1.0.0
+ • @fixture/apps-skip@1.0.0
+ • @fixture/apps-web@1.0.0
+
+Stones:
+
+Stone: 0001-aaaaaaaa
+Message: fix: a
+Packages:
+
+Combined release:
+  No releasable packages
+
+Sisyphus check complete.
+

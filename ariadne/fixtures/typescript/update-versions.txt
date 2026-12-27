@@ -1,0 +1,45 @@
+=== cases
+true false ok "0.13.0" ok true ok false
+true false ok "0.12.1" ok false ok true
+true false ok null ok true ok true
+true false ok null ok false ok true
+true true ok "0.13.0-beta.2" ok false ok true
+true true ok "0.13.0" ok true ok true
+true true ok "0.13.0" ok true ok false
+true true ok null ok false none
+true false ok "1.2.3+build.6" ok false ok false
+true true ok "10.20.30-alpha.beta.1" ok true ok false
+true false ok "1.2.4" ok true ok true
+false false ok null none none
+false false ok null none none
+false true ok null none none
+true true ok "1.2.3-2" ok false ok true
+true true ok "1.2.3-a" ok true ok true
+true true ok "1.2.3-100000000000000000000" ok false ok false
+true true ok "1.2.3-a.10" ok true ok false
+true true ok "1.2.3-a" ok true ok false
+true false ok "99999999999999999999.0.1" refused "Invalid SemVer: 99999999999999999999.0.1\n" refused "Invalid SemVer: 99999999999999999999.0.0\n"
+true false ok "99999999999999999999.0.0" refused "Invalid SemVer: 99999999999999999999.0.0\n" ok false
+true true ok "99999999999999999999.0.0" refused "Invalid SemVer: 99999999999999999999.0.0\n" ok false
+true true ok "18446744073709551615.0.0" ok true ok true
+=== thrown
+a2beb9cabc363b76a2ae63bf26b71aa46fd39d37c5709d4998fab800a1f1c1ea
+9de97e4be00819981f37477a483f9425dc64a9efe1beb9ec79ba8609a7026e2d
+2feec0da176224b49a78420fd561ad789ca9b31959a26e3b678f8840d339000a
+7e149017cf1253ffd249a9b5a4877be9d0d09ba0e2360c847623bb4d2a058c97
+ae8bbf4939cdc3c7c7fd7dc282ba7227cfad84f63441628ca15c542b1339055b
+41cc3419bf70b73fdfc84f32900d273c276471b50b8edbe3b6219efb66a1be24
+636c1d4b99130df09d727ec3ab766717fcc190462b1e0a1810eba67f02a08ad8
+5774401a836730702592120a313c55830da99f400d41d706d74e7960777245d8
+bd00fa6f857bad35b3ab8e0bacf78f9b8277b578041dfd11d44375a248e95238
+f85be4acee297ac9053effa4dcb0dc2cadc34296f2f6ae9def83fa7816289b4e
+a0b4798675864daab8a05599bae52892adcd638f9c9d9671ac0c2fa2045a5b2e
+4145935e7f0636393053ef2dce9246471d6297287bb34e79770245d6d83401da
+8416667fe9594f65d9c8d2dbbef9aeee7777af4bfbd28b42f89e7e9eb4cf8db0
+3e711c51ffd559dd48852d6448cddebf05b004e0a0cf07dc1f8f779ac0f3a0cf
+d587df504a34a4e2775519b265d2fc14e744375d79f556a23ac775ff1421367a
+441aa1aca5bac687e6375cd04d183256fce6cf1e2daad431576b843868f119d0
+e8bde2d2fd14e5f9d16be3e557de18cefbe22854068ea065012c69a09fd7f3c0
+213f8cdf940fcdf9518f917b0f65c29f81fb67b2de912c18b63e44ee1677ac77
+4804139fb532aceeba8522ab8afcd175e8736e1b4431b6a5a15653df030464b2
+5b7f164bcb6f924a3dbf55ab8dcca1e9cb7cfd4b605156bd3cb4cbbe37f81b08

@@ -74,11 +74,11 @@ function steps(
   last: number,
   step: string | undefined,
   text: (value: number) => string,
-): string[] | null {
+): string[] | null | undefined {
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) return undefined;
   const size = Math.abs(step === undefined ? 1 : Number.parseInt(step, DECIMAL_RADIX)) || 1;
-  if (Math.floor(Math.abs(last - first) / size) + 1 > MAX_WORDS) return null;
+  const count = Math.floor(Math.abs(last - first) / size) + 1;
+  if (count > MAX_WORDS) return null;
   const direction = last >= first ? size : -size;
-  const values: string[] = [];
-  for (let value = first; direction > 0 ? value <= last : value >= last; value += direction) values.push(text(value));
-  return values;
+  return Array.from({ length: count }, (_, position) => text(position === 0 ? first : first + position * direction));
 }

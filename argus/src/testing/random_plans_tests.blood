@@ -63,7 +63,7 @@ priv fn drawn_plan(mut d: Dice, count: u64, most: u64) -> ReviewPlan {
     let plan = ReviewPlan { root: PLAN_ROOT, model: "jev-1.13.0", file_count: count, target_count: 3 }
     let shared: Vec<RelatedSource> = []
     for name in ["x.ts", "y.ts", "z.ts", "x.ts"] { shared.push(RelatedSource { path: name.clone(), source: drawn_text(mut d, most) }) }
-    for _ in 0..1 + count / 3 { plan.contexts.push(drawn_context(mut d, shared, most)) }
+    for _ in 0..1 + count / 3 { plan.contexts.push(identified(drawn_context(mut d, shared, most))) }
     for i in 0..3 { plan.targets.push(sample_target("src/$i.ts", drawn_text(mut d, 2), GROUPS[i], i + 1)) }
     let questions: Vec<Question> = []
     for i in 0..4 { questions.push(drawn_question(mut d, "q${i / 2}")) }

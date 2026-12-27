@@ -76,7 +76,9 @@ describe("the user-scope uninstall clears the user state with the manifest", () 
     for (const file of [MANIFEST, CACHE, LOCK, NOTICES, SEEN, CLI_STATE]) expect(present(scope, file)).toBe(false);
     expect(present(scope, TRUST)).toBe(true);
     expect(existsSync(join(scope.home, ".ari/receipts"))).toBe(false);
-    expect(real.report.kept.map((item) => item.what).join("\n")).toContain("the trust records and the receipts");
+    expect(real.report.kept.map((item) => item.what).join("\n")).toContain(
+      "the trust records, the permission of 'ari install --presence' and the receipts",
+    );
   });
 
   test("names only what exists, keeps the other keys of cli-state.json, and gives no detail without state", async () => {

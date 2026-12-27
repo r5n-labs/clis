@@ -25,7 +25,7 @@ priv fn files_with(dir: str, text: str) -> Vec<str> needs { std.sys.Fs } fails {
 }
 
 /// What a command says when the one request of `plan` fails with the made-up key.
-priv fn failure_with_key(plan: ReviewPlan) -> str needs { ModelWire, std.sys.Clock } fails { Invalid } {
+priv fn failure_with_key(plan: ReviewPlan) -> str needs { EndSignals, ModelWire, std.sys.Clock } fails { Invalid } {
     let client = endpoint_model_client(resolve_model(plan.model)?, MADE_UP_KEY, "https://llm.example.com/v1")?
     client.retries = 0
     let calls = open_calls(client)
@@ -53,7 +53,7 @@ test "models: the key is on the standard input of curl and nowhere else" {
         ]
         for (script, line) in cases {
             let vars = stand_in_curl(dir.path(), script)?
-            provide { Child.Fixed(vars), ModelWire.Live } { assert failure_with_key(plan)? == line }
+            provide { Child.Fixed(vars), ModelWire.Live, EndSignals.Noted([]) } { assert failure_with_key(plan)? == line }
             let settings = std.sys.Fs.read_text(settings_file)?
             assert settings.contains(curl_quoted("Authorization: Bearer $MADE_UP_KEY"))
             assert settings.contains("proxy = \"http://proxy.example\"")
@@ -75,13 +75,14 @@ test "models: git is not given the keys for models" {
         let dir = std.r#test.TempDir.with_prefix("argus-key-")?
         defer dir.close()?
         let vars = stand_in_git(dir.path(), "env")?
-        for name in KEY_VARIABLES { vars.push("$name=$MADE_UP_KEY") }
+        let names = ["TYPESAFE_API_KEY", "CLEF_API_KEY", "CLEF_FLASH_API_KEY", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AUTH_TOKEN"]
+        for name in names { vars.push("$name=$MADE_UP_KEY") }
         vars.push("CLEF_API_URL=https://llm.example.com")
         provide { Child.Fixed(vars) } {
             let seen = git_text(dir.path(), ["status"], changes_failure())?
             assert seen.contains("CLEF_API_URL=https://llm.example.com")
             assert !seen.contains("made-up")
-            for name in KEY_VARIABLES { assert !seen.contains(name) }
+            for name in names { assert !seen.contains("$name=") }
         }
     }
 }
@@ -90,7 +91,7 @@ test "models: a request without curl, and a key that no header can carry, fail l
     provide { std.sys.Host } {
         let dir = std.r#test.TempDir.with_prefix("argus-key-")?
         defer dir.close()?
-        provide { Child.Fixed(["PATH=${dir.path()}"]), ModelWire.Live } {
+        provide { Child.Fixed(["PATH=${dir.path()}"]), ModelWire.Live, EndSignals.Noted([]) } {
             let call = ModelWire.send(loopback_request(1, "{}"))
             defer ModelWire.hang_up(move call)
             assert result_line(ended(mut call)) == "unanswered: curl is not on PATH"
@@ -110,10 +111,12 @@ test "models: an answer without end is cut off" {
         let dir = std.r#test.TempDir.with_prefix("argus-key-")?
         defer dir.close()?
         let vars = stand_in_curl(dir.path(), "printf 'HTTP/1.1 200 OK\\r\\n\\r\\n'; exec cat /dev/zero")?
-        provide { Child.Fixed(vars), ModelWire.Live } {
+        provide { Child.Fixed(vars), ModelWire.Live, EndSignals.Noted([]) } {
             let call = ModelWire.send(loopback_request(1, "{}"))
             defer ModelWire.hang_up(move call)
-            assert result_line(ended(mut call)) == "cut off: The answer is larger than $MAX_ANSWER_BYTES bytes"
+            let said = result_line(ended(mut call))
+            assert said.len() < 100
+            assert said == "cut off: The answer is larger than $MAX_ANSWER_BYTES bytes"
         }
     }
 }

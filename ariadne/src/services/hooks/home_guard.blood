@@ -1,0 +1,244 @@
+namespace ariadne
+
+/// Programs that set variables for the shell or for another program.
+priv const HOME_ASSIGNERS: [str; 6] = ["declare", "env", "export", "local", "readonly", "typeset"]
+priv const HOME_ASSIGNMENT: str = "HOME="
+/// Stands for the home directory while ari reads a command, so that the name of the directory cannot be
+/// taken for a sign of the shell.
+priv const HOME_STAND_IN: str = "/.ari-hook-home"
+priv const HOME_REFERENCE: str = "$$HOME"
+priv const BRACED_HOME_REFERENCE: str = "$${HOME}"
+
+/// A path that a command may write, `HomeTarget` of home-guard.ts. `rest` are the segments behind `path`
+/// from the first one that the shell expands.
+priv struct HomeTarget {
+    kind: WriteKind
+    path: str
+    rest: Vec<str> = []
+}
+
+/// The home directory, and the names of ari's directory in it: `guardedPlaces`.
+priv struct HomePlaces {
+    home: str
+    states: Vec<str>
+}
+
+/// What the guard of the home directory finds out once for a command. It asks for the home directory only
+/// when a command may write something.
+priv struct HomeGuard {
+    places: Option<HomePlaces> = .None
+    reader: ShellCodeReader = ShellCodeReader {}
+}
+
+/// `homeProblem`: why an agent must not write the file at the absolute `path`, or none.
+priv fn home_problem(mut finder: ProjectFinder, path: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    let guard = HomeGuard {}
+    guard.target_problem(mut finder, HomeTarget { kind: .File, path: path.clone() })?
+}
+
+/// `homeShellProblem`: the first reason against what the command line `text` writes to ari's own files in
+/// the home directory, when it runs in `cwd`.
+priv fn home_shell_problem(mut finder: ProjectFinder, text: str, cwd: str) -> Option<str> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    let guard = HomeGuard {}
+    guard.code_problem(mut finder, text, cwd, 0, false)?
+}
+
+/// `homeTargets`: the same for the code `text` at the level `depth`. `assigned` says that something around
+/// it gives `HOME` a value of its own.
+priv fn HomeGuard.code_problem(mut g: HomeGuard, mut finder: ProjectFinder, text: str, cwd: str, depth: u64, assigned: bool) -> Option<str> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    if !enters_shell_code(mut g.reader, "$assigned\0$cwd\0$text", depth)? { return .None }
+    let plain = shell_commands(text)
+    let fixed = assigned || plain.any({ command => assigns_home(command) })
+    let commands = if fixed { plain.clone() } else { shell_commands(with_home_stand_in(text)) }
+    let known = shell_steps(commands, cwd)?
+    for i in 0..commands.len() {
+        stop_if_interrupted()?
+        let targets: Vec<HomeTarget> = []
+        for target in known.steps[i].targets { targets.push(HomeTarget { kind: target.kind, path: target.path.clone() }) }
+        push_position_targets(mut targets, commands[i], known.bases[i])
+        for target in mut targets {
+            target.path = g.real_name(target.path)?
+            if g.target_problem(mut finder, target)? is .Some(reason) { return .Some(reason) }
+        }
+    }
+    for command in plain {
+        for code in shell_code_of(mut g.reader, command)? { if g.code_problem(mut finder, code, known.directory, depth + 1, fixed)? is .Some(reason) { return .Some(reason) } }
+    }
+    .None
+}
+
+/// The reason against writing `target`, or none when it is no file of ari in the home directory or one that
+/// an agent may write.
+priv fn HomeGuard.target_problem(mut g: HomeGuard, mut finder: ProjectFinder, target: HomeTarget) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    let places = g.home_places()?
+    if !touches_home(places, target) { return .None }
+    for at in governing_projects(mut finder, canonical_path(target.path))? { if is_agent_writable(places, finder.projects[at].root, target) { return .None } }
+    .Some("${target.path} is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not")
+}
+
+/// `unmarked`: `path` with the home directory for `HOME_STAND_IN`.
+priv fn HomeGuard.real_name(mut g: HomeGuard, path: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    if path != HOME_STAND_IN && !path.starts_with("$HOME_STAND_IN/") { return path.clone() }
+    let below: str = path[HOME_STAND_IN.len()..].clone()
+    join_path(g.home_places()?.home, below)
+}
+
+priv fn HomeGuard.home_places(mut g: HomeGuard) -> HomePlaces needs { UserPlaces } fails { clikit.Fault } {
+    if g.places is .Some(known) { return known.clone() }
+    let home = user_home()?
+    let states = unique_texts([join_path(home, ARI_DIRECTORY), join_path(canonical_path(home), ARI_DIRECTORY), canonical_path(user_state()?)])
+    let found = HomePlaces { home, states }
+    g.places = .Some(found.clone())
+    found
+}
+
+/// `formsOf`: the names of the file at `path`: as it is given, with the links above it followed, and with
+/// all links followed. Each stands there once, so the second one is the last when no link lies above.
+priv fn path_forms(path: str) -> Vec<str> needs { std.sys.Fs } {
+    unique_texts([path.clone(), join_path(canonical_path(dir_name(path)), base_name(path, "")), canonical_path(path)])
+}
+
+/// `touchesHome`: whether `target` is ari's directory in the home directory, lies in it, or may take it
+/// along.
+priv fn touches_home(places: HomePlaces, target: HomeTarget) -> bool needs { std.sys.Fs } {
+    let forms = path_forms(target.path)
+    if forms.any({ form => places.states.any({ state => inside(state, form).is_some() }) }) { return true }
+    for form in forms[..std.num.min(2, forms.len())] {
+        for state in places.states {
+            let .Some(below) = inside(form, state) else { continue }
+            let segments = below.split("/")
+            let reached = true
+            for i in 0..std.num.min(segments.len(), target.rest.len()) { reached = reached && segment_matches(target.rest[i], segments[i]) }
+            if reached && (target.kind is .Removed || target.rest.len() >= segments.len()) { return true }
+        }
+    }
+    false
+}
+
+/// `agentWritable`: whether `target` is a file of the project at `root` that an agent writes itself, when
+/// the home directory is that project.
+priv fn is_agent_writable(places: HomePlaces, root: str, target: HomeTarget) -> bool needs { std.sys.Fs } {
+    let state = join_path(root, ARI_DIRECTORY)
+    if !places.states.contains(state) && !places.states.contains(canonical_path(state)) { return false }
+    for form in path_forms(target.path) {
+        let file: str = inside(root, form) ?? ""
+        if file.is_empty() { continue }
+        let parts: Vec<str> = [file]
+        for segment in target.rest { parts.push(without_wildcards(segment)) }
+        if !(target.kind is .File) && target.rest.is_empty() { parts.push(ANY_FILE_NAME.clone()) }
+        if matches_any(std.text.join(parts, "/"), AGENT_WRITABLE_ARI) { return true }
+    }
+    false
+}
+
+/// `segment.replace(/\[[^\]]+\]|[*?\uE000]/g, "x")`.
+priv fn without_wildcards(segment: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < segment.len() {
+        let (c, width) = char_at(segment, at)
+        let end = if c == '[' { shell_find(segment, at + 1, ']') } else { at }
+        if end > at + 1 && end < segment.len() {
+            out.push(ANY_FILE_NAME)
+            at = end + 1
+            continue
+        }
+        if c == '*' || c == '?' || c == ANY_BRACES { out.push(ANY_FILE_NAME) } else { out.push_scalar(c) }
+        at += width
+    }
+    out
+}
+
+/// `matchesSegment`: whether the shell can make `name` of `pattern`, one segment of a path.
+priv fn segment_matches(pattern: str, name: str) -> bool {
+    if !is_expanded_segment(pattern) { return pattern == name }
+    if pattern.contains("$$") { return false }
+    if name.starts_with(".") && !pattern.starts_with(".") && char_at(pattern, 0).0 != ANY_BRACES { return false }
+    may_match(shell_segment_source(pattern, true), "", name)
+}
+
+/// `/[*?[$\uE000]/`: whether the shell makes something else of `segment`.
+priv fn is_expanded_segment(segment: str) -> bool {
+    for c in segment.chars() { if c == '*' || c == '?' || c == '[' || c == '$' || c == ANY_BRACES { return true } }
+    false
+}
+
+/// `assignsHome`: whether `command` gives `HOME` a value.
+priv fn assigns_home(command: ShellCommand) -> bool {
+    if shell_prefix_assignments(command).any({ word => word.starts_with(HOME_ASSIGNMENT) }) { return true }
+    let words = shell_simple_words(command)
+    !words.is_empty() && shell_among(HOME_ASSIGNERS, words[0]) && words[1..].any({ word => word.starts_with(HOME_ASSIGNMENT) })
+}
+
+/// `withHomeMark`: `text` with `HOME_STAND_IN` for each `~` and each `$HOME` that names the home directory.
+priv fn with_home_stand_in(text: str) -> str {
+    let out = std.text.with_capacity(text.len())
+    let before: u32 = ' '
+    let at: u64 = 0
+    while at < text.len() {
+        let (c, width) = char_at(text, at)
+        let length = home_reference_length(text, at, before)
+        if length > 0 { out.push(HOME_STAND_IN) } else { out.push_scalar(c) }
+        before = c
+        at += if length > 0 { length } else { width }
+    }
+    out
+}
+
+/// How long the name of the home directory is that stands in `text` at `at` behind the character `before`,
+/// 0 when none does.
+priv fn home_reference_length(text: str, at: u64, before: u32) -> u64 {
+    if text.byte(at) == '~' {
+        let end = at + 1 == text.len()
+        return if (before == '=' || separates_home(before)) && (end || text.byte(at + 1) == '/' || separates_home(char_at(text, at + 1).0)) { 1 } else { 0 }
+    }
+    let rest = text[at..]
+    if rest.starts_with(BRACED_HOME_REFERENCE) { return BRACED_HOME_REFERENCE.len() }
+    let end = at + HOME_REFERENCE.len()
+    if rest.starts_with(HOME_REFERENCE) && (end == text.len() || !is_shell_word_byte(text.byte(end))) { HOME_REFERENCE.len() } else { 0 }
+}
+
+/// ``/[\s;&|()<>'"`]/``.
+priv fn separates_home(c: u32) -> bool {
+    match c {
+        ';' | '&' | '|' | '(' | ')' | '<' | '>' | '\'' | '"' | '`' => true,
+        _ => is_js_space(c),
+    }
+}
+
+/// `positionTargets`: adds the paths in `command`, which runs in `base`, that its program writes by their
+/// position, with the signs that the shell expands.
+priv fn push_position_targets(mut out: Vec<HomeTarget>, command: ShellCommand, base: Option<str>) {
+    push_pattern_targets(mut out, .File, command.outputs, base)
+    let words = shell_simple_words(command)
+    if words.is_empty() { return }
+    if operand_writer(words[0]) is .Some(writer) { push_pattern_targets(mut out, writer.0, shell_operands(words[1..], writer.1), base) }
+    if !shell_among(SHELL_TRANSFERS, words[0]) { return }
+    let transfer = shell_transfer(words[1..], true)
+    let .Some(into) = transfer.into else { return }
+    let written: Vec<str> = [into.clone()]
+    for source in transfer.sources { written.push(join_path(into, base_name(source, ""))) }
+    push_pattern_targets(mut out, .File, written, base)
+    if words[0] == "mv" { push_pattern_targets(mut out, .Removed, transfer.sources, base) }
+}
+
+priv fn push_pattern_targets(mut out: Vec<HomeTarget>, kind: WriteKind, words: [str], base: Option<str>) {
+    for word in words {
+        for form in shell_brace_forms(word) {
+            if pattern_target(kind, form, base) is .Some(target) { out.push(target) }
+        }
+    }
+}
+
+/// `patternTarget`: the path that `word` names in `base`, up to the first segment that the shell expands.
+priv fn pattern_target(kind: WriteKind, word: str, base: Option<str>) -> Option<HomeTarget> {
+    let absolute = word.starts_with("/")
+    if base.is_none() && !absolute { return .None }
+    let segments = word.split("/")
+    let first = segments.find_index({ segment => is_expanded_segment(segment) }) ?? segments.len()
+    let prefix = std.text.join(segments[..first].to_vec(), "/")
+    if prefix.is_empty() { prefix = if absolute { "/" } else { "." } }
+    let rest = segments[first..].to_vec()
+    rest.retain({ segment => !segment.is_empty() })
+    .Some(HomeTarget { kind, path: resolve_path(base ?? "/", prefix), rest })
+}

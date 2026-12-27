@@ -12,6 +12,11 @@ export const installArgs = args({
   gitHooks: { description: "Install the pre-commit and pre-push git hooks", type: "boolean" },
   hooks: { description: "Install each agent's hooks", type: "boolean" },
   pack: { description: "Default methodology pack for new tasks, written to .ari/config.json", type: "string" },
+  presence: {
+    description:
+      "Let agents on this machine start the approval dialog, which then only a security key or Touch ID confirms; takes no other option",
+    type: "boolean",
+  },
   reviewAgent: { description: "Agent for the review gate and 'ari review' (with --task-agent)", type: "string" },
   reviewModel: { description: "Model for the review agent (default: the agent CLI's own)", type: "string" },
   runSetup: {

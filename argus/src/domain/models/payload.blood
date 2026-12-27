@@ -21,13 +21,13 @@ priv fn payload_state_json(c: ReviewContext) -> std.json.Value {
     o.push("language", clikit.str_json(c.language))
     o.push("path", clikit.str_json(c.path))
     o.push("source", clikit.str_json(c.source))
-    let related = std.buf.new<std.json.Value>()
-    for r in c.related { related.push(object_of([("path", clikit.str_json(r.path)), ("source", clikit.str_json(r.source))])) }
-    o.push("related", .List { items: move related })
+    let related: Vec<std.json.Value> = []
+    for r in c.related { related.push(moved_object([("path", clikit.str_json(r.path)), ("source", clikit.str_json(r.source))])) }
+    o.push("related", moved_list(related))
     if c.unresolved is .Some(files) {
-        let list = std.buf.new<std.json.Value>()
-        for u in files { list.push(object_of([("path", clikit.str_json(u.path)), ("expressions", texts_json(u.expressions))])) }
-        o.push("unresolved", .List { items: move list })
+        let list: Vec<std.json.Value> = []
+        for u in files { list.push(moved_object([("path", clikit.str_json(u.path)), ("expressions", texts_json(u.expressions))])) }
+        o.push("unresolved", moved_list(list))
     }
     if c.reference_scope is .Some(scope) { o.push("referenceScope", clikit.str_json(scope)) }
     if c.notes is .Some(notes) { o.push("notes", texts_json(notes)) }
@@ -55,7 +55,7 @@ priv fn payload_questions_json(plan: ReviewPlan, batch: RequestBatch) -> std.jso
 priv fn payload_json(plan: ReviewPlan, batch: RequestBatch, model: str) -> std.json.Value {
     object_of([
         ("model", clikit.str_json(model)),
-        ("state", payload_state_json(plan.contexts[batch.context])),
+        ("state", payload_state_json(plan.contexts[batch.context].1)),
         ("questions", payload_questions_json(plan, batch)),
     ])
 }

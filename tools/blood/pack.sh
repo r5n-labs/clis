@@ -28,6 +28,7 @@ done
 
 repository=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 here=$(CDPATH= cd -- "$repository/$unit" && pwd)
+notices=
 . "$here/release.conf"
 platforms="darwin-arm64 linux-x64 linux-arm64"
 stage=$here/.build/npm
@@ -176,6 +177,18 @@ if [ "$dry_run" = false ]; then
   done
 fi
 
+blood_notices=BLOOD_NOTICES.md
+licences=LICENSE
+if [ -n "$notices" ]; then
+  licences="$licences,$(basename -- "$notices")"
+fi
+copy_licences() {
+  cp "$repository/LICENSE" "$1/LICENSE"
+  if [ -n "$notices" ]; then
+    cp "$here/$notices" "$1/"
+  fi
+}
+
 mkdir -p "$stage/$bin/bin"
 cp "$here/npm/$bin/package.json" "$stage/$bin/package.json"
 cp "$here/npm/$bin/bin/$bin" "$stage/$bin/bin/$bin"
@@ -191,7 +204,7 @@ for extra in $extras; do
   cp "$here/${extra%%:*}" "$stage/$bin/$place"
   launcher_files="$launcher_files,$place"
 done
-cp "$repository/LICENSE" "$stage/$bin/LICENSE"
+copy_licences "$stage/$bin"
 packages=$bin
 
 for platform in $platforms; do
@@ -205,7 +218,8 @@ for platform in $platforms; do
   dir=$stage/$bin-$platform
   mkdir -p "$dir/bin"
   cp "$here/npm/$bin-$platform/package.json" "$here/npm/$bin-$platform/README.md" "$dir/"
-  cp "$repository/LICENSE" "$dir/LICENSE"
+  copy_licences "$dir"
+  cp "$repository/tools/blood/$blood_notices" "$dir/"
   cp "$stage/binaries/$bin-$platform" "$dir/bin/$bin"
   chmod 755 "$dir/bin/$bin"
   packages="$packages $bin-$platform"
@@ -245,9 +259,11 @@ for package in $packages; do
     set -- --pack-destination "$stage/tarballs"
   fi
   (cd "$stage/$package" && npm_config_userconfig="$npm_config" npm pack "$@" --json --ignore-scripts --offline >"$report")
-  expected="LICENSE,README.md,bin/$bin,package.json"
+  expected="$licences,README.md,bin/$bin,package.json"
   if [ "$package" = "$bin" ]; then
     expected="$expected$launcher_files"
+  else
+    expected="$expected,$blood_notices"
   fi
   describe "$report" "$expected" "bin/$bin"
 done

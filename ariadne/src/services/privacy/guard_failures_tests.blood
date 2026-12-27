@@ -256,7 +256,7 @@ test "guard: a text that the search gives up on is refused by the name of its pl
                 if f.tag != PRIVACY_STOPPED { std.sys.Stdio.eprintln("$place ${f.message}") }
                 assert f.tag == PRIVACY_STOPPED && f.message == "$place$given_up"
             }
-            put(std.path.join(root, ".git/ari/local/knowledge/0123456789ac.md"), "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n${repeated("a", SEARCHED_LINE + 1)}\n")?
+            put(std.path.join(root, ".git/ari/local/knowledge/0123456789ac.md"), "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n${repeated("a", SEARCHED_LINE + 1)}://\n")?
             for ask in GUARD_ASKS { assert (try ask_guard(root, ask, "Harmless.")).is_err() }
         }
     }

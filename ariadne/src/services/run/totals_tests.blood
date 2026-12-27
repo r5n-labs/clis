@@ -34,8 +34,10 @@ priv fn totals_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, 
     let again = lines.clone()
     again.push(lines[5].replace("gone.log", "short.log"))
     again.push(lines[8].clone())
+    let gone = lines.clone()
+    gone[9] = lines[9].replace("\"fault\":2", "\"fault\":4")
     for i in 0..count {
-        let hex = if i < 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(lines, "\n"))) } else if i == 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(again, "\n"))) } else { thrown_ledger(mut g, lines, changed) }
+        let hex = if i < 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(lines, "\n"))) } else if i == 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(again, "\n"))) } else if i == 4 { std.enc.hex_str(std.bytes.of_str(std.text.join(gone, "\n"))) } else { thrown_ledger(mut g, lines, changed) }
         let unavailable = i % 2 == 0
         std.sys.Fs.write(turns_file(paths, CASE_RUN), std.enc.hex_decode_vec(hex) ?? [])?
         let totals = task_totals(paths, CASE_RUN, "a", unavailable)?
@@ -60,6 +62,7 @@ test "ledger: the totals of a task are those of TypeScript" {
         put(std.path.join(directory, "logs/long.log"), "${long}half")?
         let kept = totals_cases(1, 60, directory)?
         assert kept.1[0].contains("last lines of") && kept.1[0].contains("line 2999")
+        assert kept.1[4].contains("gone.log") && !kept.1[4].contains("last lines of")
         assert_same_lines("totals", kept.1, answer(mut r, "totals", directory, "ledger-totals", [given_json(directory, kept.0)?])?, kept.1)
         if is_live(r) {
             let more = totals_cases(2, live_rounds(3000), directory)?

@@ -2,13 +2,16 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Language, Node, Parser as TreeParser } from "web-tree-sitter";
 import { checkout, eachCase, input, inputs, loadPackage, loadSource, type Query } from "./reference-kit";
+import type { Language, Node, TreeParser } from "./reference-types";
 
 type Source = readonly [language: string, path: string, text: string];
 type Reader = { read<T>(path: string, source: string, extract: (root: Node) => T): T };
 
 const GODOT_GRAMMAR = "packages/argus/src/formats/godot-resource/grammar/tree-sitter-godot_resource.wasm";
+const CHARACTER_CLASSES = ["iswspace", "iswalpha", "iswalnum", "iswdigit"] as const;
+const LAST_CODE_POINT = 0x10ffff;
+const HEX_RADIX = 16;
 
 async function readers(): Promise<Record<string, Reader>> {
   const { typescriptParser } = await loadSource("languages/typescript/parser.ts");
@@ -150,5 +153,18 @@ export const syntaxQueries: Record<string, Query> = {
       syntaxNotUnderstood("Message", "a.po", { line: 2, column: 3 }, "Hint"),
     ].map(({ _tag, message, hint }) => JSON.stringify([_tag, message, hint]));
     return [...lines, ...failures].join("\n");
+  },
+  "syntax-classes": async () => {
+    const { Parser } = await loadPackage("web-tree-sitter");
+    const runtime: Record<string, (code: number) => number> = {};
+    await Parser.init(runtime);
+    return CHARACTER_CLASSES.map((name) => {
+      const holds = (code: number) => Boolean(runtime[`_${name}`]?.(code));
+      const codes = Array.from({ length: LAST_CODE_POINT + 1 }, (_, code) => code).filter(holds);
+      const firsts = codes.filter((code, at) => codes[at - 1] !== code - 1);
+      const lasts = codes.filter((code, at) => codes[at + 1] !== code + 1);
+      const ranges = firsts.map((first, at) => `${first.toString(HEX_RADIX)}-${lasts[at]?.toString(HEX_RADIX)}`);
+      return [name, ...ranges].join(" ");
+    }).join("\n");
   },
 };

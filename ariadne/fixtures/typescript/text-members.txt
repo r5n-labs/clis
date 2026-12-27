@@ -1,0 +1,32 @@
+=== cases
+ok "{\"updates\":\"off\"}"
+ok "{\"updates\":\"off\"}\n"
+ok "{ \"updates\": \"off\" }"
+ok "{\n  \"updates\": \"off\"\n}\n"
+ok "  {\n    \"updates\": \"off\"\n  }"
+ok "\r\n{\r\n  \"updates\": \"off\"\r\n}\r\n"
+ok "{\n  \"updates\": \"off\"\n}"
+ok "{\"updates\":\"off\"}"
+ok "{\"updates\":\"off\"} \n"
+ok "{\"updates\":\"on\",\"b\":1.0}"
+ok "{\"a\":1,\"updates\":\"off\"}"
+ok "{\"a\": 1, \"updates\": \"off\"}"
+ok "{ \"a\":1, \"updates\":\"off\" }"
+ok "{\"a\":1,\"b\": 2,\"updates\":\"off\"}"
+ok "{\n  \"a\": 1,\n  \"updates\": \"off\"\n}\n"
+ok "{\n\t\"a\":1,\n\n\t\"b\"  :  2,\n\n\t\"updates\":\"off\"\n}\n"
+ok "{\"updates\":\"on\",\"updates\":\"off\"}"
+ok "{\"updates\":\"off\",\"a\":1}"
+ok "{\"a\":2, \"b\":3, \"updates\":\"off\"}"
+ok "{\"\\u0075pdates\":\"off\",\"10\":1,\"9\":2}"
+ok "{\"a:b\" : \"c: d\", \"updates\": \"é\\\"\\\\\\n\"}"
+ok "{\"a\":1,\"é \\\"q\\\"\":\"\"}"
+=== thrown
+5b519badbc3ca2fd937672ad094d7fcd831d007dfd8c58b30a0a2149acdbf675
+2169d924e9a47bb059c786b366bb8bcea466f1ccb486e2d0c1a54901bcd728b2
+555cc68523936cea97cfe3c951996fb227cb5590d1989f51efcd4f8d775cf055
+4fd710e15b87763f14a1086e78032fcc661d778b1d6e51d3b658c4d582ea9c96
+b1fdb5ef7576b180d5aafc3874b05a6435f4b04e08b2f87ce3db5afc0de2d5b5
+0e1abc431575fef942b981eb09ac3aae76493234726d566122be235a1e3d52ab
+a51b634b3b82d09ad6e92e6b09e1c29dce61cee896d08bd43aa7565249d82f59
+446c0947e2ad6cd50da58d4b1eb60f07b90a70e74ee18b452ca615213b83ba74

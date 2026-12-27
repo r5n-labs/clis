@@ -1,0 +1,75 @@
+namespace ariadne
+
+/// Makes the standard streams of a test look like a terminal, as the TypeScript tests do.
+priv layer AtTerminal: std.sys.Stdio needs { std.sys.Stdio } {
+    fn read_in(mut into: std.bytes.Bytes) -> u64 fails { std.sys.IoError } { std.sys.Stdio.read_in(mut into)? }
+    fn write_out(bytes: [u8]) fails { std.sys.IoError } { std.sys.Stdio.write_out(bytes)? }
+    fn write_err_bytes(bytes: [u8]) fails { std.sys.IoError } { std.sys.Stdio.write_err_bytes(bytes)? }
+    fn eprintln(s: str) { std.sys.Stdio.eprintln(s) }
+    fn is_tty(_fd: i32) -> bool { true }
+}
+
+/// Runs `ari update` as the ari `<version>` at `<entry>`, on a terminal when `<seat>` is `terminal`. It
+/// refuses to start unless the home is one of a fixture.
+priv fn help_with_update(args: [str]) -> u8 needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    require_own_home(user_home()?)?
+    let options = UpdateOptions {}
+    let at: u64 = 3
+    while at < args.len {
+        match args[at] {
+            "--apply" => options.apply = true,
+            "--dry-run" => options.dry_run = true,
+            "--json" => options.json = true,
+            "--notify" => {
+                at += 1
+                options.notify = .Some(args[at].clone())
+            },
+            _ => fail plain_fault("No option ${args[at]}"),
+        }
+        at += 1
+    }
+    let ran = if args[2] == "terminal" { try { provide { AtTerminal } { say_update(args[0], args[1], options)? } } } else { try say_update(args[0], args[1], options) }
+    match ran {
+        .Ok(code) => code,
+        .Err(f) => clikit.report_fault(f, options.json),
+    }
+}
+
+priv fn say_update(entry: str, current: str, options: UpdateOptions) -> u8 needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
+    clikit.write_stdout(update_answer_text(run_update(current, entry, options)?, options.json))
+}
+
+/// Tells the words and the variables that this process got, in the file `child` of its home.
+priv fn note_child(args: [str]) needs { UserPlaces } fails { clikit.Fault } {
+    let home: str = std.sys.Env.var("HOME") ?? ""
+    require_own_home(home)?
+    let told = js_list([texts_json(args), parse_js_loosely(environment_line()) ?? .Null])
+    write_text(std.path.join(home, "child.new"), compact_json(told))?
+    std.sys.Fs.rename(std.path.join(home, "child.new"), std.path.join(home, "child")) catch { e => fail file_fault("rename", home, e) }
+}
+
+/// How far apart the moments are at which several processes find the same old cache.
+priv const REFRESH_RACE_STEP_MS: i64 = 25
+priv const ENDING_CHILD: str = "rm -f \"$$HOME/.ari/update.lock\"\n"
+
+/// Wants to refresh the cache of the home `<control>/homes/<i>` at the same moments as others, and writes
+/// the numbers of those where it did to `<control>/won-<name>`. The child that it starts gives the lock
+/// back at once.
+priv fn race_for_refresh(control: str, name: str, rounds: u64, start_ms: i64) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    let child = std.path.join(control, "child-$name.sh")
+    write_text(child, ENDING_CHILD)?
+    let won: Vec<str> = []
+    for i in 0..rounds {
+        let home = std.path.join(control, "homes/$i")
+        let vars: Vec<(str, str)> = [("HOME", home.clone()), ("TMPDIR", home)]
+        for own in ["PATH", REGISTRY_VARIABLE.clone()] { vars.push((own.clone(), std.sys.Env.var(own) ?? "")) }
+        let env = std.sys.EnvMap.from(vars) catch { _ => fail plain_fault("A variable is no text") }
+        provide { std.sys.Env.Fixed(env) } {
+            require_own_home(control)?
+            let moment = (start_ms + i.to_i64() * REFRESH_RACE_STEP_MS) * NS_PER_MS.to_i64()
+            while std.sys.Clock.wall().ns < moment {}
+            if refresh_when_stale_as(["/bin/sh", child.clone()])? == .Started { won.push("$i") }
+        }
+    }
+    write_text(std.path.join(control, "won-$name"), std.text.join(won, " "))?
+}

@@ -1,0 +1,68 @@
+namespace ariadne
+
+/// `Unreadable`: a file that the setup check could not read, or a check that failed, and why.
+@derive(std.Eq, std.Show)
+priv struct UnreadableSetup {
+    file: str
+    reason: str
+}
+
+/// `SetupReader`: the files that the setup check has read. It runs at the start of a session, so it reads few
+/// files and no large one.
+priv struct SetupReader {
+    budget: u64 = SETUP_READ_BUDGET
+    reads: u64 = 0
+    known: Map<str, Option<str>> = Map.new()
+    unreadable: Vec<UnreadableSetup> = []
+}
+
+/// What `setup_text` found: the text of a file, `.None` in it when there is no file, or nothing that can be read.
+priv enum SetupText { Read { text: Option<str> }, Unreadable }
+
+priv const SETUP_READ_BUDGET: u64 = 16
+/// `SUGGEST_MAX_FILE_BYTES` of read-caps.ts.
+priv const SETUP_MAX_BYTES: u64 = 262_144
+
+/// `SetupReader.text`: the text of the file `path`. What cannot be read is noted once in `reader`.
+priv fn setup_text(mut reader: SetupReader, path: str) -> SetupText needs { std.sys.Fs } fails { clikit.Fault } {
+    if reader.known.get_cloned(path) is .Some(text) { return .Read { text } }
+    if !exists_at(path) {
+        reader.known.insert(path.clone(), .None)
+        return .Read { text: .None }
+    }
+    let found = target_at(path) catch { f => {
+        note_unreadable(mut reader, path, f)?
+        return .Unreadable
+    } }
+    let reason: str = if !(found is .Some(s) && s.kind is .File) {
+        "is not a regular file"
+    } else if found is .Some(s) && s.len > SETUP_MAX_BYTES {
+        "is larger than $SETUP_MAX_BYTES bytes"
+    } else if reader.reads >= reader.budget {
+        "is past the ${reader.budget} files that the setup check reads"
+    } else {
+        ""
+    }
+    if !reason.is_empty() {
+        add_unreadable(mut reader, path, reason)
+        return .Unreadable
+    }
+    reader.reads += 1
+    let text = read_file(path) catch { f => {
+        note_unreadable(mut reader, path, f)?
+        return .Unreadable
+    } }
+    reader.known.insert(path.clone(), .Some(text.clone()))
+    .Read { text: .Some(text) }
+}
+
+/// Notes that `f` kept ari from understanding the file `path`. The end of an interrupted wait goes on.
+priv fn note_unreadable(mut reader: SetupReader, path: str, f: clikit.Fault) fails { clikit.Fault } {
+    if is_interruption(f) { fail f.clone() }
+    add_unreadable(mut reader, path, "cannot be read: ${f.message}")
+}
+
+priv fn add_unreadable(mut reader: SetupReader, file: str, reason: str) {
+    if reader.unreadable.any({ known => known.file == file }) { return }
+    reader.unreadable.push(UnreadableSetup { file: file.clone(), reason: reason.clone() })
+}

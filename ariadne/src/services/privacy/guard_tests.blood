@@ -22,7 +22,7 @@ priv fn told(words: [str]) -> std.json.Value {
 /// A step that asks about `texts` and their places. `more` stands behind them.
 priv fn asked(name: str, texts: [(str, str)], more: [std.json.Value]) -> std.json.Value {
     let pairs: Vec<std.json.Value> = []
-    for t in texts { pairs.push(texts_json([t.0, t.1])) }
+    for t in texts { pairs.push(texts_json([t.0.clone(), t.1.clone()])) }
     let out: Vec<std.json.Value> = [clikit.str_json(name), js_list(pairs)]
     for m in more { out.push(copied(m)) }
     js_list(out)

@@ -129,3 +129,34 @@ test "cli: check fails like TypeScript outside a project" {
         }
     }
 }
+
+@timeout(ms: 600000)
+test "workspace: check --json reads extended groups in workspaces and ignore as TypeScript does" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-check-groups")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let r = recording("check-extended-groups")?
+            let root = "${t.path()}/repo"
+            cli_repo(root, "{}\n")?
+            for dir in ["packages/skip", "packages/c", "packages/c/nested", "apps/web", "apps/skip"] {
+                put("$root/$dir/package.json", "{\n  \"name\": \"@fixture/${dir.replace("/", "-")}\",\n  \"version\": \"1.0.0\"\n}\n")?
+            }
+            put_cli_stone(root, "0001-aaaaaaaa", "fix: a", [], ["a"], [])?
+            let workspaces: Vec<Vec<str>> = [
+                ["packages/*", "!packages/@(skip)"], ["packages/!(skip)"], ["packages/*"], ["packages/@(a|b|skip)", "!packages/!(a|b)"], ["@(packages|apps)/*", "!*/skip"], ["packages/**", "!packages/@(skip|c/**)"], ["{packages,apps}/+(a|b|web)", "!!packages/a"],
+                ["packages/*", "!(packages)/skip"],
+            ]
+            for patterns in workspaces {
+                put("$root/package.json", "{\n  \"name\": \"root\",\n  \"private\": true,\n  \"workspaces\": ${std.json.encode(jstrs(patterns))}\n}\n")?
+                assert_check_matches(mut r, root)?
+            }
+            put("$root/package.json", "{\n  \"name\": \"root\",\n  \"private\": true,\n  \"workspaces\": [\"packages/*\", \"apps/*\"]\n}\n")?
+            for ignore in ["@fixture/@(packages|apps)-skip", "@fixture/!(packages-c)", "!a", "!@(a|b)", "*"] {
+                put("$root/.sisyphus/config.json", "{\n  \"ignore\": [\"$ignore\"]\n}\n")?
+                assert_check_matches(mut r, root)?
+            }
+            close_recording(r)?
+        }
+    }
+}

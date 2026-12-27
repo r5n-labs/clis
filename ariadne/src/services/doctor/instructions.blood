@@ -1,0 +1,102 @@
+namespace ariadne
+
+/// `HiddenInstructions`: a file for Claude Code that keeps it from reading AGENTS.md, and the line that would
+/// make it read both.
+@derive(std.Eq, std.Show)
+priv struct HiddenInstructions {
+    /// The path from the project, or the whole one above it, with escapes for what nobody sees.
+    file: str
+    line: str
+}
+
+priv const CLAUDE_INSTRUCTION_FILES: [str; 3] = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"]
+priv const USER_INSTRUCTIONS: str = "CLAUDE.md"
+priv const USER_INSTRUCTIONS_DIRECTORY: str = ".claude"
+/// How many imports Claude Code follows from a file.
+priv const MAX_IMPORT_DEPTH: u64 = 5
+priv const MAX_INSTRUCTION_BYTES: u64 = 4_194_304
+
+/// `hiddenInstructions`: the files of the project `root` and of the directories above it that Claude Code reads
+/// in place of AGENTS.md. Those of the user do not count.
+priv fn hidden_instructions(root: str) -> Vec<HiddenInstructions> needs { UserPlaces } fails { clikit.Fault } {
+    let agents = join_path(root, AGENTS_FILE)
+    let own: Vec<str> = []
+    for file in user_instruction_files()? { own.push(real_path_or_same(file)) }
+    let containers: Vec<str> = [root.clone()]
+    containers.append_move(directories_above(dir_name(root)))
+    let out: Vec<HiddenInstructions> = []
+    for container in containers {
+        for file in CLAUDE_INSTRUCTION_FILES {
+            let path = join_path(container, file)
+            if !exists_at(path) || own.contains(real_path_or_same(path)) { continue }
+            if imports_file(container, path, agents, mut [], MAX_IMPORT_DEPTH) { continue }
+            out.push(HiddenInstructions { file: escaped_path(inside(root, path) ?? path), line: "@${relative_path(dir_name(path), agents)}" })
+        }
+    }
+    out
+}
+
+/// `hiddenText`.
+priv fn hidden_text(hidden: HiddenInstructions) -> str {
+    "${hidden.file} does not import $AGENTS_FILE, so Claude Code skips $AGENTS_FILE and the AGENTS.md block in it"
+}
+
+/// `hiddenFix`.
+priv fn hidden_fix(hidden: HiddenInstructions) -> str {
+    "Add the line ${hidden.line} to ${hidden.file}"
+}
+
+/// `escapedText`: `text` with an escape for each character that nobody sees, and for each space but the common
+/// one.
+priv fn escaped_path(text: str) -> str {
+    let out = std.text.with_capacity(text.len())
+    for c in text.chars() {
+        if c == ' ' || !in_ranges(CLASS_C, c) && !in_ranges(CLASS_Z, c) {
+            out.push_scalar(c)
+        } else if c >= SUPPLEMENTARY {
+            out.push("\\u{${std.text.fmt_hex_u64(c.to_u64(), 1)}}")
+        } else {
+            out.push(unicode_escape(c))
+        }
+    }
+    out
+}
+
+/// `userInstructionFiles`: the instructions that Claude Code reads in every project.
+priv fn user_instruction_files() -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<str> = [join_path(home_directory()?, "$USER_INSTRUCTIONS_DIRECTORY/$USER_INSTRUCTIONS")]
+    let configured: str = std.sys.Env.var(CLAUDE_HOME_VARIABLE) ?? ""
+    if !configured.is_empty() { out.push(join_path(configured, USER_INSTRUCTIONS)) }
+    out
+}
+
+/// `reaches`: whether `file` is `target`, or imports it, or imports a file that does. `seen` holds the files on
+/// the way. Every file has to lie in `container`.
+priv fn imports_file(container: str, file: str, target: str, mut seen: Vec<str>, depth: u64) -> bool needs { std.sys.Fs } {
+    let real = real_path_or_same(file)
+    if real == real_path_or_same(target) { return true }
+    if depth == 0 || seen.contains(real) { return false }
+    seen.push(real)
+    let read = try text_inside(container, file)
+    let .Ok(.Some(text)) = read else { return false }
+    for imported in imported_paths(text) {
+        let path = resolve_path(dir_name(file), imported)
+        if (path == target || exists_at(path)) && imports_file(container, path, target, mut seen, depth - 1) { return true }
+    }
+    false
+}
+
+/// `readInside`: the text of `path`, or `.None` when it lies outside `container`, is no file or is too large.
+priv fn text_inside(container: str, path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let real = real_path(path)?
+    if inside(real_path(container)?, real).is_none() { return .None }
+    let .Some(s) = target_at(real)? else { return .None }
+    if !(s.kind is .File) || s.len > MAX_INSTRUCTION_BYTES { return .None }
+    .Some(read_file(real)?)
+}
+
+/// `realPath`: `path` without links, or as it is when nothing stands there.
+priv fn real_path_or_same(path: str) -> str needs { std.sys.Fs } {
+    let real = try real_path(path)
+    if real is .Ok(found) { found.clone() } else { path.clone() }
+}

@@ -165,6 +165,20 @@ test "models: an answer is accepted or refused for the reason that TypeScript gi
     }
 }
 
+test "models: an inference that failed is not repeated, an answer that cannot be read is" {
+    let cloudflare = cloudflare_model_client(resolve_model("clef")?, SAMPLE_ACCOUNT, "token")?
+    for (body, repeats) in [("{\"success\":false}", false), ("{\"success\":true}", true), ("nothing", true)] {
+        let read = try read_model_answer(cloudflare, body, [[("a", "A"), ("b", "B")]])
+        assert read is .Err(e) && e.retryable == repeats
+    }
+}
+
+test "models: the head of an answer ends at an empty line, not at a short one" {
+    let head = http_head(std.bytes.of_str("HTTP/1.1 200 OK\r\nx\nretry-after: 7\r\n\r\nbody"))
+    assert head is .Some(h) && h.status == 200 && h.retry_after == .Some("7") && h.body_at == 37
+    assert http_head(std.bytes.of_str("HTTP/1.1 200 OK\nx\n")).is_none()
+}
+
 /// What `body` answers to one question with the criteria `asked`, as the query `model-answers`
 /// writes it. Where TypeScript passes on an error of JavaScript, Argus has words of its own.
 priv fn answer_line(client: ModelClient, body: str, asked: Vec<(str, str)>) -> str {

@@ -3,7 +3,7 @@ namespace argus
 priv const VERIFY_USAGE: str = "Use argus report verify <verdicts.json>"
 
 /// `argus report verify`.
-priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, FileMode, clikit.Sys, clikit.Console } fails { clikit.Fault } {
+priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, FileMode, clikit.Sys, clikit.Console, Child, NativeTrees, EndSignals } fails { clikit.Fault } {
     let file = operand(call, 0)
     if file is .Some(path) && is_js_blank(path) { fail clikit.usage_error("The verdict file needs a path", VERIFY_USAGE) }
     if file.is_none() { refuse_unasked(call, VERIFY_USAGE)? }
@@ -14,22 +14,10 @@ priv fn run_report_verify(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.
     let store = evaluation_store(loaded)
     let lock = lock_cache(mut store)?
     let imported = try {
-        let report = fresh_report(call, loaded, FreshReview { store, base })?
+        let report = fresh_report(loaded, FreshReview { store, base })?
         import_review(loaded, verdicts, move report)?
     }
     given_back(lock, move imported, call.json)?
-}
-
-/// `done` once `lock` is released. A lock that cannot be released fails the command, after the result
-/// that it had, and is one more cause of a failure.
-priv fn given_back(lock: CacheLock, move done: Result<clikit.Outcome, clikit.Fault>, json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault } {
-    if done is .Err(failure) { fail released_after(lock, failure) }
-    let outcome = done?
-    unlock_cache(lock) catch { e => {
-        let _ = write_result(outcome, json)
-        fail clikit.Fault { reported: true, ..e }
-    } }
-    outcome
 }
 
 /// Saves the verdicts in the document `verdicts` on `r`, which was planned from the project as it is.

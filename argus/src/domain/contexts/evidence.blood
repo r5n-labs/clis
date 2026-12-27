@@ -1,0 +1,40 @@
+namespace argus
+
+priv const MAX_USAGE_EXAMPLES: u64 = 3
+priv const NAMED_LIST_BYTES: u64 = 3
+
+/// What a target rests on before a question adds to it, `Evidence` in ContextBuilder.ts. `bytes` is
+/// its size as JSON.
+priv struct ContextEvidence {
+    source: str
+    related: Vec<(str, str)> = []
+    unresolved: Option<Vec<Unresolved>> = .None
+    scope: Option<str> = .None
+    notes: Vec<str> = []
+    bytes: u64 = 0
+}
+
+/// The bytes of the source, the related texts and the unresolved expressions of `e` as JSON.
+priv fn evidence_bytes(e: ContextEvidence) -> u64 {
+    let related = list_bytes(e.related) { pair => NAMED_LIST_BYTES + json_bytes(pair.0) + json_bytes(pair.1) }
+    let bytes = "{\"source\":,\"related\":}".len() + json_bytes(e.source) + related
+    let .Some(gaps) = e.unresolved else { return bytes }
+    bytes + ",\"unresolved\":".len() + list_bytes(gaps) { gap => "{\"path\":,\"expressions\":}".len() + json_bytes(gap.path) + list_bytes(gap.expressions) { text => json_bytes(text) } }
+}
+
+/// Adds the bodies of up to three callers of the target at `at`, `usages` in SupportingContext.ts.
+priv fn add_usages(mut support: SupportingEvidence, mut p: Project, modules: [TsModule], at: TargetPlace) {
+    let kind = p.kinds[at.file]
+    let id = p.files.files[at.file].targets[at.target].id.clone()
+    let .Some(usages) = reference_usages(mut p.indexes, kind, p.files, modules, p.files.files[at.file].targets[at.target]) else { return }
+    let callers = usages.filter { place => p.files.files[place.file].targets[place.target].id != id }
+    let included: u64 = 0
+    for place in callers {
+        if included == MAX_USAGE_EXAMPLES { break }
+        let caller = p.files.files[place.file].targets[place.target]
+        let selection = select_references(mut p.indexes, kind, p.files, modules, caller, ReferenceOptions { depth: .Some(0) })
+        let source = if selection is .Some(s) { s.source.clone() } else { caller.source.clone() }
+        if add_evidence(mut support, caller.path, "Usage example: ${caller.owner}.${caller.name}\n$source") { included += 1 }
+    }
+    support.notes.push("Usage sample: $included of ${callers.len()} statically resolved callers. Complete caller bodies show argument preparation and result use; examples do not establish all callers or runtime dispatch.")
+}

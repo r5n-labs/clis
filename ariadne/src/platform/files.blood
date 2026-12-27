@@ -23,6 +23,7 @@ priv fn system_words(kind: std.sys.IoKind) -> str {
     match kind {
         .NotFound => "ENOENT: no such file or directory",
         .Denied => "EACCES: permission denied",
+        .NotPermitted => "EPERM: operation not permitted",
         .Exists => "EEXIST: file already exists",
         .NotDir => "ENOTDIR: not a directory",
         .IsDir => "EISDIR: illegal operation on a directory",
@@ -167,6 +168,13 @@ priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = here is .Some(s) && s.kind is .Dir
     if directory { fail plain_fault("Path is a directory: rm returned EISDIR (is a directory) $path") }
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
+}
+
+/// `rmdirSync(path)`: removes a directory that holds nothing. A link to one stays.
+priv fn remove_empty_directory(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let directory = entry_at(path)? is .Some(s) && s.kind is .Dir
+    if !directory { fail plain_fault("${system_words(.NotDir)}, rmdir '$path'") }
+    std.sys.Fs.remove(path) catch { e => fail file_fault("rmdir", path, e) }
 }
 
 /// `rmSync(path)`: as `remove_file`, but fails when nothing stands at `path`.

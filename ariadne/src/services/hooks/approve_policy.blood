@@ -1,0 +1,36 @@
+namespace ariadne
+
+priv const APPROVE_LINE: str = "ari approve"
+priv const ACCEPT_OPTION: str = " --accept "
+priv const JSON_OPTION: str = " --json"
+priv const PEOPLE_DECIDE: str = "'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"
+priv const DIALOG_FORMS: str = "this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"
+
+/// `approveReason`: why an agent must not run `ari approve`.
+priv fn approve_reason() -> str needs { UserPlaces } fails { clikit.Fault } {
+    if agents_may_open_dialog()? { "$PEOPLE_DECIDE; $DIALOG_FORMS" } else { PEOPLE_DECIDE.clone() }
+}
+
+/// `opensDialogOnly`: whether `command` does nothing but start the approval dialog, and this person lets
+/// agents do that.
+priv fn opens_dialog_only(command: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    is_dialog_line(command) && agents_may_open_dialog()?
+}
+
+/// `DIALOG_LINE`: whether `command` does nothing but start the approval dialog.
+priv fn is_dialog_line(command: str) -> bool {
+    let line = js_trimmed(command)
+    if line.ends_with(JSON_OPTION) { line = line[..line.len() - JSON_OPTION.len()].clone() }
+    if line == APPROVE_LINE { return true }
+    let codes = "$APPROVE_LINE$ACCEPT_OPTION"
+    if !line.starts_with(codes) { return false }
+    let given: str = line[codes.len()..].clone()
+    given.split(",").all({ code => is_approval_code(code) })
+}
+
+/// Whether `text` has the form of the code of an approval.
+priv fn is_approval_code(text: str) -> bool {
+    if text.len() != CODE_LENGTH { return false }
+    for i in 0..text.len() { if shell_find(CODE_ALPHABET, 0, text.byte(i)) == CODE_ALPHABET.len() { return false } }
+    true
+}

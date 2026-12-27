@@ -1,0 +1,46 @@
+namespace argus
+
+/// Reads the project of `loaded`, `scan` in ProjectScanner.ts, and with a revision `base` what
+/// differs from it, `collectChanges` in ChangeContextBuilder.ts.
+priv fn scan_project(loaded: LoadedConfig, base: Option<str>) -> ProjectVersions needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
+    let selection = selection_of(loaded.config)
+    let modules: Vec<TsModule> = []
+    let .Some(revision) = base else {
+        let current = current_project(read_sources(loaded.root, selection, .None, needs_source)?, selection, mut modules)?
+        return ProjectVersions { root: loaded.root.clone(), modules, current }
+    }
+    let snapshot = capture_git_snapshot(loaded.root, revision)?
+    let files = read_sources(loaded.root, selection, .Some(snapshot.clone()), needs_source)?
+    let current = current_project(files, selection, mut modules)?
+    let old_files = read_baseline_sources(loaded.root, selection, snapshot, needs_source)?
+    let baseline = baseline_project(old_files, selection, current, baseline_label(snapshot.commit), mut modules)?
+    let skipped: Vec<str> = []
+    for file in current.skipped { skipped.push(file.path.clone()) }
+    let changed = changed_files(snapshot, selection, old_files, files, skipped)
+    let sources = changed_sources(snapshot.commit, changed)?
+    let changes: Vec<SourceTarget> = []
+    for i in 0..sources.len() { changes.push(change_target(sources[i], changed[i].after.is_some(), current)) }
+    ProjectVersions { root: loaded.root.clone(), modules, current, baseline: .Some(baseline), changes }
+}
+
+/// Whether a file is read whatever the configuration includes, `needsFile` in AnalysisRegistry.ts.
+priv fn needs_source(path: str) -> bool {
+    has_text(GODOT_CONFIGURATION, path)
+}
+
+/// The target of the changed file that `changed` describes, which refers to what the file refers to
+/// where it still `exists`.
+priv fn change_target(changed: ChangedSource, exists: bool, current: Project) -> SourceTarget {
+    let file: Option<u64> = if exists { file_place(current.files, changed.path) } else { .None }
+    SourceTarget {
+        id: "changes:${changed.path}",
+        group: "changes",
+        path: changed.path.clone(),
+        owner: changed.path.clone(),
+        name: changed.path.clone(),
+        line: 1,
+        end_line: changed.end_line,
+        source: changed.source.clone(),
+        references: if file is .Some(place) { current.files.files[place].references.clone() } else { [] },
+    }
+}

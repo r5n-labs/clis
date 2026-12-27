@@ -1,0 +1,99 @@
+=== cases
+"https://registry.npmjs.org/"
+"https://registry.npmjs.org/"
+"https://registry.npmjs.org/"
+"https://registry.example.com/"
+"https://registry.example.com/npm/"
+"https://registry.example.com/npm/"
+"http://one.example/"
+["the configured registry is not an http or https URL"]
+"http://127.0.0.1:4873/"
+"http://c/d/"
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+"http://a.example/"
+"https://a.example/npm/"
+"http://a.example/"
+"https://a.example/x/"
+"https://a.example:80/x/"
+"http://a.example/"
+"http://a.example/"
+"http://a.example:65535/"
+["the configured registry is not an http or https URL"]
+"http://a.example:1/"
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+"http://a.example/b/d/"
+"http://a.example/a//"
+"http://a.example/a/b/"
+"http://a.example/%5E|%60%7B%7D%22%3C%3E'%zz%20%C3%A9%7F/"
+"http://a.example/"
+"http://a.example/"
+"http://a.example/"
+"http://a.example/"
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+"http://a_b.example/"
+"http://-a-/"
+"http://xn--tda.example/"
+"http://xn--zca.example/"
+"http://xn--tda.example/"
+["the configured registry is not an http or https URL"]
+"http://127.0.0.1/"
+"http://127.0.0.1/"
+"http://8.0.0.1/"
+["the configured registry is not an http or https URL"]
+"http://0.0.0.0/"
+"http://0xg/"
+"http://1../"
+"http://0.0.0.1/"
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+"http://255.255.255.255/"
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+"http://[::1]:4873/x/"
+"http://[1:0:0:2::3]/"
+"http://[1::2:3:0:0:4]/"
+"http://[1:0:2:3:4:5:6:7]/"
+"http://[2001:db8::]/"
+"http://[::ffff:102:304]/"
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+["the configured registry is not an http or https URL"]
+"http://./"
+"http://a..b/"
+=== thrown
+582f80b1d4e4cbfd81fdfd8cbf3abba9271ccab0ec059c8d1d58e6d2cf9674b5
+d36f3958f8ba27d34564ac029a39da1152ebe9b06ae962b0eaafc8865891ff19
+334fa7bb16f2b5be5c921d06c4aec3487ed1ab222d7f4cf4ab57ee66ef85e61d
+e99fc367aaa2ab21640a6083f7a7511526b79385682cdfef51a5145bacc56f97
+52226234c9fabb6dc73927fb79d8f9b777eb03144f8e2bd857e2edd271082006
+ad88d3793e295d5736bfc9a29a3a78494bdd357ef328fe2174d76d063f960316
+cec42389657177a8feef373dd9a93035b58566288cd5dde139aba10355dc5567
+af3536ae066881c2236cf0f7ec9b5b5b3bc11ac161953c5bca3c7ff920b4b866
+e90766375ffe819abc3dfcf024ab8c9dfca94011758486f009444a97d46d7a49
+ad88d3793e295d5736bfc9a29a3a78494bdd357ef328fe2174d76d063f960316
+ad88d3793e295d5736bfc9a29a3a78494bdd357ef328fe2174d76d063f960316
+f8b30946be541897d47734367964be135ca779ac5cf19a1afe8dbd4369e455d1
+8ddbd342eb2c41545f1d307ceb6365e8537fa272f794622e6b98637af671d032
+ad88d3793e295d5736bfc9a29a3a78494bdd357ef328fe2174d76d063f960316
+209017f5d7996756655db91b46c17adb909b90726c91dc0142a30ca434d7e844
+7116fbf21a2b02dc9788b6f5147309f8a4d4d9dbdea38996fa7ac5e1f7df33d3
+b5cd2d95377cf83d66e3cc9e85125db9b075e6864ee75b36875b95b0bd8dfafc
+7eb148ec7aea62fb3e6ea599372b314d72825afa404ad1af7d44d3767eb1a5c5
+95a336baa02525cc82a088c607266a39afaef14ba5c17313ceb8c692b7d4d361
+5d7b69492a56868681c4af91c84d6d6225f0326eb503f22d0e894d90f89dfb63

@@ -1,0 +1,249 @@
+=== decisions
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"active.json belongs to git and to ari's own state; use git and ari commands instead; .git/ari/active.json is outside the scope of task \"add-the-feature\" (src/**, lib/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/new/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok null
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok null
+ok "docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok null
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok "active.json belongs to git and to ari's own state; use git and ari commands instead"
+ok null
+ok null
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+ok null
+ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"active.json belongs to git and to ari's own state; use git and ari commands instead"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home/.ari/new/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok null
+ok null
+ok null
+ok null
+ok null
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok "active.json belongs to git and to ari's own state; use git and ari commands instead"
+ok null
+ok null
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+ok null
+ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged; pass the paths to change instead of their directory"}
+ok {"kind":"deny","reason":"docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/tasks/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names src/locked.ts, which task \"add-the-feature\" locks, and ari does not resolve what its 'python3' writes; run it with literal paths so that ari can check it"}
+ok {"kind":"deny","reason":"active.json belongs to git and to ari's own state; use git and ari commands instead; .git/ari/active.json is outside the scope of task \"add-the-feature\" (src/**, lib/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home-shut/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home-shut/.ari/new/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok null
+ok "src/locked.ts is locked by task \"add-the-feature\" and must stay unchanged"
+ok null
+ok "docs/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/**); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok null
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok "active.json belongs to git and to ari's own state; use git and ari commands instead"
+ok null
+ok "<dir>/home-shut/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/shut/.ari/tasks'"
+ok null
+ok "<dir>/home-shut/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".ari is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"active.json belongs to git and to ari's own state; use git and ari commands instead"}
+ok {"kind":"deny","reason":"'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"}
+ok {"kind":"deny","reason":"'git commit --no-verify' skips ari's pre-commit scope check; commit without --no-verify, -n or core.hooksPath, and fix what the check reports"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"<dir>/home-shut/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok {"kind":"deny","reason":"<dir>/home-shut/.ari/new/x is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"}
+ok null
+ok null
+ok null
+ok null
+ok null
+ok ".ari/config.json is written only by ari; use ari commands instead of editing it"
+ok "active.json belongs to git and to ari's own state; use git and ari commands instead"
+ok null
+ok "<dir>/home-shut/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+refused "EACCES: permission denied, scandir '<dir>/gated/.ari/tasks'"
+ok null
+ok "<dir>/home-shut/.ari/notices.json is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not"

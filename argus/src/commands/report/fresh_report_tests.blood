@@ -1,0 +1,18 @@
+namespace argus
+
+@timeout(ms: 600000)
+test "report-command: argus report create and verify plan the project as it is, as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let changes = ["report", "verify", "verdicts.json", "--config", "all.json"]
+        let steps = review_project()
+        steps.append_cloned([
+            puts("src/a.ts", "/** Adds one. */\nexport const added = (n: number) => n + 2;\n"), puts("src/b.ts", "import { added } from \"./a\";\nexport function twice(n: number) {\n  return added(added(n));\n}\n"), puts("main.gd", "extends Node\n\nfunc greet() -> int:\n\treturn 1\n"), puts("bad.gd", "func (:\n"),
+            runs_line("report create --config naming.json"), runs_line("report list --include-verified --config naming.json"), runs_line("report create --config naming.json --only src/** --include-verified"), runs_line("report create --config naming.json --only nothing"),
+            puts("mine.json", "{\"version\":2,\"snapshotId\":\"$HASH_A\",\"verdicts\":[]}"), runs_line("report verify mine.json --config naming.json"), shows("cache"), runs_line("report create --config naming.json"),
+            puts("mine.json", "{\"version\":1,\"verdicts\":[]}"), runs_line("report verify mine.json --config naming.json"), runs_line("report verify mine.json --config naming.json --json"),
+            sets_mode("src/a.ts", "000"), runs_line("report create --config naming.json"), runs_line("report verify mine.json --config naming.json --json"), shows("cache"), removes("src/a.ts"),
+            visits(changes, [[BASE_QUESTION, " HEAD ", clikit.ENTER]]), runs_line("report create --base HEAD --config all.json --json"),
+        ])
+        assert_course_as("command-report-fresh", steps, false) { text => with_named_reviews(text) }?
+    }
+}

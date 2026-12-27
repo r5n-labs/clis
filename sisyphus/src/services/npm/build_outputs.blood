@@ -7,7 +7,7 @@ priv const BUILD_OUTPUT_TAIL_LINES: u64 = 50
 /// The declared build outputs as globs: each pattern, and for a pattern that does not end in
 /// `**` also everything beneath it. Empty when nothing is declared.
 pub struct BuildOutputMatcher {
-    pub globs: Vec<str> = []
+    globs: Vec<Glob> = []
 }
 
 /// The `release.build` settings checked and ready to run.
@@ -20,18 +20,18 @@ pub struct ResolvedBuildConfig {
 
 /// The matcher for the declared output `patterns`, as `createBuildOutputMatcher` builds it.
 priv fn build_output_matcher(patterns: [str]) -> BuildOutputMatcher {
-    let globs: Vec<str> = []
+    let globs: Vec<Glob> = []
     for p in patterns {
         let normalized: str = if p.ends_with("/") { "$p$RECURSIVE_SUFFIX" } else { p.clone() }
-        globs.push(normalized.clone())
-        if !normalized.ends_with(RECURSIVE_SUFFIX) { globs.push("$normalized/$RECURSIVE_SUFFIX") }
+        globs.push(glob_of(normalized))
+        if !normalized.ends_with(RECURSIVE_SUFFIX) { globs.push(glob_of("$normalized/$RECURSIVE_SUFFIX")) }
     }
     BuildOutputMatcher { globs }
 }
 
 /// Whether the repository-relative `path` is a declared build output.
 priv fn is_build_output(m: BuildOutputMatcher, path: str) -> bool {
-    m.globs.find_index(|g| glob_match(g, path, true)).is_some()
+    any_glob_matches(m.globs, path)
 }
 
 priv fn assert_argv(argv: [str], field_name: str) fails { clikit.Fault } {

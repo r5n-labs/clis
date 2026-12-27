@@ -1,0 +1,218 @@
+namespace ariadne
+
+priv const BUN_ENTRY: str = "store/.bun/install/global/node_modules/@r5n/ariadne/dist/cli.js"
+priv const NPM_ENTRY: str = "store/npm-prefix/lib/node_modules/@r5n/ariadne/dist/cli.js"
+priv const PNPM_ENTRY: str = "store/Library/pnpm/global/5/.pnpm/@r5n+ariadne@0.0.1/node_modules/@r5n/ariadne/dist/cli.js"
+priv const YARN_ENTRY: str = "store/.config/yarn/global/node_modules/@r5n/ariadne/dist/cli.js"
+priv const SOURCE_ENTRY: str = "work/packages/ariadne/src/cli.ts"
+/// The ari of the stories, and what the recording has in its place.
+priv const STORY_ARI: str = "0.17.1"
+priv const VERSION_MARK: str = "<version>"
+priv const INSTALLED_FILE: str = "installed-version"
+
+/// One call of `ari update` in a home of its own.
+priv struct UpdateStory {
+    entry: str
+    args: Vec<str>
+    terminal: bool = false
+    /// The answer of the registry.
+    reply: str = "good"
+    vars: Vec<(str, str)> = []
+    /// The release that the package manager installs, and how it ends.
+    installs: str = "99.0.0"
+    manager_exit: str = "exit 0"
+    /// What the ari on the search path does when it is asked to install, and to tell its version.
+    ari_install: str = "exit 0"
+    ari_version: str = "read v < \"$$here/../logs/installed-version\"; echo \"Ariadne $$v\"; exit 0"
+    /// The programs that are missing.
+    without: Vec<str> = []
+    /// Whether the user-scope install of ari is there.
+    installed: bool = false
+    state: Option<str> = .None
+    /// A file stands in the place of ari's directory, so the answer of the registry cannot be kept.
+    blocked: bool = false
+}
+
+priv fn option_words(text: str) -> Vec<str> {
+    text.split_whitespace()
+}
+
+priv fn update_stories() -> Vec<UpdateStory> {
+    let out: Vec<UpdateStory> = []
+    for entry in [BUN_ENTRY, NPM_ENTRY, PNPM_ENTRY, YARN_ENTRY, SOURCE_ENTRY] {
+        out.push(UpdateStory { entry: entry.clone(), args: ["--json"] })
+        out.push(UpdateStory { entry: entry.clone(), args: [] })
+        out.push(UpdateStory { entry: entry.clone(), args: ["--dry-run"] })
+        out.push(UpdateStory { entry: entry.clone(), args: ["--apply"], terminal: true, installed: true })
+    }
+    for args in ["", "--json", "--dry-run", "--dry-run --json"] {
+        for reply in ["running", "error", "no-version", "early"] { out.push(UpdateStory { entry: BUN_ENTRY.clone(), args: option_words(args), reply: reply.clone(), installed: true }) }
+    }
+    for args in ["--apply", "--apply --json"] {
+        for terminal in [false, true] {
+            out.push(UpdateStory { entry: NPM_ENTRY.clone(), args: option_words(args), terminal, vars: [("ARI_RUN", "run-1")] })
+            if !terminal || args.contains("json") { out.push(UpdateStory { entry: NPM_ENTRY.clone(), args: option_words(args), terminal }) }
+        }
+    }
+    out.append_move([
+        UpdateStory { entry: SOURCE_ENTRY.clone(), args: option_words("--dry-run --json") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--apply --dry-run --json"), installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--apply --dry-run --json"), vars: [("ARI_RUN", "run-1")] },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, reply: "running", installed: true },
+        UpdateStory { entry: NPM_ENTRY.clone(), args: ["--apply"], terminal: true, reply: "error", installs: "100.1.0", installed: true },
+        UpdateStory { entry: NPM_ENTRY.clone(), args: ["--apply"], terminal: true, reply: "error", vars: [("ARI_UPDATE_CHECK", "0")] },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, manager_exit: "exit 1", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, manager_exit: "kill -TERM $$$$", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, manager_exit: "echo to a person; echo a warning >&2", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, without: ["manager"], installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, installs: "0.0.1", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, without: ["ari"], installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, without: ["ari"] },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, ari_version: "exit 4", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, ari_version: "echo 99.0.0; exit 1", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, ari_version: "echo 1.2 and 99.0 only; exit 0", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, ari_version: "echo 'v1.99.0.0+x_y-z.1/2'; exit 0", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, ari_install: "exit 1", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, ari_install: "echo asks a person; exit 0", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify off --json") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify off"), state: .Some("{\"seen\": 1}") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify on") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify on --json"), state: .Some("[]") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify on"), state: .Some("no json") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify maybe") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify ON --json") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify off --apply --json") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: option_words("--notify maybe --dry-run") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: [], state: .Some("{\"updates\":\"off\"}") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--json"], state: .Some("{\"updates\":\"off\"}") },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--json"], vars: [("ARI_UPDATE_CHECK", "0")] },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: [], blocked: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--json"], blocked: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, vars: [("PATH", "gone:./bin"), ("ARI_UPDATE_CHECK", "0")], installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, vars: [("PATH", "bin"), ("ARI_UPDATE_CHECK", "0")], ari_version: "exit 4", installed: true },
+        UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], terminal: true, vars: [("PATH", ""), ("ARI_UPDATE_CHECK", "0")], installed: true },
+    ])
+    out
+}
+
+/// The name of the package manager that installs at `entry`.
+priv fn manager_of(entry: str) -> str {
+    if install_method("/$entry") is .Some(method) { name_of(INSTALL_METHODS, method) } else { "bun" }
+}
+
+/// Puts the home and the stand-ins of `story` below `root`: a package manager and an ari that write down how
+/// they are called, and nothing else on the search path but the guard for curl. Gives the variables.
+priv fn build_rig(root: str, story: UpdateStory, url: str) -> Vec<(str, str)> needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    let (bin, home, logs) = (std.path.join(root, "bin"), std.path.join(root, "home"), std.path.join(root, "logs"))
+    put(std.path.join(logs, INSTALLED_FILE), "0.0.1\n")?
+    std.sys.Fs.make_dir_all(home)?
+    put_program(std.path.join(bin, "curl"), CURL_GUARD.replace("$$here/asked", "$$here/logs/asked").replace("$$here/refused", "$$here/logs/refused"))?
+    let head = "#!/bin/sh\nhere=$${0%/*}\n"
+    if !story.without.contains("manager") {
+        put_program(std.path.join(bin, manager_of(story.entry)), "${head}printf '%s %s\\n' \"$$PWD\" \"$$*\" >>\"$$here/../logs/manager.log\"\necho '${story.installs}' >\"$$here/../logs/$INSTALLED_FILE\"\n${story.manager_exit}\n")?
+    }
+    if !story.without.contains("ari") {
+        put_program(std.path.join(bin, "ari"), "${head}if [ \"$$1\" = --version ]; then ${story.ari_version}; fi\nprintf '%s %s\\n' \"$$PWD\" \"$$*\" >>\"$$here/../logs/ari.log\"\n${story.ari_install}\n")?
+    }
+    if story.blocked { put(std.path.join(home, ".ari"), "")? }
+    if story.installed { put(std.path.join(home, ".ari/$USER_MANIFEST_FILE"), "{}\n")? }
+    if story.state is .Some(text) { put(std.path.join(home, ".ari/$CLI_STATE_FILE"), text)? }
+    let vars: Vec<(str, str)> = [("HOME", home.clone()), ("TMPDIR", home), ("PATH", bin), (REGISTRY_VARIABLE.clone(), "$url${story.reply}")]
+    for v in story.vars { vars = with_variable(vars, v.0, v.1) }
+    vars
+}
+
+/// What the program `helper` does as the ari of `story`, in the shape of `update-commands`.
+priv fn update_story_line(s: RegistryStand, root: str, story: UpdateStory) -> str needs { Programs, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let vars = build_rig(root, story, s.url)?
+    let argv: Vec<str> = ["${package_root()?}/.build/helper", "update", std.path.join(root, story.entry), STORY_ARI.clone(), if story.terminal { "terminal" } else { "pipe" }]
+    argv.append_move(story.args.clone())
+    let ran = run_program(Program { argv, cwd: root.clone(), vars: vars.map({ v => (v.0.clone(), .Some(v.1.clone())) }), bare: true })?
+    let said = [std.text.from_utf8_lossy(ran.stdout.view_of()), without_labels(std.text.from_utf8_lossy(ran.stderr.view_of())), rig_log(root, "manager.log")?, rig_log(root, "ari.log")?]
+    let line: Vec<std.json.Value> = [count_json(exit_number(ran.exit))]
+    for text in said { line.push(clikit.str_json(text)) }
+    line.push(texts_json(heard_requests(s)?))
+    assert rig_log(root, "refused")?.is_empty()
+    masked_check(compact_json(js_list(line)), "<none>", s.url).replace(root, "<root>").replace(STORY_ARI, VERSION_MARK)
+}
+
+/// `text` without the words in front of a failure and its hint, where TypeScript draws a frame.
+priv fn without_labels(text: str) -> str {
+    let lines = text.split("\n")
+    for i in 0..lines.len() {
+        for label in ["error: ", "hint: "] { if lines[i].starts_with(label) { lines[i] = lines[i][label.len()..].clone() } }
+    }
+    std.text.join(lines, "\n")
+}
+
+priv fn rig_log(root: str, name: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    (read_file_if_there(std.path.join(root, "logs/$name"))? ?? "").replace(root, "<root>")
+}
+
+test "update: the command answers, refuses and updates as in TypeScript" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-update")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let s = start_registry(dir)?
+        defer put(std.path.join(s.control, "stop"), "") ?? ()
+        std.sys.Fs.write(std.path.join(s.control, "replies/running"), reply_text("200 OK", [], "{\"latest\":\"$STORY_ARI\"}"))?
+        let r = recording("update-commands")?
+        let own: Vec<str> = []
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        for story in update_stories() {
+            let i = own.len()
+            own.push(update_story_line(s, std.path.join(dir, "blood-$i"), story)?)
+            let root = std.path.join(dir, "ts-$i")
+            let vars = if is_live(r) { build_rig(root, story, s.url)? } else { [] }
+            shown.push("${story.entry} ${std.text.join(story.args, " ")} (${story.reply}, story $i)")
+            asked.push(js_object([
+                ("root", clikit.str_json(root)),
+                ("entry", clikit.str_json(story.entry)),
+                ("seat", clikit.str_json(if story.terminal { "terminal" } else { "pipe" })),
+                ("args", texts_json(story.args)),
+                ("vars", js_object(vars.map({ v => (v.0.clone(), clikit.str_json(v.1)) }))),
+            ]))
+        }
+        let expected = answer(mut r, "stories", dir, "update-commands", [given_json(dir, js_list(asked))?, s.control.clone(), s.url.clone()])?
+        assert_same_lines("stories", shown, expected, own)
+        close_recording(r)?
+        stop_registry(s)?
+    }
+}
+
+/// What the package manager and the new ari ask the person at the terminal.
+priv const ASKING: str = "[ -t 0 ] && [ -t 1 ] && [ -t 2 ] || exit 9; printf 'Go on, %s? ' \"$$1\"; read answer; echo \"heard $$answer\"; [ \"$$answer\" = yes ]"
+
+test "update: the package manager and the new ari ask the person at the terminal of ari" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-update-seat")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let s = start_registry(dir)?
+        defer put(std.path.join(s.control, "stop"), "") ?? ()
+        for (name, second, code, last) in [("both", "yes", 0u64, "The new ari ran its user-scope install."), ("half", "no", 1u64, "ari was updated, but 'ari install --scope user' exited 1")] {
+            let root = std.path.join(dir, name)
+            let story = UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], manager_exit: ASKING.clone(), ari_install: ASKING.clone(), installed: true }
+            let vars = build_rig(root, story, s.url)?.map({ v => if v.0 == PATH_VARIABLE { "PATH=${v.1}:/usr/bin:/bin" } else { "${v.0}=${v.1}" } })
+            vars.push("TERM=xterm")
+            let argv: [str; 6] = ["${package_root()?}/.build/helper", "update", std.path.join(root, BUN_ENTRY), STORY_ARI.clone(), "pipe", "--apply"]
+            let seen = clikit.run_on_terminal(clikit.Seat {}, root, .Some(vars.clone()), argv, [clikit.typed("Go on, add?", "yes\r"), clikit.typed("Go on, install?", "$second\r")])?
+            assert seen.code == code && seen.restored
+            assert seen.screen.contains("heard yes") && seen.screen.contains("heard $second") && seen.screen.contains(last)
+            for half in ["\"$$@\" </dev/null", "\"$$@\" | cat"] {
+                let words: Vec<str> = ["sh", "-c", half.clone(), "sh"]
+                for word in argv { words.push(word.clone()) }
+                assert clikit.run_on_terminal(clikit.Seat {}, root, .Some(vars.clone()), words, [])?.screen.contains("it runs only when a person starts it in a terminal")
+            }
+        }
+        stop_registry(s)?
+    }
+}
+
+test "update: a copy ahead of the releases follows the tag of the next one when nobody knows more" {
+    assert target_version("0.17.1", .None) == LATEST_TAG && target_version("0.18.0-rc.1", .None) == NEXT_TAG
+    for current in ["0.17.1", "0.18.0-rc.1"] { assert target_version(current, .Some("0.18.0")) == "0.18.0" }
+}

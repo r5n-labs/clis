@@ -1,0 +1,140 @@
+=== changes
+## changes
+step 0
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35",null,null,null,false,null]
+asked [1,0,"32cdd51eec5452d2933c3215fccd877a79ec1d3c64ea1fe1129225653e9093f9"]
+asked [1,0,"fc7313abace859879ed9901f9e49d53a423efc78f78a2063f78faf51c40bf061"]
+left 0 
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+step 1
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+left 0 
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+step 2
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.increment","effects","e52b178e7ff3e6e9","efced724fbc0ca39","6d597659d1ed8746","d5affd702dd8e72b",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","effects","f8c9ff1172704b0d","deebbe503bcee8f5","e4751abae3bbffab","d5affd702dd8e72b",null,null,null,false,null]
+asked [1,0,"2147ea8989f09cac5443297fdd69d56608c5fa427e412ee563a0504aacdef042"]
+asked [1,0,"674e3874079efbc6bd3474e31bc0c0af549113546b0f02e7cec0b2fcbe59f732"]
+left 0 
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.increment","effects","e52b178e7ff3e6e9","efced724fbc0ca39","6d597659d1ed8746","d5affd702dd8e72b","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","effects","f8c9ff1172704b0d","deebbe503bcee8f5","e4751abae3bbffab","d5affd702dd8e72b","matches",null,null,false,null]
+step 3
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","effects","e52b178e7ff3e6e9","efced724fbc0ca39","6d597659d1ed8746","d5affd702dd8e72b","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","effects","f8c9ff1172704b0d","deebbe503bcee8f5","e4751abae3bbffab","d5affd702dd8e72b","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+left 0 findings findings
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","effects","e52b178e7ff3e6e9","efced724fbc0ca39","6d597659d1ed8746","d5affd702dd8e72b","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","effects","f8c9ff1172704b0d","deebbe503bcee8f5","e4751abae3bbffab","d5affd702dd8e72b","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+step 4
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.increment","effects","40c48aaa9594ad65","efced724fbc0ca39","6d597659d1ed8746","9d65d9c62af3c8ed",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","effects","d2219f3ead12ae70","deebbe503bcee8f5","e4751abae3bbffab","9d65d9c62af3c8ed",null,null,null,false,null]
+asked [1,0,"8453ceb60ff792f3518538e69fe4032ed8031ae57ed794e3b3387b5e7bac1f2f"]
+asked [1,0,"420b479b6536e2b44ae184269d6e4f4f40a4bbefdb8913866a6a8db0323ca2f4"]
+left 0 
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.increment","effects","40c48aaa9594ad65","efced724fbc0ca39","6d597659d1ed8746","9d65d9c62af3c8ed","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","effects","d2219f3ead12ae70","deebbe503bcee8f5","e4751abae3bbffab","9d65d9c62af3c8ed","matches",null,null,false,null]
+step 5
+["/work/project","jev-1.13.0",null,1,3,[],3]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.twice","naming","99de07a86e8f9d45","0c8959c76084c959","118d74356f50712c","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+asked [1,0,"f8ee1d101628f54f7a450f7c2b81d38f71bcb606fcee74a480b152175b64b468"]
+left 0 
+["/work/project","jev-1.13.0",null,1,3,[],3]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","efced724fbc0ca39","6d597659d1ed8746","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.twice","naming","99de07a86e8f9d45","0c8959c76084c959","118d74356f50712c","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+step 6
+["/work/project","jev-1.13.0",null,1,3,[],3]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","973a60c74e2b166b","01080ea93457225e","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.twice","naming","99de07a86e8f9d45","11b38eeb0fc301a6","635e281fe648b45b","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+asked [1,0,"4784b543672b40cd52f79e1116f9ae7d7831d460b011ce7040be3971ee6105c8"]
+asked [1,0,"444002449ebb6497241165bc4cbb5a4a3e82f533785efab491fe8556b9a11d0a"]
+left 0 
+["/work/project","jev-1.13.0",null,1,3,[],3]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","973a60c74e2b166b","01080ea93457225e","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.twice","naming","99de07a86e8f9d45","11b38eeb0fc301a6","635e281fe648b45b","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","deebbe503bcee8f5","e4751abae3bbffab","b35a1973cead4b35","matches",null,null,false,null]
+step 7
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","182102c6f9353fde","9f573eadb7a8fba7","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","b7680c406c78af57","1dc3c0e01d275a28","b35a1973cead4b35",null,null,null,false,null]
+asked [1,0,"3ef76cb5f39b1e73d65125e3a9a9970b9fef3a9e12703f5f547f4a9e92bf3183"]
+asked [1,0,"e6a16cb22e77da1def6129eb1b630f35bd3d7cc36cc173935f4bb61944c51792"]
+left 0 
+["/work/project","jev-1.13.0",null,1,2,[],2]
+["methods:owner.ts:function:owner.ts.Counter.increment","naming","0c731942a1da7610","182102c6f9353fde","9f573eadb7a8fba7","b35a1973cead4b35","matches",null,null,false,null]
+["methods:owner.ts:function:owner.ts.Counter.read","naming","c97014149a2ea6bf","b7680c406c78af57","1dc3c0e01d275a28","b35a1973cead4b35","matches",null,null,false,null]
+=== scripts and messages
+## scripts and messages
+step 0
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53",null,null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","5ac70053d585effd","2ca5875ddae9ea7d","04ae8be218b7066e",null,null,null,false,null]
+asked [1,1,"d99b25e8a795374a3120daf2bf894ea06d88c064e7c797e4971adeeb04808785"]
+asked [1,3,"27a0234f7cbcf6e6fcdfa54d9f6c5b997c67a2ba891ca60dc3acb73471eed2e2"]
+left 0 
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","5ac70053d585effd","2ca5875ddae9ea7d","04ae8be218b7066e","matches",null,null,false,null]
+step 1
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","5ac70053d585effd","2ca5875ddae9ea7d","04ae8be218b7066e","matches",null,null,false,null]
+left 0 
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","5ac70053d585effd","2ca5875ddae9ea7d","04ae8be218b7066e","matches",null,null,false,null]
+step 2
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","fbc7e5d38113c56c","4e38ac5452aafdad","04ae8be218b7066e",null,null,null,false,null]
+asked [1,3,"6f04dbc7d415edfeb78b9713ff5442dea348be3b8580643c356b79f43f0c1388"]
+left 0 
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","fbc7e5d38113c56c","4e38ac5452aafdad","04ae8be218b7066e","matches",null,null,false,null]
+step 3
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","5ad2c051815490c6","f5129b1647693f34","9fb7516c34d5fe53",null,null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","5ac70053d585effd","2ca5875ddae9ea7d","04ae8be218b7066e","matches",null,null,false,null]
+asked [1,1,"ec4ca80d91ef768174592b89320f5f11ad91d8052c9447a142c5981b7fcd4112"]
+left 0 
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","5ad2c051815490c6","f5129b1647693f34","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","5ac70053d585effd","2ca5875ddae9ea7d","04ae8be218b7066e","matches",null,null,false,null]
+step 4
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","dc53af04eec1a2f7","21a779944028ca1b","04ae8be218b7066e",null,null,null,false,null]
+asked [1,3,"a6e9865e94276635f372fcb32949bc326839f527082d87314e1baf387b48b3a0"]
+left 0 
+["/work/project","jev-1.13.0",null,6,2,[],2]
+["translations:[\"pl.po\",\"\",\"ui.start\"]","meaning","c5554b903d02991b","d0269740ea380b0c","2afabc7ffc8f7122","9fb7516c34d5fe53","matches",null,null,false,null]
+["tests:test.gd:test.test_count","claims","b379d2d1abb0f579","dc53af04eec1a2f7","21a779944028ca1b","04ae8be218b7066e","matches",null,null,false,null]

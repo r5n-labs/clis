@@ -58,7 +58,8 @@ priv fn varied_plan() -> ReviewPlan {
         criteria: [("1", "One"), ("2", "Two"), ("constructor", "C"), ("toString", "T"), ("__proto__", "P")], review_queues: .Some([("2", "findings"), ("toString", "context")]),
         ..sample_question("members", ["constructor", "2"])
     }
-    let plan = ReviewPlan { root: PLAN_ROOT, model: "jev-1.13.0", contexts: sample_contexts(), file_count: 12, target_count: 5 }
+    let plan = ReviewPlan { root: PLAN_ROOT, model: "jev-1.13.0", file_count: 12, target_count: 5 }
+    for c in sample_contexts() { plan.contexts.push(identified(c.clone())) }
     plan.contexts.push(plan.contexts[0].clone())
     plan.skipped = [SkippedFile { path: "src/Żaba.ts", reason: "Unexpected token at 3:4" }, SkippedFile { path: "src/b.ts", reason: "Missing )" }, SkippedFile { path: "src/B.ts", reason: hostile_text() }, SkippedFile { path: "a/last.gd", reason: "x" }]
     plan.targets = [sample_target("src/a.ts", "first", "methods", 3), sample_target("src/b.ts", "żółć", "classes", 1), sample_target("game/player.gd", "_ready", "tests", 40), sample_target("src/b.ts", "File", "files", 1), sample_target("locale/pl.po", "Hello \"you\"", "translations", 9)]
@@ -99,7 +100,7 @@ priv fn varied_plan() -> ReviewPlan {
 /// place, so items that share one share it in TypeScript too.
 priv fn plan_text(plan: ReviewPlan) -> str {
     let contexts: Vec<std.json.Value> = []
-    for c in plan.contexts { contexts.push(report_context_json(c)) }
+    for c in plan.contexts { contexts.push(payload_state_json(c.1)) }
     let items: Vec<std.json.Value> = []
     for item in plan.items {
         let t = plan.targets[item.target]
@@ -121,7 +122,7 @@ priv fn plan_text(plan: ReviewPlan) -> str {
 /// The whole document of `r`, as `JSON.stringify` writes it.
 priv fn report_text(r: Report) -> str {
     let out = ""
-    emit_report(r, .Whole, { i => report_context_json(r.contexts[i].1) }) { piece => out.push(piece) }
+    emit_report(r, .Whole, { i => payload_state_json(r.contexts[i].1) }) { piece => out.push(piece) }
     out
 }
 

@@ -1,0 +1,48 @@
+namespace ariadne
+
+/// The document of `ari review`.
+priv fn review_report_json(report: ReviewReport) -> std.json.Value {
+    let own = report.outcome
+    let findings: Vec<std.json.Value> = []
+    for finding in own.findings {
+        findings.push(js_object([
+            ("file", clikit.opt_json(finding.file)), ("line", if finding.line is .Some(line) { count_json(line) } else { .Null }), ("severity", clikit.str_json(name_of(REVIEW_SEVERITIES, finding.severity))),
+            ("summary", clikit.str_json(finding.summary)),
+        ]))
+    }
+    let members: Vec<(str, std.json.Value)> = [("agent", clikit.str_json(own.agent))]
+    if own.argus is .Some(argus) { members.push(("argus", argus_summary_json(argus))) }
+    members.append_move([
+        ("durationMs", count_json(own.evidence.outcome.duration_ms)), ("exitCode", count_json(own.exit_code)), ("findings", js_list(findings)), ("model", clikit.opt_json(own.model)), ("ok", .Bool(own.ok)),
+        ("problems", texts_json(own.problems)), ("question", clikit.opt_json(own.question)), ("timedOut", .Bool(own.evidence.outcome.timed_out)),
+        ("verdict", if own.verdict is .Some(verdict) { clikit.str_json(name_of(VERDICT_NAMES, verdict)) } else { .Null }), ("stage", clikit.str_json(report.stage)), ("task", clikit.str_json(report.task)),
+    ])
+    js_object(members)
+}
+
+priv fn argus_summary_json(argus: ArgusSummary) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("blocked", count_json(argus.counts.blocked)), ("candidates", count_json(argus.candidates)), ("checked", count_json(argus.counts.checked)), ("included", count_json(argus.included)),
+        ("mode", clikit.str_json(name_of(ARGUS_MODES, argus.mode))), ("modelRequestsAllowed", .Bool(argus.requests_allowed)), ("omitted", count_json(argus.candidates - argus.included)),
+        ("pending", count_json(argus.counts.pending)), ("used", .Bool(argus.used)), ("warnings", texts_json(argus.warnings)),
+    ]
+    if argus.verdicts is .Some(own) {
+        members.push(("verdicts", js_object([
+            ("answered", count_json(own.answered)), ("offered", count_json(own.offered)), ("saved", number_json(own.saved)), ("sent", count_json(own.sent)), ("snapshotId", clikit.str_json(own.snapshot_id)),
+        ])))
+    }
+    js_object(members)
+}
+
+/// `renderReview`: the outcome for a person.
+priv fn render_review(report: ReviewReport) -> str {
+    let own = report.outcome
+    let model: str = if own.model is .Some(name) { " ($name)" } else { "" }
+    let lines: Vec<str> = ["Review of \"${report.task}\" by ${own.agent}$model: ${if own.ok { "pass" } else { "FAIL" }}"]
+    for problem in own.problems { lines.push("  ! $problem") }
+    if own.argus is .Some(argus) {
+        for line in argus_lines(argus) { lines.push("  ~ $line") }
+    }
+    for finding in own.findings { lines.push("  - ${describe_finding(finding)}") }
+    std.text.join(lines, "\n")
+}

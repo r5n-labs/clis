@@ -1,0 +1,128 @@
+namespace argus
+
+priv const PLURAL_COUNT: str = "nplurals"
+
+/// A message of a catalogue: its context, its id, and how many translations it has.
+priv struct PoMessage {
+    context: str
+    id: str
+    plural: Option<str> = .None
+    translations: Vec<str> = []
+    obsolete: bool = false
+}
+
+/// What a catalogue says: the headers that a translation depends on, and its messages, obsolete
+/// ones left out and each identity once.
+priv struct PoCatalogue {
+    language: Option<str> = .None
+    plural_forms: Option<str> = .None
+    messages: Vec<PoMessage> = []
+}
+
+/// The catalogue `source`, `po.parse(source, { validation })` of gettext-parser 10.0.4. A text
+/// is taken as it is, so the character set that its header names plays no part.
+priv fn parse_po(source: str, validation: bool) -> PoCatalogue fails { PoError } {
+    let catalogue = PoCatalogue {}
+    let headed = false
+    let forms: f64 = 0.0
+    let known: Set<(str, str)> = Set.new()
+    for m in move po_messages(po_keys(source, validation)?, validation)? {
+        if m.obsolete { continue }
+        if !headed && m.context.is_empty() && m.id.is_empty() {
+            if m.translations.is_empty() { fail PoError { reason: "The header entry has no msgstr" } }
+            headed = true
+            read_po_headers(mut catalogue, m.translations[0])
+            forms = plural_count(catalogue.plural_forms ?? "")
+        }
+        let key = (m.context.clone(), m.id.clone())
+        let fresh = known.insert(move key)
+        if validation { check_po_message(m, !fresh, forms)? }
+        if fresh { catalogue.messages.push(move m) }
+    }
+    catalogue
+}
+
+/// The messages that `keys` spell, `_handleValues` in lib/poparser.js. The name of a keyword that
+/// the end of the file cuts off was not checked, and there capital letters do not matter.
+priv fn po_messages(keys: [PoKey], validation: bool) -> Vec<PoMessage> fails { PoError } {
+    let out: Vec<PoMessage> = []
+    let context = ""
+    for key in keys {
+        let name = std.text.ascii_lower_str(key.name)
+        if name == "msgctxt" {
+            context = key.value.clone()
+            continue
+        }
+        if name == "msgid" {
+            out.push(PoMessage { context: std.mem.take(mut context), id: key.value.clone(), obsolete: key.obsolete })
+            continue
+        }
+        let plural = name == "msgid_plural"
+        if !plural && !name.starts_with("msgstr") { continue }
+        context = ""
+        if out.is_empty() {
+            if key.commented { fail PoError { reason: "A ${key.name} stands before the first msgid" } }
+            continue
+        }
+        let last = out.len() - 1
+        if !plural {
+            out[last].translations.push(key.value.clone())
+            continue
+        }
+        if validation && out[last].plural.is_some() {
+            fail PoError { reason: "Multiple msgid_plural error: entry \"${out[last].id}\" in \"${out[last].context}\" context has multiple msgid_plural declarations." }
+        }
+        out[last].plural = .Some(key.value.clone())
+    }
+    out
+}
+
+/// Refuses `m` when it was declared before or has another number of translations than `forms`, what
+/// the header says about plurals, asks for; `_validateToken` in lib/poparser.js.
+priv fn check_po_message(m: PoMessage, declared: bool, forms: f64) fails { PoError } {
+    let (id, context) = (m.id.clone(), m.context.clone())
+    if declared { fail PoError { reason: "Duplicate msgid error: entry \"$id\" in \"$context\" context has already been declared." } }
+    let count = m.translations.len()
+    let plural: str = m.plural ?? ""
+    if plural.is_empty() {
+        if count != 1 { fail PoError { reason: "Translation string range error: Expected 1 msgstr definitions associated with \"$id\" in \"$context\" context, found $count." } }
+        return
+    }
+    if forms == 0.0 { fail PoError { reason: "Plural forms error: entry \"$id\" in \"$context\" context has plural forms but no valid \"nplurals\" value was found in the \"Plural-Forms\" header." } }
+    if count.to_f64() != forms { fail PoError { reason: "Plural forms range error: Expected to find ${js_number(forms)} forms but got $count for entry \"$id\" in \"$context\" context." } }
+}
+
+/// Reads the headers in `text` into `catalogue`, `parseHeader` in lib/shared.js: capital letters
+/// in a name do not matter, and the last of two wins.
+priv fn read_po_headers(mut catalogue: PoCatalogue, text: str) {
+    for line in text.split("\n") {
+        let end: u64 = line.find(":") ?? line.len()
+        let name = std.text.ascii_lower_str(js_trimmed(line[..end]))
+        let value = js_trimmed(line[std.num.min(end + 1, line.len())..])
+        if name == "language" { catalogue.language = .Some(move value) } else if name == "plural-forms" { catalogue.plural_forms = .Some(move value) }
+    }
+}
+
+/// The number after the first `nplurals =` of a `Plural-Forms` header that has one, 0 without.
+priv fn plural_count(header: str) -> f64 {
+    let from: u64 = 0
+    while (try header.find_from(PLURAL_COUNT, from)) is .Ok(at) {
+        from = at + PLURAL_COUNT.len()
+        let equals = after_js_space(header, from)
+        if equals >= header.len() || header.byte(equals) != '=' { continue }
+        let start = after_js_space(header, equals + 1)
+        let end = std.text.skip_bytes(header, start) { b => std.text.is_ascii_digit(b) }
+        if end > start { return std.num.parse_f64(header[start..end]) ?? 0.0 }
+    }
+    0.0
+}
+
+/// The place in `text` of the first character from `from` on that is no JavaScript white space.
+priv fn after_js_space(text: str, from: u64) -> u64 {
+    loop (at: u64 = from) {
+        if at >= text.len() { break at }
+        let (c, width) = char_at(text, at)
+        if !is_js_space(c) { break at }
+        continue(at + width)
+    }
+}

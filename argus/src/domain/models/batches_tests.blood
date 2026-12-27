@@ -1,0 +1,168 @@
+namespace argus
+
+priv const AMPLE_BYTES: u64 = 1000000
+
+/// A plan with up to `most` questions about a few contexts, of which some are answered, blocked,
+/// follow-ups or asked twice, and some contexts are equal at two places.
+priv fn thrown_plan(mut d: Dice, most: u64) -> ReviewPlan {
+    let pieces: Vec<str> = ["return 1\n", "zażółć ", "🦊", "\"quoted\"\t", "\u{1}", "x"]
+    let sources: Vec<str> = []
+    for _ in 0..1 + roll(mut d, 4) { sources.push(thrown(mut d, pieces, 12)) }
+    let models: [str; 3] = ["jev-1.13.0", "clef", "@cf/cloudflare/clef"]
+    let plan = numbered_plan(models[roll(mut d, 3)], sources)
+    let count = plan.contexts.len()
+    if roll(mut d, 2) == 0 { plan.contexts.push(plan.contexts[0].clone()) }
+    if roll(mut d, 3) == 0 { plan.contexts[0] = identified(ReviewContext { notes: .Some(["a note"]), ..plan.contexts[0].1.clone() }) }
+    plan.items = []
+    for i in 0..roll(mut d, most + 1) {
+        let place = roll(mut d, plan.contexts.len())
+        let item = numbered_item(i, place, "Is it? ${thrown(mut d, pieces, 9)}")
+        item.target = place % count
+        match roll(mut d, 8) {
+            0 => item.evaluation = .Some(any_evaluation()),
+            1 => item.blocked = .Some("too large"),
+            2 | 3 => item.expanded = true,
+            4 => {
+                if i > 0 {
+                    let twin = plan.items[i - 1].clone()
+                    item.input_hash = twin.input_hash
+                    item.question_hash = twin.question_hash
+                    item.context = twin.context
+                }
+            },
+            _ => {},
+        }
+        plan.items.push(item)
+    }
+    plan.endpoint = match roll(mut d, 3) {
+        0 => .None,
+        1 => .Some(""),
+        _ => .Some("https://llm.example.com/v1"),
+    }
+    plan
+}
+
+priv fn batch_line(plan: ReviewPlan, batch: RequestBatch) -> str {
+    let places: Vec<std.json.Value> = []
+    for i in batch.items { places.push(count_json(i)) }
+    compact_json(json_items([clikit.str_json(batch_request_id(plan, batch)), clikit.str_json(batch.model), json_items(places)]))
+}
+
+/// Plans at the edge of a limit: two questions whose request has exactly as many bytes as allowed, or
+/// one more, the same for a single question, and more questions than some models take at once.
+priv fn edge_plans(model: str) -> Vec<(ReviewPlan, Config)> fails { Invalid } {
+    let out: Vec<(ReviewPlan, Config)> = []
+    for count in [2u64, 1u64] {
+        let plan = numbered_plan(model, ["return \"Cześć 👋\""])
+        plan.items = []
+        for i in 0..count { plan.items.push(numbered_item(i, 0, "Question $i?")) }
+        let all: Vec<u64> = if count == 2 { [0, 1] } else { [0] }
+        let exact = payload_text(plan, RequestBatch { model: resolve_model(model)?.id, context: 0, items: all })?.len()
+        for bytes in [exact, exact - 1] { out.push((plan.clone(), limited_config(count, bytes)?)) }
+    }
+    let many = numbered_plan(model, ["one"])
+    many.items = []
+    for i in 0u64..70u64 { many.items.push(numbered_item(i, 0, "Question $i?")) }
+    out.push((many, limited_config(100, AMPLE_BYTES)?))
+    out
+}
+
+test "runner: questions are packed into the requests of TypeScript, with its ids" {
+    provide { std.sys.Host } {
+        let r = recording("runner-batches")?
+        let dir = std.r#test.TempDir.with_prefix("argus-batches-")?
+        defer dir.close()?
+        let d = Dice { state: 20261 }
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        let asked_for: Vec<(ReviewPlan, Config)> = []
+        for _ in 0..150 {
+            let plan = thrown_plan(mut d, 14)
+            asked_for.push((plan, limited_config(1 + roll(mut d, 6), if roll(mut d, 3) == 0 { AMPLE_BYTES } else { 250 + roll(mut d, 700) })?))
+        }
+        for model in ["jev-1.13.0", "clef"] {
+            for edge in edge_plans(model)? { asked_for.push(edge.clone()) }
+        }
+        for (plan, config) in asked_for {
+            input.push(object_of([("plan", plan_json(plan, [])), ("limits", limits_json(config))]))
+            let made = try request_batches(plan, config)
+            match made {
+                .Ok(batches) => {
+                    for b in batches {
+                        lines.push(batch_line(plan, b))
+                        assert b.items.len() <= config.max_questions
+                        assert payload_text(plan, b)?.len() <= config.max_request_bytes
+                    }
+                    lines.push("end")
+                },
+                .Err(f) => lines.push(failure_line(f, dir.path())),
+            }
+        }
+        let expected = answer(mut r, "random plans", dir.path(), "runner-batches", [input_file(dir.path(), json_items(input))?])?
+        assert_same("batches", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "runner: the id of a request follows its questions and the id of its context" {
+    let plan = numbered_plan("jev-1.13.0", ["one", "two"])
+    plan.items = []
+    for i in 0u64..9u64 { plan.items.push(numbered_item(i, 0, "Question $i: zażółć gęślą jaźń 🦊?")) }
+    plan.items.push(numbered_item(9, 1, "Another"))
+    let batches = request_batches(plan, limited_config(4, AMPLE_BYTES)?)?
+    let sizes: Vec<u64> = []
+    for b in batches { sizes.push(b.items.len()) }
+    assert sizes == [4, 4, 1, 1]
+    let first = batch_request_id(plan, batches[0])
+    assert first != batch_request_id(plan, batches[1])
+    assert first == batch_request_id(plan, batches[0])
+    plan.contexts[0] = identified(ReviewContext { source: "three", ..plan.contexts[0].1.clone() })
+    assert first != batch_request_id(plan, batches[0])
+}
+
+test "runner: a request is never larger than its model takes, whatever the configuration allows" {
+    let source = repeated("x", CLOUDFLARE_MAX_REQUEST_BYTES)
+    let config = limited_config(1, 2 * CLOUDFLARE_MAX_REQUEST_BYTES)?
+    for (model, fits) in [("jev-1.13.0", true), ("clef", false)] {
+        let made = try request_batches(numbered_plan(model, [source.clone()]), config)
+        assert made.is_ok() == fits
+        if made is .Err(f) { assert f.message == "Context too large: src/0.ts / question-0" }
+    }
+}
+
+test "runner: a session chooses the requests of TypeScript within its limits" {
+    provide { std.sys.Host } {
+        let r = recording("runner-choices")?
+        let dir = std.r#test.TempDir.with_prefix("argus-batches-")?
+        defer dir.close()?
+        let d = Dice { state: 777 }
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for _ in 0..120 {
+            let plan = numbered_plan("jev-1.13.0", ["", "", "", "", "", "", "", ""])
+            let batches: Vec<RequestBatch> = []
+            let flags: Vec<std.json.Value> = []
+            for i in 0..roll(mut d, 5) {
+                let given: Vec<std.json.Value> = []
+                for place in [2 * i, 2 * i + 1] {
+                    plan.items[place].expanded = roll(mut d, 3) == 0
+                    given.push(.Bool(plan.items[place].expanded))
+                }
+                flags.push(json_items(given))
+                batches.push(RequestBatch { model: plan.model.clone(), context: 0, items: [2 * i, 2 * i + 1] })
+            }
+            let quota = BatchQuota { requests: roll(mut d, 5), follow_ups: roll(mut d, 4) }
+            input.push(object_of([("expanded", json_items(flags)), ("quota", quota_json(quota))]))
+            let chosen: Vec<std.json.Value> = []
+            for b in select_batches(plan, batches, quota) { chosen.push(count_json(b.items[0] / 2)) }
+            lines.push(compact_json(json_items(chosen)))
+        }
+        let expected = answer(mut r, "random batches", dir.path(), "runner-choices", [input_file(dir.path(), json_items(input))?])?
+        assert_same("choices", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+priv fn quota_json(q: BatchQuota) -> std.json.Value {
+    object_of([("limit", count_json(q.requests)), ("followUpLimit", count_json(q.follow_ups))])
+}

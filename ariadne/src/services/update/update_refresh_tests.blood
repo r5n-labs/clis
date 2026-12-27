@@ -1,0 +1,247 @@
+namespace ariadne
+
+/// What a person has in the environment: all that the check needs, and what must not reach it.
+priv const REFRESH_VARIABLES: [(str, str); 24] = [
+    ("npm_config_registry", "http://other.invalid/"), ("HTTPS_PROXY", "http://a.invalid"), ("HTTP_PROXY", "http://b.invalid"), ("NO_PROXY", "c.invalid"), ("https_proxy", "http://d.invalid"), ("http_proxy", "http://e.invalid"), ("no_proxy", "f.invalid"), ("NODE_EXTRA_CA_CERTS", "/g.pem"), ("SSL_CERT_FILE", "/h.pem"), ("SSL_CERT_DIR", "/i"),
+    ("ALL_PROXY", "http://j.invalid"), ("NPM_TOKEN", "secret"), ("npm_config__authToken", "secret"), ("ANTHROPIC_API_KEY", "secret"), ("GIT_DIR", "/k"), ("ARI_UPDATE_LOCK", "of another"), ("ARI_TASK", "l"), ("CLAUDE_CONFIG_DIR", ""), ("LANG", "C"), ("TERM", "xterm"), ("USER", "somebody"), ("SHELL", "/bin/sh"), ("CI", "false"), ("NODE_OPTIONS", "--m"),
+]
+priv const HOURS_MS: i64 = 3_600_000
+
+/// A cache of `hours` ago, or another text, the lock of somebody and the variables of a person.
+priv struct RefreshStory {
+    vars: Vec<(str, str)> = []
+    cache: Option<str> = .None
+    lock: Option<(str, u64)> = .None
+    blocked: bool = false
+}
+
+/// The cache of an ari that asked `hours` ago.
+priv fn cache_of(hours: i64, failure: Option<str>, registry: str) -> Option<str> needs { std.sys.Clock } {
+    let at = iso_time(std.time.Timestamp { ns: std.sys.Clock.wall().ns - hours * HOURS_MS * NS_PER_MS.to_i64() })
+    .Some(cache_text(at, .Some(at.clone()), registry, .Some("0.18.0"), .Some("0.19.0-a"), failure, 0))
+}
+
+priv fn refresh_stories() -> Vec<RefreshStory> needs { std.sys.Clock, std.sys.Process } {
+    let failed = "the registry answered HTTP 503"
+    let own = STORY_REGISTRY.clone()
+    let out: Vec<RefreshStory> = [
+        RefreshStory {},
+        RefreshStory { vars: REFRESH_VARIABLES.to_vec() },
+        RefreshStory { cache: cache_of(1, .None, own) },
+        RefreshStory { cache: cache_of(23, .None, own) },
+        RefreshStory { cache: cache_of(25, .None, own) },
+        RefreshStory { cache: cache_of(5, .Some(failed.clone()), own) },
+        RefreshStory { cache: cache_of(7, .Some(failed.clone()), own) },
+        RefreshStory { cache: cache_of(-2, .None, own) },
+        RefreshStory { cache: cache_of(1, .None, "http://other.invalid/") },
+        RefreshStory { cache: .Some("no json") },
+        RefreshStory { lock: .Some(("somebody", 0)) },
+        RefreshStory { lock: .Some(("somebody", 50)), cache: cache_of(25, .None, own) },
+        RefreshStory { lock: .Some(("somebody", 61)), cache: cache_of(25, .None, own) },
+        RefreshStory { lock: .Some(("${std.sys.Process.pid()}", 3600)) },
+        RefreshStory { lock: .Some(("somebody", 0)), cache: cache_of(1, .None, own) },
+        RefreshStory { blocked: true },
+        RefreshStory { vars: [("ARI_UPDATE_REGISTRY", "no address")] },
+        RefreshStory { vars: [("ARI_UPDATE_REGISTRY", ""), ("npm_config_registry", "http://other.invalid")] },
+    ]
+    for v in [("ARI_UPDATE_CHECK", "0"), ("NO_UPDATE_NOTIFIER", "1"), ("CI", "true"), ("ARI_RUN", "run-1")] { out.push(RefreshStory { vars: [v.clone()] }) }
+    out
+}
+
+/// What ari does for `story` in the home `home`, in the shape of `update-refreshes`.
+priv fn refresh_line(dir: str, home: str, helper: str, story: RefreshStory) -> str needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Env.Fixed(refresh_env(home, story.vars)?) } {
+        require_own_home(dir)?
+        let state = user_state()?
+        require_inside(home, state)?
+        if story.blocked { put(state, "")? } else { std.sys.Fs.make_dir_all(state)? }
+        if story.cache is .Some(text) { put(update_cache_path()?, text)? }
+        if story.lock is .Some((text, age)) {
+            put(update_lock_path()?, text)?
+            set_age(update_lock_path()?, age.to_i64() * MS_PER_SECOND.to_i64())?
+        }
+        let child: [str; 4] = [helper.clone(), "child", "update", "--json"]
+        let outcome = try refresh_when_stale_as(child)
+        let warnings: Vec<str> = if outcome is .Err(f) { [refresh_warning(f)?] } else { [] }
+        let started = outcome is .Ok(o) && o == .Started
+        if started { assert appears(std.path.join(home, "child"), LOOKS_FOR_FILE) }
+        let seen: std.json.Value = if started { parse_js(read_file(std.path.join(home, "child"))?)? } else { .Null }
+        let told = thrown_line(match outcome { .Ok(o) => .Ok(clikit.str_json(name_of(REFRESH_OUTCOMES, o))), .Err(f) => .Err(f.clone()) })
+        let kept: Option<str> = if story.blocked { .None } else { read_file_if_there(update_cache_path()?)? }
+        let lock: Option<str> = if story.blocked { .None } else { read_file_if_there(update_lock_path()?)? }
+        let owner: str = lock.clone() ?? ""
+        let line = compact_json(js_list([clikit.str_json(told), texts_json(warnings), clikit.opt_json(kept), clikit.opt_json(lock), seen]))
+        without_times(if started { line.replace(owner, "<owner>") } else { line }).replace(home, "<home>")
+    }
+}
+
+/// The variables of a person whose home is `home`, and nothing of the one who runs the tests but `PATH`.
+priv fn refresh_env(home: str, vars: [(str, str)]) -> std.sys.EnvMap fails { std.Malformed } {
+    std.sys.EnvMap.from(refresh_vars(home, vars))?
+}
+
+priv fn refresh_vars(home: str, vars: [(str, str)]) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [("HOME", home.clone()), ("TMPDIR", home.clone()), ("PATH", "/usr/bin:/bin")]
+    if !vars.any({ v => v.0 == REGISTRY_VARIABLE }) { out.push((REGISTRY_VARIABLE.clone(), STORY_REGISTRY.clone())) }
+    for v in vars { out.push(v.clone()) }
+    out
+}
+
+test "update: an old cache lets one child ask, with the environment that TypeScript gives it" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-refresh")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let helper = "${package_root()?}/.build/helper"
+        let own: Vec<str> = []
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        for story in refresh_stories() {
+            let i = own.len()
+            own.push(refresh_line(dir, std.path.join(dir, "blood-$i"), helper, story)?)
+            let lock: std.json.Value = if story.lock is .Some((text, age)) { js_object([("text", clikit.str_json(text)), ("age", count_json(age))]) } else { .Null }
+            let home = std.path.join(dir, "ts-$i")
+            let given = js_object([("home", clikit.str_json(home)), ("vars", js_object(refresh_vars(home, story.vars).map({ v => (v.0.clone(), clikit.str_json(v.1)) }))), ("cache", clikit.opt_json(story.cache)), ("lock", lock), ("blocked", .Bool(story.blocked))])
+            shown.push(compact_json(given))
+            asked.push(given)
+        }
+        let r = recording("update-refreshes")?
+        let expected = answer(mut r, "stories", dir, "update-refreshes", [given_json(dir, js_list(asked))?])?
+        assert_same_lines("stories", shown, expected, own)
+        close_recording(r)?
+    }
+}
+
+priv const REFRESH_ROUNDS: u64 = 40
+
+/// Lets `racers` find the same old cache at once, again and again, and looks for one that asks.
+priv fn race_refreshes(dir: str, racers: [LockVersion]) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    for i in 0..REFRESH_ROUNDS { std.sys.Fs.make_dir_all(std.path.join(dir, "homes/$i"))? }
+    let start = std.sys.Clock.wall().ns / NS_PER_MS.to_i64() + RACE_HEAD_START_MS
+    let vars: Vec<(str, Option<str>)> = refresh_vars(dir, []).map({ v => (v.0.clone(), .Some(v.1.clone())) })
+    vars.push(("PATH", std.sys.Env.var("PATH")))
+    for name in ["CI", "NO_UPDATE_NOTIFIER", "ARI_UPDATE_CHECK", "ARI_RUN", "GIT_CONFIG_GLOBAL", "XDG_CONFIG_HOME"] { vars.push((name.clone(), .None)) }
+    for i in 0..racers.len { start_background(dir, "racer-$i", [lock_program(racers[i])?, "refresh-race", dir.clone(), "racer-$i", "$REFRESH_ROUNDS", "$start"], vars)? }
+    let askers: Map<str, str> = Map.new()
+    for i in 0..racers.len {
+        let code = background_exit(dir, "racer-$i")?
+        if code != 0 { fail plain_fault(read_file(std.path.join(dir, "racer-$i.err"))?) }
+        for n in read_file(std.path.join(dir, "won-racer-$i"))?.split_whitespace() {
+            assert askers.lookup(n) is .None
+            askers.insert(n.clone(), "racer-$i")
+        }
+    }
+    assert askers.len() == REFRESH_ROUNDS
+}
+
+test "update: of several processes that find an old cache at once, one asks" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-refreshes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        race_refreshes(std.path.join(dir, "blood"), [.Blood, .Blood, .Blood])?
+        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
+        race_refreshes(std.path.join(dir, "both"), [.Blood, .TypeScript, .Blood])?
+    }
+}
+
+test "update: ari goes on while its child waits for the registry, and the child keeps the answer" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-child")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let s = start_registry(dir)?
+        defer put(std.path.join(s.control, "stop"), "") ?? ()
+        let hold = std.path.join(s.control, "hold")
+        put(hold, "")?
+        let home = std.path.join(dir, "home")
+        std.sys.Fs.make_dir_all(home)?
+        let vars = refresh_vars(home, [("PATH", s.path.clone()), (REGISTRY_VARIABLE.clone(), "${s.url}good")]).filter({ v => v.1 != "/usr/bin:/bin" })
+        let helper = "${package_root()?}/.build/helper"
+        let ran = run_program(Program { argv: [helper, "refresh", "update", BUN_ENTRY.clone(), STORY_ARI.clone(), "pipe", "--json"], cwd: dir.clone(), vars: vars.map({ v => (v.0.clone(), .Some(v.1.clone())) }), bare: true })?
+        assert exit_number(ran.exit) == 0 && std.text.from_utf8_lossy(ran.stderr.view_of()) == "started\n"
+        provide { std.sys.Env.Fixed(std.sys.EnvMap.from(vars)?) } {
+            assert appears(std.path.join(s.control, "requests"), LOOKS_FOR_FILE)
+            let waiting = read_update_cache()?
+            assert waiting is .Some(cache) && cache.failure == .Some(UNFINISHED_REFRESH) && cache.checked_at.is_none()
+            let lock = update_lock_path()?
+            assert exists_at(lock)
+            assert refresh_when_stale_as(["/usr/bin/false"])? == .Fresh
+            remove_file(hold)?
+            assert disappears(lock, LOOKS_FOR_FILE)
+            let kept = read_update_cache()?
+            assert kept is .Some(cache) && cache.failure.is_none() && cache.tags.latest == .Some("99.0.0")
+        }
+        assert heard_requests(s)?.len() == 1
+        stop_registry(s)?
+    }
+}
+
+/// Writes `text` to `path` when ari asks for random bytes, which it does right before it takes the lock.
+priv layer AnsweredMeanwhile(path: str, text: str): std.sys.Random needs { std.sys.Fs } {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
+        std.sys.Fs.write(path, std.bytes.of_str(text)) ?? ()
+        let out: Vec<u8> = []
+        for i in 0..n { out.push((i % 251).to_u8()) }
+        out
+    }
+}
+
+test "update: the child is this ari itself, which checks and answers in JSON" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-own-child")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let home = std.path.join(dir, "home")
+        std.sys.Fs.make_dir_all(home)?
+        let vars = refresh_vars(home, [])
+        let ran = run_program(Program { argv: ["${package_root()?}/.build/helper", "own-refresh"], cwd: dir.clone(), vars: vars.map({ v => (v.0.clone(), .Some(v.1.clone())) }), bare: true })?
+        assert exit_number(ran.exit) == 0 && std.text.from_utf8_lossy(ran.stderr.view_of()) == "no warning\n"
+        assert appears(std.path.join(home, "child"), LOOKS_FOR_FILE)
+        assert read_file(std.path.join(home, "child"))?.starts_with("[[\"update\",\"--json\"],")
+    }
+}
+
+test "update: who gets the lock after another has asked starts no child and gives the lock back" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-answered")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let home = std.path.join(dir, "home")
+        provide { std.sys.Env.Fixed(refresh_env(home, [])?) } {
+            empty_state(dir, home)?
+            let fresh: str = cache_of(1, .None, STORY_REGISTRY) ?? ""
+            provide { AnsweredMeanwhile(update_cache_path()?, fresh.clone()) } { assert refresh_when_stale_as([std.path.join(dir, "gone")])? == .Fresh }
+            assert read_file(update_cache_path()?)? == fresh
+            assert !exists_at(update_lock_path()?)
+        }
+    }
+}
+
+test "update: a child that cannot start leaves no lock, and a lock of another stays" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-no-child")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let home = std.path.join(dir, "home")
+        provide { std.sys.Env.Fixed(refresh_env(home, [])?) } {
+            empty_state(dir, home)?
+            let lock = update_lock_path()?
+            let f = refused(try refresh_when_stale_as([std.path.join(dir, "gone")]))
+            assert refresh_warning(f)? == "ari could not start the update check (${f.message})" && f.message.contains("gone")
+            assert !exists_at(lock)
+            for text in ["", "mine"] {
+                put(lock, text)?
+                release_refresh_lock()?
+                assert exists_at(lock)
+            }
+        }
+        for (owner, left) in [("", true), ("another", true), ("mine", false)] {
+            provide { std.sys.Env.Fixed(refresh_env(home, [("ARI_UPDATE_LOCK", owner.clone()), ("ARI_UPDATE_CHECK", "0")])?) } {
+                let checked = foreground_check(STORY_ARI)?
+                assert checked.reason == .Some("ARI_UPDATE_CHECK=0 turns the update check off")
+                assert exists_at(update_lock_path()?) == left
+            }
+        }
+    }
+}

@@ -59,7 +59,7 @@ priv fn move_file(from: str, to: str) needs { std.sys.Fs } fails { clikit.Fault 
 /// Whether `kind` says that the file system has no hard links.
 priv fn cannot_link(kind: std.sys.IoKind) -> bool {
     match kind {
-        .Denied => true,
+        .NotPermitted => true,
         .Other { code } => code == std.os.ENOTSUP || code == std.os.ENOSYS || code == std.os.EXDEV,
         _ => false,
     }

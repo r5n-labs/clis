@@ -1,8 +1,212 @@
 namespace ariadne
 
-/// `agentReviewGate`: the review of the change by the agent that the configuration names. The rest of B2
-/// writes it; until then the gate fails and never passes.
+pub const TASK_NOT_STARTED: str = "TaskNotStarted"
+priv const REVIEW_CHECK_PREFIX: str = "review:"
+priv const REVIEW_DIFF_OPTIONS: [str; 4] = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"]
+
+/// `ReviewTarget`: the change that a reviewer judges.
+priv struct ReviewTarget {
+    root: str
+    config: AriConfig
+    task: Task
+    contract_text: str
+    stage: str
+    argus: Option<ArgusRequest> = .None
+}
+
+/// `ReviewOutcome`: what the reviewer said, and why that is no pass.
+priv struct ReviewOutcome {
+    agent: str
+    model: Option<str>
+    ok: bool
+    kind: ReviewSummaryKind
+    verdict: Option<VerdictName>
+    question: Option<str>
+    findings: Vec<ReviewFinding>
+    problems: Vec<str>
+    evidence: CheckEvidence
+    /// The exit code, also of a reviewer that ran out of time.
+    exit_code: u64
+    argus: Option<ArgusSummary>
+}
+
+/// The change as commits, and what the reviewer reads of it.
+priv struct ReviewedChange {
+    base: str
+    snapshot: str
+    /// The tree of the repository when the review began, without what ari writes itself.
+    watched: str
+    files: Vec<str>
+}
+
+/// `agentReviewGate`: the review of the change by the agent that the configuration names, or the verdict
+/// that still stands. `ledger` hears that the reviewer started.
 priv fn agent_review_gate(input: StageInput, stage: str, mut ledger: Option<Ledger>) -> GateResult needs { Workflow } fails { clikit.Fault } {
-    let _ = ledger
-    fail plain_fault("This ari cannot start a reviewer for stage \"$stage\" of \"${input.task.contract.id}\" yet")
+    let review = input.config.review
+    let agent = select_agent(input.config, AgentRequest { agent: review.agent.clone(), model: review.model.clone(), role: .Review })?
+    let id = input.task.contract.id
+    let contract_text = read_file(join_path(input.root, contract_file(id)?))?
+    if stored_review(input.root, input.task, stage, agent)? is .Some(standing) { return standing.clone() }
+    let argus: Option<ArgusRequest> = if review.argus is .Some(own) { .Some(ArgusRequest { argus: own.clone() }) } else { .None }
+    let target = ReviewTarget { root: input.root.clone(), config: input.config.clone(), task: input.task.clone(), contract_text, stage: stage.clone(), argus }
+    let outcome = run_review(target, agent, mut ledger)?
+    let details: Vec<str> = if outcome.kind is .Unavailable || outcome.question.is_none() { [] } else { [question_detail(outcome.question ?? "")] }
+    details.append_move(outcome.problems.clone())
+    if !(outcome.kind is .Unavailable) {
+        for finding in outcome.findings { details.push(describe_finding(finding)) }
+    }
+    if outcome.argus is .Some(own) { details.append_move(argus_lines(own)) }
+    GateResult { gate: .Review, ok: outcome.ok, summary: review_summary(outcome.agent, outcome.kind), details, checks: [outcome.evidence.clone()] }
+}
+
+/// `runReview`: has `agent` judge the change in a copy of its own. Any doubt about the answer fails the
+/// review, and a signal leaves none.
+priv fn run_review(target: ReviewTarget, agent: AgentInvocation, mut ledger: Option<Ledger>) -> ReviewOutcome needs { Workflow } fails { clikit.Fault } {
+    let root = target.root
+    let task = target.task
+    let id = task.contract.id
+    let .Some(base) = task.record.base else {
+        fail clikit.fault(TASK_NOT_STARTED, "Task \"$id\" has not started, so it has no change to review", "Run '${start_command(id)}' first")
+    }
+    require_trusted_config(TrustContext { root: root.clone(), config: target.config.clone() }, "start the agent \"${agent.name}\"")?
+    require_copy_outside(root)?
+    let tree = tree_hash(root, [])?
+    let watched = watched_tree(root)?
+    let snapshot = review_snapshot(root, ReviewedTree { tree, base: base.clone(), id: id.clone() })?
+    let change = ReviewedChange { base: base.clone(), snapshot: snapshot.clone(), watched, files: split_nul(review_diff(root, base, snapshot, ["--name-only", "-z"])?) }
+    let found = asked_argus(target, change)?
+    if found.is_some() { require_unchanged_tree(root, change.watched, "collected evidence")? }
+    let prompt = prompt_for_change(target, change, found)?
+    let limit = review_limit(target.config, .Some(ReviewLimitAgent { name: agent.name.clone(), timeout_seconds: agent.config.timeout_seconds }))
+    let began = std.sys.Clock.now()
+    let answered: Option<AgentRan> = .None
+    let copy_changed = with_review_copy(root, base, snapshot) { directory => answered = .Some(run_reviewer(target, agent, prompt.prompt, directory, limit.seconds, mut ledger)?) }?
+    let duration_ms = rounded_ms(std.sys.Clock.now() - began)
+    let .Some(ran) = answered else { fail plain_fault("The reviewer \"${agent.name}\" gave no answer") }
+    let run_problems = reviewer_problems(ran, limit)
+    if copy_changed { run_problems.push("the review agent changed files in its copy of the repository") }
+    if watched_tree(root)? != change.watched { run_problems.push("the working tree changed while the review ran") }
+    let offered: Map<str, str> = Map.new()
+    if prompt.argus is .Some(section) && found is .Some(own) { offered = offered_ids(own.candidates, section.included) }
+    let keys: Vec<str> = if offered.is_empty() { [] } else { [ANSWERS_KEY] }
+    let parsed = parse_verdict(ran.stdout, keys)
+    let problems = run_problems.clone()
+    problems.append_move(verdict_problems(parsed))
+    let (verdict, written): (Option<ReviewVerdict>, Option<std.json.Value>) = match parsed {
+        .Unread(_) => (.None, .None),
+        .Read { verdict: own, extras } => (.Some(own.clone()), if extras.is_empty() { .None } else { .Some(extras[0].1.clone()) }),
+    }
+    let name: Option<VerdictName> = if verdict is .Some(own) { .Some(own.verdict) } else { .None }
+    let ok = problems.is_empty() && name is .Some(own) && own is .Pass
+    let done = CommandOutcome {
+        command: std.text.join(agent_argv(agent, PROMPT_PLACEHOLDER)?, " "),
+        exit_code: if ran.timed_out { .None } else { .Some(ran.exit_code) },
+        timed_out: ran.timed_out,
+        duration_ms,
+        output_sha256: sha256_hex(std.bytes.of_str(ran.stdout)),
+        output_tail: text_tail(ran.stdout),
+    }
+    let argus: Option<ArgusSummary> = .None
+    if found is .Some(own) && target.argus is .Some(request) {
+        let sending = send_verdicts(VerdictsRequest {
+            context: ArgusContext { root: root.clone(), config: target.config.clone(), argus: request.argus.clone() },
+            base: base.clone(), before: change.watched.clone(), offer: own.offer.clone(), offered, written, clean: verdict.is_some() && run_problems.is_empty(), model: agent.model.clone(),
+        })?
+        argus = .Some(argus_summary(own, prompt.argus, sending))
+    }
+    ReviewOutcome {
+        agent: agent.name.clone(),
+        model: agent.model.clone(),
+        ok,
+        kind: review_kind(run_problems.is_empty(), name, ok),
+        verdict: name,
+        question: if verdict is .Some(own) { own.question.clone() } else { .None },
+        findings: if verdict is .Some(own) { own.findings.clone() } else { [] },
+        problems,
+        evidence: CheckEvidence { name: "$REVIEW_CHECK_PREFIX${agent.name}", expect: .Pass, ok, outcome: done },
+        exit_code: ran.exit_code,
+        argus,
+    }
+}
+
+/// What git says about the change between `base` and `snapshot`, without what ari writes itself.
+priv fn review_diff(root: str, base: str, snapshot: str, more: [str]) -> str needs { Programs } fails { clikit.Fault } {
+    let args: Vec<str> = ["diff"]
+    for word in more { args.push(word.clone()) }
+    for word in REVIEW_DIFF_OPTIONS { args.push(word.clone()) }
+    args.append_move([base.clone(), snapshot.clone(), "--", "."])
+    for glob in ARI_WRITES { args.push(":(glob,exclude)$glob") }
+    run_git(root, args, GitOptions {})?.stdout.clone()
+}
+
+priv fn asked_argus(target: ReviewTarget, change: ReviewedChange) -> Option<ArgusEvidence> needs { Workflow } fails { clikit.Fault } {
+    let .Some(request) = target.argus else { return .None }
+    .Some(collect_argus_evidence(ArgusQuestion { root: target.root.clone(), config: target.config.clone(), request: request.clone(), base: change.base.clone(), changed_files: change.files.clone() })?)
+}
+
+priv fn prompt_for_change(target: ReviewTarget, change: ReviewedChange, found: Option<ArgusEvidence>) -> ReviewPrompt needs { Programs } fails { clikit.Fault } {
+    let contract = target.task.contract
+    let argus: Option<PromptCandidates> = .None
+    if found is .Some(own) && target.argus is .Some(request) { argus = .Some(PromptCandidates { candidates: own.candidates.clone(), max_bytes: request.argus.max_bytes }) }
+    review_prompt(ReviewPromptInput {
+        contract: contract.clone(),
+        contract_text: target.contract_text.clone(),
+        contract_path: contract_file(contract.id)?,
+        stage: target.stage.clone(),
+        base: change.base.clone(),
+        changed_files: change.files.clone(),
+        diff: review_diff(target.root, change.base, change.snapshot, [])?,
+        answers: people_answers(target.task.record.history),
+        argus,
+    })
+}
+
+/// Runs the reviewer in the copy `directory`. It gets no variable of ari but the ones that every agent gets,
+/// and the ledger hears of it also when it failed.
+priv fn run_reviewer(target: ReviewTarget, agent: AgentInvocation, prompt: str, directory: str, seconds: f64, mut ledger: Option<Ledger>) -> AgentRan needs { TrustPrompt } fails { clikit.Fault } {
+    let process = AgentProcess {
+        root: target.root.clone(), config: target.config.clone(), cwd: directory.clone(), stdout: .Capture, seconds: .Some(seconds),
+        vars: with_absolute_path(with_variable(agent_environment(agent.config), CHECK_VARIABLE, UPDATE_CHECK_OFF)),
+    }
+    let .Some(own) = ledger.clone() else {
+        let silent = no_recorder()
+        return run_agent_process(agent, prompt, process, mut silent)?
+    }
+    let recorder = review_recorder(own, LaunchFields {
+        stage: target.stage.clone(), agent: agent.name.clone(), model: agent.model.clone(), command: agent_argv(agent, PROMPT_PLACEHOLDER)?, attempts: target.task.record.attempts, cwd: directory.clone(),
+    })
+    let ran = try run_agent_process(agent, prompt, process, mut recorder)
+    note_recorded(mut own, recorder)
+    ledger = .Some(own)
+    ran?
+}
+
+/// Why the run of the reviewer itself leaves no verdict.
+priv fn reviewer_problems(ran: AgentRan, limit: ReviewLimit) -> Vec<str> {
+    let out: Vec<str> = []
+    if ran.timed_out {
+        out.push("the review agent did not finish within ${js_number(limit.seconds)} seconds")
+        out.push(review_limit_detail(limit))
+    }
+    if !ran.timed_out && ran.exit_code != 0 { out.push("the review agent exited with ${ran.exit_code}") }
+    if ran.overflowed { out.push("the review agent printed more than 1 MiB") }
+    out
+}
+
+/// Why the answer of the reviewer is no pass although it may say so.
+priv fn verdict_problems(parsed: ParsedVerdict) -> Vec<str> {
+    match parsed {
+        .Unread(problem) => [problem.clone()],
+        .Read { verdict, .. } => {
+            let count = blocking_findings(verdict).len()
+            if verdict.verdict is .Pass && count > 0 { ["the verdict is pass, but $count finding(s) are critical or major"] } else { [] }
+        },
+    }
+}
+
+priv fn review_kind(clean: bool, verdict: Option<VerdictName>, ok: bool) -> ReviewSummaryKind {
+    let .Some(name) = verdict else { return .Unavailable }
+    if !clean { return .Unavailable }
+    if name is .Escalate { return .Escalated }
+    if ok { .Passed } else { .Failed }
 }

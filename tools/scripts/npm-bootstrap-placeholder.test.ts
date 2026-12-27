@@ -31,6 +31,7 @@ type RegistryOptions = {
   failDeprecate?: boolean;
   failPublish?: boolean;
   failView?: boolean;
+  hiddenViews?: number;
   secondFactor?: boolean;
   unconfirmedAfter?: number;
 };
@@ -71,6 +72,7 @@ function startRegistry(options: RegistryOptions = {}): Registry {
   const poll = Promise.withResolvers<void>();
   let unconfirmedAfter = options.unconfirmedAfter;
   let stored = options.existing && packument(options.existing);
+  let hiddenViews = options.hiddenViews ?? 0;
   const server = Bun.serve({
     port: 0,
     async fetch(request) {
@@ -81,6 +83,10 @@ function startRegistry(options: RegistryOptions = {}): Registry {
           return Response.json({}, { headers: { "retry-after": POLL_SECONDS }, status: ACCEPTED_STATUS });
         }
         if (options.failView) return Response.json({ error: "unavailable" }, { status: SERVER_ERROR_STATUS });
+        if (stored && hiddenViews > 0) {
+          hiddenViews--;
+          return Response.json({ error: "not_found" }, { status: NOT_FOUND_STATUS });
+        }
         return stored
           ? Response.json({ ...stored, _rev: `${puts.length}-fixture` })
           : Response.json({ error: "not_found" }, { status: NOT_FOUND_STATUS });
@@ -178,9 +184,20 @@ describe("npm-bootstrap-placeholder.ts", () => {
       "Repository: clis",
       "Workflow filename: release.yml",
       "Environment name: release",
+      `npm trust github ${NAME} --file release.yml --repo r5n-labs/clis --env release --allow-publish`,
     ]) {
       expect(result.stdout).toContain(line);
     }
+  });
+
+  test("deprecates only once npm shows the version that it accepted", async () => {
+    const registry = startRegistry({ hiddenViews: 2 });
+    const result = await bootstrap([NAME], registry);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout).toContain(`Waiting until npm shows ${NAME}@0.0.0`);
+    expect(registry.puts).toHaveLength(2);
+    expect(registry.puts[1]?.versions["0.0.0"]?.deprecated).toBe(MESSAGE);
   });
 
   test("shows npm's own output while it publishes", async () => {

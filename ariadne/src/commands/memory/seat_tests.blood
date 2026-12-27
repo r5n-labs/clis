@@ -178,7 +178,7 @@ priv fn question_line(question: SeatQuestion, answer: str) -> str {
 }
 
 /// Whether `label` leads to a part of the browser that this build of ari does not have yet.
-priv fn is_unfinished(label: str) -> bool {
+priv fn leads_to_gap(label: str) -> bool {
     label == "Tasks" || label == "Task" || label.starts_with("Open task ")
 }
 
@@ -203,7 +203,7 @@ priv fn seat_keys(question: SeatQuestion, answer: str) -> str {
         },
         .Select | .Confirm => {
             let open: Vec<u64> = []
-            for i in 0..question.choices.len() { if !question.choices[i].disabled && !is_unfinished(question.choices[i].label) { open.push(i) } }
+            for i in 0..question.choices.len() { if !question.choices[i].disabled && !leads_to_gap(question.choices[i].label) { open.push(i) } }
             let picked: Option<u64> = if number is .Some(n) { .Some(open[n % open.len()]) } else { .None }
             for i in 0..question.choices.len() { if words == "=${question.choices[i].label}" { picked = .Some(i) } }
             if number is .None { for i in open { if picked is .None && question.choices[i].label.starts_with(words) { picked = .Some(i) } } }

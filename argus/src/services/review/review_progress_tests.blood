@@ -1,0 +1,113 @@
+namespace argus
+
+/// A terminal `cols` wide, or one that does not say how wide it is.
+priv layer SizedTty(cols: Option<u16>): std.sys.Tty needs { std.sys.Tty } {
+    fn winsize(_fd: std.os.Fd) -> std.sys.Winsize fails { std.sys.IoError } {
+        let .Some(n) = cols else { fail std.sys.io(.NotFound, "no size") }
+        std.sys.Winsize { rows: 24, cols: n, x_pixels: 0, y_pixels: 0 }
+    }
+    ..
+}
+
+/// A stderr whose reader has gone. A second write to it fails the test.
+priv layer UnreadStderr: std.sys.Stdio needs { std.sys.Stdio } {
+    let writes: std.sync.Shared<std.sync.Mutex<u64>> = std.sync.Shared.new_mutex<u64>(0)
+    fn write_err_bytes_no_sigpipe(_bytes: [u8]) fails { std.sys.IoError } {
+        std.sync.Shared.with_mutex<u64, ()>(writes, |mut n: u64| {
+            assert n == 0
+            n += 1
+        })
+        fail std.sys.io(.BrokenPipe, "")
+    }
+    ..
+}
+
+/// What stderr shows of a run.
+priv struct ShownRun {
+    tty: bool = true
+    columns: u16 = 80
+    /// Whether the terminal says how wide it is, even when that is 0.
+    sized: bool = true
+    total: u64 = 4
+    updates: Vec<RunUpdate>
+    stopped: bool = false
+}
+
+priv fn saved_update(completed: u64, total: u64) -> RunUpdate {
+    .Saved { completed, total }
+}
+
+priv fn retry_update(delay_ms: f64) -> RunUpdate {
+    .Retrying { notice: RetryNotice { reason: "Clef HTTP 429", retry: 1, retries: 3, delay_ms } }
+}
+
+priv fn shown_run_json(s: ShownRun) -> std.json.Value {
+    let updates: Vec<std.json.Value> = []
+    for u in s.updates {
+        updates.push(match u {
+            .Saved { completed, total } => json_items([count_json(completed), count_json(total)]),
+            .Retrying { notice } => parse_js(notice_text(notice)) ?? .Null,
+        })
+    }
+    object_of([
+        ("tty", .Bool(s.tty)),
+        ("columns", count_json(s.columns.to_u64())),
+        ("model", clikit.str_json("test-model")),
+        ("total", count_json(s.total)),
+        ("updates", json_items(updates)),
+        ("stopped", .Bool(s.stopped)),
+    ])
+}
+
+/// What stderr holds after `s`.
+priv fn shown_text(s: ShownRun) -> str needs { std.sys.Stdio, std.sys.Stdio.CaptureControl, std.sys.Tty } fails { std.Malformed } {
+    std.sys.Stdio.Capture.set_tty(s.tty)
+    let p = start_progress("test-model", s.total)
+    for u in s.updates { show_progress(mut p, u) }
+    end_progress(mut p, s.stopped)
+    std.sys.Stdio.Capture.stderr_text()?
+}
+
+test "runner: progress is drawn on a terminal and told elsewhere as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("runner-progress")?
+        let dir = std.r#test.TempDir.with_prefix("argus-progress-")?
+        defer dir.close()?
+        let shown: Vec<ShownRun> = [
+            ShownRun { updates: [saved_update(1, 4), saved_update(4, 4)] },
+            ShownRun { total: 3, tty: false, updates: [saved_update(1, 3), retry_update(1000.0), saved_update(3, 3)] },
+            ShownRun { updates: [saved_update(1, 4), retry_update(1500.5)], stopped: true },
+            ShownRun { tty: false, updates: [saved_update(1, 4)], stopped: true },
+            ShownRun { total: 2, updates: [saved_update(2, 2), saved_update(2, 5), saved_update(5, 5)] },
+            ShownRun { total: 0, updates: [] },
+        ]
+        for columns in [0u16, 1u16, 20u16, 30u16, 34u16, 35u16, 36u16, 37u16, 45u16, 59u16, 60u16, 200u16] {
+            shown.push(ShownRun { columns, total: 4805, updates: [saved_update(48, 4805), saved_update(4804, 4805)] })
+        }
+        shown.push(ShownRun { columns: 0, sized: false, total: 4805, updates: [saved_update(48, 4805)] })
+        let all: Vec<RunUpdate> = []
+        for i in 0u64..101u64 { all.push(saved_update(i, 100)) }
+        for i in 0u64..30u64 { all.push(saved_update(i, 29)) }
+        shown.push(ShownRun { total: 100, updates: all })
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for s in shown {
+            input.push(shown_run_json(s))
+            provide { std.sys.Stdio.Capture, SizedTty(if s.sized { .Some(s.columns) } else { .None }) } { lines.push(js_string(shown_text(s)?)) }
+        }
+        let expected = answer(mut r, "displays", dir.path(), "runner-progress", [input_file(dir.path(), json_items(input))?])?
+        assert_same("progress", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "runner: a run goes on when nobody reads its progress" {
+    provide { std.sys.Host } {
+        provide { UnreadStderr } {
+            let p = start_progress("test-model", 1)
+            show_progress(mut p, saved_update(1, 1))
+            end_progress(mut p, false)
+            assert p.completed == 1 && p.unread
+        }
+    }
+}

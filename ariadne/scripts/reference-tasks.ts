@@ -4,6 +4,7 @@ import { requireOwnHome } from "./own-home";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { memoryActs, StandingDate, standAt } from "./reference-memory";
+import { reviewActs } from "./reference-review-runs";
 import { filesUnder, withoutReasons } from "./reference-store";
 
 type Json = Record<string, unknown>;
@@ -166,6 +167,8 @@ async function taskActs(root: string): Promise<Record<string, Act>> {
 async function documentActs(root: string): Promise<Record<string, Act>> {
   const documents = await loadSource("services/documents.ts");
   const { next, showTask } = await loadSource("services/workflow.ts");
+  const { taskNotes, taskNotesListing } = await loadSource("services/task-notes.ts");
+  const { saveSnapshot } = await loadSource("services/snapshots/save.ts");
 
   return {
     blockDocument: async (id, reason) => JSON.stringify(await documents.blockDocument(root, id, reason)),
@@ -183,12 +186,15 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
     noteDocument: async (input: Json, text) =>
       JSON.stringify(await documents.noteDocument(root, { global: false, ...input, readText: async () => text })),
     next: async () => JSON.stringify(await next(root)),
+    notesDocument: async (id) => JSON.stringify(await taskNotes(root, id)),
+    notesListing: async () => JSON.stringify(await taskNotesListing(root)),
     parseStatuses: (values) => documents.parseStatuses(values),
     readyDocument: async (id) => JSON.stringify(await documents.readyDocument(root, id)),
     run: (id) => {
       if (id === null) delete process.env[RUN_VARIABLE];
       else process.env[RUN_VARIABLE] = id;
     },
+    saveSnapshot: async (options: Json) => JSON.stringify(await saveSnapshot(root, options)),
     startDocument: async (id) => JSON.stringify(await documents.startDocument(root, id)),
     startDraftDocument: async (id) => JSON.stringify(await documents.startDraftDocument(root, id)),
     viewDocument: async (id) => JSON.stringify(await showTask(root, id)),
@@ -196,7 +202,7 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
 }
 
 async function actsIn(root: string): Promise<Record<string, Act>> {
-  const groups = [guardActs, memoryActs, taskActs, documentActs];
+  const groups = [guardActs, memoryActs, taskActs, documentActs, reviewActs];
   return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
 

@@ -1,0 +1,70 @@
+namespace argus
+
+priv const PROGRESS_FD: i32 = 2
+priv const BAR_WIDTH: f64 = 24.0
+priv const DEFAULT_COLUMNS: u64 = 80
+priv const BAR_PADDING: u64 = 3
+priv const CLEAR_LINE: str = "\u{1b}[1G\u{1b}[2K"
+
+/// How many requests of a run are saved, as stderr shows it, `ReviewProgress` in
+/// reports/ReviewProgress.ts: one line that is drawn again on a terminal, and otherwise only the
+/// first and the last line. A run goes on without it once `unread` says that nobody reads stderr.
+@derive(Copy)
+priv struct ReviewProgress {
+    completed: u64 = 0
+    total: u64
+    unread: bool = false
+}
+
+priv fn start_progress(model: str, total: u64) -> ReviewProgress needs { std.sys.Stdio, std.sys.Tty } {
+    let p = ReviewProgress { total }
+    progress_text(mut p, "Reviewing $total requests with $model…\n")
+    show_progress(mut p, .Saved { completed: 0, total })
+    p
+}
+
+priv fn show_progress(mut p: ReviewProgress, u: RunUpdate) needs { std.sys.Stdio, std.sys.Tty } {
+    let terminal = std.sys.Stdio.is_tty(PROGRESS_FD)
+    match u {
+        .Retrying { notice } => {
+            let wait = js_number((notice.delay_ms / SECOND_MS).ceil())
+            progress_text(mut p, "${if terminal { CLEAR_LINE } else { "" }}${notice.reason}; retry ${notice.retry}/${notice.retries} in at least ${wait}s…\n")
+        },
+        .Saved { completed, total } => {
+            p.completed = completed
+            p.total = total
+            if terminal { progress_text(mut p, "$CLEAR_LINE${progress_line(completed, total, progress_columns())}") }
+        },
+    }
+}
+
+/// Ends the display of a run that saved everything, or stopped.
+priv fn end_progress(mut p: ReviewProgress, stopped: bool) needs { std.sys.Stdio } {
+    let clear = if std.sys.Stdio.is_tty(PROGRESS_FD) { CLEAR_LINE } else { "" }
+    progress_text(mut p, "$clear${if stopped { "Stopped after saving" } else { "Saved" }} ${p.completed}/${p.total} requests\n")
+}
+
+/// The line for `completed` of `total` requests on a terminal of `columns`. The bar gives way when
+/// there is no room for it.
+priv fn progress_line(completed: u64, total: u64, columns: u64) -> str {
+    let ratio: f64 = if total > 0 { completed.to_f64() / total.to_f64() } else { 1.0 }
+    let label = "$completed/$total requests saved (${js_number((ratio * 100.0).floor())}%)"
+    let taken = label.len() + BAR_PADDING
+    let width = std.f64.min(BAR_WIDTH, (if columns > taken { columns - taken } else { 0 }).to_f64())
+    if width == 0.0 { return label }
+    let filled = (ratio * width).floor()
+    "[${std.text.repeat("=", filled.to_u64())}${std.text.repeat("-", (width - filled).to_u64())}] $label"
+}
+
+priv fn progress_columns() -> u64 needs { std.sys.Tty } {
+    let fd = std.os.from_raw(PROGRESS_FD)
+    defer { let _ = std.os.into_raw(move fd) }
+    let known = try std.sys.Tty.winsize(fd)
+    if known is .Ok(w) && w.cols > 0 { w.cols.to_u64() } else { DEFAULT_COLUMNS }
+}
+
+priv fn progress_text(mut p: ReviewProgress, text: str) needs { std.sys.Stdio } {
+    if p.unread { return }
+    let written = try std.sys.Stdio.write_err_bytes_no_sigpipe(std.bytes.of_str(text))
+    p.unread = written.is_err()
+}

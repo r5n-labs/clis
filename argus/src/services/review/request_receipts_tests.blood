@@ -1,0 +1,85 @@
+namespace argus
+
+priv const RECEIPT_STARTED_AT: str = "2026-01-02T03:04:05.678Z"
+
+/// A receipt file as an earlier run, another version or an accident may have left it; `<id>` stands
+/// for the id of the request.
+priv fn receipt_texts() -> Vec<str> {
+    let body = chosen_body(2)
+    [
+        "", "null", "[]", "7", "{}", "not json", "{\"requestId\":\"<id>\"",
+        "{\"requestId\":\"<id>\"}",
+        "{\"requestId\":\"<id>\",\"status\":\"pending\",\"startedAt\":\"$RECEIPT_STARTED_AT\"}",
+        "{\"requestId\":\"other\",\"startedAt\":\"$RECEIPT_STARTED_AT\",\"response\":$body}",
+        "{\"startedAt\":\"$RECEIPT_STARTED_AT\",\"response\":$body}",
+        "{\"requestId\":\"<id>\",\"startedAt\":\"$RECEIPT_STARTED_AT\",\"response\":$body}",
+        "{\"requestId\":\"<id>\",\"startedAt\":\"any text\",\"response\":$body}",
+        "{\"requestId\":\"<id>\",\"startedAt\":\"\",\"response\":$body}",
+        "{\"requestId\":\"<id>\",\"startedAt\":7,\"response\":$body}",
+        "{\"requestId\":\"<id>\",\"response\":$body}",
+        "{\"requestId\":\"<id>\",\"response\":null}",
+        "{\"requestId\":\"<id>\",\"response\":${chosen_body(1)}}",
+        "{\"requestId\":\"<id>\",\"response\":${chosen_body(3)}}",
+        "{\"requestId\":\"<id>\",\"response\":{\"model\":\"m\",\"answers\":{},\"usage\":{}}}",
+        "{\"requestId\":\"<id>\",\"status\":\"saved\",\"startedAt\":\"$RECEIPT_STARTED_AT\",\"response\":${body.replace("jev-1.13.0", "żółw")}}",
+    ]
+}
+
+priv fn answered_json(a: AnsweredRequest) -> std.json.Value {
+    object_of([("response", model_response_json(a.response)), ("startedAt", clikit.str_json(a.started_at)), ("durationMs", receipt_duration(a)), ("recovered", .Bool(a.recovered))])
+}
+
+priv fn recovered_line(receipts: RequestReceipts, id: str, plan: ReviewPlan, batch: RequestBatch, dir: str) -> str needs { std.sys.Fs, std.sys.Clock } {
+    let recovered = try recover_request(receipts, id, plan, batch)
+    match recovered {
+        .Ok(.Some(a)) => compact_json(answered_json(a)),
+        .Ok(.None) => "null",
+        .Err(f) => failure_line(f, dir),
+    }
+}
+
+test "runner: a receipt is written and recovered as in TypeScript, whatever it holds" {
+    provide { std.sys.Host, FileMode.Live } {
+        let r = recording("runner-receipts")?
+        let dir = std.r#test.TempDir.with_prefix("argus-receipts-")?
+        defer dir.close()?
+        let texts: Vec<Option<str>> = [.None]
+        for text in receipt_texts() { texts.push(.Some(text.clone())) }
+        let input: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for place in 0..texts.len() {
+            let plan = numbered_plan(if place % 2 == 0 { "jev-1.13.0" } else { "clef" }, ["żółć\n"])
+            plan.items.push(numbered_item(7, 0, "And \"this\"?"))
+            let keep = place % 3 == 0
+            let batches = request_batches(plan, limited_config(100, AMPLE_BYTES)?)?
+            let batch = batches[0].clone()
+            let id = batch_request_id(plan, batch)
+            let receipts = RequestReceipts { directory: std.path.join(dir.path(), "blood/$place"), keep_payloads: keep }
+            let path = request_receipt_path(receipts, id)
+            let text: std.json.Value = match texts[place] {
+                .Some(t) => {
+                    put(path, t.replace("<id>", id))?
+                    clikit.str_json(t)
+                },
+                .None => .Null,
+            }
+            input.push(object_of([("plan", plan_json(plan, [])), ("keep", .Bool(keep)), ("text", text), ("body", clikit.str_json(chosen_body(2, "b")))]))
+            provide { std.sys.Clock.Test } {
+                let answered = AnsweredRequest { response: parse_model_response(.Some(parse_js(chosen_body(2, "b"))?), [sample_criteria(), sample_criteria()])?, started_at: RECEIPT_STARTED_AT.clone(), duration_ms: .Some(1234.0) }
+                lines.push(recovered_line(receipts, id, plan, batch, std.path.join(dir.path(), "blood")).replace("<dir>/", "<dir>/receipts/"))
+                receipt_started(receipts, id, plan, batch, RECEIPT_STARTED_AT)?
+                lines.push(std.sys.Fs.read_text(path)?)
+                receipt_answered(receipts, id, plan, batch, answered)?
+                lines.push(std.sys.Fs.read_text(path)?)
+                lines.push(recovered_line(receipts, id, plan, batch, dir.path()))
+                receipt_saved(receipts, id, plan, batch, answered)?
+                lines.push(std.sys.Fs.read_text(path)?)
+                receipt_saved(receipts, id, plan, batch, AnsweredRequest { duration_ms: .None, recovered: true, ..answered })?
+                lines.push(std.sys.Fs.read_text(path)?)
+            }
+        }
+        let expected = answer(mut r, "receipts", dir.path(), "runner-receipts", [input_file(dir.path(), json_items(input))?])?
+        assert_same("receipts", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}

@@ -8,6 +8,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same but for the next row |
 | The JSON document of a failure without a hint has no `hint` | `"hint": null` | `clikit` writes the same members for every CLI written in Blood; a reader that asks for the hint finds none in both |
+| A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
 | Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
 ## Signals and programs
@@ -19,6 +20,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A wait for a lock hears no signal until it is over, up to ten seconds | it ends at once | the wait is the same as any other |
 | `ps`, which tells the start of a process, is looked up in every entry of `PATH` | in the absolute entries only, like git | an entry such as `.` lets a project put a program of its own in the way |
 | An agent or a command given as a relative path is started as it is written; whether the system looks it up from the directory of the program or from that of ari depends on the version of macOS | from the directory of the program everywhere | the wrong directory finds no program, or another one with the same name |
+| On macOS a program given as a relative path keeps the `DYLD_*` variables of its environment | it loses them; by its whole path it keeps them | ari starts a relative program through `/usr/bin/env`, and macOS takes these variables away from every program of its own. A script that `/bin/sh` or another program of macOS reads never had them |
 | The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
 | A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
 
@@ -69,6 +71,27 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | When the start time of a new worker cannot be read, ari says that the worker could not start, and the worker goes on | ari stops that worker and says what it could not read | nobody would know of a worker that goes on |
 | A signal while a command of the configuration runs kills it at once | it is told to end and has two seconds before it is killed | the same as for every other command that ari starts |
 
+## Updates
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| The registry is asked with `fetch` | with the `curl` that an absolute entry of `PATH` holds; without one the newest release is unknown: `There is no curl on PATH.` | the TLS of Blood itself has not been audited |
+| A request that fails gives the words of Bun: `the registry could not be reached (Unable to connect. Is the computer able to access the url?)` | the same sentence with words of ari in the brackets | the words belong to the engine |
+| `NODE_EXTRA_CA_CERTS` adds certificates to those of the system | a request that fails for its certificate is made once more with that file in their place | curl knows only one file at a time |
+| A SOCKS proxy in `ALL_PROXY` is passed over, and the request goes out directly | it is used | a person who sets a proxy does not want a request beside it |
+| The request offers compressed answers | it offers none | the answer has a few hundred bytes |
+| A time in `update.json` may have any form that `Date.parse` takes | the form of RFC 3339, which ari writes; with another one the cache is old | the others depend on the time zone of the machine |
+| Bytes in `cli-state.json` that are not UTF-8 become U+FFFD and are written back | refused, and the file stays as it is | a file of the user must not change behind their back |
+| An ari below `node_modules/@r5n/ariadne` counts as installed by a package manager | one below `node_modules/@r5n/ariadne-<machine>` as well, for bun and npm | the program lies in the package of its platform |
+
+## Setup
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A manifest of the user install that cannot be understood is told with the words of Bun or of its schema: `cannot be read: JSON Parse error: Expected '}'` | with words of ari: `cannot be read: The file is not valid JSON`, `cannot be read: schema must be a number` | the words belong to the engine and to a library |
+| Colours have as many shades as the variables of the terminal promise | they are those of its own palette, with the codes that TypeScript uses when it cannot tell | a person has set that palette, and it is there in every terminal |
+| A name with a lone flag letter, a soft hyphen, half of a Korean syllable or a selector that has nothing to select takes the cells that Bun counts | it takes those that Blood counts, so its column may be moved by one or two cells | both follow the tables of Unicode, which leave these cases open |
+
 ## Patterns
 
 | TypeScript | Blood | Reason |
@@ -89,8 +112,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| The scan and the redaction answer for a line of any length | A line of more than 65,536 bytes whose search takes too many steps is refused: `The search for secrets and private data gave up on line 2, which has 65538 characters` | the budget of Blood's engine, see above; "nothing found" would be a guess. Prose, minified code, source maps and base64 of several times that length are searched to the end. Refused are a line that repeats the first letters of a token, and more than 300,000 letters and digits without another sign between them |
-| A local entry of any shape is compared with a text | An entry with such a line is refused: `The search for hosts, addresses and keys gave up on the local entry <id>` | a copy of it could not be found, and the text would look clean. More than 65,536 letters and digits without another sign are enough; an entry has at most 1,200 bytes unless the configuration allows more |
+| The scan and the redaction answer for a line of any length | A line of more than 65,536 bytes whose search takes too many steps is refused: `The search for secrets and private data gave up on line 2, which has 65538 characters` | the budget of Blood's engine, see above; "nothing found" would be a guess. Prose, minified code, source maps and base64 of several times that length are searched to the end. Refused are a line that repeats the first letters of a token, and more than about 400,000 letters and digits without another sign between them |
+| A local entry of any shape is compared with a text | An entry with such a line is refused: `The search for hosts, addresses and keys gave up on the local entry <id>` | a copy of it could not be found, and the text would look clean. More than 65,536 letters and digits in front of `://` are enough; an entry has at most 1,200 bytes unless the configuration allows more |
 | The place of an id can end inside a character above U+FFFF, and half of it stays | The whole character is hidden | texts are UTF-8 in Blood and cannot be cut there; it happens only behind an id with less than twelve digits |
 | When ari may not look into the directory of the local entries, or into that of the active task and its record, there are none | a failure: `EACCES: permission denied, stat '<path>'` | the guard would take every text for clean, or excuse a copy that was committed during the task |
 | A changed design, contract or knowledge entry whose name is not UTF-8 is not searched | refused: `<path> cannot be searched for private data, because its name is not UTF-8` | ari cannot open it by the name that git gives, and would commit it unread |
@@ -165,6 +188,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | About ten thousand commands inside each other, each one in a here-document of the one before, end in an internal error (`RangeError`), which the hook answers with `ari could not check this before-shell event: Maximum call stack size exceeded.` | above 1,000 commands inside each other the same answer names the reason: `More than 1,000 commands stand inside each other` | the hook must answer, and each level is read again for the one above it, so many levels take long |
 | A string of about 20 MB between double quotes that holds more than a million here-documents is split at its first quote | read to its closing quote | the pattern of TypeScript gives up at a limit of its engine |
+| A line that changes to about 25 directories which do not exist (`cd a; cd b; ..`), or that puts a variable twice into itself as often (`A=$A$A`), keeps the hook busy for minutes | refused: `The command changes directories and variables too often for ari to follow it` | each step doubles the places where the next command may run, or the text; ari stops at 16 MiB of them, and the hook then denies the command |
+| A quoted word may hold substitutions inside each other as deep as memory allows; a thousand levels take four seconds, and twice as many several times that | refused above 64 MiB of code, which is about four thousand levels: `The command holds too much code inside other code for ari to read it` | the code of each level holds all of the deeper ones, and the hook must answer before the agent gives up on it |
+| A name with `*`, `?` or `[..]` in a command is compared with ari's names for as long as it takes | a comparison that takes too many steps, or a pattern that ari cannot translate, counts as a match | the budget of Blood's engine, see [Patterns](#patterns); the answer decides whether the command is stopped |
 
 ## Front matter
 
@@ -197,3 +223,13 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A key or a time in `agent-approvals.json` or `confirm.json` may hold half a surrogate pair | the file is not valid, so nothing confirms until a person repairs it | texts are UTF-8 in Blood, and a damaged file must not permit anything |
 | The dialog could answer with a number in quotes, which counts as that number | it counts as no known answer: `LocalAuthentication failed with code NaN` | the script prints numbers only, and neither answer confirms |
 | A terminal that cannot be read ends with the error of the runtime | `Cannot ask at the terminal: <reason>` | the runtime is another one, and the message says what ari was doing |
+
+## Verify
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A record or a configuration of an earlier commit that holds an integer from 2^64 on, or nests deeper than 128 levels, is read | the run fails and names the file and its commit | TypeScript leaves out such a file only when it is not valid. This version cannot read it, and leaving it out would judge the task by other files |
+| The contract that a task had when a stage passed may repeat a `!(..)` that has an empty alternative in a glob of its scope or lock (see [Values](#values)) | the run fails and names the glob | the scope of a finished task must not be decided differently without a word |
+| The time of an event may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; another text with a digit in it is refused with `VerifyTimeUnreadable` | the contract of a stage is chosen by these times, and the same history must not be judged differently on two machines |
+| `the configuration at <ref> cannot be read: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
+| A record that changed only from one half of a surrogate pair to another one has changed | both are read as U+FFFD, so it counts as the same | texts are UTF-8 in Blood; such a half stands in a record only where ari cut an output within a character |

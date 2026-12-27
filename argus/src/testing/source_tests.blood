@@ -1,0 +1,63 @@
+namespace argus
+
+/// `sources`, each a path and a text, as `eachSource` in scripts/reference-formats.ts reads them.
+priv fn sources_file(dir: str, sources: [(str, str)]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    input_file(dir, pairs_text(sources))?
+}
+
+/// The members of `pairs` that have a value, as `JSON.stringify` leaves out what is undefined.
+priv fn present(pairs: [(str, Option<std.json.Value>)]) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = []
+    for pair in pairs {
+        if pair.1 is .Some(value) { members.push((pair.0.clone(), value.clone())) }
+    }
+    object_of(members)
+}
+
+/// `t` as `targetFields` in scripts/reference-formats.ts writes it.
+priv fn target_json(t: SourceTarget) -> std.json.Value {
+    present([
+        ("id", .Some(clikit.str_json(t.id))),
+        ("group", .Some(clikit.str_json(t.group))),
+        ("path", .Some(clikit.str_json(t.path))),
+        ("owner", .Some(clikit.str_json(t.owner))),
+        ("name", .Some(clikit.str_json(t.name))),
+        ("line", .Some(count_json(t.line))),
+        ("endLine", .Some(count_json(t.end_line))),
+        ("source", .Some(clikit.str_json(t.source))),
+        ("comments", .Some(clikit.str_json(t.comments))),
+        ("leadingComments", t.leading_comments.clone().map { move s => clikit.str_json(s) }),
+        ("declarations", .Some(texts_json(t.declarations))),
+        ("references", .Some(texts_json(t.references))),
+        ("calls", .Some(texts_json(t.calls))),
+        ("documentation", t.documentation.clone().map { move s => clikit.str_json(s) }),
+        ("strings", t.strings.clone().map { move items => texts_json(items) }),
+        ("translation", t.translation.clone().map { move m => texts_json([m.id.clone(), m.context.clone()]) }),
+    ])
+}
+
+/// `f` as `fileFields` in scripts/reference-formats.ts writes it.
+priv fn file_json(f: SourceFile) -> std.json.Value {
+    let targets = std.buf.new<std.json.Value>()
+    for t in f.targets { targets.push(target_json(t)) }
+    object_of([
+        ("adapterId", clikit.str_json(f.adapter_id)),
+        ("language", clikit.str_json(f.language)),
+        ("path", clikit.str_json(f.path)),
+        ("source", clikit.str_json(f.source)),
+        ("references", texts_json(f.references)),
+        ("targets", .List { items: move targets }),
+    ])
+}
+
+/// One line for the outcome of reading each of `sources`.
+priv fn files_text(sources: [(str, str)], read: |str, str| -> Result<SourceFile, clikit.Fault>) -> str {
+    let lines: Vec<str> = []
+    for source in sources {
+        lines.push(match read(source.0, source.1) {
+            .Ok(f) => compact_json(file_json(f)),
+            .Err(f) => failure_line(f, "<dir>"),
+        })
+    }
+    std.text.join(lines, "\n")
+}
