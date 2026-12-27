@@ -59,6 +59,7 @@ priv fn entry_tours_story() -> Vec<std.json.Value> {
     story.append_move(line_steps(["note --local The~VPN~gateway~is~db.example.internal.", "note --local --kind constraint Ask~before~the~gateway~restarts."], []))
     for tour in ENTRY_TOURS { story.push(tour_step(tour, "")) }
     story.append_move([told(["put", ".ari/knowledge/broken.md", "x"]), tour_step("Knowledge;Exit", ""), tour_step("Snapshots;Back;Search", "")])
+    story.append_move([told(["put", ".ari/knowledge/broken.md", "---\nkind: fact\n\"wi\\u001b[2Kped\": 1\ncreated: \"2026-01-01\"\n---\nx\n"]), tour_step("Knowledge;Exit", ""), told(["remove", ".ari/knowledge/broken.md"]), tour_step("Search;builds \u{202e};Back;Exit", ""), tour_step("Knowledge;Filter;Paths;/etc/\u{202e}**;Back;Back;Exit", "")])
     story
 }
 

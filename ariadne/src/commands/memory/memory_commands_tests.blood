@@ -189,6 +189,9 @@ priv fn undone_lines() -> Vec<std.json.Value> {
     promotions.append_move(items_of(promotion_member("a-first", [1], "fact", [], "The first task taught something else.").1))
     out.push(told(["put", "p.json", compact_json(proposal_of([("promotions", js_list(promotions))]))]))
     out.append_move(line_steps(["memory --sleep --apply p.json --dry-run", "memory --sleep --apply p.json", "memory --sleep --undo --dry-run", "memory --sleep --undo"], []))
+    out.append_move([plain_entry("rule", .Constraint, "Never publish by hand."), told(["put", "q.json", compact_json(proposal_of([archive_member(["rule"])]))])])
+    out.append_move(line_steps(["memory --sleep --apply q.json --dry-run", "memory --sleep --apply q.json --dry-run --force"], []))
+    out.append_move([full_ledger(), ran(["memory", "--sleep", "--apply", "p.json"]), told(["remove", ".git/ari/sleep"])])
     out
 }
 
@@ -232,6 +235,11 @@ priv fn import_lines_story() -> Vec<std.json.Value> {
     let story = fresh_home()
     story.append_move(line_steps(["memory --import"], []))
     story.append_move([told(["put", "../.claude/settings.json", "{\"autoMemoryDirectory\":\"relative/path\"}"]), ran(["memory", "--import"]), told(["remove", "../.claude/settings.json"]), ran_with([("CLAUDE_CONFIG_DIR", "<home>/hidden\u{1b}[2K-config")], ["memory", "--import"])])
+    story.append_move([told(["put", "../exported/MEMORY.md", INDEX]), told(["put", "../exported/feedback_testing.md", FEEDBACK]), told(["put", "../exported/project_db.md", STAGING]), told(["put", PROPOSAL_PLACE, whole_import()])])
+    story.append_move(line_steps(["memory --import --from ../exported", "memory --import --apply $PROPOSAL_PLACE --dry-run", "memory --import --from ../exported --apply $PROPOSAL_PLACE --dry-run"], []))
+    story.append_move([told(["put", "docs/guide.md", "g"]), step("ari", [texts_object([("in", "docs")]), clikit.str_json("memory"), clikit.str_json("--import"), clikit.str_json("--from"), clikit.str_json("../../exported")])])
+    story.append_move([ran(["memory", "--import", "--apply", PROPOSAL_PLACE]), ran(["memory", "--import", "--from", "../exported", "--apply", PROPOSAL_PLACE]), ran(["memory", "--import", "--undo"])])
+    story.append_move(fresh_home())
     story.append_move(memory_steps())
     story.append_move([told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", PROPOSAL_PLACE, whole_import()])])
     story.append_move(line_steps(IMPORT_LINES, []))
