@@ -56,7 +56,7 @@ priv const LATER_STAGES_STORY: str = r#"
 "#
 
 /// `gives an agent only the base environment`, and the variable that tells an agent of its run, which the
-/// settings cannot change.
+/// settings cannot change. Of an agent that the settings know a format for, ari notes what it used.
 priv const ENVIRONMENT_STORY: str = r#"
 ["vars",{"ARI_HIDDEN":"no","ARI_ALLOWED":"yes","ARI_RUN":"20260101T000000000Z"}]
 ["agents",{"plain":"echo \"run=$ARI_RUN allowed=$ARI_ALLOWED hidden=$ARI_HIDDEN home=${HOME##*/}\""},{}]
@@ -71,6 +71,13 @@ priv const ENVIRONMENT_STORY: str = r#"
 ["trust"]
 ["readied","Look at all","look-at-all",{"checks":{"works":{"run":"true"}}}]
 ["runAgent",{"agent":"broad"}]
+["put",".git/told","{\"type\":\"result\",\"subtype\":\"success\",\"num_turns\":3,\"total_cost_usd\":0.5,\"session_id\":\"told-session\",\"usage\":{\"input_tokens\":5,\"output_tokens\":6}}\n"]
+["agents",{"told":"cat .git/told","other":"cat .git/told"},{"run":{"usage":{"told":"claude-json"}}}]
+["trust"]
+["readied","Tell the usage","tell-the-usage",{"checks":{"works":{"run":"true"}}}]
+["runAgent",{"agent":"told"}]
+["readied","Tell nothing","tell-nothing",{"checks":{"works":{"run":"true"}}}]
+["runAgent",{"agent":"other"}]
 "#
 
 test "run: each stage goes to its agent, and a run without one starts nothing, as in TypeScript" {
