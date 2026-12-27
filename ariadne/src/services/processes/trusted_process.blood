@@ -1,0 +1,375 @@
+namespace ariadne
+
+/// What starting an agent, or another program that the repository names, takes.
+pub bundle AgentStarts = { Programs, FileMode, std.sys.Stdio }
+
+/// How long a program that is told to end has for it, and one that works on a task with all it started.
+priv const AGENT_GRACE_NS: u64 = 5_000_000_000
+priv const GENTLE_STOP_NS: u64 = 10_000_000_000
+/// How long the outputs may stay open after the end of the group, held by a process outside it.
+priv const OUTPUT_DRAIN_NS: u64 = 5_000_000_000
+priv const DRAIN_NOTE: str = "[ari] stopped reading output 5000 ms after the agent's process group ended; a process outside the group still holds it open"
+/// Holds a program back until ari has written down which group it is in. It never starts when ari dies
+/// before that, because the line that it waits for does not come.
+priv const GATE_SCRIPT: str = "IFS= read -r _ || exit 125; exec \"$$@\" </dev/null"
+priv const GATE_SHELL: str = "/bin/sh"
+priv const GATE_NAME: str = "ari-agent"
+priv const HEAD_BYTES: u64 = 512
+priv const SHEBANG: str = "#!"
+priv const DARWIN_SIGNALS: [str; 31] = [
+    "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGEMT", "SIGFPE", "SIGKILL", "SIGBUS", "SIGSEGV", "SIGSYS", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGURG",
+    "SIGSTOP", "SIGTSTP", "SIGCONT", "SIGCHLD", "SIGTTIN", "SIGTTOU", "SIGIO", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGINFO", "SIGUSR1", "SIGUSR2",
+]
+priv const LINUX_SIGNALS: [str; 31] = [
+    "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGBUS", "SIGFPE", "SIGKILL", "SIGUSR1", "SIGSEGV", "SIGUSR2", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGSTKFLT",
+    "SIGCHLD", "SIGCONT", "SIGSTOP", "SIGTSTP", "SIGTTIN", "SIGTTOU", "SIGURG", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGIO", "SIGPWR", "SIGSYS",
+]
+
+/// Where the standard output of a program goes. Its standard error goes to that of ari, but for `Log`.
+@derive(Copy, std.Eq, std.Show)
+priv enum AgentOutput {
+    /// To the standard output of ari.
+    Inherit,
+    /// To the standard error of ari.
+    Stderr,
+    /// To the caller.
+    Capture,
+    /// Only into the log.
+    Log,
+}
+
+/// `TrustedProcessOptions`: a program that ari starts only when a person trusts the repository.
+priv struct TrustedProcess {
+    argv: Vec<str>
+    cwd: str
+    /// All the variables it gets. Nothing of ari's own environment reaches it in another way.
+    vars: Vec<(str, str)>
+    stdout: AgentOutput
+    /// Its standard input; `/dev/null` when there is none.
+    input: Option<str> = .None
+    /// The longest it may take, in seconds.
+    seconds: Option<f64> = .None
+    /// Gives everything it started ten seconds to end after it, before the rest is killed.
+    gentle: bool = false
+    /// How much of its output the caller takes. One that writes more is killed.
+    max_capture: u64
+    /// What ari is about to do, for the question whether the repository is trusted.
+    action: str
+    /// The failure when it does not start; the message gets the name of the program.
+    start_fault: clikit.Fault
+    /// The failure when its arguments are too long, if that is another one.
+    too_long: Option<clikit.Fault> = .None
+}
+
+/// `AgentProcessResult`.
+@derive(std.Eq, std.Show)
+priv struct AgentRan {
+    /// 128 and the number for a signal.
+    exit_code: u64
+    timed_out: bool
+    stdout: str
+    overflowed: bool
+}
+
+/// What ari knows about a program that runs.
+priv struct ProcessWatch {
+    pid: i64
+    gentle: bool
+    recorded: bool
+    input: Vec<u8>
+    sent: u64 = 0
+    out_open: bool
+    err_open: bool
+    /// When its time is over.
+    deadline: u64 = std.u64.MAX
+    /// When its group is killed that was told to end.
+    stop_by: Option<u64> = .None
+    killed: bool = false
+    exit: Option<std.sys.Exit> = .None
+    ended_at: u64 = 0
+    timed_out: bool = false
+    /// When ari stops to read what a process outside the group may still write.
+    drain_by: Option<u64> = .None
+    drain_ns: u64 = OUTPUT_DRAIN_NS
+    abandoned: bool = false
+    bytes: u64 = 0
+    captured: Vec<u8> = []
+    overflowed: bool = false
+    usage: Option<UsageReader> = .None
+}
+
+/// `runTrustedProcess`: runs `p` in a session of its own once `trust`, which gets the action of `p`, has
+/// returned, and writes to `recorder`. Nothing of its group runs on when this returns.
+priv fn run_trusted_process(p: TrustedProcess, mut recorder: Recorder, trust: str -> () fails E) -> AgentRan needs { AgentStarts } fails { clikit.Fault, E } {
+    trust(p.action)?
+    follow_new_process(p, false, mut recorder) { _ => .Ok(()) }?
+}
+
+/// The same for a program that starts only after `spawned` has written down its group. When `spawned`
+/// fails, or ari dies before it returns, the program never runs. It gets no input.
+priv fn run_held_process(p: TrustedProcess, mut recorder: Recorder, trust: str -> () fails E, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { AgentStarts } fails { clikit.Fault, E } {
+    trust(p.action)?
+    if p.input.is_some() { fail plain_fault("A program that is held back takes no input: ${p.argv[0]}") }
+    follow_new_process(p, true, mut recorder, spawned)?
+}
+
+priv fn follow_new_process(p: TrustedProcess, held: bool, mut recorder: Recorder, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { AgentStarts } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let log = record_launch(mut recorder)?
+    let ran = try follow_logged(p, held, recorder, mut log, spawned)
+    close_log(move log)
+    ran?
+}
+
+priv fn follow_logged(p: TrustedProcess, held: bool, recorder: Recorder, mut log: LogWriter, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { AgentStarts } fails { clikit.Fault } {
+    let began = std.sys.Clock.now()
+    let recorded = !(recorder.target is .Nothing)
+    let child = start_trusted(p, held, recorded) catch {
+        f => {
+            if !is_interruption(f) { record_exit(recorder, start_failed(f))? }
+            fail f
+        },
+    }
+    let captures = recorded || p.stdout == .Capture || p.stdout == .Stderr
+    let w = ProcessWatch { pid: child.pid().to_i64(), gentle: p.gentle, recorded, input: std.bytes.of_str(p.input ?? ""), out_open: captures, err_open: recorded }
+    if recorder.target is .Turns { usage, .. } && usage is .Some(parser) { w.usage = .Some(UsageReader { parser }) }
+    let ended = try tend_trusted(mut child, p, held, recorder, mut w, mut log, spawned)
+    if ended is .Err(f) && is_interruption(f) { stop_trusted(mut child, p, mut w, mut log) }
+    std.sys.IoChild.abort(move child)
+    let start = ended?
+    let exit = w.exit ?? .Unknown
+    let end = ProcessEnd {
+        pid: .Some(w.pid.to_u64()),
+        pgid: .Some(w.pid.to_u64()),
+        start,
+        duration_ms: .Some(rounded_ms(w.ended_at - began)),
+        exit_code: .Some(exit_number(exit).to_i64()),
+        signal: signal_name(exit),
+        timed_out: w.timed_out,
+        truncated: w.abandoned || log.cut,
+        output_bytes: w.bytes,
+    }
+    if w.usage is .Some(given) {
+        let reader = given.clone()
+        end.usage = finish_usage(mut reader, exit_number(exit))
+    }
+    record_exit(recorder, end)?
+    AgentRan { exit_code: exit_number(exit), timed_out: w.timed_out, stdout: decoded(w.captured), overflowed: w.overflowed }
+}
+
+/// Follows the program of `child` to its end and the end of its group and its outputs. Gives its start.
+priv fn tend_trusted(mut child: std.sys.IoChild, p: TrustedProcess, held: bool, recorder: Recorder, mut w: ProcessWatch, mut log: LogWriter, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> Option<str> needs { AgentStarts } fails { clikit.Fault } {
+    let start: Option<str> = if held || w.recorded { start_token(w.pid)? } else { .None }
+    if held {
+        if spawned(GroupIdentity { pid: w.pid, pgid: w.pid, start: start.clone() }) is .Err(f) {
+            signal_group(w.pid, std.sys.SIGKILL)?
+            let end = start_failed(f)
+            end.pid = .Some(w.pid.to_u64())
+            end.pgid = .Some(w.pid.to_u64())
+            end.start = start.clone()
+            if !is_interruption(f) { record_exit(recorder, end)? }
+            fail f.clone()
+        }
+        let _ = child.write_some(std.bytes.of_str("\n")) ?? 0
+        child.close_stdin()
+    }
+    if p.seconds is .Some(seconds) { w.deadline = std.sys.Clock.now() + timer_ns(seconds) }
+    watch_trusted(mut child, p, mut w, mut log)?
+    start
+}
+
+/// `seconds` as a timer of JavaScript takes them.
+priv fn timer_ns(seconds: f64) -> u64 {
+    let ms = seconds * SECOND_IN_MS
+    ((if ms < MAX_TIMER_MS { ms } else { MAX_TIMER_MS }) * NS_PER_MS.to_f64()).to_u64()
+}
+
+/// Ends the program after a signal to ari: it has five seconds, then its group is killed. What it writes
+/// meanwhile is kept.
+priv fn stop_trusted(mut child: std.sys.IoChild, p: TrustedProcess, mut w: ProcessWatch, mut log: LogWriter) needs { AgentStarts } {
+    w.gentle = false
+    w.deadline = 0
+    w.stop_by = .None
+    w.killed = false
+    w.drain_ns = 0
+    provide { Interrupts.Unheard } { watch_trusted(mut child, p, mut w, mut log) ?? () }
+}
+
+priv fn watch_trusted(mut child: std.sys.IoChild, p: TrustedProcess, mut w: ProcessWatch, mut log: LogWriter) needs { AgentStarts } fails { clikit.Fault } {
+    let look = SHORT_LOOK_NS
+    loop {
+        let moved = pass_input_on(mut child, mut w)
+        moved = take_outputs(mut child, p, mut w, mut log)? || moved
+        if w.exit.is_none() {
+            w.exit = child.try_wait() catch { e => fail child_fault(e) }
+            w.ended_at = std.sys.Clock.now()
+        }
+        let now = std.sys.Clock.now()
+        if end_group(mut w, now)? {
+            if !w.out_open && !w.err_open { return }
+            let drain_by = w.drain_by ?? now + w.drain_ns
+            w.drain_by = .Some(drain_by)
+            if now >= drain_by && !moved {
+                w.abandoned = true
+                if w.recorded && w.drain_ns > 0 { note_log(mut log, DRAIN_NOTE) }
+                return
+            }
+        }
+        look = if moved { SHORT_LOOK_NS } else if look * 2 < LOOK_NS { look * 2 } else { LOOK_NS }
+        if Interrupts.wait(if moved { 0 } else { look }) is .Some(why) { fail interruption_fault(why) }
+    }
+}
+
+/// Ends the group of `w` when its time is over or its first process has ended. `true` once both that
+/// process and, as far as ari can, the others are gone.
+priv fn end_group(mut w: ProcessWatch, now: u64) -> bool needs { Groups } fails { clikit.Fault } {
+    if w.killed { return w.exit.is_some() }
+    if w.stop_by.is_none() {
+        if w.exit.is_none() && now < w.deadline { return false }
+        if w.exit.is_none() { w.timed_out = true }
+        if w.exit.is_none() || w.gentle {
+            signal_group(w.pid, std.os.SIGTERM)?
+            w.stop_by = .Some(now + if w.gentle { GENTLE_STOP_NS } else { AGENT_GRACE_NS })
+        }
+    }
+    let over = if w.gentle { !group_alive(w.pid) } else { w.exit.is_some() }
+    if !over && now < (w.stop_by ?? 0) { return false }
+    signal_group(w.pid, std.sys.SIGKILL)?
+    w.killed = true
+    w.exit.is_some()
+}
+
+/// Writes the next part of the input, and closes it behind the last one. A program that does not read is
+/// no failure. `true` when something was written.
+priv fn pass_input_on(mut child: std.sys.IoChild, mut w: ProcessWatch) -> bool needs { std.sys.Process } {
+    if w.sent >= w.input.len() { return false }
+    match (try child.write_some(w.input[w.sent..])) {
+        .Ok(count) => { w.sent += count },
+        .Err(e) => {
+            if e.kind is .WouldBlock { return false }
+            w.sent = w.input.len()
+        },
+    }
+    if w.sent >= w.input.len() { child.close_stdin() }
+    true
+}
+
+/// Takes what both outputs hold now. `true` when that was something.
+priv fn take_outputs(mut child: std.sys.IoChild, p: TrustedProcess, mut w: ProcessWatch, mut log: LogWriter) -> bool needs { std.sys.Fs, std.sys.Stdio, Groups } fails { clikit.Fault } {
+    let (out, err) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    if w.out_open { w.out_open = still_open(try child.read_stdout_within(mut out, 0)) }
+    if w.err_open { w.err_open = still_open(try child.read_stderr_within(mut err, 0)) }
+    w.bytes += out.len() + err.len()
+    if out.len() > 0 {
+        write_log(mut log, out.view_of())
+        if w.usage.is_some() { feed_watched_usage(mut w, out.view_of()) }
+        match p.stdout {
+            .Inherit => std.sys.Stdio.write_out_no_sigpipe(out.view_of()) ?? (),
+            .Stderr => std.sys.Stdio.write_err_bytes_no_sigpipe(out.view_of()) ?? (),
+            .Capture => capture_output(p, mut w, out.view_of())?,
+            .Log => (),
+        }
+    }
+    if err.len() > 0 {
+        write_log(mut log, err.view_of())
+        if p.stdout != .Log { std.sys.Stdio.write_err_bytes_no_sigpipe(err.view_of()) ?? () }
+    }
+    out.len() + err.len() > 0
+}
+
+priv fn feed_watched_usage(mut w: ProcessWatch, bytes: [u8]) {
+    if w.usage is .Some(given) {
+        let reader = given.clone()
+        feed_usage(mut reader, bytes)
+        w.usage = .Some(reader)
+    }
+}
+
+/// Whether an output may give more after `read`, the answer of a look at it.
+priv fn still_open(read: Result<u64, std.sys.IoError>) -> bool {
+    match read {
+        .Ok(count) => count > 0,
+        .Err(e) => e.kind is .TimedOut,
+    }
+}
+
+/// Keeps `bytes` for the caller, or kills the group when that is more than it takes.
+priv fn capture_output(p: TrustedProcess, mut w: ProcessWatch, bytes: [u8]) needs { Groups } fails { clikit.Fault } {
+    if w.overflowed { return }
+    if w.captured.len() + bytes.len > p.max_capture {
+        w.overflowed = true
+        return signal_group(w.pid, std.sys.SIGKILL)?
+    }
+    w.captured.push_bytes(bytes)
+}
+
+priv fn start_trusted(p: TrustedProcess, held: bool, recorded: bool) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let name = p.argv[0].clone()
+    let given = value_in(p.vars, PATH_VARIABLE) ?? ""
+    let found = program_in(if given.is_empty() && !held { DEFAULT_PATH.clone() } else { given }, p.cwd, name)
+    let program = if name.contains("/") { name.clone() } else { found.clone() ?? name.clone() }
+    if held && found.is_none() { fail start_fault(p, "$name was not found") }
+    if found.is_none() && !name.contains("/") { fail start_fault(p, "Executable not found in $$PATH: \"$name\"") }
+    if found is .Some(path) && is_text_without_shebang(path) {
+        fail start_fault(p, if held { "$name is text without a #! line" } else { "${system_words(.Other { code: ENOEXEC })}, posix_spawn '$program'" })
+    }
+    let argv: Vec<str> = if held { [GATE_SHELL.clone(), "-c", GATE_SCRIPT.clone(), GATE_NAME.clone(), if name.starts_with("-") { program.clone() } else { name }] } else { [program.clone()] }
+    for word in p.argv[1..] { argv.push(word.clone()) }
+    let stdout: std.sys.Stream = if recorded { .Capture } else {
+        match p.stdout {
+            .Inherit => .Inherit,
+            .Stderr | .Capture => .Capture,
+            .Log => .Null,
+        }
+    }
+    let options = std.sys.SpawnOptions { stdin: if held || p.input.is_some() { .Pipe } else { .Null }, stdout, stderr: if recorded { .Capture } else { .Inherit }, own_group: false, reset_sigpipe: true }
+    start_apart(argv, p.cwd, p.vars, options) catch {
+        e => {
+            let cause = "${system_words(e.kind)}, posix_spawn '${argv[0]}'"
+            let too_long = e.kind is .Other { code } && code == E2BIG
+            if too_long && p.too_long is .Some(other) { fail with_cause(other, cause) }
+            let f = start_fault(p, cause)
+            if held { f.message = "${p.start_fault.message}: $GATE_SHELL" }
+            fail f
+        },
+    }
+}
+
+/// The failure of `p` to start because of `cause`.
+priv fn start_fault(p: TrustedProcess, cause: str) -> clikit.Fault {
+    let f = with_cause(p.start_fault, cause)
+    f.message = "${f.message}: ${p.argv[0]}"
+    f
+}
+
+priv fn with_cause(f: clikit.Fault, cause: str) -> clikit.Fault {
+    let out = f.clone()
+    out.causes = [cause.clone()]
+    out
+}
+
+/// Whether the file `path` is a text that does not say which program reads it. The system refuses to run
+/// it, and a shell would take it for a script.
+priv fn is_text_without_shebang(path: str) -> bool needs { std.sys.Fs } {
+    let head = std.bytes.Bytes.new()
+    let read = try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        let taken = try std.sys.Fs.read_at(fd, 0, HEAD_BYTES, mut head)
+        std.sys.Fs.close_quiet(move fd)
+        taken?
+    }
+    if read is .Err(_) { return false }
+    let bytes = head.view_of()
+    !bytes.starts_with(std.bytes.of_str(SHEBANG)) && !bytes.any({ b => b == 0 })
+}
+
+/// `child.signalCode`: the name of the signal that ended a program.
+priv fn signal_name(exit: std.sys.Exit) -> Option<str> {
+    let .Signal { number } = exit else { return .None }
+    let at = number.to_u64()
+    if at == 0 || at > DARWIN_SIGNALS.len() { return .None }
+    match std.os.target() {
+        .MacOs => .Some(DARWIN_SIGNALS[at - 1].clone()),
+        _ => .Some(LINUX_SIGNALS[at - 1].clone()),
+    }
+}

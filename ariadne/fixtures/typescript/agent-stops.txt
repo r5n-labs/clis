@@ -1,0 +1,120 @@
+=== stops
+-- 0
+[143,true,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-0","log":"<dir>/case-0/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":143,"interrupted":false,"n":1,"outputBytes":7,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":"SIGTERM","start":"a string","task":"task-a","timedOut":true,"truncated":false,"type":"exit","usage":null,"v":1}
+"before\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 1
+[9,true,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-1","log":"<dir>/case-1/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":9,"interrupted":false,"n":1,"outputBytes":14,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":true,"truncated":false,"type":"exit","usage":null,"v":1}
+"before\nending\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 2
+[137,true,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-2","log":"<dir>/case-2/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":137,"interrupted":false,"n":1,"outputBytes":5,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":"SIGKILL","start":"a string","task":"task-a","timedOut":true,"truncated":false,"type":"exit","usage":null,"v":1}
+"deaf\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 3
+[0,false,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-3","log":"<dir>/case-3/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":11,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"first\nlate\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+ready 644
+-- 4
+[0,false,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-4","log":"<dir>/case-4/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":6,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"first\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+ready 644
+-- 5
+[137,false,"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",true]
+start a stand-in
+[null,[]]
+no log
+-- 6
+[137,false,"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",true]
+start a stand-in
+[null,[1]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-6","log":"<dir>/case-6/ari/run/logs/2026-01-05-120000/task-a-1-review.log","model":null,"n":1,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":137,"interrupted":false,"n":1,"outputBytes":1005,"pgid":"a number","pid":"a number","role":"review","run":"2026-01-05-120000","signal":"SIGKILL","start":"a string","task":"task-a","timedOut":false,"truncated":false,"type":"exit","usage":null,"v":1}
+"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000more\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1-review.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+-- 7
+[0,false,"",false]
+start a stand-in
+[1,[]]
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-7","log":"<dir>/case-7/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+{"at":"a string","durationMs":"a number","error":null,"exitCode":0,"interrupted":false,"n":1,"outputBytes":4,"pgid":"a number","pid":"a number","role":"task","run":"2026-01-05-120000","signal":null,"start":"a string","task":"task-a","timedOut":false,"truncated":true,"type":"exit","usage":null,"v":1}
+"open\n[ari] stopped reading output 5000 ms after the agent's process group ended; a process outside the group still holds it open\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+away 644
+-- 8
+[0,false,"open\n",false]
+start a stand-in
+[null,[]]
+no log
+away 644

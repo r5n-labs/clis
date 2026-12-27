@@ -1,0 +1,119 @@
+namespace ariadne
+
+priv const RUN_DIRECTORY: str = "run"
+priv const RUN_LOCK_FILE: str = "lock.json"
+priv const RUN_BRANCH_FILE: str = "branch.json"
+priv const RUN_JSON_EXTENSION: str = ".json"
+priv const RUN_LOG_EXTENSION: str = ".log"
+priv const NOTIFY_LOG: str = "notify.log"
+priv const NOTIFY_OUTBOX: str = "notify.json"
+
+/// `RunPaths`: where the runs of a repository keep their files, the same for all its worktrees.
+@derive(std.Eq, std.Show)
+priv struct RunPaths {
+    /// The git directory that the worktrees share.
+    common: str
+    run: str
+    main_checkout: str
+    lock: str
+    branch: str
+    tasks: str
+    reports: str
+    logs: str
+    turns: str
+    locks: str
+    workers: str
+}
+
+/// The files of a worker: what it says about its work, and its result.
+@derive(std.Eq, std.Show)
+priv struct WorkerFiles {
+    log: str
+    result: str
+}
+
+/// `runPaths(root)`.
+priv fn run_paths(root: str) -> RunPaths needs { Programs } fails { clikit.Fault } {
+    let listed = run_git(root, ["rev-parse", "--git-common-dir"], GitOptions {})?
+    let common = canonical_or_given(resolve_path(root, js_trimmed(listed.stdout)))?
+    if base_name(common, "") == GIT_ENTRY { return run_paths_under(common, dir_name(common)) }
+    let worktrees = listed_worktrees(root)?
+    run_paths_under(common, canonical_or_given(worktrees.get_cloned(0) ?? root.clone())?)
+}
+
+/// `pathsUnder`.
+priv fn run_paths_under(common: str, main_checkout: str) -> RunPaths {
+    let run = join_path(join_path(common, STATE_DIRECTORY), RUN_DIRECTORY)
+    RunPaths {
+        common: common.clone(),
+        main_checkout: main_checkout.clone(),
+        lock: join_path(run, RUN_LOCK_FILE),
+        branch: join_path(run, RUN_BRANCH_FILE),
+        tasks: join_path(run, "tasks"),
+        reports: join_path(run, "reports"),
+        logs: join_path(run, "logs"),
+        turns: join_path(run, "turns"),
+        locks: join_path(run, "locks"),
+        workers: join_path(run, "workers"),
+        run,
+    }
+}
+
+/// `canonical`: `path` without links, or as it is when nothing stands there.
+priv fn canonical_or_given(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let found = try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))
+    if found is .Err(e) && e.kind is .NotFound { return normal_path(path) }
+    real_path(path)?
+}
+
+/// `workerDirectory`.
+priv fn worker_directory(paths: RunPaths, run: str) -> str {
+    join_path(paths.workers, run)
+}
+
+/// `workerFiles`.
+priv fn worker_files(paths: RunPaths, run: str, id: str) -> WorkerFiles {
+    let directory = worker_directory(paths, run)
+    WorkerFiles { log: join_path(directory, "$id$RUN_LOG_EXTENSION"), result: join_path(directory, "$id$RUN_JSON_EXTENSION") }
+}
+
+/// `leasePath`.
+priv fn lease_path(paths: RunPaths, id: str) -> str {
+    join_path(paths.tasks, "$id$RUN_JSON_EXTENSION")
+}
+
+/// `leaseLockPath`.
+priv fn lease_lock_path(paths: RunPaths, id: str) -> str {
+    join_path(paths.locks, "tasks/$id.lock")
+}
+
+/// `runLockPath`: the lock `name` that the runs of a repository share.
+priv fn run_lock_path(paths: RunPaths, name: str) -> str {
+    join_path(paths.locks, "$name.lock")
+}
+
+/// `reportPath`.
+priv fn run_report_path(paths: RunPaths, run: str) -> str {
+    join_path(paths.reports, "$run$RUN_JSON_EXTENSION")
+}
+
+/// `runLogDirectory`.
+priv fn run_log_directory(paths: RunPaths, run: str) -> str {
+    join_path(paths.logs, run)
+}
+
+/// `notifyLogPath`.
+priv fn notify_log_path(paths: RunPaths, run: str) -> str {
+    join_path(run_log_directory(paths, run), NOTIFY_LOG)
+}
+
+/// `notifyOutboxPath`.
+priv fn notify_outbox_path(paths: RunPaths) -> str {
+    join_path(paths.run, NOTIFY_OUTBOX)
+}
+
+/// `processLogPath`: the log of the process `n` of the task `id`.
+priv fn process_log_path(paths: RunPaths, run: str, id: str, n: u64, role: AgentRole) -> str {
+    let suffix = if role == .Review { "-review" } else { "" }
+    join_path(run_log_directory(paths, run), "$id-$n$suffix$RUN_LOG_EXTENSION")
+}

@@ -1,0 +1,158 @@
+namespace ariadne
+
+priv const CLAUDE_RESULT: str = r#"{"is_error":false,"modelUsage":{"model-a":{"cacheCreationInputTokens":30,"cacheReadInputTokens":400,"costUSD":0.1,"inputTokens":10,"outputTokens":200},"model-b":{"cacheCreationInputTokens":3,"cacheReadInputTokens":40,"costUSD":0.02,"inputTokens":1,"outputTokens":20}},"num_turns":7,"result":"done","session_id":"claude-session","subtype":"success","total_cost_usd":0.12,"type":"result","usage":{"input_tokens":1,"output_tokens":2}}"#
+priv const CLAUDE_PLAIN_RESULT: str = r#"{"type":"result","subtype":"error_max_budget_usd","is_error":true,"session_id":"plain","num_turns":3,"total_cost_usd":1e-7,"usage":{"input_tokens":5,"output_tokens":6,"cache_read_input_tokens":7,"cache_creation_input_tokens":8}}"#
+priv const CLAUDE_INIT: str = r#"{"session_id":"stream-session","subtype":"init","type":"system"}"#
+priv const CODEX_STREAM: [str; 7] = [
+    r#"{"thread_id":"codex-thread","type":"thread.started"}"#,
+    r#"{"type":"turn.started"}"#,
+    r#"{"item":{"type":"agent_message"},"type":"item.completed"}"#,
+    r#"{"type":"turn.completed","usage":{"cached_input_tokens":40,"input_tokens":100,"output_tokens":7,"reasoning_output_tokens":3}}"#,
+    r#"{"type":"turn.started"}"#,
+    r#"{"type":"turn.completed","usage":{"cached_input_tokens":10,"input_tokens":50,"output_tokens":5,"reasoning_output_tokens":2}}"#,
+    r#"{"error":{"message":"boom"},"type":"turn.failed"}"#,
+]
+priv const GEMINI_RESULT: str = r#"{"response":"done","session_id":"gemini-session","stats":{"models":{"gemini-flash":{"tokens":{"cached":5,"candidates":6,"input":7,"prompt":12,"thoughts":1,"tool":0,"total":20}},"gemini-pro":{"tokens":{"cached":50,"candidates":60,"input":70,"prompt":120,"thoughts":10,"tool":0,"total":200}}}}}"#
+priv const GEMINI_STREAM: [str; 3] = [
+    r#"{"session_id":"gemini-stream","type":"init"}"#, r#"{"content":"working","type":"message"}"#, r#"{"stats":{"cached":30,"input_tokens":100,"output_tokens":9},"status":"success","type":"result"}"#,
+]
+/// What a changed document gets instead of a value.
+priv const USAGE_POOL: [str; 22] = [
+    "null", "true", "false", "0", "-1", "1.5", "3", "1e3", "1e999", "9007199254740993", "\"\"", "\"3\"", "\"success\"", "\"error\"", "\"error_max_turns\"", "\"result\"", "\"init\"", "\"system\"", "\"turn.completed\"",
+    "\"item.x\"", "[]", "{}",
+]
+priv const USAGE_NAMES: [str; 12] = ["type", "subtype", "session_id", "is_error", "error", "stats", "usage", "models", "modelUsage", "num_turns", "__proto__", "cached"]
+priv const USAGE_NOISE: [str; 8] = ["", "not json at all", "[1]", "null", "\"text\"", "{\"type\":\"other\"}", "{\"type\":", "\u{feff}{\"type\":\"init\",\"session_id\":\"marked\"}"]
+
+/// An output in pieces, for the parser that reads it, and the exit code of its agent.
+priv struct UsageCase {
+    parser: UsageParser
+    pieces: Vec<Vec<u8>>
+    exit: u64 = 0
+}
+
+priv fn usage_case(parser: UsageParser, text: str, exit: u64) -> UsageCase {
+    UsageCase { parser, pieces: [std.bytes.of_str(text)], exit }
+}
+
+/// `text` in up to six pieces that end anywhere, also within a character.
+priv fn in_pieces(mut g: std.rand.Rng, text: str) -> Vec<Vec<u8>> {
+    let bytes = std.bytes.of_str(text)
+    let out: Vec<Vec<u8>> = []
+    let at: u64 = 0
+    for _ in 0..g.below(6) {
+        let next = at + g.below(bytes.len() - at + 1)
+        out.push(bytes[at..next].to_vec())
+        at = next
+    }
+    out.push(bytes[at..].to_vec())
+    out
+}
+
+priv fn usage_answers(cases: [UsageCase]) -> (Vec<str>, std.json.Value, Vec<str>) {
+    let shown: Vec<str> = []
+    let asked: Vec<std.json.Value> = []
+    let given: Vec<str> = []
+    for c in cases {
+        let reader = UsageReader { parser: c.parser }
+        let pieces: Vec<std.json.Value> = []
+        let text: Vec<u8> = []
+        for piece in c.pieces {
+            feed_usage(mut reader, piece)
+            pieces.push(clikit.str_json(std.enc.hex_str(piece)))
+            text.push_bytes(piece)
+        }
+        let whole = decoded(text)
+        shown.push("${name_of(USAGE_PARSERS, c.parser)} ${c.exit} in ${pieces.len()}: ${whole[..whole.floor_char_boundary(std.num.min(whole.len(), 900))]}")
+        asked.push(js_list([clikit.str_json(name_of(USAGE_PARSERS, c.parser)), js_list(pieces), count_json(c.exit)]))
+        given.push(if finish_usage(mut reader, c.exit) is .Some(usage) { compact_json(usage_json(usage)) } else { "null" })
+    }
+    (shown, js_list(asked), given)
+}
+
+/// The outputs that the tests of TypeScript pin.
+priv fn known_usages() -> Vec<UsageCase> {
+    let cases: Vec<UsageCase> = [
+        usage_case(.ClaudeJson, "$CLAUDE_RESULT\n", 0),
+        usage_case(.ClaudeJson, "${CLAUDE_RESULT.replace("\"success\"", "\"error_max_turns\"").replace("\"is_error\":false", "\"is_error\":true")}\n", 1),
+        usage_case(.ClaudeJson, CLAUDE_PLAIN_RESULT, 1),
+        usage_case(.ClaudeStreamJson, "$CLAUDE_INIT\n{\"message\":{\"content\":\"hi\"},\"type\":\"assistant\"}\n$CLAUDE_RESULT\n", 0),
+        usage_case(.ClaudeStreamJson, "$CLAUDE_INIT\n", 143),
+        usage_case(.ClaudeStreamJson, "$CLAUDE_INIT\n${CLAUDE_RESULT.replace("\"session_id\":\"claude-session\",", "")}", 0),
+        usage_case(.CodexJsonl, std.text.join(CODEX_STREAM[..6].to_vec(), "\n"), 0),
+        usage_case(.CodexJsonl, std.text.join(CODEX_STREAM.to_vec(), "\n"), 1),
+        usage_case(.CodexJsonl, std.text.join(CODEX_STREAM[..3].to_vec(), "\n"), 0),
+        usage_case(.GeminiJson, GEMINI_RESULT, 0),
+        usage_case(.GeminiJson, GEMINI_RESULT.replace(",", ",\n  "), 53),
+        usage_case(.GeminiJson, "{\"response\":\"done\"}", 2),
+        usage_case(.GeminiStreamJson, std.text.join(GEMINI_STREAM.to_vec(), "\n"), 0),
+        usage_case(.GeminiStreamJson, std.text.join(GEMINI_STREAM[..2].to_vec(), "\n"), 53),
+        usage_case(.GeminiStreamJson, std.text.join(GEMINI_STREAM[..2].to_vec(), "\n"), 1),
+    ]
+    for parser in USAGE_PARSERS { cases.push(usage_case(parser.1, "not json at all\n{\"type\":\"other\"}\n", 0)) }
+    cases
+}
+
+/// Documents and lines at the limit of a mebibyte.
+priv fn long_usages() -> Vec<UsageCase> {
+    let cases: Vec<UsageCase> = []
+    for more in [0u64, 1] {
+        let whole = CLAUDE_RESULT.replace("\"done\"", "\"${std.text.repeat("x", MAX_USAGE_BYTES - CLAUDE_RESULT.len() + 4 + more)}\"")
+        assert whole.len() == MAX_USAGE_BYTES + more
+        cases.push(usage_case(.ClaudeJson, whole, 0))
+        cases.push(usage_case(.ClaudeStreamJson, "$CLAUDE_INIT\n$whole\n", 0))
+        cases.push(UsageCase { parser: .ClaudeStreamJson, pieces: [std.bytes.of_str("$whole\n${whole[..500]}"), std.bytes.of_str("${whole[500..]}\n$CLAUDE_INIT")] })
+    }
+    cases
+}
+
+priv fn changed_usages(seed: u64, count: u64) -> Vec<UsageCase> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let cases: Vec<UsageCase> = []
+    let whole: Vec<str> = [CLAUDE_RESULT.clone(), CLAUDE_PLAIN_RESULT.clone(), GEMINI_RESULT.clone(), CLAUDE_INIT.clone()]
+    for line in CODEX_STREAM { whole.push(line.clone()) }
+    for line in GEMINI_STREAM { whole.push(line.clone()) }
+    let changed = mangled_texts(seed, count * 3, whole, USAGE_POOL, USAGE_NAMES)?
+    let codes: [u64; 4] = [0, 0, 1, 53]
+    for i in 0..count {
+        let parser = USAGE_PARSERS[g.below(USAGE_PARSERS.len())].1
+        let lines: Vec<str> = []
+        let own: Vec<str> = match parser {
+            .ClaudeJson => [CLAUDE_RESULT.clone(), CLAUDE_PLAIN_RESULT.clone()],
+            .ClaudeStreamJson => [CLAUDE_INIT.clone(), CLAUDE_RESULT.clone(), CLAUDE_PLAIN_RESULT.clone()],
+            .CodexJsonl => CODEX_STREAM.to_vec(),
+            .GeminiJson => [GEMINI_RESULT.clone()],
+            .GeminiStreamJson => GEMINI_STREAM.to_vec(),
+        }
+        if !reads_lines(parser) {
+            lines.push(mangled_texts(seed * 1000 + i, 1, own, USAGE_POOL, USAGE_NAMES)?[0].clone())
+        } else {
+            for line in own {
+                if g.below(4) == 0 { lines.push(changed[g.below(changed.len())].clone()) }
+                if g.below(5) == 0 { lines.push(USAGE_NOISE[g.below(USAGE_NOISE.len())].clone()) }
+                if g.below(5) > 0 { lines.push(if g.below(2) == 0 { mangled_texts(g.below(1_000_000), 1, [line.clone()], USAGE_POOL, USAGE_NAMES)?[0].clone() } else { line.clone() }) }
+            }
+        }
+        cases.push(UsageCase { parser, pieces: in_pieces(mut g, std.text.join(lines, if g.below(3) == 0 { "\r\n" } else { "\n" })), exit: codes[g.below(codes.len())] })
+    }
+    cases
+}
+
+test "usage: what an agent used is read from its output as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("run-usages")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-usages")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let kept = known_usages()
+        for c in long_usages() { kept.push(c.clone()) }
+        for c in changed_usages(1, 200)? { kept.push(c.clone()) }
+        let (shown, asked, given) = usage_answers(kept)
+        assert given.filter({ line => line != "null" }).len() > 120
+        assert_same_lines("usages", shown, answer(mut r, "usages", t.path(), "usages", [given_json(t.path(), asked)?])?, given)
+        if is_live(r) {
+            let (more_shown, more_asked, more_given) = usage_answers(changed_usages(2, live_rounds(6000))?)
+            assert_same_lines("more usages", more_shown, reference_text(r, t.path(), "usages", [given_json(t.path(), more_asked)?])?, more_given)
+        }
+        close_recording(r)?
+    }
+}

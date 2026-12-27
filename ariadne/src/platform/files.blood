@@ -6,6 +6,9 @@ priv const TEMPORARY_ATTEMPTS: u64 = 100
 priv const TEMPORARY_LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 priv const TEMPORARY_VARIABLES: [str; 3] = ["TMPDIR", "TMP", "TEMP"]
 priv const DEFAULT_TEMPORARY_DIRECTORY: str = "/tmp"
+/// The errors of a command line that is too long, and of a file that is no program.
+priv const E2BIG: i32 = 7
+priv const ENOEXEC: i32 = 8
 /// How many links to something missing `canonical_path` follows.
 priv const LINK_LIMIT: u64 = 40
 
@@ -39,6 +42,8 @@ priv fn other_system_words(code: i32) -> Option<str> {
     if code == std.os.ENOSPC { return .Some("ENOSPC: no space left on device") }
     if code == std.os.EROFS { return .Some("EROFS: read-only file system") }
     if code == std.os.EMFILE { return .Some("EMFILE: too many open files") }
+    if code == E2BIG { return .Some("E2BIG: argument list too long") }
+    if code == ENOEXEC { return .Some("ENOEXEC: unknown error") }
     if code == std.os.EXDEV { return .Some("EXDEV: cross-device link not permitted") }
     .None
 }

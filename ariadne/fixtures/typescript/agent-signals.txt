@@ -1,0 +1,56 @@
+=== signals
+-- 0 143
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-0","log":"<dir>/case-0/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+"before\nending\nended\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+ready 644
+-- 1 130
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-1","log":"<dir>/case-1/ari/run/logs/2026-01-05-120000/task-a-1-review.log","model":null,"n":1,"role":"review","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+"deaf\n"
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1-review.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+ready 644
+-- 2 129
+no log
+ready 644
+-- 3 143
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-3","log":"<dir>/case-3/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+""
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+over 644
+ready 644
+-- 4 SIGKILL
+{"agent":"stand-in","at":"a string","attempts":1,"command":["{prompt}"],"cwd":"<dir>/case-4","log":"<dir>/case-4/ari/run/logs/2026-01-05-120000/task-a-1.log","model":null,"n":1,"role":"task","run":"2026-01-05-120000","stage":"implement","task":"task-a","turn":null,"type":"launch","v":1}
+""
+ari/ 700
+ari/run/ 700
+ari/run/locks/ 755
+ari/run/logs/ 700
+ari/run/logs/2026-01-05-120000/ 700
+ari/run/logs/2026-01-05-120000/task-a-1.log 600
+ari/run/turns/ 700
+ari/run/turns/2026-01-05-120000.jsonl 600
+held 644
+-- 5 SIGKILL
+no log
+held 644
