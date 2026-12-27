@@ -1,0 +1,867 @@
+=== contract of an earlier stage, read
+contract-of-an-earlier-stage base 8c92984ae2fa: window: ok {"commits":["10c2b4fef3af","3178410c850a","5730afb1fc56","6c866dcc0f86"],"fork":"8c92984ae2fa","head":"3178410c850a","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+contract-of-an-earlier-stage base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+contract-of-an-earlier-stage base 8c92984ae2fa: signers: ok null
+contract-of-an-earlier-stage base 8c92984ae2fa: places: ok [["10c2b4fef3af",3],["3178410c850a",4],["5730afb1fc56",1],["6c866dcc0f86",2],["8c92984ae2fa",0]]
+contract-of-an-earlier-stage base 8c92984ae2fa: configuration: ok []
+contract-of-an-earlier-stage base 8c92984ae2fa: settings: ok nothing
+contract-of-an-earlier-stage base 8c92984ae2fa: packs: ok nothing
+contract-of-an-earlier-stage base 8c92984ae2fa: selected: ok ["one"]
+contract-of-an-earlier-stage base 8c92984ae2fa: one read: ok nothing
+contract-of-an-earlier-stage base 8c92984ae2fa: one history: ok {"authority":["5730afb1fc56","687c3a55cd36"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"3178410c850a","started":"5730afb1fc56"},"finish":["3178410c850a","cb4f9a03e157"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":["6890edafd951","be03daacc776"],"amended":true,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":["6890edafd951","be03daacc776"],"amended":true,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["3178410c850a","cb4f9a03e157"],"settledFrozen":{"acceptedContracts":["6890edafd951","be03daacc776"],"amended":true,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["5730afb1fc56","687c3a55cd36"],"versions":[["5730afb1fc56","687c3a55cd36"],["6c866dcc0f86","9605dbb25a68"],["10c2b4fef3af","f1603d75543f"],["3178410c850a","cb4f9a03e157"]]}
+contract-of-an-earlier-stage base 8c92984ae2fa: one problems: ok []
+contract-of-an-earlier-stage base 8c92984ae2fa: one notes only: ok false
+contract-of-an-earlier-stage base 8c92984ae2fa: one pushed squash: ok false
+contract-of-an-earlier-stage base 8c92984ae2fa: one gates: ok {"exact":["8c92984ae2fa","894338bc84a7"],"fallback":["5730afb1fc56","894338bc84a7"],"fork":"bc55bbf7cac6","pack":"sdlc","pairs":[["8c92984ae2fa","894338bc84a7"],["5730afb1fc56","894338bc84a7"],["3178410c850a","894338bc84a7"]]}
+contract-of-an-earlier-stage base 8c92984ae2fa: one today's gates: ok [true,"7d5266677cd1"]
+contract-of-an-earlier-stage base 8c92984ae2fa: one stored gates: ok [true,"7d5266677cd1"]
+contract-of-an-earlier-stage base 8c92984ae2fa: one artifacts: ok [".ari/designs/one.md"]
+contract-of-an-earlier-stage base 8c92984ae2fa: one contract at 2026-01-05T10:05:00.000Z: ok {"accepted":"2026-01-05T10:06:00.000Z","commit":"5730afb1fc56","contract":"6697af1d4969","kind":"found"}
+contract-of-an-earlier-stage base 8c92984ae2fa: one contract at 2026-01-05T10:07:00.000Z: ok {"accepted":"2026-01-05T10:08:00.000Z","commit":"10c2b4fef3af","contract":"9369a7a3097c","kind":"found"}
+contract-of-an-earlier-stage base 8c92984ae2fa: one contract at 2026-01-05T10:09:00.000Z: ok {"kind":"unchanged"}
+contract-of-an-earlier-stage base 8c92984ae2fa: one contract at 2026-01-05T10:04:00.000Z: ok {"accepted":"2026-01-05T10:06:00.000Z","commit":"5730afb1fc56","contract":"6697af1d4969","kind":"found"}
+contract-of-an-earlier-stage base 8c92984ae2fa: lost: ok []
+contract-of-an-earlier-stage all: window: ok {"commits":null,"fork":null,"head":"3178410c850a","mode":"all","policy":[],"ranged":true,"target":null}
+contract-of-an-earlier-stage all: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-of-an-earlier-stage all: signers: ok null
+contract-of-an-earlier-stage all: places: ok [["10c2b4fef3af",4],["3178410c850a",5],["5730afb1fc56",2],["6c866dcc0f86",3],["8c92984ae2fa",1]]
+contract-of-an-earlier-stage all: configuration: ok []
+contract-of-an-earlier-stage all: settings: ok nothing
+contract-of-an-earlier-stage all: packs: ok nothing
+contract-of-an-earlier-stage all: selected: ok ["one"]
+contract-of-an-earlier-stage all: one read: ok nothing
+contract-of-an-earlier-stage all: one history: ok {"authority":["5730afb1fc56","687c3a55cd36"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"3178410c850a","started":"5730afb1fc56"},"finish":["3178410c850a","cb4f9a03e157"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":["6890edafd951","be03daacc776"],"amended":true,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":["6890edafd951","be03daacc776"],"amended":true,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["3178410c850a","cb4f9a03e157"],"settledFrozen":{"acceptedContracts":["6890edafd951","be03daacc776"],"amended":true,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["5730afb1fc56","687c3a55cd36"],"versions":[["5730afb1fc56","687c3a55cd36"],["6c866dcc0f86","9605dbb25a68"],["10c2b4fef3af","f1603d75543f"],["3178410c850a","cb4f9a03e157"]]}
+contract-of-an-earlier-stage all: one problems: ok []
+contract-of-an-earlier-stage all: one notes only: ok false
+contract-of-an-earlier-stage all: one pushed squash: ok false
+contract-of-an-earlier-stage all: one gates: ok {"exact":["8c92984ae2fa","894338bc84a7"],"fallback":["5730afb1fc56","894338bc84a7"],"fork":null,"pack":"sdlc","pairs":[["8c92984ae2fa","894338bc84a7"],["5730afb1fc56","894338bc84a7"],["3178410c850a","894338bc84a7"]]}
+contract-of-an-earlier-stage all: one today's gates: ok [true,"7d5266677cd1"]
+contract-of-an-earlier-stage all: one stored gates: ok [true,"7d5266677cd1"]
+contract-of-an-earlier-stage all: one artifacts: ok [".ari/designs/one.md"]
+contract-of-an-earlier-stage all: one contract at 2026-01-05T10:05:00.000Z: ok {"accepted":"2026-01-05T10:06:00.000Z","commit":"5730afb1fc56","contract":"6697af1d4969","kind":"found"}
+contract-of-an-earlier-stage all: one contract at 2026-01-05T10:07:00.000Z: ok {"accepted":"2026-01-05T10:08:00.000Z","commit":"10c2b4fef3af","contract":"9369a7a3097c","kind":"found"}
+contract-of-an-earlier-stage all: one contract at 2026-01-05T10:09:00.000Z: ok {"kind":"unchanged"}
+contract-of-an-earlier-stage all: one contract at 2026-01-05T10:04:00.000Z: ok {"accepted":"2026-01-05T10:06:00.000Z","commit":"5730afb1fc56","contract":"6697af1d4969","kind":"found"}
+contract-of-an-earlier-stage all: lost: ok []
+contract-of-an-earlier-stage local: window: ok {"commits":[],"fork":"3178410c850a","head":"3178410c850a","mode":"local","policy":[],"ranged":false,"target":null}
+contract-of-an-earlier-stage local: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-of-an-earlier-stage local: signers: ok null
+contract-of-an-earlier-stage local: places: ok [["3178410c850a",0]]
+contract-of-an-earlier-stage local: configuration: ok []
+contract-of-an-earlier-stage local: settings: ok nothing
+contract-of-an-earlier-stage local: packs: ok nothing
+contract-of-an-earlier-stage local: selected: ok []
+contract-of-an-earlier-stage local: one read: ok nothing
+contract-of-an-earlier-stage local: one history: ok {"authority":["3178410c850a","cb4f9a03e157"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"3178410c850a","started":"5730afb1fc56"},"finish":["3178410c850a","cb4f9a03e157"],"finished":[],"forkRecord":"cb4f9a03e157","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["3178410c850a","cb4f9a03e157"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"be03daacc776","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["5730afb1fc56","687c3a55cd36"],"versions":[["5730afb1fc56","687c3a55cd36"],["6c866dcc0f86","9605dbb25a68"],["10c2b4fef3af","f1603d75543f"],["3178410c850a","cb4f9a03e157"]]}
+contract-of-an-earlier-stage local: one problems: ok []
+contract-of-an-earlier-stage local: one notes only: ok true
+contract-of-an-earlier-stage local: one pushed squash: ok false
+contract-of-an-earlier-stage local: one gates: ok {"exact":["8c92984ae2fa","894338bc84a7"],"fallback":["3178410c850a","894338bc84a7"],"fork":"bc55bbf7cac6","pack":"sdlc","pairs":[["8c92984ae2fa","894338bc84a7"],["3178410c850a","894338bc84a7"],["5730afb1fc56","894338bc84a7"],["3178410c850a","894338bc84a7"]]}
+contract-of-an-earlier-stage local: one today's gates: ok [true,"7d5266677cd1"]
+contract-of-an-earlier-stage local: one stored gates: ok [true,"7d5266677cd1"]
+contract-of-an-earlier-stage local: one artifacts: ok [".ari/designs/one.md"]
+contract-of-an-earlier-stage local: one contract at 2026-01-05T10:05:00.000Z: ok {"accepted":"2026-01-05T10:06:00.000Z","commit":"5730afb1fc56","contract":"6697af1d4969","kind":"found"}
+contract-of-an-earlier-stage local: one contract at 2026-01-05T10:07:00.000Z: ok {"accepted":"2026-01-05T10:08:00.000Z","commit":"10c2b4fef3af","contract":"9369a7a3097c","kind":"found"}
+contract-of-an-earlier-stage local: one contract at 2026-01-05T10:09:00.000Z: ok {"kind":"unchanged"}
+contract-of-an-earlier-stage local: one contract at 2026-01-05T10:04:00.000Z: ok {"accepted":"2026-01-05T10:06:00.000Z","commit":"5730afb1fc56","contract":"6697af1d4969","kind":"found"}
+contract-of-an-earlier-stage local: lost: ok []
+=== contract of an earlier stage
+contract-of-an-earlier-stage base 8c92984ae2fa told: "one checks: works started (timeout 300 s): true"
+contract-of-an-earlier-stage base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+contract-of-an-earlier-stage base 8c92984ae2fa task: {"status":"done","task":"one","attested":[{"gate":"approval","reason":"approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed","stage":"design"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"invariants","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":["the evidence of stage \"review\" records a review that a person approved, but the record holds no approval of that stage"],"stage":"review"}
+contract-of-an-earlier-stage all told: "one checks: works started (timeout 300 s): true"
+contract-of-an-earlier-stage all: {"failed":["one"],"mode":"all","ref":null}
+contract-of-an-earlier-stage all task: {"status":"done","task":"one","attested":[{"gate":"approval","reason":"approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed","stage":"design"}],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"invariants","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":["the evidence of stage \"review\" records a review that a person approved, but the record holds no approval of that stage"],"stage":"review"}
+contract-of-an-earlier-stage local: {"failed":[],"mode":"local","ref":null}
+=== contract that git never held, read
+contract-that-git-never-held base 8c92984ae2fa: window: ok {"commits":["eaf12c93e330"],"fork":"8c92984ae2fa","head":"eaf12c93e330","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+contract-that-git-never-held base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+contract-that-git-never-held base 8c92984ae2fa: signers: ok null
+contract-that-git-never-held base 8c92984ae2fa: places: ok [["8c92984ae2fa",0],["eaf12c93e330",1]]
+contract-that-git-never-held base 8c92984ae2fa: configuration: ok []
+contract-that-git-never-held base 8c92984ae2fa: settings: ok nothing
+contract-that-git-never-held base 8c92984ae2fa: packs: ok nothing
+contract-that-git-never-held base 8c92984ae2fa: selected: ok ["one"]
+contract-that-git-never-held base 8c92984ae2fa: one read: ok nothing
+contract-that-git-never-held base 8c92984ae2fa: one history: ok {"authority":["eaf12c93e330","b7b7087c88f0"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"eaf12c93e330","started":"eaf12c93e330"},"finish":["eaf12c93e330","b7b7087c88f0"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["eaf12c93e330","b7b7087c88f0"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["eaf12c93e330","b7b7087c88f0"],"versions":[["eaf12c93e330","b7b7087c88f0"]]}
+contract-that-git-never-held base 8c92984ae2fa: one problems: ok []
+contract-that-git-never-held base 8c92984ae2fa: one notes only: ok false
+contract-that-git-never-held base 8c92984ae2fa: one pushed squash: ok false
+contract-that-git-never-held base 8c92984ae2fa: one gates: ok {"exact":["8c92984ae2fa","894338bc84a7"],"fallback":["eaf12c93e330","894338bc84a7"],"fork":"bc55bbf7cac6","pack":"sdlc","pairs":[["8c92984ae2fa","894338bc84a7"],["eaf12c93e330","894338bc84a7"]]}
+contract-that-git-never-held base 8c92984ae2fa: one today's gates: ok [true,"7d5266677cd1"]
+contract-that-git-never-held base 8c92984ae2fa: one stored gates: ok [true,"7d5266677cd1"]
+contract-that-git-never-held base 8c92984ae2fa: one artifacts: ok [".ari/designs/one.md"]
+contract-that-git-never-held base 8c92984ae2fa: one contract at 2026-01-05T10:04:00.000Z: ok {"accepted":"2026-01-05T10:05:00.000Z","kind":"missing"}
+contract-that-git-never-held base 8c92984ae2fa: one contract at 2026-01-05T10:06:00.000Z: ok {"kind":"unchanged"}
+contract-that-git-never-held base 8c92984ae2fa: one contract at 2026-01-05T10:07:00.000Z: ok {"kind":"unchanged"}
+contract-that-git-never-held base 8c92984ae2fa: lost: ok []
+contract-that-git-never-held all: window: ok {"commits":null,"fork":null,"head":"eaf12c93e330","mode":"all","policy":[],"ranged":true,"target":null}
+contract-that-git-never-held all: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-that-git-never-held all: signers: ok null
+contract-that-git-never-held all: places: ok [["8c92984ae2fa",1],["eaf12c93e330",2]]
+contract-that-git-never-held all: configuration: ok []
+contract-that-git-never-held all: settings: ok nothing
+contract-that-git-never-held all: packs: ok nothing
+contract-that-git-never-held all: selected: ok ["one"]
+contract-that-git-never-held all: one read: ok nothing
+contract-that-git-never-held all: one history: ok {"authority":["eaf12c93e330","b7b7087c88f0"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"eaf12c93e330","started":"eaf12c93e330"},"finish":["eaf12c93e330","b7b7087c88f0"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["eaf12c93e330","b7b7087c88f0"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["eaf12c93e330","b7b7087c88f0"],"versions":[["eaf12c93e330","b7b7087c88f0"]]}
+contract-that-git-never-held all: one problems: ok []
+contract-that-git-never-held all: one notes only: ok false
+contract-that-git-never-held all: one pushed squash: ok false
+contract-that-git-never-held all: one gates: ok {"exact":["8c92984ae2fa","894338bc84a7"],"fallback":["eaf12c93e330","894338bc84a7"],"fork":null,"pack":"sdlc","pairs":[["8c92984ae2fa","894338bc84a7"],["eaf12c93e330","894338bc84a7"]]}
+contract-that-git-never-held all: one today's gates: ok [true,"7d5266677cd1"]
+contract-that-git-never-held all: one stored gates: ok [true,"7d5266677cd1"]
+contract-that-git-never-held all: one artifacts: ok [".ari/designs/one.md"]
+contract-that-git-never-held all: one contract at 2026-01-05T10:04:00.000Z: ok {"accepted":"2026-01-05T10:05:00.000Z","kind":"missing"}
+contract-that-git-never-held all: one contract at 2026-01-05T10:06:00.000Z: ok {"kind":"unchanged"}
+contract-that-git-never-held all: one contract at 2026-01-05T10:07:00.000Z: ok {"kind":"unchanged"}
+contract-that-git-never-held all: lost: ok []
+contract-that-git-never-held local: window: ok {"commits":[],"fork":"eaf12c93e330","head":"eaf12c93e330","mode":"local","policy":[],"ranged":false,"target":null}
+contract-that-git-never-held local: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-that-git-never-held local: signers: ok null
+contract-that-git-never-held local: places: ok [["eaf12c93e330",0]]
+contract-that-git-never-held local: configuration: ok []
+contract-that-git-never-held local: settings: ok nothing
+contract-that-git-never-held local: packs: ok nothing
+contract-that-git-never-held local: selected: ok []
+contract-that-git-never-held local: one read: ok nothing
+contract-that-git-never-held local: one history: ok {"authority":["eaf12c93e330","b7b7087c88f0"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"eaf12c93e330","started":"eaf12c93e330"},"finish":["eaf12c93e330","b7b7087c88f0"],"finished":[],"forkRecord":"b7b7087c88f0","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["eaf12c93e330","b7b7087c88f0"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"6890edafd951","gatesHash":"894338bc84a7","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["eaf12c93e330","b7b7087c88f0"],"versions":[["eaf12c93e330","b7b7087c88f0"]]}
+contract-that-git-never-held local: one problems: ok []
+contract-that-git-never-held local: one notes only: ok true
+contract-that-git-never-held local: one pushed squash: ok false
+contract-that-git-never-held local: one gates: ok {"exact":["8c92984ae2fa","894338bc84a7"],"fallback":["eaf12c93e330","894338bc84a7"],"fork":"bc55bbf7cac6","pack":"sdlc","pairs":[["8c92984ae2fa","894338bc84a7"],["eaf12c93e330","894338bc84a7"],["eaf12c93e330","894338bc84a7"]]}
+contract-that-git-never-held local: one today's gates: ok [true,"7d5266677cd1"]
+contract-that-git-never-held local: one stored gates: ok [true,"7d5266677cd1"]
+contract-that-git-never-held local: one artifacts: ok [".ari/designs/one.md"]
+contract-that-git-never-held local: one contract at 2026-01-05T10:04:00.000Z: ok {"accepted":"2026-01-05T10:05:00.000Z","kind":"missing"}
+contract-that-git-never-held local: one contract at 2026-01-05T10:06:00.000Z: ok {"kind":"unchanged"}
+contract-that-git-never-held local: one contract at 2026-01-05T10:07:00.000Z: ok {"kind":"unchanged"}
+contract-that-git-never-held local: lost: ok []
+=== contract that git never held
+contract-that-git-never-held base 8c92984ae2fa told: "one checks: works started (timeout 300 s): true"
+contract-that-git-never-held base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+contract-that-git-never-held base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":["the evidence of stage \"design\" records a passed approval gate, but the record holds no approval of that stage","the evidence of stage \"review\" records a review that a person approved, but the record holds no approval of that stage"],"stage":"review"}
+contract-that-git-never-held all told: "one checks: works started (timeout 300 s): true"
+contract-that-git-never-held all: {"failed":["one"],"mode":"all","ref":null}
+contract-that-git-never-held all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":["the evidence of stage \"design\" records a passed approval gate, but the record holds no approval of that stage","the evidence of stage \"review\" records a review that a person approved, but the record holds no approval of that stage"],"stage":"review"}
+contract-that-git-never-held local: {"failed":[],"mode":"local","ref":null}
+=== contract changed, read
+contract-changed base 8c92984ae2fa: window: ok {"commits":["305359ff0d58","469bce744c82","5a6c800c09f4"],"fork":"8c92984ae2fa","head":"469bce744c82","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+contract-changed base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+contract-changed base 8c92984ae2fa: signers: ok null
+contract-changed base 8c92984ae2fa: places: ok [["305359ff0d58",2],["469bce744c82",3],["5a6c800c09f4",1],["8c92984ae2fa",0]]
+contract-changed base 8c92984ae2fa: configuration: ok []
+contract-changed base 8c92984ae2fa: settings: ok nothing
+contract-changed base 8c92984ae2fa: packs: ok nothing
+contract-changed base 8c92984ae2fa: selected: ok ["one"]
+contract-changed base 8c92984ae2fa: one read: ok nothing
+contract-changed base 8c92984ae2fa: one history: ok {"authority":["5a6c800c09f4","3b19f55b695a"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"469bce744c82","started":"5a6c800c09f4"},"finish":["469bce744c82","8105f089a15e"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["469bce744c82","8105f089a15e"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["5a6c800c09f4","3b19f55b695a"],"versions":[["5a6c800c09f4","3b19f55b695a"],["469bce744c82","8105f089a15e"]]}
+contract-changed base 8c92984ae2fa: one problems: ok ["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"]
+contract-changed base 8c92984ae2fa: one notes only: ok false
+contract-changed base 8c92984ae2fa: one pushed squash: ok false
+contract-changed base 8c92984ae2fa: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["5a6c800c09f4","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["5a6c800c09f4","58665809a835"],["469bce744c82","58665809a835"]]}
+contract-changed base 8c92984ae2fa: one today's gates: ok [true,"488ce7ef01e0"]
+contract-changed base 8c92984ae2fa: one stored gates: ok [true,"488ce7ef01e0"]
+contract-changed base 8c92984ae2fa: one artifacts: ok []
+contract-changed base 8c92984ae2fa: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+contract-changed base 8c92984ae2fa: lost: ok []
+contract-changed all: window: ok {"commits":null,"fork":null,"head":"469bce744c82","mode":"all","policy":[],"ranged":true,"target":null}
+contract-changed all: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-changed all: signers: ok null
+contract-changed all: places: ok [["305359ff0d58",3],["469bce744c82",4],["5a6c800c09f4",2],["8c92984ae2fa",1]]
+contract-changed all: configuration: ok []
+contract-changed all: settings: ok nothing
+contract-changed all: packs: ok nothing
+contract-changed all: selected: ok ["one"]
+contract-changed all: one read: ok nothing
+contract-changed all: one history: ok {"authority":["5a6c800c09f4","3b19f55b695a"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"469bce744c82","started":"5a6c800c09f4"},"finish":["469bce744c82","8105f089a15e"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["469bce744c82","8105f089a15e"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["5a6c800c09f4","3b19f55b695a"],"versions":[["5a6c800c09f4","3b19f55b695a"],["469bce744c82","8105f089a15e"]]}
+contract-changed all: one problems: ok ["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"]
+contract-changed all: one notes only: ok false
+contract-changed all: one pushed squash: ok false
+contract-changed all: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["5a6c800c09f4","58665809a835"],"fork":null,"pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["5a6c800c09f4","58665809a835"],["469bce744c82","58665809a835"]]}
+contract-changed all: one today's gates: ok [true,"488ce7ef01e0"]
+contract-changed all: one stored gates: ok [true,"488ce7ef01e0"]
+contract-changed all: one artifacts: ok []
+contract-changed all: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+contract-changed all: lost: ok []
+contract-changed local: window: ok {"commits":[],"fork":"469bce744c82","head":"469bce744c82","mode":"local","policy":[],"ranged":false,"target":null}
+contract-changed local: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-changed local: signers: ok null
+contract-changed local: places: ok [["469bce744c82",0]]
+contract-changed local: configuration: ok []
+contract-changed local: settings: ok nothing
+contract-changed local: packs: ok nothing
+contract-changed local: selected: ok []
+contract-changed local: one read: ok nothing
+contract-changed local: one history: ok {"authority":["469bce744c82","8105f089a15e"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"469bce744c82","started":"5a6c800c09f4"},"finish":["469bce744c82","8105f089a15e"],"finished":[],"forkRecord":"8105f089a15e","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["469bce744c82","8105f089a15e"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["5a6c800c09f4","3b19f55b695a"],"versions":[["5a6c800c09f4","3b19f55b695a"],["469bce744c82","8105f089a15e"]]}
+contract-changed local: one problems: ok ["the contract at 469bce744c82 does not match the hash that its record froze","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"]
+contract-changed local: one notes only: ok false
+contract-changed local: one pushed squash: ok false
+contract-changed local: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["469bce744c82","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["469bce744c82","58665809a835"],["5a6c800c09f4","58665809a835"],["469bce744c82","58665809a835"]]}
+contract-changed local: one today's gates: ok [true,"488ce7ef01e0"]
+contract-changed local: one stored gates: ok [true,"488ce7ef01e0"]
+contract-changed local: one artifacts: ok []
+contract-changed local: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+contract-changed local: lost: ok []
+contract-changed base 305359ff0d58: window: ok {"commits":["469bce744c82"],"fork":"305359ff0d58","head":"469bce744c82","mode":"base","policy":["305359ff0d58"],"ranged":true,"target":"305359ff0d58"}
+contract-changed base 305359ff0d58: policy: ok {"label":"305359ff0d58","requireTask":false,"signing":false}
+contract-changed base 305359ff0d58: signers: ok null
+contract-changed base 305359ff0d58: places: ok [["305359ff0d58",0],["469bce744c82",1]]
+contract-changed base 305359ff0d58: configuration: ok []
+contract-changed base 305359ff0d58: settings: ok nothing
+contract-changed base 305359ff0d58: packs: ok nothing
+contract-changed base 305359ff0d58: selected: ok ["one"]
+contract-changed base 305359ff0d58: one read: ok nothing
+contract-changed base 305359ff0d58: one history: ok {"authority":["305359ff0d58","3b19f55b695a"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"469bce744c82","started":"5a6c800c09f4"},"finish":["469bce744c82","8105f089a15e"],"finished":[],"forkRecord":"3b19f55b695a","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["469bce744c82","8105f089a15e"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["5a6c800c09f4","3b19f55b695a"],"versions":[["5a6c800c09f4","3b19f55b695a"],["469bce744c82","8105f089a15e"]]}
+contract-changed base 305359ff0d58: one problems: ok ["the contract at 305359ff0d58 does not match the hash that its record froze","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"]
+contract-changed base 305359ff0d58: one notes only: ok false
+contract-changed base 305359ff0d58: one pushed squash: ok false
+contract-changed base 305359ff0d58: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["305359ff0d58","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["305359ff0d58","58665809a835"],["5a6c800c09f4","58665809a835"],["469bce744c82","58665809a835"]]}
+contract-changed base 305359ff0d58: one today's gates: ok [true,"488ce7ef01e0"]
+contract-changed base 305359ff0d58: one stored gates: ok [true,"488ce7ef01e0"]
+contract-changed base 305359ff0d58: one artifacts: ok []
+contract-changed base 305359ff0d58: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+contract-changed base 305359ff0d58: lost: ok []
+=== contract changed
+contract-changed base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+contract-changed base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+contract-changed base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+contract-changed base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the checks evidence of stage \"implement\" ran works (\"true\", expect pass), but the contract asks for works (\"test -f src/done.txt\", expect pass)"],"stage":"implement"}
+contract-changed all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+contract-changed all told: "one checks: works should pass but exited with 1 after <time>"
+contract-changed all: {"failed":["one"],"mode":"all","ref":null}
+contract-changed all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the checks evidence of stage \"implement\" ran works (\"true\", expect pass), but the contract asks for works (\"test -f src/done.txt\", expect pass)"],"stage":"implement"}
+contract-changed local: {"failed":[],"mode":"local","ref":null}
+contract-changed base 305359ff0d58 told: "one checks: works started (timeout 300 s): true"
+contract-changed base 305359ff0d58: {"failed":["one"],"mode":"base","ref":"305359ff0d58"}
+contract-changed base 305359ff0d58 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the contract at 305359ff0d58 does not match the hash that its record froze","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"],"stage":"implement"}
+=== contract of a draft, read
+contract-of-a-draft base 8c92984ae2fa: window: ok {"commits":["662a1d7d9a01","dc0dcb4dc521"],"fork":"8c92984ae2fa","head":"dc0dcb4dc521","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+contract-of-a-draft base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+contract-of-a-draft base 8c92984ae2fa: signers: ok null
+contract-of-a-draft base 8c92984ae2fa: places: ok [["662a1d7d9a01",1],["8c92984ae2fa",0],["dc0dcb4dc521",2]]
+contract-of-a-draft base 8c92984ae2fa: configuration: ok []
+contract-of-a-draft base 8c92984ae2fa: settings: ok nothing
+contract-of-a-draft base 8c92984ae2fa: packs: ok nothing
+contract-of-a-draft base 8c92984ae2fa: selected: ok ["one","two"]
+contract-of-a-draft base 8c92984ae2fa: one read: ok nothing
+contract-of-a-draft base 8c92984ae2fa: one history: ok {"authority":null,"base":{"commit":null,"missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"started":null,"versions":[["662a1d7d9a01","f1401bc57d07"]]}
+contract-of-a-draft base 8c92984ae2fa: one problems: ok []
+contract-of-a-draft base 8c92984ae2fa: one notes only: ok false
+contract-of-a-draft base 8c92984ae2fa: one pushed squash: ok false
+contract-of-a-draft base 8c92984ae2fa: one gates: ok {"exact":null,"fallback":["dc0dcb4dc521","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft base 8c92984ae2fa: one today's gates: ok [false,"488ce7ef01e0"]
+contract-of-a-draft base 8c92984ae2fa: one stored gates: ok [false,null]
+contract-of-a-draft base 8c92984ae2fa: one artifacts: ok []
+contract-of-a-draft base 8c92984ae2fa: two read: ok nothing
+contract-of-a-draft base 8c92984ae2fa: two history: ok {"authority":["662a1d7d9a01","7216921fbe63"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["662a1d7d9a01","7216921fbe63"],"versions":[["662a1d7d9a01","7216921fbe63"]]}
+contract-of-a-draft base 8c92984ae2fa: two problems: ok ["the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve two --contract --reason <text>'"]
+contract-of-a-draft base 8c92984ae2fa: two notes only: ok false
+contract-of-a-draft base 8c92984ae2fa: two pushed squash: ok false
+contract-of-a-draft base 8c92984ae2fa: two gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["662a1d7d9a01","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["662a1d7d9a01","58665809a835"],["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft base 8c92984ae2fa: two today's gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft base 8c92984ae2fa: two stored gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft base 8c92984ae2fa: two artifacts: ok []
+contract-of-a-draft base 8c92984ae2fa: lost: ok []
+contract-of-a-draft all: window: ok {"commits":null,"fork":null,"head":"dc0dcb4dc521","mode":"all","policy":[],"ranged":true,"target":null}
+contract-of-a-draft all: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-of-a-draft all: signers: ok null
+contract-of-a-draft all: places: ok [["662a1d7d9a01",2],["8c92984ae2fa",1],["dc0dcb4dc521",3]]
+contract-of-a-draft all: configuration: ok []
+contract-of-a-draft all: settings: ok nothing
+contract-of-a-draft all: packs: ok nothing
+contract-of-a-draft all: selected: ok []
+contract-of-a-draft all: one read: ok nothing
+contract-of-a-draft all: one history: ok {"authority":null,"base":{"commit":null,"missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"started":null,"versions":[["662a1d7d9a01","f1401bc57d07"]]}
+contract-of-a-draft all: one problems: ok []
+contract-of-a-draft all: one notes only: ok false
+contract-of-a-draft all: one pushed squash: ok false
+contract-of-a-draft all: one gates: ok {"exact":null,"fallback":["dc0dcb4dc521","58665809a835"],"fork":null,"pack":"basic","pairs":[["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft all: one today's gates: ok [false,"488ce7ef01e0"]
+contract-of-a-draft all: one stored gates: ok [false,null]
+contract-of-a-draft all: one artifacts: ok []
+contract-of-a-draft all: two read: ok nothing
+contract-of-a-draft all: two history: ok {"authority":["662a1d7d9a01","7216921fbe63"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["662a1d7d9a01","7216921fbe63"],"versions":[["662a1d7d9a01","7216921fbe63"]]}
+contract-of-a-draft all: two problems: ok ["the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve two --contract --reason <text>'"]
+contract-of-a-draft all: two notes only: ok false
+contract-of-a-draft all: two pushed squash: ok false
+contract-of-a-draft all: two gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["662a1d7d9a01","58665809a835"],"fork":null,"pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["662a1d7d9a01","58665809a835"],["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft all: two today's gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft all: two stored gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft all: two artifacts: ok []
+contract-of-a-draft all: lost: ok []
+contract-of-a-draft local: window: ok {"commits":[],"fork":"dc0dcb4dc521","head":"dc0dcb4dc521","mode":"local","policy":[],"ranged":false,"target":null}
+contract-of-a-draft local: policy: ok {"label":"","requireTask":false,"signing":false}
+contract-of-a-draft local: signers: ok null
+contract-of-a-draft local: places: ok [["dc0dcb4dc521",0]]
+contract-of-a-draft local: configuration: ok []
+contract-of-a-draft local: settings: ok nothing
+contract-of-a-draft local: packs: ok nothing
+contract-of-a-draft local: selected: ok []
+contract-of-a-draft local: one read: ok nothing
+contract-of-a-draft local: one history: ok {"authority":null,"base":{"commit":null,"missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":"f1401bc57d07","frozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"started":null,"versions":[["662a1d7d9a01","f1401bc57d07"]]}
+contract-of-a-draft local: one problems: ok []
+contract-of-a-draft local: one notes only: ok false
+contract-of-a-draft local: one pushed squash: ok false
+contract-of-a-draft local: one gates: ok {"exact":null,"fallback":["dc0dcb4dc521","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["dc0dcb4dc521","58665809a835"],["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft local: one today's gates: ok [false,"488ce7ef01e0"]
+contract-of-a-draft local: one stored gates: ok [false,null]
+contract-of-a-draft local: one artifacts: ok []
+contract-of-a-draft local: two read: ok nothing
+contract-of-a-draft local: two history: ok {"authority":["dc0dcb4dc521","7216921fbe63"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":"7216921fbe63","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["662a1d7d9a01","7216921fbe63"],"versions":[["662a1d7d9a01","7216921fbe63"]]}
+contract-of-a-draft local: two problems: ok ["the contract at dc0dcb4dc521 does not match the hash that its record froze","the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve two --contract --reason <text>'"]
+contract-of-a-draft local: two notes only: ok false
+contract-of-a-draft local: two pushed squash: ok false
+contract-of-a-draft local: two gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["dc0dcb4dc521","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["dc0dcb4dc521","58665809a835"],["662a1d7d9a01","58665809a835"],["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft local: two today's gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft local: two stored gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft local: two artifacts: ok []
+contract-of-a-draft local: lost: ok []
+contract-of-a-draft base 662a1d7d9a01: window: ok {"commits":["dc0dcb4dc521"],"fork":"662a1d7d9a01","head":"dc0dcb4dc521","mode":"base","policy":["662a1d7d9a01"],"ranged":true,"target":"662a1d7d9a01"}
+contract-of-a-draft base 662a1d7d9a01: policy: ok {"label":"662a1d7d9a01","requireTask":false,"signing":false}
+contract-of-a-draft base 662a1d7d9a01: signers: ok null
+contract-of-a-draft base 662a1d7d9a01: places: ok [["662a1d7d9a01",0],["dc0dcb4dc521",1]]
+contract-of-a-draft base 662a1d7d9a01: configuration: ok []
+contract-of-a-draft base 662a1d7d9a01: settings: ok nothing
+contract-of-a-draft base 662a1d7d9a01: packs: ok nothing
+contract-of-a-draft base 662a1d7d9a01: selected: ok ["two"]
+contract-of-a-draft base 662a1d7d9a01: one read: ok nothing
+contract-of-a-draft base 662a1d7d9a01: one history: ok {"authority":null,"base":{"commit":null,"missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":"f1401bc57d07","frozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":null,"contractHash":null,"gatesHash":null,"lockHashes":{},"locksDigest":"ca3d163bab05"},"started":null,"versions":[["662a1d7d9a01","f1401bc57d07"]]}
+contract-of-a-draft base 662a1d7d9a01: one problems: ok []
+contract-of-a-draft base 662a1d7d9a01: one notes only: ok false
+contract-of-a-draft base 662a1d7d9a01: one pushed squash: ok false
+contract-of-a-draft base 662a1d7d9a01: one gates: ok {"exact":null,"fallback":["dc0dcb4dc521","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft base 662a1d7d9a01: one today's gates: ok [false,"488ce7ef01e0"]
+contract-of-a-draft base 662a1d7d9a01: one stored gates: ok [false,null]
+contract-of-a-draft base 662a1d7d9a01: one artifacts: ok []
+contract-of-a-draft base 662a1d7d9a01: two read: ok nothing
+contract-of-a-draft base 662a1d7d9a01: two history: ok {"authority":["662a1d7d9a01","7216921fbe63"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":null,"finish":null,"finished":[],"forkRecord":"7216921fbe63","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":null,"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["662a1d7d9a01","7216921fbe63"],"versions":[["662a1d7d9a01","7216921fbe63"]]}
+contract-of-a-draft base 662a1d7d9a01: two problems: ok ["the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve two --contract --reason <text>'"]
+contract-of-a-draft base 662a1d7d9a01: two notes only: ok false
+contract-of-a-draft base 662a1d7d9a01: two pushed squash: ok false
+contract-of-a-draft base 662a1d7d9a01: two gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["662a1d7d9a01","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["662a1d7d9a01","58665809a835"],["dc0dcb4dc521","58665809a835"]]}
+contract-of-a-draft base 662a1d7d9a01: two today's gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft base 662a1d7d9a01: two stored gates: ok [true,"488ce7ef01e0"]
+contract-of-a-draft base 662a1d7d9a01: two artifacts: ok []
+contract-of-a-draft base 662a1d7d9a01: lost: ok []
+=== contract of a draft
+contract-of-a-draft base 8c92984ae2fa: {"failed":["two"],"mode":"base","ref":"8c92984ae2fa"}
+contract-of-a-draft base 8c92984ae2fa task: {"status":"ready","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+contract-of-a-draft base 8c92984ae2fa task: {"status":"active","task":"two","attested":[],"gates":[],"ok":false,"problems":["the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve two --contract --reason <text>'"],"stage":null}
+contract-of-a-draft all: {"failed":[],"mode":"all","ref":null}
+contract-of-a-draft local: {"failed":[],"mode":"local","ref":null}
+contract-of-a-draft base 662a1d7d9a01: {"failed":["two"],"mode":"base","ref":"662a1d7d9a01"}
+contract-of-a-draft base 662a1d7d9a01 task: {"status":"active","task":"two","attested":[],"gates":[],"ok":false,"problems":["the contract changed after the start and no accepted change froze it; a person accepts it with 'ari approve two --contract --reason <text>'"],"stage":null}
+=== rules, read
+rules base 8c92984ae2fa: window: ok {"commits":["83ff48d79868","bbe7b2b8b518","d7c70ae50bbd"],"fork":"8c92984ae2fa","head":"bbe7b2b8b518","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+rules base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+rules base 8c92984ae2fa: signers: ok null
+rules base 8c92984ae2fa: places: ok [["83ff48d79868",2],["8c92984ae2fa",0],["bbe7b2b8b518",3],["d7c70ae50bbd",1]]
+rules base 8c92984ae2fa: configuration: ok []
+rules base 8c92984ae2fa: settings: ok nothing
+rules base 8c92984ae2fa: packs: ok nothing
+rules base 8c92984ae2fa: selected: ok []
+rules base 8c92984ae2fa: lost: ok []
+rules all: window: ok {"commits":null,"fork":null,"head":"bbe7b2b8b518","mode":"all","policy":[],"ranged":true,"target":null}
+rules all: policy: ok {"label":"","requireTask":false,"signing":false}
+rules all: signers: ok null
+rules all: places: ok [["83ff48d79868",3],["8c92984ae2fa",1],["bbe7b2b8b518",4],["d7c70ae50bbd",2]]
+rules all: configuration: ok []
+rules all: settings: ok nothing
+rules all: packs: ok nothing
+rules all: selected: ok []
+rules all: lost: ok []
+rules local: window: ok {"commits":["83ff48d79868","bbe7b2b8b518"],"fork":"d7c70ae50bbd","head":"bbe7b2b8b518","mode":"local","policy":["d7c70ae50bbd"],"ranged":true,"target":"d7c70ae50bbd"}
+rules local: policy: ok {"label":"d7c70ae50bbd","requireTask":true,"signing":true}
+rules local: signers: ok null
+rules local: places: ok [["83ff48d79868",1],["bbe7b2b8b518",2],["d7c70ae50bbd",0]]
+rules local: configuration: ok [{"details":[],"path":".ari/config.json"}]
+rules local: settings: ok nothing
+rules local: packs: ok nothing
+rules local: selected: ok []
+rules local: lost: ok []
+rules base d7c70ae50bbd: window: ok {"commits":["83ff48d79868","bbe7b2b8b518"],"fork":"d7c70ae50bbd","head":"bbe7b2b8b518","mode":"base","policy":["d7c70ae50bbd"],"ranged":true,"target":"d7c70ae50bbd"}
+rules base d7c70ae50bbd: policy: ok {"label":"d7c70ae50bbd","requireTask":true,"signing":true}
+rules base d7c70ae50bbd: signers: ok null
+rules base d7c70ae50bbd: places: ok [["83ff48d79868",1],["bbe7b2b8b518",2],["d7c70ae50bbd",0]]
+rules base d7c70ae50bbd: configuration: ok [{"details":[],"path":".ari/config.json"}]
+rules base d7c70ae50bbd: settings: ok nothing
+rules base d7c70ae50bbd: packs: ok nothing
+rules base d7c70ae50bbd: selected: ok []
+rules base d7c70ae50bbd: lost: ok []
+rules base 83ff48d79868: window: ok {"commits":["bbe7b2b8b518"],"fork":"83ff48d79868","head":"bbe7b2b8b518","mode":"base","policy":["83ff48d79868"],"ranged":true,"target":"83ff48d79868"}
+rules base 83ff48d79868: policy: ok {"label":"83ff48d79868","requireTask":true,"signing":false}
+rules base 83ff48d79868: signers: ok null
+rules base 83ff48d79868: places: ok [["83ff48d79868",0],["bbe7b2b8b518",1]]
+rules base 83ff48d79868: configuration: ok [{"details":[],"path":".ari/config.json"}]
+rules base 83ff48d79868: settings: ok nothing
+rules base 83ff48d79868: packs: ok nothing
+rules base 83ff48d79868: selected: ok []
+rules base 83ff48d79868: lost: ok []
+=== rules
+rules base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+rules all: {"failed":[],"mode":"all","ref":null}
+rules local: {"failed":[],"mode":"local","ref":null}
+rules local configuration: {"details":[],"path":".ari/config.json"}
+rules local uncovered: {"commit":"bbe7b2b8b518","path":"src/stray.txt"}
+rules base d7c70ae50bbd: {"failed":[],"mode":"base","ref":"d7c70ae50bbd"}
+rules base d7c70ae50bbd configuration: {"details":[],"path":".ari/config.json"}
+rules base d7c70ae50bbd uncovered: {"commit":"bbe7b2b8b518","path":"src/stray.txt"}
+rules base 83ff48d79868: {"failed":[],"mode":"base","ref":"83ff48d79868"}
+rules base 83ff48d79868 configuration: {"details":[],"path":".ari/config.json"}
+rules base 83ff48d79868 uncovered: {"commit":"bbe7b2b8b518","path":"src/stray.txt"}
+=== rules on one side, read
+rules-on-one-side base 8c92984ae2fa: window: ok {"commits":["119019fabc74","2b370568186d","4dd649697232","d7c70ae50bbd"],"fork":"8c92984ae2fa","head":"119019fabc74","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+rules-on-one-side base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+rules-on-one-side base 8c92984ae2fa: signers: ok null
+rules-on-one-side base 8c92984ae2fa: places: ok [["119019fabc74",4],["2b370568186d",3],["4dd649697232",1],["8c92984ae2fa",0],["d7c70ae50bbd",2]]
+rules-on-one-side base 8c92984ae2fa: configuration: ok [{"details":[],"path":".ari/config.json"}]
+rules-on-one-side base 8c92984ae2fa: settings: ok nothing
+rules-on-one-side base 8c92984ae2fa: packs: ok nothing
+rules-on-one-side base 8c92984ae2fa: selected: ok []
+rules-on-one-side base 8c92984ae2fa: lost: ok []
+rules-on-one-side all: window: ok {"commits":null,"fork":null,"head":"119019fabc74","mode":"all","policy":[],"ranged":true,"target":null}
+rules-on-one-side all: policy: ok {"label":"","requireTask":false,"signing":false}
+rules-on-one-side all: signers: ok null
+rules-on-one-side all: places: ok [["119019fabc74",5],["2b370568186d",4],["4dd649697232",2],["8c92984ae2fa",1],["d7c70ae50bbd",3]]
+rules-on-one-side all: configuration: ok []
+rules-on-one-side all: settings: ok nothing
+rules-on-one-side all: packs: ok nothing
+rules-on-one-side all: selected: ok []
+rules-on-one-side all: lost: ok []
+rules-on-one-side local: window: ok {"commits":["119019fabc74","2b370568186d","4dd649697232","d7c70ae50bbd"],"fork":"8c92984ae2fa","head":"119019fabc74","mode":"local","policy":["d7c70ae50bbd","4dd649697232"],"ranged":true,"target":"8c92984ae2fa"}
+rules-on-one-side local: policy: ok {"label":"d7c70ae50bbd and 4dd649697232","requireTask":false,"signing":false}
+rules-on-one-side local: signers: ok null
+rules-on-one-side local: places: ok [["119019fabc74",4],["2b370568186d",3],["4dd649697232",1],["8c92984ae2fa",0],["d7c70ae50bbd",2]]
+rules-on-one-side local: configuration: ok []
+rules-on-one-side local: settings: ok nothing
+rules-on-one-side local: packs: ok nothing
+rules-on-one-side local: selected: ok []
+rules-on-one-side local: lost: ok []
+=== rules on one side
+rules-on-one-side base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+rules-on-one-side base 8c92984ae2fa configuration: {"details":[],"path":".ari/config.json"}
+rules-on-one-side all: {"failed":[],"mode":"all","ref":null}
+rules-on-one-side local: {"failed":[],"mode":"local","ref":null}
+=== signers, read
+signers base 8c92984ae2fa: window: ok {"commits":["8c900828a058","cd9d7e5e0a6f"],"fork":"8c92984ae2fa","head":"8c900828a058","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+signers base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+signers base 8c92984ae2fa: signers: ok null
+signers base 8c92984ae2fa: places: ok [["8c900828a058",2],["8c92984ae2fa",0],["cd9d7e5e0a6f",1]]
+signers base 8c92984ae2fa: configuration: ok [{"details":[],"path":".ari/allowed_signers"}]
+signers base 8c92984ae2fa: settings: ok nothing
+signers base 8c92984ae2fa: packs: ok nothing
+signers base 8c92984ae2fa: selected: ok []
+signers base 8c92984ae2fa: lost: ok []
+signers all: window: ok {"commits":null,"fork":null,"head":"8c900828a058","mode":"all","policy":[],"ranged":true,"target":null}
+signers all: policy: ok {"label":"","requireTask":false,"signing":false}
+signers all: signers: ok null
+signers all: places: ok [["8c900828a058",3],["8c92984ae2fa",1],["cd9d7e5e0a6f",2]]
+signers all: configuration: ok []
+signers all: settings: ok nothing
+signers all: packs: ok nothing
+signers all: selected: ok []
+signers all: lost: ok []
+signers local: window: ok {"commits":["8c900828a058"],"fork":"cd9d7e5e0a6f","head":"8c900828a058","mode":"local","policy":["cd9d7e5e0a6f"],"ranged":true,"target":"cd9d7e5e0a6f"}
+signers local: policy: ok {"label":"cd9d7e5e0a6f","requireTask":false,"signing":false}
+signers local: signers: ok "ice@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13Zw\n"
+signers local: places: ok [["8c900828a058",1],["cd9d7e5e0a6f",0]]
+signers local: configuration: ok [{"details":["removed ice@example.test ssh-ed25519 SHA256:fotrPjd2RPigqPIrx/NMxwN5n3ZK3mkO1/eKmB8xMh0"],"path":".ari/allowed_signers"}]
+signers local: settings: ok nothing
+signers local: packs: ok nothing
+signers local: selected: ok []
+signers local: lost: ok []
+signers base cd9d7e5e0a6f: window: ok {"commits":["8c900828a058"],"fork":"cd9d7e5e0a6f","head":"8c900828a058","mode":"base","policy":["cd9d7e5e0a6f"],"ranged":true,"target":"cd9d7e5e0a6f"}
+signers base cd9d7e5e0a6f: policy: ok {"label":"cd9d7e5e0a6f","requireTask":false,"signing":false}
+signers base cd9d7e5e0a6f: signers: ok "ice@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13Zw\n"
+signers base cd9d7e5e0a6f: places: ok [["8c900828a058",1],["cd9d7e5e0a6f",0]]
+signers base cd9d7e5e0a6f: configuration: ok [{"details":["removed ice@example.test ssh-ed25519 SHA256:fotrPjd2RPigqPIrx/NMxwN5n3ZK3mkO1/eKmB8xMh0"],"path":".ari/allowed_signers"}]
+signers base cd9d7e5e0a6f: settings: ok nothing
+signers base cd9d7e5e0a6f: packs: ok nothing
+signers base cd9d7e5e0a6f: selected: ok []
+signers base cd9d7e5e0a6f: lost: ok []
+=== signers
+signers base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+signers base 8c92984ae2fa configuration: {"details":[],"path":".ari/allowed_signers"}
+signers all: {"failed":[],"mode":"all","ref":null}
+signers local: {"failed":[],"mode":"local","ref":null}
+signers local configuration: {"details":["removed ice@example.test ssh-ed25519 SHA256:fotrPjd2RPigqPIrx/NMxwN5n3ZK3mkO1/eKmB8xMh0"],"path":".ari/allowed_signers"}
+signers base cd9d7e5e0a6f: {"failed":[],"mode":"base","ref":"cd9d7e5e0a6f"}
+signers base cd9d7e5e0a6f configuration: {"details":["removed ice@example.test ssh-ed25519 SHA256:fotrPjd2RPigqPIrx/NMxwN5n3ZK3mkO1/eKmB8xMh0"],"path":".ari/allowed_signers"}
+=== pack changed, read
+pack-changed base 8c92984ae2fa: window: ok {"commits":["295bab4d0c30","6410aa1dc0b4","82b9d0360601","8dc2bc8433ce","98ed4aada041"],"fork":"8c92984ae2fa","head":"82b9d0360601","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+pack-changed base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+pack-changed base 8c92984ae2fa: signers: ok null
+pack-changed base 8c92984ae2fa: places: ok [["295bab4d0c30",2],["6410aa1dc0b4",3],["82b9d0360601",5],["8c92984ae2fa",0],["8dc2bc8433ce",4],["98ed4aada041",1]]
+pack-changed base 8c92984ae2fa: configuration: ok [{"details":[],"path":".ari/packs/gated.yaml"}]
+pack-changed base 8c92984ae2fa: settings: ok nothing
+pack-changed base 8c92984ae2fa: packs: ok nothing
+pack-changed base 8c92984ae2fa: selected: ok ["one"]
+pack-changed base 8c92984ae2fa: one read: ok nothing
+pack-changed base 8c92984ae2fa: one history: ok {"authority":["295bab4d0c30","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"8dc2bc8433ce","started":"295bab4d0c30"},"finish":["8dc2bc8433ce","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["8dc2bc8433ce","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["8dc2bc8433ce","10670ee55bf2"]]}
+pack-changed base 8c92984ae2fa: one problems: ok []
+pack-changed base 8c92984ae2fa: one notes only: ok false
+pack-changed base 8c92984ae2fa: one pushed squash: ok false
+pack-changed base 8c92984ae2fa: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["295bab4d0c30","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["295bab4d0c30","2fc7b59edc90"],["8dc2bc8433ce","2fc7b59edc90"],["82b9d0360601","7b8d4ef9ee07"]]}
+pack-changed base 8c92984ae2fa: one today's gates: ok [true,"1262beb0e9d2"]
+pack-changed base 8c92984ae2fa: one stored gates: ok [true,"1262beb0e9d2"]
+pack-changed base 8c92984ae2fa: one artifacts: ok [".ari/designs/one.md"]
+pack-changed base 8c92984ae2fa: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-changed base 8c92984ae2fa: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-changed base 8c92984ae2fa: lost: ok []
+pack-changed all: window: ok {"commits":null,"fork":null,"head":"82b9d0360601","mode":"all","policy":[],"ranged":true,"target":null}
+pack-changed all: policy: ok {"label":"","requireTask":false,"signing":false}
+pack-changed all: signers: ok null
+pack-changed all: places: ok [["295bab4d0c30",3],["6410aa1dc0b4",4],["82b9d0360601",6],["8c92984ae2fa",1],["8dc2bc8433ce",5],["98ed4aada041",2]]
+pack-changed all: configuration: ok []
+pack-changed all: settings: ok nothing
+pack-changed all: packs: ok nothing
+pack-changed all: selected: ok ["one"]
+pack-changed all: one read: ok nothing
+pack-changed all: one history: ok {"authority":["295bab4d0c30","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"8dc2bc8433ce","started":"295bab4d0c30"},"finish":["8dc2bc8433ce","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["8dc2bc8433ce","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["8dc2bc8433ce","10670ee55bf2"]]}
+pack-changed all: one problems: ok []
+pack-changed all: one notes only: ok false
+pack-changed all: one pushed squash: ok false
+pack-changed all: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["295bab4d0c30","2fc7b59edc90"],"fork":null,"pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["295bab4d0c30","2fc7b59edc90"],["8dc2bc8433ce","2fc7b59edc90"],["82b9d0360601","7b8d4ef9ee07"]]}
+pack-changed all: one today's gates: ok [true,"1262beb0e9d2"]
+pack-changed all: one stored gates: ok [true,"1262beb0e9d2"]
+pack-changed all: one artifacts: ok [".ari/designs/one.md"]
+pack-changed all: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-changed all: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-changed all: lost: ok []
+pack-changed local: window: ok {"commits":[],"fork":"82b9d0360601","head":"82b9d0360601","mode":"local","policy":[],"ranged":false,"target":null}
+pack-changed local: policy: ok {"label":"","requireTask":false,"signing":false}
+pack-changed local: signers: ok null
+pack-changed local: places: ok [["82b9d0360601",0]]
+pack-changed local: configuration: ok []
+pack-changed local: settings: ok nothing
+pack-changed local: packs: ok nothing
+pack-changed local: selected: ok []
+pack-changed local: one read: ok nothing
+pack-changed local: one history: ok {"authority":["82b9d0360601","10670ee55bf2"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"8dc2bc8433ce","started":"295bab4d0c30"},"finish":["8dc2bc8433ce","10670ee55bf2"],"finished":[],"forkRecord":"10670ee55bf2","frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["8dc2bc8433ce","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["8dc2bc8433ce","10670ee55bf2"]]}
+pack-changed local: one problems: ok []
+pack-changed local: one notes only: ok true
+pack-changed local: one pushed squash: ok false
+pack-changed local: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["82b9d0360601","7b8d4ef9ee07"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["82b9d0360601","7b8d4ef9ee07"],["295bab4d0c30","2fc7b59edc90"],["8dc2bc8433ce","2fc7b59edc90"],["82b9d0360601","7b8d4ef9ee07"]]}
+pack-changed local: one today's gates: ok [true,"1262beb0e9d2"]
+pack-changed local: one stored gates: ok [true,"1262beb0e9d2"]
+pack-changed local: one artifacts: ok [".ari/designs/one.md"]
+pack-changed local: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-changed local: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-changed local: lost: ok []
+pack-changed base 98ed4aada041: window: ok {"commits":["295bab4d0c30","6410aa1dc0b4","82b9d0360601","8dc2bc8433ce"],"fork":"98ed4aada041","head":"82b9d0360601","mode":"base","policy":["98ed4aada041"],"ranged":true,"target":"98ed4aada041"}
+pack-changed base 98ed4aada041: policy: ok {"label":"98ed4aada041","requireTask":false,"signing":false}
+pack-changed base 98ed4aada041: signers: ok null
+pack-changed base 98ed4aada041: places: ok [["295bab4d0c30",1],["6410aa1dc0b4",2],["82b9d0360601",4],["8dc2bc8433ce",3],["98ed4aada041",0]]
+pack-changed base 98ed4aada041: configuration: ok [{"details":[],"path":".ari/packs/gated.yaml"}]
+pack-changed base 98ed4aada041: settings: ok nothing
+pack-changed base 98ed4aada041: packs: ok nothing
+pack-changed base 98ed4aada041: selected: ok ["one"]
+pack-changed base 98ed4aada041: one read: ok nothing
+pack-changed base 98ed4aada041: one history: ok {"authority":["295bab4d0c30","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"8dc2bc8433ce","started":"295bab4d0c30"},"finish":["8dc2bc8433ce","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["8dc2bc8433ce","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["8dc2bc8433ce","10670ee55bf2"]]}
+pack-changed base 98ed4aada041: one problems: ok []
+pack-changed base 98ed4aada041: one notes only: ok false
+pack-changed base 98ed4aada041: one pushed squash: ok false
+pack-changed base 98ed4aada041: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["295bab4d0c30","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["295bab4d0c30","2fc7b59edc90"],["8dc2bc8433ce","2fc7b59edc90"],["82b9d0360601","7b8d4ef9ee07"]]}
+pack-changed base 98ed4aada041: one today's gates: ok [true,"1262beb0e9d2"]
+pack-changed base 98ed4aada041: one stored gates: ok [true,"1262beb0e9d2"]
+pack-changed base 98ed4aada041: one artifacts: ok [".ari/designs/one.md"]
+pack-changed base 98ed4aada041: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-changed base 98ed4aada041: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-changed base 98ed4aada041: lost: ok []
+=== pack changed
+pack-changed base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+pack-changed base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+pack-changed base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+pack-changed base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":["the evidence of stage \"build\" records the gates [checks, artifact, scope], but the pack runs [checks, artifact, invariants]","the evidence of stage \"ship\" records the gates [checks, scope], but the pack runs [checks, invariants]"],"stage":"ship"}
+pack-changed base 8c92984ae2fa configuration: {"details":[],"path":".ari/packs/gated.yaml"}
+pack-changed all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+pack-changed all told: "one checks: works should pass but exited with 1 after <time>"
+pack-changed all: {"failed":["one"],"mode":"all","ref":null}
+pack-changed all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"ship"}
+pack-changed local: {"failed":[],"mode":"local","ref":null}
+pack-changed base 98ed4aada041 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+pack-changed base 98ed4aada041 told: "one checks: works should pass but exited with 1 after <time>"
+pack-changed base 98ed4aada041: {"failed":["one"],"mode":"base","ref":"98ed4aada041"}
+pack-changed base 98ed4aada041 task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":["the evidence of stage \"build\" records the gates [checks, artifact, scope], but the pack runs [checks, artifact, invariants]","the evidence of stage \"ship\" records the gates [checks, scope], but the pack runs [checks, invariants]"],"stage":"ship"}
+pack-changed base 98ed4aada041 configuration: {"details":[],"path":".ari/packs/gated.yaml"}
+=== pack broken, read
+pack-broken base 8c92984ae2fa: window: ok {"commits":["295bab4d0c30","2eefeeff365b","68d0f93f97b7","6df9927504b1","98ed4aada041"],"fork":"8c92984ae2fa","head":"2eefeeff365b","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+pack-broken base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+pack-broken base 8c92984ae2fa: signers: ok null
+pack-broken base 8c92984ae2fa: places: ok [["295bab4d0c30",2],["2eefeeff365b",5],["68d0f93f97b7",4],["6df9927504b1",3],["8c92984ae2fa",0],["98ed4aada041",1]]
+pack-broken base 8c92984ae2fa: configuration: ok [{"details":[],"path":".ari/packs/gated.yaml"}]
+pack-broken base 8c92984ae2fa: settings: ok nothing
+pack-broken base 8c92984ae2fa: packs: ok nothing
+pack-broken base 8c92984ae2fa: selected: ok ["one"]
+pack-broken base 8c92984ae2fa: one read: ok nothing
+pack-broken base 8c92984ae2fa: one history: ok {"authority":["295bab4d0c30","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"68d0f93f97b7","started":"295bab4d0c30"},"finish":["68d0f93f97b7","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["68d0f93f97b7","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["68d0f93f97b7","10670ee55bf2"]]}
+pack-broken base 8c92984ae2fa: one problems: ok []
+pack-broken base 8c92984ae2fa: one notes only: ok false
+pack-broken base 8c92984ae2fa: one pushed squash: ok false
+pack-broken base 8c92984ae2fa: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["295bab4d0c30","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["295bab4d0c30","2fc7b59edc90"],["68d0f93f97b7","2fc7b59edc90"],["2eefeeff365b","2fc7b59edc90"]]}
+pack-broken base 8c92984ae2fa: one today's gates: ok [true,"1262beb0e9d2"]
+pack-broken base 8c92984ae2fa: one stored gates: ok [true,"1262beb0e9d2"]
+pack-broken base 8c92984ae2fa: one artifacts: ok [".ari/designs/one.md"]
+pack-broken base 8c92984ae2fa: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-broken base 8c92984ae2fa: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-broken base 8c92984ae2fa: lost: ok []
+pack-broken all: window: ok {"commits":null,"fork":null,"head":"2eefeeff365b","mode":"all","policy":[],"ranged":true,"target":null}
+pack-broken all: policy: ok {"label":"","requireTask":false,"signing":false}
+pack-broken all: signers: ok null
+pack-broken all: places: ok [["295bab4d0c30",3],["2eefeeff365b",6],["68d0f93f97b7",5],["6df9927504b1",4],["8c92984ae2fa",1],["98ed4aada041",2]]
+pack-broken all: configuration: ok []
+pack-broken all: settings: ok nothing
+pack-broken all: packs: ok nothing
+pack-broken all: selected: ok ["one"]
+pack-broken all: one read: ok nothing
+pack-broken all: one history: ok {"authority":["295bab4d0c30","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"68d0f93f97b7","started":"295bab4d0c30"},"finish":["68d0f93f97b7","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["68d0f93f97b7","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["68d0f93f97b7","10670ee55bf2"]]}
+pack-broken all: one problems: ok []
+pack-broken all: one notes only: ok false
+pack-broken all: one pushed squash: ok false
+pack-broken all: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["295bab4d0c30","2fc7b59edc90"],"fork":null,"pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["295bab4d0c30","2fc7b59edc90"],["68d0f93f97b7","2fc7b59edc90"],["2eefeeff365b","2fc7b59edc90"]]}
+pack-broken all: one today's gates: ok [true,"1262beb0e9d2"]
+pack-broken all: one stored gates: ok [true,"1262beb0e9d2"]
+pack-broken all: one artifacts: ok [".ari/designs/one.md"]
+pack-broken all: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-broken all: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-broken all: lost: ok []
+pack-broken local: window: ok {"commits":[],"fork":"2eefeeff365b","head":"2eefeeff365b","mode":"local","policy":[],"ranged":false,"target":null}
+pack-broken local: policy: ok {"label":"","requireTask":false,"signing":false}
+pack-broken local: signers: ok null
+pack-broken local: places: ok [["2eefeeff365b",0]]
+pack-broken local: configuration: ok []
+pack-broken local: settings: ok nothing
+pack-broken local: packs: ok nothing
+pack-broken local: selected: ok []
+pack-broken local: one read: ok nothing
+pack-broken local: one history: ok {"authority":["2eefeeff365b","10670ee55bf2"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"68d0f93f97b7","started":"295bab4d0c30"},"finish":["68d0f93f97b7","10670ee55bf2"],"finished":[],"forkRecord":"10670ee55bf2","frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["68d0f93f97b7","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["68d0f93f97b7","10670ee55bf2"]]}
+pack-broken local: one problems: ok []
+pack-broken local: one notes only: ok true
+pack-broken local: one pushed squash: ok false
+pack-broken local: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["2eefeeff365b","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["2eefeeff365b","2fc7b59edc90"],["295bab4d0c30","2fc7b59edc90"],["68d0f93f97b7","2fc7b59edc90"],["2eefeeff365b","2fc7b59edc90"]]}
+pack-broken local: one today's gates: ok [true,"1262beb0e9d2"]
+pack-broken local: one stored gates: ok [true,"1262beb0e9d2"]
+pack-broken local: one artifacts: ok [".ari/designs/one.md"]
+pack-broken local: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-broken local: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-broken local: lost: ok []
+pack-broken base 98ed4aada041: window: ok {"commits":["295bab4d0c30","2eefeeff365b","68d0f93f97b7","6df9927504b1"],"fork":"98ed4aada041","head":"2eefeeff365b","mode":"base","policy":["98ed4aada041"],"ranged":true,"target":"98ed4aada041"}
+pack-broken base 98ed4aada041: policy: ok {"label":"98ed4aada041","requireTask":false,"signing":false}
+pack-broken base 98ed4aada041: signers: ok null
+pack-broken base 98ed4aada041: places: ok [["295bab4d0c30",1],["2eefeeff365b",4],["68d0f93f97b7",3],["6df9927504b1",2],["98ed4aada041",0]]
+pack-broken base 98ed4aada041: configuration: ok []
+pack-broken base 98ed4aada041: settings: ok nothing
+pack-broken base 98ed4aada041: packs: ok nothing
+pack-broken base 98ed4aada041: selected: ok ["one"]
+pack-broken base 98ed4aada041: one read: ok nothing
+pack-broken base 98ed4aada041: one history: ok {"authority":["295bab4d0c30","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"68d0f93f97b7","started":"295bab4d0c30"},"finish":["68d0f93f97b7","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["68d0f93f97b7","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["295bab4d0c30","b42aa36182e6"],"versions":[["295bab4d0c30","b42aa36182e6"],["68d0f93f97b7","10670ee55bf2"]]}
+pack-broken base 98ed4aada041: one problems: ok []
+pack-broken base 98ed4aada041: one notes only: ok false
+pack-broken base 98ed4aada041: one pushed squash: ok false
+pack-broken base 98ed4aada041: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["295bab4d0c30","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["295bab4d0c30","2fc7b59edc90"],["68d0f93f97b7","2fc7b59edc90"],["2eefeeff365b","2fc7b59edc90"]]}
+pack-broken base 98ed4aada041: one today's gates: ok [true,"1262beb0e9d2"]
+pack-broken base 98ed4aada041: one stored gates: ok [true,"1262beb0e9d2"]
+pack-broken base 98ed4aada041: one artifacts: ok [".ari/designs/one.md"]
+pack-broken base 98ed4aada041: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+pack-broken base 98ed4aada041: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+pack-broken base 98ed4aada041: lost: ok []
+=== pack broken
+pack-broken base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+pack-broken base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+pack-broken base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+pack-broken base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"ship"}
+pack-broken base 8c92984ae2fa configuration: {"details":[],"path":".ari/packs/gated.yaml"}
+pack-broken all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+pack-broken all told: "one checks: works should pass but exited with 1 after <time>"
+pack-broken all: {"failed":["one"],"mode":"all","ref":null}
+pack-broken all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"ship"}
+pack-broken local: {"failed":[],"mode":"local","ref":null}
+pack-broken base 98ed4aada041 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+pack-broken base 98ed4aada041 told: "one checks: works should pass but exited with 1 after <time>"
+pack-broken base 98ed4aada041: {"failed":["one"],"mode":"base","ref":"98ed4aada041"}
+pack-broken base 98ed4aada041 task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"ship"}
+=== settings broken at the start, read
+settings-broken-at-the-start base 8c92984ae2fa: window: ok {"commits":["38cb41438d8c","72ae5f96f9b6","98ed4aada041","a0acc9b8a98b","aa4460caf48f"],"fork":"8c92984ae2fa","head":"72ae5f96f9b6","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+settings-broken-at-the-start base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+settings-broken-at-the-start base 8c92984ae2fa: signers: ok null
+settings-broken-at-the-start base 8c92984ae2fa: places: ok [["38cb41438d8c",4],["72ae5f96f9b6",5],["8c92984ae2fa",0],["98ed4aada041",1],["a0acc9b8a98b",3],["aa4460caf48f",2]]
+settings-broken-at-the-start base 8c92984ae2fa: configuration: ok [{"details":[],"path":".ari/packs/gated.yaml"}]
+settings-broken-at-the-start base 8c92984ae2fa: settings: ok nothing
+settings-broken-at-the-start base 8c92984ae2fa: packs: ok nothing
+settings-broken-at-the-start base 8c92984ae2fa: selected: ok ["one"]
+settings-broken-at-the-start base 8c92984ae2fa: one read: ok nothing
+settings-broken-at-the-start base 8c92984ae2fa: one history: ok {"authority":["aa4460caf48f","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"38cb41438d8c","started":"aa4460caf48f"},"finish":["38cb41438d8c","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["38cb41438d8c","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["aa4460caf48f","b42aa36182e6"],"versions":[["aa4460caf48f","b42aa36182e6"],["38cb41438d8c","10670ee55bf2"]]}
+settings-broken-at-the-start base 8c92984ae2fa: one problems: ok []
+settings-broken-at-the-start base 8c92984ae2fa: one notes only: ok false
+settings-broken-at-the-start base 8c92984ae2fa: one pushed squash: ok false
+settings-broken-at-the-start base 8c92984ae2fa: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["98ed4aada041","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["38cb41438d8c","2fc7b59edc90"],["72ae5f96f9b6","2fc7b59edc90"]]}
+settings-broken-at-the-start base 8c92984ae2fa: one today's gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start base 8c92984ae2fa: one stored gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start base 8c92984ae2fa: one artifacts: ok [".ari/designs/one.md"]
+settings-broken-at-the-start base 8c92984ae2fa: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start base 8c92984ae2fa: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start base 8c92984ae2fa: lost: ok []
+settings-broken-at-the-start all: window: ok {"commits":null,"fork":null,"head":"72ae5f96f9b6","mode":"all","policy":[],"ranged":true,"target":null}
+settings-broken-at-the-start all: policy: ok {"label":"","requireTask":false,"signing":false}
+settings-broken-at-the-start all: signers: ok null
+settings-broken-at-the-start all: places: ok [["38cb41438d8c",5],["72ae5f96f9b6",6],["8c92984ae2fa",1],["98ed4aada041",2],["a0acc9b8a98b",4],["aa4460caf48f",3]]
+settings-broken-at-the-start all: configuration: ok []
+settings-broken-at-the-start all: settings: ok nothing
+settings-broken-at-the-start all: packs: ok nothing
+settings-broken-at-the-start all: selected: ok ["one"]
+settings-broken-at-the-start all: one read: ok nothing
+settings-broken-at-the-start all: one history: ok {"authority":["aa4460caf48f","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"38cb41438d8c","started":"aa4460caf48f"},"finish":["38cb41438d8c","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["38cb41438d8c","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["aa4460caf48f","b42aa36182e6"],"versions":[["aa4460caf48f","b42aa36182e6"],["38cb41438d8c","10670ee55bf2"]]}
+settings-broken-at-the-start all: one problems: ok []
+settings-broken-at-the-start all: one notes only: ok false
+settings-broken-at-the-start all: one pushed squash: ok false
+settings-broken-at-the-start all: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["98ed4aada041","2fc7b59edc90"],"fork":null,"pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["38cb41438d8c","2fc7b59edc90"],["72ae5f96f9b6","2fc7b59edc90"]]}
+settings-broken-at-the-start all: one today's gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start all: one stored gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start all: one artifacts: ok [".ari/designs/one.md"]
+settings-broken-at-the-start all: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start all: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start all: lost: ok []
+settings-broken-at-the-start local: window: ok {"commits":[],"fork":"72ae5f96f9b6","head":"72ae5f96f9b6","mode":"local","policy":[],"ranged":false,"target":null}
+settings-broken-at-the-start local: policy: ok {"label":"","requireTask":false,"signing":false}
+settings-broken-at-the-start local: signers: ok null
+settings-broken-at-the-start local: places: ok [["72ae5f96f9b6",0]]
+settings-broken-at-the-start local: configuration: ok []
+settings-broken-at-the-start local: settings: ok nothing
+settings-broken-at-the-start local: packs: ok nothing
+settings-broken-at-the-start local: selected: ok []
+settings-broken-at-the-start local: one read: ok nothing
+settings-broken-at-the-start local: one history: ok {"authority":["72ae5f96f9b6","10670ee55bf2"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"38cb41438d8c","started":"aa4460caf48f"},"finish":["38cb41438d8c","10670ee55bf2"],"finished":[],"forkRecord":"10670ee55bf2","frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["38cb41438d8c","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["aa4460caf48f","b42aa36182e6"],"versions":[["aa4460caf48f","b42aa36182e6"],["38cb41438d8c","10670ee55bf2"]]}
+settings-broken-at-the-start local: one problems: ok []
+settings-broken-at-the-start local: one notes only: ok true
+settings-broken-at-the-start local: one pushed squash: ok false
+settings-broken-at-the-start local: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["72ae5f96f9b6","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["72ae5f96f9b6","2fc7b59edc90"],["38cb41438d8c","2fc7b59edc90"],["72ae5f96f9b6","2fc7b59edc90"]]}
+settings-broken-at-the-start local: one today's gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start local: one stored gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start local: one artifacts: ok [".ari/designs/one.md"]
+settings-broken-at-the-start local: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start local: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start local: lost: ok []
+settings-broken-at-the-start base 98ed4aada041: window: ok {"commits":["38cb41438d8c","72ae5f96f9b6","a0acc9b8a98b","aa4460caf48f"],"fork":"98ed4aada041","head":"72ae5f96f9b6","mode":"base","policy":["98ed4aada041"],"ranged":true,"target":"98ed4aada041"}
+settings-broken-at-the-start base 98ed4aada041: policy: ok {"label":"98ed4aada041","requireTask":false,"signing":false}
+settings-broken-at-the-start base 98ed4aada041: signers: ok null
+settings-broken-at-the-start base 98ed4aada041: places: ok [["38cb41438d8c",3],["72ae5f96f9b6",4],["98ed4aada041",0],["a0acc9b8a98b",2],["aa4460caf48f",1]]
+settings-broken-at-the-start base 98ed4aada041: configuration: ok []
+settings-broken-at-the-start base 98ed4aada041: settings: ok nothing
+settings-broken-at-the-start base 98ed4aada041: packs: ok nothing
+settings-broken-at-the-start base 98ed4aada041: selected: ok ["one"]
+settings-broken-at-the-start base 98ed4aada041: one read: ok nothing
+settings-broken-at-the-start base 98ed4aada041: one history: ok {"authority":["aa4460caf48f","b42aa36182e6"],"base":{"commit":"98ed4aada041","missing":null,"older":null,"standIn":null},"commits":{"finished":"38cb41438d8c","started":"aa4460caf48f"},"finish":["38cb41438d8c","10670ee55bf2"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["38cb41438d8c","10670ee55bf2"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"98ed4aada041","contractHash":"ae5651a98b80","gatesHash":"2fc7b59edc90","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["aa4460caf48f","b42aa36182e6"],"versions":[["aa4460caf48f","b42aa36182e6"],["38cb41438d8c","10670ee55bf2"]]}
+settings-broken-at-the-start base 98ed4aada041: one problems: ok []
+settings-broken-at-the-start base 98ed4aada041: one notes only: ok false
+settings-broken-at-the-start base 98ed4aada041: one pushed squash: ok false
+settings-broken-at-the-start base 98ed4aada041: one gates: ok {"exact":["98ed4aada041","2fc7b59edc90"],"fallback":["98ed4aada041","2fc7b59edc90"],"fork":"bc55bbf7cac6","pack":"gated","pairs":[["98ed4aada041","2fc7b59edc90"],["38cb41438d8c","2fc7b59edc90"],["72ae5f96f9b6","2fc7b59edc90"]]}
+settings-broken-at-the-start base 98ed4aada041: one today's gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start base 98ed4aada041: one stored gates: ok [true,"1262beb0e9d2"]
+settings-broken-at-the-start base 98ed4aada041: one artifacts: ok [".ari/designs/one.md"]
+settings-broken-at-the-start base 98ed4aada041: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start base 98ed4aada041: one contract at 2026-01-05T10:05:00.000Z: ok {"kind":"unchanged"}
+settings-broken-at-the-start base 98ed4aada041: lost: ok []
+=== settings broken at the start
+settings-broken-at-the-start base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+settings-broken-at-the-start base 8c92984ae2fa told: "one checks: works should pass but exited with 1 after <time>"
+settings-broken-at-the-start base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+settings-broken-at-the-start base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"ship"}
+settings-broken-at-the-start base 8c92984ae2fa configuration: {"details":[],"path":".ari/packs/gated.yaml"}
+settings-broken-at-the-start all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+settings-broken-at-the-start all told: "one checks: works should pass but exited with 1 after <time>"
+settings-broken-at-the-start all: {"failed":["one"],"mode":"all","ref":null}
+settings-broken-at-the-start all task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"ship"}
+settings-broken-at-the-start local: {"failed":[],"mode":"local","ref":null}
+settings-broken-at-the-start base 98ed4aada041 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+settings-broken-at-the-start base 98ed4aada041 told: "one checks: works should pass but exited with 1 after <time>"
+settings-broken-at-the-start base 98ed4aada041: {"failed":["one"],"mode":"base","ref":"98ed4aada041"}
+settings-broken-at-the-start base 98ed4aada041 task: {"status":"done","task":"one","attested":[],"gates":[{"current":false,"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"recorded":true,"failing":[{"command":"test -f src/done.txt","exitCode":1,"expect":"pass","name":"works","ok":false,"outputTail":"","timedOut":false}]},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":false,"details":[".ari/designs/one.md does not exist"],"gate":"artifact","ok":false,"recorded":true}],"ok":false,"problems":[],"stage":"ship"}
+=== notes only, read
+notes-only base 8c92984ae2fa: window: ok {"commits":["326f94edf972","e307fa44900d"],"fork":"8c92984ae2fa","head":"e307fa44900d","mode":"base","policy":["8c92984ae2fa"],"ranged":true,"target":"8c92984ae2fa"}
+notes-only base 8c92984ae2fa: policy: ok {"label":"8c92984ae2fa","requireTask":false,"signing":false}
+notes-only base 8c92984ae2fa: signers: ok null
+notes-only base 8c92984ae2fa: places: ok [["326f94edf972",1],["8c92984ae2fa",0],["e307fa44900d",2]]
+notes-only base 8c92984ae2fa: configuration: ok []
+notes-only base 8c92984ae2fa: settings: ok nothing
+notes-only base 8c92984ae2fa: packs: ok nothing
+notes-only base 8c92984ae2fa: selected: ok ["one"]
+notes-only base 8c92984ae2fa: one read: ok nothing
+notes-only base 8c92984ae2fa: one history: ok {"authority":["326f94edf972","f960b0e95861"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"326f94edf972","started":"326f94edf972"},"finish":["326f94edf972","f960b0e95861"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["326f94edf972","f960b0e95861"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["326f94edf972","f960b0e95861"],"versions":[["326f94edf972","f960b0e95861"],["e307fa44900d","96f9e3fc4a2d"]]}
+notes-only base 8c92984ae2fa: one problems: ok []
+notes-only base 8c92984ae2fa: one notes only: ok false
+notes-only base 8c92984ae2fa: one pushed squash: ok false
+notes-only base 8c92984ae2fa: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["326f94edf972","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["326f94edf972","58665809a835"],["e307fa44900d","58665809a835"]]}
+notes-only base 8c92984ae2fa: one today's gates: ok [true,"488ce7ef01e0"]
+notes-only base 8c92984ae2fa: one stored gates: ok [true,"488ce7ef01e0"]
+notes-only base 8c92984ae2fa: one artifacts: ok []
+notes-only base 8c92984ae2fa: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+notes-only base 8c92984ae2fa: lost: ok []
+notes-only all: window: ok {"commits":null,"fork":null,"head":"e307fa44900d","mode":"all","policy":[],"ranged":true,"target":null}
+notes-only all: policy: ok {"label":"","requireTask":false,"signing":false}
+notes-only all: signers: ok null
+notes-only all: places: ok [["326f94edf972",2],["8c92984ae2fa",1],["e307fa44900d",3]]
+notes-only all: configuration: ok []
+notes-only all: settings: ok nothing
+notes-only all: packs: ok nothing
+notes-only all: selected: ok ["one"]
+notes-only all: one read: ok nothing
+notes-only all: one history: ok {"authority":["326f94edf972","f960b0e95861"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"326f94edf972","started":"326f94edf972"},"finish":["326f94edf972","f960b0e95861"],"finished":[],"forkRecord":null,"frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["326f94edf972","f960b0e95861"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["326f94edf972","f960b0e95861"],"versions":[["326f94edf972","f960b0e95861"],["e307fa44900d","96f9e3fc4a2d"]]}
+notes-only all: one problems: ok []
+notes-only all: one notes only: ok false
+notes-only all: one pushed squash: ok false
+notes-only all: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["326f94edf972","58665809a835"],"fork":null,"pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["326f94edf972","58665809a835"],["e307fa44900d","58665809a835"]]}
+notes-only all: one today's gates: ok [true,"488ce7ef01e0"]
+notes-only all: one stored gates: ok [true,"488ce7ef01e0"]
+notes-only all: one artifacts: ok []
+notes-only all: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+notes-only all: lost: ok []
+notes-only local: window: ok {"commits":["e307fa44900d"],"fork":"326f94edf972","head":"e307fa44900d","mode":"local","policy":["326f94edf972"],"ranged":true,"target":"326f94edf972"}
+notes-only local: policy: ok {"label":"326f94edf972","requireTask":false,"signing":false}
+notes-only local: signers: ok null
+notes-only local: places: ok [["326f94edf972",0],["e307fa44900d",1]]
+notes-only local: configuration: ok []
+notes-only local: settings: ok nothing
+notes-only local: packs: ok nothing
+notes-only local: selected: ok ["one"]
+notes-only local: one read: ok nothing
+notes-only local: one history: ok {"authority":["326f94edf972","f960b0e95861"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"326f94edf972","started":"326f94edf972"},"finish":["326f94edf972","f960b0e95861"],"finished":[],"forkRecord":"f960b0e95861","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["326f94edf972","f960b0e95861"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["326f94edf972","f960b0e95861"],"versions":[["326f94edf972","f960b0e95861"],["e307fa44900d","96f9e3fc4a2d"]]}
+notes-only local: one problems: ok []
+notes-only local: one notes only: ok true
+notes-only local: one pushed squash: ok true
+notes-only local: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["326f94edf972","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["326f94edf972","58665809a835"],["e307fa44900d","58665809a835"],["e307fa44900d","58665809a835"]]}
+notes-only local: one today's gates: ok [true,"488ce7ef01e0"]
+notes-only local: one stored gates: ok [true,"488ce7ef01e0"]
+notes-only local: one artifacts: ok []
+notes-only local: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+notes-only local: lost: ok []
+notes-only base 326f94edf972: window: ok {"commits":["e307fa44900d"],"fork":"326f94edf972","head":"e307fa44900d","mode":"base","policy":["326f94edf972"],"ranged":true,"target":"326f94edf972"}
+notes-only base 326f94edf972: policy: ok {"label":"326f94edf972","requireTask":false,"signing":false}
+notes-only base 326f94edf972: signers: ok null
+notes-only base 326f94edf972: places: ok [["326f94edf972",0],["e307fa44900d",1]]
+notes-only base 326f94edf972: configuration: ok []
+notes-only base 326f94edf972: settings: ok nothing
+notes-only base 326f94edf972: packs: ok nothing
+notes-only base 326f94edf972: selected: ok ["one"]
+notes-only base 326f94edf972: one read: ok nothing
+notes-only base 326f94edf972: one history: ok {"authority":["326f94edf972","f960b0e95861"],"base":{"commit":"8c92984ae2fa","missing":null,"older":null,"standIn":null},"commits":{"finished":"326f94edf972","started":"326f94edf972"},"finish":["326f94edf972","f960b0e95861"],"finished":[],"forkRecord":"f960b0e95861","frozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"preFinish":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"settled":["326f94edf972","f960b0e95861"],"settledFrozen":{"acceptedContracts":[],"amended":false,"base":"8c92984ae2fa","contractHash":"613dfa837b47","gatesHash":"58665809a835","lockHashes":{},"locksDigest":"ca3d163bab05"},"started":["326f94edf972","f960b0e95861"],"versions":[["326f94edf972","f960b0e95861"],["e307fa44900d","96f9e3fc4a2d"]]}
+notes-only base 326f94edf972: one problems: ok []
+notes-only base 326f94edf972: one notes only: ok true
+notes-only base 326f94edf972: one pushed squash: ok false
+notes-only base 326f94edf972: one gates: ok {"exact":["8c92984ae2fa","58665809a835"],"fallback":["326f94edf972","58665809a835"],"fork":"bc55bbf7cac6","pack":"basic","pairs":[["8c92984ae2fa","58665809a835"],["326f94edf972","58665809a835"],["e307fa44900d","58665809a835"]]}
+notes-only base 326f94edf972: one today's gates: ok [true,"488ce7ef01e0"]
+notes-only base 326f94edf972: one stored gates: ok [true,"488ce7ef01e0"]
+notes-only base 326f94edf972: one artifacts: ok []
+notes-only base 326f94edf972: one contract at 2026-01-05T10:04:00.000Z: ok {"kind":"unchanged"}
+notes-only base 326f94edf972: lost: ok []
+=== notes only
+notes-only base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+notes-only base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+notes-only base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+notes-only all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+notes-only all: {"failed":[],"mode":"all","ref":null}
+notes-only all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+notes-only local: {"failed":[],"mode":"local","ref":null}
+notes-only local task: {"status":"done","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}
+notes-only base 326f94edf972: {"failed":[],"mode":"base","ref":"326f94edf972"}
+notes-only base 326f94edf972 task: {"status":"done","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":"implement"}

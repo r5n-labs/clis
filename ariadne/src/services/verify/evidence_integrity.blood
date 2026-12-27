@@ -1,0 +1,239 @@
+namespace ariadne
+
+/// `REPRODUCIBLE`: the gates that verify evaluates again.
+priv const REPRODUCIBLE_GATES: [GateKind; 4] = [.Checks, .Invariants, .Scope, .Locked]
+/// `CHECK_KINDS`: those of them that run commands of the contract.
+priv const CHECK_GATES: [GateKind; 2] = [.Checks, .Invariants]
+
+/// `CommandLine`: a command, and what a stage expects of it.
+@derive(std.Eq, std.Show)
+priv struct JudgedCommand {
+    name: str
+    command: str
+    expect: StageExpectation
+}
+
+/// The checks that a stage selects, for a contract that changed after the finish.
+priv struct SelectedChecks {
+    checks: Vec<CheckSpec>
+    expect: StageExpectation
+    final_stage: bool
+}
+
+/// `evidenceProblems`: where the evidence of `task` does not fit its pack and its contract.
+priv fn evidence_problems(task: Task, reference: GateReference) -> Vec<str> {
+    let .Some(pack) = reference.pack else { return ["the pack \"${task.contract.pack}\" is not a built-in or project pack"] }
+    let done = task.record.status is .Done
+    let accepted = is_accepted_after_done(task)
+    let out: Vec<str> = if done && task.record.gates_hash.is_none() { ["the record has no frozen gates hash"] } else { [] }
+    let failing: Vec<str> = []
+    for entry in task.record.evidence { failing.append_move(failing_gate_problems(entry)) }
+    if !reference.exact {
+        out.append_move(evidence_coverage_problems(task, pack, accepted))
+        out.append_move(failing)
+        return out
+    }
+    out.append_move(structure_problems(task, pack))
+    out.append_move(failing)
+    if done && !accepted { out.append_move(final_command_problems(task, pack)) }
+    out
+}
+
+/// `reproducibleGates`: the results to evaluate again: those of the last stage, and the newest checks and
+/// invariants of an earlier one. `selecting` is the pack that says what runs after an accepted change.
+priv fn reproducible_gates(task: Task, reference: GateReference, selecting: Option<Pack>) -> Vec<GateResult> {
+    let listed: Vec<GateResult> = []
+    if reference.exact {
+        listed = last_stage_gates(task)
+    } else {
+        for kind in REPRODUCIBLE_GATES { if last_gate(task, kind) is .Some(gate) { listed.push(gate.clone()) } }
+    }
+    for kind in CHECK_GATES {
+        if listed.any({ gate => gate.gate == kind }) { continue }
+        if last_gate(task, kind) is .Some(gate) { listed.push(gate.clone()) }
+    }
+    let accepted = is_accepted_after_done(task)
+    for i in 0..listed.len() {
+        let kind = listed[i].gate
+        if !is_check_gate(kind) { continue }
+        listed[i].checks = if accepted { accepted_checks(task.contract, kind, selecting) } else { checks_to_rerun(task, kind) }
+    }
+    listed
+}
+
+/// `isAcceptedAfterDone`.
+priv fn is_accepted_after_done(task: Task) -> bool {
+    !changes_after_done(task.record).is_empty()
+}
+
+/// `isCheckKind`.
+priv fn is_check_gate(kind: GateKind) -> bool {
+    kind is .Checks || kind is .Invariants
+}
+
+priv fn last_stage_gates(task: Task) -> Vec<GateResult> {
+    let count = task.record.evidence.len()
+    if count == 0 { [] } else { task.record.evidence[count - 1].gates.clone() }
+}
+
+/// `acceptedChecks`: what `kind` has to run for a contract that a person accepted after the finish. A check
+/// that some stage expects to fail runs only when the last stage selects it or another one expects a pass.
+priv fn accepted_checks(contract: Contract, kind: GateKind, pack: Option<Pack>) -> Vec<CheckEvidence> {
+    let out: Vec<CheckEvidence> = []
+    if kind is .Invariants {
+        for i in 0..contract.invariants.len() { out.push(accepted_check("invariants[$i]", contract.invariants[i], .Pass)) }
+        return out
+    }
+    let selections: Vec<SelectedChecks> = []
+    if pack is .Some(own) {
+        for i in 0..own.stages.len() {
+            for gate in own.stages[i].gates {
+                if gate is .Checks { select, expect } { selections.push(SelectedChecks { checks: select_checks(contract, select), expect, final_stage: i + 1 == own.stages.len() }) }
+            }
+        }
+    } else {
+        selections.push(SelectedChecks { checks: select_checks(contract, .ExpectPass), expect: .Pass, final_stage: true })
+    }
+    let kept: Vec<str> = []
+    for selected in selections {
+        for check in selected.checks {
+            let one = accepted_check(check.name, check.run, selected.expect)
+            if out.find_index({ own => own.name == check.name }) is .Some(at) { out[at] = one } else { out.push(one) }
+            if selected.final_stage || selected.expect is .Pass { kept.push(check.name.clone()) }
+        }
+    }
+    out.filter({ own => kept.contains(own.name) })
+}
+
+/// `acceptedCheck`: evidence that nothing gave yet.
+priv fn accepted_check(name: str, command: str, expect: StageExpectation) -> CheckEvidence {
+    CheckEvidence { name: name.clone(), expect, ok: true, outcome: CommandOutcome { command: command.clone(), exit_code: .None, timed_out: false, duration_ms: 0, output_sha256: "", output_tail: "" } }
+}
+
+/// `gatesOf` of evidence-integrity.ts: the results of `kind` in all stages.
+priv fn results_of(task: Task, kind: GateKind) -> Vec<GateResult> {
+    let out: Vec<GateResult> = []
+    for entry in task.record.evidence { for gate in entry.gates { if gate.gate == kind { out.push(gate.clone()) } } }
+    out
+}
+
+priv fn last_gate(task: Task, kind: GateKind) -> Option<GateResult> {
+    let found = results_of(task, kind)
+    if found.is_empty() { .None } else { .Some(found[found.len() - 1].clone()) }
+}
+
+/// `checksToRerun`: the newest evidence of each check that has to hold now. For a task under way that is
+/// every check that has to pass, and for a done one also what the last stage ran.
+priv fn checks_to_rerun(task: Task, kind: GateKind) -> Vec<CheckEvidence> {
+    let recorded: Vec<CheckEvidence> = []
+    for gate in results_of(task, kind) { recorded.append_move(gate.checks.clone()) }
+    let last: Vec<CheckEvidence> = []
+    for check in recorded {
+        if last.find_index({ own => own.name == check.name }) is .Some(at) { last[at] = check.clone() } else { last.push(check.clone()) }
+    }
+    if task.record.status != .Done { return last.filter({ check => check.expect is .Pass }) }
+    let wanted: Vec<str> = []
+    for gate in last_stage_gates(task) { if gate.gate == kind { for check in gate.checks { wanted.push(check.name.clone()) } } }
+    for check in recorded { if check.expect is .Pass { wanted.push(check.name.clone()) } }
+    last.filter({ check => wanted.contains(check.name) })
+}
+
+/// `coverageProblems`: what `pack` asks for and the evidence does not hold, for a pack that may not be the
+/// one that the task ran under.
+priv fn evidence_coverage_problems(task: Task, pack: Pack, accepted: bool) -> Vec<str> {
+    let gates: Vec<Gate> = []
+    for stage in pack.stages { gates.append_move(stage.gates.clone()) }
+    let out: Vec<str> = []
+    for kind in REPRODUCIBLE_GATES {
+        if gates.any({ gate => gate_kind(gate) == kind }) && results_of(task, kind).is_empty() { out.push("the record holds no ${name_of(GATE_KINDS, kind)} evidence, but pack \"${pack.name}\" runs that gate") }
+    }
+    if accepted { return out }
+    let required: Vec<CheckSpec> = []
+    for gate in gates {
+        if gate is .Checks { select, expect: .Pass } {
+            for check in select_checks(task.contract, select) { if !required.contains(check) { required.push(check.clone()) } }
+        }
+    }
+    let ran: Vec<CheckEvidence> = []
+    for gate in results_of(task, .Checks) { ran.append_move(gate.checks.clone().filter({ check => check.expect is .Pass })) }
+    for check in required {
+        if !ran.any({ own => own.name == check.name && own.outcome.command == check.run }) { out.push("the record holds no evidence that ${check.name} (${js_string(check.run)}) passed") }
+    }
+    if last_gate(task, .Invariants) is .Some(gate) {
+        let commands: Vec<str> = []
+        for check in gate.checks { commands.push(check.outcome.command.clone()) }
+        if commands != task.contract.invariants {
+            out.push("the invariants evidence ran ${compact_json(texts_json(commands))}, but the contract asks for ${compact_json(texts_json(task.contract.invariants))}")
+        }
+    }
+    out
+}
+
+/// `structureProblems`: where the stages of the evidence are not those of `pack`.
+priv fn structure_problems(task: Task, pack: Pack) -> Vec<str> {
+    let record = task.record
+    let expected: u64 = if record.status is .Done { pack.stages.len() } else { record.stage }
+    let count = record.evidence.len()
+    let out: Vec<str> = []
+    if count != expected { out.push("the record holds evidence for ${counted_as(count, "stage", "stages")}, but pack \"${pack.name}\" expects $expected at this point") }
+    for i in 0..count { if i < pack.stages.len() && stage_problem(record.evidence[i], pack, i) is .Some(problem) { out.push(problem.clone()) } }
+    out
+}
+
+/// `stageProblems`.
+priv fn stage_problem(entry: StageEvidence, pack: Pack, index: u64) -> Option<str> {
+    let stage = pack.stages[index]
+    let place = index + 1
+    if entry.stage != stage.name { return .Some("evidence $place is for stage \"${entry.stage}\", but stage $place of pack \"${pack.name}\" is \"${stage.name}\"") }
+    let (recorded, expected): (Vec<str>, Vec<str>) = ([], [])
+    for gate in entry.gates { recorded.push(name_of(GATE_KINDS, gate.gate)) }
+    for gate in stage.gates { expected.push(name_of(GATE_KINDS, gate_kind(gate))) }
+    if recorded == expected { return .None }
+    .Some("the evidence of stage \"${stage.name}\" records the gates [${std.text.join(recorded, ", ")}], but the pack runs [${std.text.join(expected, ", ")}]")
+}
+
+/// `failingGateProblems`: the results that a stage cannot have passed with.
+priv fn failing_gate_problems(entry: StageEvidence) -> Vec<str> {
+    let out: Vec<str> = []
+    for gate in entry.gates {
+        if !gate.ok || gate.checks.any({ check => !check.ok }) { out.push("the evidence of stage \"${entry.stage}\" records a failing ${name_of(GATE_KINDS, gate.gate)} gate") }
+    }
+    out
+}
+
+/// `finalCommandProblems`: where the last stage ran other commands than the contract asks for.
+priv fn final_command_problems(task: Task, pack: Pack) -> Vec<str> {
+    let count = task.record.evidence.len()
+    if count == 0 || count > pack.stages.len() { return [] }
+    let (evidence, stage) = (task.record.evidence[count - 1].clone(), pack.stages[count - 1].clone())
+    if evidence.stage != stage.name { return [] }
+    let out: Vec<str> = []
+    for i in 0..std.num.min(evidence.gates.len(), stage.gates.len()) {
+        let gate = evidence.gates[i]
+        if gate_kind(stage.gates[i]) != gate.gate { continue }
+        let .Some(expected) = expected_commands(task.contract, stage.gates[i]) else { continue }
+        let recorded: Vec<JudgedCommand> = []
+        for check in gate.checks { recorded.push(JudgedCommand { name: check.name.clone(), command: check.outcome.command.clone(), expect: check.expect }) }
+        if recorded != expected { out.push("the ${name_of(GATE_KINDS, gate.gate)} evidence of stage \"${stage.name}\" ran ${judged_commands(recorded)}, but the contract asks for ${judged_commands(expected)}") }
+    }
+    out
+}
+
+/// `expectedCommands`: what `gate` runs for `contract`, and `.None` for a gate that runs none of its commands.
+priv fn expected_commands(contract: Contract, gate: Gate) -> Option<Vec<JudgedCommand>> {
+    let out: Vec<JudgedCommand> = []
+    match gate {
+        .Checks { select, expect } => { for check in select_checks(contract, select) { out.push(JudgedCommand { name: check.name.clone(), command: check.run.clone(), expect }) } },
+        .Invariants => { for i in 0..contract.invariants.len() { out.push(JudgedCommand { name: "invariants[$i]", command: contract.invariants[i].clone(), expect: .Pass }) } },
+        _ => return .None,
+    }
+    .Some(out)
+}
+
+/// `describe` of evidence-integrity.ts.
+priv fn judged_commands(commands: [JudgedCommand]) -> str {
+    if commands.len == 0 { return "nothing" }
+    let out: Vec<str> = []
+    for own in commands { out.push("${own.name} (${js_string(own.command)}, expect ${name_of(STAGE_EXPECTATIONS, own.expect)})") }
+    std.text.join(out, ", ")
+}

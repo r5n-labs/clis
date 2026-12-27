@@ -59,7 +59,7 @@ priv struct PendingTurn {
     resettle: bool = false
 }
 
-priv enum RunStep {
+priv enum LoopStep {
     Ends(WorkerReport),
     GoesOn(PendingTurn),
 }
@@ -98,7 +98,7 @@ priv fn run_agent(root: str, options: RunOptions) -> RunReport needs { Workflow,
 }
 
 /// One round of a run: looks at the task, and judges its gates or gives an agent a turn.
-priv fn take_run_step(mut s: RunSession, options: RunOptions, pending: PendingTurn, mut report: RunReport) -> RunStep needs { Workflow, RunHooks } fails { clikit.Fault } {
+priv fn take_run_step(mut s: RunSession, options: RunOptions, pending: PendingTurn, mut report: RunReport) -> LoopStep needs { Workflow, RunHooks } fails { clikit.Fault } {
     let view = show_task(s.root, s.id)?
     let record = view.task.record
     let stage = viewed_stage(view)
@@ -126,7 +126,7 @@ priv fn take_run_step(mut s: RunSession, options: RunOptions, pending: PendingTu
 
 /// `settleWithoutTurn`: a person has decided, or the last reviewer gave no verdict, so the gates are judged
 /// again without an agent before them.
-priv fn settle_without_turn(mut s: RunSession, stage: str, mut report: RunReport) -> RunStep needs { Workflow } fails { clikit.Fault } {
+priv fn settle_without_turn(mut s: RunSession, stage: str, mut report: RunReport) -> LoopStep needs { Workflow } fails { clikit.Fault } {
     let started_at = iso_now()
     let started = std.sys.Clock.now()
     s.ledger.turn = .None
@@ -153,7 +153,7 @@ priv fn record_settle(s: RunSession, reviews: u64, attempts: Option<u64>, judged
 }
 
 /// `settledProgress`: how a run goes on after `attempt`.
-priv fn step_after(mut s: RunSession, attempt: StageAttempt) -> RunStep needs { Interrupts } fails { clikit.Fault } {
+priv fn step_after(mut s: RunSession, attempt: StageAttempt) -> LoopStep needs { Interrupts } fails { clikit.Fault } {
     if attempt.outcome is .Unavailable { return count_fault(mut s, "No agent gave a verdict: ${std.text.join(unavailable_problems(attempt.gates), "; ")}", PendingTurn { resettle: true })? }
     s.faults = 0
     match attempt.outcome {
@@ -166,7 +166,7 @@ priv fn step_after(mut s: RunSession, attempt: StageAttempt) -> RunStep needs { 
 }
 
 /// `fault`: one more time without a result. After `run.retries` of them in a row the run gives up.
-priv fn count_fault(mut s: RunSession, cause: str, retry: PendingTurn) -> RunStep needs { Interrupts } fails { clikit.Fault } {
+priv fn count_fault(mut s: RunSession, cause: str, retry: PendingTurn) -> LoopStep needs { Interrupts } fails { clikit.Fault } {
     s.faults += 1
     if s.faults > s.config.run.retries { return .Ends(ending_of(.Unavailable, .Some(cause.clone()))) }
     pause(s.config.run.retry_delay_seconds * MS_PER_SECOND)?
