@@ -1,0 +1,21 @@
+namespace ariadne
+
+pub const EXIT_TAG: str = "Exit"
+/// The tag of a failure that TypeScript throws as a plain `Error`.
+pub const ERROR_TAG: str = "Error"
+
+/// `new Exit(message, hint)`: a failure that ari expects and explains.
+priv fn exit_fault(message: str, hint: str) -> clikit.Fault {
+    clikit.fault(EXIT_TAG, message, hint)
+}
+
+/// `new Error(message)`: a failure that ari does not expect, such as one of git.
+priv fn plain_fault(message: str) -> clikit.Fault {
+    clikit.fault(ERROR_TAG, message, "")
+}
+
+/// `error instanceof Exit`. Code that turns a failure into an answer asks this first and hands on every
+/// other one, above all the end of an interrupted wait.
+priv fn is_exit(f: clikit.Fault) -> bool {
+    f.tag != ERROR_TAG && f.tag != clikit.CANCEL_TAG && !is_interruption(f)
+}

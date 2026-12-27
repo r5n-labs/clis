@@ -1,0 +1,5 @@
+=== failures
+unusable: EEXIST: file already exists, mkdir '<dir>/file'
+unusable: ENOTDIR: not a directory, mkdir '<dir>/file/deep'
+unusable: EISDIR: illegal operation on a directory, read
+taken

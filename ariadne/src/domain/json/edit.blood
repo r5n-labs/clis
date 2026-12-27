@@ -1,0 +1,318 @@
+namespace ariadne
+
+/// The longest indent that `JSON.stringify` uses.
+priv const MAX_INDENT: u64 = 10
+priv const JSON_COMMENT_CLOSE: str = "*/"
+
+/// A value where it stands in a text.
+priv struct JsonNode {
+    start: u64
+    end: u64
+    /// `{`, `[`, or 0 for a value without members.
+    opens: u8
+    /// The value of a node without members, its number as it is spelled.
+    scalar: std.json.Value
+    entries: Vec<JsonEntry>
+}
+
+/// A member or an item where it stands: `end` is the comma behind it, or the end of its value.
+priv struct JsonEntry {
+    key: str
+    start: u64
+    end: u64
+    node: JsonNode
+}
+
+/// What an edit needs of the text around a value.
+priv struct EditedText {
+    text: str
+    unit: str
+    line_break: str
+}
+
+/// `withoutComments`: `text` with blanks where a comment stands, one for each byte, so that every place
+/// stays the same.
+priv fn without_json_comments(text: str) -> str {
+    let out = ""
+    let kept: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let b = text.byte(at)
+        if b != '"' && b != '/' {
+            at += 1
+            continue
+        }
+        let end: Option<u64> = if b == '"' { line_string_end(text, at) } else { comment_end(text, at) }
+        let .Some(until) = end else {
+            at += 1
+            continue
+        }
+        if b == '/' {
+            out.push(text[kept..at])
+            for i in at..until { out.push(if text.byte(i) == '\n' { "\n" } else if text.byte(i) == '\r' { "\r" } else { " " }) }
+            kept = until
+        }
+        at = until
+    }
+    out.push(text[kept..])
+    out
+}
+
+/// The end of the string that starts at `at`, or `.None` when its line ends first.
+priv fn line_string_end(text: str, at: u64) -> Option<u64> {
+    let i = at + 1
+    while i < text.len() {
+        let b = text.byte(i)
+        if b == '"' { return .Some(i + 1) }
+        if b == '\n' { return .None }
+        if b == '\\' {
+            i += 1
+            if i >= text.len() || line_break_at(text, i) { return .None }
+        }
+        i = next_char(text, i)
+    }
+    .None
+}
+
+/// The end of the comment that starts at `at`, or `.None` when none does.
+priv fn comment_end(text: str, at: u64) -> Option<u64> {
+    let rest = text[at..]
+    if rest.starts_with("//") {
+        let end = at
+        while end < text.len() && text.byte(end) != '\n' && text.byte(end) != '\r' { end += 1 }
+        return .Some(end)
+    }
+    if !rest.starts_with("/*") { return .None }
+    let .Ok(close) = try rest[2..].find(JSON_COMMENT_CLOSE) else { return .None }
+    .Some(at + 2 + close + JSON_COMMENT_CLOSE.len())
+}
+
+/// Whether a line of JavaScript ends at `at`: LF, CR, U+2028 or U+2029.
+priv fn line_break_at(text: str, at: u64) -> bool {
+    let b = text.byte(at)
+    b == '\n' || b == '\r' || text[at..].starts_with("\u{2028}") || text[at..].starts_with("\u{2029}")
+}
+
+/// `editJson`: the JSON `text` with the value `value`. What does not change keeps its layout, its order
+/// and its comments; what is new follows the indent of the text. `text` may hold comments, but must be
+/// valid JSON without them.
+priv fn edit_json(text: str, value: std.json.Value) -> str fails { std.json.Bad } {
+    let plain = without_json_comments(text)
+    let _ = parse_js(plain)?
+    let updated = parse_js(compact_json(value))?
+    let at: u64 = 0
+    let root = scan_node(plain, mut at)?
+    let e = EditedText { text: text.clone(), unit: first_indent(text), line_break: if text.contains("\r\n") { "\r\n" } else { "\n" } }
+    "${text[..root.start]}${edited_node(e, root, updated)}${text[root.end..]}"
+}
+
+/// The value at `at` of the valid JSON `plain`; `at` moves behind it.
+priv fn scan_node(plain: str, mut at: u64) -> JsonNode fails { std.json.Bad } {
+    at = token_start(plain, at)
+    let start = at
+    let opens = plain.byte(at)
+    if opens != '{' && opens != '[' {
+        at = scalar_end(plain, at)
+        return JsonNode { start, end: at, opens: 0, scalar: written_value(plain[start..at].clone())?, entries: [] }
+    }
+    let closing: u8 = if opens == '{' { '}' } else { ']' }
+    let entries: Vec<JsonEntry> = []
+    at = token_start(plain, at + 1)
+    while plain.byte(at) != closing {
+        let from = at
+        let key = "${entries.len()}"
+        if opens == '{' {
+            at = scalar_end(plain, at)
+            key = written_value(plain[from..at].clone())?.as_str() ?? ""
+            at = token_start(plain, at) + 1
+        }
+        let node = scan_node(plain, mut at)?
+        let end = node.end
+        at = token_start(plain, at)
+        if plain.byte(at) == ',' {
+            end = at
+            at = token_start(plain, at + 1)
+        }
+        entries.push(JsonEntry { key, start: from, end, node })
+    }
+    at += 1
+    JsonNode { start, end: at, opens, scalar: .Null, entries }
+}
+
+/// The value of a token with its number as it is spelled.
+priv fn written_value(move token: str) -> std.json.Value fails { std.json.Bad } {
+    let doc = std.json.Doc.parse_with(token, std.json.ParseOptions { surrogates: .Reject })?
+    copied(doc.to_value())
+}
+
+priv fn token_start(plain: str, from: u64) -> u64 {
+    let at = from
+    while at < plain.len() && is_json_blank(plain.byte(at)) { at += 1 }
+    at
+}
+
+priv fn scalar_end(plain: str, from: u64) -> u64 {
+    if plain.byte(from) == '"' { return line_string_end(plain, from) ?? plain.len() }
+    let at = from
+    while at < plain.len() && !is_json_blank(plain.byte(at)) && plain.byte(at) != ',' && plain.byte(at) != ']' && plain.byte(at) != '}' { at += 1 }
+    at
+}
+
+priv fn is_json_blank(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\n' || b == '\r'
+}
+
+/// `isDeepStrictEqual` of the value of `node` and `v`, which is in JavaScript's shape.
+priv fn is_same_value(node: JsonNode, v: std.json.Value) -> bool {
+    match v {
+        .List { items } => {
+            if node.opens != '[' || node.entries.len() != items.len() { return false }
+            for i in 0..items.len() {
+                if !is_same_value(node.entries[i].node, items[i]) { return false }
+            }
+            true
+        },
+        .Object { keys, values } => {
+            if node.opens != '{' { return false }
+            let last: Map<str, u64> = Map.new()
+            for i in 0..node.entries.len() { last.insert(node.entries[i].key.clone(), i) }
+            if last.len() != keys.len() { return false }
+            for i in 0..keys.len() {
+                let .Some(at) = last.get_cloned(keys[i]) else { return false }
+                if !is_same_value(node.entries[at].node, values[i]) { return false }
+            }
+            true
+        },
+        .Number(n) => if node.scalar is .Number(own) { !is_negative_zero(own.text) && js_number_text(own.text) == n.text } else { false },
+        _ => node.opens == 0 && node.scalar == v,
+    }
+}
+
+/// Whether `text` spells -0, which differs from the 0 that `JSON.stringify` makes of it.
+priv fn is_negative_zero(text: str) -> bool {
+    text.starts_with("-") && js_number_text(text) == "0"
+}
+
+/// The text of `node` once it has the value `updated`.
+priv fn edited_node(e: EditedText, node: JsonNode, updated: std.json.Value) -> str {
+    if is_same_value(node, updated) { return e.text[node.start..node.end].clone() }
+    let outer = "${e.line_break}${last_indent(e.text[..node.start])}"
+    let same_kind = updated is .Object { .. } && node.opens == '{' || updated is .List { .. } && node.opens == '['
+    if !same_kind { return laid_out(updated, e.unit, outer) }
+    let kept = kept_entries(node, updated)
+    let parts: Vec<str> = []
+    let comments = ""
+    let cursor = node.start + 1
+    let i: u64 = 0
+    for entry in node.entries {
+        let before = gap_text(e, comments, cursor, entry.start)
+        comments = ""
+        if kept[i] is .Some(key) && member_of(updated, key) is .Some(value) {
+            parts.push("$before${e.text[entry.start..entry.node.start]}${edited_node(e, entry.node, value)}${e.text[entry.node.end..entry.end]}")
+        } else if !is_js_blank(before) {
+            comments = js_trimmed_end(before)
+        }
+        cursor = if entry.end < e.text.len() && e.text.byte(entry.end) == ',' { entry.end + 1 } else { entry.end }
+        i += 1
+    }
+    let inner = "$outer${e.unit}"
+    let added = added_members(e, updated, kept, inner)
+    let tail = gap_text(e, comments, cursor, node.end - 1)
+    let note = js_trimmed_end(tail)
+    let ending = if added.is_empty() { tail[note.len()..].clone() } else { outer }
+    let comma = if !parts.is_empty() && !added.is_empty() { "," } else { "" }
+    "${e.text[node.start..node.start + 1]}${std.text.join(parts, ",")}$comma$note${std.text.join(added, ",")}$ending${e.text[node.end - 1..node.end]}"
+}
+
+/// The text from `cursor` to `end` behind the comments that a removed member left.
+priv fn gap_text(e: EditedText, comments: str, cursor: u64, end: u64) -> str {
+    let between = e.text[cursor..end]
+    let line_break: str = if comments.is_empty() || ends_line(between) { "" } else { e.line_break }
+    "$comments$line_break$between"
+}
+
+/// Whether `text` starts with blanks and a line end.
+priv fn ends_line(text: str) -> bool {
+    let rest = text[blank_end(text, 0)..]
+    rest.starts_with("\n") || rest.starts_with("\r\n")
+}
+
+/// `keptEntries`: the key in `updated` of each entry of `node` that stays. A list that gets shorter keeps
+/// the items that it still has, in their order.
+priv fn kept_entries(node: JsonNode, updated: std.json.Value) -> Vec<Option<str>> {
+    let shrinks = updated is .List { items } && items.len() < node.entries.len()
+    let out: Vec<Option<str>> = []
+    let count: u64 = 0
+    for entry in node.entries {
+        let key = if shrinks { "$count" } else { entry.key.clone() }
+        let value = member_of(updated, key)
+        let stays = value is .Some(v) && (!shrinks || is_same_value(entry.node, v))
+        if stays { count += 1 }
+        out.push(if stays { .Some(key) } else { .None })
+    }
+    out
+}
+
+/// `v[key]` when `v` has such a member or item of its own.
+priv fn member_of(v: std.json.Value, key: str) -> Option<view std.json.Value> from { v } {
+    match v {
+        .Object { .. } => v.get_view(key),
+        .List { items } => if array_index(key) is .Some(i) { if i < items.len() { .Some(items[i]) } else { .None } } else { .None },
+        _ => .None,
+    }
+}
+
+/// The members and items of `updated` that no kept entry holds, each from its line break on.
+priv fn added_members(e: EditedText, updated: std.json.Value, kept: [Option<str>], inner: str) -> Vec<str> {
+    let used: Set<str> = Set.new()
+    for key in kept {
+        if key is .Some(k) { used.insert(k.clone()) }
+    }
+    let out: Vec<str> = []
+    match updated {
+        .Object { keys, values } => for i in 0..keys.len() {
+            if !used.contains(keys[i]) { out.push("$inner${js_string(keys[i])}: ${laid_out(values[i], e.unit, inner)}") }
+        },
+        .List { items } => for i in 0..items.len() {
+            if !used.contains("$i") { out.push("$inner${laid_out(items[i], e.unit, inner)}") }
+        },
+        _ => {},
+    }
+    out
+}
+
+/// `JSON.stringify(v, null, unit)` with `line_start` in place of each line break.
+priv fn laid_out(v: std.json.Value, unit: str, line_start: str) -> str {
+    let step = if unit.len() > MAX_INDENT { unit[..MAX_INDENT].clone() } else { unit.clone() }
+    let out = ""
+    let lines = json_text(v, JsonLayout { indented: true, sorted: false }).split("\n")
+    for i in 0..lines.len() {
+        let blanks = blank_end(lines[i], 0)
+        if i > 0 { out.push(line_start) }
+        for _ in 0..blanks / JSON_INDENT.len() { out.push(step) }
+        out.push(lines[i][blanks..])
+    }
+    out
+}
+
+/// The blanks at the start of the last line of `text`.
+priv fn last_indent(text: str) -> str {
+    let start = text.len()
+    while start > 0 && text.byte(start - 1) != '\n' { start -= 1 }
+    text[start..blank_end(text, start)].clone()
+}
+
+/// The blanks at the start of the first line that has some before its text, or two spaces.
+priv fn first_indent(text: str) -> str {
+    let at: u64 = 0
+    let starts = true
+    while at < text.len() {
+        if starts {
+            let end = blank_end(text, at)
+            if end > at && end < text.len() && !has_js_space(text[end..next_char(text, end)]) { return text[at..end].clone() }
+        }
+        starts = line_break_at(text, at)
+        at = next_char(text, at)
+    }
+    JSON_INDENT.clone()
+}

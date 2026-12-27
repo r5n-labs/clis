@@ -1,0 +1,7 @@
+namespace ariadne.helper
+
+/// The other processes of the tests: one that holds or races for a lock, and one that a signal ends. It
+/// is a program of its own beside `ari`, which `scripts/test.sh` builds and no package ships.
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, ariadne.FileMode.Live, ariadne.Groups.Live, ariadne.Interrupts.Live } { ariadne.run_helper(std.os.args()) } catch { std.sys.IoError { .. } => 1 }
+}

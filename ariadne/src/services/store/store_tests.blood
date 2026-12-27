@@ -1,0 +1,265 @@
+namespace ariadne
+
+priv const RECORDED_STORE_STEPS: u64 = 250
+priv const LIVE_STORE_STEPS: u64 = 3000
+priv const MIXED_STORE_ROUNDS: u64 = 12
+priv const MIXED_STORE_STEPS: u64 = 15
+
+/// What happens to one project, one operation of the query `store` in a line.
+priv const STORE_STORY: [str; 104] = [
+    "[\"taskIds\"]",
+    "[\"readConfig\"]",
+    "[\"knowledgeIds\"]",
+    "[\"readTask\",\"a\"]",
+    "[\"defaultConfigText\"]",
+    "[\"createTaskFiles\",\"parser\",\"2026-01-05T10:00:00.000Z\",\"text\"]",
+    "[\"taskIds\"]",
+    "[\"remove\",\".ari\"]",
+    "[\"makeDirectory\",\".ari\",493]",
+    "[\"readConfig\"]",
+    "[\"listTasks\"]",
+    "[\"listKnowledge\"]",
+    "[\"put\",\".ari/config.json\",\"{\\\"pack\\\":\\\"tdd\\\"}\"]",
+    "[\"readConfig\"]",
+    "[\"createTaskFiles\",\"write-the-parser\",\"2026-01-05T10:00:00.000Z\",\"---\\ntitle: Write the parser\\nscope: [\\\"src/**\\\"]\\n---\\nText é\\n\"]",
+    "[\"createTaskFiles\",\"write-the-parser\",\"2026-01-06T10:00:00.000Z\",\"other\"]",
+    "[\"createTaskFiles\",\"Not An Id\",\"2026-01-05T10:00:00.000Z\",\"x\"]",
+    "[\"readTask\",\"write-the-parser\"]",
+    "[\"note\",\"write-the-parser\",\"First ünï\",\"2026-01-05T11:00:00.000Z\"]",
+    "[\"note\",\"write-the-parser\",\" \",\"2026-01-05T11:00:00.000Z\"]",
+    "[\"note\",\"missing\",\"text\",\"2026-01-05T11:00:00.000Z\"]",
+    "[\"note\",\"../escape\",\"text\",\"2026-01-05T11:00:00.000Z\"]",
+    "[\"failUpdate\",\"write-the-parser\",\"no\"]",
+    "[\"readRecord\",\"write-the-parser\"]",
+    "[\"put\",\".ari/tasks/no-record.md\",\"---\\ntitle: T\\n---\\n\"]",
+    "[\"put\",\".ari/tasks/bad-contract.md\",\"no front matter\"]",
+    "[\"writeRecord\",\"bad-contract\",\"2026-01-05T10:00:00.000Z\"]",
+    "[\"put\",\".ari/tasks/bad-json.md\",\"---\\ntitle: T\\nscope: [a]\\n---\\n\"]",
+    "[\"put\",\".ari/tasks/bad-json.json\",\"{\"]",
+    "[\"put\",\".ari/tasks/bad-record.md\",\"---\\ntitle: T\\nscope: [a]\\n---\\n\"]",
+    "[\"put\",\".ari/tasks/bad-record.json\",\"{\\\"id\\\":\\\"bad-record\\\"}\"]",
+    "[\"put\",\".ari/tasks/marked.md\",\"\\ufeff---\\ntitle: T\\nscope: [a]\\n---\\n\"]",
+    "[\"put\",\".ari/tasks/marked.json\",\"\\ufeff{}\"]",
+    "[\"put\",\".ari/tasks/Upper.md\",\"x\"]",
+    "[\"put\",\".ari/tasks/.md\",\"x\"]",
+    "[\"put\",\".ari/tasks/a--b.md\",\"x\"]",
+    "[\"put\",\".ari/tasks/a.b.md\",\"x\"]",
+    "[\"put\",\".ari/tasks/10.md\",\"x\"]",
+    "[\"put\",\".ari/tasks/9.md\",\"x\"]",
+    "[\"put\",\".ari/tasks/9.json\",\"x\"]",
+    "[\"makeDirectory\",\".ari/tasks/folder.md\",493]",
+    "[\"makeDirectory\",\".ari/tasks/only-folder.json/deep\",493]",
+    "[\"taskIds\"]",
+    "[\"recordIds\"]",
+    "[\"listTasks\"]",
+    "[\"remove\",\".ari/tasks/folder.md\"]",
+    "[\"listTasks\"]",
+    "[\"takenTaskIds\"]",
+    "[\"readRecord\",\"only-folder\"]",
+    "[\"createTaskFiles\",\"only-folder\",\"2026-01-05T10:00:00.000Z\",\"x\"]",
+    "[\"remove\",\".ari/tasks/only-folder.json\"]",
+    "[\"writeRecord\",\"untouched\",\"2026-01-05T10:00:00.000Z\"]",
+    "[\"writeRecord\",\"started\",\"2026-01-05T10:00:00.000Z\"]",
+    "[\"note\",\"started\",\"done something\",\"2026-01-05T11:00:00.000Z\"]",
+    "[\"put\",\".ari/tasks/unreadable.json\",\"{\"]",
+    "[\"takenTaskIds\"]",
+    "[\"createTaskFiles\",\"untouched\",\"2026-02-05T10:00:00.000Z\",\"new\"]",
+    "[\"createTaskFiles\",\"started\",\"2026-02-05T10:00:00.000Z\",\"new\"]",
+    "[\"createTaskFiles\",\"unreadable\",\"2026-02-05T10:00:00.000Z\",\"new\"]",
+    "[\"link\",\"nowhere\",\".ari/tasks/dangling.md\"]",
+    "[\"createTaskFiles\",\"dangling\",\"2026-02-05T10:00:00.000Z\",\"new\"]",
+    "[\"readTask\",\"dangling\"]",
+    "[\"link\",\"write-the-parser.json\",\".ari/tasks/linked.json\"]",
+    "[\"writeRecord\",\"linked\",\"2026-01-05T10:00:00.000Z\"]",
+    "[\"writeRecord\",\"no id\",\"2026-01-05T10:00:00.000Z\"]",
+    "[\"put\",\".ari/packs/hotfix.yaml\",\"name: hotfix\\ndescription: Smallest safe fix\\nstages:\\n  - name: fix\\n    instruction: Fix {id}.\\n    gates:\\n      - { kind: scope }\\n\"]",
+    "[\"listProjectPacks\"]",
+    "[\"put\",\".ari/packs/drawn.yaml\",\"name: drawn\\nstages:\\n  - name: draw\\n    instruction: Draw {id}.\\n    gates:\\n      - { kind: artifact, path: \\\".ari/designs/{id}.svg\\\", minBytes: 1 }\\n      - { kind: artifact, path: \\\".ari/designs/{id}-{id}.md\\\", minBytes: 1 }\\n  - name: build\\n    instruction: Build {id}.\\n    gates:\\n      - { kind: artifact, path: \\\"docs/{id}.md\\\", minBytes: 1 }\\n      - { kind: artifact, path: \\\".ari/designs/{id}.svg\\\", minBytes: 2 }\\n      - { kind: scope }\\n\"]",
+    "[\"designArtifacts\",\"drawn\",\"drawn-task\"]",
+    "[\"designArtifacts\",\"sdlc\",\"claude\"]",
+    "[\"designArtifacts\",\"tdd\",\"x\"]",
+    "[\"designArtifacts\",null,\"x\"]",
+    "[\"put\",\".ari/packs/urgent.yaml\",\"name: hotfix\\nstages: [{name: a, instruction: b, gates: [{kind: scope}]}]\"]",
+    "[\"projectPackNames\"]",
+    "[\"listProjectPacks\"]",
+    "[\"readProjectPack\",\"none\"]",
+    "[\"readProjectPack\",\"hotfix\"]",
+    "[\"writeEntry\",\"wait-for-it\",\"wait-for-it\",\"---\\nkind: gotcha\\ncreated: \\\"2026-01-05\\\"\\n---\\nWait for it.\\n\"]",
+    "[\"writeEntry\",\"wait-for-it\",\"wait-for-it\",\"---\\nkind: gotcha\\ncreated: \\\"2026-01-05\\\"\\n---\\nAgain.\\n\"]",
+    "[\"writeEntry\",\"Not A Slug\",\"x\",\"---\\nkind: gotcha\\ncreated: \\\"2026-01-05\\\"\\n---\\nAgain.\\n\"]",
+    "[\"knowledgeIds\"]",
+    "[\"listKnowledge\"]",
+    "[\"put\",\".ari/knowledge/broken.md\",\"---\\nkind: joke\\n---\\n\"]",
+    "[\"listKnowledge\"]",
+    "[\"readActive\"]",
+    "[\"clearActive\",\"a\"]",
+    "[\"writeActive\",\"second-task\",\"2026-01-05T10:00:00.000Z\"]",
+    "[\"clearActive\",\"first-task\"]",
+    "[\"readActive\"]",
+    "[\"clearActive\",\"second-task\"]",
+    "[\"readActive\"]",
+    "[\"put\",\".git/ari/active.json\",\"{\\\"task\\\":1}\"]",
+    "[\"readActive\"]",
+    "[\"clearActive\",\"a\"]",
+    "[\"put\",\".git/ari/active.json\",\"[\"]",
+    "[\"readActive\"]",
+    "[\"appendJournal\",{\"at\":\"2026-01-05T10:00:00.000Z\",\"type\":\"context\",\"task\":\"parser\",\"detail\":{\"ids\":[\"b\",\"a\"],\"10\":1,\"9\":\"x\"}}]",
+    "[\"appendJournal\",{\"at\":\"2026-01-05T10:00:00.000Z\",\"type\":\"context\",\"task\":\"No Id\",\"detail\":{}}]",
+    "[\"makeDirectory\",\".git/ari/journal\",511]",
+    "[\"put\",\".git/ari/journal/other.jsonl\",\"half a line\"]",
+    "[\"appendJournal\",{\"at\":\"2026-01-05T10:00:00.000Z\",\"type\":\"context\",\"task\":\"other\",\"detail\":{\"x\":\"é\\u2028\"}}]",
+    "[\"appendJournal\",{\"at\":\"2026-01-05T10:00:01.000Z\",\"type\":\"context\",\"task\":\"parser\",\"detail\":{}}]",
+    "[\"removeJournal\",\"nobody\"]",
+    "[\"makeDirectory\",\".git/ari\",457]",
+]
+
+priv const STORE_IDS: [str; 9] = ["a", "b", "a-b", "10", "9", "claude", "x1", "a--b", "a_b"]
+priv const STORE_FILES: [str; 12] = [
+    "{}", "{", "null", "[]", "", "\u{feff}{}", "{\"id\":\"a\"}", "---\ntitle: T\n---\n", "---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n", "---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n",
+    "name: a\nstages: [{name: s, instruction: i, gates: [{kind: scope}]}]\n", "{\"task\":\"a\",\"since\":\"now\"}",
+]
+
+/// `count` operations on few ids, so that they meet each other's files.
+priv fn thrown_acts(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let id = STORE_IDS[g.below(STORE_IDS.len)].clone()
+        let other = STORE_IDS[g.below(STORE_IDS.len)].clone()
+        let at = "2026-01-0${1 + g.below(9)}T10:00:00.000Z"
+        let file = STORE_FILES[g.below(STORE_FILES.len)].clone()
+        let event = js_object([("at", clikit.str_json(at)), ("type", clikit.str_json("context")), ("task", clikit.str_json(id)), ("detail", js_object([(other.clone(), count_json(g.below(9)))]))])
+        let words: Vec<str> = match g.below(24) {
+            0 | 1 | 2 => ["createTaskFiles", id, at, STORE_FILES[8]],
+            3 | 4 | 5 => ["note", id, other, at],
+            6 => ["failUpdate", id, "no"],
+            7 => ["writeRecord", id, at],
+            8 => ["put", ".ari/tasks/$id.md", file],
+            9 => ["put", ".ari/tasks/$id.json", file],
+            10 => ["put", ".ari/knowledge/$id.md", file],
+            11 => ["put", ".ari/packs/$id.yaml", file],
+            12 => ["put", ".git/ari/active.json", file],
+            13 => ["remove", ".ari/tasks/$id.${if g.below(2) == 0 { "md" } else { "json" }}"],
+            14 => ["remove", ".ari/${["packs", "knowledge", "tasks", "config.json"][g.below(4)]}"],
+            15 => ["writeActive", id, at],
+            16 => ["clearActive", id],
+            17 => ["readActive"],
+            18 => ["listTasks"],
+            19 => ["takenTaskIds"],
+            20 => ["listKnowledge"],
+            21 => ["listProjectPacks"],
+            22 => ["writeEntry", id, "a", STORE_FILES[9]],
+            _ => ["removeJournal", id],
+        }
+        let act: Vec<std.json.Value> = []
+        for w in words { act.push(clikit.str_json(w)) }
+        out.push(js_list(act))
+        if g.below(6) == 0 { out.push(js_list([clikit.str_json("appendJournal"), event])) }
+    }
+    out
+}
+
+/// Runs `acts` in an own copy of the empty project for each version, and compares every answer and every
+/// file that is left.
+priv fn assert_same_store(mut r: Recording, title: str, dir: str, acts: [std.json.Value], kept: bool) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
+    for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(std.path.join(root, ".ari"))? }
+    let given = given_json(theirs, js_list(acts.to_vec()))?
+    let expected = if kept { answer(mut r, title, theirs, "store", [given])? } else { reference_text(r, theirs, "store", [given])? }
+    let lines = store_lines(mine, acts)
+    for file in project_files(mine)? { lines.push(file.clone()) }
+    assert_same(title, expected, std.text.join(lines, "\n").replace(mine, "<dir>"))
+}
+
+test "store: a project goes through the same steps as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("store-files")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-store")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let story: Vec<std.json.Value> = []
+        for line in STORE_STORY { story.push(parse_js(line)?) }
+        assert_same_store(mut r, "story", dir, story, true)?
+        let g = std.rand.seeded(3)
+        assert_same_store(mut r, "steps", dir, thrown_acts(mut g, RECORDED_STORE_STEPS), true)?
+        if is_live(r) { assert_same_store(mut r, "more-steps", dir, thrown_acts(mut g, LIVE_STORE_STEPS), false)? }
+        close_recording(r)?
+    }
+}
+
+test "store: both versions take turns with one project" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = Recording { path: "", reference: std.sys.Env.var("ARIADNE_REFERENCE") ?? "", entries: [] }
+        let t = std.r#test.TempDir.with_prefix("ariadne-turns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (mixed, alone) = (std.path.join(dir, "mixed"), std.path.join(dir, "alone"))
+        for root in [mixed.clone(), alone.clone()] { std.sys.Fs.make_dir_all(std.path.join(root, ".ari"))? }
+        let g = std.rand.seeded(4)
+        for round in 0..MIXED_STORE_ROUNDS {
+            let acts = thrown_acts(mut g, MIXED_STORE_STEPS)
+            let expected = store_lines(alone, acts)
+            for file in project_files(alone)? { expected.push(file.clone()) }
+            let shown = std.text.join(expected, "\n").replace(alone, "<dir>")
+            let given = given_json(dir, js_list(acts.clone()))?
+            if round % 2 == 0 && is_live(r) {
+                assert_same("turn $round", reference_text(r, mixed, "store", [given])?, shown)
+            } else {
+                let lines = store_lines(mixed, acts)
+                for file in project_files(mixed)? { lines.push(file.clone()) }
+                assert_same("turn $round", std.text.join(lines, "\n").replace(mixed, "<dir>"), shown)
+            }
+        }
+    }
+}
+
+test "store: a record whose name is as long as a name can be is written" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-long")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let id = std.text.repeat("a", 250)
+        write_record(t.path(), new_record(id, "2026-01-05T10:00:00.000Z"))?
+        assert names_in(std.path.join(t.path(), ".ari/tasks"))? == ["$id.json"]
+    }
+}
+
+test "store: a file that is written atomically gets its mode whatever the umask, and nothing is left beside it" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-writes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "file")
+        for mode in [0o600u32, 0o666, 0o777] {
+            write_file_atomically(path, std.bytes.of_str("$mode"), AtomicWrite { mode: .Some(mode), durable: mode == 0o600 })?
+            assert clikit.mode_bits(path)?.to_u32() == mode && read_file(path)? == "$mode"
+        }
+        assert (try write_file_atomically(std.path.join(t.path(), "none/file"), [], AtomicWrite {})).is_err()
+        std.sys.Fs.make_dir_all(std.path.join(t.path(), "full/deep"))?
+        assert (try write_file_atomically(std.path.join(t.path(), "full"), [], AtomicWrite {})).is_err()
+        let taken = plain_fault("taken")
+        assert refused(try write_exclusively(path, [], taken, .Some(0o600))).message == "taken"
+        write_exclusively(std.path.join(t.path(), "own/new"), std.bytes.of_str("x"), taken, .Some(0o600))?
+        assert clikit.mode_bits(std.path.join(t.path(), "own"))? == 0o700 && clikit.mode_bits(std.path.join(t.path(), "own/new"))? == 0o600
+        assert names_in(t.path())? == ["file", "full", "own"] && names_in(std.path.join(t.path(), "own"))? == ["new"]
+    }
+}
+
+/// Lets `racers` change one record that a dead process locked, `rounds` times each.
+priv fn race_record(dir: str, racers: [LockVersion], rounds: u64) needs { Store } fails { clikit.Fault, std.sys.IoError } {
+    let (root, state, control) = (std.path.join(dir, "root"), std.path.join(dir, "state"), std.path.join(dir, "control"))
+    std.sys.Fs.make_dir_all(control)?
+    write_record(root, new_record("race", "2026-01-05T10:00:00.000Z"))?
+    put(record_lock_path(state, "race")?, GONE_PID)?
+    for i in 0..racers.len { start_background(control, "racer-$i", [lock_program(racers[i])?, "record-race", root.clone(), state.clone(), "race", "$rounds"], [])? }
+    for i in 0..racers.len { assert background_exit(control, "racer-$i")? == 0 }
+    assert read_task_record(root, "race")?.attempts == racers.len * rounds
+    assert names_in(std.path.join(state, "locks"))?.is_empty() && names_in(std.path.join(root, ".ari/tasks"))? == ["race.json"]
+}
+
+test "store: processes that change one record at once lose no change" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-records")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        race_record(std.path.join(t.path(), "blood"), [.Blood, .Blood, .Blood, .Blood], 20)?
+        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
+        race_record(std.path.join(t.path(), "both"), [.Blood, .TypeScript, .Blood, .TypeScript], 30)?
+    }
+}

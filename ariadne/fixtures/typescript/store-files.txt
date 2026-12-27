@@ -1,0 +1,853 @@
+=== story
+taskIds []
+ok []
+readConfig []
+ok {"agents":{},"checkTimeoutSeconds":300,"context":{"briefBytes":2000,"budget":6000,"journalTail":20},"hooks":{"brief":true},"knowledge":{"decayAfterTasks":25,"duplicateSimilarity":0.95,"maxBytes":60000,"maxEntryBytes":1200,"mergeSimilarity":0.75,"rehearsalTasks":10,"sleepOnStop":false},"pack":"basic","regression":{"setup":[]},"requireTask":false,"review":{"command":null},"routing":{"default":null,"review":null,"stages":{}},"run":{"branch":"ari/integration","copy":[],"retries":2,"retryDelaySeconds":60,"setup":[],"turnTimeoutSeconds":3600,"usage":{},"watchIntervalSeconds":60,"workers":1,"worktrees":".ari-worktrees"},"snapshots":{"auto":true,"keep":25},"testGlobs":["**/*.test.*","**/*.spec.*","**/*_test.*","**/*-test.{js,cjs,mjs,ts,cts,mts}","**/test-*.{js,cjs,mjs,ts,cts,mts}","**/test.{js,cjs,mjs,ts,cts,mts}","**/test_*.py","**/test/**","**/tests/**","**/__tests__/**"]}
+knowledgeIds []
+ok []
+readTask ["a"]
+refused "Task \"a\" does not exist" | "Run 'ari task' to see the tasks of this repository"
+defaultConfigText []
+ok "{\n  \"agents\": {},\n  \"checkTimeoutSeconds\": 300,\n  \"context\": {\n    \"briefBytes\": 2000,\n    \"budget\": 6000,\n    \"journalTail\": 20\n  },\n  \"hooks\": {\n    \"brief\": true\n  },\n  \"knowledge\": {\n    \"decayAfterTasks\": 25,\n    \"duplicateSimilarity\": 0.95,\n    \"maxBytes\": 60000,\n    \"maxEntryBytes\": 1200,\n    \"mergeSimilarity\": 0.75,\n    \"rehearsalTasks\": 10,\n    \"sleepOnStop\": false\n  },\n  \"pack\": \"basic\",\n  \"regression\": {\n    \"setup\": []\n  },\n  \"requireTask\": false,\n  \"review\": {\n    \"command\": null\n  },\n  \"routing\": {\n    \"default\": null,\n    \"review\": null,\n    \"stages\": {}\n  },\n  \"snapshots\": {\n    \"auto\": true,\n    \"keep\": 25\n  },\n  \"testGlobs\": [\n    \"**/*.test.*\",\n    \"**/*.spec.*\",\n    \"**/*_test.*\",\n    \"**/*-test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test-*.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test.{js,cjs,mjs,ts,cts,mts}\",\n    \"**/test_*.py\",\n    \"**/test/**\",\n    \"**/tests/**\",\n    \"**/__tests__/**\"\n  ]\n}\n"
+createTaskFiles ["parser","2026-01-05T10:00:00.000Z","text"]
+ok nothing
+taskIds []
+ok ["parser"]
+remove [".ari"]
+ok nothing
+makeDirectory [".ari",493]
+ok nothing
+readConfig []
+ok {"agents":{},"checkTimeoutSeconds":300,"context":{"briefBytes":2000,"budget":6000,"journalTail":20},"hooks":{"brief":true},"knowledge":{"decayAfterTasks":25,"duplicateSimilarity":0.95,"maxBytes":60000,"maxEntryBytes":1200,"mergeSimilarity":0.75,"rehearsalTasks":10,"sleepOnStop":false},"pack":"basic","regression":{"setup":[]},"requireTask":false,"review":{"command":null},"routing":{"default":null,"review":null,"stages":{}},"run":{"branch":"ari/integration","copy":[],"retries":2,"retryDelaySeconds":60,"setup":[],"turnTimeoutSeconds":3600,"usage":{},"watchIntervalSeconds":60,"workers":1,"worktrees":".ari-worktrees"},"snapshots":{"auto":true,"keep":25},"testGlobs":["**/*.test.*","**/*.spec.*","**/*_test.*","**/*-test.{js,cjs,mjs,ts,cts,mts}","**/test-*.{js,cjs,mjs,ts,cts,mts}","**/test.{js,cjs,mjs,ts,cts,mts}","**/test_*.py","**/test/**","**/tests/**","**/__tests__/**"]}
+listTasks []
+ok {"invalid":[],"tasks":[]}
+listKnowledge []
+ok []
+put [".ari/config.json","{\"pack\":\"tdd\"}"]
+ok nothing
+readConfig []
+ok {"agents":{},"checkTimeoutSeconds":300,"context":{"briefBytes":2000,"budget":6000,"journalTail":20},"hooks":{"brief":true},"knowledge":{"decayAfterTasks":25,"duplicateSimilarity":0.95,"maxBytes":60000,"maxEntryBytes":1200,"mergeSimilarity":0.75,"rehearsalTasks":10,"sleepOnStop":false},"pack":"tdd","regression":{"setup":[]},"requireTask":false,"review":{"command":null},"routing":{"default":null,"review":null,"stages":{}},"run":{"branch":"ari/integration","copy":[],"retries":2,"retryDelaySeconds":60,"setup":[],"turnTimeoutSeconds":3600,"usage":{},"watchIntervalSeconds":60,"workers":1,"worktrees":".ari-worktrees"},"snapshots":{"auto":true,"keep":25},"testGlobs":["**/*.test.*","**/*.spec.*","**/*_test.*","**/*-test.{js,cjs,mjs,ts,cts,mts}","**/test-*.{js,cjs,mjs,ts,cts,mts}","**/test.{js,cjs,mjs,ts,cts,mts}","**/test_*.py","**/test/**","**/tests/**","**/__tests__/**"]}
+createTaskFiles ["write-the-parser","2026-01-05T10:00:00.000Z","---\ntitle: Write the parser\nscope: [\"src/**\"]\n---\nText é\n"]
+ok nothing
+createTaskFiles ["write-the-parser","2026-01-06T10:00:00.000Z","other"]
+refused "Task \"write-the-parser\" already exists at .ari/tasks/write-the-parser.md" | "Run 'ari task'"
+createTaskFiles ["Not An Id","2026-01-05T10:00:00.000Z","x"]
+refused "\"Not An Id\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+readTask ["write-the-parser"]
+ok {"contractText":"---\ntitle: Write the parser\nscope: [\"src/**\"]\n---\nText é\n","task":{"contract":{"body":"Text é","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"write-the-parser","invariants":[],"lock":[],"pack":"tdd","scope":["src/**"],"title":"Write the parser"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"write-the-parser","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}}
+note ["write-the-parser","First ünï","2026-01-05T11:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"write-the-parser","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-05T11:00:00.000Z","promoted":false,"text":"First ünï"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+note ["write-the-parser"," ","2026-01-05T11:00:00.000Z"]
+refused "A note needs text" | "Pass the note text as an argument"
+note ["missing","text","2026-01-05T11:00:00.000Z"]
+refused "Task \"missing\" has a contract but no record at .ari/tasks/missing.json" | "Restore .ari/tasks/missing.json from git; only ari writes it"
+note ["../escape","text","2026-01-05T11:00:00.000Z"]
+refused "\"../escape\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+failUpdate ["write-the-parser","no"]
+refused "no"
+readRecord ["write-the-parser"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"write-the-parser","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-05T11:00:00.000Z","promoted":false,"text":"First ünï"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+put [".ari/tasks/no-record.md","---\ntitle: T\n---\n"]
+ok nothing
+put [".ari/tasks/bad-contract.md","no front matter"]
+ok nothing
+writeRecord ["bad-contract","2026-01-05T10:00:00.000Z"]
+ok nothing
+put [".ari/tasks/bad-json.md","---\ntitle: T\nscope: [a]\n---\n"]
+ok nothing
+put [".ari/tasks/bad-json.json","{"]
+ok nothing
+put [".ari/tasks/bad-record.md","---\ntitle: T\nscope: [a]\n---\n"]
+ok nothing
+put [".ari/tasks/bad-record.json","{\"id\":\"bad-record\"}"]
+ok nothing
+put [".ari/tasks/marked.md","﻿---\ntitle: T\nscope: [a]\n---\n"]
+ok nothing
+put [".ari/tasks/marked.json","﻿{}"]
+ok nothing
+put [".ari/tasks/Upper.md","x"]
+ok nothing
+put [".ari/tasks/.md","x"]
+ok nothing
+put [".ari/tasks/a--b.md","x"]
+ok nothing
+put [".ari/tasks/a.b.md","x"]
+ok nothing
+put [".ari/tasks/10.md","x"]
+ok nothing
+put [".ari/tasks/9.md","x"]
+ok nothing
+put [".ari/tasks/9.json","x"]
+ok nothing
+makeDirectory [".ari/tasks/folder.md",493]
+ok nothing
+makeDirectory [".ari/tasks/only-folder.json/deep",493]
+ok nothing
+taskIds []
+ok ["10","9","bad-contract","bad-json","bad-record","folder","marked","no-record","write-the-parser"]
+recordIds []
+ok ["9","bad-contract","bad-json","bad-record","marked","only-folder","write-the-parser"]
+listTasks []
+refused "EISDIR: illegal operation on a directory, read"
+remove [".ari/tasks/folder.md"]
+ok nothing
+listTasks []
+ok {"invalid":[{"hint":"Fix the front matter of .ari/tasks/10.md","id":"10","problem":"Invalid contract \"10\": the file must start with a \"---\" line that opens the front matter"},{"hint":"Fix the front matter of .ari/tasks/9.md","id":"9","problem":"Invalid contract \"9\": the file must start with a \"---\" line that opens the front matter"},{"hint":"Fix the front matter of .ari/tasks/bad-contract.md","id":"bad-contract","problem":"Invalid contract \"bad-contract\": the file must start with a \"---\" line that opens the front matter"},{"hint":"Restore .ari/tasks/bad-json.json from git; only ari writes it","id":"bad-json","problem":".ari/tasks/bad-json.json is not valid JSON (<reason>)"},{"hint":"Restore .ari/tasks/bad-record.json from git; only ari writes it","id":"bad-record","problem":"Invalid task record \"bad-record\": approvals must be a list"},{"hint":"Restore .ari/tasks/marked.json from git; only ari writes it","id":"marked","problem":".ari/tasks/marked.json is not valid JSON (<reason>)"},{"hint":"Fix the front matter of .ari/tasks/no-record.md","id":"no-record","problem":"Invalid contract \"no-record\": scope is required"}],"tasks":[{"contract":{"body":"Text é","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"write-the-parser","invariants":[],"lock":[],"pack":"tdd","scope":["src/**"],"title":"Write the parser"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"write-the-parser","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-05T11:00:00.000Z","promoted":false,"text":"First ünï"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}]}
+takenTaskIds []
+refused "EISDIR: illegal operation on a directory, read"
+readRecord ["only-folder"]
+refused "EISDIR: illegal operation on a directory, read"
+createTaskFiles ["only-folder","2026-01-05T10:00:00.000Z","x"]
+refused "EISDIR: illegal operation on a directory, read"
+remove [".ari/tasks/only-folder.json"]
+ok nothing
+writeRecord ["untouched","2026-01-05T10:00:00.000Z"]
+ok nothing
+writeRecord ["started","2026-01-05T10:00:00.000Z"]
+ok nothing
+note ["started","done something","2026-01-05T11:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"started","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-05T11:00:00.000Z","promoted":false,"text":"done something"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+put [".ari/tasks/unreadable.json","{"]
+ok nothing
+takenTaskIds []
+ok ["10","9","bad-contract","bad-json","bad-record","marked","no-record","write-the-parser","started","unreadable"]
+createTaskFiles ["untouched","2026-02-05T10:00:00.000Z","new"]
+ok nothing
+createTaskFiles ["started","2026-02-05T10:00:00.000Z","new"]
+refused "Task \"started\" already exists at .ari/tasks/started.md" | "Run 'ari task'"
+createTaskFiles ["unreadable","2026-02-05T10:00:00.000Z","new"]
+refused "Task \"unreadable\" already exists at .ari/tasks/unreadable.md" | "Run 'ari task'"
+link ["nowhere",".ari/tasks/dangling.md"]
+ok nothing
+createTaskFiles ["dangling","2026-02-05T10:00:00.000Z","new"]
+refused "Task \"dangling\" already exists at .ari/tasks/dangling.md" | "Run 'ari task'"
+readTask ["dangling"]
+refused "Task \"dangling\" does not exist" | "Run 'ari task' to see the tasks of this repository"
+link ["write-the-parser.json",".ari/tasks/linked.json"]
+ok nothing
+writeRecord ["linked","2026-01-05T10:00:00.000Z"]
+ok nothing
+writeRecord ["no id","2026-01-05T10:00:00.000Z"]
+refused "\"no id\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+put [".ari/packs/hotfix.yaml","name: hotfix\ndescription: Smallest safe fix\nstages:\n  - name: fix\n    instruction: Fix {id}.\n    gates:\n      - { kind: scope }\n"]
+ok nothing
+listProjectPacks []
+ok [{"description":"Smallest safe fix","name":"hotfix","stages":[{"gates":[{"kind":"scope"}],"instruction":"Fix {id}.","name":"fix"}]}]
+put [".ari/packs/drawn.yaml","name: drawn\nstages:\n  - name: draw\n    instruction: Draw {id}.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.svg\", minBytes: 1 }\n      - { kind: artifact, path: \".ari/designs/{id}-{id}.md\", minBytes: 1 }\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: artifact, path: \"docs/{id}.md\", minBytes: 1 }\n      - { kind: artifact, path: \".ari/designs/{id}.svg\", minBytes: 2 }\n      - { kind: scope }\n"]
+ok nothing
+designArtifacts ["drawn","drawn-task"]
+ok [".ari/designs/drawn-task.svg",".ari/designs/drawn-task-drawn-task.md"]
+designArtifacts ["sdlc","claude"]
+ok [".ari/designs/claude.md"]
+designArtifacts ["tdd","x"]
+ok []
+designArtifacts [null,"x"]
+ok []
+put [".ari/packs/urgent.yaml","name: hotfix\nstages: [{name: a, instruction: b, gates: [{kind: scope}]}]"]
+ok nothing
+projectPackNames []
+ok ["drawn","hotfix","urgent"]
+listProjectPacks []
+refused ".ari/packs/urgent.yaml declares the pack \"hotfix\"" | "Rename the file to hotfix.yaml or fix its name"
+readProjectPack ["none"]
+refused "ENOENT: no such file or directory, open '<dir>/.ari/packs/none.yaml'"
+readProjectPack ["hotfix"]
+ok {"description":"Smallest safe fix","name":"hotfix","stages":[{"gates":[{"kind":"scope"}],"instruction":"Fix {id}.","name":"fix"}]}
+writeEntry ["wait-for-it","wait-for-it","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nWait for it.\n"]
+ok nothing
+writeEntry ["wait-for-it","wait-for-it","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nAgain.\n"]
+refused "Knowledge entry <dir>/.ari/knowledge/wait-for-it.md already exists"
+writeEntry ["Not A Slug","x","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nAgain.\n"]
+refused "Knowledge entry id \"Not A Slug\" is not a slug"
+knowledgeIds []
+ok ["wait-for-it"]
+listKnowledge []
+ok [{"created":"2026-01-05","id":"wait-for-it","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Wait for it."}]
+put [".ari/knowledge/broken.md","---\nkind: joke\n---\n"]
+ok nothing
+listKnowledge []
+refused "Invalid knowledge entry \"broken\": created is required" | "Restore .ari/knowledge/broken.md from git"
+readActive []
+ok null
+clearActive ["a"]
+ok nothing
+writeActive ["second-task","2026-01-05T10:00:00.000Z"]
+ok nothing
+clearActive ["first-task"]
+ok nothing
+readActive []
+ok {"since":"2026-01-05T10:00:00.000Z","task":"second-task"}
+clearActive ["second-task"]
+ok nothing
+readActive []
+ok null
+put [".git/ari/active.json","{\"task\":1}"]
+ok nothing
+readActive []
+refused "Invalid active task pointer: since must be a string" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+clearActive ["a"]
+refused "Invalid active task pointer: since must be a string" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+put [".git/ari/active.json","["]
+ok nothing
+readActive []
+refused "<dir>/.git/ari/active.json is not valid JSON (<reason>)" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+appendJournal [{"at":"2026-01-05T10:00:00.000Z","type":"context","task":"parser","detail":{"9":"x","10":1,"ids":["b","a"]}}]
+ok nothing
+appendJournal [{"at":"2026-01-05T10:00:00.000Z","type":"context","task":"No Id","detail":{}}]
+refused "\"No Id\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+makeDirectory [".git/ari/journal",511]
+ok nothing
+put [".git/ari/journal/other.jsonl","half a line"]
+ok nothing
+appendJournal [{"at":"2026-01-05T10:00:00.000Z","type":"context","task":"other","detail":{"x":"é "}}]
+ok nothing
+appendJournal [{"at":"2026-01-05T10:00:01.000Z","type":"context","task":"parser","detail":{}}]
+ok nothing
+removeJournal ["nobody"]
+ok nothing
+makeDirectory [".git/ari",457]
+ok nothing
+.ari/config.json open "{\"pack\":\"tdd\"}"
+.ari/knowledge open directory
+.ari/knowledge/broken.md open "---\nkind: joke\n---\n"
+.ari/knowledge/wait-for-it.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWait for it.\n"
+.ari/packs open directory
+.ari/packs/drawn.yaml open "name: drawn\nstages:\n  - name: draw\n    instruction: Draw {id}.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.svg\", minBytes: 1 }\n      - { kind: artifact, path: \".ari/designs/{id}-{id}.md\", minBytes: 1 }\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: artifact, path: \"docs/{id}.md\", minBytes: 1 }\n      - { kind: artifact, path: \".ari/designs/{id}.svg\", minBytes: 2 }\n      - { kind: scope }\n"
+.ari/packs/hotfix.yaml open "name: hotfix\ndescription: Smallest safe fix\nstages:\n  - name: fix\n    instruction: Fix {id}.\n    gates:\n      - { kind: scope }\n"
+.ari/packs/urgent.yaml open "name: hotfix\nstages: [{name: a, instruction: b, gates: [{kind: scope}]}]"
+.ari/tasks open directory
+.ari/tasks/.md open "x"
+.ari/tasks/10.md open "x"
+.ari/tasks/9.json open "x"
+.ari/tasks/9.md open "x"
+.ari/tasks/Upper.md open "x"
+.ari/tasks/a--b.md open "x"
+.ari/tasks/a.b.md open "x"
+.ari/tasks/bad-contract.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"bad-contract\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/bad-contract.md open "no front matter"
+.ari/tasks/bad-json.json open "{"
+.ari/tasks/bad-json.md open "---\ntitle: T\nscope: [a]\n---\n"
+.ari/tasks/bad-record.json open "{\"id\":\"bad-record\"}"
+.ari/tasks/bad-record.md open "---\ntitle: T\nscope: [a]\n---\n"
+.ari/tasks/dangling.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-02-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"dangling\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/dangling.md link nowhere
+.ari/tasks/linked.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"linked\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/marked.json open "﻿{}"
+.ari/tasks/marked.md open "﻿---\ntitle: T\nscope: [a]\n---\n"
+.ari/tasks/no-record.md open "---\ntitle: T\n---\n"
+.ari/tasks/started.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"started\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T11:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"done something\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/unreadable.json open "{"
+.ari/tasks/untouched.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-02-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"untouched\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/untouched.md open "new"
+.ari/tasks/write-the-parser.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"write-the-parser\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T11:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"First ünï\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/write-the-parser.md open "---\ntitle: Write the parser\nscope: [\"src/**\"]\n---\nText é\n"
+.git/ari open directory
+.git/ari/active.json open "["
+.git/ari/journal private directory
+.git/ari/journal/other.jsonl private "half a line{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"x\":\"é \"},\"task\":\"other\",\"type\":\"context\"}\n"
+.git/ari/journal/parser.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"9\":\"x\",\"10\":1,\"ids\":[\"b\",\"a\"]},\"task\":\"parser\",\"type\":\"context\"}\n{\"at\":\"2026-01-05T10:00:01.000Z\",\"detail\":{},\"task\":\"parser\",\"type\":\"context\"}\n"
+.git/ari/locks open directory
+=== steps
+writeRecord ["a","2026-01-04T10:00:00.000Z"]
+ok nothing
+appendJournal [{"at":"2026-01-04T10:00:00.000Z","type":"context","task":"a","detail":{"10":0}}]
+ok nothing
+note ["9","claude","2026-01-07T10:00:00.000Z"]
+refused "Task \"9\" has a contract but no record at .ari/tasks/9.json" | "Restore .ari/tasks/9.json from git; only ari writes it"
+remove [".ari/tasks/9.md"]
+ok nothing
+appendJournal [{"at":"2026-01-08T10:00:00.000Z","type":"context","task":"9","detail":{"x1":2}}]
+ok nothing
+note ["a","9","2026-01-09T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-04T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"a","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-09T10:00:00.000Z","promoted":false,"text":"9"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+writeRecord ["a_b","2026-01-01T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+createTaskFiles ["a_b","2026-01-09T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+note ["a_b","9","2026-01-05T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+removeJournal ["claude"]
+ok nothing
+writeActive ["a","2026-01-08T10:00:00.000Z"]
+ok nothing
+put [".ari/packs/9.yaml",""]
+ok nothing
+writeEntry ["x1","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+removeJournal ["a"]
+ok nothing
+removeJournal ["a--b"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+put [".ari/tasks/9.json","{"]
+ok nothing
+appendJournal [{"at":"2026-01-01T10:00:00.000Z","type":"context","task":"9","detail":{"a":8}}]
+ok nothing
+createTaskFiles ["x1","2026-01-03T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"x1","detail":{"a-b":6}}]
+ok nothing
+note ["b","10","2026-01-09T10:00:00.000Z"]
+refused "Task \"b\" has a contract but no record at .ari/tasks/b.json" | "Restore .ari/tasks/b.json from git; only ari writes it"
+put [".git/ari/active.json","{"]
+ok nothing
+writeActive ["a--b","2026-01-06T10:00:00.000Z"]
+ok nothing
+createTaskFiles ["10","2026-01-07T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+writeRecord ["a-b","2026-01-02T10:00:00.000Z"]
+ok nothing
+appendJournal [{"at":"2026-01-02T10:00:00.000Z","type":"context","task":"a-b","detail":{"9":4}}]
+ok nothing
+createTaskFiles ["b","2026-01-05T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+appendJournal [{"at":"2026-01-05T10:00:00.000Z","type":"context","task":"b","detail":{"9":2}}]
+ok nothing
+note ["a","9","2026-01-08T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-04T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"a","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-09T10:00:00.000Z","promoted":false,"text":"9"},{"at":"2026-01-08T10:00:00.000Z","promoted":false,"text":"9"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+writeEntry ["a_b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+refused "Knowledge entry id \"a_b\" is not a slug"
+note ["x1","a","2026-01-05T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"x1","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-05T10:00:00.000Z","promoted":false,"text":"a"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+note ["9","9","2026-01-07T10:00:00.000Z"]
+refused ".ari/tasks/9.json is not valid JSON (<reason>)" | "Restore .ari/tasks/9.json from git; only ari writes it"
+readActive []
+ok {"since":"2026-01-06T10:00:00.000Z","task":"a--b"}
+removeJournal ["a_b"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+createTaskFiles ["x1","2026-01-09T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"x1\" already exists at .ari/tasks/x1.md" | "Run 'ari task'"
+remove [".ari/config.json"]
+ok nothing
+put [".ari/tasks/claude.md","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+put [".ari/tasks/a.md","{\"id\":\"a\"}"]
+ok nothing
+note ["9","a--b","2026-01-06T10:00:00.000Z"]
+refused ".ari/tasks/9.json is not valid JSON (<reason>)" | "Restore .ari/tasks/9.json from git; only ari writes it"
+put [".ari/packs/b.yaml","null"]
+ok nothing
+listTasks []
+ok {"invalid":[{"hint":"Fix the front matter of .ari/tasks/a.md","id":"a","problem":"Invalid contract \"a\": the file must start with a \"---\" line that opens the front matter"},{"hint":"Fix the front matter of .ari/tasks/claude.md","id":"claude","problem":"Invalid contract \"claude\": front matter has unknown key \"kind\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget"}],"tasks":[{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"10","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-07T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"10","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"x1","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"x1","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-05T10:00:00.000Z","promoted":false,"text":"a"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}]}
+remove [".ari/tasks"]
+ok nothing
+takenTaskIds []
+ok []
+clearActive ["a"]
+ok nothing
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"a","detail":{"b":6}}]
+ok nothing
+writeEntry ["b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+remove [".ari/config.json"]
+ok nothing
+put [".ari/tasks/b.json","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+createTaskFiles ["10","2026-01-03T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+put [".ari/knowledge/9.md","---\ntitle: T\n---\n"]
+ok nothing
+remove [".ari/tasks/x1.json"]
+ok nothing
+note ["9","a-b","2026-01-03T10:00:00.000Z"]
+refused "Task \"9\" has a contract but no record at .ari/tasks/9.json" | "Restore .ari/tasks/9.json from git; only ari writes it"
+put [".ari/tasks/a_b.json","name: a\nstages: [{name: s, instruction: i, gates: [{kind: scope}]}]\n"]
+ok nothing
+writeActive ["a-b","2026-01-02T10:00:00.000Z"]
+ok nothing
+appendJournal [{"at":"2026-01-02T10:00:00.000Z","type":"context","task":"a-b","detail":{"a-b":6}}]
+ok nothing
+note ["9","b","2026-01-09T10:00:00.000Z"]
+refused "Task \"9\" has a contract but no record at .ari/tasks/9.json" | "Restore .ari/tasks/9.json from git; only ari writes it"
+listProjectPacks []
+refused "Invalid .ari/packs/9.yaml: pack must be an object" | "Fix the pack file; see the packs section of the Ariadne design"
+appendJournal [{"at":"2026-01-05T10:00:00.000Z","type":"context","task":"9","detail":{"a_b":7}}]
+ok nothing
+note ["a_b","9","2026-01-06T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+clearActive ["a_b"]
+ok nothing
+put [".ari/packs/9.yaml","{\"task\":\"a\",\"since\":\"now\"}"]
+ok nothing
+note ["a-b","a_b","2026-01-08T10:00:00.000Z"]
+refused "Task \"a-b\" has a contract but no record at .ari/tasks/a-b.json" | "Restore .ari/tasks/a-b.json from git; only ari writes it"
+appendJournal [{"at":"2026-01-08T10:00:00.000Z","type":"context","task":"a-b","detail":{"a_b":7}}]
+ok nothing
+put [".ari/packs/x1.yaml","{"]
+ok nothing
+appendJournal [{"at":"2026-01-06T10:00:00.000Z","type":"context","task":"x1","detail":{"9":0}}]
+ok nothing
+remove [".ari/tasks/10.md"]
+ok nothing
+put [".ari/tasks/9.md","---\ntitle: T\n---\n"]
+ok nothing
+note ["a--b","a--b","2026-01-06T10:00:00.000Z"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+clearActive ["9"]
+ok nothing
+remove [".ari/tasks/9.json"]
+ok nothing
+put [".ari/tasks/b.json","name: a\nstages: [{name: s, instruction: i, gates: [{kind: scope}]}]\n"]
+ok nothing
+note ["a-b","b","2026-01-03T10:00:00.000Z"]
+refused "Task \"a-b\" has a contract but no record at .ari/tasks/a-b.json" | "Restore .ari/tasks/a-b.json from git; only ari writes it"
+writeRecord ["b","2026-01-08T10:00:00.000Z"]
+ok nothing
+createTaskFiles ["a-b","2026-01-04T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+writeRecord ["x1","2026-01-04T10:00:00.000Z"]
+ok nothing
+note ["9","a-b","2026-01-04T10:00:00.000Z"]
+refused "Task \"9\" has a contract but no record at .ari/tasks/9.json" | "Restore .ari/tasks/9.json from git; only ari writes it"
+note ["10","x1","2026-01-03T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"10","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-03T10:00:00.000Z","promoted":false,"text":"x1"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+createTaskFiles ["b","2026-01-08T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+writeEntry ["a-b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+put [".git/ari/active.json","[]"]
+ok nothing
+clearActive ["claude"]
+refused "Invalid active task pointer: pointer must be an object" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+note ["a_b","9","2026-01-01T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+appendJournal [{"at":"2026-01-01T10:00:00.000Z","type":"context","task":"a_b","detail":{"9":6}}]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+createTaskFiles ["x1","2026-01-03T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+listTasks []
+ok {"invalid":[{"hint":"Fix the front matter of .ari/tasks/9.md","id":"9","problem":"Invalid contract \"9\": scope is required"}],"tasks":[{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"a-b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-04T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"a-b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-08T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"x1","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"x1","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}]}
+clearActive ["a"]
+refused "Invalid active task pointer: pointer must be an object" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+put [".git/ari/active.json","{"]
+ok nothing
+writeRecord ["9","2026-01-03T10:00:00.000Z"]
+ok nothing
+takenTaskIds []
+ok ["9","a-b","b","x1","10"]
+failUpdate ["b","no"]
+refused "no"
+removeJournal ["a_b"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+put [".ari/tasks/a.json","{}"]
+ok nothing
+removeJournal ["9"]
+ok nothing
+put [".ari/tasks/9.json","name: a\nstages: [{name: s, instruction: i, gates: [{kind: scope}]}]\n"]
+ok nothing
+writeActive ["9","2026-01-04T10:00:00.000Z"]
+ok nothing
+createTaskFiles ["9","2026-01-04T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"9\" already exists at .ari/tasks/9.md" | "Run 'ari task'"
+appendJournal [{"at":"2026-01-04T10:00:00.000Z","type":"context","task":"9","detail":{"claude":5}}]
+ok nothing
+createTaskFiles ["10","2026-01-04T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"10\" already exists at .ari/tasks/10.md" | "Run 'ari task'"
+writeActive ["10","2026-01-07T10:00:00.000Z"]
+ok nothing
+clearActive ["a-b"]
+ok nothing
+removeJournal ["a--b"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+createTaskFiles ["x1","2026-01-09T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"x1\" already exists at .ari/tasks/x1.md" | "Run 'ari task'"
+listProjectPacks []
+refused "Invalid .ari/packs/9.yaml: pack has unknown key \"task\"; expected name, description, stages" | "Fix the pack file; see the packs section of the Ariadne design"
+writeRecord ["b","2026-01-08T10:00:00.000Z"]
+ok nothing
+appendJournal [{"at":"2026-01-08T10:00:00.000Z","type":"context","task":"b","detail":{"b":4}}]
+ok nothing
+note ["9","b","2026-01-05T10:00:00.000Z"]
+refused ".ari/tasks/9.json is not valid JSON (<reason>)" | "Restore .ari/tasks/9.json from git; only ari writes it"
+remove [".ari/packs"]
+ok nothing
+writeActive ["x1","2026-01-08T10:00:00.000Z"]
+ok nothing
+listProjectPacks []
+ok []
+readActive []
+ok {"since":"2026-01-08T10:00:00.000Z","task":"x1"}
+clearActive ["claude"]
+ok nothing
+takenTaskIds []
+ok ["9","a-b","b","x1","10","a"]
+writeRecord ["x1","2026-01-08T10:00:00.000Z"]
+ok nothing
+remove [".ari/packs"]
+ok nothing
+note ["a-b","a--b","2026-01-06T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-04T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"a-b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-06T10:00:00.000Z","promoted":false,"text":"a--b"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+writeRecord ["a-b","2026-01-01T10:00:00.000Z"]
+ok nothing
+note ["a","9","2026-01-04T10:00:00.000Z"]
+refused "Invalid task record \"a\": approvals must be a list" | "Restore .ari/tasks/a.json from git; only ari writes it"
+put [".ari/tasks/a--b.md","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+put [".ari/tasks/claude.md","---\ntitle: T\n---\n"]
+ok nothing
+createTaskFiles ["a--b","2026-01-06T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+put [".ari/tasks/claude.md","null"]
+ok nothing
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"claude","detail":{"a":5}}]
+ok nothing
+listTasks []
+ok {"invalid":[{"hint":"Fix the front matter of .ari/tasks/9.md","id":"9","problem":"Invalid contract \"9\": scope is required"},{"hint":"Fix the front matter of .ari/tasks/claude.md","id":"claude","problem":"Invalid contract \"claude\": the file must start with a \"---\" line that opens the front matter"}],"tasks":[{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"a-b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-01T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"a-b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-08T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"x1","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-08T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"x1","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}]}
+failUpdate ["a-b","no"]
+refused "no"
+put [".ari/tasks/10.md","name: a\nstages: [{name: s, instruction: i, gates: [{kind: scope}]}]\n"]
+ok nothing
+put [".ari/tasks/9.json","{"]
+ok nothing
+appendJournal [{"at":"2026-01-05T10:00:00.000Z","type":"context","task":"9","detail":{"9":6}}]
+ok nothing
+createTaskFiles ["claude","2026-01-08T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"claude\" already exists at .ari/tasks/claude.md" | "Run 'ari task'"
+createTaskFiles ["claude","2026-01-07T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"claude\" already exists at .ari/tasks/claude.md" | "Run 'ari task'"
+readActive []
+ok {"since":"2026-01-08T10:00:00.000Z","task":"x1"}
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"b","detail":{"x1":7}}]
+ok nothing
+note ["a","a--b","2026-01-08T10:00:00.000Z"]
+refused "Invalid task record \"a\": approvals must be a list" | "Restore .ari/tasks/a.json from git; only ari writes it"
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+listTasks []
+ok {"invalid":[{"hint":"Fix the front matter of .ari/tasks/10.md","id":"10","problem":"Invalid contract \"10\": the file must start with a \"---\" line that opens the front matter"},{"hint":"Fix the front matter of .ari/tasks/9.md","id":"9","problem":"Invalid contract \"9\": scope is required"},{"hint":"Fix the front matter of .ari/tasks/claude.md","id":"claude","problem":"Invalid contract \"claude\": the file must start with a \"---\" line that opens the front matter"}],"tasks":[{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"a-b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-01T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"a-b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-08T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"x1","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-08T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"x1","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}]}
+put [".ari/tasks/a-b.json","{"]
+ok nothing
+createTaskFiles ["a_b","2026-01-04T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+note ["a_b","a-b","2026-01-08T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+removeJournal ["9"]
+ok nothing
+note ["b","claude","2026-01-08T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-08T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-08T10:00:00.000Z","promoted":false,"text":"claude"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+createTaskFiles ["a-b","2026-01-04T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"a-b\" already exists at .ari/tasks/a-b.md" | "Run 'ari task'"
+put [".git/ari/active.json","{\"task\":\"a\",\"since\":\"now\"}"]
+ok nothing
+put [".git/ari/active.json","[]"]
+ok nothing
+remove [".ari/tasks/x1.md"]
+ok nothing
+note ["a-b","a--b","2026-01-07T10:00:00.000Z"]
+refused ".ari/tasks/a-b.json is not valid JSON (<reason>)" | "Restore .ari/tasks/a-b.json from git; only ari writes it"
+writeEntry ["a--b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+refused "Knowledge entry id \"a--b\" is not a slug"
+appendJournal [{"at":"2026-01-09T10:00:00.000Z","type":"context","task":"a--b","detail":{"a":1}}]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+failUpdate ["a--b","no"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+note ["a_b","10","2026-01-05T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+takenTaskIds []
+ok ["10","9","a-b","b","claude","a"]
+put [".git/ari/active.json","{\"task\":\"a\",\"since\":\"now\"}"]
+ok nothing
+writeRecord ["a_b","2026-01-09T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+note ["10","a","2026-01-02T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"10","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-03T10:00:00.000Z","promoted":false,"text":"x1"},{"at":"2026-01-02T10:00:00.000Z","promoted":false,"text":"a"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+writeActive ["x1","2026-01-01T10:00:00.000Z"]
+ok nothing
+listProjectPacks []
+ok []
+writeRecord ["a_b","2026-01-04T10:00:00.000Z"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+appendJournal [{"at":"2026-01-04T10:00:00.000Z","type":"context","task":"a_b","detail":{"a":6}}]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+createTaskFiles ["a","2026-01-01T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"a\" already exists at .ari/tasks/a.md" | "Run 'ari task'"
+failUpdate ["x1","no"]
+refused "no"
+appendJournal [{"at":"2026-01-07T10:00:00.000Z","type":"context","task":"x1","detail":{"a--b":2}}]
+ok nothing
+writeRecord ["a--b","2026-01-08T10:00:00.000Z"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+put [".git/ari/active.json","null"]
+ok nothing
+remove [".ari/tasks/a_b.md"]
+ok nothing
+clearActive ["claude"]
+refused "Invalid active task pointer: pointer must be an object" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+createTaskFiles ["a","2026-01-01T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"a\" already exists at .ari/tasks/a.md" | "Run 'ari task'"
+createTaskFiles ["b","2026-01-03T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"b\" already exists at .ari/tasks/b.md" | "Run 'ari task'"
+put [".ari/packs/a.yaml","---\ntitle: T\n---\n"]
+ok nothing
+clearActive ["a"]
+refused "Invalid active task pointer: pointer must be an object" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+appendJournal [{"at":"2026-01-08T10:00:00.000Z","type":"context","task":"a","detail":{"10":5}}]
+ok nothing
+put [".ari/tasks/a--b.md","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+createTaskFiles ["a--b","2026-01-05T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+failUpdate ["10","no"]
+refused "no"
+createTaskFiles ["a_b","2026-01-07T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+appendJournal [{"at":"2026-01-07T10:00:00.000Z","type":"context","task":"a_b","detail":{"a":5}}]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+writeActive ["10","2026-01-02T10:00:00.000Z"]
+ok nothing
+writeEntry ["a--b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+refused "Knowledge entry id \"a--b\" is not a slug"
+appendJournal [{"at":"2026-01-08T10:00:00.000Z","type":"context","task":"a--b","detail":{"10":6}}]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+createTaskFiles ["a","2026-01-05T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"a\" already exists at .ari/tasks/a.md" | "Run 'ari task'"
+writeActive ["9","2026-01-06T10:00:00.000Z"]
+ok nothing
+failUpdate ["10","no"]
+refused "no"
+remove [".ari/config.json"]
+ok nothing
+put [".ari/tasks/9.md","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+put [".ari/tasks/a-b.md","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+listTasks []
+ok {"invalid":[{"hint":"Fix the front matter of .ari/tasks/10.md","id":"10","problem":"Invalid contract \"10\": the file must start with a \"---\" line that opens the front matter"},{"hint":"Fix the front matter of .ari/tasks/9.md","id":"9","problem":"Invalid contract \"9\": front matter has unknown key \"kind\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget"},{"hint":"Restore .ari/tasks/a-b.json from git; only ari writes it","id":"a-b","problem":".ari/tasks/a-b.json is not valid JSON (<reason>)"},{"hint":"Fix the front matter of .ari/tasks/claude.md","id":"claude","problem":"Invalid contract \"claude\": the file must start with a \"---\" line that opens the front matter"}],"tasks":[{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"b","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-08T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-08T10:00:00.000Z","promoted":false,"text":"claude"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}]}
+remove [".ari/tasks"]
+ok nothing
+removeJournal ["10"]
+ok nothing
+remove [".ari/tasks/a--b.md"]
+ok nothing
+appendJournal [{"at":"2026-01-08T10:00:00.000Z","type":"context","task":"a--b","detail":{"a--b":7}}]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+writeActive ["a_b","2026-01-09T10:00:00.000Z"]
+ok nothing
+appendJournal [{"at":"2026-01-09T10:00:00.000Z","type":"context","task":"a_b","detail":{"x1":6}}]
+refused "\"a_b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+writeEntry ["b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+refused "Knowledge entry <dir>/.ari/knowledge/b.md already exists"
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+takenTaskIds []
+ok []
+appendJournal [{"at":"2026-01-02T10:00:00.000Z","type":"context","task":"b","detail":{"a--b":6}}]
+ok nothing
+listTasks []
+ok {"invalid":[],"tasks":[]}
+remove [".ari/packs"]
+ok nothing
+writeEntry ["b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+refused "Knowledge entry <dir>/.ari/knowledge/b.md already exists"
+removeJournal ["a--b"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+remove [".ari/tasks"]
+ok nothing
+put [".ari/packs/b.yaml","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+put [".git/ari/active.json",""]
+ok nothing
+put [".ari/packs/9.yaml","﻿{}"]
+ok nothing
+clearActive ["a-b"]
+refused "<dir>/.git/ari/active.json is not valid JSON (<reason>)" | "Delete <dir>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+writeEntry ["a_b","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+refused "Knowledge entry id \"a_b\" is not a slug"
+removeJournal ["10"]
+ok nothing
+createTaskFiles ["claude","2026-01-03T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+listProjectPacks []
+refused "Invalid .ari/packs/9.yaml: stages must be a list" | "Fix the pack file; see the packs section of the Ariadne design"
+note ["a--b","a","2026-01-03T10:00:00.000Z"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"a--b","detail":{"a":0}}]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+failUpdate ["claude","no"]
+refused "no"
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+takenTaskIds []
+ok ["claude"]
+put [".ari/packs/9.yaml","{}"]
+ok nothing
+put [".git/ari/active.json","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+createTaskFiles ["a--b","2026-01-09T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+put [".ari/packs/b.yaml","[]"]
+ok nothing
+note ["x1","b","2026-01-02T10:00:00.000Z"]
+refused "Task \"x1\" has a contract but no record at .ari/tasks/x1.json" | "Restore .ari/tasks/x1.json from git; only ari writes it"
+put [".ari/tasks/b.md",""]
+ok nothing
+createTaskFiles ["x1","2026-01-03T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"x1","detail":{"b":7}}]
+ok nothing
+remove [".ari/tasks/a_b.md"]
+ok nothing
+listTasks []
+ok {"invalid":[{"hint":"Fix the front matter of .ari/tasks/b.md","id":"b","problem":"Invalid contract \"b\": the file must start with a \"---\" line that opens the front matter"}],"tasks":[{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"claude","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"claude","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}},{"contract":{"body":"body","budget":{"attempts":3},"checks":[],"criteria":[],"depends":[],"id":"x1","invariants":[],"lock":[],"pack":"basic","scope":["a/**"],"title":"T"},"record":{"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"x1","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}}]}
+put [".ari/tasks/b.json","name: a\nstages: [{name: s, instruction: i, gates: [{kind: scope}]}]\n"]
+ok nothing
+createTaskFiles ["a-b","2026-01-09T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+note ["a-b","a--b","2026-01-03T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-09T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"a-b","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-03T10:00:00.000Z","promoted":false,"text":"a--b"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+put [".ari/packs/a_b.yaml","{\"task\":\"a\",\"since\":\"now\"}"]
+ok nothing
+writeActive ["a_b","2026-01-01T10:00:00.000Z"]
+ok nothing
+note ["9","a-b","2026-01-08T10:00:00.000Z"]
+refused "Task \"9\" has a contract but no record at .ari/tasks/9.json" | "Restore .ari/tasks/9.json from git; only ari writes it"
+createTaskFiles ["a--b","2026-01-04T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+appendJournal [{"at":"2026-01-04T10:00:00.000Z","type":"context","task":"a--b","detail":{"a--b":0}}]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+readActive []
+ok {"since":"2026-01-01T10:00:00.000Z","task":"a_b"}
+appendJournal [{"at":"2026-01-01T10:00:00.000Z","type":"context","task":"9","detail":{"10":7}}]
+ok nothing
+note ["a--b","x1","2026-01-03T10:00:00.000Z"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+put [".ari/tasks/a.json","{"]
+ok nothing
+remove [".ari/packs"]
+ok nothing
+clearActive ["a--b"]
+ok nothing
+remove [".ari/tasks/x1.md"]
+ok nothing
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+takenTaskIds []
+ok ["a-b","b","claude","a"]
+writeRecord ["10","2026-01-05T10:00:00.000Z"]
+ok nothing
+put [".ari/knowledge/claude.md","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+put [".ari/packs/a.yaml","{\"task\":\"a\",\"since\":\"now\"}"]
+ok nothing
+appendJournal [{"at":"2026-01-06T10:00:00.000Z","type":"context","task":"a","detail":{"a_b":1}}]
+ok nothing
+put [".ari/tasks/9.json","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+writeActive ["10","2026-01-01T10:00:00.000Z"]
+ok nothing
+appendJournal [{"at":"2026-01-01T10:00:00.000Z","type":"context","task":"10","detail":{"a":7}}]
+ok nothing
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+writeRecord ["x1","2026-01-08T10:00:00.000Z"]
+ok nothing
+readActive []
+ok {"since":"2026-01-01T10:00:00.000Z","task":"10"}
+createTaskFiles ["a--b","2026-01-05T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+remove [".ari/packs"]
+ok nothing
+note ["claude","x1","2026-01-03T10:00:00.000Z"]
+ok {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-03T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"claude","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[{"at":"2026-01-03T10:00:00.000Z","promoted":false,"text":"x1"}],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+note ["a","x1","2026-01-02T10:00:00.000Z"]
+refused ".ari/tasks/a.json is not valid JSON (<reason>)" | "Restore .ari/tasks/a.json from git; only ari writes it"
+createTaskFiles ["9","2026-01-04T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+refused "Task \"9\" already exists at .ari/tasks/9.md" | "Run 'ari task'"
+appendJournal [{"at":"2026-01-04T10:00:00.000Z","type":"context","task":"9","detail":{"a":4}}]
+ok nothing
+listKnowledge []
+refused "Invalid knowledge entry \"9\": front matter has unknown key \"title\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Restore .ari/knowledge/9.md from git"
+remove [".ari/tasks"]
+ok nothing
+clearActive ["a"]
+ok nothing
+note ["a--b","a","2026-01-03T10:00:00.000Z"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+put [".ari/knowledge/a.md","name: a\nstages: [{name: s, instruction: i, gates: [{kind: scope}]}]\n"]
+ok nothing
+writeRecord ["claude","2026-01-03T10:00:00.000Z"]
+ok nothing
+note ["b","a","2026-01-06T10:00:00.000Z"]
+refused "Task \"b\" has a contract but no record at .ari/tasks/b.json" | "Restore .ari/tasks/b.json from git; only ari writes it"
+writeActive ["x1","2026-01-08T10:00:00.000Z"]
+ok nothing
+listTasks []
+ok {"invalid":[],"tasks":[]}
+writeRecord ["9","2026-01-06T10:00:00.000Z"]
+ok nothing
+remove [".ari/knowledge"]
+ok nothing
+appendJournal [{"at":"2026-01-02T10:00:00.000Z","type":"context","task":"a","detail":{"9":2}}]
+ok nothing
+put [".ari/knowledge/a-b.md","{\"task\":\"a\",\"since\":\"now\"}"]
+ok nothing
+listTasks []
+ok {"invalid":[],"tasks":[]}
+clearActive ["x1"]
+ok nothing
+createTaskFiles ["b","2026-01-01T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+put [".ari/tasks/claude.md","﻿{}"]
+ok nothing
+clearActive ["10"]
+ok nothing
+put [".ari/packs/9.yaml","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+appendJournal [{"at":"2026-01-09T10:00:00.000Z","type":"context","task":"9","detail":{"claude":4}}]
+ok nothing
+put [".git/ari/active.json","[]"]
+ok nothing
+put [".ari/packs/x1.yaml","{\"id\":\"a\"}"]
+ok nothing
+createTaskFiles ["9","2026-01-01T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+failUpdate ["a--b","no"]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"a--b","detail":{"a-b":5}}]
+refused "\"a--b\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+createTaskFiles ["a-b","2026-01-08T10:00:00.000Z","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+appendJournal [{"at":"2026-01-08T10:00:00.000Z","type":"context","task":"a-b","detail":{"b":5}}]
+ok nothing
+removeJournal ["9"]
+ok nothing
+appendJournal [{"at":"2026-01-03T10:00:00.000Z","type":"context","task":"9","detail":{"x1":4}}]
+ok nothing
+failUpdate ["10","no"]
+refused "Task \"10\" has a contract but no record at .ari/tasks/10.json" | "Restore .ari/tasks/10.json from git; only ari writes it"
+put [".ari/packs/b.yaml","---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"]
+ok nothing
+writeEntry ["10","a","---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"]
+ok nothing
+.ari/knowledge open directory
+.ari/knowledge/10.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nText.\n"
+.ari/knowledge/a-b.md open "{\"task\":\"a\",\"since\":\"now\"}"
+.ari/packs open directory
+.ari/packs/9.yaml open "---\nkind: gotcha\ncreated: \"2026-01-05\"\n---\nText.\n"
+.ari/packs/b.yaml open "---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"
+.ari/packs/x1.yaml open "{\"id\":\"a\"}"
+.ari/tasks open directory
+.ari/tasks/9.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"9\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/9.md open "---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"
+.ari/tasks/a-b.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-08T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"a-b\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/a-b.md open "---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"
+.ari/tasks/b.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"b\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/b.md open "---\ntitle: T\nscope: [\"a/**\"]\n---\nbody\n"
+.ari/tasks/claude.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": null,\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2026-01-03T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    }\n  ],\n  \"id\": \"claude\",\n  \"journalStats\": null,\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"draft\"\n}\n"
+.ari/tasks/claude.md open "﻿{}"
+.git/ari private directory
+.git/ari/active.json open "[]"
+.git/ari/journal private directory
+.git/ari/journal/10.jsonl private "{\"at\":\"2026-01-01T10:00:00.000Z\",\"detail\":{\"a\":7},\"task\":\"10\",\"type\":\"context\"}\n"
+.git/ari/journal/9.jsonl private "{\"at\":\"2026-01-03T10:00:00.000Z\",\"detail\":{\"x1\":4},\"task\":\"9\",\"type\":\"context\"}\n"
+.git/ari/journal/a-b.jsonl private "{\"at\":\"2026-01-02T10:00:00.000Z\",\"detail\":{\"9\":4},\"task\":\"a-b\",\"type\":\"context\"}\n{\"at\":\"2026-01-02T10:00:00.000Z\",\"detail\":{\"a-b\":6},\"task\":\"a-b\",\"type\":\"context\"}\n{\"at\":\"2026-01-08T10:00:00.000Z\",\"detail\":{\"a_b\":7},\"task\":\"a-b\",\"type\":\"context\"}\n{\"at\":\"2026-01-08T10:00:00.000Z\",\"detail\":{\"b\":5},\"task\":\"a-b\",\"type\":\"context\"}\n"
+.git/ari/journal/a.jsonl private "{\"at\":\"2026-01-03T10:00:00.000Z\",\"detail\":{\"b\":6},\"task\":\"a\",\"type\":\"context\"}\n{\"at\":\"2026-01-08T10:00:00.000Z\",\"detail\":{\"10\":5},\"task\":\"a\",\"type\":\"context\"}\n{\"at\":\"2026-01-06T10:00:00.000Z\",\"detail\":{\"a_b\":1},\"task\":\"a\",\"type\":\"context\"}\n{\"at\":\"2026-01-02T10:00:00.000Z\",\"detail\":{\"9\":2},\"task\":\"a\",\"type\":\"context\"}\n"
+.git/ari/journal/b.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"9\":2},\"task\":\"b\",\"type\":\"context\"}\n{\"at\":\"2026-01-08T10:00:00.000Z\",\"detail\":{\"b\":4},\"task\":\"b\",\"type\":\"context\"}\n{\"at\":\"2026-01-03T10:00:00.000Z\",\"detail\":{\"x1\":7},\"task\":\"b\",\"type\":\"context\"}\n{\"at\":\"2026-01-02T10:00:00.000Z\",\"detail\":{\"a--b\":6},\"task\":\"b\",\"type\":\"context\"}\n"
+.git/ari/journal/claude.jsonl private "{\"at\":\"2026-01-03T10:00:00.000Z\",\"detail\":{\"a\":5},\"task\":\"claude\",\"type\":\"context\"}\n"
+.git/ari/journal/x1.jsonl private "{\"at\":\"2026-01-03T10:00:00.000Z\",\"detail\":{\"a-b\":6},\"task\":\"x1\",\"type\":\"context\"}\n{\"at\":\"2026-01-06T10:00:00.000Z\",\"detail\":{\"9\":0},\"task\":\"x1\",\"type\":\"context\"}\n{\"at\":\"2026-01-07T10:00:00.000Z\",\"detail\":{\"a--b\":2},\"task\":\"x1\",\"type\":\"context\"}\n{\"at\":\"2026-01-03T10:00:00.000Z\",\"detail\":{\"b\":7},\"task\":\"x1\",\"type\":\"context\"}\n"
+.git/ari/locks open directory

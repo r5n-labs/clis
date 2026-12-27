@@ -1,0 +1,112 @@
+namespace ariadne
+
+/// The failure of a wait that `Interrupts.Until` ended.
+pub const LATE_TAG: str = "Late"
+
+priv const SIGNAL_EXIT_BASE: i32 = 128
+priv const NO_SIGNAL: i32 = 0
+priv const NS_PER_MS: u64 = 1_000_000
+
+/// What ends a wait before its time.
+@derive(Copy, Eq)
+pub enum Interruption {
+    /// SIGHUP, SIGINT or SIGTERM.
+    Signal { number: i32 },
+    /// The time that `Interrupts.Until` gives is over.
+    Late,
+}
+
+/// The one place where ari stands still. Every wait for a child, a lock, a moment or a key goes through
+/// it, so each of them hears a signal.
+pub service Interrupts default Interrupts.Unheard {
+    /// Waits `limit_ns` nanoseconds, or shorter when something interrupts ari. After that every wait
+    /// ends at once with the same answer.
+    fn wait(limit_ns: u64) -> Option<Interruption>;
+    /// Whether a signal can end a wait.
+    fn hears_signals() -> bool;
+}
+
+/// Waits that nothing interrupts: those of a clean-up, and those of tests.
+pub layer Interrupts.Unheard: Interrupts needs { std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() })
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+/// Holds SIGHUP, SIGINT and SIGTERM back for as long as it stands, so none of them ends ari by itself:
+/// a wait hears them.
+pub layer Interrupts.Live: Interrupts needs { std.sys.Signals, std.sys.Clock } fails { std.sys.IoError } {
+    let heard: Atomic<i32> = Atomic.new(NO_SIGNAL)
+    let watcher: std.sys.SignalWatcher = open_watcher()?
+    defer close_watcher(move watcher)
+    fn wait(limit_ns: u64) -> Option<Interruption> { hear_signal(watcher, heard, limit_ns) }
+    fn hears_signals() -> bool { true }
+}
+
+/// Ends every wait once `deadline`, a time of the monotonic clock, has passed.
+pub layer Interrupts.Until(deadline: u64): Interrupts needs { Interrupts, std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        let left = std.u64.saturating_sub(deadline, std.sys.Clock.now())
+        let heard = Interrupts.wait(if left < limit_ns { left } else { limit_ns })
+        if heard.is_some() { return heard }
+        if std.sys.Clock.now() >= deadline { .Some(.Late) } else { .None }
+    }
+    fn hears_signals() -> bool { Interrupts.hears_signals() }
+}
+
+priv fn open_watcher() -> std.sys.SignalWatcher needs { std.sys.Signals } fails { std.sys.IoError } {
+    std.sys.Signals.open([.Hup, .Int, .Term])?
+}
+
+priv fn close_watcher(move watcher: std.sys.SignalWatcher) needs { std.sys.Signals } {
+    std.sys.Signals.close(move watcher) ?? ()
+}
+
+/// Waits `limit_ns` for a signal and keeps the first one in `heard`.
+priv fn hear_signal(watcher: std.sys.SignalWatcher, heard: Atomic<i32>, limit_ns: u64) -> Option<Interruption> needs { std.sys.Signals, std.sys.Clock } {
+    let deadline = std.sys.Clock.now() + limit_ns
+    loop {
+        let known = heard.load(.SeqCst)
+        if known != NO_SIGNAL { return .Some(.Signal { number: known }) }
+        let left = std.u64.saturating_sub(deadline, std.sys.Clock.now())
+        let arrived: Option<std.sys.Signal> = std.sys.Signals.wait(watcher, .Some(left)) ?? .None
+        if arrived is .Some(signal) {
+            heard.store(signal.number(), .SeqCst)
+            continue
+        }
+        if std.sys.Clock.now() >= deadline { return .None }
+        if std.sys.Signals.poll_fd(watcher).is_none() { std.sys.Clock.sleep(std.time.Duration { ns: left.to_i64() }) }
+    }
+}
+
+/// The exit code of a program that the signal `number` ended.
+priv fn signal_code(number: i32) -> u8 {
+    (SIGNAL_EXIT_BASE + number).to_u8()
+}
+
+/// The failure of a wait that `why` ended. Nothing is written about a signal: the person at the
+/// terminal knows it.
+priv fn interruption_fault(why: Interruption) -> clikit.Fault {
+    match why {
+        .Signal { number } => clikit.Fault { tag: clikit.SIGNAL_TAG, message: "Interrupted by signal $number", code: signal_code(number), quiet: true },
+        .Late => clikit.fault(LATE_TAG, "ari took too long to decide", ""),
+    }
+}
+
+/// Whether `f` is the end of an interrupted wait, which no caller may take for the failure of what it
+/// waited for.
+priv fn is_interruption(f: clikit.Fault) -> bool {
+    f.tag == clikit.SIGNAL_TAG || f.tag == LATE_TAG
+}
+
+/// Waits `ms` milliseconds, or fails when something interrupts ari.
+priv fn pause(ms: u64) needs { Interrupts } fails { clikit.Fault } {
+    if Interrupts.wait(ms * NS_PER_MS) is .Some(why) { fail interruption_fault(why) }
+}
+
+/// Fails when something has interrupted ari. A loop that works for long without a wait calls it.
+priv fn stop_if_interrupted() needs { Interrupts } fails { clikit.Fault } {
+    pause(0)?
+}

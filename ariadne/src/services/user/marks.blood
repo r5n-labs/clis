@@ -1,0 +1,41 @@
+namespace ariadne
+
+/// The variables that agents set for the commands they run.
+pub const AGENT_VARIABLES: [str; 9] = ["CLAUDECODE", "CODEX_THREAD_ID", "CODEX_CI", "CODEX_SANDBOX", "GEMINI_CLI", "COPILOT_CLI", "CURSOR_AGENT", "OPENCODE", "AI_AGENT"]
+/// The variable that `ari run` sets for its agents.
+pub const RUN_VARIABLE: str = "ARI_RUN"
+
+/// `agentVariable`: the first variable that says an agent runs this ari.
+priv fn agent_variable() -> Option<str> needs { std.sys.Env } {
+    for name in AGENT_VARIABLES {
+        if is_set(name) { return .Some(name.clone()) }
+    }
+    .None
+}
+
+/// `insideRun`: whether an agent of `ari run` runs this ari.
+priv fn inside_run() -> bool needs { std.sys.Env } {
+    is_set(RUN_VARIABLE)
+}
+
+priv fn is_set(name: str) -> bool needs { std.sys.Env } {
+    !(std.sys.Env.var(name) ?? "").is_empty()
+}
+
+/// `systemClock`: the present time as `new Date().toISOString()` writes it.
+priv fn iso_now() -> str needs { std.sys.Clock } {
+    iso_time(std.sys.Clock.wall())
+}
+
+/// `t` as `toISOString` writes it: `2026-01-02T03:04:05.678Z`.
+priv fn iso_time(t: std.time.Timestamp) -> str {
+    let u = std.time.utc(t)
+    let (d, h) = (u.date, u.time)
+    "${padded(d.year.to_u64(), 4)}-${padded(d.month.to_u64(), 2)}-${padded(d.day.to_u64(), 2)}T${padded(h.hour.to_u64(), 2)}:${padded(h.minute.to_u64(), 2)}:${padded(h.second.to_u64(), 2)}.${padded(h.nano.to_u64() / NS_PER_MS, 3)}Z"
+}
+
+/// `n` with zeros before it, to `width` digits.
+priv fn padded(n: u64, width: u64) -> str {
+    let digits = "$n"
+    "${std.text.repeat("0", if digits.len() < width { width - digits.len() } else { 0 })}$digits"
+}

@@ -12,7 +12,7 @@ Ariadne written in Blood: one package, namespace `ariadne`, built to one native 
 | Run one area | `sh ariadne/scripts/test.sh -k cli:` |
 | Record what TypeScript gives | `sh ariadne/scripts/record.sh "$PWD"` |
 
-- `scripts/test.sh` builds `.build/ari` and runs the tests with `ARIADNE_BIN` naming it, so always run tests through the script. Set `BLOOD` to use another compiler path.
+- `scripts/test.sh` builds `.build/ari` and `.build/helper` and runs the tests with `ARIADNE_BIN` naming the first, so always run tests through the script. Set `BLOOD` to use another compiler path.
 - Never put `.build/ari` on `PATH`: the hooks of this repository call the released `ari` by its bare name.
 - `.blood/` and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
 
@@ -25,14 +25,22 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `main.blood`, `cli/` | the entry point, the version, the help of the program itself, and the refusal of every command that is not ported |
 | `domain/text/` | JavaScript's rules for text: UTF-16 units (`units.blood`), white space (`space.blood`), case (`case.blood`), the four normal forms (`normal.blood`), and the generated Unicode tables (`*_tables.blood`) |
 | `domain/patterns/` | JavaScript's regular expressions: the reader of their syntax (`parse.blood`, `escapes.blood`, `tree.blood`), the writer for Blood's engine (`emit.blood`, `ranges.blood`), and test, match, replace and split (`matching.blood`) |
-| `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), SHA-256 (`hash.blood`) |
+| `domain/json/` | JSON as JavaScript holds and writes it: reading (`value.blood`), numbers (`number.blood`), strings (`string.blood`), the compact and the stable layout (`write.blood`), changes to a text with comments (`edit.blood`), SHA-256 (`hash.blood`) |
 | `domain/values/` | the readers that check a value from a file (`readers.blood`) |
-| `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`) |
+| `domain/files/` | globs: matching (`glob.blood`) and what is wrong with one (`glob_problems.blood`); paths by the rules of `node:path` (`paths.blood`) |
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
 | `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
-| `domain/ids.blood` | ids made of titles |
+| `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
+| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) |
+| `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
+| `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
+| `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
+| `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
+| `services/doctor/` | what `ari doctor` finds (`result.blood`) |
+| `commands/` | a file for each command, and what they share (`shared.blood`) |
+| `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
 
@@ -174,6 +182,85 @@ What ari commits must hold no secret, no private data and nothing of a local ent
 - Never put a sample that looks like a secret into a file in one piece. `samples_tests.blood` marks where it is cut with `·`, and `sample` puts it together; `scripts/privacy-texts.ts` does so with `glued`. Recordings hold digests and hexadecimal digits instead of generated texts. The recordings `echo-cases` and `echo-edges` list the tokens of a text in one piece, so give a key there a prefix that no service uses.
 - `scripts/privacy-texts.ts` makes texts with each kind of secret and private data whole, cut, in quotes, over line ends, in look-alikes and in other normal forms, and keys with their lines cut or shifted; `scripts/echo-texts.ts` makes local entries, committed texts and copies of them. `ARIADNE_ROUNDS=<count>` sets how many a recording compares beyond the ones it keeps, and is the seed as well.
 
+## Waits and signals
+
+TypeScript registers a clean-up for a signal in 15 places, and some of them run git or remove a worktree, which a signal handler cannot do. Here no handler does anything: `main` holds SIGHUP, SIGINT and SIGTERM back with `Interrupts.Live`, every wait hears them, and the clean-ups run on the ordinary way out.
+
+- **Every blocking wait goes through `platform/`**: `run_program`, `run_command` and `run_git` for a child, `with_lock` for a lock, `pause(ms)` for a moment, `read_input(most)` for the standard input, `Interrupts.wait(ns)` in a loop of your own. `scripts/waits.test.ts` refuses `Clock.sleep`, `Process.run`, `spawn_io` and the like anywhere else. A question to a person goes through `clikit.Console`, whose failure for a signal has the same tag; the watcher of ari hears that signal as well.
+- The wait that a signal arrives in fails with the tag `clikit.SIGNAL_TAG`, and every later wait, child and lock fails at once in the same way. So a caller that swallows the failure cannot go on to write a record. `exec` then ends with 129, 130 or 143, whatever the command made of it, and writes nothing about it.
+- **Clean up with `defer` or `errdefer`** in the line after the resource was taken. There is no gap in which a signal could leave it behind. A child that runs when the signal arrives is told to end, has two seconds, is killed then, and has ended before the clean-ups run.
+- A clean-up that waits itself, such as `git worktree remove`, runs inside `provide { Interrupts.Unheard } { .. }`: it hears nothing, so it must be short.
+- **A failure of a wait is never an answer.** Code that ports `if (!(error instanceof Exit)) throw error` writes `if !is_exit(f) { fail f }`, and code that turns any error into an outcome asks `is_interruption(f)` first. A `?? fallback` behind a call that waits is a mistake, except in a clean-up.
+- A loop that works for long without a wait calls `stop_if_interrupted()?` now and then.
+- `provide { Interrupts.Until(deadline) } { .. }` ends every wait inside with the tag `LATE_TAG` once the monotonic clock passes `deadline`, as `stopGitProcesses` does for the time limit of a hook. `is_interruption` is true for it too.
+- Tests provide `Interrupts.Unheard`, or `Interrupts.Live` and send the signal to themselves. `testing/helper.blood` is a program of its own for tests that need other processes; `testing/background_tests.blood` starts it.
+
+| TypeScript | Here |
+|------------|------|
+| `onInterrupt(cleanUp)`, `haltIfInterrupted()`, `haltIfSignalled(code)` | `defer`, `stop_if_interrupted()?`, nothing: `run_program` waits for the signal that ended its child |
+| `Bun.spawn`, `Bun.spawnSync` | `run_program(Program { argv, cwd, vars, bare, input, limit_ms, apart })` gives `Ran { exit, stdout, stderr, timed_out }`, with `exit_number(exit)` and `decoded(bytes)`; `output_of(p)` when only a success matters; `start_child`, `look_at` and `stop_child` for a loop of your own |
+| `runCommand(command, { cwd, timeoutSeconds })` | `run_command(command, cwd, seconds)` gives `CommandOutcome`; `command_passed`, `command_failed`, `command_killed`, `command_unrunnable`, `text_tail`, `lines_tail` |
+| `signalGroup`, `groupAlive`, `processAlive` | `signal_group(leader, sig)`, `group_alive(leader)`, `process_alive(pid)` |
+| `startToken`, `stableStartToken`, `currentProcess`, `ownerAlive`, `groupState`, `stopProvenGroup`, `processSpace` | the same names in snake case; `ProcessIdentity`, `GroupIdentity`, `GroupState` |
+| `withLock`, `withLockWhile`, `withRecordLock`, `withLockNow` | `with_lock(path, subject) { => .. }`, `with_record_lock(path, id) { => .. }`, `with_lock_now(path, held, unusable) { => .. }` |
+
+- `needs { Programs }` stands for all that running a program takes, `needs { Store }` for that and writing files, `needs { UserPlaces }` for finding the homes.
+- A program is looked up in the absolute entries of `PATH` only and started by its absolute path. Its environment is that of ari with `vars` changed; `without_git_location()` takes the place of a repository out of it. Tests change the environment with `std.sys.Env.Fixed`.
+- A lock names its holder by number and start, never by age, and the protocol is that of cli-core's `file-lock.ts`, so both versions exclude each other. `with_lock` twice on one path in one process waits for itself.
+- `run_program` and the lock were written after `platform/child.blood` and `services/lock_file.blood` of hydra, whose lock also carries a `flock` that TypeScript would not understand, and `file_mode.blood` was taken over from argus. They move to `clikit` with the other shared code.
+
+## Files, git and the store
+
+| TypeScript | Here |
+|------------|------|
+| `join`, `resolve(base, p)`, `normalize`, `dirname`, `basename(p, ext)` | `join_path`, `resolve_path(base, p)`, `normal_path`, `dir_name`, `base_name(p, ext)` |
+| `existsSync`, `entryAt`, `targetAt`, `throughLink`, `realpathSync` | `exists_at`, `entry_at`, `target_at`, `through_link`, `real_path` |
+| `readFileSync(p, "utf8")`, `readFileSync(p)`, `readdirSync` | `read_file`, `read_bytes`, `names_in` (nothing for a missing directory) |
+| `mkdirSync(p, { recursive, mode })`, `rmSync(p, { force })`, `chmodSync` | `make_dirs(p, mode)`, `remove_file`, `change_mode` |
+| `writeAtomically`, `writeFileAtomically(p, text, { mode, durable })`, `writeExclusively` | `write_atomically`, `write_file_atomically(p, bytes, AtomicWrite { .. })`, `write_exclusively(p, bytes, exists, mode)` |
+| `restrictDirectory`, `appendPrivately` | `restrict_directory`, `append_privately` |
+| `mkdtempSync(join(tmpdir(), prefix))` | `make_temporary(prefix)?`, then `defer remove_temporary(directory)` |
+| `new Exit(message, hint)`, `new Error(message)`, `error instanceof Exit` | `exit_fault(message, hint)`, `plain_fault(message)`, `is_exit(f)` |
+| `runGit(cwd, args, { env, allowedExitCodes, stdin })` | `run_git(cwd, args, GitOptions { vars, allowed, input })` gives `GitOutput { exit_code, stdout, stderr }`; `git_bytes`, `git_errors`, `split_nul` |
+| `runGitWithoutHooks`, `copyGit(settings)` | `run_git_by(without_hooks(), ..)`, `run_git_by(GitRunner { settings, vars }, ..)` |
+| `repositoryRoot`, `gitPath`, `commonGitPath`, `commonDirectory`, `isIgnored`, `ignoredByRules`, `headCommit`, `gitUserName`, `gitConfigEntry`, `resolveCommit`, `mergeBase`, `unpushedBoundary` | the same names in snake case |
+| `changedFilesSince`, `changedFilesBetween`, `treeHash`, `fileHashes`, `hiddenFiles`, `treeBlobs`, `treeEntries`, `matchingBlobs`, `checkoutHash`, `readBlobs` | the same names in snake case; `tree_hash_by(runner, ..)` for a runner of your own |
+| `worktreeRoots`, `mainCheckoutOf` of `repo.ts` and of `git-locations.ts` | `listed_worktrees(root)`, `main_checkout(common, root)`, and `worktree_roots(repository)`, `main_checkout_of(repository)` |
+| `gitLocations(root, read)`, `repositoryDirectory`, `readPointer` | `git_locations(root)` or `git_locations_by(root) { path => .. }`, `repository_directory`, `read_pointer` |
+| `readConfig`, `readTask`, `listTasks`, `readRecord`, `updateRecord`, `createTaskFiles`, `takenTaskIds` | `read_ari_config`, `read_task`, `list_tasks` or `list_tasks_of`, `read_task_record`, `update_record(root, state, id) { record => .. }`, `create_task_files`, `taken_task_ids` |
+| `listProjectPacks`, `readProjectPack`, `listKnowledge`, `writeKnowledgeEntry`, `withKnowledgeIdsLock` | the same names in snake case |
+| `stateDirectory`, `claimLockPath`, `readActive`, `writeActive`, `clearActive`, `appendJournal`, `removeJournal` | the same names in snake case |
+| `isAriStatePath`, `isAriConfigPath`, `scopedPaths`, `strayAriPaths`, `holdsAriState`, `designArtifacts`, `outsideAri` | the same names in snake case |
+| `userHome(env)`, `claudeHome(env)`, `userState(env)` and the other homes; `homeDirectory`, `accountHome` | `user_home()`, `claude_home()`, `user_state()`, ..; `home_directory()`, `account_home()`; the environment is always `std.sys.Env` |
+| `agentVariable`, `insideRun`, `systemClock` | `agent_variable()`, `inside_run()`, `iso_now()` |
+
+- **Never write or remove with `std.sys.Fs` directly.** Its `write` gives a new file to the user alone, where Node leaves that to the umask, and its `remove` deletes an empty directory, where Node refuses. `scripts/waits.test.ts` holds this rule too.
+- Take the functions of `domain/files/paths.blood` and never `std.path`, whose `join` lets an absolute second path win.
+- A failure of a file reads as Node writes it (`ENOENT: no such file or directory, open '<path>'`), because some of these texts end up in records and messages.
+- `GitOptions.allowed` without an entry means only exit code 0. The working directory of git is always given.
+- The tests of git ask both versions the same questions about small repositories that shell scripts build, and a `git` in front of the search path writes down each command, so both must also run the same ones. Add a repository to `git_scenarios()` for a new question.
+- The tests of the store let both versions do the same steps and compare the answers and every file. Add a step to `STORE_STORY` and to both sides of the query `store` for a new operation.
+
+## Journal, history, settings files and commands
+
+| TypeScript | Here |
+|------------|------|
+| `journalTail(state, id, count)`, `journalBatches(state, id)` | `journal_tail(state, id, count)`, `each_journal_batch(state, id) { events => .. }` |
+| `isTimestampId`, `compareTimestampIds`, `nextTimestampId(at, taken)`, `nextTimestampIdAfter(at, newest, taken)`, `timestampedFiles` | the same names in snake case, `taken` as a closure behind the call |
+| `statusAt`, `fileAt`, `hasCommit`, `parentOf`, `isAncestor`, `commonAncestor`, `commitsBetween`, `isShallow` | the same names in snake case; the status is the value of the record, or none |
+| `editJson(text, value)`, `withoutComments(text)` | `edit_json(text, value)`, `without_json_comments(text)` |
+| `settingsText`, `readJsonObject`, `parseJsonObject`, `jsonObjectText`, `writeJsonObject`, `writeSettings`, `plannedAction` | the same names in snake case; `InstallAction` with the table `INSTALL_ACTIONS` |
+| `readState(path, read, fallback)` | `read_state(path)` gives the value or none; give the fallback for a value that does not pass the reader too |
+| `writeAtomically` of `settings-file.ts`, `canonicalPath` | `write_through_links(path, bytes, mode)`, `canonical_path(path)` |
+| `pass`, `warn`, `fail`, `fromInstallCheck`, `countChecks` of `doctor/result.ts` | `doctor_pass`, `doctor_warn`, `doctor_fail`, `doctor_check_of(check, hint)`, `doctor_counts`, and `doctor_check_json` for the document |
+| `visibleLine`, `quote` of `doctor/result.ts` | `visible_line`, `shell_quoted` |
+| `projectRoot`, `warned`, `commaList`, `optionalText`, `modelOption` | `project_root()`, `write_warnings(warnings)`, `comma_list`, `optional_text`, `model_option` |
+| `requireOutsideRun(action, hint)`, `requireTerminal(command, verb, gerund)`, `renderGates` | `require_outside_run(action, hint)`, `require_terminal(command, verb, gerund)`, `render_gates` |
+
+- **Change a file that a person also writes through `edit_json` only**, or through `write_json_object`, which calls it. It keeps comments, layout, order and line ends, and gives an unchanged value back byte for byte, which is what makes an installation undo itself. Never write such a file with `compact_json` or `clikit.pretty`.
+- `write_through_links` follows a link to the file that it names, also when nothing stands there yet; `write_atomically` of the store replaces the link.
+- The tests of `edit_json` write values as a person might (`untidy`), change them at random places and compare the edits. Add a file that went wrong to `PINNED_EDITS`.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -185,6 +272,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share.
+- Tests of locks and signals use short waits, and end only processes that they started, by the recorded number, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

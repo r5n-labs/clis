@@ -1,0 +1,192 @@
+namespace ariadne
+
+priv const DIRECTORY_MODE: u32 = 0o777
+priv const TEMPORARY_NAME_LENGTH: u64 = 6
+priv const TEMPORARY_ATTEMPTS: u64 = 100
+priv const TEMPORARY_LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+priv const TEMPORARY_VARIABLES: [str; 3] = ["TMPDIR", "TMP", "TEMP"]
+priv const DEFAULT_TEMPORARY_DIRECTORY: str = "/tmp"
+/// How many links to something missing `canonical_path` follows.
+priv const LINK_LIMIT: u64 = 40
+
+/// The failure of the system call `call` for `path`, in the words of Node.
+priv fn file_fault(call: str, path: str, e: std.sys.IoError) -> clikit.Fault {
+    plain_fault("${system_words(e.kind)}, $call '$path'")
+}
+
+/// The name and the words that Node has for a failure of the operating system.
+priv fn system_words(kind: std.sys.IoKind) -> str {
+    match kind {
+        .NotFound => "ENOENT: no such file or directory",
+        .Denied => "EACCES: permission denied",
+        .Exists => "EEXIST: file already exists",
+        .NotDir => "ENOTDIR: not a directory",
+        .IsDir => "EISDIR: illegal operation on a directory",
+        .Invalid => "EINVAL: invalid argument",
+        .NotEmpty => "ENOTEMPTY: directory not empty",
+        .BrokenPipe => "EPIPE: broken pipe",
+        .TimedOut => "ETIMEDOUT: connection timed out",
+        .WouldBlock => "EAGAIN: resource temporarily unavailable",
+        .UnexpectedEof => kind.message(),
+        .Other { code } => other_system_words(code) ?? kind.message(),
+    }
+}
+
+priv fn other_system_words(code: i32) -> Option<str> {
+    if code == std.os.ELOOP { return .Some("ELOOP: too many symbolic links encountered") }
+    if code == std.os.ENAMETOOLONG { return .Some("ENAMETOOLONG: name too long") }
+    if code == std.os.ENOSPC { return .Some("ENOSPC: no space left on device") }
+    if code == std.os.EROFS { return .Some("EROFS: read-only file system") }
+    if code == std.os.EMFILE { return .Some("EMFILE: too many open files") }
+    if code == std.os.EXDEV { return .Some("EXDEV: cross-device link not permitted") }
+    .None
+}
+
+/// Whether `kind` says that nothing stands at a path.
+priv fn is_absence(kind: std.sys.IoKind) -> bool {
+    match kind {
+        .NotFound | .NotDir => true,
+        .Other { code } => code == std.os.ELOOP,
+        _ => false,
+    }
+}
+
+/// `entryAt`: what stands at `path` itself, a link included, or `.None`.
+priv fn entry_at(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { clikit.Fault } {
+    let found = std.sys.Fs.lstat(path) catch { e => if is_absence(e.kind) { return .None } else { fail file_fault("lstat", path, e) } }
+    .Some(found)
+}
+
+/// `targetAt`: what stands at the end of the links from `path`, or `.None`.
+priv fn target_at(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { clikit.Fault } {
+    let found = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { e => if is_absence(e.kind) { return .None } else { fail file_fault("stat", path, e) } }
+    .Some(found)
+}
+
+/// `existsSync`: whether something stands at the end of the links from `path`; `false` too when that
+/// cannot be told.
+priv fn exists_at(path: str) -> bool needs { std.sys.Fs } {
+    (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))).is_ok()
+}
+
+/// `throughLink`: whether a directory on the way from `root` to `path`, which is relative to it, is a
+/// symbolic link. `known` keeps the answers for the directories.
+priv fn through_link(root: str, path: str, mut known: Map<str, bool>) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let parent = dir_name(path)
+    if parent == "." || parent == SEPARATOR { return false }
+    if known.get_cloned(parent) is .Some(answer) { return answer }
+    let here = entry_at(join_path(root, parent))?
+    let linked = (here is .Some(s) && s.kind is .Symlink) || through_link(root, parent, mut known)?
+    known.insert(parent, linked)
+    linked
+}
+
+/// `realpathSync`: `path` without links; fails when nothing stands there.
+priv fn real_path(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { e => fail file_fault("lstat", path, e) }
+    std.sys.Fs.resolve(path) catch { e => fail file_fault("lstat", path, e) }
+}
+
+/// `canonicalPath`: the place that the absolute `path` leads to, also when nothing stands there yet: the
+/// links on the way are followed as far as something stands.
+priv fn canonical_path(path: str) -> str needs { std.sys.Fs } {
+    canonical_within(path, LINK_LIMIT)
+}
+
+priv fn canonical_within(path: str, links: u64) -> str needs { std.sys.Fs } {
+    let real = try real_path(path)
+    if real is .Ok(found) { return found.clone() }
+    let parent = dir_name(path)
+    if parent == path { return path.clone() }
+    let located = join_path(canonical_within(parent, links), base_name(path, ""))
+    let link: Option<str> = if links > 0 { link_at(located) } else { .None }
+    if link is .Some(target) { canonical_within(resolve_path(dir_name(located), target), links - 1) } else { located }
+}
+
+/// `linkAt`: what the link at `path` names, or `.None` when there is no link.
+priv fn link_at(path: str) -> Option<str> needs { std.sys.Fs } {
+    let read = try std.sys.Fs.read_link(path)
+    if read is .Ok(target) { .Some(target.clone()) } else { .None }
+}
+
+/// `readFileSync(path)`.
+priv fn read_bytes(path: str) -> Vec<u8> needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.read(path) catch {
+        e => if e.kind is .IsDir { fail plain_fault("${system_words(e.kind)}, read") } else { fail file_fault("open", path, e) },
+    }
+}
+
+/// `readFileSync(path, "utf8")`: bytes that are not UTF-8 become U+FFFD, and a byte order mark stays.
+priv fn read_file(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    std.text.from_utf8_lossy(read_bytes(path)?)
+}
+
+/// `readdirSync(directory)`, or nothing when there is no such directory. Names that are not UTF-8 hold
+/// U+FFFD.
+priv fn names_in(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let listing = std.sys.Fs.list_lossless(directory) catch { e => if e.kind is .NotFound { return [] } else { fail file_fault("scandir", directory, e) } }
+    let out: Vec<str> = []
+    for e in listing.entries { out.push(e.name.clone()) }
+    for name in listing.invalid { out.push(std.text.from_utf8_lossy(name.view_of())) }
+    out
+}
+
+/// `mkdirSync(path, { recursive: true })`, with the permission bits `mode` for every directory it makes.
+priv fn make_dirs(path: str, mode: u32) needs { std.sys.Fs } fails { clikit.Fault } {
+    let made = try std.sys.Fs.create_dir_mode(path, mode)
+    let .Err(e) = made else { return }
+    if e.kind is .NotFound && dir_name(path) != path {
+        make_dirs(dir_name(path), mode)?
+        std.sys.Fs.create_dir_mode(path, mode) catch { again => if !(again.kind is .Exists) { fail file_fault("mkdir", path, again) } }
+        return
+    }
+    let standing: Option<std.sys.Stat> = target_at(path) ?? .None
+    if !(standing is .Some(s) && s.kind is .Dir) { fail file_fault("mkdir", path, e) }
+}
+
+/// `rmSync(path, { force: true })`: removes a file or a link. A directory stays, also an empty one.
+priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let here: Option<std.sys.Stat> = entry_at(path) ?? .None
+    let directory = here is .Some(s) && s.kind is .Dir
+    if directory { fail plain_fault("Path is a directory: rm returned EISDIR (is a directory) $path") }
+    std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
+}
+
+/// `tmpdir()` of Node.
+priv fn temporary_root() -> str needs { std.sys.Env } {
+    for name in TEMPORARY_VARIABLES {
+        let given = std.sys.Env.var(name) ?? ""
+        if given.is_empty() { continue }
+        return if given.len() > 1 && given.ends_with(SEPARATOR) { given[..given.len() - 1].clone() } else { given }
+    }
+    DEFAULT_TEMPORARY_DIRECTORY.clone()
+}
+
+/// `mkdtempSync(join(tmpdir(), prefix))`: a new directory that only the user can enter. Whoever makes one
+/// writes `defer remove_temporary(directory)` next to it, which also runs when a signal ends the work.
+priv fn make_temporary(prefix: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Random } fails { clikit.Fault } {
+    let start = join_path(temporary_root(), prefix)
+    for _ in 0..TEMPORARY_ATTEMPTS {
+        let path = "$start${random_name(TEMPORARY_NAME_LENGTH)?}"
+        match (try std.sys.Fs.create_dir_mode(path, PRIVATE_DIRECTORY_MODE)) {
+            .Ok(_) => return path,
+            .Err(e) => if !(e.kind is .Exists) { fail file_fault("mkdtemp", "${start}XXXXXX", e) },
+        }
+    }
+    fail plain_fault("EEXIST: file already exists, mkdtemp '${start}XXXXXX'")
+}
+
+/// Removes what `make_temporary` made, with all it holds.
+priv fn remove_temporary(directory: str) needs { std.sys.Fs } {
+    std.sys.Fs.remove_tree(directory) ?? ()
+}
+
+priv fn random_name(length: u64) -> str needs { std.sys.Random } fails { clikit.Fault } {
+    let bytes = std.sys.Random.bytes(length) catch { std.os.Errno { code } => fail plain_fault("${system_words(std.sys.io_of(code, "").kind)}, getrandom") }
+    let out = ""
+    for b in bytes {
+        let at = b.to_u64() % TEMPORARY_LETTERS.len()
+        out.push(TEMPORARY_LETTERS[at..at + 1])
+    }
+    out
+}

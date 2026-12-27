@@ -1,0 +1,92 @@
+namespace ariadne
+
+/// How a file is written atomically.
+@derive(Copy)
+pub struct AtomicWrite {
+    /// The permission bits, whatever the umask is; without them the umask decides.
+    mode: Option<u32> = .None
+    /// Whether the disk holds the file before this returns.
+    durable: bool = false
+}
+
+/// `writeAtomically` of store.ts: `write_file_atomically` that makes the missing directories.
+priv fn write_atomically(path: str, bytes: [u8]) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    make_dirs(dir_name(path), DIRECTORY_MODE)?
+    write_file_atomically(path, bytes, AtomicWrite {})?
+}
+
+/// `writeFileAtomically` of cli-core: writes a new file beside `path` and gives it that name, so nobody
+/// ever reads half of it. A link at `path` is replaced, not followed.
+priv fn write_file_atomically(path: str, bytes: [u8], how: AtomicWrite) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
+    let directory = dir_name(path)
+    let temporary = join_path(directory, ".${std.sys.Process.pid()}.${random_id()?}.tmp")
+    let written = try {
+        write_new(temporary, bytes, how)?
+        move_file(temporary, path)?
+        if how.durable { std.sys.Fs.sync_dir_os(std.path.OsPath.from_str(directory)) catch { e => fail plain_fault("${system_words(e.kind)}, fsync") } }
+    }
+    remove_file(temporary)?
+    written?
+}
+
+/// `writeExclusively`: writes `path`, or fails with `exists` when something stands there. The file is
+/// complete from the first moment.
+priv fn write_exclusively(path: str, bytes: [u8], exists: clikit.Fault, mode: Option<u32>) needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+    let directory = dir_name(path)
+    make_dirs(directory, if mode.is_some() { PRIVATE_DIRECTORY_MODE } else { DIRECTORY_MODE })?
+    let temporary = join_path(directory, ".ari-${random_id()?}.tmp")
+    let written = try {
+        write_masked(temporary, bytes, mode ?? NEW_FILE_MODE)?
+        publish_exclusively(temporary, path, exists)?
+    }
+    remove_file(temporary)?
+    written?
+}
+
+/// Gives the file `temporary` the name `path` too, or fails with `exists` when something has it.
+priv fn publish_exclusively(temporary: str, path: str, exists: clikit.Fault) needs { std.sys.Fs } fails { clikit.Fault } {
+    let linked = try std.sys.Fs.link_os(std.path.OsPath.from_str(temporary), std.path.OsPath.from_str(path))
+    let .Err(e) = linked else { return }
+    if e.kind is .Exists || cannot_link(e.kind) && exists_at(path) { fail exists.clone() }
+    if !cannot_link(e.kind) { fail plain_fault("${system_words(e.kind)}, link '$temporary' -> '$path'") }
+    move_file(temporary, path)?
+}
+
+priv fn move_file(from: str, to: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.rename(from, to) catch { e => fail plain_fault("${system_words(e.kind)}, rename '$from' -> '$to'") }
+}
+
+/// Whether `kind` says that the file system has no hard links.
+priv fn cannot_link(kind: std.sys.IoKind) -> bool {
+    match kind {
+        .Denied => true,
+        .Other { code } => code == std.os.ENOTSUP || code == std.os.ENOSYS || code == std.os.EXDEV,
+        _ => false,
+    }
+}
+
+/// Creates the file `path`, where nothing may stand, with the permission bits that `how` asks for.
+priv fn write_new(path: str, bytes: [u8], how: AtomicWrite) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, how.mode ?? NEW_FILE_MODE) catch { e => fail file_fault("open", path, e) }
+    let written = try {
+        std.sys.Fs.write_all(fd, bytes)?
+        if how.mode is .Some(mode) { FileMode.set(fd.borrow(), mode)? }
+        if how.durable { std.sys.Fs.sync(fd, .Stable)? }
+    }
+    std.sys.Fs.close_quiet(move fd)
+    if written is .Err(e) { fail plain_fault("${system_words(e.kind)}, write") }
+}
+
+/// `writeFileSync(path, bytes, { mode })` for a new file: the umask still takes bits away.
+priv fn write_masked(path: str, bytes: [u8], mode: u32) needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, mode) catch { e => fail file_fault("open", path, e) }
+    let written = try std.sys.Fs.write_all(fd, bytes)
+    std.sys.Fs.close_quiet(move fd)
+    if written is .Err(e) { fail plain_fault("${system_words(e.kind)}, write") }
+}
+
+/// `randomUUID()`.
+priv fn random_id() -> str needs { std.sys.Random } fails { clikit.Fault } {
+    let id = std.Uuid.v4() catch { std.os.Errno { code } => fail plain_fault("${system_words(std.sys.io_of(code, "").kind)}, getrandom") }
+    id.text()
+}

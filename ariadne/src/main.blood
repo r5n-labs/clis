@@ -1,6 +1,11 @@
 namespace ariadne
 
-/// The executable: Ariadne on the machine's own terminal.
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
-    exec(std.os.args())
+/// The executable: Ariadne on the machine's own terminal. It hears signals from here on, so nothing that
+/// a command takes can be left behind by one.
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Signals, std.sys.Clock } {
+    try {
+        provide { Interrupts.Live } { exec(std.os.args()) }
+    } catch {
+        std.sys.IoError { kind, .. } => clikit.report_fault(plain_fault("Cannot listen for signals: ${kind.message()}"), false),
+    }
 }

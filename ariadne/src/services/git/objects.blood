@@ -1,0 +1,67 @@
+namespace ariadne
+
+/// What stands before the name of a blob that holds the target of a symbolic link.
+priv const SYMLINK_BLOB_PREFIX: str = "symlink "
+priv const SYMLINK_MODE: str = "120000"
+priv const GITLINK_MODE: str = "160000"
+priv const TREE_FIELDS: u64 = 3
+priv const NEWLINE: u8 = 0x0a
+
+/// `treeBlobs`: the blobs of the paths in the commit `commit` that `globs` match.
+priv fn tree_blobs(root: str, commit: str, globs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    if globs.len == 0 { return Map.new() }
+    matching_blobs(tree_entries(root, commit)?, globs)
+}
+
+/// `treeEntries`: the blob of every path in the commit `commit`, submodules left out. That of a symbolic
+/// link starts with `symlink `.
+priv fn tree_entries(root: str, commit: str) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    let out: Map<str, str> = Map.new()
+    for line in split_nul(run_git(root, ["ls-tree", "-r", "-z", "--full-tree", commit.clone()], GitOptions {})?.stdout) {
+        let .Ok(tab) = try line.find("\t") else { continue }
+        let fields = line[..tab].clone().split(" ")
+        if fields.len() != TREE_FIELDS || fields[0] == GITLINK_MODE { continue }
+        let blob = if fields[0] == SYMLINK_MODE { "$SYMLINK_BLOB_PREFIX${fields[2]}" } else { fields[2].clone() }
+        out.insert(line[tab + 1..].clone(), blob)
+    }
+    out
+}
+
+/// `matchingBlobs`: those of `entries` whose path `globs` match.
+priv fn matching_blobs(entries: Map<str, str>, globs: [str]) -> Map<str, str> {
+    let wanted = globs_of(globs)
+    let out: Map<str, str> = Map.new()
+    for (path, blob) in entries.entries() {
+        if any_glob_matches(wanted, path) { out.insert(path.clone(), blob.clone()) }
+    }
+    out
+}
+
+/// `checkoutHash`: the hash that `file_hashes` gives for `path` once `blob` is checked out there.
+priv fn checkout_hash(cwd: str, path: str, blob: str) -> str needs { Programs } fails { clikit.Fault } {
+    if !blob.starts_with(SYMLINK_BLOB_PREFIX) {
+        return sha256_hex(git_bytes(cwd, ["cat-file", "--filters", "--path=$path", blob.clone()], GitOptions {})?.view_of())
+    }
+    let target = git_bytes(cwd, ["cat-file", "blob", blob[SYMLINK_BLOB_PREFIX.len()..].clone()], GitOptions {})?
+    "$SYMLINK_HASH_PREFIX${sha256_hex(target.view_of())}"
+}
+
+/// `readBlobs`: the texts of the blobs `objects`, in their order.
+priv fn read_blobs(cwd: str, objects: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    if objects.len == 0 { return out }
+    let written = git_bytes(cwd, ["cat-file", "--batch"], GitOptions { input: .Some("${std.text.join(objects.to_vec(), "\n")}\n") })?
+    let bytes = written.view_of()
+    let at: u64 = 0
+    for object in objects {
+        let end = at
+        while end < bytes.len() && bytes[end] != NEWLINE { end += 1 }
+        let header = decoded(bytes[at..end]).split(" ")
+        let start = end + 1
+        let length: u64 = if header.len() == TREE_FIELDS { std.num.parse_u64(header[2]) ?? bytes.len() } else { bytes.len() }
+        if start + length > bytes.len() { fail plain_fault("git cat-file --batch could not read $object in $cwd") }
+        out.push(decoded(bytes[start..start + length]))
+        at = start + length + 1
+    }
+    out
+}
